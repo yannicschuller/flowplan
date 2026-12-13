@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-activity-"));
-const { run, id, all, one, SCHEMA_VERSION, transaction } = await import("../lib/db");
+const { run, id, all, one, SCHEMA_VERSION, transaction, sql } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap } = await import("../lib/api");
 const { rowActivity, drainRowActivity, pruneRowActivity, boundValue, COALESCE_MS } = await import("../lib/row-activity");
@@ -58,7 +58,12 @@ const age = async (rowId: string) => await run("UPDATE row_activity SET at=at-? 
 test("schema 201: the tables, the queue triggers, account merge and deletion know the column", async () => {
   assert.ok(SCHEMA_VERSION >= 201);
   for (const name of ["row_activity_insert", "row_activity_update"])
-    assert.ok(await one("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=?", name), name);
+    assert.ok(
+      sql.name === "sqlite"
+        ? await one("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=?", name) // sqlite-only
+        : await one("SELECT 1 FROM pg_trigger WHERE tgname LIKE ?", `${name}%`),
+      name,
+    );
   assert.equal(USER_REFERENCES["row_activity.user_id"], "move");
   assert.match(readFileSync(join(import.meta.dirname, "../lib/account-deletion.ts"), "utf8"), /UPDATE row_activity SET user_id=NULL/);
 });

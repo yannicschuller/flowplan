@@ -175,7 +175,7 @@ test("a reply goes only to the requester: Reply-To with the record's token, [SD-
   const shown = (await comments(editor, rowId)).find((c) => c.id === reply.id)!;
   assert.equal(shown.kind, "external_reply");
   assert.equal(shown.locked, true);
-  const audit = (await one<{ detail: string }>("SELECT detail FROM audit WHERE action='requester.reply' ORDER BY rowid DESC LIMIT 1"))!.detail;
+  const audit = (await one<{ detail: string }>(`SELECT detail FROM audit WHERE action='requester.reply' ORDER BY created_at DESC,${process.env.DATABASE_URL ? "xmin::text::bigint DESC,ctid DESC" : "rowid DESC"} LIMIT 1`))!.detail;
   assert.doesNotMatch(audit, /customer\.test|schauen/);
   // A second reply threads to the first.
   await create(editor, { action: "comment.create", pageId: desk, rowId, kind: "external_reply", body: "Nachtrag" });
