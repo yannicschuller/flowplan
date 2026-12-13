@@ -297,6 +297,17 @@ label.hit-check {
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
   }
+  /* The small switches of a record's comments – "Kommentare | Aktivität |
+     Alles" (#1091) and "Intern | Antwort" (#1093): drawn as they are, 44 px
+     high to hit (side by side, so they only grow upwards and downwards). */
+  :where(.record-feed-switch, .record-comment-kind) > button {
+    position: relative;
+  }
+  :where(.record-feed-switch, .record-comment-kind) > button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
 }
 /* ===== Hit areas on touch screens of any width (#681): an iPad, a phone in
    landscape. From 768 px they keep the layout of a desktop window – its
@@ -874,6 +885,11 @@ label.hit-check {
   }
   .sidebar-hide {
     width: 44px;
+    height: 44px;
+  }
+  /* The tabs Seiten, Chat and Kalender (#1082): 44 px each. */
+  .sidebar-tab {
+    min-width: 44px;
     height: 44px;
   }
   .sidebar-tools > button {
