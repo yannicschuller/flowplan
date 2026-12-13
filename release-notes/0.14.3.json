@@ -95,8 +95,8 @@
       ]
     },
     {
-      "de": "Desktop-App 1.5.0: Platz für die Fensterknöpfe in der Kopfleiste (macOS), Mica hinter der Seitenleiste (Windows 11), „Offline verfügbar“ bleibt in der Offline-Kopie, und Erledigt, Morgen und Antworten wirken direkt an Mitteilungen – auch an Aufgaben, die dir jemand gegeben hat.",
-      "en": "Works with the desktop app 1.5.0: room for the window buttons in the top bar (macOS), Mica behind the sidebar (Windows 11), “Available offline” stays in the offline copy, and Done, Tomorrow and Reply act right on notifications – also on tasks someone gave you."
+      "de": "Desktop-App 1.5.0: Platz für die Fensterknöpfe in der Kopfleiste (macOS), Mica hinter der Seitenleiste (Windows 11), „Offline verfügbar“ bleibt in der Offline-Kopie, Erledigt, Morgen und Antworten wirken direkt an Mitteilungen, und die Instanzleiste zeigt Symbol und Akzentfarbe des Arbeitsbereichs.",
+      "en": "Works with the desktop app 1.5.0: room for the window buttons in the top bar (macOS), Mica behind the sidebar (Windows 11), “Available offline” stays in the offline copy, Done, Tomorrow and Reply act right on notifications, and the instance rail shows the workspace's icon and accent."
     }
   ],
   "fixes": [

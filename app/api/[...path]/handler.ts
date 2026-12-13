@@ -39,6 +39,7 @@ import { notificationFeed } from "@/lib/notification-feed";
 import { notificationAction } from "@/lib/notification-actions";
 import { INBOX_PAGE, inboxNotifications } from "@/lib/notification-inbox";
 import { avatarFor, deleteAvatar, uploadAvatar } from "@/lib/avatars";
+import { workspaceIconOf } from "@/lib/workspace-icon-file";
 import { mediaLibrary } from "@/lib/media-library";
 import { resolveEmbed } from "@/lib/oembed";
 import { instanceSettings } from "@/lib/instance-settings";
@@ -1847,6 +1848,22 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean);
       if (ids.length > MAX_PLACEHOLDER_IDS) throw new HttpError(400, "Ungültige Eingabe.");
       return NextResponse.json({ placeholders: await placeholdersFor(user, ids) }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    // A workspace's uploaded symbol as an image (the desktop app's instance
+    // rail, lib/desktop-identity.ts): for its members and guests. The address
+    // carries the version (?v=), so it is kept for long.
+    if (path.length === 2 && path[0] === "workspace-icon") {
+      const file = await workspaceIconOf(user, path[1]);
+      return new Response(new Uint8Array(file.data), {
+        headers: {
+          "Content-Type": file.mime,
+          "Content-Length": String(file.data.length),
+          "Cache-Control": "private, max-age=604800, immutable",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
+      });
     }
     // A face uploaded for a workspace's look (#196): for its members and guests.
     if (path.length === 2 && path[0] === "workspace-fonts") return fontResponse(await workspaceFontFile(path[1], { user }));

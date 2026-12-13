@@ -15,6 +15,7 @@ import { useEffect, useRef } from "react";
 import { ArrowsIn, ArrowsOut, CornersIn, CornersOut, PictureInPicture, SquaresFour, UserSquare, WifiLow, X } from "@phosphor-icons/react";
 import { formatCombo, isMacPlatform, matchAction } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
+import { setIdentityCall } from "@/lib/desktop-identity";
 import { callKeyAction, CALL_SHORTCUTS, focusContext } from "@/lib/calls/shortcuts";
 import { useT } from "../i18n";
 import type { CallSession, SessionView } from "./call-session";
@@ -185,10 +186,13 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
     try {
       app?.callActive?.(true);
     } catch {}
+    // The green dot by this profile's tile in the app's instance rail.
+    setIdentityCall(true);
     return () => {
       try {
         app?.callActive?.(false);
       } catch {}
+      setIdentityCall(false);
       window.removeEventListener("flowplan:call-mute", muteFromApp);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);

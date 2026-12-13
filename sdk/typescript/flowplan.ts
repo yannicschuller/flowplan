@@ -7641,6 +7641,11 @@ export class FlowplanClient {
     return this.request("GET", `/api/notebook-library/${encodeURIComponent(assetId)}`, {}, options);
   }
 
+  /** A workspace's uploaded symbol as an image — For members and guests of the workspace. Only for a symbol that is an uploaded image (PNG, JPEG or WebP); emoji and library symbols answer 404. The optional `v` is a version the desktop app's instance rail adds so its copy can be kept. (GET /api/workspace-icon/{workspaceId}) */
+  async workspaceIconImage(workspaceId: string, options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/workspace-icon/${encodeURIComponent(workspaceId)}`, {}, options);
+  }
+
   /** Profile picture of a person you share a workspace with (GET /api/avatars/{userId}) */
   async avatar(userId: string, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/avatars/${encodeURIComponent(userId)}`, {}, options);

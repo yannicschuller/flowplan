@@ -119,6 +119,7 @@ import { appCopyHolds } from "@/lib/offline-assets";
 import { BUILD_META } from "@/lib/stale-copy";
 import { useOfflineRefresh } from "./offline-refresh";
 import { useDesktopOfflineKeep, useOfflineKeep } from "./use-offline-keep";
+import { useDesktopIdentity } from "./desktop-identity";
 import { optInDesktopChrome } from "@/lib/desktop-chrome";
 import type { KeepItem } from "@/lib/offline-keep";
 import { joinRefusalText } from "./join-refusal";
@@ -2843,6 +2844,10 @@ export default function WorkspaceApp({
   useEffect(() => {
     optInDesktopChrome();
   }, []);
+  // The desktop app's instance rail (desktop 1.5.0, lib/desktop-identity.ts):
+  // this profile's tile shows the workspace's symbol on the accent the
+  // person sees, and dots for their own call and do-not-disturb.
+  useDesktopIdentity(boot.workspace, shownLook?.theme?.accent);
   // Pages made offline (#370) open in the editor, a database, a board or a
   // notebook. While the device's copy of the app's files does not hold
   // this page's build completely (an update whose files are not stored yet,

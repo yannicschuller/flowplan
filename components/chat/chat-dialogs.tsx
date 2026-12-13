@@ -20,6 +20,7 @@ import { chatHash, type ChatMessage } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { OwnStatus } from "@/lib/chat-presence";
 import { refreshPresence } from "./presence";
+import { OWN_STATUS_EVENT } from "@/lib/desktop-identity";
 
 const DIRECT_OTHERS = 8;
 // How many people one request may invite to a new private channel or add
@@ -376,6 +377,8 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       await api("/api/command", { action: "chat.quiet", quiet: quietOn && from !== null && to !== null && from !== to ? { from, to, timeZone } : null });
       refreshPresence(workspaceId);
+      // The desktop app's rail shows do-not-disturb by the tile (components/desktop-identity.tsx).
+      window.dispatchEvent(new Event(OWN_STATUS_EVENT));
       onClose();
     } catch (e) {
       reportError(e);

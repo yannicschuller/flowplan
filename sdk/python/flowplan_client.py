@@ -5169,6 +5169,10 @@ class FlowplanClient:
         """Picture of an own sticker or paper template — Stickers only for the person they belong to, paper templates for members of their workspace. (GET /api/notebook-library/{assetId})"""
         return self._bytes("GET", "/api/notebook-library/" + _p(asset_id), headers=headers)
 
+    def workspace_icon_image(self, workspace_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A workspace's uploaded symbol as an image — For members and guests of the workspace. Only for a symbol that is an uploaded image (PNG, JPEG or WebP); emoji and library symbols answer 404. The optional `v` is a version the desktop app's instance rail adds so its copy can be kept. (GET /api/workspace-icon/{workspaceId})"""
+        return self._bytes("GET", "/api/workspace-icon/" + _p(workspace_id), headers=headers)
+
     def avatar(self, user_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
         """Profile picture of a person you share a workspace with (GET /api/avatars/{userId})"""
         return self._bytes("GET", "/api/avatars/" + _p(user_id), headers=headers)
