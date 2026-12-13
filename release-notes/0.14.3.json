@@ -137,6 +137,13 @@
       "issues": [
         1101
       ]
+    },
+    {
+      "de": "Gemeinsam schreiben: Der Cursor der anderen steht beim Tippen am Ende einer Überschrift direkt hinter ihrem letzten Buchstaben. Vorher schwebte er dort etwa zwei Zeichen weiter rechts im Leeren – zwischen Text und Cursor lag das unsichtbare Link-Symbol der Überschrift.",
+      "en": "Writing together: someone typing at the end of a heading now has their cursor right after their last letter. Before, it floated about two characters further right in empty space, because the heading's hidden link symbol sat between the text and the cursor.",
+      "issues": [
+        1102
+      ]
     }
   ]
 }
