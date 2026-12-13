@@ -225,6 +225,13 @@
       "issues": [
         1112
       ]
+    },
+    {
+      "de": "Uhrzeit: Die Vorschau unter „Aufgabe hinzufügen“ in Meine Aufgaben zeigte auf Englisch 12 Stunden („01:00 PM“), auch wenn 24 Stunden galten. Sie folgt jetzt der Einstellung, „Automatisch“ im Browser seinem Regionalformat (etwa en-GB), und 12 Stunden stehen ohne führende Null („1:00 PM“).",
+      "en": "Time format: the preview below “Add a task” in My tasks showed 12 hours in English (“01:00 PM”) even with 24 hours set. It now follows the setting, “Automatic” in a browser follows its regional format (such as en-GB), and 12 hours show without a leading zero (“1:00 PM”).",
+      "issues": [
+        1117
+      ]
     }
   ]
 }

@@ -177,7 +177,9 @@
 // moves, each by the same rule (tasks.batch with each item's own `due`).
 // Dragging to a group keeps the group's dates (lib/board-due.ts).
 import { clockOptions } from "@/lib/clock";
+import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "./i18n";
+import { localeTag } from "@/lib/i18n";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { otherWidgetFilters } from "@/lib/home-task-filters";
 import dynamic from "next/dynamic";
@@ -427,6 +429,11 @@ export function MyTasks({
 }) {
   const t = useT();
   const locale = useLocale();
+  // Dates and times in the page's language tag ("English" is "en-GB": 24
+  // hours, "13 Dec"), never the bare "en" (Intl reads it as US English,
+  // #1117); `clock` renders the chips again when the clock changes.
+  const tag = localeTag(locale);
+  const clock = useClockVersion();
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [others, setOthers] = useState<Others>([]);
   const [personal, setPersonal] = useState<Personal>({ pageId: null, canAdd: false });
@@ -904,9 +911,9 @@ export function MyTasks({
     if (!found) return "";
     const at = reminderLocalDate(found.wall, 0);
     if (!at) return "";
-    const time = at.toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }));
-    return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
-  }, [draft, locale]);
+    const time = at.toLocaleTimeString(tag, clockOptions({ hour: "2-digit", minute: "2-digit" }, tag));
+    return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(tag, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
+  }, [draft, locale, tag, clock]);
   // #1024: the due date the text names ("morgen", "Freitag 15:00"), or
   // the first day of a repeat, shown as a chip before saving:
   // "Morgen, Fr. 11. Dez.".
@@ -915,7 +922,7 @@ export function MyTasks({
     const found = draftDue(draft, { today: now, locale });
     if (!found) return "";
     const days = Math.round((Date.parse(`${found.date}T00:00:00Z`) - Date.parse(`${now}T00:00:00Z`)) / 864e5);
-    const date = new Date(`${found.date}T00:00:00Z`).toLocaleDateString(locale, {
+    const date = new Date(`${found.date}T00:00:00Z`).toLocaleDateString(tag, {
       weekday: "short",
       day: "numeric",
       month: "short",
@@ -926,10 +933,10 @@ export function MyTasks({
     let time = "";
     if (found.time) {
       const [h, m] = found.time.split(":").map(Number);
-      time = ` ${new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit", timeZone: "UTC" }))}`;
+      time = ` ${new Date(Date.UTC(2000, 0, 1, h, m)).toLocaleTimeString(tag, clockOptions({ hour: "2-digit", minute: "2-digit", timeZone: "UTC" }, tag))}`;
     }
     return `${relative ? `${relative}, ` : ""}${date}${time}`;
-  }, [draft, locale, t]);
+  }, [draft, locale, tag, t, clock]);
   // #978: the repeat the text names ("jeden Montag"), shown as a chip
   // before saving – a database's record counts from its date, without
   // "nach Erledigung".

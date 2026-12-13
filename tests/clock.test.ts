@@ -175,3 +175,101 @@ test("each person saves their choice; it comes with the bootstrap on every devic
   assert.deepEqual(await command(anna, { action: "profile.clock", clock: "auto" }), { clock: "auto" });
   assert.equal((await one<{ clock: string | null }>("SELECT clock FROM users WHERE id=?", anna.id))?.clock, null, "automatic is stored as NULL");
 });
+
+// #1117: "Hello today 13:00 !20m" in My tasks showed "01:00 PM" in English
+// with a clock set to 24 hours – the chips formatted in the bare "en" (US
+// English to Intl), and "Automatic" in a browser took the language's clock
+// even where the browser names a region with 24 hours (en-DK, en-GB).
+const browser = (languages: unknown, language?: unknown) => {
+  g.window = { navigator: { languages, language } };
+};
+
+test("the clock that applies: choice, then device, then the browser's region, then the language", () => {
+  for (const device of [true, false, null, undefined])
+    for (const regional of [true, false, null, undefined]) {
+      assert.equal(pref.clockHours("24", device, regional), 24);
+      assert.equal(pref.clockHours("12", device, regional), 12);
+      const expected = typeof device === "boolean" ? (device ? 24 : 12) : typeof regional === "boolean" ? (regional ? 24 : 12) : null;
+      assert.equal(pref.clockHours("auto", device, regional), expected, `auto, device ${device}, browser ${regional}`);
+    }
+});
+
+test("the browser's region counts for the page's language only, and only with a region", () => {
+  assert.equal(pref.regionalHours24(en, ["en-DK", "en-US"]), true);
+  assert.equal(pref.regionalHours24(en, ["en-US", "en-GB"]), false, "the first one in the browser's order");
+  assert.equal(pref.regionalHours24(us, ["de-DE", "en-GB"]), true);
+  assert.equal(pref.regionalHours24(de, ["en-US"]), null, "a German page in a US browser keeps German's clock");
+  assert.equal(pref.regionalHours24(en, ["en", "de-DE"]), null, "\"en\" alone names no region");
+  assert.equal(pref.regionalHours24(en, ["en-US-u-hc-h23"]), true, "an explicit hour cycle in the browser's tag");
+  assert.equal(pref.regionalHours24(undefined, ["en-GB"]), null);
+  assert.equal(pref.regionalHours24(en, [42, null, "en_GB"]), true);
+  assert.equal(pref.languageHours("en-GB"), 24);
+  assert.equal(pref.languageHours("en-US"), 12);
+  assert.equal(pref.languageHours("de-DE"), 24);
+  assert.equal(pref.languageHours(undefined), null);
+});
+
+test("automatic in a browser: its region for the language, else the language's clock", () => {
+  browser(["en-DK", "en-US"]);
+  assert.equal(clock.browserHours24(us), true);
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "English (US) page in a browser set to English (Denmark)");
+  browser(["en-US"], "en-US");
+  assert.match(clock.formatTimeOfDay(evening, en), /^9:05\spm$/i, "English page in a US browser");
+  browser(["de-DE"], "de-DE");
+  assert.equal(clock.browserHours24(en), null);
+  assert.equal(clock.formatTimeOfDay(evening, en), "21:05", "no English in the browser: the language's (en-GB)");
+  assert.match(clock.formatTimeOfDay(evening, us), /^9:05\sPM$/);
+  browser(undefined, "en-GB");
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "navigator.language alone");
+  // The device (an app) wins over the browser; the choice over both.
+  g.window = { navigator: { languages: ["en-GB"] }, FlowplanApp: { hours24: false } };
+  assert.match(clock.formatTimeOfDay(evening, us), /^9:05\sPM$/);
+  clock.setClockPrefLocal("12");
+  browser(["en-GB"]);
+  assert.match(clock.formatTimeOfDay(evening, us), /^9:05\sPM$/);
+  clock.setClockPrefLocal("24");
+  browser(["en-US"]);
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05");
+});
+
+test("12 hours never with a leading zero – also where the clock is the language's", () => {
+  const morningish = new Date(2026, 11, 13, 13, 0);
+  const tags = [de, en, us, localeTag("zh-Hant"), localeTag("fr")];
+  const browsers = [undefined, ["en-US"], ["en-GB"], ["en-DK"], ["de-DE"]];
+  for (const choice of ["auto", "24", "12"] as const)
+    for (const device of [undefined, true, false])
+      for (const languages of browsers)
+        for (const tag of tags) {
+          g.window = { ...(languages ? { navigator: { languages } } : {}), ...(device === undefined ? {} : { FlowplanApp: { hours24: device } }) };
+          clock.setClockPrefLocal(choice);
+          const where = `${choice} ${device} ${languages} ${tag}`;
+          for (const at of [morning, morningish]) {
+            const text = clock.formatTimeOfDay(at, tag);
+            assert.doesNotMatch(text, /(^|\D)0\d:\d\d\s?(AM|PM)/i, where);
+            assert.doesNotMatch(text, /(上午|下午)0\d/, where);
+            // The options alone, as the chips of My tasks use them.
+            const chip = at.toLocaleTimeString(tag, clock.clockOptions({ hour: "2-digit", minute: "2-digit" }, tag));
+            assert.doesNotMatch(chip, /(^|\D)0\d:\d\d\s?(AM|PM)/i, where);
+          }
+        }
+  delete g.window;
+  clock.setClockPrefLocal("auto");
+  assert.deepEqual(clock.clockOptions({ hour: "2-digit", minute: "2-digit" }, us), { hour: "numeric", minute: "2-digit", hourCycle: "h12" });
+  assert.deepEqual(clock.clockOptions({ hour: "2-digit", minute: "2-digit" }, de), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  assert.deepEqual(clock.clockOptions({ hour: "2-digit" }), { hour: "2-digit" }, "no tag (the server): as given");
+});
+
+test("the browser's copy is not primed on the server (one module for every request)", () => {
+  assert.match(read("lib/clock.ts"), /if \(primed \|\| value === undefined \|\| typeof window === "undefined"\) return;/);
+});
+
+test("My tasks formats its chips in the page's tag and renders them again when the clock changes", () => {
+  const source = read("components/my-tasks.tsx");
+  assert.match(source, /const tag = localeTag\(locale\);/);
+  assert.match(source, /const clock = useClockVersion\(\);/);
+  assert.doesNotMatch(source, /toLocale(Time|Date)?String\(locale\b/, "never the bare language code");
+  assert.match(source, /\[draft, locale, tag, clock\]/);
+  assert.match(source, /\[draft, locale, tag, t, clock\]/);
+  for (const file of ["components/messenger-settings.tsx", "components/meeting-block.tsx"])
+    assert.doesNotMatch(read(file), /(toLocale(Time|Date)?String|DateTimeFormat)\(locale\b/, file);
+});

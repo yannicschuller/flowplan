@@ -18,6 +18,7 @@ import {
   type TelegramLink,
 } from "@/lib/messenger-services";
 import { useLocale, useT } from "./i18n";
+import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
 import { Select } from "./select";
 import { SettingGroup, SettingRow, StatusBadge, Switch } from "./settings-ui";
@@ -472,8 +473,8 @@ function TelegramBotLink({ onLinked, onCancel }: { onLinked: (next: MessengerOve
           </small>
           <small className="muted" role="status">
             {t(
-              `Wartet auf Telegram … gültig bis ${new Date(link.expires).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }))}`,
-              `Waiting for Telegram … valid until ${new Date(link.expires).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }))}`,
+              `Wartet auf Telegram … gültig bis ${new Date(link.expires).toLocaleTimeString(localeTag(locale), clockOptions({ hour: "2-digit", minute: "2-digit" }))}`,
+              `Waiting for Telegram … valid until ${new Date(link.expires).toLocaleTimeString(localeTag(locale), clockOptions({ hour: "2-digit", minute: "2-digit" }))}`,
             )}
           </small>
         </div>
