@@ -77,6 +77,19 @@ test("the content script finds the article, not navigation, ads or comments", ()
   window.close();
 });
 
+// A lazy image whose real address is only in the <noscript> next to it,
+// which a page with scripts on holds as text: parsed inertly (DOMParser, no
+// innerHTML – addons.mozilla.org's linter, #937).
+test("the content script reads a lazy image's address from its noscript text", () => {
+  const window = new Window({ url: "https://news.example/blog/lazy.html" });
+  window.document.write(ARTICLE.replace('<img data-src="/bilder/plan.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Plan">', '<img class="lazy" alt="Plan"><noscript id="ns"></noscript>'));
+  window.document.getElementById("ns")!.textContent = '<img src="/bilder/echt.png" alt="Plan">';
+  const article = extract.extractArticle(window.document as unknown as Document);
+  assert.match(article.html, /src="https:\/\/news\.example\/bilder\/echt\.png"/);
+  assert.doesNotMatch(article.html, /noscript/);
+  window.close();
+});
+
 test("the content script takes the selection as HTML and text", () => {
   const window = new Window({ url: "https://news.example/x" });
   window.document.write(`<body><p id="a">Vorher <b>fett</b> und <a href="/ziel">Link</a> danach.</p><p>Rest</p></body>`);
@@ -298,6 +311,26 @@ test("the extension asks for minimal permissions and ships its strings", () => {
   assert.equal(de.menuHighlight.message, "In Flowplan markieren");
   const sources = ["popup.html", "popup.js", "background.js", "api.js"].map((f) => readFileSync(`extensions/browser/${f}`, "utf8")).join("\n");
   for (const key of new Set([...sources.matchAll(/(?:msg\(|data-i18n=)"([A-Za-z]+)"/g)].map((m) => m[1]))) assert.ok(en[key], key);
+});
+
+// #937: one source tree, a manifest per store – Chrome's service worker,
+// Firefox's event page with the Gecko id and data-collection declaration.
+test("the packages get a manifest per browser", async () => {
+  const { targetManifest } = await import("../scripts/extension-zip.mjs");
+  const manifest = JSON.parse(readFileSync("extensions/browser/manifest.json", "utf8"));
+  const chrome = targetManifest(manifest, "chrome");
+  assert.deepEqual(chrome.background, { service_worker: "background.js" });
+  assert.equal(chrome.browser_specific_settings, undefined);
+  assert.equal(chrome.minimum_chrome_version, manifest.minimum_chrome_version);
+  const firefox = targetManifest(manifest, "firefox");
+  assert.deepEqual(firefox.background, { scripts: ["api.js", "background.js"] });
+  assert.equal(firefox.minimum_chrome_version, undefined);
+  assert.equal(firefox.browser_specific_settings.gecko.id, "web-clipper@flowplan.org");
+  assert.ok(firefox.browser_specific_settings.gecko.data_collection_permissions.required.length);
+  assert.deepEqual(firefox.permissions, manifest.permissions);
+  assert.deepEqual(firefox.optional_host_permissions, manifest.optional_host_permissions);
+  for (const size of Object.values(manifest.icons) as string[]) assert.ok(readFileSync(`extensions/browser/${size}`).length, size);
+  assert.throws(() => targetManifest(manifest, "safari"));
 });
 
 // #903: the popup goes back to the setup when the instance refuses the token
