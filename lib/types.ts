@@ -469,6 +469,8 @@ export type Bootstrap = {
   whiteboardCanvas?: import("./whiteboard-canvas-pref").WhiteboardCanvasPref;
   // "Seiten öffnen" (#859, lib/page-open-pref.ts).
   pageOpen?: import("./page-open-pref").PageOpenPref;
+  // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
+  sidebarTabs?: boolean;
   // "Seiten öffnen zum" (#938, lib/page-mode.ts).
   pageMode?: import("./page-mode").PageMode;
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).

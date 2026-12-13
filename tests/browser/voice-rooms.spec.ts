@@ -36,6 +36,7 @@ test("a voice room is joined with one click in the sidebar and lists who is in i
   const channelId = (await r.json()).id as string;
 
   await page.goto(`${origin}/#home`);
+  await page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
   const nav = page.locator("[data-chat-nav]");
   await expect(nav).toBeVisible({ timeout: 60_000 });
   const room = nav.locator(`[data-voice-room="${channelId}"]`);

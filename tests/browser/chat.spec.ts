@@ -46,6 +46,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
 
     // Olga: the sidebar's Chat section, "Allgemein", a message with a mention.
     await o.page.reload();
+    await o.page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     const oNav = o.page.locator("[data-chat-nav]");
     await expect(oNav).toBeVisible({ timeout: 60_000 });
     await oNav.getByRole("link", { name: /^Allgemein/ }).click();
@@ -61,6 +62,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
 
     // Ben: the mention as a badge, read once opened.
     await b.page.goto(`${origin}/#workspace=${wid}`);
+    await b.page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     const bNav = b.page.locator("[data-chat-nav]");
     await expect(bNav).toBeVisible({ timeout: 60_000 });
     const bRow = bNav.getByRole("link", { name: /^Allgemein/ });
@@ -115,6 +117,7 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await dmField.press("Enter");
     await expect(o.page.locator("[data-chat-message]").filter({ hasText: "Nur für dich" })).toBeVisible();
     await b.page.goto(`${origin}/#home`);
+    await b.page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
     const dmRow = b.page.locator("[data-chat-nav]").getByRole("link", { name: /^Olga Ost/ });
     await expect(dmRow.locator(".chat-nav-count")).toHaveText("1", { timeout: 30_000 });
     await dmRow.click();

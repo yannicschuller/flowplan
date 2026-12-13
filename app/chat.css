@@ -97,6 +97,42 @@
   color: var(--blue);
 }
 
+/* The sidebar's Chat tab (#1082): the section's name as a plain heading
+   (it does not fold there), the filter field sticky above the list and
+   "Ungelesene zuerst" beside it. */
+.chat-nav-tab-title {
+  margin: 0;
+  font: inherit;
+  cursor: default;
+}
+.chat-nav-tools {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  /* A narrow sidebar: the button wraps below the field. */
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0 10px 6px;
+  background: var(--sidebar);
+}
+.chat-nav-tools > .chat-nav-filter {
+  flex: 1 1 130px;
+  min-width: 0;
+  margin: 0;
+}
+.chat-nav-unread-first {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chat-nav-unread-first.active {
+  color: var(--blue);
+  font-weight: 600;
+}
+
 /* ---- The screen ---- */
 .chat-screen {
   display: flex;

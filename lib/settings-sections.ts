@@ -215,6 +215,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "sidebar-tools",
       },
       {
+        title: { de: "Seitenleiste mit Tabs", en: "Sidebar with tabs" },
+        keywords: { de: "seitenleiste tabs reiter seiten chat kalender meetings liste umschalten", en: "sidebar tabs pages chat calendar meetings list switch" },
+        anchor: "sidebar-tabs",
+        level: "normal",
+      },
+      {
         title: { de: "Seitensymbol", en: "Page icon" },
         keywords: { de: "symbol icon emoji titel neben über klein groß cover kopf", en: "icon emoji title next to inline above small large cover header" },
         anchor: "page-icon",

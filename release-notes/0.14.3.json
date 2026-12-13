@@ -3,17 +3,32 @@
     {
       "de": "Ticketnummern: Wird eine Text- oder Zahl-Eigenschaft zur Ticketnummer, übernimmt Flowplan auf Wunsch vorhandene Nummern wie 17 oder PRJ-17 – mit Vorschau und Kopie der alten Werte. Auch der CSV-Import füllt die Ticketnummer, und „Nächste Nummer“ legt fest, wo neue Einträge weiterzählen.",
       "en": "Ticket numbers: when a text or number property becomes the ticket number, Flowplan can keep existing numbers like 17 or PRJ-17, with a preview and a copy of the old values. The CSV import fills the ticket number too, and “Next number” sets where new records continue.",
-      "issues": [1087]
+      "issues": [
+        1087
+      ]
     },
     {
       "de": "Feste Kommentare: Eine Datenbank lässt sich so einstellen, dass Kommentare zu Einträgen nach dem Absenden nicht mehr bearbeitet oder gelöscht werden – Korrekturen sind ein neuer Kommentar. Eigentümer des Arbeitsbereichs können einen trotzdem entfernen; das wird protokolliert und bleibt sichtbar.",
       "en": "Locked comments: a database can be set so that comments on its records can't be edited or deleted once sent; corrections are a new comment. Owners of the workspace can still remove a comment; that is logged and stays visible as “Comment removed by …”.",
-      "issues": [1090, 1064]
+      "issues": [
+        1090,
+        1064
+      ]
     },
     {
       "de": "Datenbanken: Jeder Eintrag zeigt neben den Kommentaren seine Aktivität – wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen. Nur Eigenschaften, die du sehen darfst; auch per API und MCP.",
       "en": "Databases: every record shows its activity next to its comments – who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored. Only properties you may see; also through the API and MCP.",
-      "issues": [1091, 1064]
+      "issues": [
+        1091,
+        1064
+      ]
+    },
+    {
+      "de": "Seitenleiste mit Tabs: Seiten, Chat und Kalender haben je einen eigenen Tab mit der ganzen Höhe – der Kalender mit Monat, heutigen Terminen und „Jetzt beitreten“ für Meetings. Ungelesenes steht am Chat-Tab, Alt+1/2/3 wechselt. Abschaltbar unter Einstellungen → Darstellung.",
+      "en": "Sidebar with tabs: pages, chat and calendar each get a tab with the full height – the calendar with a month, today's events and “Join now” for meetings. Unread messages show on the Chat tab, Alt+1/2/3 switches. Can be switched off under Settings → Appearance.",
+      "issues": [
+        1082
+      ]
     }
   ],
   "improvements": [
@@ -24,29 +39,39 @@
     {
       "de": "Whiteboards: „Seite verknüpfen“ findet jetzt auch Datenbankeinträge direkt über ihren Titel – mit Datenbank und Symbol. Erwähnungen in Notizen und Texten zeigen das Symbol der Seite oder des Eintrags, auch im Export. „In Seite umwandeln“ sagt klarer, dass der Eintrag seine Datenbank verlässt.",
       "en": "Whiteboards: “Link page” now also finds database records directly by their title, with their database and icon. Mentions in notes and texts show the page's or record's icon, in exports too. “Turn into page” says more clearly that the record leaves its database.",
-      "issues": [1086]
+      "issues": [
+        1086
+      ]
     },
     {
       "de": "Meine Aufgaben: „Zuweisen …“ im Menü einer Aufgabe und in der Auswahl gibt Aufgaben aus Dokumenten und Datenbankeinträge anderen Personen – nur wer sie sehen darf, bei Bedarf mehrere. Die Person wird wie im Editor benachrichtigt, „Rückgängig“ holt die Zuweisung zurück.",
       "en": "My tasks: “Assign …” in a task's menu and in the selection gives document tasks and database records to other people – only people who may see them, several where allowed. They are notified as in the editor, and “Undo” brings the old assignee back.",
-      "issues": [1089]
+      "issues": [
+        1089
+      ]
     },
     {
       "de": "MCP: KI-Assistenten legen jetzt auch synchronisierte Blöcke, Abfrage-Blöcke und verknüpfte Datenbanken an – als Direktiven wie :::synced, ::query{…} und ::database{source=…}, mit denselben Rechten wie im Editor. Beim Lesen kommen sie genau so zurück, wie sie sich wieder schreiben lassen.",
       "en": "MCP: AI assistants can now also create synced blocks, query blocks and linked databases – as directives like :::synced, ::query{…} and ::database{source=…}, with the same rights as in the editor. Reading a page returns them exactly as they can be written back.",
-      "issues": [920]
+      "issues": [
+        920
+      ]
     }
   ],
   "fixes": [
     {
       "de": "Widgets: Einträge einer Datenbank ohne Status oder Erledigt-Kästchen (etwa Termine mit Datum und Teilnehmern) zählen nicht mehr als Aufgaben – wie in „Meine Aufgaben“. Das gestrige Meeting erscheint nicht mehr als überfällig.",
       "en": "Widgets: records of a database without a status or done checkbox (such as events with a date and participants) no longer count as tasks, as in My tasks. Yesterday's meeting no longer shows as overdue.",
-      "issues": [1085]
+      "issues": [
+        1085
+      ]
     },
     {
       "de": "Import: Anytype-Exporte von Windows werden gelesen – ihre ZIPs trennen Ordner mit Backslashes und galten als „Beschädigtes ZIP-Archiv“. Ältere Anytype-Exporte werden erkannt, ZIP-Fehler sagen genau, was nicht stimmt, und die Rückfrage beim Abbrechen hat nicht mehr zwei Knöpfe „Abbrechen“.",
       "en": "Import: Anytype exports made on Windows are read; their ZIPs separate folders with backslashes and counted as a “Damaged ZIP archive”. Older Anytype exports are recognised, ZIP errors say what is wrong, and the cancel question no longer has two “Cancel” buttons.",
-      "issues": [1088]
+      "issues": [
+        1088
+      ]
     }
   ]
 }

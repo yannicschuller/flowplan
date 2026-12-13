@@ -632,6 +632,94 @@ kbd,
 .main-nav .selected {
   font-weight: 600;
 }
+/* Tabs in the sidebar (#1082, components/sidebar-tabs.tsx): below the
+   navigation, which then stays put above the list; icons, the active tab
+   with its name, a badge of unread chat messages on the Chat tab. */
+.sidebar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 10px 8px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.sidebar-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.sidebar-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sidebar-tab.active {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+.sidebar-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-tab:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+.sidebar-tab-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.sidebar-tab-dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.sidebar-panel[hidden] {
+  display: none;
+}
+/* With tabs the navigation stands outside the list: it keeps its height. */
+.sidebar > .main-nav {
+  flex-shrink: 0;
+}
+@media (max-width: 767.98px) {
+  .sidebar-tab {
+    height: 34px;
+    font-size: var(--text-base);
+  }
+}
+
 /* Navigation, favourites and page tree scroll together, so the tree gets
    all the height the window has. */
 .sidebar-scroll {

@@ -14,6 +14,7 @@ import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { meetingLive } from "@/lib/sidebar-month";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { joinCall } from "../calls/call-store";
@@ -83,7 +84,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
     else days.push({ label, items: [i] });
   }
   const item = (i: MeetingListItem) => {
-    const live = i.status === "scheduled" && (i.call || (i.start <= now && now < i.end));
+    const live = meetingLive(i, now);
     const meta = [
       i.people === 1 ? t("1 Person", "1 person") : t(`${i.people} Personen`, `${i.people} people`),
       ...(i.series ? [t("Serie", "Series")] : []),

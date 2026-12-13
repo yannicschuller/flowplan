@@ -92,7 +92,7 @@ export const SECTION_TABS = {
           "edge-swipe",
         ],
       },
-      { id: "navigation", anchors: ["sidebar", "sidebar-tools", "start", "start-screen", "page-open", "page-mode"] },
+      { id: "navigation", anchors: ["sidebar", "sidebar-tabs", "sidebar-tools", "start", "start-screen", "page-open", "page-mode"] },
       {
         id: "editing",
         anchors: [

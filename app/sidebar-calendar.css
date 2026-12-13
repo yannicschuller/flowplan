@@ -1,0 +1,149 @@
+/* The sidebar's Calendar tab (#1082, components/sidebar-calendar.tsx):
+   a small month, today's events and the next meetings. Loaded with the
+   tab only. Light and dark through the app's tokens. */
+.sidebar-calendar {
+  padding: 0 0 8px;
+}
+.sidebar-month {
+  margin: 0 10px 10px;
+  padding: 6px 6px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sidebar-month-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 2px;
+}
+.sidebar-month-name {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text);
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 3px 4px;
+}
+.sidebar-month-name:hover {
+  background: var(--hover);
+}
+.sidebar-month-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.sidebar-month-grid th {
+  padding: 2px 0;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--text-xs);
+}
+.sidebar-month-grid td {
+  position: relative;
+  padding: 1px 0;
+  height: 24px;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-month-grid td > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.sidebar-month-grid td.today > span:first-child {
+  background: var(--blue);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.sidebar-month-grid td.marked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.sidebar-calendar-section {
+  margin-bottom: 8px;
+}
+.sidebar-calendar-section > .collection-nav-heading {
+  margin-top: 4px;
+}
+.sidebar-calendar .sidebar-empty {
+  display: block;
+  margin: 2px 22px 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.sidebar-event,
+.sidebar-meeting > .favorite-nav {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  align-items: center;
+}
+.sidebar-event-time {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 42px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.favorite-nav span.sidebar-event-time small {
+  font-size: var(--text-xs);
+}
+.sidebar-event-title {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-event-now {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ok);
+}
+.sidebar-event.running .sidebar-event-time {
+  color: var(--ok);
+}
+.sidebar-meeting.live > .favorite-nav .sidebar-event-time {
+  color: var(--ok);
+  font-weight: 600;
+}
+.sidebar-meeting-join {
+  display: flex;
+  margin: 2px 12px 6px 22px;
+  width: calc(100% - 34px);
+  justify-content: center;
+}
+.sidebar-calendar-all {
+  color: var(--muted);
+  text-decoration: none;
+}
+.sidebar-calendar-failed {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}

@@ -271,6 +271,15 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Arbeitsbereich im Menü verschieben (fokussiert)", "Move a workspace in the menu (focused)"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown")] },
       ],
     },
+    {
+      // The sidebar's tabs (#1082, lib/sidebar-tabs.ts): the 1st … 3rd tab
+      // shown. Not ⌘/Ctrl + digit – the browser's and the desktop app's tabs.
+      title: t("Seitenleiste", "Sidebar"),
+      items: [
+        { label: t("Tab Seiten / Chat / Kalender", "Pages / Chat / Calendar tab"), keys: [k("Alt+1"), k("Alt+2"), k("Alt+3")] },
+        { label: t("Zwischen den Tabs der Seitenleiste bewegen (Tab fokussiert)", "Move between the sidebar's tabs (tab focused)"), keys: ["←", "→", "Home", "End"] },
+      ],
+    },
     ...(held("favoriteDigits").length
       ? [
           {
