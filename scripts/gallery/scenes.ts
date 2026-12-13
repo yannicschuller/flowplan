@@ -1354,6 +1354,25 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #1095: Google Docs and Drive embeds show a card first (click-to-load,
+    // components/consent-embed.tsx) – nothing of Google loads.
+    id: "google-embed-card",
+    group: "Documents & editor",
+    title: "Google embed before loading",
+    covers: ["components/consent-embed.tsx"],
+    steps: async (page, ctx) => {
+      const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      await editorWith(
+        page,
+        ctx,
+        `<p>Quarterly planning</p><div class="consent-embed" data-consent-embed="${doc}" data-title="Roadmap 2027"><a href="${doc}">Roadmap 2027</a></div><div class="consent-embed" data-consent-embed="${sheet}"><a href="${sheet}">Google Sheets</a></div>`,
+        "Planning",
+      );
+      await page.locator(".consent-embed-card").nth(1).waitFor();
+    },
+  },
+  {
     // #804: cropping a picture of a document, the right edge dragged in.
     id: "image-crop",
     group: "Documents & editor",

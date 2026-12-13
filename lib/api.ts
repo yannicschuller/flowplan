@@ -14,6 +14,7 @@ import { setUserPageIcon, userPageIcon } from "./user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-link-icon";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
+import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "./user-toolbar-layout";
 import { setUserMotion, userMotion } from "./user-motion";
@@ -543,6 +544,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
     // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
+    // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
+    googleEmbedsAuto: await userGoogleEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
     formattingToolbar: await userFormattingToolbar(user.id),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
@@ -657,6 +660,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       mail: !!mailConfig(),
       // Invitation links (#320): for the configurator of a new workspace.
       inviteLinks: await inviteLinksEnabled(),
+      // Google Drive and Docs as click-to-load embeds (#1095, lib/embed-providers.ts).
+      googleEmbeds: (await instanceSettings()).googleEmbeds,
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -1443,6 +1448,10 @@ async function runCommand(
       // lib/quote-shortcut-pref.ts).
       case "profile.quoteShortcut":
         result = await setUserQuoteShortcut(user, b.quoteShortcut);
+        break;
+      // Google embeds load without their card first (#1095, lib/google-embeds-pref.ts).
+      case "profile.googleEmbedsAuto":
+        result = await setUserGoogleEmbedsAuto(user, b.googleEmbedsAuto);
         break;
       // The fixed formatting toolbar shown or hidden (#235, lib/toolbar-pref.ts).
       case "profile.formattingToolbar":

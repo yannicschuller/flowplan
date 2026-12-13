@@ -14,6 +14,11 @@
       "de": "Datenbanken: Jeder Eintrag zeigt neben den Kommentaren seine Aktivität – wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen. Nur Eigenschaften, die du sehen darfst; auch per API und MCP.",
       "en": "Databases: every record shows its activity next to its comments – who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored. Only properties you may see; also through the API and MCP.",
       "issues": [1091, 1064]
+    },
+    {
+      "de": "Google Drive und Docs einbetten: Dateien aus Drive sowie Docs, Tabellen, Präsentationen und Formulare erscheinen in Seiten und Whiteboards zuerst als Karte – erst „Mit Google laden“ kontaktiert Google. Auf Wunsch immer laden; Admins können Google-Einbettungen abschalten.",
+      "en": "Embed Google Drive and Docs: Drive files and Docs, Sheets, Slides and Forms show in pages and whiteboards as a card first; only “Load from Google” contacts Google. Optionally always load; admins can switch Google embeds off.",
+      "issues": [1095]
     }
   ],
   "improvements": [

@@ -1,7 +1,7 @@
 import { Window } from "happy-dom";
 import * as HappyDom from "happy-dom/lib/PropertySymbol.js";
 import { DOMParser as SchemaParser, DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
-import { embedHosts, embedProvider } from "./embed-providers";
+import { embedHosts, embedOpenUrl, embedProvider } from "./embed-providers";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import sanitize from "sanitize-html";
@@ -95,8 +95,22 @@ function embedAttributesOf(result: { tagName: string; attribs: Record<string, st
     "data-embed-v": String(PAGE_EMBED_VERSION),
   };
 }
+// A click-to-load provider's frame (#1095, pasted or imported HTML) becomes
+// its card with the original's link, as the editor stores it. The address
+// is one of the provider's exact player shapes (no quotes or markup).
+const IFRAME = /<iframe\b[^>]*?\bsrc\s*=\s*(["'])([^"'<>]*)\1[^>]*>\s*(?:<\/iframe\s*>)?/gi;
+function consentEmbedCards(html: string) {
+  if (!/<iframe/i.test(html)) return html;
+  return html.replace(IFRAME, (frame, _quote, raw: string) => {
+    const src = raw.replace(/&amp;/g, "&");
+    const provider = embedProvider(src);
+    return provider?.consent
+      ? `<div class="consent-embed" data-consent-embed="${src}"><a href="${embedOpenUrl(src)}">${provider.name}</a></div>`
+      : frame;
+  });
+}
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
-  return sanitize(html, {
+  return sanitize(consentEmbedCards(html), {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
       "img",
@@ -211,6 +225,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-tab",
         "data-tab-body",
         "data-link-card",
+        // A click-to-load embed's player (#1095), checked below.
+        "data-consent-embed",
         "data-link-title",
         "data-link-provider",
         "data-link-description",
@@ -317,6 +333,11 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           const crop = result.tagName === "img" ? cropAttribute(parseCrop(raw)) : null;
           result.attribs = crop ? { ...rest, "data-crop": crop } : rest;
         }
+        // A click-to-load embed (#1095): only a player of such a provider.
+        if ("data-consent-embed" in result.attribs) {
+          const { "data-consent-embed": src, ...rest } = result.attribs;
+          result.attribs = result.tagName === "div" && embedProvider(src || "")?.consent ? { ...rest, "data-consent-embed": src } : rest;
+        }
         if ("data-flow-diagram" in result.attribs || "data-flow-unit" in result.attribs) result.attribs = flowAttributes(result);
         if ("data-query-block" in result.attribs) {
           const { "data-query-block": config, ...rest } = result.attribs;
@@ -329,8 +350,12 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
       },
       // Only the known providers' player URLs survive, not any page on
       // their hosts.
+      // A click-to-load provider's player (#1095) becomes its card: a stored
+      // document never carries a frame that loads on its own.
+      // A click-to-load provider's frame (#1095) never stays a frame (it
+      // became its card before, consentEmbedCards).
       iframe: (tagName, attribs) =>
-        embedProvider(attribs.src || "")
+        embedProvider(attribs.src || "") && !embedProvider(attribs.src || "")?.consent
           ? {
               tagName,
               attribs: {

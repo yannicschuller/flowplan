@@ -7,7 +7,9 @@
 // with their annotations (pdf-board-page.tsx, #455), with page buttons; a
 // double click opens the viewer.
 import { useSyncExternalStore } from "react";
-import { Play, X } from "@phosphor-icons/react";
+import { ArrowSquareOut, Play, X } from "@phosphor-icons/react";
+import { embedOpenUrl, embedProvider } from "@/lib/embed-providers";
+import { consentView, useEmbedConsent } from "@/lib/embed-consent";
 import { useT } from "../i18n";
 import { PdfBoardPage } from "./pdf-board-page";
 import { EMBED_ALLOW, EMBED_SANDBOX, boardEmbed, linkPreviewSchema } from "@/lib/whiteboard-embeds";
@@ -47,7 +49,8 @@ export { pdfPageCount } from "./pdf-board-page";
 export function EmbedShape({ item, transform, interactive = true }: { item: WhiteboardItem; transform: string; interactive?: boolean }) {
   const t = useT();
   const embed = boardEmbed(item);
-  const on = useLoaded(item.id);
+  const clicked = useLoaded(item.id);
+  const consent = useEmbedConsent();
   if (!embed)
     return (
       <g transform={transform}>
@@ -70,6 +73,13 @@ export function EmbedShape({ item, transform, interactive = true }: { item: Whit
   // The exports show a player's still picture where it has one (#455), a
   // file of the board (lib/link-pictures.ts).
   const still = linkPreviewSchema.safeParse(item.preview);
+  // Click-to-load providers (#1095, Google): their own card, loaded right
+  // away only with the person's "always load"; switched off by the
+  // administrators only the link. Exports (not interactive) never load.
+  const provider = embedProvider(embed.src);
+  const view = provider?.consent ? consentView(provider, embed.src, consent, !interactive) : null;
+  const on = view === "off" ? false : clicked || view === "frame";
+  const google = !!provider?.consent;
   return (
     <g transform={transform} data-export-thumb={still.success ? still.data.image : undefined}>
       <rect width={w} height={h} rx={10} fill="#1f2937" filter="url(#wb-shadow)" />
@@ -96,13 +106,22 @@ export function EmbedShape({ item, transform, interactive = true }: { item: Whit
           <div className="wb-embed wb-embed-preview">
             <small>{embed.provider}</small>
             <strong>{item.text || embed.provider}</strong>
-            {interactive && (
+            {interactive && view !== "off" && (
               <button type="button" className="wb-embed-load" data-wb-embed="load" aria-label={t(`${embed.provider} laden`, `Load ${embed.provider}`)}>
-                <Play size={16} weight="fill" /> {t("Laden", "Load")}
+                <Play size={16} weight="fill" /> {google ? t("Mit Google laden", "Load from Google") : t("Laden", "Load")}
               </button>
             )}
+            {google && interactive && (
+              <a className="wb-embed-open" href={embedOpenUrl(embed.src)} data-wb-href={embedOpenUrl(embed.src)} target="_blank" rel="noopener noreferrer">
+                <ArrowSquareOut size={13} /> {t("In Google öffnen", "Open in Google")}
+              </a>
+            )}
             <span className="wb-embed-note">
-              {t(`Erst ein Klick lädt Inhalte von ${new URL(embed.src).hostname}.`, `Content from ${new URL(embed.src).hostname} loads only after a click.`)}
+              {view === "off"
+                ? t("Google-Einbettungen sind auf diesem Server ausgeschaltet.", "Google embeds are switched off on this server.")
+                : google
+                  ? t("Beim Laden werden Daten an Google übertragen.", "Loading this sends data to Google.")
+                  : t(`Erst ein Klick lädt Inhalte von ${new URL(embed.src).hostname}.`, `Content from ${new URL(embed.src).hostname} loads only after a click.`)}
             </span>
           </div>
         )}

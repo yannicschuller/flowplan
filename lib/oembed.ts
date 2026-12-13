@@ -1,5 +1,6 @@
 import { HttpError } from "./auth";
-import { embedFromUrl, embedProvider } from "./embed-providers";
+import { embedAllowed, embedFromUrl, embedProvider } from "./embed-providers";
+import { instanceSettings } from "./instance-settings";
 import { safeFetch } from "./safe-fetch";
 import { scanHtml } from "./html-tokens";
 
@@ -92,7 +93,9 @@ const clip = (value: unknown, max: number) =>
 // Known players become embeds; any other page (via oEmbed discovery or Open
 // Graph data) becomes a link card, never an arbitrary third-party iframe.
 export async function resolveEmbed(raw: string): Promise<ResolvedEmbed> {
-  const known = embedFromUrl(raw);
+  // Google's players only while the administrators allow them (#1095).
+  const policy = { google: (await instanceSettings()).googleEmbeds };
+  const known = embedFromUrl(raw, policy);
   if (known) return { kind: "player", ...known };
   const page = await safeFetch(raw, { maxBytes: 1_500_000 });
   if (page.status >= 400)
@@ -109,7 +112,8 @@ export async function resolveEmbed(raw: string): Promise<ResolvedEmbed> {
   // A player the app knows, announced through oEmbed.
   const player = iframeSrc(String(oembed.html || ""));
   if (player) {
-    const direct = embedProvider(player) ? player : embedFromUrl(player)?.src;
+    const announced = embedProvider(player);
+    const direct = announced ? (embedAllowed(announced, policy) ? player : null) : embedFromUrl(player, policy)?.src;
     if (direct)
       return {
         kind: "player",

@@ -8,7 +8,7 @@ import { FilePdf, VideoCamera } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import { SettingsGroup, SettingsRow } from "../settings-dialog";
-import { embedProviders } from "@/lib/embed-providers";
+import { embedAllowed, embedPolicy, embedProviders } from "@/lib/embed-providers";
 import { embedForUrl, type PlayerEmbed } from "@/lib/whiteboard-embeds";
 
 export function EmbedDialog({
@@ -30,7 +30,7 @@ export function EmbedDialog({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const providers = embedProviders.map((p) => p.name).join(", ");
+  const providers = [...new Set(embedProviders.filter((p) => embedAllowed(p, embedPolicy())).map((p) => p.name))].join(", ");
   return (
     <Modal open={open} onClose={onClose} title={t("Einbetten", "Embed")} sheet className="wb-embed-dialog">
       <form

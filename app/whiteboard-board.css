@@ -281,6 +281,17 @@ a.wb-mention:hover {
 .wb-embed-load:hover {
   background: #e7f5ff;
 }
+.wb-embed-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #dbe4ff;
+  font-size: 12px;
+  text-decoration: none;
+}
+.wb-embed-open:hover {
+  text-decoration: underline;
+}
 .wb-embed-note {
   font-size: 11px;
   color: #adb5bd;

@@ -1,4 +1,5 @@
 import type { DOMOutputSpec, Mark, Node } from "@tiptap/pm/model";
+import { embedOpenUrl, embedProvider } from "./embed-providers";
 import { tabTitle } from "./tabs-commands";
 import { tabsMarkdown, type MarkdownTab } from "./tabs-markdown";
 import { calloutType, documentSchema } from "./document-schema";
@@ -685,6 +686,9 @@ export function htmlToMarkdown(
           : `${markdownText(alt)} ${ct("(nicht verfügbar)", "(not available)")}` + (caption ? ` – ${markdownText(caption)}` : "");
       }
       case "media": {
+        // A click-to-load embed (#1095): the original at Google, not the player.
+        const consent = node.attrs.kind === "embed" ? embedProvider(String(node.attrs.src || "")) : undefined;
+        if (consent?.consent) return markdownLink(String(node.attrs.title || consent.name), embedOpenUrl(String(node.attrs.src)));
         const url = context.url(String(node.attrs.src || "")),
           title = String(
             node.attrs.title ||

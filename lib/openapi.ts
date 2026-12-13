@@ -15,6 +15,7 @@ import { pageIconPrefSchema } from "./page-icon-pref";
 import { externalLinkIconSchema } from "./external-link-icon-pref";
 import { discoveryPanelsSchema } from "./discovery-panels";
 import { quoteShortcutSchema } from "./quote-shortcut-pref";
+import { googleEmbedsAutoSchema } from "./google-embeds-pref";
 import { formattingToolbarSchema } from "./toolbar-pref";
 import { TOOLBAR_BLOCKS, TOOLBAR_BUTTONS, TOOLBAR_DIVIDER, TOOLBAR_ORDER_MAX, toolbarLayoutSchema } from "./toolbar-layout";
 import { motionPrefSchema } from "./motion-pref";
@@ -119,7 +120,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.quoteShortcut", "profile.googleEmbedsAuto", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -680,6 +681,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: what typing \"> \" at the start of an empty line in the editor creates – a toggle (\"toggle\", the default) or a quote as in Markdown (\"quote\"). Only that typing shortcut: pasted and imported Markdown \"> text\" stays a quote, and documents and exports do not change.",
     input: z.object({ action: z.literal("profile.quoteShortcut"), quoteShortcut: quoteShortcutSchema }),
     result: z.object({ quoteShortcut: quoteShortcutSchema }),
+  },
+  {
+    action: "profile.googleEmbedsAuto",
+    summary: "Load Google embeds without their card",
+    description: "For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides and Forms load right away (true) or first show a card with \"Load from Google\" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all.",
+    input: z.object({ action: z.literal("profile.googleEmbedsAuto"), googleEmbedsAuto: googleEmbedsAutoSchema }),
+    result: z.object({ googleEmbedsAuto: googleEmbedsAutoSchema }),
   },
   {
     action: "profile.formattingToolbar",

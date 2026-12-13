@@ -1,0 +1,201 @@
+// Google Drive and Docs embeds (#1095, lib/embed-providers.ts): pasted
+// addresses become Google's preview players, only of the exact shape; they
+// load only after a click (lib/embed-consent.ts) or with the person's
+// "always load" (lib/google-embeds-pref.ts), never on published pages; the
+// administrators' switch (googleEmbeds) refuses them, makes existing ones
+// link cards and drops Google from the Content Security Policy.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Identity } from "../lib/types";
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-google-embeds-"));
+const { run, id, one } = await import("../lib/db");
+const { createWorkspace } = await import("../lib/seed");
+const { command, bootstrap } = await import("../lib/api");
+const { commandActionNames } = await import("../lib/openapi");
+const { embedAllowed, embedFrameOrigins, embedFromUrl, embedOpenUrl, embedProvider, embedHosts } = await import("../lib/embed-providers");
+const { consentView, markEmbedLoaded, setEmbedConsent, embedConsentState } = await import("../lib/embed-consent");
+const { googleEmbedsAutoOf } = await import("../lib/google-embeds-pref");
+const { cleanHtml } = await import("../lib/document-server");
+const { instanceSettings, saveInstanceSettings } = await import("../lib/instance-settings");
+const { contentSecurityPolicy } = await import("../proxy");
+const { generateHTML, generateJSON } = await import("@tiptap/html/server");
+const { documentExtensions } = await import("../lib/document-schema");
+
+const DOC = "1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab";
+
+test("pasted Google addresses become the official preview players", () => {
+  const cases: [string, string, string][] = [
+    [`https://drive.google.com/file/d/${DOC}/view?usp=sharing`, `https://drive.google.com/file/d/${DOC}/preview`, "Google Drive"],
+    [`https://drive.google.com/file/d/${DOC}/preview`, `https://drive.google.com/file/d/${DOC}/preview`, "Google Drive"],
+    [`https://drive.google.com/file/u/1/d/${DOC}/view`, `https://drive.google.com/file/d/${DOC}/preview`, "Google Drive"],
+    [`https://drive.google.com/open?id=${DOC}`, `https://drive.google.com/file/d/${DOC}/preview`, "Google Drive"],
+    [`https://docs.google.com/document/d/${DOC}/edit?usp=sharing#heading=h.1`, `https://docs.google.com/document/d/${DOC}/preview`, "Google Docs"],
+    [`https://docs.google.com/document/u/0/d/${DOC}/edit`, `https://docs.google.com/document/d/${DOC}/preview`, "Google Docs"],
+    [`https://docs.google.com/spreadsheets/d/${DOC}/edit#gid=0`, `https://docs.google.com/spreadsheets/d/${DOC}/preview`, "Google Sheets"],
+    [`https://docs.google.com/presentation/d/${DOC}/edit#slide=id.p`, `https://docs.google.com/presentation/d/${DOC}/embed`, "Google Slides"],
+    [`https://docs.google.com/presentation/d/${DOC}`, `https://docs.google.com/presentation/d/${DOC}/embed`, "Google Slides"],
+    [`https://docs.google.com/forms/d/e/${DOC}/viewform?usp=sf_link`, `https://docs.google.com/forms/d/e/${DOC}/viewform?embedded=true`, "Google Forms"],
+  ];
+  for (const [input, src, provider] of cases) {
+    assert.deepEqual(embedFromUrl(input, { google: true }), { src, provider }, input);
+    assert.equal(embedProvider(src)?.name, provider, src);
+    assert.ok(embedProvider(src)?.consent, "click-to-load");
+  }
+  assert.equal(embedOpenUrl(`https://docs.google.com/document/d/${DOC}/preview`), `https://docs.google.com/document/d/${DOC}/edit`);
+  assert.equal(embedOpenUrl(`https://docs.google.com/presentation/d/${DOC}/embed`), `https://docs.google.com/presentation/d/${DOC}/edit`);
+  assert.equal(embedOpenUrl(`https://drive.google.com/file/d/${DOC}/preview`), `https://drive.google.com/file/d/${DOC}/view`);
+  assert.equal(embedOpenUrl(`https://docs.google.com/forms/d/e/${DOC}/viewform?embedded=true`), `https://docs.google.com/forms/d/e/${DOC}/viewform`);
+});
+
+test("other Google addresses and junk are refused", () => {
+  for (const junk of [
+    "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp",
+    "https://drive.google.com/file/d/short/view",
+    `https://drive.google.com/file/d/${DOC}/view/../../evil`,
+    `https://drive.google.evil.example/file/d/${DOC}/view`,
+    `https://evil.example/document/d/${DOC}/edit`,
+    `https://docs.google.com.evil.example/document/d/${DOC}/edit`,
+    `https://docs.google.com/document/d/e/2PACX-1vAbCdEfGhIjKlMnOp/pub`,
+    `https://docs.google.com/forms/d/${DOC}/edit`,
+    `https://docs.google.com/drawings/d/${DOC}/edit`,
+    `https://docs.google.com/document/d/${"x".repeat(201)}/edit`,
+    `https://docs.google.com/document/d/${DOC.slice(0, 20)}%3Cscript%3E/edit`,
+    `javascript:alert(1)//docs.google.com/document/d/${DOC}`,
+    "not a url",
+  ])
+    assert.equal(embedFromUrl(junk, { google: true }), null, junk);
+});
+
+test("stored players match only the exact shape, with no other parameters", () => {
+  for (const ok of [
+    `https://drive.google.com/file/d/${DOC}/preview`,
+    `https://docs.google.com/document/d/${DOC}/preview`,
+    `https://docs.google.com/spreadsheets/d/${DOC}/preview`,
+    `https://docs.google.com/presentation/d/${DOC}/embed`,
+    `https://docs.google.com/forms/d/e/${DOC}/viewform?embedded=true`,
+  ])
+    assert.ok(embedProvider(ok), ok);
+  for (const bad of [
+    `https://drive.google.com/file/d/${DOC}/preview?usp=x`,
+    `https://drive.google.com/file/d/${DOC}/view`,
+    `http://docs.google.com/document/d/${DOC}/preview`,
+    `https://docs.google.com/document/d/${DOC}/edit`,
+    `https://docs.google.com/document/d/${DOC}/preview#x`,
+    `https://docs.google.com/presentation/d/${DOC}/embed?start=true`,
+    `https://docs.google.com/forms/d/e/${DOC}/viewform?embedded=true&x=1`,
+    `https://docs.google.com/document/d/abc/preview`,
+    `https://docs.google.com/document/d/${DOC}/preview/../x`,
+  ])
+    assert.equal(embedProvider(bad), undefined, bad);
+});
+
+test("the switch refuses Google's providers and keeps the others", () => {
+  const url = `https://docs.google.com/document/d/${DOC}/edit`;
+  assert.equal(embedFromUrl(url, { google: false }), null);
+  assert.ok(embedFromUrl("https://vimeo.com/76979871", { google: false }));
+  assert.equal(embedAllowed(embedProvider(`https://docs.google.com/document/d/${DOC}/preview`)!, { google: false }), false);
+  // The browser's policy follows the bootstrap.
+  setEmbedConsent({ google: false });
+  assert.equal(embedFromUrl(url), null);
+  setEmbedConsent({ google: true });
+  assert.ok(embedFromUrl(url));
+});
+
+test("the Content Security Policy frames Google only while allowed", () => {
+  const frames = (policy: string) => policy.split("; ").find((part) => part.startsWith("frame-src"))!;
+  const on = frames(contentSecurityPolicy("n", false, [], true, [], { google: true }));
+  assert.match(on, / https:\/\/drive\.google\.com( |$)/);
+  assert.match(on, / https:\/\/docs\.google\.com( |$)/);
+  assert.equal(on.match(/docs\.google\.com/g)?.length, 1, "each origin once");
+  assert.match(on, /www\.youtube-nocookie\.com/);
+  assert.match(frames(contentSecurityPolicy("n", false)), /docs\.google\.com/, "on by default");
+  const off = frames(contentSecurityPolicy("n", false, [], true, [], { google: false }));
+  assert.doesNotMatch(off, /google/);
+  assert.match(off, /player\.vimeo\.com/);
+  assert.deepEqual(embedFrameOrigins({ google: false }).filter((o) => o.includes("google")), []);
+  assert.ok(embedHosts.includes("docs.google.com") && new Set(embedHosts).size === embedHosts.length);
+});
+
+test("consent: a card first, the frame after a click or with always-load, never on published pages", () => {
+  const src = `https://docs.google.com/spreadsheets/d/${DOC}/preview`;
+  const provider = embedProvider(src)!;
+  const vimeo = embedProvider("https://player.vimeo.com/video/76979871")!;
+  const signedIn = { google: true, always: false, account: true };
+  assert.equal(consentView(provider, src, signedIn), "card");
+  assert.equal(consentView(vimeo, "https://player.vimeo.com/video/76979871", signedIn), "frame", "only consent providers");
+  assert.equal(consentView(provider, src, { ...signedIn, always: true }), "frame");
+  assert.equal(consentView(provider, src, { ...signedIn, always: true }, true), "card", "published: never on its own");
+  assert.equal(consentView(provider, src, { google: true, always: true, account: false }), "card", "without an account");
+  assert.equal(consentView(provider, src, { ...signedIn, google: false, always: true }), "off");
+  setEmbedConsent(signedIn);
+  assert.equal(consentView(provider, src), "card");
+  markEmbedLoaded(src);
+  assert.equal(consentView(provider, src), "frame", "after the click");
+  assert.equal(consentView(provider, src, embedConsentState(), true), "frame", "a click also loads on a published page");
+  assert.equal(consentView(provider, src, { ...signedIn, google: false }), "off", "the switch wins");
+});
+
+test("documents store a card with the original's link, never a Google frame", () => {
+  const src = `https://docs.google.com/document/d/${DOC}/preview`;
+  const html = generateHTML({ type: "doc", content: [{ type: "media", attrs: { src, kind: "embed", title: "" } }] }, documentExtensions);
+  assert.match(html, /<div[^>]*data-consent-embed="https:\/\/docs\.google\.com\/document\/d\/[^"]+\/preview"/);
+  assert.match(html, /href="https:\/\/docs\.google\.com\/document\/d\/[^"]+\/edit"/);
+  assert.doesNotMatch(html, /<iframe/);
+  // Read back as the same embed (the card and a pasted frame alike).
+  for (const stored of [html, `<iframe src="${src}"></iframe>`]) {
+    const json = generateJSON(stored, documentExtensions) as { content: { type: string; attrs: { src: string; kind: string } }[] };
+    assert.equal(json.content[0].type, "media");
+    assert.deepEqual([json.content[0].attrs.src, json.content[0].attrs.kind], [src, "embed"]);
+  }
+  // Through the server's cleaning: the card stays, a pasted frame becomes one.
+  const cleaned = cleanHtml(`${html}<iframe src="${src}"></iframe><div class="consent-embed" data-consent-embed="https://evil.example/x"><a href="https://evil.example/x">x</a></div><iframe src="https://player.vimeo.com/video/76979871"></iframe>`);
+  assert.doesNotMatch(cleaned, /<iframe[^>]*google/);
+  assert.equal(cleaned.match(/data-consent-embed="https:\/\/docs\.google\.com/g)?.length, 2);
+  assert.doesNotMatch(cleaned, /data-consent-embed="https:\/\/evil/);
+  assert.match(cleaned, /<iframe[^>]*player\.vimeo\.com/);
+});
+
+async function account(name: string, isAdmin = false) {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+}
+
+test("always-load is saved per person and comes with the bootstrap", async () => {
+  for (const value of [1, true, "1"]) assert.equal(googleEmbedsAutoOf(value), true);
+  for (const value of [0, false, null, undefined, "", 2]) assert.equal(googleEmbedsAutoOf(value), false);
+  assert.ok(commandActionNames.includes("profile.googleEmbedsAuto"));
+  const anna = await account("google-anna"),
+    ben = await account("google-ben");
+  const wid = await createWorkspace(anna.id, "Google");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
+  assert.equal((await bootstrap(anna, wid)).googleEmbedsAuto, false, "never chosen: a card first");
+  assert.deepEqual(await command(anna, { action: "profile.googleEmbedsAuto", googleEmbedsAuto: true }), { googleEmbedsAuto: true });
+  assert.equal((await bootstrap(anna, wid)).googleEmbedsAuto, true);
+  assert.equal((await bootstrap(ben, wid)).googleEmbedsAuto, false, "only for that person");
+  assert.equal((await one<{ google_embeds: number }>("SELECT google_embeds FROM users WHERE id=?", anna.id))?.google_embeds, 1);
+  for (const bad of ["on", 1, null, undefined])
+    await assert.rejects(() => command(anna, { action: "profile.googleEmbedsAuto", googleEmbedsAuto: bad }));
+  assert.equal((await bootstrap(anna, wid)).googleEmbedsAuto, true, "a rejected value changes nothing");
+});
+
+test("the administrators' switch is on by default and reaches the bootstrap", async () => {
+  assert.equal((await instanceSettings()).googleEmbeds, true);
+  const admin = await account("google-admin", true);
+  const wid = await createWorkspace(admin.id, "Admin");
+  assert.equal((await bootstrap(admin, wid)).instance.googleEmbeds, true);
+  await saveInstanceSettings({ googleEmbeds: false });
+  assert.equal((await instanceSettings()).googleEmbeds, false);
+  assert.equal((await bootstrap(admin, wid)).instance.googleEmbeds, false);
+  await saveInstanceSettings({ googleEmbeds: true });
+  // A known player is answered without asking any other server.
+  const { resolveEmbed } = await import("../lib/oembed");
+  assert.deepEqual(await resolveEmbed(`https://docs.google.com/document/d/${DOC}/edit`), {
+    kind: "player",
+    src: `https://docs.google.com/document/d/${DOC}/preview`,
+    provider: "Google Docs",
+  });
+});

@@ -7,6 +7,7 @@ import {
 } from "./lib/custom-domain-routing";
 import { upgradeInsecureRequests } from "./lib/instance-https";
 import { BUILD_HEADER } from "./lib/stale-copy";
+import { embedFrameOrigins, type EmbedPolicy } from "./lib/embed-providers";
 import { drawioServerConfig } from "./lib/drawio-bundle";
 import { mediaServerOrigins } from "./lib/calls/media-config";
 import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEADER, publicHostCookies, publicHostRoute, publicPagesHost } from "./lib/public-pages";
@@ -20,18 +21,12 @@ import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEAD
 // "upgrade-insecure-requests" only where the instance is served over HTTPS
 // (lib/instance-https.ts): on plain http it would send every script and
 // style to an https address nobody answers (#62).
-const players = [
-  "https://www.youtube-nocookie.com",
-  "https://player.vimeo.com",
-  "https://www.loom.com",
-  "https://open.spotify.com",
-  "https://www.figma.com",
-  "https://codepen.io",
-];
+// The players come from lib/embed-providers.ts; Google's (#1095) only while
+// the administrators allow Google embeds (instance setting googleEmbeds).
 
 // editorFrames: frames only the app's editor opens (draw.io, lib/drawio.ts),
 // not shared pages or publications.
-export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = []) {
+export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }) {
   const scripts = nonce
     ? `'self' 'nonce-${nonce}' 'strict-dynamic'`
     : // Static pages without user content (documentation) have no nonce.
@@ -47,7 +42,7 @@ export function contentSecurityPolicy(nonce: string | null, dev: boolean, plugin
     // The media server of calls, only when configured (LIVEKIT_URL, #954).
     `connect-src 'self'${dev ? " ws: wss:" : ""}${mediaServerOrigins().map((o) => ` ${o}`).join("")}`,
     // Block extensions (lib/plugins.ts) load their frames from their own origins.
-    `frame-src 'self' ${[...new Set([...players, ...pluginOrigins, ...editorFrames])].join(" ")}`,
+    `frame-src 'self' ${[...new Set([...embedFrameOrigins(embeds), ...pluginOrigins, ...editorFrames])].join(" ")}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",
@@ -81,6 +76,18 @@ async function pluginOrigins() {
   } catch {}
   pluginOriginCache = { at: Date.now(), origins };
   return origins;
+}
+// Whether Google embeds are allowed (#1095, lib/instance-settings.ts).
+let embedPolicyCache: { at: number; policy: EmbedPolicy } | null = null;
+async function embedPolicy(): Promise<EmbedPolicy> {
+  if (embedPolicyCache && Date.now() - embedPolicyCache.at < CACHE_MS) return embedPolicyCache.policy;
+  let policy: EmbedPolicy = { google: true };
+  try {
+    const { instanceSettings } = await import("./lib/instance-settings");
+    policy = { google: (await instanceSettings()).googleEmbeds };
+  } catch {}
+  embedPolicyCache = { at: Date.now(), policy };
+  return policy;
 }
 // Host names that may be custom domains: not the instance's own, not an IP
 // address or a name without a dot.
@@ -200,7 +207,7 @@ export async function proxy(request: NextRequest) {
   }
   const dev = process.env.NODE_ENV === "development";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), servedOverHttps(request), editorFrameOrigins(path));
+  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), servedOverHttps(request), editorFrameOrigins(path), await embedPolicy());
   const headers = new Headers(request.headers);
   headers.delete(CUSTOM_HOST_HEADER);
   headers.delete(PUBLIC_HOST_HEADER);
@@ -259,7 +266,7 @@ async function publicHostResponse(request: NextRequest, path: string) {
   let policy = "";
   if (page) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-    policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request));
+    policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request), [], await embedPolicy());
     headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
   }
@@ -304,7 +311,7 @@ async function customHostResponse(request: NextRequest, state: HostState, host: 
   if (page) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
     policy = customHostPolicy(
-      contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request)),
+      contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request), [], await embedPolicy()),
     );
     headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
