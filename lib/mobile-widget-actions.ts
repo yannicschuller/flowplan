@@ -364,8 +364,10 @@ async function trackJournal(user: Identity, input: z.infer<(typeof actionSchemas
 // ---- Timer and focus ----
 
 async function startTimer(user: Identity, input: z.infer<(typeof actionSchemas)["timer.start"]>) {
-  await command(writerOf(user), { action: "time.start", ...input });
-  return { timer: await runningTimer(user) };
+  const { entryId } = (await command(writerOf(user), { action: "time.start", ...input })) as { entryId: string };
+  // #1107: the new entry's id, so the start page (and any client) can offer
+  // "Rückgängig" with time.undoStart like a view or the record does (#1030).
+  return { timer: await runningTimer(user), entryId };
 }
 async function stopTimer(user: Identity) {
   const running = await one<{ page_id: string; row_id: string; field_id: string }>(

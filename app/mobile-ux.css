@@ -1284,6 +1284,12 @@ label.hit-check {
   .my-task-bell:not(.on) {
     visibility: hidden;
   }
+  /* A record's bell (#1108): as big to hit as a task's. */
+  .my-record-meta .my-task-bell {
+    width: 40px;
+    height: 40px;
+    margin-block: -10px;
+  }
   /* A due group's header folds it (#961): 40 px high to hit. */
   .my-tasks-group-toggle {
     min-height: 40px;

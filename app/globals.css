@@ -22012,8 +22012,11 @@ button.task-assignee {
 .reminder-choice.paused > .fp-select {
   opacity: 0.6;
 }
+/* A record's bell sits among its status, date and people (#1108): the
+   same as a task's. */
 @media (hover: hover) {
-  .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]) {
+  .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]),
+  .my-tasks-group li.my-record:not(:hover, :focus-within) > .my-record-meta > .my-task-bell:not(.on, [aria-expanded="true"]) {
     opacity: 0;
   }
 }

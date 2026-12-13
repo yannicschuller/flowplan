@@ -46,6 +46,7 @@ import { notificationUrl, parsePageLocation, type PageLocation } from "@/lib/pag
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { dueLabel, dueState } from "@/lib/task-due";
 import { useCaptureTargets } from "../capture-target";
+import { offerUndoStart, timerChanged } from "../row-timer";
 import { Select } from "../select";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
@@ -77,7 +78,8 @@ export type HomeEnv = {
   notify: (message: string) => void;
   notifyError: (error: unknown) => void;
   // A widget action (lib/home-widgets.ts); the data reloads afterwards.
-  action: (body: Record<string, unknown>) => Promise<boolean>;
+  // Its answer, or null when it failed (the error is shown).
+  action: (body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
   // Fetches the widgets' data again.
   reload: () => void;
   saveNote: (widgetId: string, text: string) => void;
@@ -1187,13 +1189,18 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
   // One running timer per person: starting here stops the one before.
   const track = async (target: TimeTarget) => {
     const before = timer?.title && timer.rowId !== target.rowId ? timer.title : "";
-    if (!(await run({ action: "timer.start", pageId: target.pageId, rowId: target.rowId, fieldId: target.fieldId }))) return;
+    const result = await run({ action: "timer.start", pageId: target.pageId, rowId: target.rowId, fieldId: target.fieldId });
+    if (!result) return;
     setPicking(false);
-    env.notify(
-      before
-        ? t(`Zeit läuft jetzt auf „${target.title}“ – „${before}“ gestoppt.`, `Now tracking “${target.title}” – “${before}” stopped.`)
-        : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`),
-    );
+    timerChanged();
+    const text = before
+      ? t(`Zeit läuft jetzt auf „${target.title}“ – „${before}“ gestoppt.`, `Now tracking “${target.title}” – “${before}” stopped.`)
+      : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`);
+    // #1107: "Rückgängig" like a view's ▶️ or the record's Start (#1030):
+    // the new timer goes and the one it stopped runs on.
+    const entryId = typeof result.entryId === "string" ? result.entryId : undefined;
+    if (entryId) offerUndoStart(t, { pageId: target.pageId, entryId, title: target.title, text }, env.reload);
+    else env.notify(text);
   };
   // The phase ended while shown: fetch the next state.
   const ended = phase !== "idle" && countdown.left === 0;
