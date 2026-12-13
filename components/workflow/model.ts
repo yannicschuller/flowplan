@@ -267,6 +267,8 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       const names = Object.keys((c.values as object) || {}).map((k) => all.find((f) => f.id === k)?.name || k);
       return names.length ? names.join(", ") : t("Werte wählen", "Choose values");
     }
+    case "action.record.reply":
+      return showText(String(c.message || ""), ctx).replace(/\s+/g, " ").slice(0, 60) || t("Antwort schreiben", "Write the reply");
     case "action.page.append":
       return c.page ? t(`an „${refText(c.page, ws, ctx, t)}“`, `to “${refText(c.page, ws, ctx, t)}”`) : t("Seite wählen", "Choose a page");
     case "action.page.create":

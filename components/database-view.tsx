@@ -362,6 +362,7 @@ import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
+import { resolveMe } from "@/lib/me-filter";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import type { RowWindowInfo } from "./page-rows";
 import { downloadExport } from "./export-download";
@@ -1345,10 +1346,10 @@ function DatabaseViewBody({
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints: data.database.settings?.sprints },
+        { members, sprints: data.database.settings?.sprints, me: userId },
         queryCache,
       ),
-    [data, fields, view, appliedQuery, filterNow, members, related, queryCache, paging.ready],
+    [data, fields, view, appliedQuery, filterNow, members, related, queryCache, paging.ready, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -3100,7 +3101,7 @@ function DatabaseViewBody({
     // and leaves out what this person may not set. What is given wins.
     const filterCells = rawTemplate
       ? {}
-      : Object.fromEntries(Object.entries(cellsFromFilters(fields, view, data.readOnlyFields)).filter(([key]) => !(key in cells)));
+      : Object.fromEntries(Object.entries(cellsFromFilters(fields, resolveMe(view, fields, userId), data.readOnlyFields)).filter(([key]) => !(key in cells)));
     const id = crypto.randomUUID();
     let refusal: unknown = null;
     const created = (rowChange({
@@ -5045,6 +5046,7 @@ function DatabaseViewBody({
               related={related}
               relatedSchemas={data.relatedSchemas}
               members={members}
+              me={userId}
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
               onAdvanced={() => {
@@ -5266,6 +5268,7 @@ function DatabaseViewBody({
             related={related}
             relatedSchemas={data.relatedSchemas}
             members={members}
+            me={userId}
             editable={viewEditable}
             groupSettings={groupSettings}
             updateView={updateView}
@@ -6415,6 +6418,7 @@ function DatabaseViewBody({
             related={related}
             relatedSchemas={data.relatedSchemas}
             members={members}
+            me={userId}
             editable={viewEditable}
             onClose={() => setFilterOpen(false)}
             onSave={(filterGroup, version) =>

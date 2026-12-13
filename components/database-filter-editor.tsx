@@ -1,6 +1,7 @@
 "use client";
 import { useThisRecord } from "./this-record-context";
 import { offersThisRecord, resolveThisRecord, THIS_RECORD, usesToken } from "@/lib/this-record";
+import { ME_FILTER } from "@/lib/me-filter";
 import { choiceChipClass, optionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { Select } from "./select";
@@ -137,7 +138,7 @@ export function FilterConditionFields({
       : field && ["select", "multiselect"].includes(field.type)
         ? (field.options || []).map((value) => ({ value, name: value }))
         : field && ["person", "created_by", "updated_by"].includes(field.type)
-          ? members.map((m) => ({ value: m.id, name: m.name }))
+          ? [{ value: ME_FILTER, name: t("Ich (wer die Ansicht ansieht)", "Me (whoever views it)") }, ...members.map((m) => ({ value: m.id, name: m.name }))]
           : field?.type === "checkbox"
             ? [
                 { value: "true", name: t("Abgehakt", "Checked") },
@@ -388,6 +389,7 @@ export default function DatabaseFilterEditor({
   editable,
   onSave,
   onClose,
+  me,
 }: {
   view: View;
   version: number;
@@ -399,6 +401,8 @@ export default function DatabaseFilterEditor({
   editable: boolean;
   onSave: (group: FilterGroup, version: number) => Promise<unknown>;
   onClose: () => void;
+  // The reader: "Ich" in person filters (lib/me-filter.ts).
+  me?: string;
 }) {
   const t = useT();
   const [draft, setDraft] = useState(() => effectiveFilterGroup(view)),
@@ -433,8 +437,9 @@ export default function DatabaseFilterEditor({
         related,
         relatedSchemas,
         new Date(filterNow),
+        { me },
       ).length,
-    [rows, fields, view, draft, related, relatedSchemas, filterNow, thisRecord],
+    [rows, fields, view, draft, related, relatedSchemas, filterNow, thisRecord, me],
   );
   function update(
     path: number[],

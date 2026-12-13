@@ -6,6 +6,7 @@ import { isFormattedText, toPlain } from "./inline-markdown";
 export { cellText } from "./cell-text";
 export { matches } from "./database-filters";
 import { effectiveFilterGroup, matchesFilterGroup } from "./database-filters";
+import { resolveMeGroup } from "./me-filter";
 import {
   evaluateFormula,
   FormulaFault,
@@ -165,6 +166,8 @@ export function computedCellsDetailed(
 export type QueryLabels = {
   members?: readonly { id: string; name: string }[];
   sprints?: readonly { id: string; name: string }[];
+  // The reader: "Ich" in a person filter stands for them (lib/me-filter.ts).
+  me?: string | null;
 };
 const personTypes = new Set<Field["type"]>(["person", "created_by", "updated_by"]);
 // The text of a cell and the names of people, related records and sprints,
@@ -365,7 +368,7 @@ export function queryRows<T extends Row>(
   labels: QueryLabels = {},
   cache?: QueryCache,
 ) {
-  const filters = effectiveFilterGroup(view);
+  const filters = resolveMeGroup(effectiveFilterGroup(view), fields, labels.me);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
   const q = query.toLowerCase();
   if (cache) {

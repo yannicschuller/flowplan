@@ -5,6 +5,7 @@
 // always look current. Client-safe: plain data only.
 import type { Field, View } from "./types";
 import type { TemplateCategory } from "./template-categories";
+import type { WorkflowGraph } from "./workflows/graph";
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";
 
 // `ref`: the name other example records of a template of several pages use
@@ -26,7 +27,14 @@ export type CatalogPage = {
   views: View[];
   rows?: CatalogRow[];
   settings?: Record<string, unknown>;
+  // The database's form (lib/form-settings.ts formConfigSchema), enabled
+  // for members only – publishing it stays the person's choice (#1092).
+  form?: Record<string, unknown>;
 };
+// A workflow page a template of several pages creates below its start page
+// (#1092): a draft – nothing runs until someone activates it. A record
+// trigger's `database: "@<key>"` names a database of the template.
+export type CatalogWorkflow = { key: string; name: string; graph: WorkflowGraph };
 export type CatalogTemplate = {
   name: string;
   category: Exclude<TemplateCategory, "">;
@@ -53,6 +61,7 @@ export type CatalogTemplate = {
   // example records is filled in from the front side (lib/starter-templates.ts).
   pages?: CatalogPage[];
   links?: [string, string][];
+  workflows?: CatalogWorkflow[];
 };
 // The card mapping of the flashcard templates: front the title, back and
 // extra properties, the card type from its property, the wrong options of
