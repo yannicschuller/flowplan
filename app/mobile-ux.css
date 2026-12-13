@@ -737,6 +737,11 @@ label.hit-check {
   .document-editor ul[data-type="taskList"] > li > label::after {
     inset: -11px -22px -11px -11px;
   }
+  /* The ↻ of a carried journal task (app/globals.css) fills the wider gap. */
+  .document-editor ul[data-type="taskList"] > li[data-journal-since] > label::before {
+    width: 23px;
+    font-size: 11px;
+  }
   /* A quote's handle and the one of the text in it stand side by side. */
   .document-editor blockquote {
     padding-left: 42px;

@@ -211,6 +211,13 @@
       "issues": [
         1110
       ]
+    },
+    {
+      "de": "Journal: Das kleine ↻ übernommener Aufgaben steht auf Handys (auch in der App) jetzt zwischen Kästchen und Text auf Höhe der ersten Zeile, statt links über dem Kästchen; das Kästchen bleibt dabei groß genug zum Tippen. Auch am Computer steht es neben dem Kästchen.",
+      "en": "Journal: the small ↻ of carried-over tasks now sits between the checkbox and the text, level with the first line, on phones (also in the app) instead of above and left of the box; the box stays big enough to tap. On computers it sits beside the box too.",
+      "issues": [
+        1114
+      ]
     }
   ]
 }

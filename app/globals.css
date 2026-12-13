@@ -2243,8 +2243,8 @@ span.task-status-icon[data-status="done"]::after {
 }
 /* A continued journal task that keeps its state (#536, data-journal-was on
    the cancelled original, or done there since): the box of that state –
-   empty, half-filled, with → or × – and a small ➔ badge on its corner, like
-   the ↻ of the carried copy on the new day. Its text stays faded, without a
+   empty, half-filled, with → or × – and a small ➔ badge on its corner (the
+   carried copy on the new day shows a ↻ beside its box). Its text stays faded, without a
    line (struck through when cancelled there, as done when done). */
 .document-editor ul[data-type="taskList"] > li[data-journal-continued]:is([data-journal-was], [data-checked="true"]:not([data-status])) > label::after {
   content: "➔";
@@ -20200,22 +20200,24 @@ th[data-field-drop] {
   color: var(--muted);
   font-size: 12px;
 }
-/* Tasks carried over from an earlier journal day. */
-/* A small badge on the checkbox corner, so the row keeps its layout. */
-li[data-journal-since] > label {
-  position: relative;
-}
-li[data-journal-since] > label::after {
+/* Tasks carried over from an earlier journal day: a small ↻ in the gap
+   between the checkbox and the text, centred on the box (which sits on the
+   first line), so the row keeps its layout. From the box's right edge to
+   the text: the box's own 3 px margin and the row's gap (app/mobile-ux.css
+   widens both on phones). On ::before – on phones the label's ::after is the
+   checkbox's 44 px touch area (#1114). Not on a continued task, which shows
+   its ➔ there instead. */
+.document-editor ul[data-type="taskList"] > li[data-journal-since]:not(:where([data-journal-continued]:is([data-status="cancelled"], [data-journal-was], [data-checked="true"]:not([data-status])))) > label::before {
   content: "↻";
   position: absolute;
-  right: -6px;
-  bottom: -5px;
+  /* Over the box (3 px below the label's top, 16 px), 2 px lower: the
+     arrow sits high in its line. */
+  top: 5px;
+  inset-inline-start: calc(100% - 3px);
   width: 12px;
-  height: 12px;
+  height: 16px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: var(--bg);
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
