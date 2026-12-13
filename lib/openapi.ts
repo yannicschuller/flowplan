@@ -2006,7 +2006,7 @@ export const commandActions: ActionDoc[] = [
     action: "page.toRecord",
     summary: "Move a page into a database",
     description:
-      "Needs edit rights on the page and the right to create records in the database (same workspace, no encrypted space); GET /api/pages/{pageId}/to-record shows first what changes (`mode`, the databases with `fileFields` and `canAddFileField` for a file). By `mode`: `document`: the page becomes a record with its text, files, comments, text comments, versions and favourites; `file`: a page that is only its file (a page made from a file: a picture, PDF or other file block and empty lines) becomes a record whose file goes into a Files property (`fileField`; without it the only Files property you may change; with `createFileField` and none there, a new one named “Files”, which needs the right to change the database's properties); the file keeps its ID and bytes and belongs to the database, and the block the page showed it with (a picture, a PDF or other card, a player; not a plain link) also opens the record's document, referring to the same file; `subpage`: a whiteboard, notebook, journal, dashboard or workflow stays a page and moves with its sub-pages below a new record with its title and icon (into the database's space; tags and properties of another space are mapped or copied). For `document` and `file` links to the page are rewritten to the record, its sub-pages become the record's sub-pages and the page goes to the trash. In every mode grants, share links and the publication of the page end, and the record follows the database's permissions; the record takes the page's title, icon, aliases and tags and the database's default record template. Databases, journal days and synced blocks are refused (400). All in one transaction.",
+      "Needs edit rights on the page and the right to create records in the database (same workspace, no encrypted space); GET /api/pages/{pageId}/to-record shows first what changes (`mode`, the databases with `fileFields` and `canAddFileField` for a file). By `mode`: `document`: the page becomes a record with its text, files, comments, text comments, versions and favourites; `file`: a page that is only its file (a page made from a file: a picture, PDF or other file block and empty lines) becomes a record whose file goes into a Files property (`fileField`; without it the only Files property you may change; with `createFileField` and none there, a new one named “Files”, which needs the right to change the database's properties); the file keeps its ID and bytes and belongs to the database, and the block the page showed it with (a picture, a PDF or other card, a player; not a plain link) also opens the record's document, referring to the same file; `subpage`: a whiteboard, notebook, journal, dashboard or workflow stays a page and moves with its sub-pages below a new record with its title and icon (into the database's space; tags and properties of another space are mapped or copied). For `document` and `file` links to the page are rewritten to the record, its sub-pages become the record's sub-pages and the page goes to the trash. In every mode grants, share links and the publication of the page end, and the record follows the database's permissions; the record takes the page's title, icon, aliases and tags and the database's default record template. Property values (#1098): the page's properties and, on a page made by record.toPage, the values it listed go into the database's properties of the same name (case and surrounding spaces ignored; into the property they came from for that database), converted where the types fit (text, number, date, select and multi-select – missing options are added –, checkbox, person, URL, e-mail, phone, a relation to the same database, files of the page); back into the same database the values are restored exactly. Only properties you may change are filled; what does not fit stays as a list “Other properties” at the top of the record's text (in mode `subpage` it stays on the page). pages.toRecordsPlan with `databaseId` shows which values come along. Databases, journal days and synced blocks are refused (400). All in one transaction.",
     input: z.object({
       action: z.literal("page.toRecord"),
       pageId: uuid.describe("The page to move"),
@@ -2021,11 +2021,23 @@ export const commandActions: ActionDoc[] = [
     summary: "What moving several pages into a database would change",
     description:
       "For up to 1000 pages of the workspace: per page what page.toRecord would change (`mode`, `file`, `subpages`, `grants`, `shareLinks`, `published`, `comments`, `versions`), the pages that cannot go with the reason (`refused`: no edit rights, locked, behind a journal PIN, encrypted, a database, journal day or synced block; `title` only for a page you may read) and the databases you may write to (with `fileFields` and `canAddFileField` when a file page is among them). Changes nothing.",
-    input: z.object({ action: z.literal("pages.toRecordsPlan"), workspaceId: uuid, pageIds: z.array(uuid).min(1).max(1000) }),
+    input: z.object({
+      action: z.literal("pages.toRecordsPlan"),
+      workspaceId: uuid,
+      pageIds: z.array(uuid).min(1).max(1000),
+      databaseId: uuid.optional().describe("A database you may write to: also answer `properties` for it"),
+    }),
     result: z.object({
       pages: z.array(z.object({ id: uuid, title: z.string(), kind: z.string(), mode: z.enum(["document", "file", "subpage"]) }).passthrough()),
       refused: z.array(z.object({ id: uuid, title: z.string().nullable(), status: z.number().int(), reason: z.string() })),
       databases: z.array(z.object({ id: uuid, title: z.string(), space: z.string() }).passthrough()),
+      properties: z
+        .object({
+          matched: z.array(z.object({ name: z.string(), field: z.string() })).describe("Page property values (and values listed by “Turn into page”) the database takes: the page's name and the property it goes into"),
+          unmatched: z.array(z.object({ name: z.string() })).describe("Values that fit no property you may change: kept as a list “Other properties” at the top of the record's text"),
+        })
+        .optional()
+        .describe("With `databaseId`"),
     }),
   },
   {

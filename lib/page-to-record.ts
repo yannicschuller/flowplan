@@ -4,7 +4,9 @@
 // in another space they move up to the page's parent), and
 // sharing that only applied to the page (grants, share links, publication)
 // ends; the record follows the database's permissions. The old page goes
-// to the trash, so nothing is lost if the move was a mistake.
+// to the trash, so nothing is lost if the move was a mistake. Its property
+// values go into the database's properties of the same name, and what does
+// not fit stays as text (#1098, lib/page-to-record-values.ts).
 //
 // Other kinds of pages (#905):
 // - a file page (a document that is only its file, lib/file-pages.ts) goes
@@ -50,6 +52,8 @@ import { fileIdOf } from "./file-cells";
 import { createFileRecord, fileFieldOptions, type FileFieldChoice } from "./file-records";
 import type { FileBlock } from "./file-blocks";
 import type { Page } from "./types";
+import { addOptions, matchForDatabase, rewriteRecordDocument, valuesPreview } from "./page-to-record-values";
+import { foldName } from "./page-properties";
 
 // What a page becomes: a record with its text ("document"), a record with
 // its file in a Files property ("file"), or a record above it ("subpage").
@@ -142,7 +146,7 @@ const withoutBlock = <T extends { block: unknown }>(plan: T): Omit<T, "block"> =
 export async function pageToRecordPlan(user: Identity, pageId: string) {
   const plan = withoutBlock(await pagePlan(user, pageId));
   const databases = (await captureTargets(user, plan.page.workspace_id)).databases;
-  return { ...plan, databases: plan.mode === "file" ? await withFileFields(user, databases) : databases };
+  return { ...plan, workspaceId: plan.page.workspace_id, databases: plan.mode === "file" ? await withFileFields(user, databases) : databases };
 }
 
 // Several pages at once (#926), for one confirmation: what each one
@@ -150,7 +154,10 @@ export async function pageToRecordPlan(user: Identity, pageId: string) {
 // page the person may read) and the databases. All pages of one workspace,
 // up to PAGES_BULK_MAX (checked by the command).
 const SKIPPABLE = [400, 403, 404, 409, 423];
-export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pageIds: string[]) {
+// With `databaseId`: also which property values of the pages that
+// database takes and which do not fit (#1098), by name.
+export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pageIds: string[], databaseId?: string) {
+  const movable: Page[] = [];
   const pages: (Omit<Awaited<ReturnType<typeof pagePlan>>, "page" | "block"> & { id: string; title: string; kind: string })[] = [];
   const refused: { id: string; title: string | null; status: number; reason: string }[] = [];
   for (const pageId of pageIds) {
@@ -158,6 +165,7 @@ export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pa
       const { page, ...plan } = withoutBlock(await pagePlan(user, pageId));
       if (page.workspace_id !== workspaceId) throw new HttpError(400, "Seiten aus einem anderen Arbeitsbereich.");
       pages.push({ ...plan, id: page.id, title: page.title, kind: page.kind });
+      movable.push(page);
     } catch (error) {
       if (!(error instanceof HttpError) || !SKIPPABLE.includes(error.status)) throw error;
       const readable = await requirePage(user, pageId).catch(() => null);
@@ -165,7 +173,13 @@ export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pa
     }
   }
   const databases = (await captureTargets(user, workspaceId)).databases;
-  return { pages, refused, databases: pages.some((p) => p.mode === "file") ? await withFileFields(user, databases) : databases };
+  const target = databaseId && databases.some((d) => d.id === databaseId) ? await requirePage(user, databaseId, true) : null;
+  return {
+    pages,
+    refused,
+    databases: pages.some((p) => p.mode === "file") ? await withFileFields(user, databases) : databases,
+    ...(target ? { properties: await valuesPreview(user, movable, target) } : {}),
+  };
 }
 
 // Converts several pages (#926) in the command's transaction, one by one
@@ -210,6 +224,18 @@ async function metaCells(user: Identity, database: Page, fields: Field[], page: 
   return cells;
 }
 
+// The page's property values (#1098) over `cells`; lists (tags) add up.
+// `over`: the values win over the template's (else the cells win).
+function withValues(values: Record<string, unknown>, cells: Record<string, unknown>, over = false) {
+  const out = over ? { ...cells, ...values } : { ...values, ...cells };
+  for (const [key, value] of Object.entries(values)) {
+    const other = cells[key];
+    if (!Array.isArray(value) || !Array.isArray(other) || over) continue;
+    out[key] = [...value, ...other.filter((v) => !value.some((w) => typeof w === "string" && typeof v === "string" && foldName(w) === foldName(v)))].slice(0, 100);
+  }
+  return out;
+}
+
 // Sharing set on the page kept applying to its sub-pages: it becomes theirs,
 // so that the move neither opens them to more people nor closes them.
 async function grantsToSubPages(page: Page) {
@@ -236,9 +262,16 @@ async function endPageSharing(page: Page) {
 }
 
 // A file page or another kind of page (#905): the record by row.create.
-async function recordFor(user: Identity, database: Page, page: Page, file: { id: string; name: string; block: FileBlock | null } | null, choice: FileFieldChoice) {
+async function recordFor(
+  user: Identity,
+  database: Page,
+  page: Page,
+  file: { id: string; name: string; block: FileBlock | null } | null,
+  choice: FileFieldChoice,
+  values: Record<string, unknown> = {},
+) {
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
-  const extra = await metaCells(user, database, fields, page);
+  const extra = withValues(values, await metaCells(user, database, fields, page));
   let rid: string;
   if (file) {
     // The file now belongs to the database (before the record names it).
@@ -313,12 +346,17 @@ export async function pageToRecord(
   if (!databases.some((d) => d.id === database.id) || database.workspace_id !== page.workspace_id)
     throw new HttpError(400, "In diese Datenbank kann nicht verschoben werden.");
   if (await isEncryptedPage(database)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  // Its property values (#1098), matched before anything moves.
+  const { match, list } = await matchForDatabase(user, page, database);
   // Runs inside the command's transaction; the updates for open editors go
   // out once it is stored.
   const publish: (() => void)[] = [];
   if (plan.mode === "subpage") {
     await autoDatabaseSnapshot(user, database);
-    const rid = await recordFor(user, database, page, null, choice);
+    // New select options for the values (#1098).
+    await addOptions(database, match.options);
+    // The page keeps its own properties; the record gets what fits.
+    const rid = await recordFor(user, database, page, null, choice, match.cells);
     // Below the record, with everything below it (page.move: rights, the
     // space's tags and properties mapped or copied); then its own sharing ends.
     const { command } = await import("./api");
@@ -329,8 +367,16 @@ export async function pageToRecord(
   }
   const rowId = await (async () => {
     await autoDatabaseSnapshot(user, database);
+    // New select options for the values (#1098).
+    await addOptions(database, match.options);
     // A file record's document opens with the page's file block (#930).
-    const rid = plan.mode === "file" ? await recordFor(user, database, page, plan.file && { ...plan.file, block: plan.block }, choice) : await documentRecord(user, database, page);
+    const rid =
+      plan.mode === "file"
+        ? await recordFor(user, database, page, plan.file && { ...plan.file, block: plan.block }, choice, match.cells)
+        : await documentRecord(user, database, page, match.cells);
+    // Without the carried list; what did not fit stays as text (#1098).
+    const rewritten = await rewriteRecordDocument(user, database, rid, plan.mode === "document" && list, match.unmatched);
+    if (rewritten) publish.push(rewritten.publish);
     await afterRecord(user, database, page, rid, publish);
     if (plan.mode === "document") await rowCreated(user, database, rid);
     return rid;
@@ -340,7 +386,7 @@ export async function pageToRecord(
 
 // A document page: the record with its text, cells as the default record
 // template has them.
-async function documentRecord(user: Identity, database: Page, page: Page) {
+async function documentRecord(user: Identity, database: Page, page: Page, values: Record<string, unknown> = {}) {
   {
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
     const template = await selectedRowTemplate(database.id, undefined);
@@ -349,7 +395,7 @@ async function documentRecord(user: Identity, database: Page, page: Page) {
     const titleId = fields[0]?.id || "title";
     fromTemplate[titleId] = page.title;
     // Placeholders in the template's text properties get this record's values.
-    const cells = await fillTemplateCells(database, fromTemplate, Object.keys(fromTemplate).filter((k) => k !== titleId), user);
+    const cells = withValues(values, await fillTemplateCells(database, fromTemplate, Object.keys(fromTemplate).filter((k) => k !== titleId), user), true);
     // The page's aliases go to the aliases property, when the database has one.
     const aliasProperty = aliasField(fields);
     if (aliasProperty && pageAliases(page).length) cells[aliasProperty.id] = pageAliases(page);

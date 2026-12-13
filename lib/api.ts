@@ -5242,7 +5242,7 @@ async function runCommand(
         const ids = [...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds))];
         await requireMember(user, wid());
         if (action === "pages.toRecordsPlan") {
-          result = await pagesToRecordsPlan(user, wid(), ids);
+          result = await pagesToRecordsPlan(user, wid(), ids, b.databaseId ? uuid.parse(b.databaseId) : undefined);
           break;
         }
         const moved = await pagesToRecords(user, wid(), ids, uuid.parse(b.databaseId), fileFieldChoiceSchema.parse({ fileField: b.fileField, createFileField: b.createFileField }));
