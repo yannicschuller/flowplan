@@ -2,17 +2,19 @@
 // Presence and status in the chat's views (#951, lib/chat-presence.ts):
 // one copy per workspace in this tab, asked for every POLL_MS while a view
 // shows it (the sidebar's direct messages, member lists, the mention
-// picker) and the tab is visible. The same request says whether this tab
-// is in use (a key, a click or a scroll within the last minute) – that is
-// what makes one "online" for the others. Loaded with the chat and with the
+// picker) and the tab is visible. Whether this tab is in use (a key, a
+// click or a scroll within the last minute) is what makes one "online" for
+// the others: the workspace's shell says so whatever it shows
+// (components/activity-report.ts, #1103), and these requests carry it too
+// (active=1) – one throttle for both. Loaded with the chat and with the
 // people picker (components/people-picker.tsx).
 import { useEffect, useSyncExternalStore } from "react";
 import "@/app/presence.css";
 import type { PersonPresence } from "@/lib/chat-presence";
+import { activity, reportThroughViews, watchActivity } from "../activity-report";
 import { useT } from "../i18n";
 
 const POLL_MS = 60_000;
-const ACTIVE_MS = 60_000;
 // A view that comes up (the chat's screen, a conversation) asks again when
 // the copy is older than this – several of them at once ask only once.
 const FRESH_MS = 10_000;
@@ -27,19 +29,22 @@ const emit = () => {
   for (const listener of [...listeners]) listener();
 };
 
-let lastInput = 0;
+// This tab in use (components/activity-report.ts): said with the next
+// request of a view that follows the workspace, which asks at once.
+reportThroughViews((workspaceId) => {
+  if ((entries.get(workspaceId)?.users ?? 0) <= 0) return false;
+  void load(workspaceId, true);
+  return true;
+});
 let watching = false;
 function watchInput() {
   if (watching || typeof window === "undefined") return;
   watching = true;
-  const seen = () => (lastInput = Date.now());
-  for (const name of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(name, seen, { capture: true, passive: true });
+  watchActivity();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
-    seen();
     for (const workspaceId of entries.keys()) void load(workspaceId);
   });
-  seen();
 }
 
 async function load(workspaceId: string, now = false) {
@@ -51,7 +56,8 @@ async function load(workspaceId: string, now = false) {
   }
   entry.loading = true;
   try {
-    const active = Date.now() - lastInput < ACTIVE_MS ? "&active=1" : "";
+    const active = activity.active() ? "&active=1" : "";
+    if (active) activity.sent(workspaceId);
     const response = await fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`, { cache: "no-store" });
     if (response.ok) {
       entry.people = ((await response.json()) as { people: Record<string, PersonPresence> }).people ?? {};
