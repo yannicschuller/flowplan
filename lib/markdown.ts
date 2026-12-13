@@ -22,7 +22,8 @@ import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
 import { badgeText } from "./page-blocks-node";
 import { embedSyntax } from "./page-embed";
-import { KEPT_DIRECTIVE, columnsDepth, formatAttributes, keepKey } from "./markdown-directives";
+import { columnsDepth, formatAttributes } from "./markdown-directives";
+import { queryDirectiveAttributes } from "./query-block-directive";
 import { TAG_MENTION, isTagId, tagMentionText } from "./tag-mention";
 import { recentConfig, subPagesConfig, tocLevel } from "./page-blocks";
 import { chipIso, cleanDateChip, type DateChipValue } from "./date-chip";
@@ -617,12 +618,18 @@ export function htmlToMarkdown(
         const title = context.embed?.(page)?.title || "";
         return `::embed${title ? label(title) : ""}${formatAttributes({ page, section: String(attrs.sectionId || ""), heading: String(attrs.heading || "") })}`;
       }
-      // Blocks Markdown cannot write yet: a placeholder that keeps them.
+      // Synced, query and linked database blocks (#920, phase 2): what
+      // names them, written back they stay (lib/mcp-blocks.ts).
       case "syncedBlock":
-      case "queryBlock":
+        return `::synced${formatAttributes({ id: String(attrs.pageId || "") })}`;
+      case "queryBlock": {
+        const query = queryDirectiveAttributes(String(attrs.config || ""));
+        return `::query${query.label ? label(query.label) : ""}${formatAttributes(query.attrs)}`;
+      }
       case "linkedDatabase": {
-        const title = node.type.name === "linkedDatabase" ? context.linked(String(attrs.source || ""))?.title || "" : "";
-        return `::${KEPT_DIRECTIVE[node.type.name]}${title ? label(title) : ""}${formatAttributes({ keep: keepKey(node) })}`;
+        const source = String(attrs.source || "");
+        const title = context.linked(source)?.title || "";
+        return `::database${title ? label(title) : ""}${formatAttributes({ id: String(attrs.id || ""), source, compact: attrs.compact === true ? "true" : "", width: attrs.fullWidth === true ? "full" : "" })}`;
       }
       default:
         return null;
