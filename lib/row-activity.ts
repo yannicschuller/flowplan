@@ -47,7 +47,9 @@ const TRASH_MAX = 1000;
 // Values Flowplan works out itself: no change of the person's.
 const DERIVED = new Set(["formula", "rollup", "created_at", "updated_at", "created_by", "updated_by", "id", "progress", "time"]);
 
-export type ActivityKind = "change" | "created" | "duplicated" | "moved" | "imported" | "deleted" | "restored" | "tickets";
+// "reply_sent" / "reply_received": a reply to the requester went out by
+// e-mail, or their answer came in (#1093, lib/requester-mail.ts).
+export type ActivityKind = "change" | "created" | "duplicated" | "moved" | "imported" | "deleted" | "restored" | "tickets" | "reply_sent" | "reply_received";
 type Stored = { id: number; row_id: string; kind: ActivityKind; field_id: string; old_value: string | null; new_value: string | null; user_id: string | null; via: string | null; at: number };
 type Note = { id: number; row_id: string; page_id: string; old_page: string | null; old_cells: string | null; new_cells: string | null; editor: string | null; via: string | null; at: number };
 
@@ -84,6 +86,11 @@ async function insert(rowId: string, kind: ActivityKind, at: number, userId: str
     via,
     at,
   );
+}
+
+// An event of the record that is no change of its cells (#1093).
+export async function noteRowEvent(rowId: string, kind: "reply_sent" | "reply_received", userId: string | null, at = Date.now()) {
+  await insert(rowId, kind, at, userId, null);
 }
 
 // One changed property: merged into the same person's entry of the last

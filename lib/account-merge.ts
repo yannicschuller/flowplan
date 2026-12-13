@@ -126,6 +126,7 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Not an account.
   "git_links.author": "none",
   "file_credits.author": "none", // the photographer's name (#831)
+  "comments.removed_by": "none", // the remover's name as shown (#1090)
   // Everything else moves.
   "user_identities.user_id": "move",
   "passkeys.user_id": "move",
@@ -184,6 +185,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "row_status_log.user_id": "move",
   // Who changed a record (#1091, lib/row-activity.ts).
   "row_activity.user_id": "move",
+  // Who sent a reply to a requester (#1093, lib/requester-mail.ts).
+  "requester_mails.user_id": "move",
   "row_favorites.user_id": "move",
   "favorites.user_id": "move",
   "today_favorites.user_id": "move",

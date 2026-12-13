@@ -134,7 +134,8 @@ import { linkMention } from "./page-graph";
 import { followRename } from "./link-titles";
 import { captureRecord, setCaptureTarget } from "./capture";
 import { applySort, captureInboxBadge, saveSortRules } from "./inbox-sort";
-import { deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "./inbound-mail";
+import { decideInboundReview, deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "./inbound-mail";
+import { prepareReply, queueReply } from "./requester-mail";
 import { pageToRecord, pagesToRecords, pagesToRecordsPlan } from "./page-to-record";
 import { fileFieldChoiceSchema } from "./file-records";
 import { recordToPage } from "./record-to-page";
@@ -831,18 +832,27 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
   // removed it and when.
   const locking = p.kind === "database" && commentsLockedBy(await databaseSettings(pid));
   let remover: boolean | undefined;
-  const comments = await mapAsync((await all<{ id: string; row_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null }>(
-    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,u.name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at FROM comments c JOIN users u ON u.id=c.author_id WHERE page_id=?
-     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at FROM shared_comments WHERE page_id=? ORDER BY created_at`,
+  // Replies to requesters and their answers (#1093, lib/requester-mail.ts):
+  // `kind`, an answer's sender (`external.from`, null once cleared) and,
+  // when quoted history was stripped, the whole mail (`external.original`).
+  // Both are always locked. Answers have no author: the name is the sender.
+  const comments = await mapAsync((await all<{ id: string; row_id: string | null; author_id: string | null; body: string; rich_body: string | null; removed_by: string | null; removed_at: string | null; locked_at: string | null; kind: string | null; external_from: string | null; mail_original: string | null }>(
+    `SELECT c.id,c.page_id,c.row_id,c.author_id,c.body,c.rich_body,c.resolved,c.created_at,COALESCE(u.name,c.external_from,'') name,c.version,c.edited_at,c.removed_by,c.removed_at,c.locked_at,c.kind,c.external_from,c.mail_original FROM comments c LEFT JOIN users u ON u.id=c.author_id WHERE page_id=? AND (u.id IS NOT NULL OR c.kind='external_answer')
+     UNION ALL SELECT id,page_id,row_id,NULL author_id,body,NULL rich_body,resolved,created_at,name || ' (Gast)' name,1 version,NULL edited_at,NULL removed_by,NULL removed_at,NULL locked_at,NULL kind,NULL external_from,NULL mail_original FROM shared_comments WHERE page_id=? ORDER BY created_at`,
     pid,
     pid,
   ))
-    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, locked_at, ...c }) => {
-      const locked = !!(c as { author_id?: string | null }).author_id && (!!locked_at || (locking && !!c.row_id));
+    .filter((c) => !c.row_id || !hidden.has(c.row_id)), async ({ rich_body, removed_by, removed_at, locked_at, kind, external_from, mail_original, ...c }) => {
+      const external = kind === "external_reply" || kind === "external_answer";
+      const locked = external || (!!c.author_id && (!!locked_at || (locking && !!c.row_id)));
+      const extra = external
+        ? { kind, ...(kind === "external_answer" ? { external: { from: external_from, ...(mail_original && !removed_at ? { original: mail_original } : {}) } } : {}) }
+        : {};
       if (locked && !removed_at) remover ??= await mayRemoveComments(user, p.workspace_id);
-      if (removed_at) return { ...c, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked ? { locked: true } : {}) };
+      if (removed_at) return { ...c, ...extra, body: "", content: null, reactions: [], removed: { by: removed_by || "", at: removed_at }, ...(locked ? { locked: true } : {}) };
       return {
         ...c,
+        ...extra,
         ...(await presentComment(rich_body ? richCommentSchema.parse(JSON.parse(rich_body)) : null, c.body)),
         reactions: await commentReactions(user, c.id),
         ...(locked ? { locked: true, ...(remover ? { removable: true } : {}) } : {}),
@@ -4228,13 +4238,19 @@ async function runCommand(
         // Shared in a call with "Lesen" only (lib/calls/page-share.ts): no comments.
         if ((await callShareOnly(user, p)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
         if (b.rowId) await requireRow(user, p.id, uuid.parse(b.rowId));
+        // "Intern" (the default) or "Antwort an Anfragende" (#1093,
+        // lib/requester-mail.ts): a reply goes out by e-mail to the
+        // record's requester(s) – only from whoever may edit the record.
+        const external = z.enum(["internal", "external_reply"]).default("internal").parse(b.kind ?? undefined) === "external_reply";
+        if (external && !b.rowId) throw new HttpError(400, "Antworten an Anfragende gibt es nur bei Einträgen einer Datenbank.");
         // Plain text, or formatted like text comments (#450): people and
         // pages mentioned, attachments, link previews (lib/comment-extras.ts).
         const formatted = b.content == null ? null : await messageInput(b, p, user);
         const body = formatted ? formatted.body : z.string().trim().min(1).max(5000).parse(b.body);
+        const reply = external ? await prepareReply(user, p, uuid.parse(b.rowId), formatted?.content ?? null) : null;
         const commentId = id();
         await run(
-          "INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body,locked_at) VALUES(?,?,?,?,?,?,?)",
+          "INSERT INTO comments(id,page_id,row_id,author_id,body,rich_body,locked_at,kind) VALUES(?,?,?,?,?,?,?,?)",
           commentId,
           p.id,
           b.rowId ? uuid.parse(b.rowId) : null,
@@ -4242,10 +4258,12 @@ async function runCommand(
           body,
           formatted?.serialized ?? null,
           // Can't be changed after sending (#1090): stamped, so it stays so
-          // wherever the record goes.
-          await lockStampFor(p.id, b.rowId ? uuid.parse(b.rowId) : null),
+          // wherever the record goes. A reply to the requester is sent: always.
+          reply ? nowText() : await lockStampFor(p.id, b.rowId ? uuid.parse(b.rowId) : null),
+          reply ? "external_reply" : null,
         );
-        result = { id: commentId };
+        result = { id: commentId, ...(reply ? { kind: "external_reply" } : {}) };
+        if (reply) await queueReply(user, reply, commentId, body, formatted?.content ?? null);
         const attachments = commentAttachments(formatted?.content).length;
         await emitWebhook(p.workspace_id, "comment.created", { pageId: p.id, rowId: b.rowId ? uuid.parse(b.rowId) : null, text: body, ...(attachments ? { attachments } : {}) }, user.name);
         await commentEvent(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id, { id: null, text: body, attachments });
@@ -4312,8 +4330,8 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const comment = await one<{ row_id: string | null; author_id: string | null; body: string; rich_body: string | null; version: number; removed_at: string | null; locked_at: string | null }>(
-          "SELECT row_id,author_id,body,rich_body,version,removed_at,locked_at FROM comments WHERE id=? AND page_id=?",
+        const comment = await one<{ row_id: string | null; author_id: string | null; body: string; rich_body: string | null; version: number; removed_at: string | null; locked_at: string | null; kind: string | null }>(
+          "SELECT row_id,author_id,body,rich_body,version,removed_at,locked_at,kind FROM comments WHERE id=? AND page_id=?",
           commentId,
           p.id,
         );
@@ -4381,8 +4399,8 @@ async function runCommand(
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const comment = await one<{ row_id: string | null; author_id: string | null; rich_body: string | null; removed_at: string | null; locked_at: string | null }>(
-          "SELECT row_id,author_id,rich_body,removed_at,locked_at FROM comments WHERE id=? AND page_id=?",
+        const comment = await one<{ row_id: string | null; author_id: string | null; rich_body: string | null; removed_at: string | null; locked_at: string | null; kind: string | null }>(
+          "SELECT row_id,author_id,rich_body,removed_at,locked_at,kind FROM comments WHERE id=? AND page_id=?",
           commentId,
           p.id,
         );
@@ -4397,7 +4415,7 @@ async function runCommand(
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
         await run("DELETE FROM comment_reactions WHERE comment_id=?", commentId);
         await run(
-          "UPDATE comments SET body='',rich_body=NULL,removed_by=?,removed_at=?,version=version+1 WHERE id=?",
+          "UPDATE comments SET body='',rich_body=NULL,mail_original=NULL,removed_by=?,removed_at=?,version=version+1 WHERE id=?",
           user.name,
           nowText(),
           commentId,
@@ -5308,6 +5326,10 @@ async function runCommand(
         break;
       case "inbound.rotate":
         result = await rotateInboundToken(user, b);
+        break;
+      case "inbound.review":
+        // Approve or reject a held-back mail (#1093).
+        result = await decideInboundReview(user, b);
         break;
       case "inbound.delete":
         result = await deleteInboundAddress(user, b);

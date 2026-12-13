@@ -1239,7 +1239,7 @@ const tools: Tool[] = [
     name: "record_activity",
     title: "Activity of a database record",
     description:
-      "Who changed which property of a record and when (old → new, readable values), and when it was created, duplicated, moved, imported, deleted or restored – newest first, only properties you may read. Edits of one property by one person within two minutes are one entry; `automation` names a rule or workflow. Pass `next` as `before` for older entries.",
+      "Who changed which property of a record and when (old → new, readable values), and when it was created, duplicated, moved, imported, deleted or restored, or a reply to its requester was sent or their answer received by e-mail – newest first, only properties you may read. Edits of one property by one person within two minutes are one entry; `automation` names a rule or workflow. Pass `next` as `before` for older entries.",
     input: z.object({ databaseId: id("Page ID of the database"), recordId: id("Record ID"), before: z.string().max(40).optional(), limit: z.number().int().min(1).max(200).optional() }),
     write: false,
     thirdParty: true,

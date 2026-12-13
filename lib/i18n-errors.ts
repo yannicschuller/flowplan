@@ -1807,6 +1807,18 @@ const exact: Record<string, string> = {
   "Das Ziel dieses E-Mail-Eingangs ist nicht mehr beschreibbar.": "The target of this inbound address can no longer be written to.",
   "E-Mail zu groß.": "E-mail too large.",
   "Die E-Mail konnte nicht verarbeitet werden.": "The e-mail could not be processed.",
+  // Replies to requesters by e-mail (#1093, lib/requester-mail.ts)
+  "Antworten an Anfragende sind für diesen Eintrag nicht eingeschaltet.": "Replies to requesters are not switched on for this record.",
+  "Dieser Eintrag hat keine E-Mail-Adresse einer anfragenden Person.": "This record has no requester e-mail address.",
+  "Für Antworten per E-Mail fehlt der Instanz der E-Mail-Versand (SMTP) oder die Eingangsdomain (INBOUND_MAIL_DOMAIN).": "Replies by e-mail need outgoing mail (SMTP) and the inbound domain (INBOUND_MAIL_DOMAIN) on this instance.",
+  "Antworten an Anfragende können keine Personen oder Seiten erwähnen – sie gehen nach außen.": "Replies to requesters can't mention people or pages – they go outside.",
+  "Zu viele Antworten per E-Mail in kurzer Zeit. Bitte später erneut versuchen.": "Too many replies by e-mail in a short time. Please try again later.",
+  "Antworten an Anfragende darf nur, wer den Eintrag bearbeiten darf.": "Only people who may edit the record can reply to requesters.",
+  "Antworten an Anfragende gibt es nur bei Einträgen einer Datenbank.": "Replies to requesters are only possible on database records.",
+  "Antworten an Anfragende gibt es nur für E-Mail-Eingänge in eine Datenbank.": "Replies to requesters are only possible for inbound addresses into a database.",
+  "Die Eigenschaft für anfragende Personen muss eine E-Mail-Eigenschaft der Datenbank sein.": "The requester property must be an e-mail property of the database.",
+  "Diese E-Mail ist nicht mehr in der Prüfliste.": "This e-mail is no longer in the review list.",
+  "Der Eintrag dieser Antwort ist nicht mehr da.": "The record of this answer no longer exists.",
   // Chat notifications of webhooks (Slack, Matrix, Teams, Discord)
   "Mit einem Bot-Token braucht Slack eine Kanal-ID.": "With a bot token, Slack needs a channel ID.",
   "Mit einem Zugriffstoken braucht Matrix einen Raum (!id:server oder #alias:server).": "With an access token, Matrix needs a room (!id:server or #alias:server).",

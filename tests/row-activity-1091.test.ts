@@ -56,7 +56,7 @@ const changes = async (user: Identity, rowId: string) => (await entries(user, ro
 const age = async (rowId: string) => await run("UPDATE row_activity SET at=at-? WHERE row_id=?", COALESCE_MS + 1000, rowId);
 
 test("schema 201: the tables, the queue triggers, account merge and deletion know the column", async () => {
-  assert.equal(SCHEMA_VERSION, 201);
+  assert.ok(SCHEMA_VERSION >= 201);
   for (const name of ["row_activity_insert", "row_activity_update"])
     assert.ok(await one("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name=?", name), name);
   assert.equal(USER_REFERENCES["row_activity.user_id"], "move");

@@ -296,3 +296,100 @@
 .comments-panel .page-comment-edit {
   margin-top: 6px;
 }
+/* Replies to requesters by e-mail (#1093, lib/requester-mail.ts): the mark
+   of a sent reply and of a received answer, the answer's whole mail, and
+   "Intern | Antwort an Anfragende" above the record's comment box. */
+.comment-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 4px;
+  font-size: var(--text-xs);
+  color: var(--secondary);
+}
+.comment-kind-reply {
+  color: var(--blue);
+}
+.comment-external-answer > div > strong {
+  overflow-wrap: anywhere;
+}
+.comment-external-reply,
+.comment-external-answer {
+  border-left: 3px solid var(--blue-light);
+  padding-left: 8px;
+}
+.comment-mail-original {
+  margin: 2px 0 6px;
+  font-size: var(--text-sm);
+}
+.comment-mail-original summary {
+  color: var(--secondary);
+  cursor: pointer;
+}
+.comment-mail-original pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.record-comment-kind {
+  margin: 10px 0 6px;
+}
+.segmented.record-comment-kind > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: var(--text-sm);
+}
+.record-comment-reply-note {
+  margin: 0 0 6px;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.record-comment-box.replying .page-comment-field textarea,
+.record-comment-box.replying .page-comment-form {
+  outline: 2px solid var(--blue-light);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+/* The review list of an inbound address (#1093, components/inbound-mail-settings.tsx). */
+.inbound-review {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+.inbound-review > small {
+  color: var(--secondary);
+}
+.inbound-review ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.inbound-review li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.inbound-review-text {
+  display: grid;
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inbound-review-text small {
+  color: var(--secondary);
+}
