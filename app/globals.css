@@ -5353,6 +5353,14 @@ tr:hover .row-open,
 .modal > .error-alert {
   scroll-margin-top: calc(var(--modal-heading-bottom, 0px) + var(--modal-pad-top, 0px) + 8px);
 }
+/* The same for whatever a record scrolls into view (a focused field, the
+   "Neu" of its text comments): below its sticky heading. */
+.modal.record-dialog {
+  scroll-padding-top: calc(var(--modal-heading-bottom, 0px) + var(--modal-pad-top, 0px));
+}
+.modal.record-dialog > .error-alert {
+  scroll-margin-top: 8px;
+}
 /* Sticky parts of the content stop below the heading (phones place the
    outline button at the bottom edge instead). */
 @media (min-width: 768px) {
@@ -8806,6 +8814,11 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     content: "";
     display: block;
     height: 56px;
+  }
+  /* What is scrolled into view there (a focused field, the "Neu" of the
+     text comments, a search hit) stops above the toolbar, not under it. */
+  .modal.record-dialog:has(.record-toolbar) {
+    scroll-padding-bottom: 56px;
   }
   .mobile-menu {
     display: flex;
