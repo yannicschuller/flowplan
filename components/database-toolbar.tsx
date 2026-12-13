@@ -66,6 +66,7 @@ export function DatabaseToolbarChips({
   onQuery,
   groupOpen,
   onGroupOpenChange,
+  me,
 }: {
   view: View;
   fields: Field[];
@@ -84,6 +85,8 @@ export function DatabaseToolbarChips({
   // The Group chip opened from elsewhere (a board's hint, #933).
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
+  // The reader: "Ich" in person filters (lib/me-filter.ts).
+  me?: string;
 }) {
   const t = useT();
   const filter = filterChipLabel(view, t),
@@ -115,6 +118,7 @@ export function DatabaseToolbarChips({
             related={related}
             relatedSchemas={relatedSchemas}
             members={members}
+            me={me}
             editable={editable}
             save={saveFilters}
             onAdvanced={() => {
@@ -210,6 +214,7 @@ export function FilterChipBody({
   save,
   onAdvanced,
   phone,
+  me,
 }: {
   view: View;
   fields: Field[];
@@ -223,6 +228,7 @@ export function FilterChipBody({
   // The bottom sheet on phones (#992): each condition as a card headed by
   // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
   phone?: { onDone: () => void };
+  me?: string;
 }) {
   const t = useT();
   const remote = JSON.stringify(effectiveFilterGroup(view));
@@ -274,8 +280,9 @@ export function FilterChipBody({
         related,
         relatedSchemas,
         new Date(filterNow),
+        { me },
       ).length,
-    [rows, fields, view, draft, related, relatedSchemas, filterNow, thisRecord],
+    [rows, fields, view, draft, related, relatedSchemas, filterNow, thisRecord, me],
   );
   const conditions = draft.rules.filter(
     (rule): rule is Filter & { kind: "condition" } => rule.kind === "condition",

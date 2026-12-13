@@ -11,6 +11,9 @@ import { contentLocale } from "./content-locale";
 import { starterSurvey } from "./survey-server";
 import { forEachAsync } from "./each-async";
 import { catalogRows } from "./template-rows";
+import { formConfigSchema } from "./form-settings";
+import { createWorkflowRecord } from "./workflows/store";
+import { workflowLimits } from "./workflows/limits";
 
 export const starterTemplates = templateCatalog;
 export type StarterTemplateKey = TemplateKey;
@@ -24,7 +27,10 @@ export async function applyStarterTemplate(pageId: string, userId: string, key: 
   if (template.kind === "document") {
     const pages = template.pages ? await applyTemplatePages(pageId, userId, template) : new Map<string, string>();
     // Links to the template's own pages ("/#page=@scenes") lead to the new ones.
-    const html = (template.html || "").replace(/\/#page=@([\w-]+)/g, (link, key: string) => (pages.has(key) ? `/#page=${pages.get(key)}` : link));
+    // A page left out (a workflow where workflows are off) stays as its name.
+    const html = (template.html || "")
+      .replace(/<a href="\/#page=@([\w-]+)">([^<]*)<\/a>/g, (link, key: string, text: string) => (pages.has(key) || !template.workflows?.some((w) => w.key === key) ? link : text))
+      .replace(/\/#page=@([\w-]+)/g, (link, key: string) => (pages.has(key) ? `/#page=${pages.get(key)}` : link));
     await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
     return;
   }
@@ -100,6 +106,14 @@ async function applyTemplatePages(parentId: string, userId: string, template: Ca
     await run("UPDATE pages SET icon=? WHERE id=?", spec.icon, pid);
     await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(spec.views), pid);
     if (spec.settings) await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify(spec.settings), pid);
+    // The form for members only (#1092): publishing it is the person's choice.
+    if (spec.form)
+      await run(
+        "INSERT INTO forms(page_id,token,enabled,internal,anonymous,config) VALUES(?,?,1,1,0,?) ON CONFLICT(page_id) DO UPDATE SET config=excluded.config",
+        pid,
+        id(),
+        JSON.stringify(formConfigSchema.parse(spec.form)),
+      );
   }
   for (const [front, back] of template.links || []) {
     const a = at(front),
@@ -119,5 +133,17 @@ async function applyTemplatePages(parentId: string, userId: string, template: Ca
         row.content,
       ),
     );
+  // Workflow pages (#1092), as drafts: nothing runs until someone activates
+  // one. Left out where workflows are switched off.
+  if (template.workflows?.length && (await workflowLimits()).enabled)
+    for (const spec of template.workflows) {
+      const pid = await createPage(parent.workspace_id, parent.space_id, userId, spec.name, "workflow", parentId);
+      const graph = {
+        ...spec.graph,
+        nodes: spec.graph.nodes.map((n) => (typeof n.config.database === "string" && n.config.database.startsWith("@") ? { ...n, config: { ...n.config, database: target(n.config.database) } } : n)),
+      };
+      await createWorkflowRecord(pid, parent.workspace_id, userId, graph);
+      pages.set(spec.key, pid);
+    }
   return pages;
 }

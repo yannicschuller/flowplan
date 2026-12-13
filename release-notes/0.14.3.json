@@ -69,6 +69,14 @@
       "issues": [
         920
       ]
+    },
+    {
+      "de": "Die Vorlage „Service-Desk“ ist jetzt ein Ticketsystem: Ticketnummern, Status mit Erledigt-Werten, Anfrage-Formular, feste Kommentare, Ansichten wie „Meine Tickets“ (neuer Filterwert „Ich“) und ein Workflow, der Anfragenden bei „Gelöst“ per E-Mail antwortet – als Entwurf, bis du ihn aktivierst.",
+      "en": "The “Service desk” template is now a small ticket system: ticket numbers, a status with done values, a request form, locked comments, views like “My tickets” (new filter value “Me”) and a workflow that replies to requesters by e-mail on “Resolved” – a draft until you activate it.",
+      "issues": [
+        1092,
+        1064
+      ]
     }
   ],
   "fixes": [

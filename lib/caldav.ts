@@ -28,6 +28,7 @@ import { rowChanged, rowCreated } from "./automations";
 import { trashRow } from "./row-trash";
 import { maintainRowOrders } from "./row-order-server";
 import { cellsFromFilters } from "./filter-cells";
+import { resolveMe } from "./me-filter";
 import { validFilterCells } from "./database-operations";
 import type { Field, Identity, Page, Row, View } from "./types";
 
@@ -108,7 +109,7 @@ async function events(ctx: Context) {
   const rows = (await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", ctx.page.id)).map(
     (r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row,
   );
-  return queryRows(await visibleRows(ctx.user, ctx.page, rows), ctx.fields, ctx.view).filter((r) => calendarRange(r, ctx.fields, ctx.view, ctx.zone));
+  return queryRows(await visibleRows(ctx.user, ctx.page, rows), ctx.fields, ctx.view, "", {}, {}, new Date(), { me: ctx.user.id }).filter((r) => calendarRange(r, ctx.fields, ctx.view, ctx.zone));
 }
 // With the view's event text the generated part counts too: a changed
 // status, a renamed related record or a changed setting is a new version.
@@ -418,7 +419,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
       }
       // A new event takes the values the view's filters ask for (#828), so
       // it stays in the calendar; the event's title and dates win.
-      const fromFilters = row ? {} : await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, ctx.view, Object.keys(patch)));
+      const fromFilters = row ? {} : await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, resolveMe(ctx.view, ctx.fields, ctx.user.id), Object.keys(patch)));
       const saved = await transaction(async () => {
         if (row) {
           const stored = (await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=?", row.id))!;

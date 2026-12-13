@@ -21,7 +21,8 @@ import { recordStatusChange } from "../../automations";
 import { databaseSettings } from "../../database-settings";
 import type { Field, Filter, Identity, Page, Row } from "../../types";
 import type { WorkflowCondition, WorkflowConditionGroup } from "../catalog";
-import { hasPlaceholders, isEmpty, renderCompare, renderValue } from "../placeholders";
+import { hasPlaceholders, isEmpty, renderCompare, renderText, renderValue } from "../placeholders";
+import { replyConfig, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF } from "../../requester-mail";
 import { coerceToField, compareNumberText } from "../values";
 import { dateOnly } from "../../date-values";
 import { personCell, personIds } from "../../person-values";
@@ -256,6 +257,32 @@ export const recordTemplate: NodeImpl = async (ctx) => {
   );
   if (fresh.changes) await asCommand(ctx, { action: "row.template.apply", pageId: page.id, rowId: row.id, templateId: c.template, mode: c.mode });
   return { port: "out", output: { record: await recordValue(ctx.runner, row.id) } };
+};
+
+// "Antwort an Anfragende" (#1092): the reply goes through comment.create
+// with kind external_reply as the runner, so lib/requester-mail.ts checks
+// the setting, the right to edit the record and read the requester
+// property, the mail setup, mentions and the limits, and sends it the same
+// way. A record without a requester address (made in the app) is skipped
+// with a warning. Nothing of the addresses goes into the output.
+export const recordReply: NodeImpl = async (ctx) => {
+  const c = ctx.config as { record?: string; message?: string };
+  const text = renderText(c.message || "", ctx.scope).trim().slice(0, 5000);
+  if (!text) throw new StepError("Die Antwort braucht einen Text.", "validation");
+  const row = await targetRecord(ctx, c.record);
+  const page = await databasePage(ctx, row.page_id, true);
+  const fields = await databaseFields(page.id);
+  const config = await replyConfig(page.id, fields);
+  if (!config) throw new StepError(REPLY_OFF, "validation");
+  await requireRecordWrite(ctx, page, row.id, fields, []);
+  const count = requesterAddresses((JSON.parse(row.cells || "{}") as Cells)[config.field.id]).length;
+  if (!count) {
+    ctx.warn(REPLY_NO_REQUESTER);
+    return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: 0 } };
+  }
+  if (dryRun(ctx)) return { port: "out", output: { wouldReply: { record: row.id, recipients: count, text } } };
+  await asCommand(ctx, { action: "comment.create", pageId: page.id, rowId: row.id, body: text, kind: "external_reply" });
+  return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: count } };
 };
 
 // A template on the triggering record, once per rule (or node) and record:

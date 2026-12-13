@@ -1,6 +1,6 @@
 // Built-in templates of several linked databases below a start page
 // (lib/template-catalog-linked.ts): "Roman / Buchprojekt" (#1065–#1068,
-// #1077) and "Service-Desk" (#1064).
+// #1077) and "Service-Desk" (#1064, #1092).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -23,6 +23,13 @@ const { mentionColorField } = await import("../lib/mention-colors");
 const { offlineTemplate } = await import("../lib/offline-create");
 const { OFFICIAL_SKIPPED } = await import("../lib/marketplace-official");
 const { templateKindLabel } = await import("../lib/template-categories");
+const { formSettings } = await import("../lib/forms");
+const { draftOf, workflowState } = await import("../lib/workflows/store");
+const { validateGraph } = await import("../lib/workflows/validate");
+const { queryRows } = await import("../lib/database");
+const { queryDatabaseRows } = await import("../lib/database-query");
+const { ME_FILTER } = await import("../lib/me-filter");
+const { cellsFromFilters } = await import("../lib/filter-cells");
 import type { Field, Row, View } from "../lib/types";
 
 const uid = id();
@@ -40,7 +47,7 @@ async function make(key: "novel" | "serviceDesk", locale: "de" | "en"): Promise<
   ) as { id: string };
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", start))!.html;
   const pages = new Map<string, { id: string; title: string; fields: Field[]; views: View[]; settings: Record<string, unknown>; rows: Row[] }>();
-  const children = await all<{ id: string; title: string }>("SELECT id,title FROM pages WHERE parent_id=? ORDER BY position", start);
+  const children = await all<{ id: string; title: string }>("SELECT id,title FROM pages WHERE parent_id=? AND kind='database' ORDER BY position", start);
   const spec = catalogFor(locale)[key].pages!;
   assert.deepEqual(children.map((c) => c.title), spec.map((p) => p.name), `${key}: the databases below the start page, in order`);
   for (const [i, child] of children.entries()) {
@@ -125,24 +132,73 @@ test("Roman / Buchprojekt: scenes, chapters, characters, places and sources, lin
   assert.equal((await one<{ icon: string }>("SELECT icon FROM pages WHERE id=?", scenes.id))!.icon, "🎬");
 });
 
-test("Service-Desk: tickets with requester and devices, contacts as a contacts database (#1064)", async () => {
+test("Service-Desk: a small ticket system – numbers, done statuses, requester address, locked comments, form, views and a draft workflow (#1064, #1092)", async () => {
   const made = await make("serviceDesk", "de");
   await checkLinks("serviceDesk", made);
   const tickets = made.pages.get("tickets")!,
     contacts = made.pages.get("contacts")!,
     assets = made.pages.get("assets")!;
   assert.ok(await isContactsDatabase(contacts.id), "a contacts database with its card");
-  assert.deepEqual(tickets.fields.find((f) => f.id === "status")!.options, ["Neu", "In Arbeit", "Wartet", "Eskaliert", "Gelöst"]);
-  // Board by status and the open tickets – all opening in the side panel.
-  assert.deepEqual([tickets.views[0].type, tickets.views[0].groupBy], ["board", "status"]);
+  // Ticket numbers SD-1 … in the order of the example records.
+  assert.deepEqual(tickets.fields.find((f) => f.id === "number"), { id: "number", name: "Ticket-Nr.", type: "id", prefix: "SD" });
+  const numbers = await all<{ number: number }>("SELECT number FROM rows WHERE page_id=? ORDER BY position", tickets.id);
+  assert.deepEqual(numbers.map((r) => Number(r.number)), [1, 2, 3, 4]);
+  assert.deepEqual(tickets.fields.find((f) => f.id === "status")!.options, ["Neu", "In Arbeit", "Wartet auf Rückmeldung", "Gelöst", "Geschlossen"]);
+  // The requester: an e-mail property by the name an inbound address with replies looks for.
+  assert.deepEqual(tickets.fields.find((f) => f.id === "requester"), { id: "requester", name: "Anfragende Person", type: "email" });
+  const { ensureRequesterField } = await import("../lib/requester-mail");
+  assert.equal(await ensureRequesterField(tickets.id), "requester");
+  // Done statuses, locked comments, requester addresses cleared after 180 days.
+  assert.deepEqual(tickets.settings, { done: { field: "status", values: ["Gelöst", "Geschlossen"] }, lockComments: true, requesterRetentionDays: 180 });
+  // The views: the board of open tickets, mine, new and unassigned, the form, all.
+  assert.deepEqual(tickets.views.map((v) => [v.id, v.type]), [["open", "board"], ["mine", "table"], ["unassigned", "table"], ["form", "form"], ["table", "table"]]);
   const open = tickets.views.find((v) => v.id === "open")!;
-  assert.deepEqual(open.filters.map((f) => [f.field, f.op, f.values]), [["status", "none_of", ["Gelöst"]]]);
-  assert.ok(tickets.views.every((v) => v.recordOpen === "side"));
+  assert.equal(open.groupBy, "status");
+  assert.deepEqual(open.filters.map((f) => [f.field, f.op, f.values]), [["status", "none_of", ["Gelöst", "Geschlossen"]]]);
+  assert.ok(tickets.views.filter((v) => v.type !== "form").every((v) => v.recordOpen === "side"));
+  const unassigned = tickets.views.find((v) => v.id === "unassigned")!;
+  assert.deepEqual(queryRows(tickets.rows, tickets.fields, unassigned).map((r) => r.cells.title), ["Laptop startet nicht mehr"]);
+  // "Meine Tickets": "Ich" stands for whoever looks at it.
+  const mine = tickets.views.find((v) => v.id === "mine")!;
+  assert.deepEqual(mine.filters[0], { field: "assignee", op: "eq", value: ME_FILTER });
+  const vpn = tickets.rows.find((r) => r.cells.title === "VPN-Zugang fürs Homeoffice")!;
+  const assigned = tickets.rows.map((r) => (r.id === vpn.id ? { ...r, cells: { ...r.cells, assignee: uid } } : r));
+  assert.deepEqual(queryRows(assigned, tickets.fields, mine, "", {}, {}, new Date(), { me: uid }).map((r) => r.id), [vpn.id]);
+  assert.deepEqual(queryRows(assigned, tickets.fields, mine, "", {}, {}, new Date(), { me: id() }), []);
+  assert.deepEqual(queryRows(assigned, tickets.fields, mine), [], "without a reader nobody is “me”");
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...vpn.cells, assignee: uid }), vpn.id);
+  assert.deepEqual((await queryDatabaseRows(ana, (await one("SELECT * FROM pages WHERE id=?", tickets.id))!, tickets.fields, mine)).rows.map((r) => r.id), [vpn.id]);
+  // A record made in the view is not given the token; resolved, it gets the reader.
+  assert.deepEqual(cellsFromFilters(tickets.fields, mine), {});
+  // The request form: members only, asking subject, description, requester address, category and priority.
+  const form = (await formSettings(tickets.id))!;
+  assert.deepEqual([form.enabled, form.internal, form.anonymous], [1, 1, 0]);
+  assert.deepEqual(form.config.fieldOrder, ["title", "description", "requester", "category", "priority"]);
+  assert.deepEqual(form.config.requiredFields, ["title", "requester"]);
+  assert.equal(form.config.title, "Anfrage an den Service-Desk");
+  // The workflow: a draft below the start page – nothing runs until someone activates it.
+  const flow = (await one<{ id: string; title: string; kind: string }>("SELECT id,title,kind FROM pages WHERE parent_id=? AND kind='workflow'", made.start))!;
+  assert.equal(flow.title, "Bei Gelöst: Antwort an Anfragende");
+  assert.ok(made.html.includes(`/#page=${flow.id}`), "the start page links to the workflow");
+  const state = (await workflowState(ana, flow.id)) as { status: string };
+  assert.equal(state.status, "draft");
+  const graph = await draftOf((await one("SELECT * FROM pages WHERE id=?", flow.id))!);
+  assert.deepEqual(graph.nodes.map((n) => n.type), ["trigger.record.changed", "action.record.reply"]);
+  assert.deepEqual(graph.nodes[0].config, { database: tickets.id, fields: ["status"], to: "Gelöst" });
+  assert.match(String(graph.nodes[1].config.message), /\{\{n_sdsolved\.record\.title\}\}/);
+  // The check before activating: no errors; a warning while no inbound address has replies on.
+  const issues = await validateGraph(graph, { workspaceId: wid, runner: ana, pageId: flow.id });
+  assert.deepEqual(issues.filter((i) => i.level === "error"), []);
+  assert.ok(issues.some((i) => i.code === "no_reply_address"));
+  // The start page: the setup checklist and the docs page.
+  assert.ok(made.html.includes('data-type="taskList"'));
+  assert.ok(made.html.includes("https://docs.flowplan.org/de/inbound-email#service-desk-einrichten"));
   assert.equal(assets.views.find((v) => v.id === "owner")!.groupBy, "owner");
-  // The requester's details next to the ticket (rollups over the relation).
+  // The contact's details next to the ticket (rollups over the relation).
   const first = tickets.rows.find((r) => r.cells.title === "Laptop startet nicht mehr")!;
+  assert.equal(first.cells.requester, "lena@example.com");
   const cells = computedCells(first, tickets.fields, { [contacts.id]: contacts.rows }, { [contacts.id]: contacts.fields });
-  assert.deepEqual([cells.email, cells.department, cells.location], [["lena@example.com"], ["Buchhaltung"], ["Berlin"]]);
+  assert.deepEqual([cells.phone, cells.department, cells.location], [["+49 30 1234567"], ["Buchhaltung"], ["Berlin"]]);
   // Lena's devices, from the owner side.
   const lena = contacts.rows.find((r) => r.cells.lastName === "Hoffmann")!;
   assert.equal((lena.cells.assets as string[]).length, 2);
@@ -156,7 +212,10 @@ test("in English, and kept out of what needs one page", async () => {
   assert.ok(made.html.includes("How your book is organised"));
   const desk = await make("serviceDesk", "en");
   await checkLinks("serviceDesk", desk);
-  assert.deepEqual(desk.pages.get("tickets")!.fields.find((f) => f.id === "status")!.options, ["New", "In progress", "Waiting", "Escalated", "Resolved"]);
+  assert.deepEqual(desk.pages.get("tickets")!.fields.find((f) => f.id === "status")!.options, ["New", "In progress", "Waiting for reply", "Resolved", "Closed"]);
+  assert.equal(desk.pages.get("tickets")!.fields.find((f) => f.id === "requester")!.name, "Requester");
+  assert.ok(desk.html.includes("https://docs.flowplan.org/en/inbound-email#set-up-a-service-desk"));
+  assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE parent_id=? AND kind='workflow'", desk.start))!.title, "When resolved: reply to requester");
   for (const key of ["novel", "serviceDesk"]) {
     const de = templateCatalog[key],
       en = templateCatalogEn[key];
@@ -169,5 +228,7 @@ test("in English, and kept out of what needs one page", async () => {
     assert.equal(offlineTemplate(key, de), false);
     assert.ok(OFFICIAL_SKIPPED.includes(key));
     assert.equal(templateKindLabel((_d, e) => e, de), `Start page and ${de.pages!.length} databases`);
+    // The workflows too, with the same nodes.
+    assert.deepEqual((en.workflows || []).map((w) => [w.key, w.graph.nodes.map((n) => [n.id, n.type])]), (de.workflows || []).map((w) => [w.key, w.graph.nodes.map((n) => [n.id, n.type])]));
   }
 });

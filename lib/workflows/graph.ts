@@ -302,6 +302,11 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   unknown_person: ["Die Person ist kein Mitglied.", "The person is not a member."],
   no_target_page: ["Eine Zielseite wählen – oder die eigene Aufgabenseite.", "Choose a target page – or the own task page."],
   no_task_text: ["Die Aufgabe braucht einen Text.", "The task needs a text."],
+  no_reply_text: ["Die Antwort braucht einen Text.", "The reply needs a text."],
+  no_reply_address: [
+    "Für diese Datenbank hat noch keine E-Mail-Eingangsadresse „Antworten an Anfragende“ an – bis dahin schlägt der Schritt fehl.",
+    "No inbound e-mail address of this database has “Replies to requesters” on yet – until then the step fails.",
+  ],
   encrypted: ["Ende-zu-Ende-verschlüsselte Bereiche sind für Workflows gesperrt.", "End-to-end encrypted spaces are closed to workflows."],
   inline_target: ["Im Sofortteil nur auf dem auslösenden Eintrag.", "In the immediate part only on the triggering record."],
   no_record_trigger: ["Ohne Eintragsauslöser braucht es einen Eintrag.", "Without a record trigger a record is needed."],

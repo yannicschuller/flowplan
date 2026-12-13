@@ -1751,6 +1751,7 @@ const exact: Record<string, string> = {
   "Geplante Regeln legen nur Datensätze oder Aufgaben an; Datensätze anlegen nur geplante Regeln.": "Scheduled rules only create records or tasks; only scheduled rules create records.",
   // "Aufgabe erstellen" of the database rules (#380, lib/database-settings.ts, lib/automation-task.ts).
   "Die Aufgabe braucht einen Text.": "The task needs a text.",
+  "Die Antwort braucht einen Text.": "The reply needs a text.",
   "Die Aufgabe verweist auf eine unbekannte Eigenschaft.": "The task refers to an unknown property.",
   "Geplante Regeln haben keinen auslösenden Eintrag: Ihre Aufgaben kommen in eine Datenbank, ohne Personen oder Verknüpfung des Eintrags.":
     "Scheduled rules have no triggering record: their tasks go into a database, without people or a link of the record.",
