@@ -136,7 +136,7 @@ export function notionClient(token: string, options: NotionClientOptions = {}) {
     if (error.passing && ++outage >= MAX_OUTAGE) return new HttpError(502, UNREACHABLE, { service: "notion", host: "api.notion.com" });
     return error;
   };
-  async function call<Body, Smaller>(method: "GET" | "POST", path: string, initial?: Body, callOptions: CallOptions<Smaller> = {}) {
+  async function call<Body, Smaller>(method: "GET" | "POST" | "PATCH", path: string, initial?: Body, callOptions: CallOptions<Smaller> = {}) {
     let body: Body | Smaller | undefined = initial;
     let waited = 0;
     for (let attempt = 0; ; attempt++) {

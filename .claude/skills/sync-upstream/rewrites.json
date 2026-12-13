@@ -56199,7 +56199,7 @@
       "to": [
         "modules/import-export/importers/notion-api.ts"
       ],
-      "note": "Retain request body types across retries, iterate cursor results without a cast, and inspect download failures without exposing response text."
+      "note": "Retain request body types across retries, iterate cursor results without a cast, and inspect download failures without exposing response text. Accept PATCH for the archive exporter when appending blocks or updating relations."
     },
     {
       "from": "modules/import-export/importers/notion-api.ts",
