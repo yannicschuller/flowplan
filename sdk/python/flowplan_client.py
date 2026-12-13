@@ -502,6 +502,10 @@ Bootstrap = TypedDict("Bootstrap", {
     "favorites": Required[list[str]],
     "members": Required[list["Member"]],
     "instance": dict[str, Any],
+    "dueTasks": int,  # My tasks: your open tasks and records due today or overdue (on `taskDay`)
+    "overdueTasks": int,  # Of `dueTasks`, those due before `taskDay`
+    "newTasks": int,  # Open tasks given to you by others since you last opened My tasks
+    "taskDay": str,  # The day `dueTasks` and `overdueTasks` count from: today in the time zone of the browser's `flowplan-zone` cookie, else the server's day
 }, total=False)
 
 # A page with its content. Documents carry `html`; databases `database`, `rows` and `related`; whiteboards `whiteboard`.

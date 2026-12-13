@@ -537,8 +537,11 @@ export type Bootstrap = {
   // (lib/page-properties-server.ts workspaceTaxonomy).
   taxonomy?: import("./page-properties").WorkspaceTaxonomy;
   recentVisits?: { pageId: string; seenAt: number }[];
-  // Open tasks given to the person that are due today or overdue.
+  // Open tasks given to the person that are due today or overdue, of them
+  // overdue, on `taskDay` – the person's day (#1112, lib/person-day.ts).
   dueTasks?: number;
+  overdueTasks?: number;
+  taskDay?: string;
   // Open tasks given to the person by others since they last opened My tasks (#208).
   newTasks?: number;
   notificationPrefs?: import("./notification-kinds").NotificationPrefs;

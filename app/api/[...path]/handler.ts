@@ -222,6 +222,7 @@ import { deadmanHere, deadmanHerePage } from "@/lib/dead-man-page";
 import { ssoGroupReports } from "@/lib/sso-group-report";
 import { studyAnkiExport, studyExport, studyOffline, studyQueue } from "@/lib/study";
 import { studyDue, studyStats } from "@/lib/study-stats";
+import { zoneFromCookies } from "@/lib/person-day";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 function error(e: unknown) {
@@ -589,11 +590,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // since (lib/kept-answers.ts), else after building it.
     if (path[0] === "bootstrap") {
       const wid = url.searchParams.get("workspace") || undefined,
-        agent = req.headers.get("user-agent");
-      const key = `bootstrap\n${wid ?? ""}\n${agent ?? ""}\n${contentLocale()}\n${JSON.stringify(user)}`;
+        agent = req.headers.get("user-agent"),
+        // The person's time zone for "today" of the task count (#1112).
+        zone = zoneFromCookies(req.headers.get("cookie"));
+      const key = `bootstrap\n${wid ?? ""}\n${agent ?? ""}\n${zone ?? ""}\n${contentLocale()}\n${JSON.stringify(user)}`;
       const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
       if (unchanged) return unchanged;
-      const tracked = await trackedAnswer(() => bootstrap(user, wid, agent));
+      const tracked = await trackedAnswer(() => bootstrap(user, wid, agent, zone));
       return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value));
     }
     // Offline copies on a device: readable pages and what changed since.
