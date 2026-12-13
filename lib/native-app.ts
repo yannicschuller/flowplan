@@ -202,6 +202,12 @@ type FlowplanDesktop = {
     pages(): Promise<{ version: 1; limit: number; pages: string[] }>;
     report(state: { enabled: boolean; keep: import("./offline-keep").KeepItem[]; sizes?: Record<string, number> }): void;
   };
+  // The instance rail (desktop 1.5.0, its README "Instance rail", contract
+  // version 1; lib/desktop-identity.ts): the workspace in front reports its
+  // symbol and accent and whether the signed-in person is in a call or has
+  // do-not-disturb on – the profile's tile and its dots. Nothing about
+  // anyone else.
+  identity?: import("./desktop-identity").DesktopIdentityBridge;
 };
 export type DesktopWindowChrome = {
   version: 1;
