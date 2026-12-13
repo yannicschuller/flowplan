@@ -16,6 +16,7 @@ import { aliasList } from "./aliases";
 import * as Y from "yjs";
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
+import { HEX_COLOR } from "./text-colors";
 import { documentRevision } from "./document-revision";
 import { requirePlaintext } from "./e2ee-server";
 import { trashDays } from "./trash";
@@ -209,7 +210,7 @@ async function readable(user: Identity, pageId: string) {
 // Code blocks highlight every language Shiki bundles (lib/code-languages.ts).
 // Flowplan's own blocks (#920, lib/markdown-directives.ts).
 const BLOCK_DIRECTIVES =
-  "Flowplan blocks as directives (read_page writes them the same way; keep them unchanged to keep the blocks): :mention[Name]{user=<person id>}, :mention[Title]{page=<page id>}, :mention[2026-12-05]{date=2026-12-05} (journal day), :date[2026-12-05] or :date[2026-12-05T14:00+01:00]{zone=Europe/Berlin} (a date), :badge[Done]{color=green}, :spoiler[text]; a task given to people ends with 👤 and their mentions (\"- [ ] Report 👤 :mention[Ana]{user=<id>} 📅 2026-12-09\"); on a line of their own ::linkcard[Title]{url=\"https://…\"}, ::embed[Page]{page=<id> heading=\"Section\"} or ![[Page#Section]], ::toc{depth=3}, ::subpages{depth=1 sort=tree}, ::recent{limit=10}; columns as ::::columns, then 2–3 blocks :::column{width=40} … ::: and a closing ::::. Synced blocks: ::synced{id=<synced block id>} shows an existing one you may read; a new one is :::synced, its content as Markdown, then ::: (its content is a page of its own: change it later with update_page on that id). Query blocks: ::query[Title]{mode=items query=\"type:record #offer\" display=table columns=\"updated,prop:Status\" sort=updated dir=desc group=tag limit=25} (or collection=<id> instead of query; display list|table|cards, limit 10|25|50) or ::query[Title]{mode=tasks status=open due=week assignee=me scope=space space=<id> group=page} (status open|done|all, due any|overdue|today|week|dated|undated|range with from=/to=, scope workspace|this|space|page, priority, sources all|documents|databases); invalid values are refused with what is allowed. Linked databases: ::database{source=<database id> view=<view id>} embeds a view of a database you may read (view optional: the first); read_page writes them as ::database[Title]{id=<block id> source=<id>} (compact=true, width=full optional) – keep the id to keep the block. Older ::synced/::query/::database{keep=…} placeholders still keep their block. Raw HTML stays text.";
+  "Flowplan blocks as directives (read_page writes them the same way; keep them unchanged to keep the blocks): :mention[Name]{user=<person id>}, :mention[Title]{page=<page id>}, :mention[2026-12-05]{date=2026-12-05} (journal day), :date[2026-12-05] or :date[2026-12-05T14:00+01:00]{zone=Europe/Berlin} (a date), :badge[Done]{color=green}, :spoiler[text]; a task given to people ends with 👤 and their mentions (\"- [ ] Report 👤 :mention[Ana]{user=<id>} 📅 2026-12-09\"); on a line of their own ::linkcard[Title]{url=\"https://…\"}, ::embed[Page]{page=<id> heading=\"Section\"} or ![[Page#Section]], ::toc{depth=3}, ::subpages{depth=1 sort=tree}, ::recent{limit=10}; columns as ::::columns, then 2–3 blocks :::column{width=40} … ::: and a closing ::::. Synced blocks: ::synced{id=<synced block id>} shows an existing one you may read; a new one is :::synced, its content as Markdown, then ::: (its content is a page of its own: change it later with update_page on that id). Query blocks: ::query[Title]{mode=items query=\"type:record #offer\" display=table columns=\"updated,prop:Status\" sort=updated dir=desc group=tag limit=25} (or collection=<id> instead of query; display list|table|cards, limit 10|25|50) or ::query[Title]{mode=tasks status=open due=week assignee=me scope=space space=<id> group=page} (status open|done|all, due any|overdue|today|week|dated|undated|range with from=/to=, scope workspace|this|space|page, priority, sources all|documents|databases); invalid values are refused with what is allowed. Linked databases: ::database{source=<database id> view=<view id>} embeds a view of a database you may read (view optional: the first); read_page writes them as ::database[Title]{id=<block id> source=<id>} (compact=true, width=full optional) – keep the id to keep the block. Older ::synced/::query/::database{keep=…} placeholders still keep their block. Text colour and highlight as spans: [text]{.color-red}, [text]{.highlight-gray} (palette gray, brown, orange, yellow, green, blue, purple, pink, red), any other colour [text]{color=#rrggbb} or [text]{highlight=#rrggbb}, both in one span ({.color-red .highlight-gray}); other values are dropped (the text stays). <mark>text</mark> is the default (yellow) highlight; <u>, <sup>, <sub> underline, raise and lower text. Other raw HTML stays text.";
 const CODE_FENCES =
   "Code blocks: fenced with a language id as in VS Code/Shiki (```python, ```typescript, ```terraform, ```svelte …; aliases such as js, ts, py, sh, yml are understood). After the language: {3-5} highlights lines, showLineNumbers and startLine=10 number them, view=preview|split shows the rendering of html, svg, markdown, mermaid, latex and typst blocks (```mermaid shows its diagram by default), collapsed folds a long block.";
 
@@ -671,6 +672,32 @@ function replaceSection(doc: PMNode, added: PMNode, section: string, occurrence?
   const content = [...children.slice(0, from), ...replacement, ...children.slice(next ? next.child : children.length)];
   return doc.type.create(doc.attrs, content.length ? content : [doc.type.schema.nodes.paragraph.create()]);
 }
+// Formatting read_page's Markdown cannot carry (#1101): suggested changes,
+// and text or highlight colours that are no "#rrggbb" (anything else is
+// written as text without colour). An update that drops some says so.
+function unsupportedMarks(doc: PMNode) {
+  const counts = new Map<string, number>();
+  doc.descendants((node) => {
+    for (const mark of node.marks) {
+      const color = String(mark.attrs.color || "");
+      const label =
+        mark.type.name === "suggestion"
+          ? "suggested changes"
+          : mark.type.name === "textColor" && !HEX_COLOR.test(color)
+            ? "text colours other than #rrggbb"
+            : mark.type.name === "highlight" && color && !HEX_COLOR.test(color)
+              ? "highlight colours other than #rrggbb"
+              : null;
+      if (label) counts.set(label, (counts.get(label) || 0) + 1);
+    }
+  });
+  return counts;
+}
+function droppedFormatting(before: PMNode, after: PMNode) {
+  const kept = unsupportedMarks(after);
+  const lost = [...unsupportedMarks(before)].filter(([label, n]) => n > (kept.get(label) || 0)).map(([label, n]) => `${label} (${n - (kept.get(label) || 0)}×)`);
+  return lost.length ? `Formatting that Markdown cannot carry was removed: ${lost.join(", ")}.` : undefined;
+}
 async function updatePage(
   user: Identity,
   args: {
@@ -726,11 +753,14 @@ async function updatePage(
   };
   if (Object.keys(patch).length) await command(user, { action: "page.update", pageId: page.id, patch });
   const after = (await one<Page>("SELECT * FROM pages WHERE id=?", page.id))!;
+  const written = await storedDocument(page.id);
+  const warning = mode && mode !== "append" ? droppedFormatting(documentNode(stored), documentNode(written)) : undefined;
   return {
     ok: true,
     pageId: page.id,
     ...(mode ? { content: mode, versionKept: mode !== "append" || undefined } : {}),
-    revision: revisionOf(after, await storedDocument(page.id)),
+    ...(warning ? { warning } : {}),
+    revision: revisionOf(after, written),
     url: pageLink(page.id),
   };
 }
@@ -1201,7 +1231,7 @@ const tools: Tool[] = [
     name: "read_page",
     title: "Read a page as Markdown",
     description:
-      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property) and the `views` with ID, layout, grouping, filters, sorts, visible properties and settings (set_view). Flowplan's own blocks (mentions, status badges, spoilers, link cards, columns, embedded pages, table of contents, sub-page lists, synced blocks, query blocks, linked databases) come as directives such as :mention[Ana]{user=…}, ::embed[Page]{page=…}, ::synced{id=…}, ::query[Title]{mode=items query=\"…\"} or ::database[Title]{id=… source=…}: keep them unchanged when writing the text back and the blocks stay; update_page describes how to write new ones. Whiteboards: use read_whiteboard.",
+      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property) and the `views` with ID, layout, grouping, filters, sorts, visible properties and settings (set_view). Flowplan's own blocks (mentions, status badges, spoilers, link cards, columns, embedded pages, table of contents, sub-page lists, synced blocks, query blocks, linked databases) come as directives such as :mention[Ana]{user=…}, ::embed[Page]{page=…}, ::synced{id=…}, ::query[Title]{mode=items query=\"…\"} or ::database[Title]{id=… source=…}, text and highlight colours as spans such as [text]{.color-red} or [text]{highlight=#e2e1dd}: keep them unchanged when writing the text back and the blocks and colours stay; update_page describes how to write new ones. Whiteboards: use read_whiteboard.",
     input: z.object({ pageId: id("Page ID") }),
     write: false,
     thirdParty: true,
@@ -1352,7 +1382,7 @@ const tools: Tool[] = [
     name: "update_page",
     title: "Update a page",
     description:
-      "Changes a document: its title and/or icon (emoji), and its content as Markdown – `mode` \"replace\" (default) puts the Markdown in place of the whole text, \"append\" adds it at the end (like append_to_page); `section` replaces one section instead: the heading with that text and everything below it up to the next heading of the same or a higher level (Markdown starting with a heading replaces the heading too, otherwise the heading stays; empty Markdown removes the section's content). The text before a replace is kept as a version (restorable in Flowplan), open editors get the change live. Pass `revision` from read_page: if the page changed since (also by someone editing it), the call is refused – read it again and redo the change on the current text. Only documents (not databases, whiteboards, locked or encrypted pages). Returns the new revision. " + CODE_FENCES + " " + BLOCK_DIRECTIVES,
+      "Changes a document: its title and/or icon (emoji), and its content as Markdown – `mode` \"replace\" (default) puts the Markdown in place of the whole text, \"append\" adds it at the end (like append_to_page); `section` replaces one section instead: the heading with that text and everything below it up to the next heading of the same or a higher level (Markdown starting with a heading replaces the heading too, otherwise the heading stays; empty Markdown removes the section's content). The text before a replace is kept as a version (restorable in Flowplan), open editors get the change live. Pass `revision` from read_page: if the page changed since (also by someone editing it), the call is refused – read it again and redo the change on the current text. Only documents (not databases, whiteboards, locked or encrypted pages). Returns the new revision, and a `warning` when the replaced text had formatting Markdown cannot carry (e.g. suggested changes), which is gone now. " + CODE_FENCES + " " + BLOCK_DIRECTIVES,
     input: z.object({
       pageId: id("Page ID of a document"),
       title: z.string().trim().min(1).max(500).optional(),
