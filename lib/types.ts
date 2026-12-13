@@ -349,6 +349,9 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table: a mark in the title cell of records with content (#1096,
+  // "Inhaltshinweis anzeigen"); unset is on, false turns it off.
+  contentMark?: boolean;
   // Board: columns tinted with their option's colour (#1014); unset is on,
   // false turns it off ("Spalten einfärben").
   tintColumns?: boolean;

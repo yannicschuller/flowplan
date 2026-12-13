@@ -97,7 +97,9 @@ function filesSplitter(split: (text: string) => string[]) {
 // others it tries (tab, "|", ";", the record and unit separators) is quoted:
 // unquoted, a one-column CSV of "Name;Type" came back as two columns.
 const OTHER_DELIMITERS = /[\t|;\u001e\u001f]/;
-export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row, "cells">[], ctx: CsvContext) {
+// `content` (#1096): a last column with each record's content as Markdown,
+// by the index of the record (lib/row-window.ts reads it).
+export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row, "cells">[], ctx: CsvContext, content?: { name: string; values: readonly string[] }) {
   const people = peopleLookup(ctx),
     files = filesLookup(ctx),
     sprints = sprintsLookup(ctx);
@@ -144,8 +146,8 @@ export function databaseCsv(fields: Field[], allFields: Field[], rows: Pick<Row,
   };
   return Papa.unparse(
     {
-      fields: fields.map((f) => f.name),
-      data: rows.map((r) => fields.map((f) => cell(f, r.cells[f.id]))),
+      fields: [...fields.map((f) => f.name), ...(content ? [content.name] : [])],
+      data: rows.map((r, i) => [...fields.map((f) => cell(f, r.cells[f.id])), ...(content ? [content.values[i] ?? ""] : [])]),
     },
     {
       escapeFormulae: CSV_FORMULA,

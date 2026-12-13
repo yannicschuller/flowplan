@@ -60,6 +60,7 @@ const LAYOUT_SETTINGS: Record<string, readonly View["type"][]> = {
   checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
+  contentMark: ["table"],
   tintColumns: ["board"],
 };
 // Property references inside the layouts' settings (shown by name, given by
@@ -92,6 +93,7 @@ const group: z.ZodType<GroupIn> = z.lazy(() =>
 const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
+  contentMark: z.boolean().optional().describe("table: a mark in the title cell of records with content (default true)"),
   tintColumns: z.boolean().optional().describe("board: columns lightly tinted with their option's colour (default true)"),
   recordOpen: z.enum(["center", "side", "full"]).optional().describe("How records open"),
   sidePanel: z.enum(["beside", "over"]).optional().describe("Side panel beside the view or over it"),
@@ -207,6 +209,7 @@ export function viewInfo(view: View, fields: Field[]) {
   const extra = {
     ...(view.tree ? { tree: true } : {}),
     ...(view.wrapCells ? { wrapCells: true } : {}),
+    ...(view.type === "table" && view.contentMark === false ? { contentMark: false } : {}),
     ...(view.type === "board" && view.tintColumns === false ? { tintColumns: false } : {}),
     ...(view.recordOpen ? { recordOpen: view.recordOpen } : {}),
     ...(view.sidePanel ? { sidePanel: view.sidePanel } : {}),
@@ -417,6 +420,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       }
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
+    if (s.contentMark !== undefined) next.contentMark = s.contentMark ? undefined : false;
     if (s.tintColumns !== undefined) next.tintColumns = s.tintColumns ? undefined : false;
     if (s.recordOpen !== undefined) next.recordOpen = s.recordOpen;
     if (s.sidePanel !== undefined) next.sidePanel = s.sidePanel;

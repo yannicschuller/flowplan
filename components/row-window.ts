@@ -26,7 +26,7 @@ const QUERY_PAUSE_MS = 250;
 type Answer = { total: number; offset: number; rows: Record<string, unknown>[]; cursor: string; summaries?: Record<string, unknown> };
 export type RowsUpdate = (rows: Row[], info: RowWindowInfo | undefined) => { rows: Row[]; info: RowWindowInfo };
 
-export function windowUrl(pageId: string, request: { view?: string; query?: string; offset?: number; limit?: number; all?: boolean; ids?: boolean; row?: string; csv?: string[] }) {
+export function windowUrl(pageId: string, request: { view?: string; query?: string; offset?: number; limit?: number; all?: boolean; ids?: boolean; row?: string; csv?: string[]; content?: boolean }) {
   const params = new URLSearchParams();
   if (request.all) params.set("all", "1");
   else if (request.row) params.set("row", request.row);
@@ -37,6 +37,8 @@ export function windowUrl(pageId: string, request: { view?: string; query?: stri
     else if (request.csv) {
       params.set("format", "csv");
       params.set("columns", request.csv.join(","));
+      // The records' content as a last column (#1096).
+      if (request.content) params.set("content", "1");
     } else {
       params.set("offset", String(request.offset || 0));
       params.set("limit", String(request.limit || WINDOW_STEP));
@@ -185,7 +187,7 @@ export function useRowWindow({
     if (!shown) return [];
     return (await api<{ ids: { id: string; version: number }[] }>(windowUrl(pageId, { view: shown.viewId, query: shown.query, ids: true }))).ids;
   }, [pageId]);
-  const csvUrl = useCallback((columns: string[]) => windowUrl(pageId, { view: viewId, query, csv: columns }), [pageId, viewId, query]);
+  const csvUrl = useCallback((columns: string[], content = false) => windowUrl(pageId, { view: viewId, query, csv: columns, content }), [pageId, viewId, query]);
   // The open record, when the window does not have it.
   const [extra, setExtra] = useState<Row | null>(null);
   useEffect(() => {

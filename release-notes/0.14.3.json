@@ -77,6 +77,13 @@
         1092,
         1064
       ]
+    },
+    {
+      "de": "Eintragsinhalt in CSV und Excel: Beim Import kann eine Spalte zum Inhalt der Einträge werden (Markdown wird umgewandelt), der CSV-Export nimmt auf Wunsch eine Spalte „Inhalt“ als Markdown mit. In Tabellen zeigt ein kleines Zeichen am Titel, welche Einträge Inhalt haben – mit Vorschau, abschaltbar.",
+      "en": "Record content in CSV and Excel: an import can put a column into the records' content (Markdown is converted), and the CSV export can add a “Content” column as Markdown. In tables a small mark by the title shows which records have content, with a preview; it can be switched off per view.",
+      "issues": [
+        1096
+      ]
     }
   ],
   "fixes": [

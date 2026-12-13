@@ -36033,6 +36033,16 @@ tr:hover .row-open-mark,
 .title-cell {
   gap: 8px;
 }
+/* A record with content (#1096, view.contentMark): a small mark beside the
+   title, part of the title's button (a click opens the record). */
+.row-content-mark {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}
+.row-title-link:hover .row-content-mark {
+  color: inherit;
+}
 /* "Zellen umbrechen" (#638, view.wrapCells, also in linked databases and
    published tables): every cell shows its whole content – text wraps and
    keeps its line breaks, the chips of multi-selects, relations and people
@@ -36060,7 +36070,7 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells :is(.title-cell, .row-title-link) {
   align-items: flex-start;
 }
-.data-table.wrap-cells .row-title-link :is(.row-icon, .row-open-mark) {
+.data-table.wrap-cells .row-title-link :is(.row-icon, .row-open-mark, .row-content-mark) {
   margin-top: 2px;
 }
 .data-table.wrap-cells :is(.tag, .cell-link, .cell-link-text, .person-cell),

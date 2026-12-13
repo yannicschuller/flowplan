@@ -20,7 +20,7 @@ import { RecordPropertyValue } from "./record-property-value";
 import { LinkCellDisplay, LinkFileIcon, LinkValue } from "./link-cell";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile, viewCsvFields } from "@/lib/database-csv";
 import { takeDatabaseImport } from "./pending-database-import";
-import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/lib/import-batches";
+import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_CONTENT_MAX, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/lib/import-batches";
 import { recordsClipboard, type ClipboardContext } from "@/lib/database-clipboard";
 import { suggestedPrefix } from "@/lib/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
@@ -46,6 +46,7 @@ import { RecordMenu, TransferDialog } from "./record-transfer";
 import { openPageReminder } from "./page-reminder-open";
 import { ApplyTemplateDialog } from "./apply-template";
 import { flushOpenDocuments } from "@/lib/document-flush";
+import { recordContentTip } from "@/lib/content-mark";
 import { appCache, rowKey } from "@/lib/swr-cache";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { formatDuration } from "@/lib/durations";
@@ -229,6 +230,7 @@ import {
   Plus,
   Sparkle,
   ArrowSquareOut,
+  TextAlignLeft,
   SidebarSimple,
   Trash,
   CalendarBlank,
@@ -404,6 +406,8 @@ export type DatabaseData = {
   // A linked view in a record's content (#649): the record it sits in, for
   // "Relation = this record" (lib/this-record.ts).
   thisRecord?: ThisRecord;
+  // An embedded view (lib/linked-databases.ts): the source database's version.
+  sourceVersion?: number;
   // A large database (lib/row-delta.ts, components/row-window.ts): the
   // records' cursor; `rowsPaged` when the page came without records, and
   // what the view loaded into `rows` since.
@@ -1106,6 +1110,11 @@ function DatabaseViewBody({
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
   const wrapCells = view.type === "table" && !!view.wrapCells;
+  // "Inhaltshinweis anzeigen" (#1096, on unless turned off): the table's
+  // title cell marks records with content, its tooltip the start of the
+  // record's preview (lib/record-previews.ts) – no document is read for it.
+  const contentMarks = view.type === "table" && view.contentMark !== false;
+  const contentTip = (r: Row) => (contentMarks ? recordContentTip(r.preview, t("Hat Inhalt", "Has content")) : "");
   // "Zeiterfassung-Knopf zeigen" (#963, components/row-timer.tsx): ▶️/⏹️
   // on every record for the view's time property.
   const timerField = viewTimerField(view, fields);
@@ -2046,7 +2055,7 @@ function DatabaseViewBody({
   // reloads once at the end. Refused before anything was imported: throws
   // (the dialog stays open with the message).
   async function importCsvRows(
-    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[]; ticket?: { fieldId: string; values: string[] } },
+    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[]; ticket?: { fieldId: string; values: string[] }; contents?: (string | null)[] },
     progress?: (p: ImportProgress) => void,
     signal?: AbortSignal,
   ) {
@@ -2076,9 +2085,20 @@ function DatabaseViewBody({
           `The import would add ${options} new select options (at most ${IMPORT_NEW_OPTIONS_LIMIT}). Does the column match the property?`,
         ),
       );
+    // The records' content from a column (#1096): too long a text stops
+    // the import before anything is sent.
+    const tooLong = result.contents?.findIndex((c) => !!c && c.length > IMPORT_CONTENT_MAX) ?? -1;
+    if (tooLong >= 0)
+      throw new Error(
+        t(
+          `Der Inhalt von Datensatz ${(tooLong + 1).toLocaleString(LOCALE_TAG)} ist zu lang (höchstens ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} Zeichen).`,
+          `The content of record ${(tooLong + 1).toLocaleString(LOCALE_TAG)} is too long (at most ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} characters).`,
+        ),
+      );
     const timeZone = browserZone();
     const outcome = await importInBatches({
       records,
+      contents: result.contents,
       newFields: result.newFields,
       onProgress: progress,
       signal,
@@ -4601,7 +4621,11 @@ function DatabaseViewBody({
                   <button
                     type="button"
                     className="row-title-link"
-                    aria-label={t(`Eintrag öffnen: ${title}`, `Open record: ${title}`)}
+                    aria-label={
+                      contentTip(r)
+                        ? t(`Eintrag öffnen: ${title} (hat Inhalt)`, `Open record: ${title} (has content)`)
+                        : t(`Eintrag öffnen: ${title}`, `Open record: ${title}`)
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
                       setRowId(r.id);
@@ -4609,6 +4633,14 @@ function DatabaseViewBody({
                   >
                     {r.icon && <PageIcon name={r.icon} size={15} className="row-icon" />}
                     <span className="row-title-text">{display(r, f)}</span>
+                    {contentTip(r) && (
+                      // The record has content (#1096): the start of its
+                      // preview on hover; a click opens the record, as on
+                      // the title.
+                      <span className="row-content-mark" title={contentTip(r)}>
+                        <TextAlignLeft size={13} aria-hidden="true" />
+                      </span>
+                    )}
                     <ArrowSquareOut size={14} className="row-open-mark" aria-hidden="true" />
                   </button>
                   {timerButton(r, title)}
@@ -4926,12 +4958,16 @@ function DatabaseViewBody({
             title={page.title}
             onError={onError}
             onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
-            onCsv={() =>
-              paging.window
+            // The records' content as a column (#1096): read by the server
+            // with the reader's rights – not in an embedded view, whose
+            // views the source database does not have.
+            contentColumn={data.sourceVersion === undefined}
+            onCsv={(content) =>
+              paging.window || content
                 ? // Every record of the view, written by the server (lib/row-window.ts).
-                  void downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id)), `${page.title}.csv`).catch((error) =>
-                    onError(error instanceof Error ? error.message : String(error)),
-                  )
+                  void (content ? flushOpenDocuments() : Promise.resolve())
+                    .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
+                    .catch((error) => onError(error instanceof Error ? error.message : String(error)))
                 : download(
                     `${page.title}.csv`,
                     // The view's columns, people and records by name (lib/database-csv.ts).
@@ -6776,6 +6812,15 @@ function DatabaseViewBody({
                         disabled={!viewEditable}
                         checked={!!view.wrapCells}
                         onChange={(checked) => updateView({ wrapCells: checked || undefined })}
+                      />
+                    )}
+                    {view.type === "table" && (
+                      // #1096: on unless turned off.
+                      <SettingsToggle
+                        label={t("Inhaltshinweis anzeigen", "Show content mark")}
+                        disabled={!viewEditable}
+                        checked={view.contentMark !== false}
+                        onChange={(checked) => updateView({ contentMark: checked ? undefined : false })}
                       />
                     )}
                     {view.type === "table" && (

@@ -66,6 +66,8 @@ import { setAiBlock, setAiRule } from "./ai/access";
 import { aiStatus } from "./ai/resolve";
 import { markdownSource } from "./markdown";
 import { markdownToHtml } from "./markdown-import";
+import { importContentHtml } from "./import-content";
+import { IMPORT_CONTENT_MAX } from "./import-batches";
 import { legalLinks } from "./legal-links";
 import { aboutInfo } from "./about";
 import { backendDiagnostics } from "./diagnostics";
@@ -3922,6 +3924,14 @@ async function runCommand(
           .max(imported.length)
           .optional()
           .parse(b.documents);
+        // Optional: each record's content as text from a column of the
+        // file (#1096, lib/import-content.ts) – Markdown converted, else a
+        // paragraph per line; a document of `documents` wins.
+        const contents = z
+          .array(z.string().max(IMPORT_CONTENT_MAX).nullable())
+          .max(imported.length)
+          .optional()
+          .parse(b.contents);
         result = { imported: imported.length, newOptions: options.added, ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}) };
         // After the database's last record – also after the batch before,
         // when the batches of one file follow each other within seconds.
@@ -3930,7 +3940,7 @@ async function runCommand(
         // One "imported" entry per record in its activity (#1091).
         await withRowActivity({ k: "import" }, () => forEachAsync(imported, async (cells, i) => {
           const rid = id();
-          const html = documents?.[i] ? cleanHtml(documents[i]) : "";
+          const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]!) : "";
           await run(
             "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content,number) VALUES(?,?,?,?,?,?,?,?)",
             rid,
