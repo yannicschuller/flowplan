@@ -11,7 +11,9 @@ const centre = async (l: Locator) => {
 
 async function check(page: Page, phone: boolean) {
   const nav = page.locator(".main-nav");
-  const search = nav.getByRole("button", { name: "Suchen", exact: true });
+  // Its name carries the shortcut ("Suchen Ctrl + K") where the hint shows,
+  // and not while it is hidden (on touch, or under the caret on hover).
+  const search = nav.getByRole("button", { name: /^Suchen(\s|$)/ });
   const toggle = nav.locator(".main-nav-toggle");
   await expect(search).toBeVisible({ timeout: 30_000 });
   if (!(await nav.evaluate((el) => !el.classList.contains("compact")))) await toggle.click();
