@@ -97,6 +97,13 @@
     {
       "de": "Desktop-App 1.5.0: Platz für die Fensterknöpfe in der Kopfleiste (macOS), Mica hinter der Seitenleiste (Windows 11), „Offline verfügbar“ bleibt in der Offline-Kopie, und Erledigt, Morgen und Antworten wirken direkt an Mitteilungen – auch an Aufgaben, die dir jemand gegeben hat.",
       "en": "Works with the desktop app 1.5.0: room for the window buttons in the top bar (macOS), Mica behind the sidebar (Windows 11), “Available offline” stays in the offline copy, and Done, Tomorrow and Reply act right on notifications – also on tasks someone gave you."
+    },
+    {
+      "de": "Sortieren nach Auswahl-Eigenschaften: Neue Sortierungen folgen der Reihenfolge der Optionen wie die Board-Spalten; bestehende bleiben alphabetisch und lassen sich im Sortiermenü umstellen. Optionen ordnest du in der Eigenschaft per Ziehen oder Alt+Pfeiltaste.",
+      "en": "Sorting by select properties: new sorts follow the order of the options, like the board columns; existing sorts stay alphabetical and can be switched in the sort menu. Reorder options in the property by dragging or with Alt+arrow keys.",
+      "issues": [
+        1105
+      ]
     }
   ],
   "fixes": [

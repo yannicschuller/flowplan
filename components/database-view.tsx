@@ -7642,6 +7642,17 @@ function DatabaseViewBody({
                 colors={preview}
                 onChange={(option, color) => setFieldDraft((f) => ({ ...f, optionColors: { ...preview, ...f.optionColors, [option]: color } }))}
                 onReplace={(colors) => setFieldDraft((f) => ({ ...f, optionColors: colors }))}
+                // The options' order (#1105): saved with the property, the
+                // text field shows it at once.
+                onReorder={
+                  editable && allowFieldChanges && !schemaBusy
+                    ? (next) => {
+                        setOptionsText(null);
+                        setOptionConfirm(null);
+                        setFieldDraft((f) => ({ ...f, options: next }));
+                      }
+                    : undefined
+                }
               />
             );
           })()}

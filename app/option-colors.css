@@ -298,3 +298,79 @@
 [data-theme="dark"] .mention-colored {
   --opt-fg: #f4f4f6;
 }
+
+/* The options' order (#1105, components/option-color-list.tsx): a handle
+   before each chip; the option dragged follows the pointer through
+   --option-drag-x/--option-drag-y (set from script), a line marks where it lands. */
+.option-order-hint {
+  font-size: 12px;
+}
+.option-colors-list > li {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.option-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  cursor: grab;
+  border-radius: 4px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.option-drag-handle:hover,
+.option-drag-handle:focus-visible {
+  color: var(--blue);
+  background: var(--blue-light);
+}
+.option-drag-handle:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+.option-colors-list.reordering,
+.option-colors-list.reordering .option-drag-handle {
+  cursor: grabbing;
+}
+.option-colors-list > li.dragging {
+  z-index: 2;
+  opacity: 0.85;
+  transform: translate(var(--option-drag-x, 0), var(--option-drag-y, 0));
+  pointer-events: none;
+}
+.option-colors-list > li.drop-before::before,
+.option-colors-list > li.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--blue);
+}
+.option-colors-list > li.drop-before::before {
+  left: -4px;
+}
+.option-colors-list > li.drop-after::after {
+  right: -4px;
+}
+@media (pointer: coarse) {
+  .option-drag-handle {
+    width: 28px;
+    height: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .option-colors-list > li:not(.dragging) {
+    transition: transform 120ms ease;
+  }
+}

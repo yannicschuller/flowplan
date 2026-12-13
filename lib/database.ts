@@ -18,6 +18,7 @@ export { formula } from "./formula";
 import { ticketId } from "./ticket-ids";
 import { subtaskProgress } from "./subtasks";
 import { sqlTimestampToIso } from "./date-values";
+import { compareOptionKeys, optionKey, optionPositions, sortsByOptionOrder, type OptionKey } from "./option-order";
 // Created and edited time as ISO instants for formulas and rollups (#129).
 const timestampTypes = new Set<Field["type"]>(["created_at", "updated_at"]);
 const asInstant = (field: Field, value: unknown) =>
@@ -213,8 +214,9 @@ function cellLabels(
 // a.localeCompare(b, "de", { numeric: true }) without a collator per call
 // (#383: that was most of a sorted query's time).
 const collator = new Intl.Collator("de", { numeric: true });
-// The order of a view: its sorts (numbers as numbers, everything else by the
-// text the table shows), then the saved row order, then the position.
+// The order of a view: its sorts (numbers as numbers, select and
+// multi-select by their options' order, everything else by the text the
+// table shows), then the saved row order, then the position.
 // A value that sorts as empty: nothing, an empty text or an empty list.
 const sortsEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 // `cells` are the computed cells, at least those of the sorted properties.
@@ -236,6 +238,23 @@ export function rowComparator(
   const ranks = rowOrderRanks(view.rowOrder);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
   const sorts = view.sorts || [];
+  // Select and multi-select properties with options sort by the options'
+  // order (#1105, lib/option-order.ts): their keys, once per row and sort.
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  // A sort with `by: "name"` keeps the names' alphabetical order.
+  const optionSorts = sorts.map((s) => {
+    const f = byId.get(s.field);
+    return s.by !== "name" && sortsByOptionOrder(f) ? { positions: optionPositions(f!), keys: new WeakMap<object, OptionKey>() } : null;
+  });
+  const keyOf = (i: number, cells: Record<string, unknown>) => {
+    const o = optionSorts[i]!;
+    let key = o.keys.get(cells);
+    if (!key) {
+      key = optionKey(o.positions, cells[sorts[i].field]);
+      o.keys.set(cells, key);
+    }
+    return key;
+  };
   // The sort text of a row, once per row and sort.
   const keys = sorts.map(() => new WeakMap<object, string>());
   const sortText = (i: number, cells: Record<string, unknown>) => {
@@ -301,6 +320,15 @@ export function rowComparator(
         be = sortsEmpty(bv);
       if (ae !== be) return ae ? 1 : -1;
       if (ae) continue;
+      if (optionSorts[i]) {
+        const ka = keyOf(i, a.cells),
+          kb = keyOf(i, b.cells);
+        // Values that are no option come after the known ones, either way.
+        if (ka.tier !== kb.tier) return ka.tier - kb.tier;
+        const o = compareOptionKeys(ka, kb);
+        if (o) return s.direction === "asc" ? o : -o;
+        continue;
+      }
       const n =
         typeof av === "number" && typeof bv === "number"
           ? av - bv

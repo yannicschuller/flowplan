@@ -315,7 +315,9 @@ export type View = {
   chart?: import("./database-chart").ChartConfig;
   filters: Filter[];
   filterGroup?: FilterGroup;
-  sorts: { field: string; direction: "asc" | "desc" }[];
+  // `by` (#1105): a select or multi-select sorts by its options' order
+  // ("options", the default when unset) or by the options' names ("name").
+  sorts: { field: string; direction: "asc" | "desc"; by?: "options" | "name" }[];
   groupBy?: string;
   subGroupBy?: string;
   // Table: records below their parent record, as a tree (subtasks).

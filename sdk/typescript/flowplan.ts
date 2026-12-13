@@ -754,6 +754,8 @@ export type View = {
   sorts: ({
     field: string;
     direction: "asc" | "desc";
+    /** Since 0.14.3 (#1105): a sort by a select or multi-select orders by the options' order (`options`, the default) or alphabetically by their names (`name`; sorts from before 0.14.3 have it). Ignored for other properties. */
+    by?: "options" | "name";
   })[];
   groupBy?: string;
   default?: boolean;
@@ -4402,6 +4404,8 @@ export type CommandDatabaseUpdate = {
     sorts: ({
       field: string;
       direction: "asc" | "desc";
+      /** Since 0.14.3 (#1105): a sort by a select or multi-select orders by the options' order (`options`, the default) or alphabetically by their names (`name`; sorts from before 0.14.3 have it). Ignored for other properties. */
+      by?: "options" | "name";
     })[];
     groupBy?: string;
     default?: boolean;
