@@ -394,6 +394,13 @@ export type Comment = {
   locked?: boolean;
   removable?: boolean;
   removed?: { by: string; at: string };
+  // Replies to requesters by e-mail (#1093, lib/requester-mail.ts):
+  // absent for an internal note; "external_reply" a reply that went out by
+  // e-mail, "external_answer" a requester's answer that came in (no
+  // author; `external.from` its sender – null once cleared – and
+  // `external.original` the whole mail when quoted history was stripped).
+  kind?: "external_reply" | "external_answer";
+  external?: { from: string | null; original?: string };
 };
 export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 export type PageCounts = {

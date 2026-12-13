@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 201;
+export const SCHEMA_VERSION = 202;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1935,6 +1935,12 @@ function migrate(d: DatabaseSync) {
   // row_activity, row_activity_queue and the triggers that fill the queue.
   // (200 is #1090; this step needs nothing of it.)
   migrateRowActivity(d);
+  // Schema 202 – replies to requesters by e-mail (#1093,
+  // lib/requester-mail.ts): inbound_addresses.replies/requester_field,
+  // comments.kind/external_from/mail_original, the mail_queue's threading
+  // and attachment columns, requester_threads, requester_mails,
+  // inbound_review and inbound_sender_hits.
+  migrateRequesterMail(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3557,6 +3563,47 @@ export function migrateRowActivity(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS row_activity_queue(id INTEGER PRIMARY KEY AUTOINCREMENT,row_id TEXT NOT NULL,page_id TEXT NOT NULL,old_page TEXT,old_cells TEXT,new_cells TEXT,editor TEXT,via TEXT,at INTEGER NOT NULL);
     CREATE TRIGGER IF NOT EXISTS row_activity_insert AFTER INSERT ON rows BEGIN ${note("NULL", "NULL", "NULL", "NEW.created_by")} END;
     CREATE TRIGGER IF NOT EXISTS row_activity_update AFTER UPDATE OF cells,page_id ON rows WHEN OLD.cells!=NEW.cells OR OLD.page_id!=NEW.page_id BEGIN ${note("OLD.page_id", "OLD.cells", "NEW.cells", "NEW.updated_by")} END;`);
+}
+// Schema 202 – replies to requesters by e-mail (#1093, lib/requester-mail.ts):
+// - inbound_addresses.replies (1: records it creates can be answered by
+//   e-mail) and requester_field (the e-mail property that takes the
+//   sender's address); senders may hold "*" (everyone).
+// - comments.kind: NULL an internal note (every comment so far),
+//   'external_reply' a reply sent to the requester, 'external_answer' a
+//   requester's answer received by e-mail (author_id NULL); external_from
+//   the answer's sender and mail_original the whole mail text (quoted
+//   history included), both cleared with the requester's address.
+// - mail_queue.reply_to, message_id, refs (In-Reply-To/References as JSON)
+//   and attachments (file ids as JSON, read when sending).
+// - requester_threads: per record the reply token of its Reply-To
+//   (token_hash for the lookup) and since when it counts as solved
+//   (retention); requester_mails: the Message-IDs sent and received per
+//   record (the second match, rate limits); inbound_review: mail held back
+//   for an owner's decision (purged after INBOUND_REVIEW_DAYS);
+//   inbound_sender_hits: per-sender counts of "everyone" addresses, the
+//   sender only as a hash, kept a day.
+// An older version would ignore the kinds (a received answer has no
+// author) and send replies without their threading, hence the number.
+export function migrateRequesterMail(d: DatabaseSync) {
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const add = (table: string, wanted: [string, string][]) => {
+    const have = columns(table);
+    for (const [name, type] of wanted) if (!have.includes(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  };
+  add("inbound_addresses", [["replies", "INTEGER NOT NULL DEFAULT 0"], ["requester_field", "TEXT"]]);
+  add("comments", [["kind", "TEXT"], ["external_from", "TEXT"], ["mail_original", "TEXT"]]);
+  add("mail_queue", [["reply_to", "TEXT"], ["message_id", "TEXT"], ["refs", "TEXT"], ["attachments", "TEXT"]]);
+  d.exec(`CREATE TABLE IF NOT EXISTS requester_threads(row_id TEXT PRIMARY KEY,page_id TEXT NOT NULL,address_id TEXT,token TEXT,token_hash TEXT UNIQUE,solved_at INTEGER,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS requester_threads_page ON requester_threads(page_id);
+    CREATE TABLE IF NOT EXISTS requester_mails(row_id TEXT NOT NULL,message_id TEXT NOT NULL,comment_id TEXT,direction TEXT NOT NULL,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,at INTEGER NOT NULL,PRIMARY KEY(row_id,message_id));
+    CREATE INDEX IF NOT EXISTS requester_mails_message ON requester_mails(message_id);
+    CREATE INDEX IF NOT EXISTS requester_mails_user ON requester_mails(user_id,at);
+    CREATE TABLE IF NOT EXISTS inbound_review(id TEXT PRIMARY KEY,address_id TEXT NOT NULL REFERENCES inbound_addresses(id) ON DELETE CASCADE,row_id TEXT,reason TEXT NOT NULL,sender TEXT NOT NULL,subject TEXT NOT NULL DEFAULT '',message_id TEXT NOT NULL,payload TEXT NOT NULL,received_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS inbound_review_address ON inbound_review(address_id,received_at);
+    CREATE INDEX IF NOT EXISTS inbound_review_received ON inbound_review(received_at);
+    CREATE TABLE IF NOT EXISTS inbound_sender_hits(address_id TEXT NOT NULL,sender TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS inbound_sender_hits_sender ON inbound_sender_hits(address_id,sender,at);
+    CREATE INDEX IF NOT EXISTS inbound_sender_hits_at ON inbound_sender_hits(at);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

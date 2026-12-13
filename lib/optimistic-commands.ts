@@ -505,6 +505,8 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
         resolved: 0,
         created_at: sqlNow(now),
         reactions: [],
+        // A reply to the requester (#1093) shows its mark at once.
+        ...(b.kind === "external_reply" ? { kind: "external_reply" as const, locked: true } : {}),
       };
       return { page: onPage((data) => ({ ...data, comments: [...(data.comments || []), comment] })) };
     }

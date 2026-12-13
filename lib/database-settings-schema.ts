@@ -153,6 +153,10 @@ export const settingsSchema = z.object({
   // edited or deleted once sent; workspace owners may still remove one
   // (logged, a marker stays). Off: absent.
   lockComments: z.boolean().optional(),
+  // "Adressen von Anfragenden löschen" (#1093, lib/requester-mail.ts): the
+  // requester addresses of records solved (the done rule) for this many
+  // days are cleared with their reply tokens. Off: absent.
+  requesterRetentionDays: z.number().int().min(1).max(3650).optional(),
   // Sealed (lib/sealed-values.ts): token and secret empty, both in
   // `sealed`, the token's hash in `tokenHash`; older ones in plain text.
   git: z

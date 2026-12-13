@@ -67,7 +67,21 @@ export function tlsCaOf(value: string | undefined) {
 
 // ics: an iCalendar invitation (#953, lib/scheduling/ics.ts) sent as the
 // message's text/calendar part with its METHOD (REQUEST, CANCEL).
-type Message = { to: string; subject: string; text: string; html: string; from?: string | { name: string; address: string }; icalEvent?: { method: string; content: string } };
+// Replies to requesters (#1093, lib/requester-mail.ts) add their Reply-To,
+// Message-ID, threading headers and the comment's files.
+type Message = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  from?: string | { name: string; address: string };
+  icalEvent?: { method: string; content: string };
+  replyTo?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
+};
 type Sender = (message: Message) => Promise<unknown>;
 const runtime = globalThis as unknown as {
   flowplanMailTransport?: Transporter;
@@ -153,20 +167,63 @@ export const mailAppUrl = appUrl;
 // `fromName` replaces the display name of the sender (the address stays the
 // instance's): "<Name> via Flowplan (<instance>)" for the inactivity
 // message (#282, lib/dead-man-switch.ts).
-export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } = {}) {
+export type MailThreading = {
+  // Reply-To, Message-ID ("<…@…>") and the earlier Message-IDs of the thread.
+  replyTo?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  // Uploaded files (lib/storage.ts), read when the mail is sent.
+  attachments?: { file: string; name: string; mime: string }[];
+};
+// No line breaks in what goes into a header (subject, names, addresses):
+// a CR or LF there would start a header of its own.
+export const headerSafe = (value: string) => value.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim();
+const plainAddress = (value: string) => /^[^\s@<>"(),;:\\]+@[^\s@<>"(),;:\\]+$/.test(value);
+export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } & MailThreading = {}) {
   if (!mailConfig() || !/^[^\s@]+@[^\s@]+$/.test(to)) return false;
+  if (options.replyTo !== undefined && !plainAddress(options.replyTo)) return false;
+  const messageIds = [options.messageId, options.inReplyTo, ...(options.references || [])].filter((m): m is string => !!m);
+  if (messageIds.some((m) => !/^<[^\s<>]{1,250}@[^\s<>]{1,250}>$/.test(m))) return false;
   await run(
-    "INSERT INTO mail_queue(id,recipient,subject,text,html,next_at,from_name,ics) VALUES(?,?,?,?,?,?,?,?)",
+    "INSERT INTO mail_queue(id,recipient,subject,text,html,next_at,from_name,ics,reply_to,message_id,refs,attachments) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
     id(),
     to,
-    subject.slice(0, 250),
+    headerSafe(subject).slice(0, 250),
     text,
     html,
     Date.now(),
     options.fromName ? senderName(options.fromName) : null,
     options.ics ?? null,
+    options.replyTo ?? null,
+    options.messageId ?? null,
+    options.inReplyTo || options.references?.length ? JSON.stringify({ inReplyTo: options.inReplyTo || null, references: (options.references || []).slice(-20) }) : null,
+    options.attachments?.length ? JSON.stringify(options.attachments) : null,
   );
   return true;
+}
+// A new Message-ID in the domain of the instance's sender address.
+export function newMessageId(config = mailConfig()) {
+  const domain = (config ? senderAddress(config) : "").split("@")[1]?.replace(/[^a-z0-9.-]/gi, "") || "flowplan.invalid";
+  return `<${id()}@${domain}>`;
+}
+// The files of a queued mail; a file gone meanwhile is left out.
+async function queuedAttachments(value: string | null) {
+  if (!value) return undefined;
+  let list: { file?: unknown; name?: unknown; mime?: unknown }[] = [];
+  try {
+    list = JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+  const { readUpload } = await import("./storage");
+  const out: { filename: string; content: Buffer; contentType: string }[] = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    if (typeof a.file !== "string" || !/^[a-f0-9-]{36}$/i.test(a.file)) continue;
+    const content = await readUpload(a.file);
+    if (content) out.push({ filename: headerSafe(String(a.name || "file")).slice(0, 200) || "file", content, contentType: String(a.mime || "application/octet-stream") });
+  }
+  return out.length ? out : undefined;
 }
 // A display name without line breaks, quotes or angle brackets.
 export const senderName = (name: string) =>
@@ -409,8 +466,8 @@ export async function queueNotificationDigests(now = Date.now()) {
 export async function flushMailQueue(now = Date.now()) {
   const config = mailConfig();
   if (!config || (await workersPaused())) return;
-  const due = await all<{ id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null; ics: string | null }>(
-    "SELECT id,recipient,subject,text,html,attempts,from_name,ics FROM mail_queue WHERE sent_at IS NULL AND attempts<8 AND next_at<=? ORDER BY next_at LIMIT 50",
+  const due = await all<{ id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null; ics: string | null; reply_to: string | null; message_id: string | null; refs: string | null; attachments: string | null }>(
+    "SELECT id,recipient,subject,text,html,attempts,from_name,ics,reply_to,message_id,refs,attachments FROM mail_queue WHERE sent_at IS NULL AND attempts<8 AND next_at<=? ORDER BY next_at LIMIT 50",
     now,
   );
   for (const mail of due) {
@@ -426,6 +483,8 @@ export async function flushMailQueue(now = Date.now()) {
         html: mail.html,
         ...(mail.from_name ? { from: { name: mail.from_name, address: senderAddress(config) } } : {}),
         ...(mail.ics ? { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } } : {}),
+        ...threadingOf(mail),
+        ...(mail.attachments ? { attachments: await queuedAttachments(mail.attachments) } : {}),
       });
       await run("UPDATE mail_queue SET sent_at=?,error=NULL WHERE id=?", Date.now(), mail.id);
     } catch (error) {
@@ -441,6 +500,21 @@ export async function flushMailQueue(now = Date.now()) {
   }
   // Sent mail is kept a week for the overview, then removed.
   await run("DELETE FROM mail_queue WHERE sent_at IS NOT NULL AND sent_at<?", now - 7 * 86400_000);
+}
+
+function threadingOf(mail: { reply_to: string | null; message_id: string | null; refs: string | null }) {
+  let refs: { inReplyTo?: string | null; references?: string[] } = {};
+  try {
+    refs = mail.refs ? JSON.parse(mail.refs) : {};
+  } catch {
+    refs = {};
+  }
+  return {
+    ...(mail.reply_to ? { replyTo: mail.reply_to } : {}),
+    ...(mail.message_id ? { messageId: mail.message_id } : {}),
+    ...(refs.inReplyTo ? { inReplyTo: refs.inReplyTo } : {}),
+    ...(Array.isArray(refs.references) && refs.references.length ? { references: refs.references.filter((r) => typeof r === "string") } : {}),
+  };
 }
 
 export function dispatchMail() {

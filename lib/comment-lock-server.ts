@@ -11,8 +11,9 @@ import type { Identity } from "./types";
 // record lives now, and also after the setting is off again), or a
 // record's comment in a database with the setting on (a record moved in
 // from elsewhere).
-export async function commentLocked(pageId: string, comment: { row_id: string | null; locked_at?: string | null }) {
-  if (comment.locked_at) return true;
+// Replies to requesters and their answers (#1093) are always locked.
+export async function commentLocked(pageId: string, comment: { row_id: string | null; locked_at?: string | null; kind?: string | null }) {
+  if (comment.locked_at || comment.kind === "external_reply" || comment.kind === "external_answer") return true;
   return !!comment.row_id && commentsLockedBy(await databaseSettings(pageId));
 }
 // Stamps the record comments of a database whose setting was switched on;
