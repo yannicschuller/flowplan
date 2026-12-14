@@ -1568,6 +1568,23 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // The shared date picker (#1137) floating below a date field: the
+    // month grid with today and the picked day, the time row of a field
+    // with a time, "Today" at its foot.
+    id: "page-reminder-calendar",
+    group: "Documents & editor",
+    title: "Date picker – a custom reminder time",
+    covers: ["components/date-picker.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await pageAction(page, "Remind me …");
+      await waitDialog(page, "Remind me …");
+      await page.getByRole("dialog").last().getByRole("radio", { name: "Custom …" }).click();
+      await button(page, "Open calendar: Date and time").click();
+      await waitDialog(page, "Calendar for Date and time");
+    },
+  },
+  {
     // A draft of a saved page template (#461): its bar and "Discard".
     id: "template-draft",
     group: "Documents & editor",
@@ -2402,6 +2419,19 @@ const databaseScenes: Scene[] = [
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover").getByRole("button", { name: /^Time|^Add time/ }).click();
       await page.locator(".cell-popover input[type=time]").waitFor();
+    },
+  },
+  // The shared month grid (#1137) below a date property's field, behind
+  // "Calendar".
+  {
+    id: "record-date-cell-calendar",
+    group: "Databases",
+    title: "Date cell editor with the calendar",
+    path: dbPath,
+    steps: async (page) => {
+      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
+      await page.locator(".cell-popover .date-calendar-toggle").click();
+      await page.locator(".cell-popover .calendar-day.selected").waitFor();
     },
   },
   // "Wrap cells" (#638): long notes and several tags on more than one line,
@@ -3658,7 +3688,7 @@ const mobileScenes: Scene[] = [
       await waitDialog(page, "Record");
       await button(page, /^Due: .*, change$/).click();
       await waitDialog(page, /Due/);
-      await page.locator(".phone-date-day[aria-pressed=true]").waitFor();
+      await page.locator(".phone-date .calendar-day.selected").waitFor();
     },
   },
   {
