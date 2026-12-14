@@ -4543,9 +4543,13 @@ export default function WorkspaceApp({
   // The same long press for any row: `open` shows its menu at the finger.
   const pressOpen = (open: (x: number, y: number) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
+      // A new touch or click is no longer the end of an earlier long press:
+      // its click goes through (the "+" tapped right after the hold that
+      // showed it did nothing, #1082).
+      clearTimeout(press.current?.timer);
+      press.current = null;
       if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .tree-toggle")) return;
       const { clientX: x, clientY: y } = e;
-      clearTimeout(press.current?.timer);
       press.current = {
         x,
         y,
