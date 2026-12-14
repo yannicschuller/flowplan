@@ -106,11 +106,11 @@ test.describe("tabs in long settings sections", () => {
     await expect(page.getByRole("region", { name: "Erkennung & Anbindung" })).toBeVisible({ timeout: LOAD });
   });
 
-  test("Name & Version in five tabs; on a phone the row scrolls, not the page", async ({ page }, info) => {
+  test("Name & Version in six tabs; on a phone the row scrolls, not the page", async ({ page }, info) => {
     await signIn(page, ["flowplan-admins"]);
     await page.goto("/#settings/instance/general");
     const tabs = page.getByRole("tablist", { name: "Bereiche der Instanz-Einstellungen" });
-    await expect(tabs.getByRole("tab")).toHaveText(["Instanz", "Funktionen", "Neue Konten", "Anrufe", "Einstellungsdatei"], { timeout: LOAD });
+    await expect(tabs.getByRole("tab")).toHaveText(["Instanz", "Branding", "Funktionen", "Neue Konten", "Anrufe", "Einstellungsdatei"], { timeout: LOAD });
     await expect(page.getByRole("region", { name: "Version" })).toBeVisible({ timeout: LOAD });
     await expect(page.getByText("Weitere Einstellungen der Instanz")).toHaveCount(0);
     await page.goto("/#settings/instance/general/settings-file");
