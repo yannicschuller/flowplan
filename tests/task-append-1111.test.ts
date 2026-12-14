@@ -86,6 +86,17 @@ test("appendBlocks: an empty document becomes the task list; a list inside a tog
   assert.equal(out.doc.childCount, 2);
 });
 
+test("appendBlocks: an editor's empty paragraph after the list (TrailingNode) – the task still joins, the paragraph stays last", () => {
+  const out = appendBlocks(doc(p("Intro"), list(item("A")), { type: "paragraph" }), [newList("C"), schema.nodeFromJSON(p("Details"))]);
+  assert.equal(out.merged, 1);
+  assert.deepEqual(shape(out.doc), ["paragraph:Intro", "list(A,C)", "paragraph:Details", "paragraph:"]);
+  // Only empty paragraphs count so: text after the list starts a new one.
+  assert.equal(appendBlocks(doc(list(item("A")), p("Danach"), { type: "paragraph" }), [newList("C")]).merged, 0);
+  // A note is appended at the very end, as before.
+  assert.deepEqual(shape(appendBlocks(doc(list(item("A")), { type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["list(A)", "paragraph:", "paragraph:Notiz"]);
+  assert.deepEqual(shape(appendTask(doc(list(item("A")), { type: "paragraph" }), schema, taskItemJson([{ type: "text", text: "B" }]) as never)), ["list(A,B)", "paragraph:"]);
+});
+
 test("appendTask (My tasks, the widget): the same rule", () => {
   const out = appendTask(doc(list(item("A"))), schema, taskItemJson([{ type: "text", text: "B" }], { due: "2026-12-14" }) as never);
   assert.deepEqual(shape(out), ["list(A,B)"]);
@@ -160,6 +171,27 @@ test("quick capture: a task with more text, a note in between, undo of a joined 
   await run("UPDATE documents SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(tick), pageId);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...five.undo! })), { undone: false, reason: "changed" });
   assert.deepEqual(shape(pmOf(await stored(pageId))).at(-1), "list(Vier,Fünf)");
+});
+
+test("quick capture with an open editor: undo while the editor's empty paragraph ends the page", async () => {
+  const pageId = await page("Trailing");
+  await save({ targetId: pageId, text: "Erste" });
+  // The editor opens the page: an empty paragraph after the list.
+  const editor = await stored(pageId);
+  const mine = pmOf(editor);
+  editor.transact(() =>
+    updateYFragment(editor, editor.getXmlFragment("default"), mine.type.create(mine.attrs, mine.content.addToEnd(schema.nodes.paragraph.create())), { mapping: new Map(), isOMark: new Map() }),
+  );
+  await run("UPDATE documents SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(editor), pageId);
+  const second = await save({ targetId: pageId, text: "Zweite\n\nmit Details" });
+  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste,Zweite)", "paragraph:mit Details", "paragraph:"]);
+  assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...second.undo! })), { undone: true });
+  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste)", "paragraph:"]);
+  // The editor's paragraph added only after the capture: the same.
+  const third = await save({ targetId: pageId, text: "Dritte" });
+  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste,Dritte)", "paragraph:"]);
+  assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...third.undo! })), { undone: true });
+  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste)", "paragraph:"]);
 });
 
 test("quick capture with an open editor: the joined task merges with the editor's change", async () => {
