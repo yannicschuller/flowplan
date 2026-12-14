@@ -344,6 +344,17 @@ test("guest links: their own switch, a waiting room, moderators admit, guests re
   void m;
 });
 
+test("guests who knock in the same millisecond keep their order in the line", async () => {
+  const link = await act(anna, { action: "scheduling.guestLink", meetingId, mode: "new" });
+  const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
+  const now = Date.now();
+  const knocks = [];
+  for (let i = 0; i < 6; i++) knocks.push(await guests.knock(token, `T${i}`, `tie-${i}`, now));
+  for (const [i, k] of knocks.entries()) assert.equal((await guests.guestState(token, k.guest, k.key, now)).position, i + 1);
+  assert.deepEqual((await guests.waitingGuests(meetingId)).map((g) => g.name).slice(0, 6), ["T0", "T1", "T2", "T3", "T4", "T5"]);
+  await act(anna, { action: "scheduling.guestLink", meetingId, mode: "off" });
+});
+
 test("the waiting room is rate limited per address and per meeting", async () => {
   const link = await act(anna, { action: "scheduling.guestLink", meetingId, mode: "new" });
   const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
