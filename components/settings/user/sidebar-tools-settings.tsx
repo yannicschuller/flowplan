@@ -55,8 +55,8 @@ export function SidebarToolsSettings() {
         anchor="sidebar-tabs"
         label={t("Seitenleiste mit Tabs", "Sidebar with tabs")}
         description={t(
-          "Unter der Navigation wechseln Tabs zwischen Seiten, Chat und Kalender – jeder mit der ganzen Höhe der Seitenleiste. Chat und Kalender erscheinen nur, wenn sie eingeschaltet sind; ohne beide gibt es keine Tabs. Aus: alles untereinander in einer Liste. Gilt auf allen Geräten.",
-          "Below the navigation, tabs switch between pages, chat and calendar – each with the sidebar's whole height. Chat and calendar only show while they are on; without both there are no tabs. Off: everything in one list. Applies on all devices.",
+          "Unter der Navigation wechseln Tabs zwischen Seiten, Chat und Kalender – jeder mit der ganzen Höhe der Seitenleiste. Chat und Kalender erscheinen nur, wenn sie eingeschaltet sind. Mit der rechten Maustaste auf die Tabs (auf Touchscreens lange drücken) blendest du Tabs ein und aus – auch „Aufgaben“ und „Favoriten“ –, und du ziehst sie in eine andere Reihenfolge. Aus: alles untereinander in einer Liste. Gilt auf allen Geräten.",
+          "Below the navigation, tabs switch between pages, chat and calendar – each with the sidebar's whole height. Chat and calendar only show while they are on. Right-click the tabs (long-press on touch screens) to show or hide tabs – also “Tasks” and “Favourites” – and drag them into another order. Off: everything in one list. Applies on all devices.",
         )}
       >
         <SaveState status={tabsStatus} />

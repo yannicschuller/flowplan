@@ -22,7 +22,7 @@ import { motionPrefSchema } from "./motion-pref";
 import { fullWidthPagesSchema } from "./page-width-pref";
 import { commentMarginSchema } from "./comment-margin-pref";
 import { strikeDoneTasksSchema } from "./done-strike-pref";
-import { sidebarTabsSchema } from "./sidebar-tabs-pref";
+import { sidebarTabLayoutSchema, sidebarTabsSchema } from "./sidebar-tabs-pref";
 import { postponeOptionsSchema } from "./postpone-options";
 import { unassignedTasksSchema } from "./unassigned-tasks-pref";
 import { foldedGroupsSchema } from "./my-tasks-folded";
@@ -121,7 +121,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules", "workspace.discoveryPanels",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -759,6 +759,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: true (the default) shows a row of tabs below the sidebar's navigation – Pages, Chat (while chat is on) and Calendar (while calendar or meetings are on) – each with its own list; false stacks everything in one list as before. Without chat and calendar there are no tabs either way. Display only. Delivered with the bootstrap as `sidebarTabs`.",
     input: z.object({ action: z.literal("profile.sidebarTabs"), sidebarTabs: sidebarTabsSchema }),
     result: z.object({ sidebarTabs: sidebarTabsSchema }),
+  },
+  {
+    action: "profile.sidebarTabLayout",
+    summary: "Choose which sidebar tabs show and their order",
+    description: "For the caller, on all devices: the order of the sidebar's tabs – `pages`, `chat`, `calendar`, `tasks` (a compact My tasks) and `favorites` – and which of them are hidden. Missing tabs follow at the end; at least one tab stays shown. By default `tasks` and `favorites` are hidden. Display only. Delivered with the bootstrap as `sidebarTabLayout`.",
+    input: z.object({ action: z.literal("profile.sidebarTabLayout"), sidebarTabLayout: sidebarTabLayoutSchema }),
+    result: z.object({ sidebarTabLayout: sidebarTabLayoutSchema }),
   },
   {
     action: "profile.workspaceOrder",

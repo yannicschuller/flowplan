@@ -1,0 +1,64 @@
+"use client";
+// The sidebar's Aufgaben tab (#1082, lib/sidebar-tabs.ts): a compact My
+// tasks – the start page widget's list (components/my-tasks.tsx with
+// `widget`, #1029): overdue, today and the next seven days first ("Fällig:
+// Diese Woche"), its filter chip to see more, "Alle" opens My tasks.
+// Loaded when the tab is first shown (components/workspace-app.tsx); the
+// filters chosen here last for this visit.
+import { useState, type ReactNode } from "react";
+import { MY_TASKS_DEFAULTS, type MyTasksFilters } from "@/lib/my-tasks-filter";
+import { MyTasks } from "./my-tasks";
+import { useT } from "./i18n";
+
+const SIDEBAR_FILTERS: MyTasksFilters = { ...MY_TASKS_DEFAULTS, range: "week" };
+const MAX_ROWS = 40;
+
+export default function SidebarTasks({
+  workspaceId,
+  onOpen,
+  onAll,
+  onError,
+  onChanged,
+}: {
+  workspaceId: string;
+  onOpen: (pageId: string, rowId: string | null) => void;
+  // "Alle": My tasks itself.
+  onAll: () => void;
+  onError: (message: string) => void;
+  onChanged: () => void;
+}) {
+  const t = useT();
+  const [filters, setFilters] = useState<MyTasksFilters>(SIDEBAR_FILTERS);
+  const heading = (tools: ReactNode, count: number | null) => (
+    <div className="sidebar-tasks-head">
+      <h2 className="sidebar-tasks-title">
+        {t("Meine Aufgaben", "My tasks")}
+        {!!count && <span className="nav-count">{count}</span>}
+      </h2>
+      <div className="home-tasks-tools">
+        {tools}
+        <button type="button" className="home-more" onClick={onAll}>
+          {t("Alle", "All")}
+        </button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="sidebar-tasks">
+      <MyTasks
+        workspaceId={workspaceId}
+        onOpen={onOpen}
+        onError={onError}
+        onChanged={onChanged}
+        widget={{
+          filters,
+          onFilters: setFilters,
+          max: MAX_ROWS,
+          heading,
+          placeholder: <p className="sidebar-empty">{t("Lädt …", "Loading …")}</p>,
+          refresh: 0,
+        }}
+      />
+    </div>
+  );
+}

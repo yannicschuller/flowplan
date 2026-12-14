@@ -32,6 +32,8 @@ const RUNTIME: [string, string[], string][] = [
   ["lib/text-size-pref.ts", ["--text-scale"], "a person's text size (#857), written into :root only when it isn't Normal; every use falls back to 1"],
   ["components/side-panel.tsx", ["--side-panel-inline-width", "--side-panel-width"], "the side panel's width"],
   ["components/board-card-drag.ts", ["--drop-gap"], "the gap a dragged board card opens"],
+  ["components/sidebar-tabs.tsx", ["--tab-drag-x"], "a sidebar tab dragged into another order (#1082)"],
+  ["components/sidebar-tab-swipe.ts", ["--sidebar-swipe-x"], "the sidebar's list following a swipe to the next tab (#1082)"],
   ["components/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],
   ["components/chip-popover.tsx", ["--chip-popover-room"], "the room below a chip"],
   ["components/option-picker.tsx", ["--option-list-left", "--option-list-top", "--option-list-width", "--option-list-max"], "a measured list position"],

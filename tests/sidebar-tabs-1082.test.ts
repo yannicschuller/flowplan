@@ -1,7 +1,10 @@
 // Tabs in the sidebar (#1082, lib/sidebar-tabs.ts, lib/sidebar-tabs-pref.ts,
 // lib/sidebar-month.ts): which tabs show, the tab remembered on the device,
 // switching to Chat when a conversation opens, the keys, the badge, the
-// "unread first" order, the small month and the setting saved per person.
+// "unread first" order, the small month and the setting saved per person;
+// which tabs show in which order (the layout: parsing, showing and hiding,
+// moving, dragging, swiping), the status dots and the layout saved per
+// person.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -29,6 +32,101 @@ test("tabs show only with chat or calendar, and only while switched on", () => {
   assert.deepEqual(tabs.sidebarTabsShown({ on: true, chat: false, calendar: true }), ["pages", "calendar"]);
   assert.deepEqual(tabs.sidebarTabsShown({ on: true, chat: true, calendar: true }), ["pages", "chat", "calendar"]);
   assert.deepEqual(tabs.sidebarTabsShown({ on: false, chat: true, calendar: true }), [], "switched off");
+});
+
+const layout = (text: string | null) => tabs.sidebarTabLayoutOf(text);
+const all = { chat: true, calendar: true, tasks: true };
+
+test("the layout: read leniently from the column or the API, written compactly, the default as NULL", () => {
+  assert.deepEqual(layout(null), { order: ["pages", "chat", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
+  assert.equal(tabs.formatSidebarTabLayout(layout(null)), null, "the default is not stored");
+  const mine = layout("calendar,-chat,pages,favorites,-tasks");
+  assert.deepEqual(mine, { order: ["calendar", "chat", "pages", "favorites", "tasks"], hidden: ["chat", "tasks"] });
+  assert.equal(tabs.formatSidebarTabLayout(mine), "calendar,-chat,pages,favorites,-tasks");
+  assert.deepEqual(tabs.sidebarTabLayoutOf({ order: mine.order, hidden: mine.hidden }), mine, "the API's object");
+  // Unknown ids and repeats drop out; a tab the stored order lacks follows
+  // at the end with its default visibility.
+  assert.deepEqual(layout("chat,evil,chat,pages"), { order: ["chat", "pages", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
+  assert.deepEqual(layout("calendar,pages"), { order: ["calendar", "pages", "chat", "tasks", "favorites"], hidden: ["tasks", "favorites"] });
+  assert.deepEqual(tabs.sidebarTabLayoutOf(42), layout(null));
+  assert.deepEqual(tabs.sidebarTabLayoutOf({ order: "x", hidden: [1] }), layout(null));
+});
+
+test("tabs shown follow the order, skip hidden and unavailable ones, and one always stays", () => {
+  const mine = layout("calendar,chat,pages,-tasks,favorites");
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: mine, ...all }), ["calendar", "chat", "pages", "favorites"]);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: mine, chat: false, calendar: true }), ["calendar", "pages", "favorites"]);
+  // Without chat and calendar the extra tabs alone bring the tabs.
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: mine, chat: false, calendar: false }), ["pages", "favorites"]);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: layout(null), chat: false, calendar: false }), [], "the default: one list as before");
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: layout("-pages,-chat,-calendar,-tasks,-favorites"), ...all }), ["pages"], "never none");
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: layout("pages,chat,calendar,tasks,-favorites"), chat: true, calendar: true, tasks: false }), ["pages", "chat", "calendar"], "My tasks hidden in the workspace");
+  assert.deepEqual(tabs.sidebarTabsOffered(mine, { chat: false, calendar: true }), ["calendar", "pages", "tasks", "favorites"]);
+});
+
+test("showing and hiding a tab; the last one shown stays", () => {
+  let l = layout(null);
+  l = tabs.setSidebarTabShown(l, "tasks", true, all);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: l, ...all }), ["pages", "chat", "calendar", "tasks"]);
+  l = tabs.setSidebarTabShown(l, "chat", false, all);
+  l = tabs.setSidebarTabShown(l, "calendar", false, all);
+  l = tabs.setSidebarTabShown(l, "tasks", false, all);
+  assert.deepEqual(tabs.sidebarTabsShown({ on: true, layout: l, ...all }), ["pages"]);
+  assert.equal(tabs.setSidebarTabShown(l, "pages", false, all), l, "Pages is the last one shown");
+  // Chat off in the workspace: hiding Pages with only a hidden Chat besides it is refused too.
+  const onlyChat = layout("pages,chat,-calendar,-tasks,-favorites");
+  assert.equal(tabs.setSidebarTabShown(onlyChat, "pages", false, { chat: false, calendar: false }), onlyChat);
+  assert.deepEqual(tabs.setSidebarTabShown(onlyChat, "pages", false, all).hidden, ["pages", "calendar", "tasks", "favorites"]);
+});
+
+test("moving a tab among the ones shown: a step, to another tab, by dragging", () => {
+  const l = layout("pages,chat,-calendar,tasks,-favorites");
+  const shown = tabs.sidebarTabsShown({ on: true, layout: l, ...all });
+  assert.deepEqual(shown, ["pages", "chat", "tasks"]);
+  // Right past Chat; the hidden Calendar keeps its place among the others.
+  assert.deepEqual(tabs.moveSidebarTab(l, "pages", shown, 1).order, ["chat", "pages", "calendar", "tasks", "favorites"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, -1).order, ["pages", "tasks", "chat", "calendar", "favorites"]);
+  assert.equal(tabs.moveSidebarTab(l, "pages", shown, -1), l, "already first");
+  assert.equal(tabs.moveSidebarTab(l, "tasks", shown, 1), l, "already last");
+  assert.equal(tabs.moveSidebarTab(l, "calendar", shown, 1), l, "a hidden tab does not move");
+  assert.deepEqual(tabs.moveSidebarTab(l, "pages", shown, { to: "tasks" }).order, ["chat", "calendar", "tasks", "pages", "favorites"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, { to: "pages" }).order, ["tasks", "pages", "chat", "calendar", "favorites"]);
+  assert.deepEqual(tabs.moveSidebarTab(l, "tasks", shown, -1).hidden, l.hidden, "hidden stays hidden");
+  // Dragging: past the middle of a neighbour.
+  const mids = [20, 60, 100];
+  assert.equal(tabs.sidebarTabDropTarget(shown, "pages", 50, mids), null, "not past Chat's middle");
+  assert.equal(tabs.sidebarTabDropTarget(shown, "pages", 70, mids), "chat");
+  assert.equal(tabs.sidebarTabDropTarget(shown, "pages", 140, mids), "tasks");
+  assert.equal(tabs.sidebarTabDropTarget(shown, "tasks", 10, mids), "pages");
+  assert.equal(tabs.sidebarTabDropTarget(shown, "tasks", 10, [1, 2]), null, "measured wrong: nothing");
+});
+
+test("Alt + digit and swiping follow the order shown", () => {
+  const shown = tabs.sidebarTabsShown({ on: true, layout: layout("calendar,pages,chat,favorites,-tasks"), ...all });
+  const alt = (n: number) => tabs.sidebarTabShortcut(key(`Digit${n}`, { altKey: true }), shown, false, false);
+  assert.deepEqual([alt(1), alt(2), alt(3), alt(4), alt(5)], ["calendar", "pages", "chat", "favorites", null]);
+  assert.equal(tabs.swipeSidebarTab(shown, "pages", "left"), "chat", "to the left: the next one");
+  assert.equal(tabs.swipeSidebarTab(shown, "pages", "right"), "calendar");
+  assert.equal(tabs.swipeSidebarTab(shown, "favorites", "left"), null, "none past the last (the drawer closes)");
+  assert.equal(tabs.swipeSidebarTab(shown, "calendar", "right"), null);
+  assert.equal(tabs.swipeSidebarTab(shown, "tasks", "left"), null, "a tab not shown");
+});
+
+test("the Calendar tab's dot: a meeting on now or within 15 minutes; the Chat tab's mention dot", () => {
+  const now = Date.UTC(2026, 11, 14, 10);
+  const m = (start: number, end: number, extra: Partial<{ status: string; call: boolean }> = {}) => ({ status: "scheduled", start: now + start * 60_000, end: now + end * 60_000, call: false, ...extra });
+  assert.equal(tabs.meetingStatus([], now), null);
+  assert.equal(tabs.meetingStatus([m(-10, 20)], now), "live");
+  assert.equal(tabs.meetingStatus([m(14, 60)], now), "soon");
+  assert.equal(tabs.meetingStatus([m(15, 60)], now), "soon", "exactly 15 minutes");
+  assert.equal(tabs.meetingStatus([m(16, 60)], now), null);
+  assert.equal(tabs.meetingStatus([m(30, 60, { call: true })], now), "live", "its call started early");
+  assert.equal(tabs.meetingStatus([m(-60, -1)], now), null, "over");
+  assert.equal(tabs.meetingStatus([m(-60, -1, { call: true })], now), null, "over, even with a call left open");
+  assert.equal(tabs.meetingStatus([m(5, 30, { status: "poll" })], now), null, "a poll is no meeting yet");
+  assert.equal(tabs.meetingStatus([m(5, 30), m(-5, 30)], now), "live", "live wins");
+  assert.equal(tabs.mentionTotal([]), 0);
+  assert.equal(tabs.mentionTotal([{ mentions: 2, notify: "all" }, { mentions: 1, notify: "muted" }, { mentions: 3, notify: "mentions" }]), 5, "muted ones do not count");
 });
 
 test("the tab in effect is the chosen one while it shows, else Pages", () => {
@@ -134,6 +232,11 @@ test("the stylesheet hides a tab's panel without unmounting it", () => {
   const app = readFileSync(new URL("../components/workspace-app.tsx", import.meta.url), "utf8");
   assert.ok(app.includes('role="tabpanel"') && app.includes("hidden={!shown}"), "Pages stays mounted, hidden");
   assert.ok(app.includes('import("./sidebar-calendar")'), "the Calendar tab is loaded when needed");
+  assert.ok(app.includes('import("./sidebar-tasks")'), "so is the Aufgaben tab");
+  // Swiping never moves the list with reduced motion, and the stylesheet
+  // animates only without "reduce motion".
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.sidebar-scroll\[data-swipe-enter="left"\]/);
+  assert.match(css, /var\(--sidebar-swipe-x, 0px\) \* var\(--motion-move\)/);
 });
 
 test("the setting: on by default, saved per person, with the bootstrap, validated", async () => {
@@ -168,6 +271,29 @@ test("the setting: on by default, saved per person, with the bootstrap, validate
   for (const bad of ["off", null, 0, undefined])
     await assert.rejects(() => command(anna, { action: "profile.sidebarTabs", sidebarTabs: bad }));
   assert.equal((await bootstrap(anna, wid)).sidebarTabs, false, "a rejected value changes nothing");
+
+  // Which tabs show in which order (users.sidebar_tab_layout, a new
+  // nullable column: lib/db.ts migrateSidebarTabLayout).
+  assert.ok(commandActionNames.includes("profile.sidebarTabLayout"));
+  assert.deepEqual((await bootstrap(anna, wid)).sidebarTabLayout, tabs.DEFAULT_SIDEBAR_TAB_LAYOUT, "never chosen: the default");
+  const mine = { order: ["calendar", "pages", "chat", "favorites", "tasks"], hidden: ["tasks"] };
+  assert.deepEqual(await command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: mine }), { sidebarTabLayout: mine });
+  assert.equal((await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", anna.id))?.sidebar_tab_layout, "calendar,pages,chat,favorites,-tasks");
+  assert.deepEqual((await bootstrap(anna, wid)).sidebarTabLayout, mine);
+  assert.deepEqual((await bootstrap(ben, wid)).sidebarTabLayout, tabs.DEFAULT_SIDEBAR_TAB_LAYOUT, "only for that person");
+  // A partial order is completed; the default is stored as NULL.
+  assert.deepEqual(await command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["chat"], hidden: [] } }), {
+    sidebarTabLayout: { order: ["chat", "pages", "calendar", "tasks", "favorites"], hidden: ["tasks", "favorites"] },
+  });
+  await command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: tabs.DEFAULT_SIDEBAR_TAB_LAYOUT });
+  assert.equal((await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", anna.id))?.sidebar_tab_layout, null);
+  for (const bad of [null, "pages,chat", { order: ["pages", "pages"], hidden: [] }, { order: ["evil"], hidden: [] }, { order: [], hidden: ["x"] }, { order: [] }])
+    await assert.rejects(() => command(anna, { action: "profile.sidebarTabLayout", sidebarTabLayout: bad }), Error, JSON.stringify(bad));
+  // The browser's copy.
+  pref.setSidebarTabLayoutLocal(mine);
+  assert.deepEqual(pref.sidebarTabLayoutPref(), mine);
+  pref.setSidebarTabLayoutLocal(undefined);
+  assert.deepEqual(pref.sidebarTabLayoutPref(), tabs.DEFAULT_SIDEBAR_TAB_LAYOUT);
 });
 
 test("“unread first” is an icon toggle inside the Chat tab's filter field", () => {

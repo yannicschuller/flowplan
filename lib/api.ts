@@ -23,7 +23,7 @@ import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "./user-page-open";
-import { setUserSidebarTabs, userSidebarTabs } from "./user-sidebar-tabs";
+import { setUserSidebarTabLayout, setUserSidebarTabs, userSidebarTabLayout, userSidebarTabs } from "./user-sidebar-tabs";
 import { inWorkspaceOrder, setWorkspaceOrder } from "./user-workspace-order";
 import { setUserPageMode, userPageMode } from "./user-page-mode";
 import { spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "./page-mode";
@@ -574,6 +574,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     pageOpen: await userPageOpen(user.id),
     // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
     sidebarTabs: await userSidebarTabs(user.id),
+    // Which of those tabs show, in which order (#1082, lib/sidebar-tabs.ts).
+    sidebarTabLayout: await userSidebarTabLayout(user.id),
     // "Seiten öffnen zum: Bearbeiten / Lesen" (#938, lib/page-mode.ts).
     pageMode: await userPageMode(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
@@ -1519,6 +1521,10 @@ async function runCommand(
       // Tabs in the sidebar or one stacked list (#1082, lib/sidebar-tabs-pref.ts).
       case "profile.sidebarTabs":
         result = await setUserSidebarTabs(user, b.sidebarTabs);
+        break;
+      // Which sidebar tabs show and their order (#1082, lib/sidebar-tabs.ts).
+      case "profile.sidebarTabLayout":
+        result = await setUserSidebarTabLayout(user, b.sidebarTabLayout);
         break;
       // The own order of the workspaces (#991, lib/user-workspace-order.ts).
       case "profile.workspaceOrder":

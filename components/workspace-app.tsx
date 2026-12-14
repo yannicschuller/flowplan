@@ -93,9 +93,20 @@ import { docsLanguage } from "@/lib/i18n";
 import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
-import { SidebarTabBar, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
-import { currentSidebarTab, sidebarTabShortcut, sidebarTabsShown, storeSidebarTab, storedSidebarTab, tabForPlace, type SidebarTab } from "@/lib/sidebar-tabs";
-import { setSidebarTabsLocal, useSidebarTabsPref } from "@/lib/sidebar-tabs-pref-client";
+import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
+import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
+import {
+  currentSidebarTab,
+  sidebarTabShortcut,
+  sidebarTabsShown,
+  storeSidebarTab,
+  storedSidebarTab,
+  swipeSidebarTab,
+  tabForPlace,
+  type SidebarTab,
+  type SidebarTabLayout,
+} from "@/lib/sidebar-tabs";
+import { setSidebarTabLayoutLocal, setSidebarTabsLocal, sidebarTabLayoutPref, sidebarTabsPref, useSidebarTabLayout, useSidebarTabsPref } from "@/lib/sidebar-tabs-pref-client";
 import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/lib/phone-media";
 import { ASK_OVERLAY_MEDIA, writeAskPinned, writeAskWidth } from "@/lib/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/lib/side-dock";
@@ -568,6 +579,8 @@ const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr
 const ChatNav = dynamic(() => import("./chat/chat-nav"), { ssr: false });
 // The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
 const SidebarCalendar = dynamic(() => import("./sidebar-calendar"), { ssr: false });
+// The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
+const SidebarTasks = dynamic(() => import("./sidebar-tasks"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
@@ -993,6 +1006,7 @@ export default function WorkspaceApp({
   useEffect(() => setStrikeDoneTasksLocal(boot.strikeDoneTasks), [boot.strikeDoneTasks]);
   // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
   useEffect(() => setSidebarTabsLocal(boot.sidebarTabs), [boot.sidebarTabs]);
+  useEffect(() => setSidebarTabLayoutLocal(boot.sidebarTabLayout), [boot.sidebarTabLayout]);
   // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
   useEffect(() => setWhiteboardCanvasLocal(boot.whiteboardCanvas), [boot.whiteboardCanvas]);
   useEffect(() => setPageOpenLocal(boot.pageOpen), [boot.pageOpen]);
@@ -3514,11 +3528,46 @@ export default function WorkspaceApp({
   // remembered on this device; the Pages tab stays mounted (hidden) so its
   // tree keeps its state, the others mount when first shown.
   const sidebarTabsOn = useSidebarTabsPref();
+  const sidebarTabLayout = useSidebarTabLayout();
   const calendarShown = (featureShown("calendar") || meetingsShown) && !boot.workspace.guest;
+  // The Aufgaben tab while My tasks is a place of this workspace (#564).
+  const tasksTabShown = placeShown("tasks");
+  const tabsAvailable = useMemo(() => ({ chat: chatShown, calendar: calendarShown, tasks: tasksTabShown }), [chatShown, calendarShown, tasksTabShown]);
   const sidebarTabs = useMemo(
-    () => sidebarTabsShown({ on: sidebarTabsOn, chat: chatShown, calendar: calendarShown }),
-    [sidebarTabsOn, chatShown, calendarShown],
+    () => sidebarTabsShown({ on: sidebarTabsOn, layout: sidebarTabLayout, ...tabsAvailable }),
+    [sidebarTabsOn, sidebarTabLayout, tabsAvailable],
   );
+  // Tabs or the stacked sidebar (the tab row's menu, a section heading's
+  // menu, Settings), and which tabs in which order (the tab row's menu,
+  // dragging, Alt + ← / →): saved for the person, undone when that fails.
+  const chooseStacked = (stacked: boolean) => {
+    const before = sidebarTabsPref();
+    setSidebarTabsLocal(!stacked);
+    mutate({ action: "profile.sidebarTabs", sidebarTabs: !stacked }).catch((e) => {
+      setSidebarTabsLocal(before);
+      notifyError(e);
+    });
+  };
+  const saveSidebarTabLayout = (next: SidebarTabLayout) => {
+    const before = sidebarTabLayoutPref();
+    setSidebarTabLayoutLocal(next);
+    mutate({ action: "profile.sidebarTabLayout", sidebarTabLayout: next }).catch((e) => {
+      setSidebarTabLayoutLocal(before);
+      notifyError(e);
+    });
+  };
+  // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
+  const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
+  // The phone's compact drawer: a tab's filter field opened by the magnifier
+  // beside the tabs (folded again when left empty).
+  const [drawerFilter, setDrawerFilter] = useState(false);
+  // …and the page whose handle and "+" show there after a long press
+  // (until the drawer closes or another page is held).
+  const [touchHandles, setTouchHandles] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mobile) setTouchHandles(null);
+  }, [mobile]);
+  const tabsPossible = sidebarTabsShown({ on: true, layout: sidebarTabLayout, ...tabsAvailable }).length > 0;
   const tabsActive = sidebarTabs.length > 0;
   const [chosenTab, setChosenTab] = useState<SidebarTab>("pages");
   useEffect(() => setChosenTab(storedSidebarTab()), []);
@@ -4607,7 +4656,13 @@ export default function WorkspaceApp({
     focus: (id) => setTreeFocus(id),
     key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
     menu: (page, x, y) => setPageMenu({ page, x, y }),
-    press: (p) => pressMenu(p),
+    // On a phone in the hand a held row also shows its handle and "+"
+    // (hidden there until then, the compact drawer, #1082).
+    press: (p) =>
+      pressOpen((x, y) => {
+        setPageMenu({ page: p, x, y });
+        if (touchPhone) setTouchHandles(p.id);
+      }),
     pointerDownCapture: (e) => {
       rowPressedByTouch.current = e.pointerType === "touch";
     },
@@ -4751,6 +4806,8 @@ export default function WorkspaceApp({
   // positions measured at the drop).
   const treeRoot = useRef<HTMLDivElement>(null),
     treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
+  // Phones: a sideways swipe in the list shows the neighbouring tab.
+  useSidebarTabSwipe(treeRoot, sidebarTabs, sidebarTab, chooseSidebarTab);
   const treeItems = () =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
   function markTreeMove() {
@@ -5279,6 +5336,7 @@ export default function WorkspaceApp({
               unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
               canCreate={canCreate}
+              handles={touchHandles === p.id}
               draggable={canCreate && !coarsePointer}
               drops={treeDrops}
               actions={treeRowActions}
@@ -5877,19 +5935,151 @@ export default function WorkspaceApp({
     />
   ) : null;
   // The navigation at the top of the sidebar (#452 folds it into a row of icons).
+  // The favourites (pages, journals' "Heute", records): a section of the
+  // Pages tab or the stacked list, or the Favoriten tab's content (#1082,
+  // never folded there).
+  // A long press on a section heading of the stacked sidebar: its menu
+  // ("Als Tabs anzeigen"); only on the heading, the rows have their own.
+  const stackedPressAll = pressOpen((x, y) => setStackedMenu({ x, y }));
+  const stackedPress = {
+    ...stackedPressAll,
+    onPointerDown: (e: React.PointerEvent) => {
+      if ((e.target as HTMLElement).closest(".nav-section-title")) stackedPressAll.onPointerDown(e);
+    },
+  };
+  const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;
+  const favoritesSection = (inTab: boolean) => {
+    const favFolded = !inTab && groupFolded("favorites");
+    return (
+      <section
+        className={`nav-section favorites-section${favFolded ? " space-collapsed" : ""}`}
+        aria-label={t("Favoriten", "Favourites")}
+      >
+        <div className="nav-section-title">
+          {inTab ? (
+            <h2 className="space-toggle chat-nav-tab-title">
+              <span className="space-name">{t("Favoriten", "Favourites")}</span>
+            </h2>
+          ) : (
+          <button
+            type="button"
+            className="space-toggle"
+            aria-expanded={!favFolded}
+            aria-controls="favorites-list"
+            onClick={() => foldGroup("favorites", !favFolded)}
+          >
+            <CaretRight size={10} className="space-caret" aria-hidden="true" />
+            <span className="space-name">{t("Favoriten", "Favourites")}</span>
+            <Star size={13} aria-hidden="true" />
+          </button>
+          )}
+        </div>
+        <Collapse open={!favFolded} className="space-tree">
+        {!favFolded ? (
+        <div id="favorites-list">
+        {/* Page favourites and journals' "Heute" links (#537), then the
+            favourite records (favoritePageItems); while the favourite
+            chord is held, the number of its digit beside the first
+            nine. */}
+        {favoritePageItems.map(({ p, today }, index) => today ? (
+          <button
+            className={`favorite-nav today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
+            key={`today:${p.id}`}
+            data-today-favorite={p.id}
+            onClick={() => {
+              setMobile(false);
+              void openJournalToday(p.id);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
+            }}
+            {...pressMenu(p, true)}
+          >
+            <CalendarDot size={16} aria-hidden="true" />
+            <span>{todayFavoriteLabel(p)}</span>
+            <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+          </button>
+        ) : (
+          <button
+            className={`favorite-nav ${pageId === p.id && screen === "page" ? "selected" : ""}`}
+            key={p.id}
+            data-prefetch-page={p.id}
+            data-open-place=""
+            onClick={(e) => {
+              if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
+              void openPage(p.id);
+            }}
+            onAuxClick={(e) => {
+              if (e.button !== 1 || !tabs.on) return;
+              e.preventDefault();
+              tabs.openPlace(`page=${p.id}`, openModeOf(e));
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setPageMenu({ page: p, x: e.clientX, y: e.clientY });
+            }}
+            {...pressMenu(p)}
+          >
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} emojiSize={SIDEBAR_EMOJI} />
+            <span>{p.title}</span>
+            {/* Locked and protected as in the page tree (#1007). */}
+            {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
+            {!!p.protected_at && (
+              <span className="favorite-mark tree-protected" title={t("Geschützt", "Protected")}>
+                <LockKey size={12} weight="fill" aria-hidden />
+                <span className="sr-only">{t("Geschützt", "Protected")}</span>
+              </span>
+            )}
+            <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+          </button>
+        ))}
+        {/* Favourite records open as pages of their own (#231), by
+            a real link: ⌘/Ctrl or the middle button open a new tab. */}
+        {boot.favoriteRows?.map((f, row) => {
+          const target = { pageId: f.pageId, rowId: f.rowId, full: true };
+          return (
+            <a
+              className={`favorite-nav${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
+              key={f.rowId}
+              href={pageLocationHash(target)}
+              aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
+              // The address opens it (the hash route); the drawer closes.
+              onClick={() => setMobile(false)}
+            >
+              <PageIcon name={shownPageIcon(f.icon, "document")} emojiSize={SIDEBAR_EMOJI} />
+              <span>{f.title}</span>
+              <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
+            </a>
+          );
+        })}
+        </div>
+        ) : null}
+        </Collapse>
+      </section>
+    );
+  };
+  // The phone's drawer is compact (#1082): Suchen, Startseite and
+  // Posteingang are in the bottom bar, so the navigation keeps only the
+  // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
+  // as one row of small chips, without the caret that folds it.
+  const chipNav = phone;
   const mainNav = (
-    <nav className={`main-nav${navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+    <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+      {!chipNav && (
       <button title={navCompact ? t("Suchen", "Search") : undefined} onClick={() => openSearch()}>
         <MagnifyingGlass size={19} />
         <span className="main-nav-label">{t("Suchen", "Search")}</span>
         {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
       </button>
+      )}
       {canAsk && (
         <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
           <Sparkle size={19} />
           <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
         </button>
       )}
+      {!chipNav && (
       <button title={navCompact ? t("Startseite", "Home") : undefined}
         className={screen === "home" ? "selected" : ""}
         data-open-place=""
@@ -5899,6 +6089,7 @@ export default function WorkspaceApp({
         <House size={19} />
         <span className="main-nav-label">{t("Startseite", "Home")}</span>
       </button>
+      )}
       {/* The library (#329): only with a space shown as a library. */}
       {hasLibrary && (
         <button title={navCompact ? t("Bibliothek", "Library") : undefined}
@@ -5912,6 +6103,7 @@ export default function WorkspaceApp({
           <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
         </button>
       )}
+      {!chipNav && (
       <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
         className={screen === "inbox" ? "selected" : ""}
         data-open-place=""
@@ -5926,6 +6118,7 @@ export default function WorkspaceApp({
           </span>
         )}
       </button>
+      )}
       {/* Scheduled meetings (#953): only while switched on. */}
       {meetingsShown && (
         <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
@@ -5966,6 +6159,7 @@ export default function WorkspaceApp({
         )}
       </button>
       )}
+      {!chipNav && (
       <button
         className="main-nav-toggle"
         aria-expanded={!navCompact}
@@ -5975,8 +6169,11 @@ export default function WorkspaceApp({
       >
         {navCompact ? <CaretDown size={14} aria-hidden="true" /> : <CaretUp size={14} aria-hidden="true" />}
       </button>
+      )}
     </nav>
   );
+  // A row of chips with nothing in it is left out.
+  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).
@@ -6083,7 +6280,19 @@ export default function WorkspaceApp({
         aria-label={t("Navigation schließen", "Close navigation")}
         onClick={() => setMobile(false)}
       />
-      <aside className="sidebar" tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
+      <aside
+        className="sidebar"
+        tabIndex={mobile ? -1 : undefined}
+        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
+        // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
+        // fields of the tabs stay folded until the magnifier opens them.
+        data-drawer-compact={chipNav ? "" : undefined}
+        data-filter-open={drawerFilter ? "" : undefined}
+        onBlur={(e) => {
+          const field = e.target as HTMLElement;
+          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
+        }}
+      >
         <div className="sidebar-top">
           <a
             href="#home"
@@ -6210,12 +6419,64 @@ export default function WorkspaceApp({
         </Dropdown.Root>
         {/* With tabs (#1082) the navigation and the tab row stay above the
             list; without, the navigation scrolls with it as before. */}
-        {tabsActive && mainNav}
+        {(tabsActive || chipNav) && mainNavShown && mainNav}
         {tabsActive && (
-          <SidebarTabBar tabs={sidebarTabs} current={sidebarTab} onChoose={chooseSidebarTab} workspaceId={boot.workspace.id} mac={isMacPlatform()} />
+          <SidebarTabBar
+            tabs={sidebarTabs}
+            current={sidebarTab}
+            onChoose={chooseSidebarTab}
+            workspaceId={boot.workspace.id}
+            mac={isMacPlatform()}
+            layout={sidebarTabLayout}
+            available={tabsAvailable}
+            onLayout={saveSidebarTabLayout}
+            onStacked={() => chooseStacked(true)}
+            meetings={meetingsShown}
+            after={
+              chipNav ? (
+                <>
+                {(sidebarTab === "pages" || sidebarTab === "chat") && (
+                <button
+                  type="button"
+                  className="icon-button sidebar-filter-toggle"
+                  aria-label={sidebarTab === "chat" ? t("Unterhaltungen filtern", "Filter conversations") : t("Seiten filtern", "Filter pages")}
+                  aria-expanded={drawerFilter}
+                  onClick={() => {
+                    setDrawerFilter(true);
+                    requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(`#${sidebarPanelId(sidebarTab)} .tree-filter input`)?.focus());
+                  }}
+                >
+                  <MagnifyingGlass size={17} />
+                </button>
+                )}
+                </>
+              ) : undefined
+            }
+          />
         )}
-        <div className="sidebar-scroll" ref={treeRoot}>
-          {!tabsActive && mainNav}
+        <div
+          className="sidebar-scroll"
+          ref={treeRoot}
+          // Phones: a swipe to the left in the list shows the next tab
+          // (components/sidebar-tab-swipe.ts), not the drawer's close.
+          data-tab-swipe-next={tabsActive && swipeSidebarTab(sidebarTabs, sidebarTab, "left") ? "" : undefined}
+          // The stacked sidebar: a section heading's menu offers the tabs
+          // (right click, the context menu key, a long press on touch).
+          {...(!tabsActive && tabsPossible
+            ? {
+                onContextMenu: (e: React.MouseEvent) => {
+                  if (e.defaultPrevented) return;
+                  const title = (e.target as HTMLElement).closest(".nav-section-title");
+                  if (!title) return;
+                  e.preventDefault();
+                  const r = title.getBoundingClientRect();
+                  setStackedMenu(!e.clientX && !e.clientY ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY });
+                },
+                ...stackedPress,
+              }
+            : {})}
+        >
+          {!tabsActive && !chipNav && mainNav}
           <SidebarPanel tab="pages" active={tabsActive} shown={sidebarTab === "pages"}>
           <div className="tree-filter">
             <MagnifyingGlass size={14} aria-hidden="true" />
@@ -6232,108 +6493,7 @@ export default function WorkspaceApp({
             <p className="sidebar-empty tree-filter-empty">{t("Keine Seite heißt so.", "No page has that name.")}</p>
           )}
           {/* A focused branch (#318) is the tree alone, as while filtering. */}
-          {!filterMatches && !branchPage && (favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length) && (
-            <section
-              className={`nav-section favorites-section${groupFolded("favorites") ? " space-collapsed" : ""}`}
-              aria-label={t("Favoriten", "Favourites")}
-            >
-              <div className="nav-section-title">
-                <button
-                  type="button"
-                  className="space-toggle"
-                  aria-expanded={!groupFolded("favorites")}
-                  aria-controls="favorites-list"
-                  onClick={() => foldGroup("favorites", !groupFolded("favorites"))}
-                >
-                  <CaretRight size={10} className="space-caret" aria-hidden="true" />
-                  <span className="space-name">{t("Favoriten", "Favourites")}</span>
-                  <Star size={13} aria-hidden="true" />
-                </button>
-              </div>
-              <Collapse open={!groupFolded("favorites")} className="space-tree">
-              {!groupFolded("favorites") ? (
-              <div id="favorites-list">
-              {/* Page favourites and journals' "Heute" links (#537), then the
-                  favourite records (favoritePageItems); while the favourite
-                  chord is held, the number of its digit beside the first
-                  nine. */}
-              {favoritePageItems.map(({ p, today }, index) => today ? (
-                <button
-                  className={`favorite-nav today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
-                  key={`today:${p.id}`}
-                  data-today-favorite={p.id}
-                  onClick={() => {
-                    setMobile(false);
-                    void openJournalToday(p.id);
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
-                  }}
-                  {...pressMenu(p, true)}
-                >
-                  <CalendarDot size={16} aria-hidden="true" />
-                  <span>{todayFavoriteLabel(p)}</span>
-                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-                </button>
-              ) : (
-                <button
-                  className={`favorite-nav ${pageId === p.id && screen === "page" ? "selected" : ""}`}
-                  key={p.id}
-                  data-prefetch-page={p.id}
-                  data-open-place=""
-                  onClick={(e) => {
-                    if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
-                    void openPage(p.id);
-                  }}
-                  onAuxClick={(e) => {
-                    if (e.button !== 1 || !tabs.on) return;
-                    e.preventDefault();
-                    tabs.openPlace(`page=${p.id}`, openModeOf(e));
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPageMenu({ page: p, x: e.clientX, y: e.clientY });
-                  }}
-                  {...pressMenu(p)}
-                >
-                  <PageIcon name={shownPageIcon(p.icon, p.kind)} emojiSize={SIDEBAR_EMOJI} />
-                  <span>{p.title}</span>
-                  {/* Locked and protected as in the page tree (#1007). */}
-                  {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
-                  {!!p.protected_at && (
-                    <span className="favorite-mark tree-protected" title={t("Geschützt", "Protected")}>
-                      <LockKey size={12} weight="fill" aria-hidden />
-                      <span className="sr-only">{t("Geschützt", "Protected")}</span>
-                    </span>
-                  )}
-                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-                </button>
-              ))}
-              {/* Favourite records open as pages of their own (#231), by
-                  a real link: ⌘/Ctrl or the middle button open a new tab. */}
-              {boot.favoriteRows?.map((f, row) => {
-                const target = { pageId: f.pageId, rowId: f.rowId, full: true };
-                return (
-                  <a
-                    className={`favorite-nav${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
-                    key={f.rowId}
-                    href={pageLocationHash(target)}
-                    aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
-                    // The address opens it (the hash route); the drawer closes.
-                    onClick={() => setMobile(false)}
-                  >
-                    <PageIcon name={shownPageIcon(f.icon, "document")} emojiSize={SIDEBAR_EMOJI} />
-                    <span>{f.title}</span>
-                    <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
-                  </a>
-                );
-              })}
-              </div>
-              ) : null}
-              </Collapse>
-            </section>
-          )}
+          {!filterMatches && !branchPage && hasFavorites && !(tabsActive && sidebarTabs.includes("favorites")) && favoritesSection(false)}
           {!tabsActive && !filterMatches && !branchPage && chatShown && (
             <ChatNav
               workspaceId={boot.workspace.id}
@@ -6733,6 +6893,34 @@ export default function WorkspaceApp({
               />
             </SidebarPanel>
           )}
+          {tabsActive && tabsVisited.has("favorites") && sidebarTabs.includes("favorites") && (
+            <SidebarPanel tab="favorites" active shown={sidebarTab === "favorites"}>
+              {hasFavorites ? (
+                favoritesSection(true)
+              ) : (
+                <p className="sidebar-empty sidebar-tab-empty">
+                  {t("Noch keine Favoriten. Markiere eine Seite mit dem Stern, damit sie hier steht.", "No favourites yet. Star a page to keep it here.")}
+                </p>
+              )}
+            </SidebarPanel>
+          )}
+          {tabsActive && tasksTabShown && tabsVisited.has("tasks") && (
+            <SidebarPanel tab="tasks" active shown={sidebarTab === "tasks"}>
+              <SidebarTasks
+                workspaceId={boot.workspace.id}
+                onOpen={(pageId, rowId) => {
+                  setMobile(false);
+                  location.hash = rowId ? `page=${pageId}&row=${rowId}` : `page=${pageId}`;
+                }}
+                onAll={() => {
+                  setMobile(false);
+                  go("tasks");
+                }}
+                onError={notifyError}
+                onChanged={() => void refresh()}
+              />
+            </SidebarPanel>
+          )}
           {tabsActive && calendarShown && tabsVisited.has("calendar") && (
             <SidebarPanel tab="calendar" active shown={sidebarTab === "calendar"}>
               <SidebarCalendar
@@ -6753,6 +6941,9 @@ export default function WorkspaceApp({
               "Erste Schritte" follows it. */}
           {touchPhone && sidebarMore}
           {touchPhone && gettingStarted}
+          {stackedMenu && (
+            <StackedSectionMenu x={stackedMenu.x} y={stackedMenu.y} onTabs={() => chooseStacked(false)} onClose={() => setStackedMenu(null)} />
+          )}
         </div>
         {/* On a phone in the hand the drawer's list ends with "Mehr" and
             "Erste Schritte" (#629, above); elsewhere they stay below it. */}

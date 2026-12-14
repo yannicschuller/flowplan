@@ -153,6 +153,20 @@
       "issues": [
         1122
       ]
+    },
+    {
+      "de": "Tabs der Seitenleiste: Rechtsklick (oder langes Drücken) auf die Tabs blendet Tabs ein und aus – neu „Aufgaben“ und „Favoriten“ – und schaltet auf „alles untereinander“; ziehen oder Alt+←/→ ordnet sie. Punkte zeigen ein baldiges Meeting und @-Erwähnungen, auf dem Handy wechselt ein Wischen.",
+      "en": "Sidebar tabs: right-click (or long-press) the tabs to show or hide them – new: “Tasks” and “Favourites” – or to stack everything; drag them or press Alt+←/→ to reorder. Dots show a meeting starting soon and @mentions; on phones a swipe switches tabs.",
+      "issues": [
+        1082
+      ]
+    },
+    {
+      "de": "Handy: Die Navigation ist kompakter – ohne Logo-Kopf, der Arbeitsbereich in einer Zeile, Meetings und Meine Aufgaben als Chips, schmale Tabs mit Lupe für den Filter. Griff und „+“ einer Seite erscheinen nach langem Drücken. Die Seitenliste beginnt viel weiter oben.",
+      "en": "Phones: the navigation is more compact – no logo header, the workspace in one row, Meetings and My tasks as chips, slim tabs with a magnifier for the filter. A page's handle and “+” show after a long press. The page list starts much higher up.",
+      "issues": [
+        1082
+      ]
     }
   ],
   "fixes": [
