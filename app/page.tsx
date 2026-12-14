@@ -22,6 +22,7 @@ import { sourceUrl } from "@/lib/about";
 import { maintenanceNotice } from "@/lib/admin-ops";
 import { instanceSettings } from "@/lib/instance-settings";
 import { authFrame } from "@/lib/auth-frame";
+import { requestBrand } from "@/lib/branding";
 import { SecondFactorRequired, SignIn as Login } from "@/components/sign-in-entry";
 import { loginOptions } from "@/lib/local-auth";
 import { marketplaceConfig } from "@/lib/marketplace-config";
@@ -69,7 +70,10 @@ export default async function Home({
   // Otherwise the workspace last open on this device (#188); bootstrap
   // falls back to the first one when the person is no longer a member.
   const jar = await cookies();
-  const remembered = lastWorkspace(jar.get(WORKSPACE_COOKIE)?.value);
+  // On a host with a domain branding profile (#1127, lib/branding.ts) the
+  // profile's workspace, until another one was used on this host (the
+  // cookie is the host's own); bootstrap ignores it for non-members.
+  const remembered = lastWorkspace(jar.get(WORKSPACE_COOKIE)?.value) || (await requestBrand())?.workspaceId || undefined;
   const head = await headers();
   const initial = (await bootstrap(user, invited || (joined && joined.status !== "refused" ? joined.workspaceId : null) || remembered, head.get("user-agent"), parseZone(jar.get(ZONE_COOKIE)?.value))) as unknown as Bootstrap;
   // "Beim Öffnen auf dem Handy: Schnellerfassung" (lib/start-screen.ts): on

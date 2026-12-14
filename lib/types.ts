@@ -429,6 +429,8 @@ export type Bootstrap = {
   // person sees (shownLook in lib/workspace-theme.ts); personalLook: their
   // own accent and tint (kept while another choice is active).
   look?: import("./workspace-theme").WorkspaceLook;
+  // The workspace's own logo and icon (#1127, lib/branding.ts); null: none.
+  branding?: import("./branding").WorkspaceBrand | null;
   plainLook?: boolean;
   lookChoice?: import("./workspace-theme").LookChoice;
   personalLook?: import("./workspace-theme").PersonalLook | null;

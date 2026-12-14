@@ -22,7 +22,7 @@
 import type { NextRequest } from "next/server";
 import { apiRoutes, matchApiRoute, routeMethod, type RouteModule } from "@/lib/api-routes";
 import { blockedRequest } from "@/lib/security-events";
-import { isPublicApiPath, publicPagesHost, requestHost } from "@/lib/public-pages";
+import { isBrandingAssetRead, isPublicApiPath, publicPagesHost, requestHost } from "@/lib/public-pages";
 import * as general from "./handler";
 import * as adminDirectory from "../admin/directory/handler";
 import * as adminInstanceBackup from "../admin/instance-backup/handler";
@@ -39,6 +39,7 @@ import * as aiPath from "../ai/[...path]/handler";
 import * as authAction from "../auth/[action]/handler";
 import * as backup from "../backup/handler";
 import * as banners from "../banners/handler";
+import * as brandingPath from "../branding/[...path]/handler";
 import * as calendarProfile from "../calendar-profile/handler";
 import * as calendarSyncPath from "../calendar-sync/[...path]/handler";
 import * as callsPath from "../calls/[...path]/handler";
@@ -142,6 +143,7 @@ const routes = apiRoutes([
   ["auth/[action]", authAction],
   ["backup", backup],
   ["banners", banners],
+  ["branding/[...path]", brandingPath],
   ["calendar-profile", calendarProfile],
   ["calendar-sync/[...path]", calendarSyncPath],
   ["calls/[...path]", callsPath],
@@ -235,7 +237,7 @@ async function dispatch(request: NextRequest, context: Context) {
   // public APIs – proxy.ts sends the rest away, but requests with a body
   // do not pass it.
   const publicHost = publicPagesHost();
-  if (publicHost && requestHost(request.headers.get("host")) === publicHost && !isPublicApiPath(request.nextUrl.pathname))
+  if (publicHost && requestHost(request.headers.get("host")) === publicHost && !isPublicApiPath(request.nextUrl.pathname) && !isBrandingAssetRead(request.nextUrl.pathname, request.method))
     return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const { path } = await context.params;
   const hit = matchApiRoute(routes, path);

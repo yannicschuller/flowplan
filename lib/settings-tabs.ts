@@ -20,6 +20,7 @@ export const SECTION_TABS = {
     section: "general",
     tabs: [
       { id: "basics", anchors: ["instance", "version"] },
+      { id: "brand", anchors: ["branding", "branding-logo", "branding-icon", "branding-background", "branding-app-name", "branding-profiles"] },
       { id: "features", anchors: ["modules-off", "instance-feature-assistant", "modules-default"] },
       { id: "new-accounts", anchors: ["editor", "toolbar-layout-default", "starter"] },
       { id: "calls", anchors: ["calls-media"] },

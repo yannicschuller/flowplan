@@ -20,6 +20,7 @@ import { confirmDanger } from "./confirm-dialog";
 import { OfflineStatus } from "./offline-status";
 import { SaveStatusBadge, useSaveStatusStore } from "./save-status-badge";
 import { BrandMark } from "./brand-mark";
+import { BrandLogo, useBrand } from "./brand-logo";
 import { clearPlaceholders } from "./image-placeholder";
 import { holdViewTransitions, transitionView, withoutViewTransition } from "@/lib/view-transition";
 import { Select } from "./select";
@@ -2560,6 +2561,8 @@ export default function WorkspaceApp({
     [boot.look, boot.plainLook, boot.lookChoice, boot.personalLook],
   );
   useEffect(() => syncThemeColor(), [shownLook]);
+  // The host's or the instance's own logo (#1127), when the workspace has none.
+  const brandLogo = useBrand().logo;
   useEffect(() => {
     installTaskFeedback();
     const choice = themeChoice();
@@ -6268,7 +6271,7 @@ export default function WorkspaceApp({
       {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
       {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
       <WorkspaceThemeStyle look={shownLook} />
-      <WorkspaceFavicon theme={shownLook?.theme} />
+      <WorkspaceFavicon theme={shownLook?.theme} icon={boot.branding?.icons} />
       {/* The tab's title: what is open (#1083). */}
       <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}
@@ -6321,8 +6324,16 @@ export default function WorkspaceApp({
               go("home");
             }}
           >
-            <BrandMark size={28} />
-            <span>flowplan</span>
+            {/* The workspace's own logo (#1127), else the host's or the
+                instance's, else Flowplan's mark and name. */}
+            {boot.branding?.logo || brandLogo ? (
+              <BrandLogo size={28} logo={boot.branding?.logo} alt={boot.workspace.name} />
+            ) : (
+              <>
+                <BrandMark size={28} />
+                <span>flowplan</span>
+              </>
+            )}
             {boot.instance?.name && (
               <small className="instance-name">{boot.instance.name}</small>
             )}

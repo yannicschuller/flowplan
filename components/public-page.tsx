@@ -84,6 +84,8 @@ import { appOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
 import { pageRole } from "@/lib/permissions";
 import { compactHeaderOn } from "@/lib/compact-header";
+import { publicBranding } from "@/lib/publication-meta";
+import { requestBrand } from "@/lib/branding";
 
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
@@ -130,7 +132,8 @@ export async function PublishedPage(props: PublishedPageProps) {
     return (
       <main className="public-page share-gate">
         <a href="/" className="public-brand">
-          flowplan <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
+          {/* The host's or the instance's own logo (#1127), else Flowplan's name. */}
+          <PublicBrandLogo logo={(await requestBrand())?.logo ?? null} alt={t("Startseite", "Home")} /> <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
         </a>
         <section className="share-gate-card">
           {state === "expired" ? (
@@ -309,6 +312,9 @@ async function renderPublishedPage({
   const crumbFull = record && d && crumb ? recordCrumb(record.cells, d.fields, publicFieldIds(d.fields), Infinity) : null;
   // The look an owner chose for the publication (logo, accent, footer).
   const theme = publication ? (await renderedTheme(token, root.id)) : null;
+  // The workspace's own logo (#1127, lib/branding.ts), else the host's or
+  // the instance's; the publication's own logo comes first.
+  const branding = await publicBranding(root.workspace_id);
   // Page icon placement, font and done tasks as the person who shared or
   // published the page sees them (#526, lib/public-appearance.ts).
   const look = await shareAppearance(token);
@@ -353,6 +359,12 @@ async function renderPublishedPage({
           <a href={href(root.id)} className="public-brand public-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={theme.logo} alt={root.title} />
+          </a>
+        ) : branding.logo ? (
+          <a href={href(root.id)} className="public-brand public-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={branding.logo} alt={branding.own ? branding.workspaceName : root.title} />
+            {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>
         ) : (
           <a href="/" className="public-brand">
@@ -720,6 +732,9 @@ async function renderPublishedPage({
         guestComments={root.public_token !== token}
       />
       {theme?.footer && <footer className="public-theme-footer">{theme.footer}</footer>}
+      {/* The attribution stays with every workspace or instance branding
+          (#1127); only a publication's own "hide branding" on its custom
+          domain (older, per publication) leaves it out. */}
       {!theme?.hideBranding && (
         <footer className="home-footnote">{t("Mit Flowplan veröffentlicht", "Published with Flowplan")}</footer>
       )}
@@ -897,4 +912,12 @@ async function publicStudySection({
       memberHref={memberHref}
     />
   );
+}
+
+// The logo of a page before its content is known (a link's password or
+// end): the host's or the instance's own (#1127), else Flowplan's name.
+function PublicBrandLogo({ logo, alt }: { logo: string | null; alt: string }) {
+  if (!logo) return <>flowplan</>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="public-brand-logo" src={logo} alt={alt} />;
 }

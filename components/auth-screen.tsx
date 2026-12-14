@@ -5,7 +5,7 @@
 // same footer with the legal links, the AGPL source and the language.
 // Inside AuthLayout: the panel on the left from 960 px.
 import type { ReactNode } from "react";
-import { BrandMark } from "./brand-mark";
+import { BrandLogo, useBrand } from "./brand-logo";
 import { AuthLayout } from "./auth-layout";
 import { LanguageSwitch, useLocale, useT } from "./i18n";
 import { LegalFooter } from "./legal-footer";
@@ -72,15 +72,17 @@ export function AuthScreen({
   screen: string;
   signedOut?: boolean;
 }) {
+  // A domain profile's name over the instance's (#1127).
+  const shownName = useBrand().name || instanceName;
   return (
     <AuthLayout instanceName={instanceName} signedOut={signedOut}>
       <div className="login-column auth-screen" data-screen={screen}>
         <header className="login-head">
           <span className="login-head-mark">
-            <BrandMark size={72} />
+            <BrandLogo size={72} />
           </span>
           <h1 data-long={title.length > LONG_TITLE ? "" : undefined}>{title}</h1>
-          {instanceName && <p className="login-instance">{instanceName}</p>}
+          {shownName && <p className="login-instance">{shownName}</p>}
           {intro}
         </header>
         {children && <div className="login-body">{children}</div>}

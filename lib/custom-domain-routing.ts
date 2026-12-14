@@ -21,8 +21,9 @@ export type HostRoute =
   | { kind: "notFound" };
 
 const ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-// Build output and public assets every page needs.
-const ASSET = /^\/(_next\/static\/|_next\/image$|fonts\/|icons\/|pdfjs\/|typst\/)|^\/(fonts\.css|icon\.svg|favicon\.ico)$/;
+// Build output and public assets every page needs, and the pictures of a
+// branding (#1127: the workspace's logo and icon on its publication).
+const ASSET = /^\/(_next\/static\/|_next\/image$|fonts\/|icons\/|pdfjs\/|typst\/)|^\/(fonts\.css|icon\.svg|favicon\.ico)$|^\/api\/branding\/[\w-]{1,64}\/[\w-]{1,32}$/;
 
 export function customHostRoute(state: HostState, pathname: string, method: string): HostRoute {
   if (state.status === "none") return { kind: "next" };

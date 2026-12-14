@@ -13,6 +13,7 @@ import { HttpError, appUrl } from "./auth";
 import { requirePage } from "./permissions";
 import { instanceSettings } from "./instance-settings";
 import { txtRecords } from "./dns-txt";
+import { brandableHosts } from "./branding-hosts";
 import { publicFile, publicTree } from "./publication";
 import type { HostState } from "./custom-domain-routing";
 import type { Identity } from "./types";
@@ -50,7 +51,8 @@ export function normalizeHost(raw: unknown) {
     ["localhost", "local", "internal", "test", "invalid", "example"].includes(labels[labels.length - 1])
   )
     throw new HttpError(400, "Ungültiger Domainname.");
-  if (text === appHost()) throw new HttpError(400, "Diese Domain gehört zur Instanz selbst.");
+  // Nor another address of the app itself (APP_ALIASES, #1127).
+  if (text === appHost() || brandableHosts().includes(text)) throw new HttpError(400, "Diese Domain gehört zur Instanz selbst.");
   return text;
 }
 
