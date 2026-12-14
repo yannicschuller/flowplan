@@ -8,21 +8,27 @@
 # and the budgets after them on the same runner. On PostgreSQL only the test
 # files that reach the database run (scripts/db-tests.mjs), and the
 # standalone check there uses the build of the job "build". The jobs "test" and
-# "postgres" only collect their parts' results, so their names – what branch
-# protection asks for – stay as they were.
+# "postgres" only collect their parts' results, so their names – what the
+# branch ruleset requires ("test", with "browser" from browser.yml and
+# "visual" from visual.yml) – stay as they were.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  # A merge queue, should the ruleset ever use one.
+  merge_group:
 
 permissions:
   contents: read
 
+# A newer push to a pull request (or branch) cancels its run still going.
+# Runs on main are never cancelled: each commit of main has a group of its
+# own, so a push no longer cancels the build of the commit before it.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   unit:

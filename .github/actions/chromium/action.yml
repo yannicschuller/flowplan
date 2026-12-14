@@ -1,0 +1,48 @@
+# Node.js, the npm packages and Playwright's Chromium – the setup every job
+# that drives a browser shares (browser.yml, visual.yml).
+# GitHub's runners download Chromium: the browser from Playwright's CDN,
+# kept between runs in ~/.cache/ms-playwright (the key changes with
+# Playwright's version in the lockfile), its Ubuntu packages best-effort –
+# Ubuntu's hosts are sometimes unreachable from the runners for hours
+# (Nov 2026: azure.archive, archive and security .ubuntu.com all
+# "Temporary failure resolving"); the runner image already has the
+# libraries, so a failure there is a warning. A self-hosted runner
+# downloads nothing and uses the Chromium installed there
+# (/opt/pw-browsers/chromium).
+name: Node and Chromium
+description: setup-node, npm ci and Playwright's Chromium
+inputs:
+  npm-ci:
+    description: Set up Node.js and run npm ci first ("false" when the job already did)
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      if: inputs.npm-ci == 'true'
+      with:
+        node-version: 26
+        cache: npm
+    - if: inputs.npm-ci == 'true'
+      shell: bash
+      run: npm ci
+    - id: playwright
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      if: runner.environment == 'github-hosted'
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+    - name: Install Chromium
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: |
+        npx playwright install chromium
+        printf 'Acquire::Retries "1";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-timeouts > /dev/null
+        timeout 300 npx playwright install-deps chromium || echo "::warning::Chromium's Ubuntu packages could not be installed (Ubuntu mirrors unreachable?); using what the runner image has"
+    - name: Installed Chromium
+      if: runner.environment != 'github-hosted'
+      shell: bash
+      run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium" >> "$GITHUB_ENV"
