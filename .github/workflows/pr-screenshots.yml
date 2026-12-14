@@ -1,0 +1,145 @@
+# Posts the screenshots of a pull request's interface changes (rendered by
+# the job "screenshots" of browser.yml from the browser specs' build) as one
+# comment on the pull request, updated on every new commit.
+#
+# The images live on the orphan branch pr-screenshots, under
+# <pr>/<commit>/<scene>--<variant>.png, and the comment shows them inline
+# from raw.githubusercontent.com (the repository is public; GitHub's image
+# proxy serves them, no outside host). The branch holds one commit, rewritten
+# each time: only the newest commit of each open pull request is kept.
+#
+# A workflow_run of its own because a pull request from a fork gets a
+# read-only token: this run has write access, and it never runs the pull
+# request's code – it only reads PNG files and one JSON file from the
+# artifact, checks their names, and finds the pull request itself from the
+# run's branch and commit.
+name: PR screenshots
+
+on:
+  workflow_run:
+    workflows: [Browser specs]
+    types: [completed]
+
+permissions:
+  contents: read
+
+# One at a time: they all rewrite the branch pr-screenshots.
+concurrency:
+  group: pr-screenshots
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Artifact of the run
+        id: artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          if ! gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name pr-screenshots --dir "$RUNNER_TEMP/shots"; then
+            echo "No screenshots in this run (no interface file changed, or the run stopped before)."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      # The pull request from the run's own data, not from the artifact:
+      # the open one whose head is this branch and commit.
+      - name: Pull request
+        id: pr
+        if: steps.artifact.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$HEAD_OWNER:$HEAD_BRANCH" --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | .number" | head -1)
+          if [ -z "$number" ]; then
+            echo "No open pull request has $HEAD_OWNER:$HEAD_BRANCH at $HEAD_SHA (it moved on): nothing to post."
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      - name: Images onto the branch pr-screenshots
+        id: push
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -eu
+          shots="$RUNNER_TEMP/shots"
+          # Only <scene>--<variant>.png and screenshots.json, nothing else.
+          find "$shots" -type f ! -name '*.png' ! -name screenshots.json -delete
+          find "$shots" -type f -name '*.png' ! -regex '.*/[a-z0-9-]+--\(desktop\|phone\)-\(light\|dark\)\.png' -delete
+          count=$(find "$shots" -name '*.png' | wc -l)
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          [ "$count" -gt 0 ] || exit 0
+          work="$RUNNER_TEMP/branch"
+          git init -q "$work"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 "$remote" pr-screenshots; then git checkout -q FETCH_HEAD; fi
+          # Folders of pull requests that are closed now go; of this one only
+          # the newest commit stays.
+          for dir in */; do
+            n="${dir%/}"
+            case "$n" in ''|*[!0-9]*) continue ;; esac
+            [ "$n" = "$PR" ] && continue
+            state=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$n" --jq .state 2>/dev/null || echo closed)
+            [ "$state" = open ] || rm -rf "$n"
+          done
+          rm -rf "$PR"
+          mkdir -p "$PR/$SHA"
+          cp "$shots"/*.png "$PR/$SHA/"
+          git checkout -q --orphan next
+          git add -A
+          git commit -q -m "Screenshots of open pull requests"
+          git push -q -f "$remote" HEAD:refs/heads/pr-screenshots
+      - name: Comment
+        if: steps.pr.outputs.number != '' && steps.push.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          node - "$RUNNER_TEMP/shots" > "$RUNNER_TEMP/comment.md" <<'JS'
+          const { readdirSync, readFileSync, existsSync } = require("node:fs");
+          const dir = process.argv[2];
+          const { PR, SHA, RUN_URL, GITHUB_REPOSITORY } = process.env;
+          const meta = existsSync(`${dir}/screenshots.json`) ? JSON.parse(readFileSync(`${dir}/screenshots.json`, "utf8")) : {};
+          const files = new Set(readdirSync(dir).filter((f) => f.endsWith(".png")));
+          const scenes = [...new Set([...files].map((f) => f.split("--")[0]))].filter((s) => /^[a-z0-9-]+$/.test(s));
+          const raw = (f) => `https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/pr-screenshots/${PR}/${SHA}/${f}`;
+          const variants = ["desktop-light", "desktop-dark", "phone-light", "phone-dark"];
+          const lines = ["<!-- flowplan-pr-screenshots -->", `### Screenshots of the changed interface`, "", `Commit ${SHA.slice(0, 7)}, rendered by the UI gallery from the browser specs' build ([run](${RUN_URL})). Desktop and phone, light and dark.`, ""];
+          for (const scene of scenes) {
+            lines.push(`<details open><summary><code>${scene}</code></summary>`, "", "| Desktop light | Desktop dark | Phone light | Phone dark |", "| --- | --- | --- | --- |");
+            lines.push(`| ${variants.map((v) => (files.has(`${scene}--${v}.png`) ? `<a href="${raw(`${scene}--${v}.png`)}"><img src="${raw(`${scene}--${v}.png`)}" width="${v.startsWith("phone") ? 120 : 240}"></a>` : "failed")).join(" | ")} |`, "", "</details>", "");
+          }
+          const byFile = Object.entries(meta.files || {}).filter(([f]) => /^[\w./()[\]@-]+$/.test(f));
+          if (byFile.length) lines.push("<details><summary>Changed files and their scenes</summary>", "", ...byFile.map(([f, ids]) => `- \`${f}\`: ${ids.filter((id) => /^[a-z0-9-]+$/.test(id)).join(", ")}`), "", "</details>", "");
+          const dropped = (meta.dropped || []).filter((id) => /^[a-z0-9-]+$/.test(id));
+          if (dropped.length) lines.push(`Not rendered (limit): ${dropped.join(", ")}. \`npm run gallery -- --scene ${dropped.join(",")}\` renders them locally.`, "");
+          lines.push("<sub>Updated on every commit; scenes are chosen from scripts/gallery/scenes.ts (covers) and the files' names.</sub>");
+          console.log(lines.join("\n"));
+          JS
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- flowplan-pr-screenshots -->")))][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+          echo "Screenshots posted on #$PR." >> "$GITHUB_STEP_SUMMARY"

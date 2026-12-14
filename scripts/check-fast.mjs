@@ -10,6 +10,10 @@
 //   i18n, i18n-literals  English for every text and message, catalogues
 //                      keep their placeholders, no German in the English UI
 //   workflows-docs     the docs' node reference names every node
+//   regen --check      every generated file (SDK, catalogues, PostgreSQL
+//                      schema, facts …) is what `npm run regen` writes; on
+//                      a pull request the "Generated files" workflow
+//                      commits them, this shows it before the push
 //   help-docs --check  lib/ai/help-docs.json matches the flowplan-docs
 //                      checkout (skipped without one)
 //   i18n --check       what the catalogues still miss (a report, never fails)
@@ -46,6 +50,7 @@ const env = { ...process.env, ...(docs ? { FLOWPLAN_DOCS_DIR: docs } : {}) };
 const started = Date.now();
 const steps = [
   ["guard tests", [process.execPath, "--import", "tsx", "--import", "./tests/helpers/cleanup.mjs", "--test", ...TESTS]],
+  ["generated files", [process.execPath, "scripts/regen.mjs", "--check"]],
   ["help-docs", [process.execPath, "scripts/help-docs.mjs", "--check"]],
   ["i18n report", [process.execPath, "scripts/i18n.mjs", "--check"]],
 ];

@@ -4,6 +4,7 @@
 //
 //   npm run gallery                         all scenes, desktop and phone, light and dark
 //   npm run gallery -- --only dialogs       scenes whose id, title or group contains "dialogs"
+//   npm run gallery -- --scene home,inbox   exactly these scenes (ids)
 //   npm run gallery -- --phone --dark       one variant
 //   npm run gallery -- --url http://127.0.0.1:3000   a running (dev) server instead
 //   npm run gallery -- --webp --compare https://gallery.flowplan.org --cname gallery.flowplan.org
@@ -30,6 +31,8 @@ const root = process.cwd();
 
 type Options = {
   only: string[];
+  scenes: string[];
+  dist: string;
   devices: Device[];
   themes: Theme[];
   concurrency: number;
@@ -46,7 +49,7 @@ type Options = {
 };
 
 function parseArgs(argv: string[]): Options {
-  const o: Options = { only: [], devices: [], themes: [], concurrency: 4, out: "gallery-out", build: false, open: false, list: false, serve: false, webp: false };
+  const o: Options = { only: [], scenes: [], dist: ".next", devices: [], themes: [], concurrency: 4, out: "gallery-out", build: false, open: false, list: false, serve: false, webp: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -55,6 +58,8 @@ function parseArgs(argv: string[]): Options {
       return v;
     };
     if (a === "--only") o.only.push(...value().split(",").map((s) => s.trim().toLowerCase()).filter(Boolean));
+    else if (a === "--scene") o.scenes.push(...value().split(",").map((s) => s.trim()).filter(Boolean));
+    else if (a === "--dist") o.dist = value();
     else if (a === "--desktop" || a === "--phone") o.devices.push(a.slice(2) as Device);
     else if (a === "--light" || a === "--dark") o.themes.push(a.slice(2) as Theme);
     else if (a === "--concurrency" || a === "-j") o.concurrency = Math.max(1, Number(value()) || 1);
@@ -81,6 +86,9 @@ function parseArgs(argv: string[]): Options {
 const HELP = `npm run gallery -- [options]
 
   --only <text>       only scenes whose id, title or group contains <text> (repeatable, comma-separated)
+  --scene <id>        only the scenes with exactly these ids (repeatable, comma-separated; the PR screenshots)
+  --dist <dir>        the build to start: .next (npm run build, default) or .next-e2e (npm run build:e2e, as the
+                      browser specs' CI build); a build other than .next is never built here
   --desktop, --phone  only these devices (default both)
   --light, --dark     only these themes (default both)
   --concurrency <n>   scenes in parallel (default 4)
@@ -149,7 +157,11 @@ function git(args: string[]) {
   return r.status === 0 ? r.stdout.trim() : "";
 }
 
-async function ensureBuild(force: boolean) {
+async function ensureBuild(force: boolean, distDir: string) {
+  if (distDir !== ".next") {
+    if (!hasBuild(distDir)) throw new Error(`No build in ${distDir}/standalone (npm run build:e2e for .next-e2e)`);
+    return;
+  }
   if (hasBuild() && !force) {
     // A hint when the build is older than the last commit.
     const built = statSync(join(root, ".next/standalone/server.js")).mtimeMs;
@@ -190,14 +202,16 @@ async function settlePage(page: Page, idle = 2500) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const scenes = SCENES.filter((s) => matches(s, options.only));
+  const unknown = options.scenes.filter((id) => !SCENES.some((s) => s.id === id));
+  if (unknown.length) throw new Error(`--scene: no scene ${unknown.join(", ")} (see --list)`);
+  const scenes = SCENES.filter((s) => matches(s, options.only) && (!options.scenes.length || options.scenes.includes(s.id)));
   const variants = VARIANTS.filter((v) => options.devices.includes(v.device) && options.themes.includes(v.theme));
   if (options.list) {
     for (const s of scenes) console.log(`${s.group.padEnd(20)} ${s.id.padEnd(36)} ${s.title}`);
     console.log(`${scenes.length} scenes`);
     return;
   }
-  if (!scenes.length) throw new Error(`No scene matches ${options.only.join(", ")} (see --list)`);
+  if (!scenes.length) throw new Error(`No scene matches ${[...options.only, ...options.scenes].join(", ")} (see --list)`);
   const started = Date.now();
   const out = resolve(root, options.out);
   const shotsDir = join(out, "shots");
@@ -210,9 +224,9 @@ async function main() {
   let server: { origin: string; data?: string; stop: () => Promise<void> } | null = null;
   let origin = session?.origin || options.url;
   if (!origin) {
-    await ensureBuild(options.build);
+    await ensureBuild(options.build, options.dist);
     console.log("Starting the production server with an empty data directory …");
-    server = await startProductionServer();
+    server = await startProductionServer({ distDir: options.dist });
     origin = server!.origin;
   }
   let browser: Browser | null = null;

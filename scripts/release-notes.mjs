@@ -1,20 +1,28 @@
 // Release notes for the GitHub release and CHANGELOG.md. Used by
 // .github/workflows/release.yml:
+//   node scripts/release-notes.mjs 1.2.3 --collect
+// collects the fragments of release-notes/unreleased/ into
+// release-notes/1.2.3.json (added to the file if it exists) and deletes
+// them;
 //   node scripts/release-notes.mjs 1.2.3 [--changelog]
 // prints the notes; with --changelog it also adds them on top of
 // CHANGELOG.md.
 //
-// With curated notes for the version (release-notes/1.2.3.json, #223:
-// breaking, security, features, improvements, fixes – short lines in German
-// and English) the notes are those sections in English, and the commits
-// since the last release tag follow folded away under "All commits".
-// Without the file: one line per commit with a link to it, as before (and a
-// warning – the release still goes out). The same files feed the server's
-// "Neu in Flowplan" dialog (lib/release-notes.ts).
+// Every user-facing change adds one fragment, release-notes/unreleased/
+// <short-slug>.json: { "section": "features", "de": "…", "en": "…",
+// "issues": [123] } (section: breaking, security, features, improvements,
+// fixes; optional fr and zh) – a file of its own, so pull requests never
+// conflict over one list. With curated notes for the version
+// (release-notes/1.2.3.json, #223) the notes are those sections in English,
+// and the commits since the last release tag follow folded away under "All
+// commits". Without the file: one line per commit with a link to it, as
+// before (and a warning – the release still goes out). The same files feed
+// the server's "Neu in Flowplan" dialog (lib/release-notes.ts).
 //
 // Plain Node.js without dependencies: the workflow runs it before `npm ci`.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The sections of a curated file, in their order, with their heading.
@@ -27,6 +35,22 @@ export const SECTIONS = [
 ];
 const KEYS = new Set(["$schema", "date", ...SECTIONS.map(([key]) => key)]);
 const ITEM_KEYS = new Set(["de", "en", "fr", "zh", "issues"]);
+
+// What is wrong with one item (of a file or a fragment).
+function checkItem(item, where, keys) {
+  const errors = [];
+  for (const k of Object.keys(item)) if (!keys.has(k)) errors.push(`${where}: unknown key "${k}"`);
+  for (const lang of ["de", "en", "fr", "zh"]) {
+    const text = item[lang];
+    if (text === undefined && (lang === "fr" || lang === "zh")) continue;
+    if (typeof text !== "string" || text.trim().length < 3) errors.push(`${where}.${lang} is missing`);
+    else if (text.trim().length > 300) errors.push(`${where}.${lang} is longer than 300 characters`);
+    else if (/[\r\n]/.test(text)) errors.push(`${where}.${lang} has a line break`);
+  }
+  if (item.issues !== undefined && !(Array.isArray(item.issues) && item.issues.length <= 10 && item.issues.every((n) => Number.isInteger(n) && n > 0)))
+    errors.push(`${where}.issues is not a list of issue numbers`);
+  return errors;
+}
 
 // What is wrong with a curated file (an empty list: nothing). The server
 // checks the same with its own schema (lib/release-notes.ts); the tests run
@@ -49,20 +73,68 @@ export function checkNotes(data) {
       const where = `${key}[${i}]`;
       if (!item || typeof item !== "object" || Array.isArray(item)) return errors.push(`${where} is not an object`);
       items++;
-      for (const k of Object.keys(item)) if (!ITEM_KEYS.has(k)) errors.push(`${where}: unknown key "${k}"`);
-      for (const lang of ["de", "en", "fr", "zh"]) {
-        const text = item[lang];
-        if (text === undefined && (lang === "fr" || lang === "zh")) continue;
-        if (typeof text !== "string" || text.trim().length < 3) errors.push(`${where}.${lang} is missing`);
-        else if (text.trim().length > 300) errors.push(`${where}.${lang} is longer than 300 characters`);
-        else if (/[\r\n]/.test(text)) errors.push(`${where}.${lang} has a line break`);
-      }
-      if (item.issues !== undefined && !(Array.isArray(item.issues) && item.issues.length <= 10 && item.issues.every((n) => Number.isInteger(n) && n > 0)))
-        errors.push(`${where}.issues is not a list of issue numbers`);
+      errors.push(...checkItem(item, where, ITEM_KEYS));
     });
   }
   if (!items) errors.push("no items");
   return errors;
+}
+
+// What is wrong with a fragment of release-notes/unreleased/ (the server
+// checks the same: releaseNoteFragmentSchema in lib/release-notes.ts).
+const FRAGMENT_KEYS = new Set(["$schema", "section", ...ITEM_KEYS]);
+export function checkFragment(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return ["not a JSON object"];
+  const errors = [];
+  if (!SECTIONS.some(([key]) => key === data.section)) errors.push(`"section" is not one of ${SECTIONS.map(([key]) => key).join(", ")}`);
+  errors.push(...checkItem(data, "fragment", FRAGMENT_KEYS));
+  return errors;
+}
+
+export const UNRELEASED = "release-notes/unreleased";
+
+// The fragments of the next release, [{ file, data }], each checked; a
+// broken one stops the release with the reasons. `order` sorts the file
+// names (the release: by the commit that added them, oldest first).
+export function readFragments(dir = UNRELEASED, order = (names) => [...names].sort()) {
+  let names = [];
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith(".json"));
+  } catch {
+    return [];
+  }
+  const problems = [];
+  const list = order(names).map((name) => {
+    const file = join(dir, name);
+    let data;
+    try {
+      data = JSON.parse(readFileSync(file, "utf8"));
+    } catch (e) {
+      problems.push(`${file} is not valid JSON: ${e.message}`);
+      return null;
+    }
+    if (!/^[a-z0-9][a-z0-9-]*\.json$/.test(name)) problems.push(`${file}: the name is not a short slug (a-z, 0-9, -)`);
+    const errors = checkFragment(data);
+    if (errors.length) problems.push(`${file} is not valid:\n- ${errors.join("\n- ")}`);
+    return { file, data };
+  });
+  if (problems.length) throw new Error(problems.join("\n"));
+  return list;
+}
+
+// The version's notes with the fragments added at the end of their
+// sections (`notes`: the version's file, if one was written by hand).
+export function mergeFragments(notes, fragments, date) {
+  const merged = { ...(notes || {}) };
+  if (date && !merged.date) merged.date = date;
+  for (const { data } of fragments) {
+    const { section, $schema: _schema, ...item } = data;
+    merged[section] = [...(merged[section] || []), item];
+  }
+  // Sections in their fixed order, after $schema and date.
+  const ordered = {};
+  for (const key of ["$schema", "date", ...SECTIONS.map(([key]) => key)]) if (merged[key] !== undefined) ordered[key] = merged[key];
+  return ordered;
 }
 
 // Square brackets would turn into links in Markdown; a backslash before
@@ -142,10 +214,11 @@ export function readCurated(version, dir = "release-notes") {
 function main() {
   const version = process.argv[2];
   if (!/^\d+\.\d+\.\d+$/.test(version || "")) {
-    console.error("Usage: node scripts/release-notes.mjs 1.2.3 [--changelog]");
+    console.error("Usage: node scripts/release-notes.mjs 1.2.3 [--collect | --changelog]");
     process.exit(1);
   }
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  if (process.argv.includes("--collect")) return collect(version, git);
   const repo = (process.env.GITHUB_REPOSITORY || "yannicschuller/flowplan").replace(/\.git$/, "");
   const url = `https://github.com/${repo}`;
   let previous = "";
@@ -177,6 +250,43 @@ function main() {
     writeFileSync("CHANGELOG.md", updateChangelog(existing, changelogSection({ version, date, commits, curated, url }), version));
   }
   process.stdout.write(`${renderNotes({ version, previous, commits, curated, url })}\n`);
+}
+
+// --collect: the fragments into release-notes/<version>.json, oldest first
+// (by the commit that added each), and the fragments deleted. Prints what it
+// did; the release workflow commits the result with the release.
+function collect(version, git) {
+  const added = (name) => {
+    try {
+      return Number(git("log", "--diff-filter=A", "--format=%ct", "-1", "--", join(UNRELEASED, name))) || Infinity;
+    } catch {
+      return Infinity;
+    }
+  };
+  const byCommit = (names) => names.map((name) => [name, added(name)]).sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+  let fragments;
+  let existing;
+  try {
+    fragments = readFragments(UNRELEASED, byCommit);
+    existing = readCurated(version);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+  if (!fragments.length) {
+    console.error(`No fragments in ${UNRELEASED}/${existing ? `: release-notes/${version}.json stays as it is` : ""}.`);
+    return;
+  }
+  const file = `release-notes/${version}.json`;
+  const notes = mergeFragments(existing, fragments, new Date().toISOString().slice(0, 10));
+  const errors = checkNotes(notes);
+  if (errors.length) {
+    console.error(`${file} would not be valid:\n- ${errors.join("\n- ")}`);
+    process.exit(1);
+  }
+  writeFileSync(file, `${JSON.stringify(notes, null, 2)}\n`);
+  for (const { file: fragment } of fragments) rmSync(fragment);
+  console.log(`${fragments.length} fragments collected into ${file}${existing ? " (added to the existing file)" : ""}.`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

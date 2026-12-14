@@ -21,12 +21,23 @@ Node.js 24 or newer. Without OIDC settings the development server offers a local
 
 ## Pull requests
 
+Every change reaches `main` through a pull request, also the maintainer's: `main` is always green. The flow:
+
+1. Push a short branch and open a pull request against `main`.
+2. Turn on **auto-merge** (the button on the pull request, or `gh pr merge --auto --squash <number>`). The pull request then merges by itself as soon as the required checks are green – nobody has to watch it.
+3. The required checks, one name each (what the branch ruleset lists): **`test`** (CI: typecheck, unit tests on SQLite, production build, standalone check and budgets – `.github/workflows/ci.yml`), **`browser`** (all shards of the browser specs and the E2EE spec – `browser.yml`) and **`visual`** (visual regression – `visual.yml`). They run on every pull request and on every push to `main`. A newer push to the pull request cancels its older runs; runs on `main` are never cancelled, so every commit of `main` gets its result.
+4. Bots help on the way: **Generated files** (`regen.yml`) runs `npm run regen` and commits stale generated files to the branch (the checks then run again); **Browser specs** renders the UI gallery's scenes of the interface files you changed and **PR screenshots** posts them as one comment on the pull request (desktop and phone, light and dark), updated with every commit; a run that failed because of GitHub's infrastructure (a lost runner, a job never picked up) is retried once (`infra-retry.yml`).
+5. A check that fails for real: push a fix to the branch. A visual difference you intended: run Actions → **Visual regression** → Run workflow on your branch with "update"; the new baselines arrive as a commit on the branch.
+
+Direct pushes to `main` are left to the release workflow (and emergencies). Pull requests from forks work the same way, except that the bots cannot push to a fork's branch: run `npm run regen` yourself when `check:fast` reports a stale file.
+
 - Keep changes focused; one topic per pull request.
 - Match the surrounding code: naming, comment density, no new dependencies without a reason.
 - Add or update tests: core logic in `tests/*.test.ts`, user-facing behaviour in `tests/browser/*.spec.ts` (desktop and mobile).
-- Before pushing, run `npm run check:fast` (under a minute): the guard tests that need no database or build and otherwise fail only after CI's 10–17 minutes – gallery coverage, the French style rules, CSS custom properties, release notes, the i18n checks, and `lib/ai/help-docs.json` against a local flowplan-docs checkout (`FLOWPLAN_DOCS_DIR`, or `../flowplan-docs`; skipped without one).
+- Before pushing, run `npm run check:fast` (about a minute): the guard tests that need no database or build and otherwise fail only after CI's 10–17 minutes – gallery coverage, the French style rules, CSS custom properties, release notes, the i18n checks, stale generated files (`npm run regen` writes them all: the i18n catalogues, the SDK, the PostgreSQL schema, `facts.json`, the feature catalogue …), and `lib/ai/help-docs.json` against a local flowplan-docs checkout (`FLOWPLAN_DOCS_DIR`, or `../flowplan-docs`; skipped without one).
 - Run `npm run typecheck`, `npm test` and, for UI changes, the relevant browser tests. Never point tests at a data directory you care about – browser tests need a server with its own `FLOWPLAN_DATA_DIR`.
 - Update the documentation ([flowplan-docs](https://github.com/yannicschuller/flowplan-docs)) when behaviour changes.
+- A change people will notice adds its release note as a file of its own: `release-notes/unreleased/<short-slug>.json` with one item – `{ "section": "fixes", "de": "…", "en": "…", "issues": [123] }` (`section`: `breaking`, `security`, `features`, `improvements` or `fixes`; one short plain line per language, optional `fr` and `zh`). Never edit `release-notes/<version>.json`: the release collects the fragments into it. One file per change means pull requests never conflict over the notes; `tests/release-notes.test.ts` (part of `npm run check:fast`) checks them. Until the release, "Neu in Flowplan" reads them as the next version's notes.
 - New UI strings are written in German and English side by side (`t("Anmelden", "Sign in")`). Run `npm run i18n` afterwards: it adds them to the catalogues in `locales/`, where further languages (French and Simplified Chinese so far) translate the English text; missing translations show in English.
 
 ## Browser tests
@@ -39,7 +50,7 @@ Node.js 24 or newer. Without OIDC settings the development server offers a local
 | `--build` | The production build of the browser specs (`npm run build:e2e`, as in CI) instead of the development server: longer to start, several times faster per test |
 | anything else | Passed to Playwright, e.g. `--project=desktop`, `-g "title"` |
 
-CI runs all specs against that production build (Actions → Browser specs; also nightly): `npm run build:e2e`, then `TEST_SERVERS=2 FLOWPLAN_DATA_DIR=/tmp/flowplan-inline-e2e.local npm run test:e2e` starts two servers of it, one per Playwright worker, each with its own port and data folder.
+CI runs all specs against that production build on every pull request and push to `main` (`.github/workflows/browser.yml`, the required check `browser`): one `npm run build:e2e`, shared by 12 runners as an artifact; on each, `TEST_SERVERS=2 FLOWPLAN_DATA_DIR=/tmp/flowplan-inline-e2e.local npm run test:e2e` starts two servers of it, one per Playwright worker, each with its own port and data folder, and runs its shard with one retry. Every night the same runs every spec twice (`--repeat-each=2`) and writes a **flake report** – per test how often it passed at once, passed only on the retry or failed – into the run's summary and the artifact `flake-report`; flaky specs land in the one open issue "Flaky browser specs" (`scripts/flake-report.mjs`). Actions → Browser specs → Run workflow with "nightly" does the same by hand.
 
 ## UI gallery
 
@@ -50,6 +61,8 @@ The gallery is recorded **in English only** – the interface (a browser with th
 | Flag | |
 | --- | --- |
 | `--only <text>` | Scenes whose id, title or group contains the text (repeatable, comma-separated), e.g. `--only dialogs,record` |
+| `--scene <id>` | Exactly these scenes by id (repeatable, comma-separated), e.g. `--scene home,share` |
+| `--dist <dir>` | The build to start: `.next` (default) or `.next-e2e` (`npm run build:e2e`, as the pull requests' screenshots do) |
 | `--desktop`, `--phone`, `--light`, `--dark` | Only these variants (default all four) |
 | `--concurrency <n>` | Scenes in parallel (default 4) |
 | `--out <dir>` | Output directory (default `gallery-out/`) |
@@ -104,8 +117,8 @@ By contributing you agree that your contributions are licensed under the [AGPL-3
 
 ## Releases
 
-Maintainers release from GitHub: **Actions → Release → Run workflow**, then choose `patch`, `minor` or `major`. The workflow raises the version in `package.json`, tags `v1.2.3`, writes the release notes and `CHANGELOG.md` from the commit messages since the last release (so write them as clear English sentences) and publishes the image as `latest`, `1.2.3`, `1.2` and `1`. **Actions → Docker image → Run workflow** builds `beta` by hand.
+Maintainers release from GitHub: **Actions → Release → Run workflow**, then choose `patch`, `minor` or `major`. The workflow raises the version in `package.json`, collects the fragments of `release-notes/unreleased/` into `release-notes/1.2.3.json` (and deletes them) in the release commit, tags `v1.2.3`, writes the release notes and `CHANGELOG.md` from those notes and the commit messages since the last release (so write them as clear English sentences) and publishes the image as `latest`, `1.2.3`, `1.2` and `1`. **Actions → Docker image → Run workflow** builds `beta` by hand.
 
 ## Continuous integration
 
-CI, image builds and releases run on GitHub's own runners. Only the maintainer can build images or publish releases; the visual regression tests run on GitHub's `ubuntu-latest`, where their baselines are made (Actions → Visual regression → Run workflow with “update” makes new ones). Changes to `.github/` (workflows, settings) need the maintainer's review.
+CI, image builds and releases run on GitHub's own runners. The workflows other Flowplan repositories share (spam guard, retry after infrastructure failures) are reusable ones in this repository: see [`.github/workflows/README.md`](.github/workflows/README.md). The `:beta` image is built on request (Actions → Docker image) and by itself at 08:00, 13:00 and 21:00 Berlin time when `main` changed since the last beta and its required checks are green (`beta.yml`). Only the maintainer can build images or publish releases; the visual regression tests run on GitHub's `ubuntu-latest`, where their baselines are made (Actions → Visual regression → Run workflow with “update” makes new ones). Changes to `.github/` (workflows, settings) need the maintainer's review.

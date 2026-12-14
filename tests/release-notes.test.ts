@@ -1,10 +1,12 @@
-// Curated release notes (#223): the files in release-notes/, the release
-// script (scripts/release-notes.mjs: GitHub release and CHANGELOG.md), which
+// Curated release notes (#223): the files in release-notes/ and the
+// fragments of the next release in release-notes/unreleased/, the release
+// script (scripts/release-notes.mjs: collecting the fragments, GitHub
+// release and CHANGELOG.md), which
 // versions "Neu in Flowplan" shows for a person (lib/release-notes.ts,
 // lib/user-update-notes.ts) and the setting with its three levels.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
@@ -21,11 +23,13 @@ const pref = await import("../lib/update-notes-pref");
 const script = await import("../scripts/release-notes.mjs");
 
 const DIR = join(process.cwd(), "release-notes");
+const UNRELEASED = join(DIR, "unreleased");
+const plainLine = /[`*_]{1,2}\w|\]\(|\b(CI|refactor|Tests?:|Help docs)\b/;
 const item = (en: string, extra: Record<string, unknown> = {}) => ({ de: `DE ${en}`, en, ...extra });
 
 test("every curated file is valid for the server and for the release script", () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith(".json"));
-  assert.ok(files.length >= 2, "0.9.3 backfilled and the next release written");
+  assert.ok(files.length >= 2, "0.9.3 backfilled and later releases");
   for (const file of files) {
     const version = file.slice(0, -5);
     assert.ok(notesLib.isVersion(version), `${file}: the file name is a version`);
@@ -36,14 +40,83 @@ test("every curated file is valid for the server and for the release script", ()
     for (const s of pref.RELEASE_NOTE_SECTIONS)
       for (const i of data[s] || []) {
         // Plain lines for people: no Markdown, no internal noise.
-        assert.doesNotMatch(`${i.de} ${i.en}`, /[`*_]{1,2}\w|\]\(|\b(CI|refactor|Tests?:|Help docs)\b/, `${file}: ${i.en}`);
+        assert.doesNotMatch(`${i.de} ${i.en}`, plainLine, `${file}: ${i.en}`);
         assert.notEqual(i.de, i.en, `${file}: German and English differ (${i.en})`);
       }
   }
   // The server reads them all, newest first.
-  const loaded = notesLib.loadReleaseNotes(DIR).map((n) => n.version);
+  const loaded = notesLib.loadReleaseNotes(DIR, "").map((n) => n.version);
   assert.deepEqual(loaded, [...loaded].sort((a, b) => -a.localeCompare(b, "en", { numeric: true })));
   assert.ok(loaded.includes("0.9.3"));
+});
+
+test("every fragment of the next release is valid for the server and for the release script", () => {
+  const names = existsSync(UNRELEASED) ? readdirSync(UNRELEASED).filter((f) => f.endsWith(".json")) : [];
+  for (const name of names) {
+    assert.match(name, notesLib.FRAGMENT_NAME_PATTERN, `${name}: a short slug (a-z, 0-9, -) and .json`);
+    const data = JSON.parse(readFileSync(join(UNRELEASED, name), "utf8"));
+    const parsed = notesLib.releaseNoteFragmentSchema.safeParse(data);
+    assert.ok(parsed.success, `${name}: ${parsed.success ? "" : parsed.error.message}`);
+    assert.deepEqual(script.checkFragment(data), [], name);
+    assert.doesNotMatch(`${data.de} ${data.en}`, plainLine, `${name}: ${data.en}`);
+    assert.notEqual(data.de, data.en, `${name}: German and English differ`);
+  }
+  // Only fragments (and the file that keeps the folder) live there.
+  if (existsSync(UNRELEASED)) for (const name of readdirSync(UNRELEASED)) assert.ok(name.endsWith(".json") || name === ".gitkeep", `release-notes/unreleased/${name}`);
+  // The release script reads them all, and what it would collect is a valid file.
+  const fragments = script.readFragments(UNRELEASED);
+  assert.equal(fragments.length, names.length);
+  if (fragments.length) {
+    const merged = script.mergeFragments(null, fragments, "2026-12-14");
+    assert.deepEqual(script.checkNotes(merged), []);
+    assert.equal(notesLib.releaseNotesFileSchema.safeParse(merged).success, true);
+  }
+});
+
+test("fragments: broken ones are refused by both checks; collected into the version's notes", () => {
+  const good = { section: "fixes", de: "Repariert", en: "Fixed", issues: [3] };
+  assert.equal(notesLib.releaseNoteFragmentSchema.safeParse(good).success, true);
+  assert.deepEqual(script.checkFragment(good), []);
+  for (const bad of [{}, { ...good, section: "news" }, { de: "Repariert", en: "Fixed" }, { ...good, en: undefined }, { ...good, extra: 1 }, { ...good, issues: ["#3"] }, [good]]) {
+    assert.equal(notesLib.releaseNoteFragmentSchema.safeParse(bad).success, false, JSON.stringify(bad));
+    assert.ok(script.checkFragment(bad).length > 0, JSON.stringify(bad));
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), "flowplan-fragments-"));
+  const unreleased = join(dir, "unreleased");
+  mkdirSync(unreleased);
+  writeFileSync(join(dir, "1.0.0.json"), JSON.stringify({ features: [item("Released one")] }));
+  writeFileSync(join(unreleased, "b-fix.json"), JSON.stringify({ section: "fixes", ...item("A fix", { issues: [7] }) }));
+  writeFileSync(join(unreleased, "a-feature.json"), JSON.stringify({ section: "features", ...item("A feature") }));
+  writeFileSync(join(unreleased, ".gitkeep"), "");
+  const fragments = script.readFragments(unreleased);
+  assert.deepEqual(fragments.map((f) => f?.file.split("/").pop()), ["a-feature.json", "b-fix.json"], "by name unless the release orders them");
+  const merged = script.mergeFragments({ fixes: [item("Written by hand")] }, fragments, "2026-12-14");
+  assert.deepEqual(merged, { date: "2026-12-14", features: [item("A feature")], fixes: [item("Written by hand"), item("A fix", { issues: [7] })] });
+  assert.deepEqual(script.checkNotes(merged), []);
+
+  // The server reads them as the next version's notes: the running version's
+  // next patch, or the running version itself when it has no file yet.
+  const vs = (list: ReleaseNotes[]) => list.map((n) => n.version);
+  const fresh = (current: string) => notesLib.loadReleaseNotes(dir, current);
+  assert.deepEqual(vs(fresh("1.0.0")), ["1.0.1", "1.0.0"]);
+  assert.deepEqual(fresh("1.0.0")[0], { version: "1.0.1", features: [item("A feature")], fixes: [item("A fix", { issues: [7] })] });
+  assert.deepEqual(vs(fresh("1.1.0")), ["1.1.0", "1.0.0"], "raised ahead in package.json, not released yet");
+  assert.deepEqual(vs(fresh("")), ["1.0.1", "1.0.0"], "a build without a version: after the newest file");
+  // As with a file written ahead: a build of the released version does not show them.
+  assert.deepEqual(vs(notesLib.notesBetween(fresh("1.0.0"), "0.9.0", "1.0.0")), ["1.0.0"]);
+
+  writeFileSync(join(unreleased, "broken.json"), JSON.stringify({ section: "fixes", en: "No German" }));
+  assert.throws(() => script.readFragments(unreleased), /broken\.json is not valid:\n- fragment\.de is missing/);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(fresh("1.0.0")[0].fixes?.length, 1, "the server leaves a broken fragment out");
+  } finally {
+    console.warn = warn;
+  }
+  writeFileSync(join(unreleased, "Bad Name.json"), JSON.stringify({ section: "fixes", ...item("Fine text") }));
+  assert.throws(() => script.readFragments(unreleased), /Bad Name\.json: the name is not a short slug/);
 });
 
 test("broken notes are refused by both checks", () => {
@@ -292,7 +365,7 @@ test("release script reads and checks the version's file", () => {
   assert.throws(() => script.readCurated("1.2.5", dir), /1\.2\.5\.json is not valid:\n- fixes\[0\]\.de is missing/);
   writeFileSync(join(dir, "1.2.6.json"), "{");
   assert.throws(() => script.readCurated("1.2.6", dir), /not valid JSON/);
-  // The repository's own next release is ready for the workflow.
-  const next = readdirSync(DIR).map((f) => f.slice(0, -5)).sort((a, b) => -a.localeCompare(b, "en", { numeric: true }))[0];
-  assert.ok(script.readCurated(next, DIR));
+  // The repository's own latest release reads fine.
+  const latest = readdirSync(DIR).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort((a, b) => -a.localeCompare(b, "en", { numeric: true }))[0];
+  assert.ok(script.readCurated(latest, DIR));
 });

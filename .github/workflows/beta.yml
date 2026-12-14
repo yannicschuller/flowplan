@@ -1,0 +1,122 @@
+# The :beta image on a schedule: at 08:00, 13:00 and 21:00 Berlin time it
+# builds and rolls out :beta (docker.yml without a version) – only when
+#   (a) main has moved on since the commit the current :beta was built from
+#       (the image's annotation org.opencontainers.image.revision, which
+#       docker.yml writes), and
+#   (b) the required checks test, browser and visual passed on main's head.
+# Otherwise it ends quietly; a head whose checks are still running gets its
+# beta at the next time. A beta on demand stays as before: Actions →
+# Docker image → Run workflow. By hand here ("dry run" by default) it only
+# says what the next scheduled run would do.
+#
+# The times in UTC are both candidates for each Berlin time – 06/07, 11/12
+# and 19/20 for summer (CEST) and winter (CET) time; a run goes on only for
+# the cron hour that is 08, 13 or 21 in Berlin on that day, so a late start
+# (GitHub delays scheduled runs at busy times) still counts for its slot.
+name: Beta image
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+    - cron: "0 7 * * *"
+    - cron: "0 11 * * *"
+    - cron: "0 12 * * *"
+    - cron: "0 19 * * *"
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only check and report, build nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-schedule
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  REQUIRED: test browser visual
+
+jobs:
+  gate:
+    # Only main, only this repository (not forks).
+    if: github.repository == 'yannicschuller/flowplan' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      packages: read
+    outputs:
+      build: ${{ steps.decide.outputs.build }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+          DRY_RUN: ${{ inputs.dry-run == true }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -u
+          say() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
+          echo "build=false" >> "$GITHUB_OUTPUT"
+          # The Berlin time this cron hour stands for today.
+          if [ -n "$SCHEDULE" ]; then
+            hour=$(echo "$SCHEDULE" | awk '{print $2}')
+            berlin=$(TZ=Europe/Berlin date -d "$(date -u +%F) ${hour}:00 UTC" +%H)
+            case "$berlin" in
+              08|13|21) say "Slot ${berlin}:00 Berlin time (${hour}:00 UTC)." ;;
+              *) echo "${hour}:00 UTC is ${berlin}:00 in Berlin today: not a beta time."; exit 0 ;;
+            esac
+          fi
+          # (a) main moved on since the current :beta?
+          beta=$(docker buildx imagetools inspect --raw "$IMAGE:beta" 2>/dev/null | jq -r '.annotations["org.opencontainers.image.revision"] // empty' || true)
+          if [ "$beta" = "$HEAD" ]; then
+            say ":beta is already main's head (${HEAD::7}): nothing to build."
+            exit 0
+          fi
+          shown="${beta:0:7}"
+          [ -n "$beta" ] || shown="(no commit noted)"
+          say "main is at ${HEAD::7}, :beta at $shown."
+          # (b) The required checks on that head: the newest run of each name.
+          gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/check-runs?per_page=100" --paginate \
+            --jq '.check_runs[] | select(.app.slug == "github-actions") | [.name, .status, (.conclusion // ""), .started_at] | @tsv' > "$RUNNER_TEMP/checks.tsv"
+          missing=""
+          for name in $REQUIRED; do
+            line=$(awk -F'\t' -v n="$name" '$1 == n' "$RUNNER_TEMP/checks.tsv" | sort -t$'\t' -k4 | tail -1)
+            status=$(printf '%s' "$line" | cut -f2)
+            conclusion=$(printf '%s' "$line" | cut -f3)
+            if [ -z "$line" ]; then missing="$missing $name (not run)"
+            elif [ "$status" != completed ]; then missing="$missing $name ($status)"
+            elif [ "$conclusion" != success ]; then missing="$missing $name ($conclusion)"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            say "Not green on ${HEAD::7}:$missing – no beta this time."
+            exit 0
+          fi
+          if [ "$DRY_RUN" = true ]; then
+            say "Dry run: would build :beta from ${HEAD::7}."
+            exit 0
+          fi
+          say "Building :beta from ${HEAD::7}."
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  # The ordinary beta build (and its Coolify rollout and scan).
+  image:
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
+    permissions:
+      contents: write
+      packages: write
+    uses: ./.github/workflows/docker.yml
+    secrets: inherit

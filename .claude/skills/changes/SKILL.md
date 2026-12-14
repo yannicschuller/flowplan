@@ -16,7 +16,7 @@ The maintainer is Yannic Schuller. Answer in **German** (informal "du"). This sk
 
 ## 2. Sources (never invent features)
 
-1. **Curated notes first:** server and desktop `release-notes/<next version>.json` (`breaking`, `security`, `features`, `improvements`, `fixes`, each with `de` and `issues`); app `store/app-store/de-DE/release_notes.txt`. Each entry becomes one row.
+1. **Curated notes first:** server: the fragments `release-notes/unreleased/*.json` (one item each, with `section`, `de` and `issues`); desktop `release-notes/<next version>.json` (`breaking`, `security`, `features`, `improvements`, `fixes`, each with `de` and `issues`); app `store/app-store/de-DE/release_notes.txt`. Each entry becomes one row.
 2. **Commits** `git log <tag>..origin/main --no-merges --format='%h %s'` – for changes the notes don't cover (leave out tests, CI, help-docs, visual baselines, budgets, dependency bumps).
 3. **Issues** named in notes or commits (`gh api repos/yannicschuller/<repo>/issues/<n> --jq '.title'`) – for the title and who asked.
 4. **Where and how to test:** the docs pages marked `{since=<next version>}` in `/home/user/flowplan-docs/content/docs/*.md` (German) give the exact menu path and names; the code (`components/…`, the i18n catalogue `locales/de.json`) for button and menu labels. Never guess a menu path – look it up.
