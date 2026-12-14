@@ -147,6 +147,14 @@
 .meetings-item[data-live="true"] .meetings-item-time span {
   color: var(--ok);
 }
+/* "Läuft" before the title of a meeting on now – also while its call runs
+   past the planned end (#1126). */
+.meetings-item-live {
+  margin-right: 6px;
+  color: var(--ok);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
 .meetings-item-join {
   flex: none;
   margin-right: 8px;

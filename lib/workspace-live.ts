@@ -410,6 +410,8 @@ async function readableCalls(listener: Listener, keys: string[], pages: Page[]) 
   }
   // The chat's conversations register their readers when first needed.
   if ((byKind.has("channel") || byKind.has("direct")) && !callReaders.has("channel")) await import("./chat-calls");
+  // A meeting's readers (#953), also on an instance that has not loaded them yet.
+  if (byKind.has("meeting") && !callReaders.has("meeting")) await import("./scheduling/call-context");
   for (const [kind, ids] of byKind) {
     const readers = callReaders.get(kind);
     if (readers) for (const id of await readers(listener.user, ids, listener.workspaceId)) out.push(`${kind}:${id}`);

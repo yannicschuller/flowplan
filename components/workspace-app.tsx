@@ -443,6 +443,8 @@ import { WhatsNew } from "./whats-new";
 // itself loads with the first call (components/calls/call-host.tsx).
 import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
+// "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
+import { OtherDeviceCall } from "./calls/other-device-call";
 // Shown while the parts load (they use the reader's language).
 function Loading({ what }: { what: "document" | "whiteboard" }) {
   const t = useT();
@@ -7052,6 +7054,7 @@ export default function WorkspaceApp({
           </div>
         )}
         <MaintenanceBanner initial={maintenance} />
+        {!signedOut && <OtherDeviceCall workspaceId={boot.workspace.id} self={{ id: boot.user.id, name: boot.user.name }} />}
         <InstanceBanners initial={boot.instance?.banners || []} />
         {/* "In der App öffnen" where the person uses the app (#972). */}
         <OpenInApp paused={onboarding} />

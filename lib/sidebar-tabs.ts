@@ -135,11 +135,12 @@ export function swipeSidebarTab(shown: readonly SidebarTab[], current: SidebarTa
 // The Calendar tab's dot: a scheduled meeting is on (or its call started)
 // or begins within SOON_MS.
 export const MEETING_SOON_MS = 15 * 60_000;
-export function meetingStatus(list: readonly { status: string; start: number; end: number; call?: boolean }[], now: number): "live" | "soon" | null {
+// `callRunning` (#1126): the occurrence's call runs, also past its end.
+export function meetingStatus(list: readonly { status: string; start: number; end: number; call?: boolean; callRunning?: boolean }[], now: number): "live" | "soon" | null {
   let soon = false;
   for (const m of list) {
-    if (m.status !== "scheduled" || m.end <= now) continue;
-    if (m.call || m.start <= now) return "live";
+    if (m.status !== "scheduled" || (m.end <= now && !m.callRunning)) continue;
+    if ((m.callRunning ?? m.call) || m.start <= now) return "live";
     if (m.start - now <= MEETING_SOON_MS) soon = true;
   }
   return soon ? "soon" : null;

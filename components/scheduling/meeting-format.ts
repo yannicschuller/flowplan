@@ -4,7 +4,7 @@ import type { Recurrence } from "@/lib/recurrence";
 import { clockOptions } from "@/lib/clock";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
-export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean };
+export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean; callRunning: boolean };
 export type MeetingDetail = {
   id: string;
   workspaceId: string;
@@ -25,6 +25,8 @@ export type MeetingDetail = {
   calendar: { pageId: string; rowId: string } | null;
   next: number | null;
   running: boolean;
+  // Its call runs now (#1126), also past the planned end.
+  callRunning?: boolean;
   remindMin: number;
   link: string;
   calls: boolean;

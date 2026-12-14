@@ -32,5 +32,11 @@ export function dayOf(ms: number) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 // Whether a meeting is on now or its call has started: "Join now".
-export const meetingLive = (m: { status: string; start: number; end: number; call?: boolean }, now: number) =>
-  m.status === "scheduled" && (!!m.call || (m.start <= now && now < m.end));
+// `callRunning` (#1126): this occurrence's call runs (people are in it) –
+// also before its start and past its planned end; `call` (older servers):
+// the meeting's call runs.
+type ListedMeeting = { status: string; start: number; end: number; call?: boolean; callRunning?: boolean };
+export const meetingLive = (m: ListedMeeting, now: number) => m.status === "scheduled" && (!!(m.callRunning ?? m.call) || (m.start <= now && now < m.end));
+// Whether a scheduled meeting is still listed: before its end, or while its
+// call runs past it (#1126).
+export const meetingListed = (m: ListedMeeting, now: number) => m.status === "scheduled" && (m.end > now || !!m.callRunning);

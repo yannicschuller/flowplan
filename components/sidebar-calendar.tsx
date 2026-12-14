@@ -14,7 +14,7 @@ import { useT } from "./i18n";
 import { api } from "./ui";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
-import { dayOf, meetingLive, monthGrid, shiftMonth, weekdayOrder } from "@/lib/sidebar-month";
+import { dayOf, meetingListed, meetingLive, monthGrid, shiftMonth, weekdayOrder } from "@/lib/sidebar-month";
 import { localDay, localZone } from "./home/format";
 import { meetingHash, type MeetingListItem } from "./scheduling/meeting-format";
 import "@/app/sidebar-calendar.css";
@@ -85,6 +85,23 @@ export default function SidebarCalendar({
   useEffect(() => {
     if (visible && Date.now() - loaded.current > STALE_MS) void load();
   }, [visible, load]);
+  // A meeting's call started or ended (#1126): asked again while the tab
+  // shows – a meeting whose call runs past its end stays with "Beitreten".
+  useEffect(() => {
+    if (!visible || !meetings) return;
+    let soon = 0;
+    const changed = (e: Event) => {
+      const keys = (e as CustomEvent<string[] | null>).detail;
+      if (keys && !keys.some((k) => k.startsWith("meeting:"))) return;
+      window.clearTimeout(soon);
+      soon = window.setTimeout(() => void load(), 1000);
+    };
+    window.addEventListener("flowplan:calls-changed", changed);
+    return () => {
+      window.clearTimeout(soon);
+      window.removeEventListener("flowplan:calls-changed", changed);
+    };
+  }, [visible, meetings, load]);
   // "Now" moves on while the tab shows: live meetings and the day.
   useEffect(() => {
     if (!visible) return;
@@ -93,7 +110,7 @@ export default function SidebarCalendar({
   }, [visible]);
 
   const upcoming = useMemo(
-    () => (list ?? []).filter((m) => m.status === "scheduled" && m.end > now).slice(0, MEETINGS_SHOWN),
+    () => (list ?? []).filter((m) => meetingListed(m, now)).slice(0, MEETINGS_SHOWN),
     [list, now],
   );
   const meetingDays = useMemo(() => new Set((list ?? []).filter((m) => m.status === "scheduled").map((m) => dayOf(m.start))), [list]);
@@ -216,6 +233,7 @@ export default function SidebarCalendar({
                     {day !== today && <small>{time(m.start)}</small>}
                   </span>
                   <span className="sidebar-event-title">{m.title}</span>
+                  {live && <span className="sidebar-event-now">{t("Läuft", "Live")}</span>}
                 </a>
                 {live && calls && (
                   <button type="button" className="button compact primary sidebar-meeting-join" onClick={() => join(m)}>

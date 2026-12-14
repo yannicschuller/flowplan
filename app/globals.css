@@ -30700,13 +30700,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .main > .demo-banner:first-child {
   padding-top: calc(10px + var(--safe-top));
 }
-.main > :is(.instance-announcement, .maintenance-banner, .offline-banner):first-child {
+.main > :is(.instance-announcement, .maintenance-banner, .other-device-call, .offline-banner):first-child {
   padding-top: calc(8px + var(--safe-top));
 }
 .main > .offline-copy-age:first-child {
   padding-top: calc(4px + var(--safe-top));
 }
-.main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .offline-banner, .offline-copy-age) ~ .topbar {
+.main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .other-device-call, .offline-banner, .offline-copy-age) ~ .topbar {
   height: 57px;
   min-height: 57px;
   padding-top: 0;
@@ -30719,7 +30719,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     height: calc(55px + var(--safe-top));
     min-height: calc(55px + var(--safe-top));
   }
-  .main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .offline-banner, .offline-copy-age) ~ .topbar {
+  .main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .other-device-call, .offline-banner, .offline-copy-age) ~ .topbar {
     height: 55px;
     min-height: 55px;
   }
