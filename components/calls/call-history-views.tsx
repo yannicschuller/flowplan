@@ -76,7 +76,7 @@ export function MeetingAttendance({ meetingId }: { meetingId: string }) {
           </table>
         </section>
       ))}
-      <p className="call-hint subtle">{t("Nur du und wer das Meeting bearbeiten darf, sehen diese Liste.", "Only you and whoever may edit the meeting see this list.")}</p>
+      <p className="call-attendance-note">{t("Nur du und wer das Meeting bearbeiten darf, sehen diese Liste.", "Only you and whoever may edit the meeting see this list.")}</p>
     </SettingsGroup>
   );
 }
