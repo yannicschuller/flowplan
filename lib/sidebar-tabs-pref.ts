@@ -15,3 +15,12 @@ export const sidebarTabsSchema = z.boolean();
 export function sidebarTabsOf(value: unknown): boolean {
   return !(value === false || value === 0 || value === "0");
 }
+
+// Which tabs show and in which order (#1082 follow-up, lib/sidebar-tabs.ts
+// SidebarTabLayout): every tab id at most once in `order`, `hidden` a part
+// of them. Stored per person in users.sidebar_tab_layout (NULL: the
+// default), delivered with the bootstrap as `sidebarTabLayout`.
+const tabIdSchema = z.enum(["pages", "chat", "calendar", "tasks", "favorites"]);
+export const sidebarTabLayoutSchema = z
+  .object({ order: z.array(tabIdSchema).max(5), hidden: z.array(tabIdSchema).max(5) })
+  .refine((l) => new Set(l.order).size === l.order.length && new Set(l.hidden).size === l.hidden.length, "Each tab once");

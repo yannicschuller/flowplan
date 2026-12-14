@@ -732,6 +732,115 @@ kbd,
 .sidebar-panel[hidden] {
   display: none;
 }
+/* Unread @mentions on the Chat tab: a dot of its own, below the count. */
+.sidebar-tab-mention {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 13px;
+  height: 13px;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  background: var(--signal);
+  color: var(--on-accent);
+}
+/* A meeting on now (green) or within 15 minutes (the accent) on the
+   Calendar tab. */
+.sidebar-tab-meeting {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--sidebar);
+}
+.sidebar-tab-meeting.live {
+  background: var(--ok);
+}
+/* Arranging the tabs: the dragged one follows the pointer
+   (--tab-drag-x), the one it lands beside shows the side; held on a
+   touch screen, a tab lifts a little. No text is selected meanwhile. */
+.sidebar-tab {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  .sidebar-tab {
+    touch-action: none;
+  }
+}
+.sidebar-tab.dragging {
+  z-index: 1;
+  transform: translateX(var(--tab-drag-x, 0));
+  background: var(--hover);
+  box-shadow: var(--shadow);
+  cursor: grabbing;
+}
+.sidebar-tab[data-held] {
+  background: var(--hover);
+}
+.sidebar-tab.drop-before {
+  box-shadow: inset 2px 0 0 var(--blue);
+}
+.sidebar-tab.drop-after {
+  box-shadow: inset -2px 0 0 var(--blue);
+}
+/* Phones: the list follows a sideways swipe a little
+   (components/sidebar-tab-swipe.ts sets --sidebar-swipe-x), and the next
+   tab slides in from the side the swipe went to; never with reduced
+   motion (the script sets neither then). */
+.sidebar-scroll[data-swiping] > .sidebar-panel:not([hidden]) {
+  transform: translateX(calc(var(--sidebar-swipe-x, 0px) * var(--motion-move)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-scroll[data-swipe-enter="left"] > .sidebar-panel:not([hidden]) {
+    animation: sidebar-tab-from-right var(--motion-slow) var(--ease-out);
+  }
+  .sidebar-scroll[data-swipe-enter="right"] > .sidebar-panel:not([hidden]) {
+    animation: sidebar-tab-from-left var(--motion-slow) var(--ease-out);
+  }
+}
+@keyframes sidebar-tab-from-right {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(40px * var(--motion-move)));
+  }
+}
+@keyframes sidebar-tab-from-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(-40px * var(--motion-move)));
+  }
+}
+/* The Aufgaben tab (components/sidebar-tasks.tsx): My tasks' compact list
+   in the sidebar's width. */
+.sidebar-tasks {
+  padding: 0 10px 12px;
+}
+.sidebar-tasks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.sidebar-tasks-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--muted);
+}
+.sidebar-tab-empty {
+  padding: 8px 16px;
+}
 /* With tabs the navigation stands outside the list: it keeps its height. */
 .sidebar > .main-nav {
   flex-shrink: 0;

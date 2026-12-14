@@ -485,6 +485,8 @@ export type Bootstrap = {
   pageOpen?: import("./page-open-pref").PageOpenPref;
   // "Seitenleiste mit Tabs" (#1082, lib/sidebar-tabs-pref.ts).
   sidebarTabs?: boolean;
+  // Which sidebar tabs show, in which order (#1082, lib/sidebar-tabs.ts).
+  sidebarTabLayout?: import("./sidebar-tabs").SidebarTabLayout;
   // "Seiten öffnen zum" (#938, lib/page-mode.ts).
   pageMode?: import("./page-mode").PageMode;
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
