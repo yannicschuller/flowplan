@@ -707,22 +707,29 @@ test("calendar and meeting now: events of the chosen views, the meeting note on 
       { id: "cal", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "when", endDateField: "until" },
     ],
   );
-  await addRow(owner.user, cal, { title: "Standup", when: at(NOW - 10 * 60_000), until: at(NOW + 50 * 60_000) });
-  await addRow(owner.user, cal, { title: "Review", when: at(NOW + 2 * 3_600_000), until: at(NOW + 3 * 3_600_000) });
+  // Midday today (UTC): the meetings stay within today whenever the test runs.
+  const MID = Date.parse(`${TODAY}T12:00:00Z`);
+  await addRow(owner.user, cal, { title: "Standup", when: at(MID - 10 * 60_000), until: at(MID + 50 * 60_000) });
+  await addRow(owner.user, cal, { title: "Review", when: at(MID + 2 * 3_600_000), until: at(MID + 3 * 3_600_000) });
   await addRow(owner.user, cal, { title: "Offsite", when: TODAY });
+  // Not meetings (#1124): a timed entry over several days, one past midnight.
+  await addRow(owner.user, cal, { title: "Conference", when: at(MID - 26 * 3_600_000), until: at(MID + 20 * 3_600_000) });
+  await addRow(owner.user, cal, { title: "Night shift", when: at(MID + 11 * 3_600_000), until: at(MID + 13 * 3_600_000) });
   await addRow(owner.user, cal, { title: "Next month", when: day(40) });
   const options = (await W.widgetOptions(E, "calendar")) as { calendars: { pageId: string; viewId: string }[] };
   assert.ok(options.calendars.some((c) => c.pageId === cal && c.viewId === "cal"));
   const sources = [{ pageId: cal, viewId: "cal" }];
-  const titles = (await one_(E, "calendar", { sources, range: "3days", tasks: false })).items.map((i: { title: string }) => i.title);
+  const titles = (await one_(E, "calendar", { sources, range: "3days", tasks: false }, MID)).items.map((i: { title: string }) => i.title);
   assert.ok(["Standup", "Review", "Offsite"].every((t) => titles.includes(t)), titles.join());
   assert.ok(!titles.includes("Next month"));
   assert.ok((await one_(E, "calendar", { range: "week" })).items.some((i: { title: string }) => i.title === "Offsite"));
   assert.deepEqual((await one_(S, "calendar", { sources })).items, []);
 
   const worklog = ((await command(owner.user, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Work log", kind: "journal" })) as { id: string }).id;
-  const meeting = await one_(O, "meeting", { sources, journalId: worklog });
+  const meeting = await one_(O, "meeting", { sources, journalId: worklog }, MID);
   assert.equal(meeting.now.title, "Standup");
+  // Past Review only the entry past midnight is left, and that is no meeting.
+  assert.equal((await one_(O, "meeting", { sources }, MID + 4 * 3_600_000)).next, null);
   assert.equal(meeting.next.title, "Review");
   assert.equal(meeting.now.note, null);
   assert.equal(meeting.now.canCreateNote, true);
@@ -741,11 +748,28 @@ test("calendar and meeting now: events of the chosen views, the meeting note on 
   const notePage = (await one<{ title: string; parent_id: string }>("SELECT title,parent_id FROM pages WHERE id=?", note.noteId as string))!;
   assert.match(notePage.title, /^Standup/);
   assert.equal(notePage.parent_id, worklog);
-  assert.equal((await one_(O, "meeting", { sources })).now.note.id, note.noteId);
+  assert.equal((await one_(O, "meeting", { sources }, MID)).now.note.id, note.noteId);
   const again = await act(O, { action: "meeting.note", pageId: cal, rowId: meeting.now.rowId, date: meeting.now.date, start: meeting.now.start, timed: true, journalId: worklog });
   assert.equal(again.existing, true);
   // A viewer cannot create one.
   await assert.rejects(act(V, { action: "meeting.note", pageId: cal, rowId: meeting.now.rowId, date: meeting.now.date, start: meeting.now.start }), (e: { status: number }) => e.status === 404);
+});
+
+test("meetingLike: timed entries within one day of the person's time zone (#1124)", () => {
+  const ms = (iso: string) => Date.parse(iso);
+  const ev = (start: string, end: string, timed = true) => ({ timed, startMs: ms(start), endMs: ms(end) });
+  const zone = "Europe/Berlin";
+  assert.equal(W.meetingLike(ev("2026-12-14T08:00:00Z", "2026-12-14T09:00:00Z"), zone), true);
+  // Ends exactly at local midnight: still the same day.
+  assert.equal(W.meetingLike(ev("2026-12-14T21:00:00Z", "2026-12-14T23:00:00Z"), zone), true);
+  // Past local midnight (23:30–00:30 in Berlin), though only an hour.
+  assert.equal(W.meetingLike(ev("2026-12-14T22:30:00Z", "2026-12-14T23:30:00Z"), zone), false);
+  assert.equal(W.meetingLike(ev("2026-12-14T22:30:00Z", "2026-12-14T23:30:00Z"), "UTC"), true);
+  // 24 hours or more, several days, all-day, broken.
+  assert.equal(W.meetingLike(ev("2026-12-13T23:00:00Z", "2026-12-14T23:00:00Z"), zone), false);
+  assert.equal(W.meetingLike(ev("2026-12-12T09:00:00Z", "2026-12-14T07:00:00Z"), zone), false);
+  assert.equal(W.meetingLike({ timed: false, startMs: null, endMs: null }, zone), false);
+  assert.equal(W.meetingLike(ev("2026-12-14T09:00:00Z", "2026-12-14T09:00:00Z"), zone), false);
 });
 
 test("time this week, the timer and a focus session that records its time", async () => {

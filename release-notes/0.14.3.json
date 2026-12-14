@@ -288,6 +288,13 @@
       "issues": [
         1117
       ]
+    },
+    {
+      "de": "Handy-App: Die Live-Aktivität bzw. laufende Benachrichtigung „Besprechung jetzt“ und das Besprechungs-Widget zeigen nur noch Termine mit Uhrzeit innerhalb eines Tages – keine ganztägigen oder mehrtägigen Einträge mehr, die einen Countdown wie „45:50:35“ anzeigten.",
+      "en": "Phone app: the “Meeting now” Live Activity / ongoing notification and the Meeting widget only show timed events within one day – no more all-day or multi-day entries with a countdown like “45:50:35”.",
+      "issues": [
+        1124
+      ]
     }
   ]
 }

@@ -696,10 +696,20 @@ export async function writableJournals(user: Identity, workspaceId?: string) {
     async (j) => (!workspaceId || j.workspace_id === workspaceId) && !j.encrypted && !j.pinLocked && !j.locked && rank[await pageRole(user, j) || ""] >= 2,
   );
 }
+// A meeting is a timed entry within one day (#1124): all-day entries,
+// entries of 24 hours or more and entries that run past midnight in the
+// person's time zone are not meetings – neither for the widget nor for the
+// Live Activity / ongoing notification the app makes from its "now" (whose
+// clock counts down to the end: a multi-day entry showed "45:50:35").
+export function meetingLike(e: Pick<WidgetEvent, "timed" | "startMs" | "endMs">, zone: string) {
+  if (!e.timed || e.startMs == null || e.endMs == null || e.endMs <= e.startMs) return false;
+  if (e.endMs - e.startMs >= 24 * 3_600_000) return false;
+  return zonedDay(e.startMs, zone) === zonedDay(e.endMs - 1, zone);
+}
 async function meetingData(ctx: Context, config: WidgetConfig<"meeting">) {
   const days = [ctx.today, shift(ctx.today, 1)];
   const events = (await flatMapAsync(await chosenSources(ctx.user, config.sources), async (s) => await sourceEvents(ctx.user, s, days, ctx.zone, s.label)))
-    .filter((e) => e.timed && e.endMs! > ctx.now)
+    .filter((e) => meetingLike(e, ctx.zone) && e.endMs! > ctx.now)
     .sort((a, b) => a.startMs! - b.startMs!);
   const unique = events.filter((e, i) => events.findIndex((o) => o.rowId === e.rowId && o.startMs === e.startMs) === i);
   const view = async (e: WidgetEvent | undefined) => {
