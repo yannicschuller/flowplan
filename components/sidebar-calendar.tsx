@@ -7,7 +7,8 @@
 // "calendar" – the calendar and timeline views of this workspace's
 // databases and synced calendars, lib/home-widgets.ts), the meetings from
 // the meetings screen's list (GET /api/scheduling/meetings, #953). Shown
-// again after a while, it asks once more.
+// again after a while, it asks once more. A day of the month can be
+// picked: its events and meetings show instead of today's.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarBlank, CalendarCheck, CaretLeft, CaretRight, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -57,6 +58,9 @@ export default function SidebarCalendar({
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() + 1 };
   });
+  // A day picked in the month (YYYY-MM-DD); null: today.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [pickedData, setPickedData] = useState<{ day: string; items: DayEvent[]; meetings: MeetingListItem[] } | null>(null);
   const loaded = useRef(0);
   const load = useCallback(async () => {
     loaded.current = Date.now();
@@ -91,6 +95,40 @@ export default function SidebarCalendar({
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, [visible]);
+
+  // The picked day's events and meetings (not today: today's are above).
+  useEffect(() => {
+    if (!picked || picked === today) return;
+    let cancelled = false;
+    const from = new Date(`${picked}T00:00:00`).getTime();
+    const asks: [Promise<DayEvent[]>, Promise<MeetingListItem[]>] = [
+      api<WidgetAnswer>("/api/home/data", {
+        workspaceId,
+        today: picked,
+        zone: localZone(),
+        widgets: [{ id: "sidebar-day", kind: "calendar", config: { range: "today", tasks: false, max: 10 } }],
+      }).then((answer) => (answer.widgets[0]?.ok ? (answer.widgets[0].data?.items ?? []) : [])),
+      meetings
+        ? api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(from + DAY_MS) })}`).then((a) =>
+            a.meetings.filter((m) => m.status === "scheduled" && dayOf(m.start) === picked),
+          )
+        : Promise.resolve([]),
+    ];
+    void Promise.allSettled(asks).then(([items, found]) => {
+      if (cancelled) return;
+      setPickedData({ day: picked, items: items.status === "fulfilled" ? items.value : [], meetings: found.status === "fulfilled" ? found.value : [] });
+      setFailed(items.status === "rejected" || found.status === "rejected");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [picked, today, workspaceId, meetings]);
+  const selected = picked && picked !== today ? picked : today;
+  const pickedShown = selected !== today && pickedData?.day === selected ? pickedData : null;
+  const dayTitle =
+    selected === today
+      ? t("Heute", "Today")
+      : new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selected}T12:00:00`));
 
   const upcoming = useMemo(
     () => (list ?? []).filter((m) => m.status === "scheduled" && m.end > now).slice(0, MEETINGS_SHOWN),
@@ -151,11 +189,20 @@ export default function SidebarCalendar({
               <tr key={w}>
                 {week.map((day, d) => {
                   if (!day) return <td key={d} />;
-                  const marked = meetingDays.has(day) || (day === today && eventDays.size > 0);
+                  const marked =
+                    meetingDays.has(day) || (day === today && eventDays.size > 0) || (pickedShown?.day === day && pickedShown.items.length + pickedShown.meetings.length > 0);
                   return (
-                    <td key={d} className={`${day === today ? "today" : ""}${marked ? " marked" : ""}`} aria-current={day === today ? "date" : undefined}>
-                      <span>{Number(day.slice(8))}</span>
-                      {marked && <span className="sr-only">{t(", mit Terminen", ", with events")}</span>}
+                    <td key={d} className={`${day === today ? "today" : ""}${marked ? " marked" : ""}${day === selected && day !== today ? " picked" : ""}`}>
+                      <button
+                        type="button"
+                        className="sidebar-month-day"
+                        aria-current={day === today ? "date" : undefined}
+                        aria-pressed={day === selected}
+                        onClick={() => setPicked(day === today || day === picked ? null : day)}
+                      >
+                        <span>{Number(day.slice(8))}</span>
+                        {marked && <span className="sr-only">{t(", mit Terminen", ", with events")}</span>}
+                      </button>
                     </td>
                   );
                 })}
@@ -166,18 +213,37 @@ export default function SidebarCalendar({
       </section>
 
       <section className="sidebar-calendar-section" aria-labelledby="sidebar-calendar-today">
-        <h3 id="sidebar-calendar-today" className="collection-nav-heading">
-          {t("Heute", "Today")}
+        <h3 id="sidebar-calendar-today" className="collection-nav-heading sidebar-day-heading">
+          <span>{dayTitle}</span>
+          {selected !== today && (
+            <button type="button" className="text-button" onClick={() => setPicked(null)}>
+              {t("Heute", "Today")}
+            </button>
+          )}
         </h3>
-        {!events && !failed && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
-        {events && !events.items.length && (
+        {selected !== today && !pickedShown && !failed && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
+        {pickedShown && !pickedShown.items.length && !pickedShown.meetings.length && <p className="sidebar-empty">{t("An diesem Tag keine Termine.", "No events on this day.")}</p>}
+        {pickedShown?.meetings.map((m) => (
+          <button key={`${m.id}-${m.start}`} type="button" className="favorite-nav sidebar-event" onClick={() => onNavigate(meetingHash(m.id).slice(1))}>
+            <span className="sidebar-event-time">{time(m.start)}</span>
+            <span className="sidebar-event-title">{m.title}</span>
+          </button>
+        ))}
+        {pickedShown?.items.map((e, n) => (
+          <button key={`${e.url}:${n}`} type="button" className="favorite-nav sidebar-event" onClick={() => openUrl(e.url)}>
+            <span className="sidebar-event-time">{e.timed ? time(Date.parse(e.start)) : t("Ganztägig", "All day")}</span>
+            <span className="sidebar-event-title">{e.title}</span>
+          </button>
+        ))}
+        {selected === today && !events && !failed && <p className="sidebar-empty">{t("Lädt …", "Loading…")}</p>}
+        {selected === today && events && !events.items.length && (
           <p className="sidebar-empty">
             {events.calendars
               ? t("Heute keine Termine.", "No events today.")
               : t("Noch kein Kalender: eine Datenbank mit Kalenderansicht oder ein verbundener Kalender erscheint hier.", "No calendar yet: a database with a calendar view or a connected calendar shows up here.")}
           </p>
         )}
-        {events?.items.map((e, n) => {
+        {selected === today && events?.items.map((e, n) => {
           const startMs = e.timed ? Date.parse(e.start) : NaN,
             endMs = e.timed ? Date.parse(e.end) : NaN;
           const running = e.timed && startMs <= now && now < endMs;

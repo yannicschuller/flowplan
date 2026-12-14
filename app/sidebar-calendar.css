@@ -56,6 +56,50 @@
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
 }
+.sidebar-month-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sidebar-month-day:focus-visible {
+  outline: none;
+}
+.sidebar-month-day:focus-visible > span:first-child {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.sidebar-month-day:hover > span:first-child {
+  background: var(--hover);
+}
+.sidebar-month-grid td.picked .sidebar-month-day > span:first-child {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.sidebar-month-grid td.today .sidebar-month-day:hover > span:first-child {
+  background: var(--blue);
+}
+.sidebar-day-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar-day-heading .text-button {
+  font-size: var(--text-xs);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.sidebar-month-grid td .sidebar-month-day > span:first-child,
 .sidebar-month-grid td > span:first-child {
   display: inline-flex;
   align-items: center;
@@ -64,7 +108,7 @@
   height: 22px;
   border-radius: 50%;
 }
-.sidebar-month-grid td.today > span:first-child {
+.sidebar-month-grid td.today .sidebar-month-day > span:first-child {
   background: var(--blue);
   color: var(--on-accent);
   font-weight: 600;

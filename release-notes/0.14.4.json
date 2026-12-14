@@ -8,6 +8,10 @@
     {
       "de": "Posteingang: Meetings haben eine eigene Gruppe mit Kalender-Symbol – Einladungen, Änderungen und Erinnerungen stehen nicht mehr unter „Freigaben“.",
       "en": "Inbox: meetings have a group of their own with a calendar icon; invitations, changes and reminders no longer sit under “Shares and approvals”."
+    },
+    {
+      "de": "Seitenleiste → Kalender: Ein Tag im Monat lässt sich antippen und zeigt seine Termine und Meetings statt der von heute; „Heute“ führt zurück.",
+      "en": "Sidebar → Calendar: tap a day of the month to see its events and meetings instead of today's; “Today” goes back."
     }
   ],
   "fixes": [
