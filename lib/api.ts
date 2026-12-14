@@ -2998,6 +2998,10 @@ async function runCommand(
       case "file.purge":
         result = await purgeTrashedFile(user, b);
         break;
+      // A new stored name, the extension kept (#1138, lib/file-rename-server.ts).
+      case "file.rename":
+        result = await renameFile(user, b, afterCommit);
+        break;
       // Files of the media library used elsewhere, duplicates merged (#947,
       // lib/file-links.ts, lib/media-reuse.ts, lib/file-duplicates.ts).
       case "media.use":
@@ -5927,6 +5931,7 @@ import { aliasField, aliasList } from "./aliases";
 import { copyPublication } from "./publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "./row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "./file-trash";
+import { renameFile } from "./file-rename-server";
 import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";

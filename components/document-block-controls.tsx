@@ -31,6 +31,7 @@ import {
   Link as LinkIcon,
   ListBullets,
   MathOperations,
+  PencilSimple,
   Palette,
   Plus,
   Scissors,
@@ -112,6 +113,7 @@ import {
 import { Modal, deviceOffline, offlineNotice } from "./ui";
 import { isPreviewableSheet } from "@/lib/sheet-files";
 import { fileBlockDisplay, isFileCardKind } from "@/lib/file-blocks";
+import { renamableFileId } from "./file-rename";
 import { PAGE_CHIP, chipDisplay, chipsIn, setChipDisplay, type ChipDisplay } from "@/lib/page-chip";
 import EmojiPicker from "./emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/lib/text-direction";
@@ -306,6 +308,7 @@ export function DocumentBlockControls({
   onTurnIntoPage,
   onAskAi,
   onSheetToTable,
+  onRenameFile,
   comments = false,
 }: {
   editor: Editor | null;
@@ -322,6 +325,9 @@ export function DocumentBlockControls({
   comments?: boolean;
   // "In Tabelle umwandeln" (#790) for the spreadsheet card at this position.
   onSheetToTable?: (pos: number) => void;
+  // "Umbenennen" (#1138) for the uploaded file of the block at this
+  // position (a file card, a player or an image).
+  onRenameFile?: (pos: number) => void;
 }) {
   const t = useT();
   const phone = usePhone();
@@ -2078,6 +2084,15 @@ export function DocumentBlockControls({
         run: () => onSheetToTable(only.pos),
       });
     }
+    // The uploaded file's stored name (#1138): downloads, search and the
+    // media library show it.
+    if (onRenameFile && only && ["media", "image"].includes(only.node.type.name) && renamableFileId(only.node.attrs.src) && editor.isEditable)
+      items.push({
+        icon: <PencilSimple />,
+        label: t("Umbenennen", "Rename"),
+        keywords: "rename file name datei umbenennen dateiname",
+        run: () => onRenameFile(only.pos),
+      });
     if (only?.node.type.name === "media") {
       items.push({ icon: <ArrowsOutLineHorizontal />, label: t("Breite", "Width"), view: "width" });
       views.width = {
