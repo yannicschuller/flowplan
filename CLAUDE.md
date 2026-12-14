@@ -1,4 +1,5 @@
 @AGENTS.md
+@.claude/rules.md
 
 ## Commits
 
