@@ -169,3 +169,19 @@ test("the setting: on by default, saved per person, with the bootstrap, validate
     await assert.rejects(() => command(anna, { action: "profile.sidebarTabs", sidebarTabs: bad }));
   assert.equal((await bootstrap(anna, wid)).sidebarTabs, false, "a rejected value changes nothing");
 });
+
+test("“unread first” is an icon toggle inside the Chat tab's filter field", () => {
+  const nav = readFileSync(new URL("../components/chat/chat-nav.tsx", import.meta.url), "utf8");
+  const field = nav.slice(nav.indexOf('className="tree-filter chat-nav-filter"'));
+  const toggle = field.slice(field.indexOf("chat-nav-unread-first"), field.indexOf("</button>"));
+  // Inside the field: the button comes before the field's closing tag.
+  assert.ok(field.indexOf("chat-nav-unread-first") < field.indexOf("</div>"));
+  assert.match(toggle, /aria-pressed=\{unreadFirst\}/);
+  assert.match(toggle, /aria-label=\{t\("Ungelesene zuerst", "Unread first"\)\}/);
+  assert.match(toggle, /title=\{t\("Ungelesene zuerst", "Unread first"\)\}/);
+  assert.match(toggle, /<SortDescending /);
+  assert.doesNotMatch(toggle, /style=/);
+  const css = readFileSync(new URL("../app/chat.css", import.meta.url), "utf8");
+  assert.match(css, /\.chat-nav-unread-first\.active \{[^}]*color: var\(--blue\)/);
+  assert.match(css, /\.chat-nav-unread-first::after \{[^}]*44px/);
+});
