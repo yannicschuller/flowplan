@@ -10,6 +10,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
+import { safeCollisionPadding } from "../safe-area";
 import { Reactions, quickReactions } from "../reactions";
 import { fileSizeText, attachmentKind } from "../comment-body";
 import { ClipPlayer } from "../clip-player";
@@ -229,7 +230,7 @@ export function ChatMessageItem({
               <DotsThree size={16} />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown" align="end">
+              <Dropdown.Content className="dropdown chat-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                 {m.mayEdit && readable && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(toComposer(text ?? "", refs, { untitled: t("Ohne Titel", "Untitled") }))}>
                     <PencilSimple /> {t("Bearbeiten", "Edit")}

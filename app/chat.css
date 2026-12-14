@@ -990,6 +990,17 @@
   gap: 8px;
 }
 
+/* The chat's menus – the bell's "Benachrichtigen bei", a message's "⋯",
+   the list's "+" – are the app's menu (.dropdown in a portal, above the
+   header and the messages): opened 4 px below their button, flipped above
+   it by Radix where there is no room, kept clear of the notch and the home
+   indicator. On touch screens every row is 44 px high. */
+@media (pointer: coarse) {
+  .chat-menu .dropdown-item {
+    min-height: 44px;
+  }
+}
+
 /* ---- Phones ---- */
 @media (max-width: 760px) {
   .chat-back {
