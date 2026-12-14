@@ -1,0 +1,114 @@
+---
+keywords: Ende-zu-Ende, E2E, Verschlüsselung, Passwort, privat, geschützte Seite, Schutzpasswort, Seite sperren
+---
+
+# Verschlüsselte Bereiche
+
+Ein verschlüsselter Bereich ist für Tagebücher, Passwörter und andere vertrauliche Notizen gedacht. Inhalte, Dateien und auf Wunsch die Titel werden in deinem Browser ver- und entschlüsselt. Der Server – und damit auch Betreiber, Sicherungen und der Speicheranbieter – sieht nur Chiffretext.
+
+## Was geschützt ist – und was nicht
+
+| | Verschlüsselt |
+| --- | --- |
+| Text der Dokumente | ja |
+| Dateien und Bilder in den Dokumenten | ja, samt Dateiname und Typ |
+| Seitentitel | nur mit **Titel verschlüsseln** beim Anlegen des Bereichs |
+| Seitenstruktur, Symbole, Zeitpunkte, Größen | nein |
+| Name des Bereichs und wer Mitglied ist | nein |
+
+Die Verschlüsselung schützt vor dem Mitlesen auf dem Server und in Sicherungen. Sie schützt **nicht** vor einem Server, der absichtlich veränderten Programmcode ausliefert: Eine Web-App führt den Code aus, den der Server schickt. Wer dem Betreiber der Instanz grundsätzlich nicht vertraut, sollte vertrauliche Daten nicht über dessen Instanz bearbeiten.
+
+## Schlüssel einrichten
+
+Beim ersten verschlüsselten Bereich – oder unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung** – richtest du deine Schlüssel ein:
+
+::: steps
+
+1. Eine **Passphrase** wählen (mindestens 10 Zeichen, am besten ein ganzer Satz). Sie ist nicht dein Anmeldepasswort und verlässt deinen Browser nie.
+2. Den **Wiederherstellungsschlüssel** sichern: 52 Zeichen in Vierergruppen, zum **Herunterladen** oder **Drucken**. Erst wenn du bestätigst, ihn sicher aufbewahrt zu haben, wird eingerichtet.
+
+:::
+
+> [!WARNING]
+> Wer Passphrase **und** Wiederherstellungsschlüssel verliert, verliert den Zugang zu seinen verschlüsselten Daten. Weder die Administration noch der Betreiber können sie wiederherstellen – der Server hat die Schlüssel nie gesehen.
+
+Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung** lassen sich die Passphrase ändern und ein neuer Wiederherstellungsschlüssel erzeugen (der alte gilt dann nicht mehr). Nur wenn beides verloren ist: **Schlüssel zurücksetzen …** ganz unten in der **Gefahrenzone**. Danach muss dir ein Mitglied den Zugang zu jedem verschlüsselten Bereich neu geben.
+
+## Entsperren und automatisches Sperren
+
+Verschlüsselte Seiten zeigen zuerst **Entsperren**. Mit der Passphrase (oder dem Wiederherstellungsschlüssel und einer neuen Passphrase) entschlüsselst du deine Schlüssel – nur in diesem Browser-Tab und nur im Arbeitsspeicher. Neu laden, **Jetzt sperren** oder eine Zeit ohne Aktivität (Standard 15 Minuten, einstellbar auf 5, 15, 30 oder 60) sperren wieder. Auf dem Gerät bleibt keine lesbare Kopie zurück; offline bearbeiten lassen sich verschlüsselte Seiten deshalb nicht.
+
+## Bereich anlegen
+
+**Bereich hinzufügen** → Name → **Verschlüsselter Bereich** anhaken, auf Wunsch **Titel verschlüsseln** → **Bereich erstellen**. Ein verschlüsselter Bereich ist immer privat. In der Seitenleiste trägt er ein grünes Schloss.
+
+Verschlüsselte Bereiche enthalten **nur Dokumente**. Datenbanken, Whiteboards, Dashboards und Journale sind hier (noch) nicht möglich – ein Tagebuch schreibst du als Dokumente, z. B. eine Seite pro Monat.
+
+## Mitglieder
+
+Über das Schloss neben dem Bereichsnamen (oder **Mitglieder** auf einer Seite) öffnet sich **Mitglieder und Schlüssel**:
+
+- **Hinzufügen**: Eigentümer des Bereichs oder des Arbeitsbereichs geben einem Mitglied den Schlüssel (**Schlüssel geben**). Das geht nur entsperrt, und nur für Personen, die ihre eigenen Schlüssel schon eingerichtet haben. Neue Mitglieder lesen auch alle älteren Inhalte.
+- **Entfernen** oder **Bereich verlassen**: Der Bereich bekommt sofort einen neuen Schlüssel; die entfernte Person kann neue Inhalte nicht mehr lesen. **Was sie vorher schon entschlüsseln konnte, kann sie behalten haben** – alte Inhalte werden nicht neu verschlüsselt. Wer aus dem Arbeitsbereich entfernt wird, verliert die Schlüssel ebenso.
+
+## Was in verschlüsselten Bereichen nicht geht
+
+Alles, wofür der Server den Inhalt lesen müsste, ist hier abgeschaltet und wird vom Server verweigert:
+
+- Suche, KI, Vorschauen, „Verwandte Seiten“ und unverknüpfte Erwähnungen
+- Kommentare und Textkommentare, Erwähnungen mit Benachrichtigung
+- Freigabelinks, Teilen einzelner Seiten und Veröffentlichung
+- Versionsverlauf, Vorlagen, Duplizieren, Verschieben in andere Bereiche (hinein wie heraus)
+- [Tags und Seiteneigenschaften](/page-tags#tags-und-eigenschaften)
+- Export als PDF, DOCX, EPUB, Markdown vom Server, Git-Export
+- Webhooks erhalten nur die Seiten-ID, MCP-Clients nur Metadaten
+
+## Export und Sicherung
+
+Im Editor stehen zwei Wege bereit:
+
+- **Markdown (entschlüsselt)**: Der Browser wandelt die Seite in Markdown um und speichert die Datei – der Klartext läuft nicht über den Server.
+- **Verschlüsseltes Archiv**: alle Seiten des Bereichs als Chiffretext, dazu deine verschlüsselten Bereichsschlüssel und dein mit Passphrase und Wiederherstellungsschlüssel gesicherter Schlüssel. Ohne Passphrase oder Wiederherstellungsschlüssel ist es unlesbar.
+
+Normale Instanzsicherungen enthalten verschlüsselte Bereiche ebenfalls nur als Chiffretext.
+
+## Geschützte Seiten {since=0.13.4}
+
+Nicht jede vertrauliche Seite braucht einen verschlüsselten Bereich. Eine **geschützte Seite** liegt in einem normalen Bereich und öffnet sich erst mit dem **Schutzpasswort** des Bereichs oder einem Passkey – ähnlich wie gesperrte Notizen auf dem iPhone. Datenbanken, Whiteboards und alles andere funktionieren dort wie gewohnt.
+
+> [!WARNING]
+> Geschützte Seiten schützen vor Blicken, sind aber **keine Verschlüsselung**: Der Server speichert den Inhalt im Klartext, und wer Zugriff auf den Server oder seine Sicherungen hat, kann ihn lesen. Für echte Verschlüsselung nutze einen [verschlüsselten Bereich](#bereich-anlegen).
+
+### Schutzpasswort festlegen
+
+Unter **Bereich verwalten → Schutzpasswort** legt fest, wer den Bereich verwaltet – sein Eigentümer und die Eigentümer des Arbeitsbereichs –, ein Passwort mit mindestens 8 Zeichen. Ändern und Entfernen verlangen das bisherige Passwort; nach einer Änderung sind alle anderen Sitzungen wieder gesperrt. Wird das Passwort entfernt, sind alle geschützten Seiten des Bereichs wieder offen.
+
+### Seite schützen
+
+Wer eine Seite bearbeiten darf, wählt im Seitenmenü oder im Kontextmenü der Seitenleiste **Seite schützen**. Das geht für Dokumente, Datenbanken, Whiteboards, Notizbücher und Dashboards und gilt für alles darunter: Unterseiten, Einträge und ihre Dokumente. In der Seitenleiste trägt die Seite ein Schloss, ihr Titel bleibt sichtbar. **Schutz aufheben** geht nur, solange der Bereich entsperrt ist.
+
+Das Schützen widerruft alle Links zum Teilen und Veröffentlichungen der Seite und der Seiten darunter und schaltet öffentliche Formulare ihrer Datenbanken ab. Neue lassen sich nicht anlegen – auch nicht, wenn der Bereich gerade entsperrt ist.
+
+### Entsperren
+
+Eine geschützte Seite zeigt zuerst **Diese Seite ist geschützt**. Mit dem Schutzpasswort oder **Mit Passkey entsperren** öffnet sich der ganze Bereich für diese Sitzung – in diesem Browser oder dieser App, nicht auf deinen anderen Geräten. Er bleibt offen, bis 15 Minuten lang keine geschützte Seite mehr geöffnet wurde oder du im Seitenmenü **Jetzt sperren** wählst.
+
+Der Passkey muss dich erkennen: Face ID, Touch ID, Windows Hello, Fingerabdruck oder die PIN des Geräts. Ein Sicherheitsschlüssel, der nur die Berührung prüft, genügt nicht. Einen Passkey legst du unter **Einstellungen → Konto & Sicherheit → Passkeys** an. In der App für iPhone, iPad und Android geht nur das Passwort, weil ihr Fenster keine Passkeys anbietet; in der Desktop-App gibt es den Passkey dort, wo ihr Fenster Passkeys kann (Windows Hello, Touch ID in neueren Versionen für den Mac), sonst ebenfalls nur das Passwort.
+
+Nach fünf falschen Passwörtern folgt eine Pause von fünf Minuten, nach zwanzig an einem Tag ist bis zum nächsten Tag Schluss. Gibt jemand fünfmal ein falsches Passwort ein, werden der Eigentümer des Bereichs und die Person, die das Passwort festgelegt hat, benachrichtigt.
+
+Ist das Passwort vergessen, entfernen Eigentümer des Arbeitsbereichs es auf dem Sperrbildschirm mit **Schutzpasswort zurücksetzen**. Das bestätigen sie noch einmal – mit ihrem Passwort, einem Code aus der Authenticator-App, einem Passkey oder einer frischen Anmeldung. Das Zurücksetzen steht im Aktivitäts- und im Sicherheitsprotokoll, und wer das Passwort festgelegt hat, wird benachrichtigt.
+
+### Was gesperrt bleibt
+
+Solange der Bereich nicht entsperrt ist, liefert der Server nichts vom Inhalt: weder die Seite noch ihre Unterseiten, Einträge und Dateien, keine Vorschauen, Rückverweise, Kommentare, Versionen und Exporte, kein Inhaltsarchiv und kein Duplizieren. Immer – auch entsperrt – gilt:
+
+- Die Suche findet geschützte Seiten nur über ihren Titel. Text, Einträge, Kommentare und Dateien kommen gar nicht in den Suchindex.
+- Die KI liest sie nicht, Workflows auch nicht; Benachrichtigungen über sie zeigen keinen Text.
+- API-Tokens und MCP bekommen nichts davon: Sie können nicht entsperren und erhalten „Diese Seite ist geschützt“.
+- Die Offline-Kopie auf dem Gerät enthält sie nicht.
+- Verschieben geht nur in einen Bereich mit Schutzpasswort, und Kopien geschützter Seiten sind wieder geschützt.
+
+## Technik
+
+X25519-Schlüsselpaare, AES-256-GCM, PBKDF2-SHA256 mit 600 000 Durchläufen für die Passphrase, alles über die WebCrypto-Schnittstelle des Browsers (aktuelle Versionen von Chrome, Edge, Firefox und Safari). Das vollständige Design mit Bedrohungsmodell steht in [`docs/e2ee-design.md`](https://github.com/yannicschuller/flowplan/blob/main/docs/e2ee-design.md).

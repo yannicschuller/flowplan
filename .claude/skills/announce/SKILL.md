@@ -20,7 +20,7 @@ Pull the repo first (`git fetch -q origin --tags`). If the version has no tag ye
 
 | Product | Curated notes (main source) | Extra context |
 |---|---|---|
-| Server | `release-notes/<version>.json` (`security`, `features`, `improvements`, `fixes` … with `de`/`en` and `issues`) and the version's section in `CHANGELOG.md` | `git log v<prev>..v<version> --no-merges --format='%s%n%b'`, the GitHub release (`mcp__github__get_release_by_tag`), docs pages marked `{since=<version>}` in `/home/user/flowplan-docs/content/docs/en/` |
+| Server | `release-notes/<version>.json` (`security`, `features`, `improvements`, `fixes` … with `de`/`en` and `issues`) and the version's section in `CHANGELOG.md` | `git log v<prev>..v<version> --no-merges --format='%s%n%b'`, the GitHub release (`mcp__github__get_release_by_tag`), docs pages marked `{since=<version>}` in `docs/content/docs/en/` of `flowplan` |
 | App | `store/app-store/{en-US,de-DE}/release_notes.txt` | `git log v<prev>..v<version>`, the GitHub release (APK link) |
 | Desktop | `release-notes/<version>.json` | `git log`, the GitHub release |
 

@@ -17,8 +17,8 @@ Tool noise is never committed: restore `next-env.d.ts` and a reformatted `tsconf
 
 | Repo | Checks |
 |---|---|
-| `flowplan` | `npm run check:fast` first (under a minute: gallery coverage, French style, CSS tokens, release notes, i18n, help docs against the local flowplan-docs), then `npx tsc --noEmit -p .`, `npm test`, relevant `npx playwright test …` for UI changes (dev server: `FLOWPLAN_DATA_DIR=<scratch> APP_URL=http://127.0.0.1:<port> npx next dev --hostname 127.0.0.1 -p <port>`; Chromium `/opt/pw-browsers/chromium`) |
-| `flowplan-docs` | `npm test`; docs changed → run `npm run help-docs` in `flowplan` and commit `lib/ai/help-docs.json` there too |
+| `flowplan` | `npm run check:fast` first (under a minute: gallery coverage, French style, CSS tokens, release notes, i18n, the docs in `docs/` and the help docs against them), then `npx tsc --noEmit -p .`, `npm test`, relevant `npx playwright test …` for UI changes (dev server: `FLOWPLAN_DATA_DIR=<scratch> APP_URL=http://127.0.0.1:<port> npx next dev --hostname 127.0.0.1 -p <port>`; Chromium `/opt/pw-browsers/chromium`) |
+| `flowplan-docs` | The site only: `npm run content` (fetches `docs/` of flowplan; `FLOWPLAN_DIR=../flowplan` for a local checkout), then `npm test`. Docs content is shipped with `flowplan` (`docs/`, with `npm run help-docs`), and its push to main triggers the site's deploy (`docs-deploy.yml`) |
 | `flowplan-admin` | `npm test`, `npm run -s lint` (biome; `npx biome check --write` formats), `npx tsc --noEmit -p .` |
 | `flowplan-app` | `npm test` (imports without `.ts`) |
 | `flowplan-desktop` | `npm run check`, `npm test` (needs `xvfb-run -a` without a display) |

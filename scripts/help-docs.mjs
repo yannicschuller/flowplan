@@ -1,38 +1,28 @@
 // The Flowplan help for "Ask AI" (lib/ai/help.ts): the documentation of
-// docs.flowplan.org, German and English, split into sections and written to
-// lib/ai/help-docs.json – part of the app, so answers about Flowplan need no
-// outside request and always match the installed version.
+// docs.flowplan.org (docs/content/docs in this repository), German and
+// English, split into sections and written to lib/ai/help-docs.json – part
+// of the app, so answers about Flowplan need no outside request and always
+// match the installed version.
 //
-//   npm run help-docs                       # ../flowplan-docs next to this repository
-//   FLOWPLAN_DOCS_DIR=/path/to/flowplan-docs npm run help-docs
-//   npm run help-docs -- --check            # compare only (npm run check:fast):
-//                                           # exit 1 when the file is out of date,
-//                                           # skipped without a docs checkout
+//   npm run help-docs                       # write lib/ai/help-docs.json
+//   npm run help-docs -- --check            # compare only (npm run check:fast,
+//                                           # tests/docs-content.test.ts):
+//                                           # exit 1 when the file is out of date
 //
 // Each section: the page (slug and title), the heading and its anchor (as
-// docs.flowplan.org builds it, lib/docs.ts headingId there) and the text as
-// paragraphs without Markdown, images or HTML.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+// docs.flowplan.org builds it, lib/docs.ts headingId in flowplan-docs) and
+// the text as paragraphs without Markdown, images or HTML.
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const docs = resolve(
-  process.env.FLOWPLAN_DOCS_DIR || join(root, "..", "flowplan-docs"),
-  "content",
-  "docs",
-);
+const docs = join(root, "docs", "content", "docs");
 const out = join(root, "lib", "ai", "help-docs.json");
 const check = process.argv.includes("--check");
-if (check && !existsSync(docs)) {
-  console.log(`help-docs: skipped – no flowplan-docs checkout at ${docs} (set FLOWPLAN_DOCS_DIR).`);
-  process.exit(0);
-}
-// Counts the docs fill in ({{facts.templates}}, lib/facts.ts there).
-let facts = {};
-try {
-  facts = JSON.parse(readFileSync(join(docs, "..", "facts.json"), "utf8"));
-} catch {}
+// Counts the docs fill in ({{facts.templates}}, lib/facts.ts there): the
+// repository's facts.json, which the docs site fetches at build time.
+const facts = JSON.parse(readFileSync(join(root, "facts.json"), "utf8"));
 
 // The docs' own syntax (lib/markdown-blocks.ts and lib/reference.ts there)
 // before the Markdown: counts filled in, generated reference tables left out
@@ -159,11 +149,11 @@ for (const [locale, dir] of [
 }
 if (check) {
   if (readFileSync(out, "utf8") === JSON.stringify(result) + "\n") {
-    console.log(`help-docs: lib/ai/help-docs.json matches ${docs}.`);
+    console.log("help-docs: lib/ai/help-docs.json matches docs/content/docs.");
     process.exit(0);
   }
   console.error(
-    `help-docs: lib/ai/help-docs.json is out of date with ${docs} – with that checkout on flowplan-docs main, run \`npm run help-docs\` and commit the file (a push to main fails CI otherwise).`,
+    "help-docs: lib/ai/help-docs.json is out of date with docs/content/docs – run `npm run help-docs` and commit the file with the docs change.",
   );
   process.exit(1);
 }

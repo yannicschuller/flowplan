@@ -17,7 +17,7 @@ Fixes #
 - [ ] `npm run typecheck` and `npm test` pass; for UI changes I ran the relevant browser tests
 - [ ] New UI texts use `t("Deutsch", "English")`, and I ran `npm run i18n`
 - [ ] It works in light and dark mode and at phone width (if UI)
-- [ ] Docs are updated in [flowplan-docs](https://github.com/yannicschuller/flowplan-docs), or nothing user-visible changed
+- [ ] Docs are updated in `docs/` (German and English, `npm run regen:docs`), or nothing user-visible changed
 - [ ] API changes: `npm run sdk` was run and the OpenAPI document is up to date
 - [ ] Database changes come with a migration and don't break existing data
 - [ ] No secrets, personal data, symlinks or unrelated files (e.g. `node_modules`) are included

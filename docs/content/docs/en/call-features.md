@@ -1,0 +1,49 @@
+---
+keywords: call, captions, live captions, subtitles, Whisper, speech recognition, poll, vote, anonymous, multiple choice, result, minutes, co-moderation, moderator, switch on microphone, switch on camera, mute, attendance, attendance list, call log, missed call, declined, share a page, follow me, guests, rights, read, comment, edit
+---
+
+# In a call: captions, polls and sharing
+
+What you can do together in a [call](/calls): switch on captions, vote, share a page with everyone and hand out roles – and who sees afterwards who was there.
+
+The tools are in the **Tools** tab below the tiles (also through **More → Tools**); what concerns one person is in the **People** tab. {since=0.14.1} Guests without an account see what they may do there: switch captions on and off, vote, accept a request.
+
+## Live captions {since=0.14.0}
+
+Under **Captions** → **Live captions for everyone** anyone in the call switches captions on or off – guests too. Everyone then sees **Captions on** at the top of the call and who switched them on; below it appears what is said, with the speaker's name. **Hide for me** hides them on your device only.
+
+- **On your own server only:** speech recognition runs through your instance's Whisper service (`CALLS_WHISPER_URL`, or its own `WHISPER_URL` without a key). If an external service is chosen for calls, or none is set up, there are no captions – they never go to an outside service.
+- **Nothing is stored:** your browser sends short pieces of your microphone to the server, only while you are saying something and your microphone is on. Neither the sound nor the text is stored; the captions are gone with the call.
+- **Not everywhere:** there are no captions in encrypted spaces, where the AI is switched off for the workspace, or when the administrators switched off live transcription. They count towards your transcription minutes (a guest's towards those of whoever switched them on).
+
+## Polls {since=0.14.0}
+
+Moderators of the call start a question with two to ten answers under **Poll** – with **Multiple choice** or a single answer, **anonymous** if you like. Everyone in the call votes, guests and listeners too, and sees the result live after voting; the vote can be changed until the end. **End poll** closes it.
+
+- **Anonymous** means: no names are stored, and the result names nobody. Otherwise each answer shows who chose it.
+- **At the end** – when someone ends the poll or the call ends – the result goes into the meeting's minutes (for a series, into those of that meeting) or as a message into the conversation of a channel or direct message. In a call on a page it stays in the call.
+- Up to three polls run at once; they are deleted with the call.
+
+## Showing a page in the call {since=0.14.0}
+
+With **Share a page** you show everyone in the call a page – a document, a database, a whiteboard, any kind of page. Whoever may edit the page can share it; you search for it (the open one is at the top) and choose what everyone in the call may do with it: **Read**, **Comment** or **Edit**.
+
+- The right applies to everyone in the call, guests and people who otherwise can't see the page too – **while they are in the call and the share runs**. Whoever leaves loses it at once; **Stop sharing** or the end of the call takes it from everyone. The server checks this on every access.
+- The page opens beside the call for everyone. With **Follow me** (on by default) you jump along when a new page is shared; **Open** brings you back.
+- Guests see the page on their guest page beside the call. This needs **Publishing & public links** – when that is off, only members get the page.
+- Pages from encrypted spaces, journals with a PIN and protected pages can't be shared.
+- The start and end of a share are in the audit log. Whoever shared it or moderates the call can stop it.
+
+## Roles in a call {since=0.14.0}
+
+In the **People** tab, moderators have these buttons next to everyone else: {since=0.14.1}
+
+- **Co-moderation** (crown): makes someone a co-moderator for this call – with all the moderators' tools (mute everyone, polls, breakout rooms …). A second click takes it back; it ends with the call. Guests and listeners can't co-moderate.
+- **Please switch on your microphone** / **Please switch on your camera**: the person sees the request with **Switch on** and **Not now**. It is switched on only if they agree – nobody switches on someone else's microphone or camera.
+- **Mute everyone** stays as it was: all microphones go off, and everyone can switch theirs on again.
+
+## Who was there {since=0.14.0}
+
+- **Attendance after a meeting:** on the page of a [meeting](/scheduled-meetings), **Attendance** lists for each call who was there – with joining, leaving and duration, guests by the name they entered. Only the organiser and whoever may edit the meeting see it.
+- **Call log in the chat:** the phone next to **Your status** in the [chat's](/chat) sidebar opens the call log: past calls in channels and direct messages with time, duration and who took part, and for you **Outgoing**, **Joined**, **Declined** or **Missed**. A number on the phone shows missed calls you haven't looked at yet. Only people who were in the call or were rung and can still read the conversation see an entry; entries are kept for 180 days.
+- **Missed call:** if it rings for you and you neither answer nor decline, you get a "Missed call" notification leading to the conversation – pushed like chat messages, and in the inbox if you want chat messages there.

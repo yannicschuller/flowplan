@@ -39,6 +39,9 @@
     "test:visual:update": "playwright test --config playwright.visual.config.ts --update-snapshots",
     "gallery": "node --import tsx scripts/gallery/run.ts",
     "help-docs": "node scripts/help-docs.mjs",
+    "docs:reference": "node scripts/docs-reference.mjs",
+    "docs:screenshots": "node scripts/docs-screenshots.mjs",
+    "regen:docs": "node scripts/docs-reference.mjs && node scripts/help-docs.mjs",
     "move": "node scripts/move.mjs",
     "marketplace-official": "node --import tsx scripts/marketplace-official.mjs",
     "shortcut-cards": "node --import tsx scripts/shortcut-cards.mjs"
