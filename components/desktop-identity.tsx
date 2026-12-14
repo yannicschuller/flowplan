@@ -82,3 +82,10 @@ export function useDesktopIdentity(workspace: { id: string; name: string; icon?:
     };
   }, []);
 }
+
+// The hook as a component of its own, so the workspace loads this module
+// only inside a desktop app with the rail (components/workspace-app.tsx).
+export function DesktopIdentity({ workspace, accent }: { workspace: { id: string; name: string; icon?: string | null }; accent: string | null | undefined }) {
+  useDesktopIdentity(workspace, accent);
+  return null;
+}

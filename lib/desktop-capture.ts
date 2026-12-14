@@ -49,7 +49,7 @@ import { recordPageEdit } from "./page-activity";
 import { pageLocationHash } from "./page-location";
 import { rowTemplates } from "./row-documents";
 import { syncDocTasks } from "./doc-tasks";
-import { appendBlocks, documentHeadings } from "./task-append";
+import { appendBlocks, contentEnd, documentHeadings } from "./task-append";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import { reminderToken, reminderWallTime, type ReminderToken } from "./task-reminder-parse";
@@ -690,6 +690,10 @@ export async function captureUndo(user: Identity, raw: unknown) {
         return digest([...(list ? itemsOf(list).slice(-items) : []), ...children.slice(start, start + input.blocks)]) === input.digest;
       };
       let start = input.at === undefined ? children.length - input.blocks : input.at;
+      // An editor that has the page open adds an empty paragraph after a
+      // list that ends the document (lib/task-append.ts, taskListEnd): the
+      // capture's blocks then end before it, and it stays.
+      if (input.at === undefined && !fits(start)) start = contentEnd(children) - input.blocks;
       // Under a heading (#1122): blocks added or removed above it since move
       // the place – then the one place that still fits, if there is one.
       if (input.at !== undefined && !fits(start)) {

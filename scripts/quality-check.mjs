@@ -139,6 +139,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // The phone parts are a candidate for loading only on phones.
 // 2026-12-09, 0.14.1: settings and monitoring tabs, the document list (#1010), numbered favourites and digit chords, discovery panels per account (#1015), phone databases (#1013), large databases' windows and deltas (#383), the wizards' entry points (each wizard itself loads when it opens) – no library slipped in, the growth is spread over these features: measured login/register 260.3, document 1446.9, workflow 1176.4, home 918.4, settings 952.5, settings section 1041.6, instance 952.0, push status 961.0 KB.
 // 2026-12-11: the checklist view (#1050: its settings, ticking and bulk actions in the database view; the list itself loads when opened, components/database-checklist.tsx), nested tag paths (#1045, lib/tag-paths.ts), calendar sync's location and attendees (#1035) and the usage card's largest tables – no library slipped in, the expand viewer (#1046) loads when it opens: measured database 1120.0 (1110.9 before these), monitoring 982.2 KB (978.0 before).
+// 2026-12-14: the My tasks batch since 0.14.2 – select sorting by the options' order (#1105, lib/option-order.ts in lib/database.ts), the count on the person's day with its zone cookie and overdue badge (#1112, lib/person-day.ts, lib/task-badge-label.ts), times in the person's clock (#1117, lib/clock-pref.ts), quick capture's task lists, reminders, #heading and folding text (#1111, #1116, #1119, #1122) and the chips' type icons (#1121) – no library slipped in: measured at 4293a898 database 1140.1, home 939.5, settings 973.6, instance 973.0, monitoring 991.2, push status 982.1 KB (805b2372 before them: 1126.0, 927.3, 961.4, 960.9, 979.0, 969.9). Trimmed afterwards, not yet measured: the option drag list (#1105) loads with the property settings, the desktop rail's identity code (desktop 1.5.0) only inside the desktop app, the start page's timer notices with the first start (#1107), and the chips' fallback icon is one the shell already carries.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -187,7 +188,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1108.7 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1140.1 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -202,16 +203,16 @@ const PAGES = [
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 918.8, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 952.9, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 939.5, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 973.6, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1042.0, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 952.4, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 973.0, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 970.5, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 991.2, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 961.5, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 982.1, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.

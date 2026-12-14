@@ -314,7 +314,6 @@ import { loadView } from "@/components/view-fallback";
 import { RecordSkeleton, rememberViewShape, ViewSkeleton } from "./skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { colorLabel } from "./color-label";
-import { OptionColorList } from "./option-color-list";
 import { FieldTypeIcon } from "./field-type-icon";
 // The views besides table, board, gallery and list load when a database
 // shows one; their placeholder has the view's shape.
@@ -371,6 +370,9 @@ import type { RowWindowInfo } from "./page-rows";
 import { downloadExport } from "./export-download";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
+// The options of a select in the property settings, with their colours
+// and drag reordering (#1105): loaded when the settings open.
+const OptionColorList = dynamic(() => loadView(() => import("./option-color-list").then((m) => ({ default: m.OptionColorList }))), { ssr: false });
 const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 export type DatabaseData = {
   images?: PageImage[];

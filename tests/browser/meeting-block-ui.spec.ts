@@ -228,7 +228,11 @@ test("the transcript is locked until switched on; edited passages are marked; hi
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(transcript).not.toHaveAttribute("contenteditable", "false");
-  await first.click();
+  // At the end of the passage's text (its last line, right): after a click
+  // in its middle the caret once stayed there, "End" not taken (CI run of
+  // 4293a898, passed on retry) – the text is then typed in the middle.
+  const passage = (await first.boundingBox())!;
+  await first.click({ position: { x: passage.width - 4, y: passage.height - 8 } });
   await page.keyboard.press("End");
   await page.keyboard.type(" Ende");
   await expect(first).toHaveText("Willkommen, heute geht es um das Budget mit Herrn Mayr. Ende");

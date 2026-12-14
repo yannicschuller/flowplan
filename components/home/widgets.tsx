@@ -46,7 +46,6 @@ import { notificationUrl, parsePageLocation, type PageLocation } from "@/lib/pag
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { dueLabel, dueState } from "@/lib/task-due";
 import { useCaptureTargets } from "../capture-target";
-import { offerUndoStart, timerChanged } from "../row-timer";
 import { Select } from "../select";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
@@ -1192,6 +1191,9 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
     const result = await run({ action: "timer.start", pageId: target.pageId, rowId: target.rowId, fieldId: target.fieldId });
     if (!result) return;
     setPicking(false);
+    // The timer's notices (components/row-timer.tsx) load with the first
+    // start, not with every signed-in page that carries the start page.
+    const { offerUndoStart, timerChanged } = await import("../row-timer");
     timerChanged();
     const text = before
       ? t(`Zeit läuft jetzt auf „${target.title}“ – „${before}“ gestoppt.`, `Now tracking “${target.title}” – “${before}” stopped.`)

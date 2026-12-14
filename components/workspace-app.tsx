@@ -130,7 +130,6 @@ import { appCopyHolds } from "@/lib/offline-assets";
 import { BUILD_META } from "@/lib/stale-copy";
 import { useOfflineRefresh } from "./offline-refresh";
 import { useDesktopOfflineKeep, useOfflineKeep } from "./use-offline-keep";
-import { useDesktopIdentity } from "./desktop-identity";
 import { optInDesktopChrome } from "@/lib/desktop-chrome";
 import type { KeepItem } from "@/lib/offline-keep";
 import { joinRefusalText } from "./join-refusal";
@@ -539,6 +538,11 @@ const Onboarding = dynamic(() => import("./onboarding").then((m) => m.Onboarding
 // A setup link (#839): only loaded when one is opened.
 const SetupLinkDialog = dynamic(() => import("./setup-link-dialog"), { ssr: false });
 const GettingStarted = dynamic(() => import("./getting-started"), { ssr: false });
+// The desktop app's instance rail (desktop 1.5.0, components/desktop-identity.tsx):
+// loaded only inside an app that has it.
+const DesktopIdentity = dynamic(() => import("./desktop-identity").then((m) => m.DesktopIdentity), { ssr: false });
+const noIdentityChange = () => () => {};
+const identityRailHere = () => !!desktopApp()?.identity;
 // Offline use offered once on a further device (#295, lib/offline-offer.ts).
 const OfflineOfferPrompt = dynamic(() => import("./offline-offer"), { ssr: false });
 const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
@@ -2192,7 +2196,10 @@ export default function WorkspaceApp({
   // day than the device's is fetched again once. Around midnight the timed
   // refresh brings the new day's count (lib/kept-answers.ts keeps nothing
   // across a quarter hour).
+  // That fetch counts as a background refresh: the timed one below waits
+  // while it is under way (backgroundRefresh), as for its own.
   const dayChecked = useRef("");
+  const backgroundRefresh = useRef(false);
   useEffect(() => {
     const zone = deviceZone();
     if (!zone) return;
@@ -2200,7 +2207,13 @@ export default function WorkspaceApp({
     const day = localToday();
     if (!boot.taskDay || boot.taskDay === day || dayChecked.current === `${boot.taskDay}|${day}`) return;
     dayChecked.current = `${boot.taskDay}|${day}`;
-    refresh({ page: false }).catch(() => {});
+    if (backgroundRefresh.current) return;
+    backgroundRefresh.current = true;
+    refresh({ page: false })
+      .catch(() => {})
+      .finally(() => {
+        backgroundRefresh.current = false;
+      });
   }, [boot.taskDay, refresh]);
   const focusTitleOf = useRef<string | null>(null);
   useEffect(() => {
@@ -2879,8 +2892,10 @@ export default function WorkspaceApp({
   }, []);
   // The desktop app's instance rail (desktop 1.5.0, lib/desktop-identity.ts):
   // this profile's tile shows the workspace's symbol on the accent the
-  // person sees, and dots for their own call and do-not-disturb.
-  useDesktopIdentity(boot.workspace, shownLook?.theme?.accent);
+  // person sees, and dots for their own call and do-not-disturb. Its code
+  // loads only inside an app with the rail (<DesktopIdentity> below); false
+  // on the server and in the first render, so hydration matches.
+  const identityRail = useSyncExternalStore(noIdentityChange, identityRailHere, () => false);
   // Pages made offline (#370) open in the editor, a database, a board or a
   // notebook. While the device's copy of the app's files does not hold
   // this page's build completely (an update whose files are not stored yet,
@@ -2917,15 +2932,16 @@ export default function WorkspaceApp({
   const live = useWorkspaceSignals(boot.user.id, boot.workspace.id, currentId, refresh, notificationSoundCheck, !signedOut);
   useNotificationSoundAlerts(boot.user.id, boot.notifications, live, notificationSoundCheck);
   useEffect(() => {
-    let polling = false;
     // Paused while the tab is hidden, made up for when it is shown (#383).
+    // One background refresh at a time: a slow one (or the day check's
+    // above) is waited for, not joined by another.
     return visiblePoll(() => {
-      if (polling) return;
-      polling = true;
+      if (backgroundRefresh.current) return;
+      backgroundRefresh.current = true;
       void refresh()
         .catch(() => {})
         .finally(() => {
-          polling = false;
+          backgroundRefresh.current = false;
         });
     }, live ? LIVE_REFRESH_MS : POLL_REFRESH_MS);
   }, [refresh, live]);
@@ -6229,6 +6245,7 @@ export default function WorkspaceApp({
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
+    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
       data-motion={motionAttribute(motion)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}

@@ -33,6 +33,23 @@ export function taskItemJson(line: Json[], options: { due?: string | null; assig
 }
 
 const isEmptyDoc = (children: PMNode[]) => children.length === 1 && children[0].type.name === "paragraph" && !children[0].content.size;
+const isEmptyParagraph = (node: PMNode | undefined) => node?.type.name === "paragraph" && !node.content.size;
+// Where "the end of the document" is for a task: an editor that has the page
+// open keeps an empty paragraph after a list that ends the document
+// (tiptap's TrailingNode) – the list still ends it, so the task joins it
+// there and the empty paragraphs stay last. Otherwise the document's end.
+export function taskListEnd(children: readonly PMNode[]) {
+  let end = children.length;
+  while (end > 0 && isEmptyParagraph(children[end - 1])) end--;
+  return end < children.length && children[end - 1]?.type.name === "taskList" ? end : children.length;
+}
+// The same for the undo of a capture: its blocks end before such empty
+// paragraphs (whatever ends the document).
+export function contentEnd(children: readonly PMNode[]) {
+  let end = children.length;
+  while (end > 0 && isEmptyParagraph(children[end - 1])) end--;
+  return end;
+}
 const sameHeading = (node: PMNode, wanted: string) => node.type.name === "heading" && node.textContent.trim().toLowerCase() === wanted;
 const levelOf = (node: PMNode) => Number(node.attrs.level || 1);
 
@@ -85,7 +102,7 @@ export function appendTask(doc: PMNode, schema: Schema, item: Json, heading = ""
   const wanted = heading.trim().toLowerCase();
   const under = kept.length ? headingInsertAt(doc, options.under) : null;
   if (under) insertAt(under.end, under.heading + 1);
-  else if (!wanted) insertAt(kept.length, 0);
+  else if (!wanted) insertAt(taskListEnd(kept), 0);
   else {
     const at = kept.findIndex((n) => sameHeading(n, wanted));
     if (at < 0) kept.push(schema.nodes.heading.create({ level: 2 }, schema.text(heading.trim())), list());
@@ -111,7 +128,7 @@ export function appendBlocks(doc: PMNode, nodes: PMNode[], options: { under?: st
   const [first, ...rest] = nodes;
   const kept = isEmptyDoc(children) && first?.type.name === "taskList" ? [] : children;
   const place = kept.length ? headingInsertAt(doc, options.under) : null;
-  const end = place ? place.end : kept.length;
+  const end = place ? place.end : first?.type.name === "taskList" ? taskListEnd(kept) : kept.length;
   const before = end > (place ? place.heading + 1 : 0) ? kept[end - 1] : undefined;
   const make = (blocks: PMNode[], at: number, merged: number) => ({
     doc: doc.type.create(doc.attrs, blocks, doc.marks),
