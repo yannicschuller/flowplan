@@ -1,17 +1,15 @@
-// The node reference of the documentation (flowplan-docs:
-// content/docs/workflow-nodes.md, en/…) names every node of the catalogue,
-// so the two cannot drift apart (docs/specs/workflows.md §14). Needs the
-// docs checkout in FLOWPLAN_DOCS_DIR (as `npm run help-docs` does).
+// The node reference of the documentation (docs/content/docs/
+// workflow-nodes.md, en/…) names every node of the catalogue, so the two
+// cannot drift apart (docs/specs/workflows.md §14).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NODE_TYPES } from "../lib/workflows/catalog";
 
-const dir = process.env.FLOWPLAN_DOCS_DIR;
-test("the documentation's node reference names every node of the catalogue", { skip: !dir && "FLOWPLAN_DOCS_DIR is not set" }, () => {
+test("the documentation's node reference names every node of the catalogue", () => {
   for (const file of ["workflow-nodes.md", "en/workflow-nodes.md"]) {
-    const path = join(dir!, "content", "docs", file);
+    const path = join("docs", "content", "docs", file);
     assert.ok(existsSync(path), path);
     const text = readFileSync(path, "utf8");
     for (const n of NODE_TYPES) assert.ok(text.includes(`\`${n.type}\``), `${file}: ${n.type}`);

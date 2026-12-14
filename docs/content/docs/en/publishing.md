@@ -1,0 +1,104 @@
+---
+keywords: publish, public, website, web, public link, custom domain, appearance, search engines, veröffentlichen
+---
+
+# Publish on the web
+
+Make a page and its sub-pages readable for everyone with the link – with a look of its own and, if you like, under your own domain. People and links with their own permissions are covered in [Sharing](/sharing).
+
+In the **Web** tab, the **Publish on the web** switch makes the page readable for everyone with the link. Then come the public link (**Copy** or open it) and the options:
+
+- **Also publish the current sub-pages**; **Add new sub-pages to the selection** brings in ones created later.
+- **Publish new sub-pages automatically** (only together with the sub-pages): pages that are later created under the published page, moved there, duplicated there or restored there – also by others and at any depth – are public without another step, with this publication's password, expiry, copy setting and look. If such a page is moved out again, it is no longer published. Never published automatically: pages you could not publish yourself (without your edit rights), journals with a PIN, workflow pages and pages of encrypted spaces. If you switch the option off, the sub-pages that joined until then stay published; new ones no longer join.
+- **Visitors may copy it into their workspace** – only what the publication shows.
+- **Show ↗ arrow after links:** whether links to the web on the published page carry the small arrow. Preset from your setting [Icon on external links](/links-and-mentions#page-links-and-mentions); publications from before this version keep the arrow. {since=0.9.7}
+- Databases appear with their views – table, board, gallery, list, feed, calendar, timeline and chart (also with series and more values) –, records and record documents. A view is only published if all properties it needs are public. Person properties, relations, formulas, rollups and internal comments stay private. Database pages use the window's full width, as in the app. {since=0.11.0}
+- **Whiteboards** can be published like any other page: visitors see the whole board read-only, with its notes, texts, shapes, frames and the images and GIFs placed on it. To arrange a board together with others, share it by link with edit access instead (see [Sharing](/sharing#editing-whiteboards-and-notebooks-with-guests)).
+- The **timeline** looks as in the app, read-only: with the period and zoom you saved in the view, the two-row axis, milestones as diamonds, titles that stay at the left edge and the chosen public properties beside them, weekends, today's line and the view's sorting. Records outside the period stay as empty rows, cut bars are marked. Dependency arrows and the critical path appear as set up – only between published records, and not when a read rule protects the dependency property. Visitors can scroll and zoom; nothing is saved. {since=0.11.0}
+- Files linked in published pages are public; other uploads are not.
+- Switching it off, deleting or moving a page out of the published tree revokes access immediately, including to files.
+- If a page has headings, visitors show its **outline** with the list icon to the right of the text (on a phone, the round button at the bottom right). It marks where you are reading and jumps to a heading on click. The browser remembers whether it is open – as in the editor.
+
+## Who can publish {since=0.11.6}
+
+Publishing needs edit rights on the page, just like creating links – someone who may only read the page can't make it public. It also works while the page is open in reading mode.
+
+When the **Publish on the web** switch is greyed out, the reason is shown below it:
+
+- **The page is locked:** unlock it in the page menu ([Page actions](/pages-and-spaces#page-actions)). A locked page is protected against every change, including changes to who can see it.
+- **The feature is switched off for the instance** (**Settings → Instance → Name & version → Features → [Features of this instance](/instance-features)** {since=0.14.1}): pages of a switched-off feature open read-only and can't be published.
+- **You don't have edit rights** on the page.
+
+Anyone who has the link can pass it on – a published page is public. To control who sees it, use a link with a [password and expiry date](/sharing#password-and-expiry-date) or [invite people](/sharing#share-a-page-with-a-person).
+
+### Who may share publicly on this instance {since=0.13.0}
+
+The administration can limit public sharing against abuse ([Account limits](/account-limits#public-sharing)): new accounts may then publish, create links in the **Links** tab and make forms public only some days after they were created and with a confirmed e-mail address, and there can be a daily limit of new public links and publications. The share dialog then greys out the switch and **+ New link** and says why – with the date it becomes possible. Sharing with people and members-only forms are not affected.
+
+## Links to other sites {since=0.13.0}
+
+On published and shared pages, public forms and shared records and whiteboards, a click on a link to another site first shows where it leads (“Open link: example.com?”) – the full address included. **Open** opens it in a new tab without passing on where the visitor came from, **Cancel** or <kbd>Esc</kbd> stays. Links within the instance, e-mail addresses and phone numbers open as before. This way nobody lands on a lookalike sign-in page unawares.
+
+## Note under public pages {since=0.13.0}
+
+When the instance links a legal notice or privacy policy, the footer of published and shared pages and public forms also says “Content created by users – the operator is not its author.” It does not appear on the sign-in page.
+
+If the instance has an [own address for public pages](/configuration-storage#own-address-for-public-pages), public links point there; old links keep working and redirect.
+
+## Light, dark and back to the view {since=0.11.0}
+
+Shared and published pages – [single shared records](/sharing#share-a-single-record) too – have a small sun or moon button at the top right. It cycles through **automatic** (like the visitor's device), **light** and **dark**. The browser remembers the choice on this device, like [Light and dark](/offline-and-apps#light-and-dark) in the app (in local storage under `flowplan-theme`, no cookie). The publisher cannot preset it: without a choice of their own, the page follows the device.
+
+- **Back to the view:** when a visitor opens a record from a view of a database, **← Back to <view>** appears above the path. It returns to the same view, month (calendar, timeline) and scroll position. For this the view and its month are part of the record's address (`?row=…&view=…&month=…`); the scroll position stays in this tab only (session storage). This works for links and publications alike. Opened from a link in a document, a relation or an address without a view, the record shows just the path.
+- **Record beside the view:** in windows from 1000 pixels wide, a record opened from a view shows in the side panel beside it – with title, public properties and text; <kbd>↑</kbd>/<kbd>↓</kbd> step through the view's records, **Open as page** leads to the record's own page. Narrower windows and ⌘/Ctrl-click open it as a page, as before. {since=0.11.0}
+- **Title in the path:** the path ends with the record's title instead of "Record"; long titles are shortened with "…", the full one is in the tooltip. If visitors may not read the title property (for example because of a restricted [visibility](/properties-and-formulas#property-visibility)), it stays "Record".
+
+## Flashcards through a link {since=0.10.0}
+
+A [flashcard deck](/flashcards) shows its **Study** view through a link with its own permissions or as a publication:
+
+- **Browse**: every card as a grid, 100 per page; a click or **Turn over** shows the back. Without JavaScript, **Turn over** folds the back open below the card. {since=0.11.0}
+- **Practise**: the focus mode with ratings, without an account. The learning state lives in the visitor's browser only (in local storage under `flowplan-study:` and the link) – no cookie, nothing goes to the server. A note says so once; **Delete progress** removes it. If the browser allows no storage, the practice lasts for that session only.
+- A study view is public only when every property of the card mapping is public; private records never become cards. Pictures come through the link, password and end date apply as to everything else.
+- Someone signed in to the workspace who may read the deck gets **Study in Flowplan** with their own learning state. A copy of the publication keeps the card mapping.
+- **Study in Flowplan** opens the deck in the app on the same study view and starts the focus mode right away – in the phone app too. If the view no longer exists, the deck's first study view opens with a note. On a custom domain there is no such button. {since=0.11.0}
+
+## How the page looks to others {since=0.11.6}
+
+Published and link-shared pages look the way you see them: where the page icon sits (above or next to the title), your font and whether done tasks are struck through come from your settings under **Appearance & language** when you publish or create the link. In the share dialog's **Web** tab you can change them for one publication (**Page icon**, **Font**, **Strike through done tasks**) without changing your own settings. Light or dark mode and language are the visitor's own.
+
+## Previews in messengers and social networks {since=0.11.6}
+
+When you share the address of a publication in a messenger or social network, the preview shows the page's title, the start of its text (about 200 characters) and its cover image. A page without text, or with a cover colour instead of an image, shows only the title. If the publication is behind a password or has expired, the preview shows nothing of the page, only Flowplan's general one. The same goes for named links from the **Links** tab.
+
+## Report content {since=0.12.4}
+
+Under every published page, the footer holds the link **Report content**. Through it, visitors without an account report content they believe is illegal or breaks the instance's rules – with a reason, a description and (except for abuse material) name and e-mail address; the reported page is fixed. The report goes to the instance's admins. If they then end the publication, you get a statement of reasons by e-mail and in the inbox – with the reason, a note and where to turn to, but without the notifier's name. Admins can switch reports off; then the link is missing. More under [Reports of public content](/content-reports).
+
+## Appearance
+
+In the **Web** tab, **Appearance** folds open below the options. There you set the look of the publication: **logo** and **favicon** (an HTTPS address or an uploaded file the publication shows), **accent colour**, **footer text** and **hide “Published with Flowplan”** – applied with **Save appearance**.
+
+## Custom domain
+
+When it is switched on under **Settings → Instance → Extensions & domains** (**Custom domains for publications**), a publication can also be shown under your domain, such as `docs.example.org`:
+
+::: steps
+
+1. In the **Web** tab, open **Custom domain**, enter the domain and choose **Add domain**.
+2. At your DNS provider create the TXT record shown: name `_flowplan-verify.docs.example.org`, value `flowplan-verify-…`. Only this TXT record verifies the domain.
+3. Point the domain at the Flowplan instance with a CNAME (or A/AAAA) record.
+4. Choose **Check now**. The reverse proxy obtains the HTTPS certificate – see [Custom domains for publications](/coolify-and-proxy#custom-domains-for-publications).
+
+:::
+
+**Set up a custom domain …** does it step by step: the domain, the DNS records with copy buttons (names without the zone, one line per common provider), the check explained, HTTPS, which page it shows, a summary. **Just add it** on the first step adds the domain as before. {since=0.14.1}
+
+A verified domain stays verified until you remove it – including domains verified another way in the past. A domain that is still not verified after 7 days is released again; after that someone else may enter it.
+
+Under the domain there are short addresses (`/` for the start page, `/<page ID>` for sub-pages), a `sitemap.xml` and `robots.txt` of its own, and search engines may index the pages; the `/share/…` link names them as the canonical address. The domain shows only this publication: no sign-in, no app, no API apart from the publication's read access, no cookies, and the pages cannot be embedded in other sites.
+
+Publications with a password cannot be shown under a custom domain. When the publication ends, the domain answers with 404.
+
+> [!WARNING]
+> Embedded videos and external images load content from their provider when viewed. This also applies to published pages.

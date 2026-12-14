@@ -18,7 +18,7 @@ Don't trust a hard-coded list; read it from the code each run:
 - Desktop: `flowplan-desktop/strings.js`, `flowplan-desktop/locales/`.
 - Store: `flowplan-app/store/app-store/<locale>/`, `store/google-play/<locale>/`.
 - Website: `flowplan-website/locales/`, its language switch.
-- Docs: `flowplan-docs/content/docs/` (DE), `en/`, any other language folder (e.g. `fr/`).
+- Docs: `docs/content/docs/` of `flowplan` (DE), `en/`, any other language folder (e.g. `fr/`).
 - Services: `flowplan-discord-bot/src/translations.js` and `language.js`, `flowplan-ask`, `flowplan-vote`, `flowplan-translate`, `flowplan-billing`, `flowplan-marketplace`, `flowplan-admin`, `flowplan-status` (their `t(de, en)` texts and locale files).
 - The tool's own list: `flowplan-translate/components.json` (which catalogue is translated into which language).
 

@@ -14,7 +14,7 @@ All under `yannicschuller`. Clone or add (`add_repo`) any that are missing in th
 | Repo | What | Checks | Build / deploy |
 |---|---|---|---|
 | `flowplan` | Next.js 16 server (read `node_modules/next/dist/docs/` before Next APIs, see AGENTS.md) | `npx tsc --noEmit`, `npm test`, relevant `npx playwright test …` | `docker.yml` (dispatch, empty version → `:beta`), `ci.yml`, `visual.yml` |
-| `flowplan-docs` | Docs DE (`content/docs/*.md`) + EN (`content/docs/en/*.md`) | `ci.yml` | `deploy.yml`, `docker.yml` |
+| `flowplan-docs` | The docs **site** only (rendering, search, routes); its content is `docs/` of `flowplan` (DE `docs/content/docs/*.md`, EN `docs/content/docs/en/*.md`), fetched at build time | `ci.yml` | `deploy.yml`, `docker.yml`; a push to `flowplan` main touching `docs/` dispatches its deploy (`docs-deploy.yml`) |
 | `flowplan-app` | Expo app iOS/Android | `npm test` (imports without `.ts`) | `build.yml` (platform both/ios/android, build number, upload) |
 | `flowplan-desktop` | Desktop app | `ci.yml` | `release.yml` |
 | `flowplan-website` | Website | `ci.yml` | `docker.yml` |
@@ -83,8 +83,8 @@ Set labels now – the type label (categorise if missing, see Labels) plus the s
 
 1. Merge the agents' branches (merge commit if `main` moved; never rewrite others' history). Resolve conflicts properly.
 2. Run the checks of every touched repo (table above). Restore `next-env.d.ts` after Next tooling. UI changes: look at them (Playwright screenshot with `executablePath: '/opt/pw-browsers/chromium'`).
-3. **Docs** in `flowplan-docs`, German **and** English, natural wording, the matching existing page. Then in `flowplan` run `npm run help-docs` and commit the result.
-   - The docs go live on every push, before the release. Mark every new or changed section with the docs' version marker for the **next** server release (syntax in the flowplan-docs README; the next version is the latest `vX.Y.Z` tag plus one patch, unless a minor release is planned). The site shows "New in X.Y.Z · in the :beta image" until that version is released and "Since X.Y.Z" afterwards. Desktop- and app-only docs carry no server version marker.
+3. **Docs** in `docs/content/docs` of `flowplan` (not flowplan-docs, which only renders them), German **and** English, natural wording, the matching existing page, in the **same commit** as the code. Then run `npm run help-docs` (and `npm run docs:reference` when shortcuts, slash entries, workflow nodes or environment variables changed; `npm run regen:docs` does both) and commit the result with it. `tests/docs-content.test.ts` checks links, anchors, markers, screenshots and the reference data.
+   - The docs go live on every push, before the release. Mark every new or changed section with the docs' version marker for the **next** server release (syntax in the flowplan-docs README, the site's repository; the next version is the latest `vX.Y.Z` tag plus one patch, unless a minor release is planned). The site shows "New in X.Y.Z · in the :beta image" until that version is released and "Since X.Y.Z" afterwards. Desktop- and app-only docs carry no server version marker.
 4. **Release notes:** every user-facing change adds one fragment `release-notes/unreleased/<short-slug>.json` in the same commit – `{ "section": "features|improvements|fixes|security|breaking", "de": "…", "en": "…", "issues": [n] }` (optional `fr`/`zh`), one short line per language for people using Flowplan, no CI/tests/refactor noise. A file of its own per change, so branches never conflict over the notes; never edit `release-notes/<version>.json` (the release workflow writes it from the fragments). Check with `node --import tsx --test tests/release-notes.test.ts`.
 5. Visual tests that change on purpose: run `visual.yml` with `update=true`, then fast-forward `origin/visual-baselines` into main.
 

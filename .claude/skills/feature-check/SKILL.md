@@ -28,7 +28,7 @@ Check every row against every surface that applies. Use one Explore subagent per
 
 | Surface | Where | Belongs there when |
 |---|---|---|
-| Docs | `flowplan-docs/content/docs/*.md` (DE), `en/` (EN), other language folders; nav groups; `{since=…}` markers; `content/reference.json` | every user-visible feature and every setting/env var; markers on new sections |
+| Docs | `flowplan`: `docs/content/docs/*.md` (DE), `en/` (EN), other language folders; `{since=…}` markers; `docs/content/reference.json`; nav groups in flowplan-docs `lib/docs.ts` (the site) | every user-visible feature and every setting/env var; markers on new sections |
 | Help docs in the app | `flowplan`: `npm run help-docs` result committed | after every docs change |
 | Feature assistant (server) | `lib/feature-assistant/` questions and rules | every switchable block |
 | Website configurator | `flowplan-website/lib/configurator/` (`feature-catalog.json`, `vendor.json`, `catalog.ts`, `compose.ts`), its questions | every switchable block; the vendored catalogue equal to the server's (`vendor-check.ts`) |
@@ -54,7 +54,7 @@ Then **one** `AskUserQuestion` round (multiSelect, recommended first, max 4 ques
 
 - One subagent per repository in its own worktree (create it by hand: `git worktree add -q -b <name> .claude/worktrees/<name> origin/main`, give the agent the explicit path; never rely on automatic isolation for another repository). Brief: the gap list, the repository's rules (its CLAUDE.md/AGENTS.md), its checks, "commit, don't push".
 - Vendored catalogues are regenerated with their scripts, never edited by hand (`npm run feature-catalog` in flowplan-ask, the website's vendor step).
-- Docs: DE and EN, version markers for the next server release, then `npm run help-docs` in the server and commit both together.
+- Docs: in `docs/` of `flowplan`, DE and EN, version markers for the next server release, then `npm run help-docs` and commit both with the code change. The site deploys from flowplan-docs by itself.
 - Merge, run every touched repository's checks, then `/ship`. Website changes go to `beta` first when Yannic wants a preview; flowplan-ask's main deploys live, so push it there only with the release when it describes unreleased features.
 - Commit subject: `Feature check: <feature or area> – <what>` (the next run uses `git log --grep "Feature check:"` in each repository to find the last run).
 

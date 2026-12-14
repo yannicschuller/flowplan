@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping to improve the docs! Small fixes can also go straight to a pull request in [flowplan-docs](https://github.com/yannicschuller/flowplan-docs) – every page has an "Edit on GitHub" link.
+        Thanks for helping to improve the docs! Small fixes can also go straight to a pull request: the pages live in [`docs/content/docs`](https://github.com/yannicschuller/flowplan/tree/main/docs/content/docs) of this repository (English in `en/`), and every page has an "Edit on GitHub" link. Problems with the docs site itself belong in [flowplan-docs](https://github.com/yannicschuller/flowplan-docs).
   - type: checkboxes
     id: searched
     attributes:

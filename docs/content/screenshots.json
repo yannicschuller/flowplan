@@ -1,0 +1,386 @@
+{
+  "maxWidth": 1360,
+  "maxBytes": 61440,
+  "shots": [
+    {
+      "page": "first-steps",
+      "section": {
+        "de": "die-erste-seite",
+        "en": "your-first-page"
+      },
+      "scene": "new-page",
+      "variant": "desktop",
+      "crop": {
+        "x": 460,
+        "y": 100,
+        "width": 520,
+        "height": 545
+      },
+      "alt": {
+        "de": "Der Dialog „Neue Seite“: oben das Feld für den Namen, darunter die Seitentypen Dokument, Datenbank, Whiteboard, Journal, Dashboard, Notizbuch, Workflow und Vorlage, unten der Bereich und „Seite erstellen“",
+        "en": "The New page dialog: the name field at the top, below it the page types Document, Database, Whiteboard, Journal, Dashboard, Notebook, Workflow and Template, the space and Create page at the bottom"
+      },
+      "caption": {
+        "de": "Eine neue Seite: Name, Seitentyp und Bereich.",
+        "en": "A new page: name, page type and space."
+      }
+    },
+    {
+      "page": "first-steps",
+      "section": {
+        "de": "finden-statt-suchen",
+        "en": "find-instead-of-search"
+      },
+      "scene": "search-palette",
+      "variant": "desktop",
+      "crop": {
+        "x": 445,
+        "y": 55,
+        "width": 550,
+        "height": 800
+      },
+      "alt": {
+        "de": "Die Schnellsuche mit dem Suchbegriff „Pro“: Filter nach Art, Bereich und Schlagwort, darunter die Treffer – Datenbanken, Dokumente und Einträge mit ihrem Bereich und dem markierten Wort",
+        "en": "Quick search with the term “Pro”: filters by kind, space and tag, below them the hits – databases, documents and records with their space and the matched word highlighted"
+      },
+      "caption": {
+        "de": "Die Schnellsuche mit Filtern und markierten Treffern.",
+        "en": "Quick search with filters and highlighted hits."
+      }
+    },
+    {
+      "page": "pages-and-spaces",
+      "section": {
+        "de": "seitenaktionen",
+        "en": "page-actions"
+      },
+      "scene": "page-menu",
+      "variant": "desktop",
+      "crop": {
+        "x": 480,
+        "y": 0,
+        "width": 960,
+        "height": 820
+      },
+      "alt": {
+        "de": "Die Seite „Project brief“ mit geöffnetem Menü ⋯ rechts oben: Darstellung, Bearbeiten (Duplizieren, Verschieben, In Datenbank verschieben, Als Vorlage speichern …), Teilen und Exportieren, Ansicht und Verwalten",
+        "en": "The page “Project brief” with the ⋯ menu open at the top right: Appearance, Edit (Duplicate, Move, Move into database, Save as template …), Share & export, View and Manage"
+      },
+      "caption": {
+        "de": "Die Seitenaktionen im Menü ⋯ oben rechts.",
+        "en": "The page actions in the ⋯ menu at the top right."
+      }
+    },
+    {
+      "page": "pages-and-spaces",
+      "section": {
+        "de": "bereiche-verwalten",
+        "en": "manage-spaces"
+      },
+      "scene": "space-manager",
+      "variant": "desktop",
+      "crop": {
+        "x": 340,
+        "y": 115,
+        "width": 730,
+        "height": 670
+      },
+      "alt": {
+        "de": "Der Dialog „Bereich verwalten“ für den Teamspace: links Allgemein, Zugriff, Darstellung sowie Lesen und Bibliothek, rechts der Name, Inhaltspflege, Bereich duplizieren und in der Gefahrenzone Bereich löschen",
+        "en": "The Manage space dialog for the Teamspace: General, Access, Appearance and Reading and library on the left, the name, content upkeep, duplicate space and, in the danger zone, delete space on the right"
+      },
+      "caption": {
+        "de": "Einen Bereich verwalten: Name, Zugriff, Darstellung und mehr.",
+        "en": "Managing a space: name, access, appearance and more."
+      }
+    },
+    {
+      "page": "databases",
+      "section": {
+        "de": "eintraege",
+        "en": "records"
+      },
+      "scene": "record-dialog",
+      "variant": "desktop",
+      "crop": {
+        "x": 310,
+        "y": 40,
+        "width": 820,
+        "height": 810
+      },
+      "alt": {
+        "de": "Ein Eintrag „Simplify onboarding“ im Dialog: Eigenschaften Status, Priorität, Fällig, Erinnerung und Schlagwörter, darunter verwandte Seiten und der Inhalt mit Werkzeugleiste",
+        "en": "The record “Simplify onboarding” in its dialog: the properties Status, Priority, Due, Reminder and Tags, below them related pages and the content with its toolbar"
+      },
+      "caption": {
+        "de": "Ein Eintrag mit seinen Eigenschaften und eigenem Inhalt.",
+        "en": "A record with its properties and its own content."
+      }
+    },
+    {
+      "page": "databases",
+      "section": {
+        "de": "filtern-sortieren-gruppieren",
+        "en": "filter-sort-group"
+      },
+      "scene": "database-filter",
+      "variant": "desktop",
+      "crop": {
+        "x": 250,
+        "y": 150,
+        "width": 1170,
+        "height": 560
+      },
+      "alt": {
+        "de": "Die Datenbank „Projects“ als Tabelle mit geöffnetem Filtermenü: noch keine Filter, „Bedingung hinzufügen“ und „Erweitert“; daneben Sortieren, Gruppieren, Eigenschaften und Suche",
+        "en": "The “Projects” database as a table with the filter menu open: no filters yet, Add condition and Advanced; next to it Sort, Group, Properties and Search"
+      },
+      "caption": {
+        "de": "Filter, Sortierung und Gruppierung über der Tabelle.",
+        "en": "Filter, sort and group above the table."
+      }
+    },
+    {
+      "page": "whiteboards",
+      "section": {
+        "de": "werkzeuge",
+        "en": "tools"
+      },
+      "scene": "whiteboard-insert",
+      "variant": "desktop",
+      "crop": {
+        "x": 230,
+        "y": 180,
+        "width": 620,
+        "height": 540
+      },
+      "alt": {
+        "de": "Ein Whiteboard mit der Werkzeugleiste links und dem geöffneten Menü „Einfügen“: Bild, Emoji, Seitenlink, Einbetten, Import, Stempel, neue Seite, Zeitleiste, Mermaid/PlantUML, Beziehungen als Diagramm, Vorlagen, Formenbibliothek und Racks",
+        "en": "A whiteboard with the toolbar on the left and the Insert menu open: Image, Emoji, Link page, Embed, Import, Stamp, New page, Timeline, Mermaid/PlantUML, Relations as diagram, Templates, Shape library and Racks"
+      },
+      "caption": {
+        "de": "Das Menü „Einfügen“ neben der Werkzeugleiste.",
+        "en": "The Insert menu beside the toolbar."
+      }
+    },
+    {
+      "page": "journal",
+      "section": {
+        "de": "tagesvorlage",
+        "en": "daily-template"
+      },
+      "scene": "journal-settings",
+      "variant": "desktop",
+      "crop": {
+        "x": 340,
+        "y": 95,
+        "width": 760,
+        "height": 700
+      },
+      "alt": {
+        "de": "Der Dialog „Journal einrichten“ auf dem Reiter Vorlage: die aktuelle Vorlage, „Aus Vorlagen wählen“ und, für Aufgaben, wohin übernommene Aufgaben kommen und was mit offenen Aufgaben des Vortags geschieht",
+        "en": "The Set up journal dialog on the Template tab: the current template, Choose from templates and, for tasks, where carried-over tasks go and what happens to the open tasks of the day before"
+      },
+      "caption": {
+        "de": "Die Tagesvorlage und offene Aufgaben in den Journal-Einstellungen.",
+        "en": "The daily template and open tasks in the journal settings."
+      }
+    },
+    {
+      "page": "tasks-in-documents",
+      "section": {
+        "de": "aufgaben-mit-person-und-datum",
+        "en": "tasks-with-assignee-and-date"
+      },
+      "scene": "tasks",
+      "variant": "desktop",
+      "crop": {
+        "x": 300,
+        "y": 60,
+        "width": 1140,
+        "height": 780
+      },
+      "alt": {
+        "de": "Die Seite „Meine Aufgaben“: oben „Aufgabe hinzufügen“, Filter, Eigenschaften und Suche, darunter die Aufgaben nach Überfällig, Heute und Nächste 7 Tage gruppiert, mit Seite, Status, Fälligkeit und Person",
+        "en": "The My tasks page: Add a task, Filters, Properties and Search at the top, below them the tasks grouped into Overdue, Today and Next 7 days, with page, status, due date and person"
+      },
+      "caption": {
+        "de": "Meine Aufgaben: alles aus Dokumenten, Journalen und Datenbanken.",
+        "en": "My tasks: everything from documents, journals and databases."
+      }
+    },
+    {
+      "page": "chat",
+      "section": {
+        "de": "",
+        "en": ""
+      },
+      "scene": "chat-general",
+      "variant": "desktop",
+      "alt": {
+        "de": "Der Chat mit dem Kanal #General eines Bereichs: links in der Seitenleiste die Kanäle und Direktnachrichten, in der Mitte eine Nachricht von Mara Lindqvist, unten das Eingabefeld mit Formatierung, Erwähnung und Anhang",
+        "en": "Chat with a space's #General channel: the channels and direct messages in the sidebar on the left, a message from Mara Lindqvist in the middle, the message field with formatting, mention and attachment at the bottom"
+      },
+      "caption": {
+        "de": "Ein Kanal im Chat, mit Kanälen und Direktnachrichten in der Seitenleiste.",
+        "en": "A channel in chat, with channels and direct messages in the sidebar."
+      }
+    },
+    {
+      "page": "chat",
+      "section": {
+        "de": "kanaleinstellungen",
+        "en": "channel-settings"
+      },
+      "scene": "chat-channel-settings",
+      "variant": "desktop",
+      "crop": {
+        "x": 340,
+        "y": 140,
+        "width": 760,
+        "height": 640
+      },
+      "alt": {
+        "de": "Die Kanaleinstellungen auf dem Reiter Berechtigungen: wer neue Beiträge schreibt (alle mit Zugriff, nur Bearbeitende, nur Kanal-Admins), Antworten nur in Threads und der langsame Modus",
+        "en": "Channel settings on the Permissions tab: who writes new posts (everyone with access, editors only, channel admins only), replies in threads only and slow mode"
+      },
+      "caption": {
+        "de": "Wer in einem Kanal schreiben darf.",
+        "en": "Who may write in a channel."
+      }
+    },
+    {
+      "page": "import-export-versions",
+      "section": {
+        "de": "importieren",
+        "en": "import"
+      },
+      "scene": "import-wizard",
+      "variant": "desktop",
+      "crop": {
+        "x": 210,
+        "y": 30,
+        "width": 1020,
+        "height": 840
+      },
+      "alt": {
+        "de": "Der Import-Assistent im ersten von fünf Schritten: ein Feld zum Ablegen einer Datei, eine Suche und die Quellen Notion, Markdown, Obsidian, AFFiNE, Anytype, Confluence, Evernote, Google Docs, Word, GoodNotes, PDF, CSV und Excel, Jira oder Trello, Excalidraw, Anki und Slack",
+        "en": "The import assistant at the first of five steps: a drop zone for a file, a search and the sources Notion, Markdown, Obsidian, AFFiNE, Anytype, Confluence, Evernote, Google Docs, Word, GoodNotes, PDF, CSV and Excel, Jira or Trello, Excalidraw, Anki and Slack"
+      },
+      "caption": {
+        "de": "Der Import-Assistent erkennt, woher eine Datei kommt.",
+        "en": "The import assistant recognises where a file comes from."
+      }
+    },
+    {
+      "page": "import-export-versions",
+      "section": {
+        "de": "versionsverlauf",
+        "en": "version-history"
+      },
+      "scene": "version-history",
+      "variant": "desktop",
+      "crop": {
+        "x": 400,
+        "y": 320,
+        "width": 655,
+        "height": 280
+      },
+      "alt": {
+        "de": "Der Dialog „Versionsverlauf“ mit dem Knopf „Aktuelle Version speichern“ und einer automatischen Version der Seite „Project brief“ mit Datum, Uhrzeit, „Änderungen“ und „Wiederherstellen“",
+        "en": "The Version history dialog with the Save current version button and an automatic version of the page “Project brief” with date, time, Changes and Restore"
+      },
+      "caption": {
+        "de": "Eine Version ansehen oder wiederherstellen.",
+        "en": "Viewing or restoring a version."
+      }
+    },
+    {
+      "page": "settings",
+      "section": {
+        "de": "einstellungen-uebersicht-und-suche",
+        "en": "settings-overview-and-search"
+      },
+      "scene": "settings-home",
+      "variant": "desktop",
+      "crop": {
+        "x": 290,
+        "y": 20,
+        "width": 1150,
+        "height": 800
+      },
+      "alt": {
+        "de": "Die Startseite der Einstellungen: links die Gruppen Persönlich, Verbindungen und Arbeitsbereich, rechts die Suche, die Einstellungsstufen Einsteiger, Normal und Experte und Karten zu Konto und Sicherheit, Einrichtung, Speicher und dem Arbeitsbereich",
+        "en": "The settings start page: the groups Personal, Connections and Workspace on the left, the search, the settings levels Beginner, Normal and Expert and cards for account and security, your setup, storage and the workspace on the right"
+      },
+      "caption": {
+        "de": "Die Übersicht der Einstellungen mit Suche und Einstellungsstufe.",
+        "en": "The settings overview with search and settings level."
+      }
+    },
+    {
+      "page": "settings",
+      "section": {
+        "de": "funktionen-ein-und-ausblenden",
+        "en": "show-and-hide-features"
+      },
+      "scene": "settings-features",
+      "variant": "desktop",
+      "crop": {
+        "x": 430,
+        "y": 60,
+        "width": 1010,
+        "height": 720
+      },
+      "alt": {
+        "de": "Die Einstellungsseite „Funktionen“: oben der Funktions-Assistent, darunter die Bausteine als Karten mit Schalter, etwa Dokumente, Notizbücher und Handschrift, PDF-Anmerkungen, Whiteboards und draw.io-Diagramme",
+        "en": "The Features settings page: the feature assistant at the top, below it the building blocks as cards with a switch, such as Documents, Notebooks & handwriting, PDF annotation, Whiteboards and draw.io diagrams"
+      },
+      "caption": {
+        "de": "Bausteine als Karten: was du nicht brauchst, blendest du aus.",
+        "en": "Building blocks as cards: hide what you don't need."
+      }
+    },
+    {
+      "page": "forms",
+      "section": {
+        "de": "formular-gestalten",
+        "en": "design-a-form"
+      },
+      "scene": "database-form",
+      "variant": "desktop",
+      "pending": true,
+      "alt": {
+        "de": "Die Formularansicht der Datenbank „Projects“: die Fragen zu den Eigenschaften der Datenbank mit ihren Einstellungen und oben die Knöpfe zum Teilen des Formulars",
+        "en": "The form view of the “Projects” database: the questions for the database's properties with their settings and the buttons for sharing the form at the top"
+      },
+      "caption": {
+        "de": "Ein Formular entsteht aus den Eigenschaften der Datenbank.",
+        "en": "A form is made from the database's properties."
+      }
+    },
+    {
+      "page": "forms",
+      "section": {
+        "de": "formular-teilen",
+        "en": "share-a-form"
+      },
+      "scene": "form-public",
+      "variant": "desktop",
+      "crop": {
+        "x": 380,
+        "y": 110,
+        "width": 680,
+        "height": 790
+      },
+      "alt": {
+        "de": "Das geteilte Formular „Projects“, wie es Besucher sehen: der Hinweis, dass es nicht speichert, wer antwortet, die Felder Name, Status, Priorität, Fällig und Schlagwörter und der Knopf „Antwort senden“",
+        "en": "The shared form “Projects” as visitors see it: a note that it does not record who answers, the fields Name, Status, Priority, Due and Tags and the Send answer button"
+      },
+      "caption": {
+        "de": "Ein geteiltes Formular, ohne Konto auszufüllen.",
+        "en": "A shared form, filled in without an account."
+      }
+    }
+  ]
+}

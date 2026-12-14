@@ -1,0 +1,53 @@
+---
+keywords: mcp, tools, change pages, database views, spaces, upload files, workflows
+---
+
+# MCP: tools in detail
+
+How the [MCP tools](/mcp#tools) change pages, databases, spaces, files, workflows and features. Setup, permissions and security notes are under [MCP: AI assistants](/mcp).
+
+## Change pages {since=0.9.8}
+
+`update_page` replaces a document's text with Markdown (`mode: "replace"`, the default), adds it at the end (`"append"`), or replaces one section: `section` names a heading, and the heading with everything below it up to the next heading of the same or a higher level is replaced. If the Markdown starts with a heading, it takes the old heading's place; otherwise the heading stays. If the heading doesn't exist or appears more than once, the assistant gets the list of headings (pick a duplicate with `occurrence`). Before every replacement Flowplan keeps the text as a [version](/import-export-versions#version-history), and open editors see the change right away.
+
+`read_page` also returns the document's `revision`. Pass it to `update_page`: if the page changed in the meantime – also through someone typing in the editor – the change is refused, and the assistant reads the page again instead of overwriting newer text. `update_page` only changes documents; locked pages and pages in [encrypted spaces](/encrypted-spaces) are refused.
+
+`move_page` follows the same rules as moving in the sidebar: editor rights at both ends, and never below the page itself or one of its sub-pages. `trash_page` and `trash_record` only move to the [trash](/pages-and-spaces#trash) – you restore from there under **Trash → Restore**, and the answer says how long the trash keeps it. **Permanent deletion is not available over MCP.**
+
+`set_task` changes one task without replacing the text: check or uncheck it, set its state, its due date or its assignee (by e-mail address or name; the person is notified). `read_page`, `get_record` and `my_tasks` name each task by `index` and `key`; with both, `set_task` refuses if the task changed in the meantime. The task's text alone works too, as long as it is unique.
+
+In addition, each page is available as a **resource** `flowplan://page/<ID>` (your favourites are listed). There are two **prompts**: *Summarize a page* and *Plan my day*.
+
+## Database properties {since=0.13.2}
+
+With `properties`, a new database from `create_page` gets exactly these [properties](/database-properties) after its title property "Name" instead of the task list (Status, Priority …) – each with `name`, `type` and the settings of its type (options, number format, linked database, formula …; the tool lists them all). If one is refused, no database is created.
+
+`add_property` adds a property (`position: 1`: right after the title). `update_property` renames, moves and changes type and settings; `renameOptions` takes the records along. A new type keeps the stored values as they are – as in Flowplan. `read_page` and `query_database` list the properties with ID and type.
+
+`delete_property` works like **Delete** in **Edit property**: **the values in that column disappear from every record.** Flowplan keeps the state before as a [version](/import-export-versions#version-history) to restore. Edit rights are needed; read tokens, locked databases and [encrypted spaces](/encrypted-spaces) are refused.
+
+## Database views {since=0.13.3}
+
+`set_view` creates a [view](/views), changes one (`view`: ID or name) or deletes it (`delete: true`): name, layout, `groupBy`, `subGroupBy`, date properties, `filters` or nested `filterGroup`, `sorts`, visible `properties` and layout settings. Errors list the valid properties, operators and layouts; `read_page` and `query_database` list the views. Conditions on properties you can't read stay hidden and unchanged.
+
+## Spaces {since=0.13.3}
+
+`create_space` creates a [space](/pages-and-spaces#manage-spaces) with name, icon, `library` and `private`, with `parentId` a [sub-space](/subspaces); it needs editor rights in the workspace (no guests). `update_space` changes name, icon and library for the space's managers. [Encrypted spaces](/encrypted-spaces) stay in Flowplan.
+
+## Upload files {since=0.13.3}
+
+`upload_file` stores a picture or file on a page – base64 `content` with a `name`, or a public https `url` (no internal addresses). It returns `/api/files/<ID>` and a `markdown` snippet (picture or link) for `update_page` or `append_to_page`; `asFilePage` makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use `url` for larger files.
+
+## Workflows
+
+For [workflows](/workflows) there are `list_workflows`, `get_workflow`, `get_workflow_catalog`, `list_workflow_runs`, `get_workflow_run` (reading) and, with a write token, `save_workflow_draft` (graph JSON into the draft, also as a new workflow page – with the check), `test_workflow` (always a dry run {since=0.10.0}) and `run_workflow` (only workflows with a manual trigger). **Activating and deciding approvals are not available over MCP** – those are a person's decisions about rights. So an assistant builds drafts, and you check and activate them in Flowplan.
+
+Over MCP, `test_workflow` only runs as a **dry run without outside connections**: no e-mail, no chat message and no HTTP request – not even one the node allows in dry runs. You start a real test run yourself in Flowplan. So an assistant misled by text it read cannot send data out by testing a draft it wrote itself. {since=0.10.0}
+
+## Features {since=0.13.0}
+
+`list_features` lists every building block of the [feature assistant](/feature-assistant) with its group and whether it is on for you. If one is off, `offAt` says where: `instance` (switched off for everyone by the administration), `workspace` (by the workspace's owners, only with `workspaceId`) or `person` (hidden by you or by the instance's default); `mayChange` says whether `set_my_features` can change it for you.
+
+`set_my_features` hides (`hide`) or shows (`show`) blocks for you – with the same rules as **Settings → Features**: hiding takes along what needs the block, showing brings what it needs. What is switched off for the instance or the workspace can't be shown – that is refused. If you already have something of a hidden block, the answer names it under `warnings`; it is kept. `useDefault` goes back to the instance's default.
+
+`propose_instance_features` changes nothing on the instance – not even with an admin's token. It returns a [setup link](/feature-assistant#pass-it-on-as-a-link), a short summary and the same settings file: an admin opens the link signed in in the browser, checks the proposal and applies it there. That is why read tokens can use it too.
