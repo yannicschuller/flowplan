@@ -119,7 +119,6 @@ import { appCopyHolds } from "@/lib/offline-assets";
 import { BUILD_META } from "@/lib/stale-copy";
 import { useOfflineRefresh } from "./offline-refresh";
 import { useDesktopOfflineKeep, useOfflineKeep } from "./use-offline-keep";
-import { useDesktopIdentity } from "./desktop-identity";
 import { optInDesktopChrome } from "@/lib/desktop-chrome";
 import type { KeepItem } from "@/lib/offline-keep";
 import { joinRefusalText } from "./join-refusal";
@@ -528,6 +527,11 @@ const Onboarding = dynamic(() => import("./onboarding").then((m) => m.Onboarding
 // A setup link (#839): only loaded when one is opened.
 const SetupLinkDialog = dynamic(() => import("./setup-link-dialog"), { ssr: false });
 const GettingStarted = dynamic(() => import("./getting-started"), { ssr: false });
+// The desktop app's instance rail (desktop 1.5.0, components/desktop-identity.tsx):
+// loaded only inside an app that has it.
+const DesktopIdentity = dynamic(() => import("./desktop-identity").then((m) => m.DesktopIdentity), { ssr: false });
+const noIdentityChange = () => () => {};
+const identityRailHere = () => !!desktopApp()?.identity;
 // Offline use offered once on a further device (#295, lib/offline-offer.ts).
 const OfflineOfferPrompt = dynamic(() => import("./offline-offer"), { ssr: false });
 const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
@@ -2865,8 +2869,10 @@ export default function WorkspaceApp({
   }, []);
   // The desktop app's instance rail (desktop 1.5.0, lib/desktop-identity.ts):
   // this profile's tile shows the workspace's symbol on the accent the
-  // person sees, and dots for their own call and do-not-disturb.
-  useDesktopIdentity(boot.workspace, shownLook?.theme?.accent);
+  // person sees, and dots for their own call and do-not-disturb. Its code
+  // loads only inside an app with the rail (<DesktopIdentity> below); false
+  // on the server and in the first render, so hydration matches.
+  const identityRail = useSyncExternalStore(noIdentityChange, identityRailHere, () => false);
   // Pages made offline (#370) open in the editor, a database, a board or a
   // notebook. While the device's copy of the app's files does not hold
   // this page's build completely (an update whose files are not stored yet,
@@ -6032,6 +6038,7 @@ export default function WorkspaceApp({
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
+    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
       data-motion={motionAttribute(motion)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}

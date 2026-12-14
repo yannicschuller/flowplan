@@ -95,7 +95,11 @@ test("reports once all is known, once per state, and only with a bridge of versi
 
 test("wired into the workspace, the call and the status dialog; nothing about others", () => {
   const shell = read("components/workspace-app.tsx");
-  assert.match(shell, /useDesktopIdentity\(boot\.workspace, shownLook\?\.theme\?\.accent\);/);
+  // Loaded only inside an app with the rail: the shell renders the hook's
+  // component, the module comes with it.
+  assert.match(shell, /\{identityRail && <DesktopIdentity workspace=\{boot\.workspace\} accent=\{shownLook\?\.theme\?\.accent\} \/>\}/);
+  assert.match(shell, /const identityRailHere = \(\) => !!desktopApp\(\)\?\.identity;/);
+  assert.doesNotMatch(shell, /from "\.\/desktop-identity"/);
   const calls = read("components/calls/call-view-controls.tsx");
   assert.match(calls, /setIdentityCall\(true\);[\s\S]*setIdentityCall\(false\);/);
   assert.match(read("components/chat/chat-dialogs.tsx"), /window\.dispatchEvent\(new Event\(OWN_STATUS_EVENT\)\);/);
@@ -103,6 +107,7 @@ test("wired into the workspace, the call and the status dialog; nothing about ot
   // Only one's own status, and only inside the app with the bridge.
   assert.match(hook, /fetch\("\/api\/chat\/status"/);
   assert.doesNotMatch(hook, /presence/);
+  assert.match(hook, /export function DesktopIdentity\([\s\S]*useDesktopIdentity\(workspace, accent\);\s*return null;/);
   assert.equal((hook.match(/if \(!desktopIdentityAvailable\(\)\) return;/g) || []).length, 2);
   assert.match(read("lib/native-app.ts"), /identity\?: import\("\.\/desktop-identity"\)\.DesktopIdentityBridge;/);
 });

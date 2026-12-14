@@ -4,7 +4,7 @@
 // same icons mark the property chips of My tasks, its "Aufgabe hinzufügen …"
 // and the start page's widget (#1121, PropertyChipIcon).
 import {
-  ArrowUpRight, At, Bell, CalendarBlank, CaretCircleDown, ChartPieSlice, CheckSquare, CircleDashed, Clock, Function as FunctionIcon, Hash,
+  ArrowUpRight, At, Bell, CalendarBlank, CaretCircleDown, ChartPieSlice, CheckSquare, Circle, Clock, Function as FunctionIcon, Hash,
   LinkSimple, ListBullets, ListChecks, MagnifyingGlass, Paperclip, PersonSimpleRun, Phone, Quotes, Repeat, Sparkle, TextT, Ticket, Timer, User,
   UserCircle, type Icon,
 } from "@phosphor-icons/react";
@@ -36,8 +36,10 @@ export const FIELD_TYPE_ICONS: Record<FieldType, Icon> = {
   sprint: PersonSimpleRun,
   aliases: Quotes,
 };
-// A type without an icon of its own (none today): a neutral one.
-export const DEFAULT_FIELD_TYPE_ICON: Icon = CircleDashed;
+// A type without an icon of its own (none today): a neutral one – the plain
+// circle the shell already carries (CircleDashed would add its paths to
+// every signed-in page for a case that does not occur).
+export const DEFAULT_FIELD_TYPE_ICON: Icon = Circle;
 // What a chip shows besides properties (#1121): a reminder is no property
 // type, a repeat neither.
 export const REMINDER_ICON: Icon = Bell;
