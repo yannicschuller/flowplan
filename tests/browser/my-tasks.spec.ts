@@ -221,9 +221,12 @@ test("the due date pill opens the calendar wherever it is clicked (#863); a set 
   const pill = page.locator(".my-tasks-group li", { hasText: text }).locator("label.task-due");
   await expect(pill).toBeVisible();
   // The left end and the middle – not the calendar icon at the right edge.
+  // Through the locator: the row sits in "Ohne Datum", below the dated one,
+  // so it is clicked once it stopped moving and where the pill (or its
+  // field) takes the click, not at coordinates measured a moment before.
   const box = (await pill.boundingBox())!;
-  await page.mouse.click(box.x + 4, box.y + box.height / 2);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await pill.click({ position: { x: 4, y: box.height / 2 } });
+  await pill.click({ position: { x: box.width / 2, y: box.height / 2 } });
   await expect.poll(() => page.evaluate(() => (window as unknown as { pickerCalls: number }).pickerCalls)).toBe(2);
   // #1118: no "×" in the row; the set date's chip opens "Verschieben nach …"
   // with "Datum entfernen", which removes it.
