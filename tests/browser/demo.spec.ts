@@ -25,8 +25,11 @@ test("the demo button opens a throwaway workspace that is deleted on leaving", a
     setDemo(false);
     await page.goto("/demo");
     await expect(page).toHaveURL(/\/login/);
-    // The sign-in page (the fastest way first, the form behind a button).
-    await expect(page.getByRole("heading", { name: "Willkommen zurück." })).toBeVisible();
+    // The sign-in page (the fastest way first, the form behind a button). On
+    // a fresh server of its own (a CI shard where this spec runs first) there
+    // is no account but the development demo yet, so the page offers the
+    // first account instead – both are the sign-in page the link leads to.
+    await expect(page.getByRole("heading", { name: /^(Willkommen zurück\.|Willkommen bei deinem Flowplan\.)$/ })).toBeVisible();
 
     setDemo(true);
     await page.goto("/demo");
