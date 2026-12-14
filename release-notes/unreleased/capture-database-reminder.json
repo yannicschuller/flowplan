@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Schnellerfassung: `!`, `!30m`, `!1h` und `!1d` setzen in eine Datenbank auch ohne „Als Aufgabe“ eine Erinnerung – an der Datumseigenschaft, die das Datum füllt, wie „Erinnerung (Start)“ in den Eigenschaften des Eintrags. Die Prioritäts-Kürzel (`!!`, `!1`, `!hoch`) bleiben, wie sie sind.",
+  "en": "Quick capture: `!`, `!30m`, `!1h` and `!1d` now set a reminder in a database without “As a task” too – on the date property the date fills, like “Reminder (Start)” in the record's properties. The priority shorthand (`!!`, `!1`, `!high`) stays as it was.",
+  "issues": [
+    1136
+  ]
+}
