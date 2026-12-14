@@ -11,6 +11,7 @@ import { useT } from "../i18n";
 import { SidePanel } from "../side-panel";
 import { cancelJoin, confirmJoin } from "./call-store";
 import { DeviceCheck, initialJoinStart } from "./device-check";
+import { avatarPicture } from "../ui";
 import type { JoinStart } from "./call-session";
 
 export function PreJoinPanel({ self }: { self: { id: string; name: string } }) {
@@ -32,7 +33,7 @@ export function PreJoinPanel({ self }: { self: { id: string; name: string } }) {
     >
       <div className="pre-join" aria-label={t("Gerätetest", "Device check")} role="region">
         <p className="pre-join-intro">{t("Prüf kurz Kamera, Mikrofon und Lautsprecher – und wie du beitrittst.", "A quick check of camera, microphone and speaker – and how you join.")}</p>
-        <DeviceCheck value={value} onChange={setValue} remember name={self.name} />
+        <DeviceCheck value={value} onChange={setValue} remember name={self.name} picture={avatarPicture(self.id)} />
         <div className="pre-join-actions">
           <button type="button" className="button" disabled={busy} onClick={() => join(null)}>
             {t("Direkt beitreten", "Join right away")}

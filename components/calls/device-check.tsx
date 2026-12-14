@@ -72,7 +72,22 @@ async function testSound(sink: string | undefined) {
   }
 }
 
-export function DeviceCheck({ value, onChange, remember, name }: { value: JoinStart; onChange: (value: JoinStart) => void; remember: boolean; name: string }) {
+export function DeviceCheck({
+  value,
+  onChange,
+  remember,
+  name,
+  picture = null,
+}: {
+  value: JoinStart;
+  onChange: (value: JoinStart) => void;
+  remember: boolean;
+  name: string;
+  // The person's profile picture (#1125), shown while the camera is off;
+  // initials without one (guests).
+  picture?: string | null;
+}) {
+  const [brokenPicture, setBrokenPicture] = useState<string | null>(null);
   const t = useT();
   const [devices, setDevices] = useState<Device[]>([]);
   const [micError, setMicError] = useState(false);
@@ -194,9 +209,14 @@ export function DeviceCheck({ value, onChange, remember, name }: { value: JoinSt
           <video ref={video} className="dc-video" autoPlay playsInline muted aria-label={t("Vorschau deiner Kamera", "Preview of your camera")} />
         ) : (
           <div className="dc-placeholder">
-            <span className="dc-initials" aria-hidden>
-              {initials || "?"}
-            </span>
+            {picture && brokenPicture !== picture ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="dc-initials dc-picture" src={picture} alt="" onError={() => setBrokenPicture(picture)} />
+            ) : (
+              <span className="dc-initials" aria-hidden>
+                {initials || "?"}
+              </span>
+            )}
             <span>{camError && value.cam ? t("Kein Zugriff auf die Kamera", "No access to the camera") : t("Kamera aus", "Camera off")}</span>
           </div>
         )}

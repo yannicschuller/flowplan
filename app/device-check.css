@@ -46,6 +46,9 @@
   font-size: 22px;
   font-weight: 600;
 }
+.dc-picture {
+  object-fit: cover;
+}
 .dc-toggles {
   position: absolute;
   bottom: 12px;
