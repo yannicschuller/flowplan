@@ -193,3 +193,46 @@ test("save: >Title links the record; fields are checked with the person's rights
   const page = await save(anna, { targetId: notes, text: "Note", fields: { done: true } });
   assert.equal(page.kind, "append");
 });
+
+test("fields: each select says what the shorthand fills with it, by the parser's own decision", async () => {
+  const many = Array.from({ length: 300 }, (_, i) => `t${i}`);
+  const board = await makeDatabase("Board", [
+    { id: "title", name: "Name", type: "text" },
+    // Priority by its options (not named "Prio…"): never a tag.
+    { id: "level", name: "Stufe", type: "select", options: ["Hoch", "Mittel", "Niedrig"] },
+    { id: "kind", name: "Art", type: "select", options: ["Bug", "Idee"] },
+    { id: "labels", name: "Tags", type: "multiselect", options: ["t0"] },
+    // A second priority-like select: neither tag nor the priority.
+    { id: "prio", name: "Prio 2", type: "select", options: ["A", "B"] },
+    { id: "other", name: "Bereich", type: "multiselect", options: ["Web", "App"] },
+  ]);
+  // More options than an edit allows (a tag-backed property or an import can have them).
+  const stored = await database(board);
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(stored.fields.map((f: Field) => (f.id === "labels" ? { ...f, options: many } : f))), board);
+  const r = await en(() => D.captureFields(O, { target: board }));
+  const use = new Map(r.fields.map((f: { id: string; shorthand?: unknown }) => [f.id, f.shorthand]));
+  assert.equal(use.get("level"), "priority");
+  assert.equal(use.get("prio"), null);
+  assert.equal(use.get("kind"), "tag");
+  assert.equal(use.get("labels"), "tag");
+  assert.equal(use.get("other"), "tag");
+  // Multi-selects first, the one named like tags first, then selects.
+  assert.deepEqual(r.shorthandTags, ["labels", "other", "kind"]);
+  // The picker still gets up to 500 options; the shorthand matches the first shorthandOptions.
+  const labels = r.fields.find((f: { id: string }) => f.id === "labels") as { options: string[] };
+  assert.equal(labels.options.length, 300);
+  assert.equal(r.shorthandOptions, 200);
+  const tagChip = async (word: string) => (await en(() => D.capturePreview(O, { targetId: board, text: `x #${word}`, today: TODAY }))).chips.find((c: { kind: string }) => c.kind === "tag");
+  // Every option the window may suggest is one a save takes …
+  for (const id of r.shorthandTags) {
+    const f = r.fields.find((x: { id: string }) => x.id === id) as { options: string[] };
+    for (const o of f.options.slice(0, r.shorthandOptions)) assert.ok((await tagChip(o))?.field, `#${o} is matched`);
+  }
+  // … and options past the cap or of the priority property are not.
+  assert.equal((await tagChip("t250"))?.field, null);
+  assert.equal((await tagChip("Hoch"))?.field, null);
+  const prio = (await en(() => D.capturePreview(O, { targetId: board, text: "x !hoch", today: TODAY }))).chips.find((c: { kind: string }) => c.kind === "priority");
+  assert.deepEqual(prio?.field, { id: "level", name: "Stufe" });
+  // A page has no shorthand properties.
+  assert.equal((await en(() => D.captureFields(O, { target: notes }))).shorthandTags, undefined);
+});

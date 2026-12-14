@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellsOf, endProperty, findMember, mapTokens, parseCapture, relationQueries, stripChips, tokens, type CaptureProperty } from "../lib/capture-parse";
+import { MAX_SHORTHAND_OPTIONS, cellsOf, endProperty, findMember, mapTokens, parseCapture, relationQueries, shorthandUses, stripChips, tokens, type CaptureProperty } from "../lib/capture-parse";
 
 // Monday, 26 October 2026.
 const today = "2026-10-26";
@@ -333,4 +333,30 @@ test("the end goes into the start's end property; without one it stays text", ()
   assert.deepEqual(parseCapture("Meeting morgen 15:00 for 1h", { today, locale: "en", properties: noTime, members }).cells, { start: "2026-10-27" });
   // A page or the journal: the task's day; the end stays text.
   assert.equal(parseCapture("Call 15:00 for 1h", { today, locale: "en", properties: [], members, task: true }).title, "Call for 1h");
+});
+
+test("shorthandUses: priority by name or by its options, tags in lookup order, options capped", () => {
+  const props: CaptureProperty[] = [
+    { id: "s", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
+    { id: "l", name: "Level", type: "select", options: ["High", "low", "Other"] },
+    { id: "p", name: "Priorität", type: "select", options: ["A", "B"] },
+    { id: "k", name: "Kategorie", type: "multiselect", options: ["Web"] },
+    { id: "m", name: "Bereich", type: "multiselect", options: ["App"] },
+    { id: "d", name: "Datum", type: "date" },
+  ];
+  const uses = shorthandUses(props);
+  assert.equal(uses.priority?.id, "l");
+  assert.deepEqual(uses.tags.map((t) => t.id), ["k", "m", "s"]);
+  // Named "Prio…" counts too.
+  assert.equal(shorthandUses([props[0], props[2]]).priority?.id, "p");
+  // Priority words past the cap do not make a priority property.
+  const filler = Array.from({ length: MAX_SHORTHAND_OPTIONS }, (_, i) => `x${i}`);
+  const late: CaptureProperty = { id: "late", name: "Phase", type: "select", options: [...filler, "Hoch", "Niedrig"] };
+  assert.equal(shorthandUses([late]).priority, undefined);
+  assert.deepEqual(shorthandUses([late]).tags.map((t) => t.id), ["late"]);
+  // A #tag matches only the first MAX_SHORTHAND_OPTIONS options.
+  const tags: CaptureProperty[] = [{ id: "t", name: "Tags", type: "multiselect", options: [...filler, "late"] }];
+  const chip = (word: string) => mapTokens(tokens(`x #${word}`, { today }), tags, []).find((c) => c.kind === "tag");
+  assert.equal(chip(`x${MAX_SHORTHAND_OPTIONS - 1}`)?.field?.id, "t");
+  assert.equal(chip("late")?.field, null);
 });

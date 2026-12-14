@@ -6691,10 +6691,10 @@ export class FlowplanClient {
   }>("POST", `/api/capture/save`, { json: body }, options);
   }
 
-  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
+  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
   async captureFields(query?: { target?: string }, options?: RequestOptions): Promise<{
     target?: Record<string, unknown>;
-    fields: {
+    fields: ({
       id: string;
       name: string;
       type: string;
@@ -6703,14 +6703,17 @@ export class FlowplanClient {
       noTime?: boolean;
       timeFormat?: "12";
       relation?: Record<string, unknown>;
+      shorthand?: "tag" | "priority" | null;
       [key: string]: unknown;
-    }[];
+    })[];
+    shorthandTags?: string[];
+    shorthandOptions?: number;
     members?: Record<string, unknown>[];
     [key: string]: unknown;
   }> {
     return this.json<{
     target?: Record<string, unknown>;
-    fields: {
+    fields: ({
       id: string;
       name: string;
       type: string;
@@ -6719,8 +6722,11 @@ export class FlowplanClient {
       noTime?: boolean;
       timeFormat?: "12";
       relation?: Record<string, unknown>;
+      shorthand?: "tag" | "priority" | null;
       [key: string]: unknown;
-    }[];
+    })[];
+    shorthandTags?: string[];
+    shorthandOptions?: number;
     members?: Record<string, unknown>[];
     [key: string]: unknown;
   }>("GET", `/api/capture/fields`, { query }, options);

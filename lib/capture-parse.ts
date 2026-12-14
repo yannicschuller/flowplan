@@ -609,8 +609,32 @@ const priorityWords = new Set(Object.values(PRIORITY_LEVELS).flat());
 function priorityOption(options: string[] = [], level: number) {
   return options.find((o) => PRIORITY_LEVELS[level].includes(norm(o)));
 }
+// Options of a select or multi-select the shorthand looks at: the first
+// MAX_SHORTHAND_OPTIONS (captureProperties() hands no more). Matching a
+// "#tag" or "!priority" normalises every option, on every keystroke of the
+// preview – GET /api/capture/fields still lists up to 500 for the picker
+// and says which of them the shorthand takes (shorthandUses()).
+export const MAX_SHORTHAND_OPTIONS = 200;
+const shorthandOptions = (f: CaptureProperty) => (f.options || []).slice(0, MAX_SHORTHAND_OPTIONS);
+// A select is the priority property when it is named so or when two or more
+// of its options are priority words ("Hoch", "Low", "P1", …).
 function isPriorityField(f: CaptureProperty) {
-  return f.type === "select" && (/prio/i.test(f.name) || (f.options || []).filter((o) => priorityWords.has(norm(o))).length >= 2);
+  return f.type === "select" && (/prio/i.test(f.name) || shorthandOptions(f).filter((o) => priorityWords.has(norm(o))).length >= 2);
+}
+const TAG_NAME = /tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i;
+export type ShorthandUse = "tag" | "priority";
+// What the shorthand fills with each select and multi-select of a target
+// (one decision for the parser and GET /api/capture/fields): "!priority"
+// the first priority property, "#tag" every other select and multi-select
+// that is not priority-like, in the order a tag is looked up – multi-selects
+// first, those named like tags first. A priority-like select after the
+// first takes neither.
+export function shorthandUses(properties: CaptureProperty[]) {
+  const priority = properties.find(isPriorityField);
+  const tags = properties
+    .filter((f) => (f.type === "multiselect" || f.type === "select") && !isPriorityField(f))
+    .sort((a, b) => Number(b.type === "multiselect") - Number(a.type === "multiselect") || Number(TAG_NAME.test(b.name)) - Number(TAG_NAME.test(a.name)));
+  return { priority, tags };
 }
 // The due date: the one the server marked (none when the database has "no
 // due date" or the person may not write it), otherwise a property named
@@ -671,11 +695,8 @@ function personProperty(properties: CaptureProperty[]) {
 // named like tags first.
 function tagProperty(properties: CaptureProperty[], word: string) {
   const wanted = norm(word);
-  const candidates = properties
-    .filter((f) => (f.type === "multiselect" || f.type === "select") && !isPriorityField(f))
-    .sort((a, b) => Number(b.type === "multiselect") - Number(a.type === "multiselect") || Number(/tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i.test(b.name)) - Number(/tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i.test(a.name)));
-  for (const f of candidates) {
-    const option = (f.options || []).find((o) => norm(o) === wanted || norm(o).replace(/ /g, "") === wanted.replace(/ /g, ""));
+  for (const f of shorthandUses(properties).tags) {
+    const option = shorthandOptions(f).find((o) => norm(o) === wanted || norm(o).replace(/ /g, "") === wanted.replace(/ /g, ""));
     if (option) return { field: f, option };
   }
   return null;
@@ -744,8 +765,8 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
       const value = token.value as HeadingMatch;
       chip = { ...chip, field: { id: "heading", name: "" }, cell: value.index, label: value.title };
     } else if (token.kind === "priority") {
-      const f = properties.find(isPriorityField);
-      const option = f && priorityOption(f.options, token.value as number);
+      const f = shorthandUses(properties).priority;
+      const option = f && priorityOption(shorthandOptions(f), token.value as number);
       if (f && option && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: option, label: option };
     }
     // Single-value properties take the first; tags of one multi-select and
