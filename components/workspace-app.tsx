@@ -2182,7 +2182,10 @@ export default function WorkspaceApp({
   // day than the device's is fetched again once. Around midnight the timed
   // refresh brings the new day's count (lib/kept-answers.ts keeps nothing
   // across a quarter hour).
+  // That fetch counts as a background refresh: the timed one below waits
+  // while it is under way (backgroundRefresh), as for its own.
   const dayChecked = useRef("");
+  const backgroundRefresh = useRef(false);
   useEffect(() => {
     const zone = deviceZone();
     if (!zone) return;
@@ -2190,7 +2193,13 @@ export default function WorkspaceApp({
     const day = localToday();
     if (!boot.taskDay || boot.taskDay === day || dayChecked.current === `${boot.taskDay}|${day}`) return;
     dayChecked.current = `${boot.taskDay}|${day}`;
-    refresh({ page: false }).catch(() => {});
+    if (backgroundRefresh.current) return;
+    backgroundRefresh.current = true;
+    refresh({ page: false })
+      .catch(() => {})
+      .finally(() => {
+        backgroundRefresh.current = false;
+      });
   }, [boot.taskDay, refresh]);
   const focusTitleOf = useRef<string | null>(null);
   useEffect(() => {
@@ -2909,15 +2918,16 @@ export default function WorkspaceApp({
   const live = useWorkspaceSignals(boot.user.id, boot.workspace.id, currentId, refresh, notificationSoundCheck, !signedOut);
   useNotificationSoundAlerts(boot.user.id, boot.notifications, live, notificationSoundCheck);
   useEffect(() => {
-    let polling = false;
     // Paused while the tab is hidden, made up for when it is shown (#383).
+    // One background refresh at a time: a slow one (or the day check's
+    // above) is waited for, not joined by another.
     return visiblePoll(() => {
-      if (polling) return;
-      polling = true;
+      if (backgroundRefresh.current) return;
+      backgroundRefresh.current = true;
       void refresh()
         .catch(() => {})
         .finally(() => {
-          polling = false;
+          backgroundRefresh.current = false;
         });
     }, live ? LIVE_REFRESH_MS : POLL_REFRESH_MS);
   }, [refresh, live]);
