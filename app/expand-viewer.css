@@ -89,25 +89,41 @@
 .expand-viewer-stage:active {
   cursor: grabbing;
 }
-.expand-viewer-content {
+/* The frame is the picture as the page shows it (#1139): sized and placed
+   in the stage; the file's picture inside it is cut, turned and mirrored
+   like an image with a view in the page (.fp-view, app/globals.css),
+   through --expand-view-* (without a view it fills the frame). */
+.expand-viewer-frame {
   position: absolute;
   top: 0;
   left: 0;
+  display: block;
   width: var(--expand-w, auto);
-  max-width: none;
   height: var(--expand-h, auto);
-  max-height: none;
+  overflow: hidden;
   transform: translate(var(--expand-x, 0px), var(--expand-y, 0px));
   transform-origin: 0 0;
   visibility: hidden;
-  border-radius: 0;
 }
-.expand-viewer-content[data-placed] {
+.expand-viewer-frame[data-placed] {
   visibility: visible;
+}
+.expand-viewer-content {
+  position: absolute;
+  left: calc(var(--expand-view-x, 0.5) * 100%);
+  top: calc(var(--expand-view-y, 0.5) * 100%);
+  width: calc(var(--expand-view-w, 1) * 100%);
+  max-width: none;
+  height: calc(var(--expand-view-h, 1) * 100%);
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  object-fit: fill;
+  transform: translate(-50%, -50%) scale(var(--expand-view-sx, 1), var(--expand-view-sy, 1)) rotate(var(--expand-view-rotate, 0deg));
 }
 /* A neutral backdrop for images: transparent PNGs stay readable in light
    and dark. */
-.expand-viewer-content[data-kind="image"] {
+.expand-viewer-frame[data-kind="image"] {
   background-color: #fff;
   background-image: conic-gradient(#e9e9ec 25%, transparent 0 50%, #e9e9ec 0 75%, transparent 0);
   background-size: 16px 16px;

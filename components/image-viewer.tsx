@@ -4,7 +4,7 @@
 // attachments (#450), images of a Files property (#928) and a document's
 // images and Mermaid diagrams (components/expand-host.tsx) open this one.
 import { lazy, Suspense } from "react";
-import type { ExpandItem } from "@/lib/expand-viewer";
+import { imageItem, type ExpandItem } from "@/lib/expand-viewer";
 
 const Viewer = lazy(() => import("./expand-viewer"));
 
@@ -16,7 +16,8 @@ export function ExpandViewer(props: { items: ExpandItem[]; index?: number; onClo
   );
 }
 
-// One image alone (its alt text as its name).
+// One image alone (its alt text as its name; a view in its address's
+// fragment, as a cover keeps it, is shown as in the page, #1139).
 export function ImageViewer({ image, onClose, from }: { image: { src: string; alt: string }; onClose: () => void; from?: Element | null }) {
-  return <ExpandViewer items={[{ kind: "image", src: image.src, alt: image.alt, title: image.alt }]} onClose={onClose} from={from} />;
+  return <ExpandViewer items={[imageItem(image)]} onClose={onClose} from={from} />;
 }
