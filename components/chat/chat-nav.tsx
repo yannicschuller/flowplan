@@ -12,11 +12,12 @@
 // components/chat/chat-store.ts).
 // In the sidebar's Chat tab (#1082, lib/sidebar-tabs.ts: `inTab`) the
 // section has the sidebar's whole height and does not fold; a field above
-// filters the conversations by name, and "Ungelesene zuerst" (remembered
-// on this device) puts those with new messages first in each group.
+// filters the conversations by name, and the toggle at its right end
+// ("Ungelesene zuerst", remembered on this device) puts those with new
+// messages first in each group.
 import "@/app/chat.css";
 import { useState, useSyncExternalStore } from "react";
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlass, SortDescending } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { At, CaretRight, ChatsCircle, Hash, Lock, PhoneCall, Plus, Smiley, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
@@ -274,18 +275,20 @@ export default function ChatNav({
               placeholder={t("Unterhaltungen filtern", "Filter conversations")}
               aria-label={t("Unterhaltungen filtern", "Filter conversations")}
             />
+            <button
+              type="button"
+              className={`chat-nav-unread-first${unreadFirst ? " active" : ""}`}
+              aria-pressed={unreadFirst}
+              aria-label={t("Ungelesene zuerst", "Unread first")}
+              title={t("Ungelesene zuerst", "Unread first")}
+              onClick={() => {
+                setUnreadFirst(!unreadFirst);
+                storeUnreadFirst(!unreadFirst);
+              }}
+            >
+              <SortDescending size={15} weight={unreadFirst ? "bold" : "regular"} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            className={`text-button chat-nav-unread-first${unreadFirst ? " active" : ""}`}
-            aria-pressed={unreadFirst}
-            onClick={() => {
-              setUnreadFirst(!unreadFirst);
-              storeUnreadFirst(!unreadFirst);
-            }}
-          >
-            {t("Ungelesene zuerst", "Unread first")}
-          </button>
         </div>
       )}
       <Collapse open={!shut} className="space-tree">
