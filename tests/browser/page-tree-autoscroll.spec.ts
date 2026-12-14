@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { holdToShowHandles } from "./tree-handles";
 
 test("dragging a page by its handle scrolls the page list at the edges", async ({
   page,
@@ -37,6 +38,12 @@ test("dragging a page by its handle scrolls the page list at the edges", async (
   await expect(page.locator(".tiptap")).toBeVisible({ timeout: 20_000 });
   await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   const nav = page.locator(".sidebar");
+  // On a phone a page's handle shows once the page was held (the compact
+  // drawer, #1082).
+  const row = nav.locator(`.page-nav[data-page-id="${ids[0]}"]`);
+  await row.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await row.boundingBox())?.x).toBeGreaterThanOrEqual(0);
+  await holdToShowHandles(page, row);
   const handle = nav.getByRole("button", { name: `Seite 00 ${tag} ziehen` });
   await handle.scrollIntoViewIfNeeded();
   await expect

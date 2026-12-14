@@ -73,7 +73,7 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
       await expect(page.locator("[data-chat-message]").filter({ hasText: "Ich!" })).toBeVisible({ timeout: 30_000 });
       await bell.click();
       await opened();
-      await checkMenu(page, menu, bell, header, scheme);
+      await checkMenu(page, menu, header, scheme);
       // Escape closes it; the focus is back on the bell.
       await page.keyboard.press("Escape");
       await expect(menu).toHaveCount(0);
@@ -98,7 +98,7 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
     await expect(menu.getByRole("menuitemradio", { name: "Nur Erwähnungen" })).toHaveAttribute("aria-checked", "true");
     await expect(menu.getByRole("separator")).toHaveCount(1);
     await expect(menu.getByRole("menuitem", { name: "Standard" })).toBeVisible();
-    await checkMenu(page, menu, bell, header, "dark");
+    await checkMenu(page, menu, header, "dark");
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(bell).toBeFocused();
@@ -112,9 +112,13 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
 type Box = { x: number; y: number; width: number; height: number };
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-async function checkMenu(page: Page, menu: Locator, bell: Locator, header: Locator, scheme: string) {
+// While the menu is open, Radix hides the rest of the page from assistive
+// technology (aria-hidden): the header and its buttons are found by their
+// markup here, not by their role – a role locator would wait for them
+// without end.
+async function checkMenu(page: Page, menu: Locator, header: Locator, scheme: string) {
   const m = (await menu.boundingBox())!;
-  const b = (await bell.boundingBox())!;
+  const b = (await header.locator('button[aria-label^="Benachrichtigungen:"]').boundingBox())!;
   const viewport = page.viewportSize()!;
   // Below the bell, with a gap, and inside the screen.
   expect(m.y, scheme).toBeGreaterThanOrEqual(b.y + b.height + 2);
@@ -122,7 +126,7 @@ async function checkMenu(page: Page, menu: Locator, bell: Locator, header: Locat
   expect(m.x, scheme).toBeGreaterThanOrEqual(0);
   expect(m.x + m.width, scheme).toBeLessThanOrEqual(viewport.width + 0.5);
   // Over none of the header's buttons.
-  for (const button of await header.getByRole("button").all()) {
+  for (const button of await header.locator("button").all()) {
     if (!(await button.isVisible())) continue;
     const box = (await button.boundingBox())!;
     expect(overlaps(m, box), `${scheme}: the menu covers ${await button.getAttribute("aria-label")}`).toBe(false);

@@ -73,10 +73,23 @@ async function pressAndCheck(page: Page, selector: string, kind: "row" | "compac
   const before = await state(page, selector);
   expect(before.pressing).toBeNull();
   await touch(cdp, "touchStart", at);
-  await expect.poll(() => state(page, selector).then((s) => s.pressing)).toBe(kind);
-  // Past the transition.
-  await page.waitForTimeout(250);
-  const during = await state(page, selector);
+  let during = before;
+  await expect
+    .poll(
+      async () => {
+        during = await state(page, selector);
+        return during.pressing;
+      },
+      { intervals: [20] },
+    )
+    .toBe(kind);
+  // A compact control: past its transition. A row dims at once, without a
+  // transition (#801) – and lets go well before a hold (480 ms), which
+  // would open the page's menu and show its handle and "+" (#1082).
+  if (kind === "compact") {
+    await page.waitForTimeout(250);
+    during = await state(page, selector);
+  }
   if (kind === "row") {
     // Dimmed, not scaled: nothing in the row moved (#377).
     expect(during.opacity).toBeCloseTo(0.75, 2);

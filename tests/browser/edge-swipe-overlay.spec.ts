@@ -118,6 +118,19 @@ async function swipeReady(page: Page, mode = "drawer") {
   await expect.poll(() => page.evaluate(() => (window as unknown as { __edge: string[] }).__edge.at(-1))).toBe(mode);
 }
 
+// With the sidebar's tabs (#1082) a swipe to the left in the list shows the
+// next tab while there is one (components/sidebar-tab-swipe.ts); past the
+// last tab it is the drawer's, as before. The open drawer shows its last
+// tab, so the swipe below is the drawer's.
+async function lastSidebarTab(page: Page) {
+  const list = sidebar(page).locator(".sidebar-scroll");
+  if ((await list.getAttribute("data-tab-swipe-next")) === null) return;
+  const last = sidebar(page).getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab").last();
+  await last.tap();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(list).not.toHaveAttribute("data-tab-swipe-next", "");
+}
+
 // Where the page is, and how much history it has – the swipe changes neither.
 const place = (page: Page) => page.evaluate(() => ({ hash: location.hash, length: history.length }));
 
@@ -148,9 +161,10 @@ test.describe("iPhone (app)", () => {
     expect(await place(page)).toEqual(before);
 
     // A swipe to the left on the open sidebar closes it too (from a title,
-    // not a drag handle).
+    // not a drag handle; past the last tab).
     await swipe(page, 3, 300);
     await expectOverlay(page, true);
+    await lastSidebarTab(page);
     await swipe(page, 200, 20);
     await expectOverlay(page, false);
     expect(await place(page)).toEqual(before);
@@ -191,7 +205,9 @@ test.describe("iPhone (app)", () => {
     await page.waitForTimeout(400);
     await expectOverlay(page, true);
 
-    // Half way to the left the sidebar is half way out, under the finger.
+    // Half way to the left the sidebar is half way out, under the finger
+    // (past the last tab).
+    await lastSidebarTab(page);
     await touch("touchStart", 250, 420);
     for (let i = 1; i <= 10; i++) {
       await touch("touchMove", 250 - i * 15, 420);
