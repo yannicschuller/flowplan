@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Meetings: Läuft der Anruf länger als geplant, bleibt das Meeting unter „Meetings“ und im Kalender der Seitenleiste mit „Läuft“ und „Beitreten“ stehen, solange jemand drin ist. Bist du auf einem anderen Gerät im Anruf, zeigt die App oben „Hier beitreten“.",
+  "en": "Meetings: when the call runs longer than planned, the meeting stays under “Meetings” and in the sidebar calendar with “Live” and “Join” while anyone is in it. When you are in a call on another device, the app shows “Join here” at the top.",
+  "issues": [
+    1126
+  ]
+}

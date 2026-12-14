@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Domain-Profile: Ist die Instanz unter mehreren Adressen erreichbar, bekommt jede Adresse ihren eigenen Namen, Logo, App-Symbol, App-Namen und Anmeldeseite. Rechte und Anmeldung ändern sich nicht.",
+  "en": "Domain profiles: when the instance is reachable under several addresses, each address gets its own name, logo, app icon, app name and sign-in page. Permissions and sign-in do not change.",
+  "issues": [
+    1127
+  ]
+}

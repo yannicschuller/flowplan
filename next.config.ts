@@ -191,6 +191,8 @@ const config: NextConfig = {
       "./lib/db-driver/postgres-schema.json",
       // The curated release notes for "Neu in Flowplan" (#223, lib/release-notes.ts).
       "./release-notes/*.json",
+      // …and the next release's fragments, until the release collects them.
+      "./release-notes/unreleased/*.json",
     ],
   },
   // What the tracing finds but the server never loads: sharp for Next.js's

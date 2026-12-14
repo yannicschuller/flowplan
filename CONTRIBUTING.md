@@ -27,6 +27,7 @@ Node.js 24 or newer. Without OIDC settings the development server offers a local
 - Before pushing, run `npm run check:fast` (under a minute): the guard tests that need no database or build and otherwise fail only after CI's 10–17 minutes – gallery coverage, the French style rules, CSS custom properties, release notes, the i18n checks, and `lib/ai/help-docs.json` against a local flowplan-docs checkout (`FLOWPLAN_DOCS_DIR`, or `../flowplan-docs`; skipped without one).
 - Run `npm run typecheck`, `npm test` and, for UI changes, the relevant browser tests. Never point tests at a data directory you care about – browser tests need a server with its own `FLOWPLAN_DATA_DIR`.
 - Update the documentation ([flowplan-docs](https://github.com/yannicschuller/flowplan-docs)) when behaviour changes.
+- A change people will notice adds its release note as a file of its own: `release-notes/unreleased/<short-slug>.json` with one item – `{ "section": "fixes", "de": "…", "en": "…", "issues": [123] }` (`section`: `breaking`, `security`, `features`, `improvements` or `fixes`; one short plain line per language, optional `fr` and `zh`). Never edit `release-notes/<version>.json`: the release collects the fragments into it. One file per change means pull requests never conflict over the notes; `tests/release-notes.test.ts` (part of `npm run check:fast`) checks them. Until the release, "Neu in Flowplan" reads them as the next version's notes.
 - New UI strings are written in German and English side by side (`t("Anmelden", "Sign in")`). Run `npm run i18n` afterwards: it adds them to the catalogues in `locales/`, where further languages (French and Simplified Chinese so far) translate the English text; missing translations show in English.
 
 ## Browser tests
@@ -104,7 +105,7 @@ By contributing you agree that your contributions are licensed under the [AGPL-3
 
 ## Releases
 
-Maintainers release from GitHub: **Actions → Release → Run workflow**, then choose `patch`, `minor` or `major`. The workflow raises the version in `package.json`, tags `v1.2.3`, writes the release notes and `CHANGELOG.md` from the commit messages since the last release (so write them as clear English sentences) and publishes the image as `latest`, `1.2.3`, `1.2` and `1`. **Actions → Docker image → Run workflow** builds `beta` by hand.
+Maintainers release from GitHub: **Actions → Release → Run workflow**, then choose `patch`, `minor` or `major`. The workflow raises the version in `package.json`, collects the fragments of `release-notes/unreleased/` into `release-notes/1.2.3.json` (and deletes them) in the release commit, tags `v1.2.3`, writes the release notes and `CHANGELOG.md` from those notes and the commit messages since the last release (so write them as clear English sentences) and publishes the image as `latest`, `1.2.3`, `1.2` and `1`. **Actions → Docker image → Run workflow** builds `beta` by hand.
 
 ## Continuous integration
 
