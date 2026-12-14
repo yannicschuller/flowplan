@@ -261,6 +261,7 @@ import type { Filter } from "./types";
 import { captureTemplateFiles } from "./template-files";
 import { detachOccurrence } from "./recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
+import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "./branding";
 import { starterSettingsInput } from "./starter-content";
 import { feedbackFor, feedbackSettingsInput } from "./feedback-target";
 import { marketplaceConfig } from "./marketplace-config";
@@ -525,6 +526,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // person chose Flowplan's own look or their own colours instead (#796:
     // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
+    // The workspace's own logo and icon (#1127, lib/branding.ts): the
+    // sidebar's mark and the browser tab while it is open.
+    branding: await workspaceBrand(workspace.id),
     ...(await userLook(user.id)),
     // "Schriftart" (#512, lib/personal-font.ts): this person's typeface,
     // over the workspace's interface font.
@@ -1347,6 +1351,23 @@ async function runCommand(
       }
       // "Später" on the update hint (lib/update-check.ts): this administrator
       // puts off this version; a newer one shows again.
+      // Branding (#1127, lib/branding.ts): the instance's logo, icon, app
+      // name and sign-in look, and the domain branding profiles.
+      case "admin.branding":
+        result = await adminBrandingView(user);
+        break;
+      case "admin.branding.save":
+        result = await saveBranding(user, { brandingId: b.brandingId, settings: b.settings });
+        break;
+      case "admin.branding.remove":
+        result = await removeBrandingAsset(user, { brandingId: b.brandingId ?? "instance", slot: b.slot });
+        break;
+      case "admin.branding.profile.create":
+        result = await createBrandingProfile(user, { host: b.host, name: b.name });
+        break;
+      case "admin.branding.profile.delete":
+        result = await deleteBrandingProfile(user, { brandingId: b.brandingId });
+        break;
       case "admin.updateLater":
         requireAdmin(user);
         result = await putOffUpdate(user.id, b.version);
@@ -1610,6 +1631,14 @@ async function runCommand(
         break;
       case "workspace.theme":
         result = await saveWorkspaceTheme(user, wid(), b.theme);
+        break;
+      // The workspace's own logo and icon (#1127, lib/branding.ts): members
+      // read them, owners remove them (uploads: POST /api/branding/upload).
+      case "workspace.branding":
+        result = await workspaceBrandingView(user, wid());
+        break;
+      case "workspace.branding.remove":
+        result = await removeBrandingAsset(user, { workspaceId: wid(), slot: b.slot });
         break;
       // Automatic link rules (#202): owners replace the list.
       case "workspace.linkRules":

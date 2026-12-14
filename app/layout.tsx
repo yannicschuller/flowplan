@@ -73,6 +73,7 @@ import "./postpone-options.css";
 import "./checklist-view.css";
 import "./record-activity.css";
 import "./desktop-chrome.css";
+import "./branding.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
@@ -98,38 +99,56 @@ import { runningBuild } from "@/lib/offline-assets-server";
 import { BUILD_META, selfHealScript } from "@/lib/stale-copy";
 import { contentLabelsCss } from "@/lib/content-labels";
 import { PUBLIC_PAGES_META, publicPagesOrigin } from "@/lib/public-pages";
+import { DEFAULT_APP_NAME, requestBrand } from "@/lib/branding";
+import { signInCss } from "@/lib/branding-css";
+import { BrandProvider } from "@/components/brand-logo";
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await requestLocale();
   const say = translate(locale);
-  const title = say("Flowplan — Dein Raum für Ideen", "Flowplan — Room for your ideas");
+  const brand = await requestBrand();
+  const appName = brand?.appName || DEFAULT_APP_NAME;
+  // An own app name (#1127) is the title; Flowplan's keeps its line.
+  const title = appName !== DEFAULT_APP_NAME ? appName : say("Flowplan — Dein Raum für Ideen", "Flowplan — Room for your ideas");
   const description = say("Flowplan: Dokumente, Datenbanken, Whiteboards und Journal in einem Arbeitsbereich. Open Source, ohne Tracking.", "Flowplan: documents, databases, whiteboards and a journal in one workspace. Open source, without tracking.");
   return {
   metadataBase: new URL(siteUrl()),
   title,
   description,
-  applicationName: "Flowplan",
+  applicationName: appName,
   // Workspaces are private; the public pages switch indexing on.
   robots: { index: false, follow: false },
   openGraph: {
     type: "website",
-    siteName: "Flowplan",
+    siteName: brand?.name || appName,
     title,
     description,
     // Open Graph wants language_REGION: "zh-Hant-TW" → "zh_TW".
     locale: localeTag(locale).replace(/-(?:[A-Za-z]{4}-)?/, "_"),
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Flowplan" }],
+    // With an own icon (#1127) the preview shows it instead of Flowplan's picture.
+    images: brand?.icons ? [{ url: brand.icons.png512, width: 512, height: 512, alt: appName }] : [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Flowplan" }],
   },
-  twitter: { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
+  twitter: brand?.icons ? { card: "summary", title, description, images: [brand.icons.png512] } : { card: "summary_large_image", title, description, images: ["/opengraph-image"] },
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Flowplan", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: appName, statusBarStyle: "default" },
   other: { "apple-mobile-web-app-capable": "yes" },
-  icons: {
-    icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
-    ],
-    apple: "/icons/apple-touch-icon.png",
-  },
+  // The host's or the instance's own icon (#1127), else Flowplan's.
+  icons: brand?.icons
+    ? {
+        icon: [
+          ...(brand.icons.svg ? [{ url: brand.icons.svg, type: "image/svg+xml" }] : []),
+          { url: brand.icons.png32, type: "image/png", sizes: "32x32" },
+          { url: brand.icons.png192, type: "image/png", sizes: "192x192" },
+        ],
+        apple: brand.icons.png180,
+      }
+    : {
+        icon: [
+          { url: "/icon.svg", type: "image/svg+xml" },
+          { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+        ],
+        apple: "/icons/apple-touch-icon.png",
+      },
 };
 }
 export const viewport: Viewport = {
@@ -156,6 +175,10 @@ export default async function RootLayout({
   // The address for public pages (PUBLIC_PAGES_URL, #819): share dialogs
   // build their links with it (lib/public-pages.ts clientPublicBase).
   const publicPages = publicPagesOrigin();
+  // The host's branding (#1127): its logo and name for the client, the
+  // sign-in pages' accent and background.
+  const brand = await requestBrand();
+  const brandCss = brand ? signInCss(brand) : "";
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
@@ -188,9 +211,11 @@ export default async function RootLayout({
         {/* The labels the style sheets draw (page break, callouts) in the
             page's language, from the translations (lib/content-labels.ts). */}
         <style data-content-labels="" dangerouslySetInnerHTML={{ __html: contentLabelsCss(translate(locale)) }} />
+        {brandCss && <style data-branding="" dangerouslySetInnerHTML={{ __html: brandCss }} />}
       </head>
       <body>
         <LocaleProvider locale={locale}>
+          <BrandProvider brand={{ name: brand?.name || "", logo: brand?.logo || null, appName: brand?.appName || DEFAULT_APP_NAME }}>
           <NativeAppZoomLock />
           {/* Press feedback under a finger and ticks in the app (#777). */}
           <TouchFeedback />
@@ -207,6 +232,7 @@ export default async function RootLayout({
           {/* Copy buttons on a plain-http instance (#62). */}
           <ClipboardFallback />
           <ConfirmHost />
+          </BrandProvider>
         </LocaleProvider>
       </body>
     </html>

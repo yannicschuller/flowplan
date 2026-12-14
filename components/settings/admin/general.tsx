@@ -1,5 +1,6 @@
 "use client";
-// Administration → Name & Version in five tabs (lib/settings-tabs.ts):
+// Administration → Name & Version in six tabs (lib/settings-tabs.ts):
+//   Branding           logo, app icon, sign-in look and domain profiles (#1127)
 //   Instanz            the instance's name and public demo, the running
 //                      version and whether a newer one is out, the admin
 //                      group, what "Neuigkeiten nach Updates" (#223) and the
@@ -25,6 +26,7 @@ import { StarterContent } from "./starter-content";
 import { InstanceModules, InstanceModulesOff } from "./modules-default";
 import { CallsMedia } from "./calls-media";
 import { SettingsFile } from "./settings-file";
+import BrandingSettings from "./branding";
 import { DiagnosticsCopy } from "../diagnostics-copy";
 import UpdateHintCard from "./update-hint";
 import UpdateCheckNow from "./update-check-now";
@@ -82,6 +84,7 @@ export default function GeneralSection() {
         label={t("Bereiche der Instanz-Einstellungen", "Parts of the instance settings")}
         names={{
           basics: t("Instanz", "Instance"),
+          brand: t("Branding", "Branding"),
           features: t("Funktionen", "Features"),
           "new-accounts": t("Neue Konten", "New accounts"),
           calls: t("Anrufe", "Calls"),
@@ -89,7 +92,10 @@ export default function GeneralSection() {
         }}
       >
         {(tab) =>
-          tab === "features" ? (
+          tab === "brand" ? (
+            // Logo, app icon, sign-in look and domain profiles (#1127).
+            <BrandingSettings />
+          ) : tab === "features" ? (
             <>
               {/* Features switched off for the instance (#386), then the
                   features new accounts see (#378). */}

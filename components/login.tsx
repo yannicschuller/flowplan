@@ -7,7 +7,7 @@
 // button for the way last used on this device, the other ways below it,
 // "Mit E-Mail und Passwort" opens the form in place – on phones at the
 // bottom, in reach of the thumb.
-import { BrandMark } from "./brand-mark";
+import { BrandLogo, useBrand } from "./brand-logo";
 import { formReturnPath, loginReturnPath } from "@/lib/page-location";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
@@ -124,6 +124,8 @@ export default function Login({
   sourceUrl = GITHUB_URL,
 }: Props) {
   const t = useT();
+  // A domain profile's name over the instance's (#1127, lib/branding.ts).
+  const brandName = useBrand().name;
   // The password form: accounts with e-mail and password, or the LDAP directory.
   const passwordForm = localLogin || ldap;
   const [mode, setMode] = useState<Mode>(initialMode || (firstAccount ? "register" : "signin"));
@@ -617,7 +619,7 @@ export default function Login({
       <div className="login-column" data-mode={restoring ? "restore" : mode}>
         <header className="login-head">
           <span className="login-head-mark">
-            <BrandMark size={72} animation={entering ? "flow" : undefined} />
+            <BrandLogo size={72} animation={entering ? "flow" : undefined} />
           </span>
           {/* What the flowing mark shows, for screen readers (#851). */}
           <p className="sr-only" role="status" aria-live="polite">
@@ -632,7 +634,7 @@ export default function Login({
               </>
             )}
           </h1>
-          {instanceName && <p className="login-instance">{instanceName}</p>}
+          {(brandName || instanceName) && <p className="login-instance">{brandName || instanceName}</p>}
           {restoring ? null : mode === "register" && firstAccount ? (
             <p>
               {t(

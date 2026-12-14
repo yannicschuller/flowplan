@@ -1,5 +1,27 @@
 {
-  "features": [],
+  "features": [
+    {
+      "de": "Eigenes Branding: Unter Administration → Name & Version → Branding lädst du Logo, App-Symbol (Favicon und Symbole der installierten App erzeugt der Server) und ein Bild für die Anmeldeseite hoch und legst App-Name und Akzentfarbe der Anmeldung fest.",
+      "en": "Your own branding: under Administration → Name & version → Branding, upload a logo, an app icon (the server draws the favicon and the installed app's icons) and a sign-in picture, and set the app name and a sign-in accent colour.",
+      "issues": [
+        1127
+      ]
+    },
+    {
+      "de": "Logo und Symbol pro Arbeitsbereich (Einstellungen → Erscheinungsbild): auf geteilten Links, Veröffentlichungen, in Link-Vorschauen und im Browser-Tab, solange er offen ist. „Mit Flowplan“ bleibt im Fuß geteilter Seiten.",
+      "en": "Logo and icon per workspace (Settings → Appearance): on shared links, publications, link previews and in the browser tab while it is open. “Made with Flowplan” stays in the footer of shared pages.",
+      "issues": [
+        1127
+      ]
+    },
+    {
+      "de": "Domain-Profile: Ist die Instanz unter mehreren Adressen erreichbar, bekommt jede Adresse ihren eigenen Namen, Logo, App-Symbol, App-Namen und Anmeldeseite. Rechte und Anmeldung ändern sich nicht.",
+      "en": "Domain profiles: when the instance is reachable under several addresses, each address gets its own name, logo, app icon, app name and sign-in page. Permissions and sign-in do not change.",
+      "issues": [
+        1127
+      ]
+    }
+  ],
   "improvements": [
     {
       "de": "Meetings: Die Anwesenheitsliste sitzt sauber in ihrer Karte – mit Innenabstand, kompakten Zeitspalten, rechtsbündiger Dauer und einem dezenten Hinweis darunter.",

@@ -516,6 +516,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     },
     entries: [
       { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "color" }, anchor: "look-colours" },
+      { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
       { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
     ],
@@ -1018,11 +1019,21 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "operations",
     icon: "SlidersHorizontal",
     title: { de: "Name & Version", en: "Name & version" },
-    description: { de: "Name, öffentliche Demo, Version und Aktualisierung der Instanz.", en: "Name, public demo, version and update of the instance." },
+    description: { de: "Name, Branding, öffentliche Demo, Version und Aktualisierung der Instanz.", en: "Name, branding, public demo, version and update of the instance." },
     keywords: { de: "instanz name demo version update aktualisieren commit bug-report diagnose admin-gruppe formatierungsleiste startinhalt onboarding", en: "instance name demo version update commit bug report diagnostics admin group formatting toolbar starter content onboarding" },
     entries: [
       { title: { de: "Name der Instanz", en: "Instance name" }, anchor: "instance" },
       { title: { de: "Öffentliche Demo", en: "Public demo" }, anchor: "instance" },
+      {
+        title: { de: "Branding der Instanz", en: "Instance branding" },
+        keywords: { de: "logo favicon app-symbol icon pwa anmeldeseite hintergrund akzent marke eigenes logo", en: "logo favicon app icon pwa sign-in page background accent brand own logo" },
+        anchor: "branding",
+      },
+      {
+        title: { de: "Domain-Profile", en: "Domain profiles" },
+        keywords: { de: "domain subdomain adresse host branding profil app_aliases", en: "domain subdomain address host branding profile app_aliases" },
+        anchor: "branding-profiles",
+      },
       {
         title: { de: "Nach neuen Versionen suchen", en: "Check for new versions" },
         keywords: { de: "update aktualisieren release github neue version sicherheitsupdate", en: "update release github new version security update" },

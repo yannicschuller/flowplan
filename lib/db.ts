@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 204;
+export const SCHEMA_VERSION = 205;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1968,6 +1968,9 @@ function migrate(d: DatabaseSync) {
   // lib/page-record-values.ts): page_record_origins. An older version
   // ignores the table, so no new number.
   migratePageRecordOrigins(d);
+  // Schema 205 – instance and workspace branding and domain branding
+  // profiles (#1127, lib/branding.ts): brandings and branding_assets.
+  migrateBranding(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3672,6 +3675,15 @@ export function migrateRequesterKnown(d: DatabaseSync) {
 // shows and the value it had. Moving the page back into a database takes
 // the value where the list still shows that text, so the round trip
 // restores the values exactly. Goes with the page.
+// Schema 205 – branding (#1127, lib/branding.ts): one row per branding (the
+// instance's "instance", one per workspace, one per host name of a domain
+// profile) with its texts as JSON, and its pictures (logo, the icon and its
+// sizes, the sign-in background) as blobs, removed with the branding (and
+// a workspace's with the workspace).
+export function migrateBranding(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS brandings(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('instance','workspace','host')),workspace_id TEXT UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,host TEXT UNIQUE,settings TEXT NOT NULL DEFAULT '{}',updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS branding_assets(branding_id TEXT NOT NULL REFERENCES brandings(id) ON DELETE CASCADE,slot TEXT NOT NULL,mime TEXT NOT NULL,data BLOB NOT NULL,version TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(branding_id,slot));`);
+}
 export function migratePageRecordOrigins(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
 }

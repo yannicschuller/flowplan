@@ -6,6 +6,23 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Branding (#1127, lib/branding.ts, lib/brand-images.ts).
+  "Höchstens 1 MB.": "At most 1 MB.",
+  "Höchstens 2 MB.": "At most 2 MB.",
+  "Höchstens 5 MB.": "At most 5 MB.",
+  "Bilder lassen sich auf diesem Server nicht verarbeiten.": "Pictures cannot be processed on this server.",
+  "Bitte ein PNG-, WebP- oder JPEG-Bild hochladen.": "Please upload a PNG, WebP or JPEG picture.",
+  "Bitte ein SVG-, PNG- oder WebP-Bild hochladen.": "Please upload an SVG, PNG or WebP picture.",
+  "Diese SVG-Datei lässt sich nicht verwenden.": "This SVG file cannot be used.",
+  "Das Bild ist zu groß oder lässt sich nicht lesen.": "The picture is too large or cannot be read.",
+  "Das Symbol braucht mindestens 512 × 512 Pixel (oder ein SVG).": "The icon needs at least 512 × 512 pixels (or an SVG).",
+  "Das Symbol lässt sich nicht verarbeiten.": "The icon cannot be processed.",
+  "Ein Hintergrund gehört zur Anmeldung der Instanz.": "A background belongs to the instance's sign-in.",
+  "Profil nicht gefunden.": "Profile not found.",
+  "Diesen Arbeitsbereich gibt es nicht.": "This workspace does not exist.",
+  "Diese Adresse ist keine Adresse dieser Instanz. Weitere Adressen trägt der Betrieb in APP_ALIASES ein.": "This is not an address of this instance. Further addresses are added by the operator in APP_ALIASES.",
+  "Für diese Adresse gibt es schon ein Profil.": "This address has a profile already.",
+  "Mit diesem Token nicht möglich.": "Not possible with this token.",
   // A scheduled backup whose process was killed (lib/scheduled-backup.ts).
   "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.":
     "Aborted: the Flowplan process was ended during the backup (often too little memory). Next try in an hour.",

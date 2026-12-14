@@ -82,6 +82,8 @@ const CODE_ALLOWED: Record<string, string> = {
   "app/opengraph-image.tsx": "the brand's share image",
   "lib/mobile-widget-theme.ts": "the app widgets' colours without a workspace look (sent to the app)",
   "app/manifest.ts": "installed app: Flowplan's colours",
+  "lib/web-manifest.ts": "installed app: Flowplan's colours without a branding accent (#1127)",
+  "components/settings/admin/branding.tsx": "Flowplan's own accent as the colour picker's start (#1127)",
 };
 const CODE_ALLOWED_DIRS = ["components/whiteboard/", "lib/whiteboard", "lib/marketplace-official-extra/"];
 

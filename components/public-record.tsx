@@ -37,6 +37,7 @@ import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { SharedInteractions } from "./shared-interactions";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { truncateTitle } from "@/lib/public-nav";
+import { publicBranding } from "@/lib/publication-meta";
 import type { Field, Row } from "@/lib/types";
 
 const empty = (value: unknown) =>
@@ -142,6 +143,8 @@ export async function renderPublicRecord(scope: RecordScope) {
   );
   const tag = localeTag(await requestLocale());
   const look = await shareAppearance(token);
+  // The workspace's own logo, else the host's or the instance's (#1127).
+  const branding = await publicBranding(page.workspace_id);
   const date = (value: number | string | null | undefined) =>
     value
       ? new Date(typeof value === "number" ? value : value.replace(" ", "T") + "Z").toLocaleDateString(tag, {
@@ -157,8 +160,13 @@ export async function renderPublicRecord(scope: RecordScope) {
       {/* The sharer's font, icon placement and done tasks (#526). */}
       <PersonalFontStyle font={look.font} />
       <header className="public-header">
-        <a href="/" className="public-brand">
-          flowplan{" "}
+        <a href="/" className={branding.logo ? "public-brand public-logo" : "public-brand"}>
+          {branding.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={branding.logo} alt={branding.own ? branding.workspaceName : "flowplan"} />
+          ) : (
+            "flowplan"
+          )}{" "}
           <span className="muted">
             / {scope.publication ? t("Veröffentlichter Eintrag", "Published record") : t("Geteilter Eintrag", "Shared record")}
           </span>

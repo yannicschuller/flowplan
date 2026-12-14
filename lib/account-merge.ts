@@ -270,6 +270,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "notebook_templates.created_by": "move",
   // Faces uploaded for a workspace's look (lib/workspace-fonts.ts).
   "workspace_fonts.created_by": "move",
+  // Who last changed a branding (#1127, lib/branding.ts).
+  "brandings.updated_by": "move",
   "page_tags.created_by": "move",
   "page_property_defs.created_by": "move",
   "document_authors.user_id": "move",

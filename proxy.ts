@@ -6,6 +6,7 @@ import {
   type HostState,
 } from "./lib/custom-domain-routing";
 import { upgradeInsecureRequests } from "./lib/instance-https";
+import { appAliasOrigins } from "./lib/branding-hosts";
 import { BUILD_HEADER } from "./lib/stale-copy";
 import { embedFrameOrigins, type EmbedPolicy } from "./lib/embed-providers";
 import { drawioServerConfig } from "./lib/drawio-bundle";
@@ -96,8 +97,9 @@ function candidateHost(host: string) {
   try {
     if (host === new URL(process.env.APP_URL || "http://localhost:3000").hostname.toLowerCase()) return false;
   } catch {}
-  // Nor the address for public pages (#819).
-  if (host === publicPagesHost()) return false;
+  // Nor the address for public pages (#819), nor another address of the
+  // app (APP_ALIASES, #1127).
+  if (host === publicPagesHost() || appAliasOrigins().some((o) => new URL(o).hostname.toLowerCase() === host)) return false;
   return true;
 }
 async function customHostState(host: string): Promise<HostState> {
@@ -197,7 +199,13 @@ export async function proxy(request: NextRequest) {
     auth?.response(response);
     return withBuild(response);
   };
-  if (POLICY_EXCLUDED.test(path) || prefetch(request)) return pass();
+  if (POLICY_EXCLUDED.test(path) || prefetch(request)) {
+    const response = await pass();
+    // The installed app's name and icons follow the host (#1127,
+    // lib/branding.ts): no cache may hand one host's manifest to another.
+    if (path === "/manifest.webmanifest") response.headers.set("Vary", "Host");
+    return response;
+  }
   // Trailing slashes are kept for CalDAV (next.config.ts); pages redirect
   // to the address without one, as before.
   if (path.length > 1 && path.endsWith("/")) {

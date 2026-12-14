@@ -59,8 +59,13 @@ export const PUBLIC_PAGE = /^\/(share|forms)\/[^/]+(\/.*)?$|^\/report$/;
 export const PUBLIC_API = /^\/api\/(share|forms)\/[^/]+(\/.*)?$|^\/api\/report$/;
 // Build output and files every page needs (fonts, icons, the PDF viewer,
 // Typst, the 3D and DWG viewers, translations).
+// The pictures of a branding (#1127, /api/branding/<id>/<slot>): public,
+// for reading, on every host.
+export const BRANDING_ASSET = /^\/api\/branding\/[\w-]{1,64}\/[\w-]{1,32}$/;
+export const isBrandingAssetRead = (path: string, method: string) => (method === "GET" || method === "HEAD") && BRANDING_ASSET.test(path);
+// The pictures of a branding too.
 const ASSET =
-  /^\/(_next\/static\/|_next\/image$|fonts\/|icons\/|stickers\/|pdfjs\/|typst\/|occt\/|libredwg\/|i18n\/)|^\/(fonts\.css|icon\.svg|favicon\.ico|opengraph-image|manifest\.webmanifest)$/;
+  /^\/(_next\/static\/|_next\/image$|fonts\/|icons\/|stickers\/|pdfjs\/|typst\/|occt\/|libredwg\/|i18n\/)|^\/(fonts\.css|icon\.svg|favicon\.ico|opengraph-image|manifest\.webmanifest)$|^\/api\/branding\/[\w-]{1,64}\/[\w-]{1,32}$/;
 export const isPublicApiPath = (path: string) => PUBLIC_API.test(path) && !path.includes("..");
 
 export type PublicHostRoute = { kind: "next" } | { kind: "robots" } | { kind: "app" } | { kind: "notFound" };
