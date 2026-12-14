@@ -24,6 +24,7 @@ import { At, CaretRight, ChatsCircle, Hash, Lock, PhoneCall, Plus, Smiley, Speak
 import { useT } from "../i18n";
 import { Collapse } from "../motion";
 import { Avatar } from "../ui";
+import { safeCollisionPadding } from "../safe-area";
 import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
@@ -249,7 +250,7 @@ export default function ChatNav({
               <Plus size={14} />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown" align="end">
+              <Dropdown.Content className="dropdown chat-menu" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                 {onNewChannel && (
                   <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
                     <Hash /> {t("Neuer Kanal", "New channel")}

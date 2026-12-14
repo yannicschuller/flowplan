@@ -31,6 +31,7 @@ import type { MediaPick } from "../media-picker";
 import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall, VoiceRoomBar } from "./chat-call";
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 import { uploadToChat } from "./chat-upload";
+import { safeCollisionPadding } from "../safe-area";
 
 const ChannelSettingsDialog = dynamic(() => import("./channel-settings").then((m) => ({ default: m.ChannelSettingsDialog })), { ssr: false });
 const MessageToDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.MessageToDialog })), { ssr: false });
@@ -481,7 +482,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                 {channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content className="dropdown" align="end">
+                <Dropdown.Content className="dropdown chat-menu" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                   <Dropdown.Label className="menu-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
                   <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => setLevel(v as NotifyLevel)}>
                     {(["all", "mentions", "muted"] as const).map((level) => (
@@ -491,9 +492,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
                     ))}
                   </Dropdown.RadioGroup>
                   {channel.notifyOwn && (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
-                      {t("Standard", "Default")}
-                    </Dropdown.Item>
+                    <>
+                      <Dropdown.Separator className="dropdown-separator" />
+                      <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
+                        {t("Standard", "Default")}
+                      </Dropdown.Item>
+                    </>
                   )}
                 </Dropdown.Content>
               </Dropdown.Portal>
