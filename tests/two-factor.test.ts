@@ -146,8 +146,12 @@ test("wrong codes are limited per account", async () => {
   const cleo = await account("cleo");
   const { secret } = await enable(cleo.id);
   const now = T0 + 10 * STEP;
-  for (let i = 0; i < 8; i++)
-    await assert.rejects(async () => await tf.completeSignIn(await tf.pendingToken(cleo.id, false, now), { code: String(100000 + i) }, `10.2.0.${i}`, "de", now), /stimmt nicht/);
+  // Codes that are certainly wrong: none of the three the window accepts (a fixed list could hit one by chance).
+  const valid = new Set([-1, 0, 1].map((d) => totp.totpCode(secret, now + d * STEP)));
+  const wrong: string[] = [];
+  for (let c = 100000; wrong.length < 8; c++) if (!valid.has(String(c))) wrong.push(String(c));
+  for (const [i, code] of wrong.entries())
+    await assert.rejects(async () => await tf.completeSignIn(await tf.pendingToken(cleo.id, false, now), { code }, `10.2.0.${i}`, "de", now), /stimmt nicht/);
   await assert.rejects(
     async () => await tf.completeSignIn(await tf.pendingToken(cleo.id, false, now), { code: totp.totpCode(secret, now) }, "10.2.1.1", "de", now),
     /Zu viele Versuche/,
