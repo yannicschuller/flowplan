@@ -12,6 +12,7 @@ import {
   At,
   Bell,
   BellSlash,
+  CalendarBlank,
   CalendarCheck,
   CaretDown,
   CaretRight,
@@ -68,6 +69,7 @@ const categoryIcon: Record<NotificationCategory, Icon> = {
   comment: ChatCircle,
   task: CheckSquare,
   share: Stamp,
+  meeting: CalendarBlank,
   security: ShieldWarning,
   system: Wrench,
 };

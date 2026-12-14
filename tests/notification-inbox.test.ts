@@ -96,6 +96,9 @@ test("kinds and subtypes fall into the inbox's groups", () => {
   assert.equal(notificationCategory("mention", "assignment"), "task");
   assert.equal(notificationCategory("reminder"), "task");
   assert.equal(notificationCategory("workflow_ops", "approval"), "share");
+  // Meetings are a group of their own, not among the shares.
+  assert.equal(notificationCategory("meeting", "meeting_reminder"), "meeting");
+  assert.equal(notificationCategory("meeting", "meeting_invite"), "meeting");
   assert.equal(notificationCategory("guest"), "comment");
   assert.equal(notificationCategory("incident"), "security");
   assert.equal(notificationCategory("ai_quota"), "system");
