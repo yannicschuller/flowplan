@@ -2,6 +2,12 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
+// The sign-in page's heading: "Willkommen zurück." – or, on a fresh server of
+// its own (a CI shard where this spec runs first), the first-account heading,
+// since the development demo account doesn't count as an account
+// (lib/local-auth.ts firstAccount). Both are the sign-in page.
+const SIGN_IN = /^(Willkommen zurück\.|Willkommen bei deinem Flowplan\.)$/;
+
 test("the demo button opens a throwaway workspace that is deleted on leaving", async ({
   browser,
 }, testInfo) => {
@@ -26,7 +32,7 @@ test("the demo button opens a throwaway workspace that is deleted on leaving", a
     await page.goto("/demo");
     await expect(page).toHaveURL(/\/login/);
     // The sign-in page (the fastest way first, the form behind a button).
-    await expect(page.getByRole("heading", { name: "Willkommen zurück." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: SIGN_IN })).toBeVisible();
 
     setDemo(true);
     await page.goto("/demo");
@@ -55,7 +61,7 @@ test("the demo button opens a throwaway workspace that is deleted on leaving", a
       await ended;
     }).toPass({ timeout: 30_000 });
     // Back on the sign-in page (the start page moved to the website).
-    await expect(page.getByRole("heading", { name: "Willkommen zurück." })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: SIGN_IN })).toBeVisible({ timeout: 15_000 });
     expect(db.prepare("SELECT 1 FROM users WHERE id=?").get(uid)).toBeUndefined();
     expect(db.prepare("SELECT 1 FROM workspaces WHERE id=?").get(ws)).toBeUndefined();
     expect(errors).toEqual([]);
