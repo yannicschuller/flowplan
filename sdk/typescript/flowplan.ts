@@ -7581,29 +7581,33 @@ export class FlowplanClient {
     return this.json<FileInfo>("POST", `/api/upload`, { form, idempotent: true }, options);
   }
 
-  /** Whether the image library is available — `enabled` is true when the administration switched the image library on and a Pexels API key is set (never in the demo). The key itself is never sent. Answered with `Cache-Control: no-store`. (GET /api/image-library/status) */
+  /** Whether the image library is available — `enabled` is true when the administration switched the image library on and its provider can be used (never in the demo); `provider` then names it: `pexels` or `pixabay` (each with an API key the administration set) or `openverse` (no key needed). The default is Pexels while a Pexels key is set, else Openverse. Keys are never sent. Answered with `Cache-Control: no-store`. (GET /api/image-library/status) */
   async imageLibraryStatus(options?: RequestOptions): Promise<{
     enabled: boolean;
+    provider?: "pexels" | "pixabay" | "openverse";
   }> {
     return this.json<{
     enabled: boolean;
+    provider?: "pexels" | "pixabay" | "openverse";
   }>("GET", `/api/image-library/status`, {}, options);
   }
 
-  /** Search photos for a cover — Photos from Pexels for the cover of page `pageId` (needs editor rights; not in encrypted spaces or locked pages). Without `q` Pexels' curated photos. 24 per page; `more` says whether another page follows. Each photo carries its attribution (`credit`: photographer, links to them and to the photo on Pexels) and `thumbnail`, this server's address of a small picture (`GET /api/image-library/thumb`) – clients never contact Pexels. Answers 404 when the image library is off or has no key. 30 requests per person and minute, 300 per hour (429). Answered with `Cache-Control: no-store`. (GET /api/image-library/search) */
+  /** Search pictures for a cover — Pictures from the instance's provider for the cover of page `pageId` (needs editor rights; not in encrypted spaces or locked pages). Without `q` the provider's selection (Pexels' curated photos, Pixabay's Editor's Choice, Openverse landscapes). Openverse returns only works under CC0, the Public Domain Mark, CC BY or CC BY-SA. 24 per page (Openverse 20); `more` says whether another page follows. Each picture carries its attribution (`credit`: author and links; for Openverse also `title`, `license` and `licenseUrl`) and `thumbnail`, this server's address of a small picture (`GET /api/image-library/thumb`) – clients never contact the provider. Answers are cached on the server (Pixabay 24 hours). Answers 404 when the image library is off or its provider has no key. 30 requests per person and minute, 300 per hour (429). Answered with `Cache-Control: no-store`. (GET /api/image-library/search) */
   async imageLibrarySearch(query: { pageId: string; q?: string; resultPage?: number }, options?: RequestOptions): Promise<{
+    provider?: "pexels" | "pixabay" | "openverse";
     photos: Record<string, unknown>[];
     page: number;
     more: boolean;
   }> {
     return this.json<{
+    provider?: "pexels" | "pixabay" | "openverse";
     photos: Record<string, unknown>[];
     page: number;
     more: boolean;
   }>("GET", `/api/image-library/search`, { query }, options);
   }
 
-  /** One photo at random — A random photo among the first results for `q` (e.g. the page title); with no `q` or nothing found, a random curated photo (`matched: false`). Rights, limits and 404 as for the search. Answered with `Cache-Control: no-store`. (GET /api/image-library/random) */
+  /** One picture at random — A random picture among the first results for `q` (e.g. the page title); with no `q` or nothing found, a random one of the provider's selection (`matched: false`). Rights, limits and 404 as for the search. Answered with `Cache-Control: no-store`. (GET /api/image-library/random) */
   async imageLibraryRandom(query: { pageId: string; q?: string }, options?: RequestOptions): Promise<{
     photo: Record<string, unknown>;
     matched: boolean;
@@ -7614,33 +7618,39 @@ export class FlowplanClient {
   }>("GET", `/api/image-library/random`, { query }, options);
   }
 
-  /** Thumbnail of a photo, through this server — The address a search result gives as `thumbnail`. `src` is the photo's path on images.pexels.com (`/photos/<id>/<file>.jpeg|jpg|png|webp`); any other value is refused (400) before a request is made. Rights and 404 as for the search; 400 thumbnails per person in 10 minutes. (GET /api/image-library/thumb) */
+  /** Thumbnail of a picture, through this server — The address a search result gives as `thumbnail`. `src` depends on the provider: for Pexels the photo's path on images.pexels.com (`/photos/<id>/<file>.jpeg|jpg|png|webp`), for Pixabay the picture's address on pixabay.com/get/ or cdn.pixabay.com/photo/, for Openverse the work's id (its thumbnail comes from api.openverse.org). Any other value is refused (400) before a request is made. Rights and 404 as for the search; 400 thumbnails per person in 10 minutes. (GET /api/image-library/thumb) */
   async imageLibraryThumbnail(query: { pageId: string; src: string }, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/image-library/thumb`, { query }, options);
   }
 
-  /** Take a photo into the page as a file — Downloads photo `photoId` from Pexels in a cover size (about 1920 px wide) and stores it as a file of page `pageId`, like an upload: workspace quota and your storage, your upload limit (at most 15 MB), the type checked by its bytes, metadata removed, a placeholder. The attribution is stored with the file and returned as `credit`; set the file as cover with `page.update` (`cover`) or, for a record (`rowId`, whose rights are checked), `row.appearance`. Rights and 404 as for the search; 20 photos per person in 10 minutes. (POST /api/image-library/import) */
+  /** Take a picture into the page as a file — Downloads picture `photoId` (Pexels and Pixabay: a number, Openverse: a work's UUID) from the provider in a cover size (Pexels about 1920 px wide, Pixabay up to 1280 px; Openverse the original from Flickr or Wikimedia Commons, else Openverse's own thumbnail of it) and stores it as a file of page `pageId`, like an upload: workspace quota and your storage, your upload limit (at most 15 MB), the type checked by its bytes, metadata removed, a placeholder. The attribution is stored with the file and returned as `credit`; set the file as cover with `page.update` (`cover`) or, for a record (`rowId`, whose rights are checked), `row.appearance`. Rights and 404 as for the search; 20 pictures per person in 10 minutes. (POST /api/image-library/import) */
   async imageLibraryImport(body: {
     pageId: string;
     /** A record of the database `pageId` whose cover it becomes */
     rowId?: string;
-    photoId: number;
-  }, options?: RequestOptions): Promise<FileInfo & {
+    photoId: number | string;
+  }, options?: RequestOptions): Promise<FileInfo & ({
     credit?: {
-      provider?: "pexels";
+      provider?: "pexels" | "pixabay" | "openverse";
       author?: string;
       authorUrl?: string;
       sourceUrl?: string;
+      title?: string;
+      license?: string;
+      licenseUrl?: string;
     };
-  }> {
-    return this.json<FileInfo & {
+  })> {
+    return this.json<FileInfo & ({
     credit?: {
-      provider?: "pexels";
+      provider?: "pexels" | "pixabay" | "openverse";
       author?: string;
       authorUrl?: string;
       sourceUrl?: string;
+      title?: string;
+      license?: string;
+      licenseUrl?: string;
     };
-  }>("POST", `/api/image-library/import`, { json: body }, options);
+  })>("POST", `/api/image-library/import`, { json: body }, options);
   }
 
   /** Placeholders of images — Size and ThumbHash of uploaded images, for showing a blurred preview in the right proportions while the image loads. `ids` lists up to 100 file IDs and `avatar:<user ID>` entries. Only files you may download and profile pictures you may see are answered; anything else is left out, as are files without a placeholder. Placeholders of older files are computed on the first request. (GET /api/files/placeholders) */

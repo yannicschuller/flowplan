@@ -1754,7 +1754,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         feedback: await feedbackStatus(),
         // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
         marketplaceOrigin: marketplaceOrigin(),
-        // The image library's Pexels key (#831): where it comes from, never the key.
+        // The image library (#831, #1128): provider and where its keys come from, never a key.
         imageLibrary: await imageLibraryAdminView(),
         // How long sessions last, and what the environment would give (#133).
         sessionPolicy: await sessionSettings(),

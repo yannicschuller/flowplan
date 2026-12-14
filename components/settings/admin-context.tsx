@@ -42,9 +42,16 @@ export type AdminData = {
   callsGoogleStun?: boolean;
   // The marketplace FLOWPLAN_MARKETPLACE_URL names; null: switched off there.
   marketplaceOrigin?: string | null;
-  // The image library's Pexels key (#831, lib/image-library.ts): where it
-  // comes from and its last characters, never the key.
-  imageLibrary?: { enabled: boolean; source: "stored" | "env" | null; hint: string; unreadable: boolean; envKey: boolean };
+  // The image library (#831, #1128, lib/image-library.ts): the chosen and
+  // the used provider, and per key where it comes from and its last
+  // characters, never the key.
+  imageLibrary?: {
+    enabled: boolean;
+    choice: "auto" | "pexels" | "pixabay" | "openverse";
+    provider: "pexels" | "pixabay" | "openverse" | null;
+    keys: Record<"pexels" | "pixabay", ImageLibraryKeyView>;
+    openverseCredentials: boolean;
+  };
   userUsage?: {
     id: string;
     bytes: number;
@@ -206,3 +213,4 @@ export function useAdminData() {
   useEffect(() => ensure(), [ensure]);
   return ctx;
 }
+export type ImageLibraryKeyView = { source: "stored" | "env" | null; hint: string; unreadable: boolean; envKey: boolean };

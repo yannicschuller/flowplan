@@ -70,9 +70,13 @@ export const instanceSettingsSchema = z.object({
   // FLOWPLAN_MARKETPLACE_URL=off switches it off regardless.
   marketplace: z.boolean().default(true),
   // "Bildbibliothek" in the cover dialog (#831, lib/image-library.ts):
-  // photos from Pexels, only while a Pexels API key is saved (or in
-  // PEXELS_API_KEY); off, the tab is gone and the server never asks Pexels.
+  // pictures from the provider below; off, the tab is gone and the server
+  // never asks a provider.
   imageLibrary: z.boolean().default(true),
+  // Where the image library's pictures come from (#1128): "auto" – Pexels
+  // while a Pexels key is set (as before), else Openverse, which needs no
+  // key; or one provider. Pexels and Pixabay need their key.
+  imageLibraryProvider: z.enum(["auto", "pexels", "pixabay", "openverse"]).default("auto"),
   // "Google-Einbettungen erlauben" (#1095, lib/embed-providers.ts): Google
   // Drive, Docs, Sheets, Slides and Forms as click-to-load embeds. Off, new
   // ones are refused, existing ones show as link cards and the Content
@@ -196,6 +200,7 @@ const defaults: InstanceSettings = {
   customDomains: false,
   marketplace: true,
   imageLibrary: true,
+  imageLibraryProvider: "auto",
   googleEmbeds: true,
   updateCheck: true,
   sessionHours: null,

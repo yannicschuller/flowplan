@@ -1360,7 +1360,7 @@ async function runCommand(
       case "admin.ai":
         result = await saveInstanceAi(user, b);
         break;
-      // The Pexels key of the image library (#831, lib/image-library.ts).
+      // The Pexels or Pixabay key of the image library (#831, #1128, lib/image-library.ts).
       case "admin.imageLibrary":
         result = await saveImageLibraryKey(user, b);
         break;

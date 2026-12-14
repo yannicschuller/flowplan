@@ -48,26 +48,32 @@ const status = async (_u: Identity, fn: () => Promise<unknown>) => {
   }
 };
 
-test("without a key the library is off: hidden, and every route answers 404 without asking Pexels", async () => {
+test("Pexels chosen without a key: the library is off, hidden, and every route answers 404 without asking Pexels", async () => {
+  await saveInstanceSettings({ imageLibraryProvider: "pexels" });
   assert.deepEqual(await lib.libraryStatus(owner), { enabled: false });
   assert.equal(await status(owner, () => lib.searchLibrary(owner, { pageId })), 404);
   assert.equal(await status(owner, () => lib.randomPhoto(owner, { pageId })), 404);
   assert.equal(await status(owner, () => lib.libraryThumbnail(owner, { pageId, src: "/photos/101/pexels-photo-101.jpeg" })), 404);
   assert.equal(await status(owner, () => lib.importPhoto(owner, { pageId, photoId: 101 })), 404);
   assert.equal(mock.calls.length, 0);
+  // "Automatisch" (the default) then uses Openverse (tests/image-library-providers.test.ts).
+  await saveInstanceSettings({ imageLibraryProvider: "auto" });
+  assert.deepEqual(await lib.libraryStatus(owner), { enabled: true, provider: "openverse" });
 });
 
 test("the key: from PEXELS_API_KEY, or saved by an administrator (sealed, never shown), removable", async () => {
   process.env.PEXELS_API_KEY = "envKey0123456789abcdefghijklmnop";
   assert.equal((await lib.libraryKey()).source, "env");
-  assert.equal((await lib.libraryStatus(owner)).enabled, true);
+  assert.deepEqual(await lib.libraryStatus(owner), { enabled: true, provider: "pexels" }, "with a Pexels key, automatic means Pexels, as before");
   delete process.env.PEXELS_API_KEY;
   assert.equal(await status(owner, () => command(owner, { action: "admin.imageLibrary", apiKey: KEY })), 403, "only administrators");
   assert.equal(await status(admin, () => command(admin, { action: "admin.imageLibrary", apiKey: "short" })), 400);
   assert.equal(await status(admin, () => command(admin, { action: "admin.imageLibrary", apiKey: "with space and; header\r\nx" })), 400);
   const view = (await command(admin, { action: "admin.imageLibrary", apiKey: KEY })) as Record<string, unknown>;
-  assert.equal(view.source, "stored");
-  assert.equal(view.hint, KEY.slice(-4));
+  const keys = view.keys as Record<string, { source: string; hint: string }>;
+  assert.equal(keys.pexels.source, "stored");
+  assert.equal(keys.pexels.hint, KEY.slice(-4));
+  assert.equal(view.provider, "pexels");
   assert.ok(!JSON.stringify(view).includes(KEY), "the answer never carries the key");
   assert.ok(!JSON.stringify(await lib.imageLibraryAdminView()).includes(KEY));
   const stored = await one<{ value: string }>("SELECT value FROM instance_settings WHERE key='imageLibraryKey'");
@@ -88,7 +94,7 @@ test("switched off, the library is gone even with a key", async () => {
   assert.equal(await status(owner, () => lib.searchLibrary(owner, { pageId })), 404);
   assert.equal(mock.calls.length, 0);
   await saveInstanceSettings({ imageLibrary: true });
-  assert.deepEqual(await lib.libraryStatus(owner), { enabled: true });
+  assert.deepEqual(await lib.libraryStatus(owner), { enabled: true, provider: "pexels" });
 });
 
 test("only people who may edit the page; never in the demo", async () => {
