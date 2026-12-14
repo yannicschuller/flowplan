@@ -1,34 +1,47 @@
-// "Bildbibliothek" in the cover dialog (#831): free photos from Pexels for
-// page and record covers. Only the server talks to Pexels:
+// "Bildbibliothek" in the cover dialog (#831, #1128): free pictures for page
+// and record covers from one provider at a time – Pexels, Pixabay or
+// Openverse (lib/image-provider-*.ts, each with its hosts, URL patterns and
+// licence rules in its header). Only the server talks to the provider:
 //
-// - the API key is the administration's (Administration → Erweiterungen &
-//   Domains, stored sealed like the AI keys, lib/ai/secrets.ts) or
-//   PEXELS_API_KEY; it never reaches a browser. Without a key, or with the
-//   switch off (instance setting imageLibrary), every route answers 404 and
-//   the tab is hidden.
+// - the provider: the administration's choice (instance setting
+//   imageLibraryProvider). "auto", the default, is Pexels while a Pexels key
+//   is set – nothing changes for instances that had one – else Openverse,
+//   which needs no key, so the library works out of the box. The switch
+//   (instance setting imageLibrary) still turns it off: then, or when the
+//   chosen provider lacks its key, every route answers 404 and the tab is
+//   hidden.
+// - the keys: Pexels' and Pixabay's are the administration's (Administration
+//   → Erweiterungen & Domains, stored sealed like the AI keys,
+//   lib/ai/secrets.ts) or PEXELS_API_KEY / PIXABAY_API_KEY; Openverse's
+//   optional client credentials come from OPENVERSE_CLIENT_ID and
+//   OPENVERSE_CLIENT_SECRET. None of them ever reaches a browser.
 // - search, "Zufällig" and the thumbnails run through this server, so
-//   readers' and editors' browsers never contact Pexels;
-// - a chosen photo is downloaded in a cover size and stored as a file of
-//   the page, like an upload (quota, the person's storage, type check by its
-//   bytes, metadata stripped, placeholder), with its attribution
-//   (file_credits: photographer, links to them and to the photo on Pexels –
-//   shown small on the cover, lib/cover-credit.ts).
+//   readers' and editors' browsers never contact a provider; answers are
+//   cached per provider, query and page (Pixabay asks for 24 hours).
+// - a chosen picture is downloaded and stored as a file of the page, like
+//   an upload (quota, the person's storage, type check by its bytes,
+//   metadata stripped, placeholder), with its attribution (file_credits:
+//   author, links, and for Openverse title and licence – shown small on the
+//   cover, lib/cover-credit.ts).
 //
-// Only two hosts are ever asked, each with fixed URL patterns: api.pexels.com
-// (/v1/search, /v1/curated, /v1/photos/<id>) and images.pexels.com
-// (/photos/<id>/<file>.<jpeg|jpg|png|webp> with our own size parameters).
-// Every request goes through the SSRF-safe fetch (no internal addresses,
-// pinned lookup) without redirects, with timeouts and size limits.
-// Per person: limits for searches, thumbnails and imports.
+// Every request is checked against the active provider's allow-list of
+// hosts and URL patterns before it is made, and goes through the SSRF-safe
+// fetch (no internal addresses, pinned lookup) without redirects, with
+// timeouts and size limits. Per person: limits for searches, thumbnails and
+// imports.
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { allow } from "./action-limits";
 import { keyHint, openSecret, sealSecret } from "./ai/secrets";
-import { pexelsLink, type CoverCredit } from "./cover-credit";
+import type { CoverCredit } from "./cover-credit";
 import { audit, id as newId, one, run } from "./db";
 import { requirePlaintext } from "./e2ee-server";
 import { placeholderForUpload } from "./image-placeholders";
-import { instanceSettings } from "./instance-settings";
+import type { ImageProvider, LibraryAnswer, LibraryFetch, ProviderContext, ProviderId, ProviderPhoto } from "./image-provider";
+import { openverse, openverseCredentials } from "./image-provider-openverse";
+import { pexels } from "./image-provider-pexels";
+import { pixabay } from "./image-provider-pixabay";
+import { instanceSettings, type InstanceSettings } from "./instance-settings";
 import { storeUpload } from "./page-upload";
 import { requireAdmin, requirePage } from "./permissions";
 import { requireRow } from "./row-documents";
@@ -37,71 +50,74 @@ import type { Identity, Page } from "./types";
 import { sanitizeFileName, stripLocation, verifiedMime } from "./upload-safety";
 import { maxUploadMbFor } from "./user-limits";
 
-export const PEXELS_API = "https://api.pexels.com";
-export const PEXELS_IMAGES = "https://images.pexels.com";
-const API_HOST = "api.pexels.com",
-  IMAGE_HOST = "images.pexels.com";
-const KEY_SETTING = "imageLibraryKey";
-const KEY_AAD = "pexels-key:instance";
-const PER_PAGE = 24;
-const MAX_RESULT_PAGE = 50;
-// The stored cover: about as wide as Pexels' "large2x" (1880 px), enough for
-// a full-width cover on a large screen.
-const COVER_WIDTH = 1920;
+export { allowedPexelsUrl, PEXELS_API, PEXELS_IMAGES, photoPath, pictureUrl } from "./image-provider-pexels";
+export type { ProviderId } from "./image-provider";
+const providers: Record<ProviderId, ImageProvider> = { pexels, pixabay, openverse };
+export const providerOf = (id: ProviderId) => providers[id];
+
 const COVER_MAX_BYTES = 15 * 1024 * 1024;
 const THUMB_MAX_BYTES = 1024 * 1024;
 
-/* ---------- The fetch (replaceable in tests: tests/pexels-mock.ts) ---------- */
+/* ---------- The fetch (replaceable in tests: tests/pexels-mock.ts, tests/image-providers-mock.ts) ---------- */
 
-export type PexelsAnswer = { status: number; type: string; data: Buffer };
-export type PexelsFetch = (url: string, options: { headers: Record<string, string>; maxBytes: number; timeout: number; accept: string }) => Promise<PexelsAnswer>;
-const viaSafeFetch: PexelsFetch = async (url, options) => {
+export type PexelsAnswer = LibraryAnswer;
+export type PexelsFetch = LibraryFetch;
+export type { LibraryAnswer, LibraryFetch } from "./image-provider";
+const viaSafeFetch: LibraryFetch = async (url, options) => {
   // Own headers: safeFetch follows no redirect, the answer is the host's own.
   const answer = await safeFetch(url, { ...options, headers: { "user-agent": "Flowplan-ImageLibrary/1.0", ...options.headers } });
   return { status: answer.status, type: answer.type, data: answer.data };
 };
-const state = globalThis as unknown as { flowplanPexelsFetch?: PexelsFetch | null };
-// Tests only: answers in place of Pexels (null: the real fetch again).
-export function setPexelsFetch(fetcher: PexelsFetch | null) {
+const state = globalThis as unknown as { flowplanPexelsFetch?: LibraryFetch | null };
+// Tests only: answers in place of the providers (null: the real fetch again).
+export function setImageLibraryFetch(fetcher: LibraryFetch | null) {
   state.flowplanPexelsFetch = fetcher;
 }
-// Every outgoing request passes here: only the two hosts, only https.
-export function allowedPexelsUrl(raw: string) {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
-  if (url.hostname === API_HOST) return /^\/v1\/(search|curated|photos\/\d{1,12})$/.test(url.pathname);
-  if (url.hostname === IMAGE_HOST) return !!photoPath(url.pathname);
-  return false;
+export const setPexelsFetch = setImageLibraryFetch;
+
+// Every outgoing request passes here: only the provider's hosts and patterns.
+export function allowedLibraryUrl(provider: ProviderId, raw: string) {
+  return providers[provider].allowedUrl(raw);
 }
-async function pexels(url: string, options: { key?: string; maxBytes: number; timeout: number; accept: string }) {
-  if (!allowedPexelsUrl(url)) throw new HttpError(400, "Diese Adresse ist für die Bildbibliothek nicht erlaubt.");
-  const host = new URL(url).hostname;
-  const fetcher = state.flowplanPexelsFetch || viaSafeFetch;
-  let answer: PexelsAnswer;
-  try {
-    answer = await fetcher(url, { headers: options.key ? { authorization: options.key } : {}, maxBytes: options.maxBytes, timeout: options.timeout, accept: options.accept });
-  } catch (error) {
-    if (error instanceof HttpError && error.status < 500) throw error;
-    throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host });
-  }
-  if (answer.status === 401 || answer.status === 403)
-    throw new HttpError(502, "Pexels hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.", { service: "image-library", host });
-  if (answer.status === 429) throw new HttpError(503, "Die Bildbibliothek ist gerade ausgelastet. Bitte später erneut versuchen.", { service: "image-library", host });
-  if (answer.status === 404) throw new HttpError(404, "Dieses Foto gibt es nicht (mehr).");
-  if (answer.status < 200 || answer.status >= 300) throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host });
-  return answer;
+const refusedKey: Record<ProviderId, string> = {
+  pexels: "Pexels hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.",
+  pixabay: "Pixabay hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.",
+  openverse: "Openverse hat die Zugangsdaten abgelehnt. Bitte OPENVERSE_CLIENT_ID und OPENVERSE_CLIENT_SECRET prüfen.",
+};
+function contextFor(provider: ImageProvider, key: string): ProviderContext {
+  return {
+    key,
+    async get(url, options) {
+      if (!provider.allowedUrl(url)) throw new HttpError(400, "Diese Adresse ist für die Bildbibliothek nicht erlaubt.");
+      const host = new URL(url).hostname;
+      const fetcher = state.flowplanPexelsFetch || viaSafeFetch;
+      let answer: LibraryAnswer;
+      try {
+        answer = await fetcher(url, { headers: options.headers || {}, maxBytes: options.maxBytes, timeout: options.timeout, accept: options.accept, ...(options.method ? { method: options.method, body: options.body } : {}) });
+      } catch (error) {
+        if (error instanceof HttpError && error.status < 500) throw error;
+        // Never the error's text: an address may carry a key (Pixabay).
+        throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host });
+      }
+      if (provider.keyRefused(answer)) throw new HttpError(502, refusedKey[provider.id], { service: "image-library", host });
+      if (answer.status === 429) throw new HttpError(503, "Die Bildbibliothek ist gerade ausgelastet. Bitte später erneut versuchen.", { service: "image-library", host });
+      if (answer.status === 404) throw new HttpError(404, "Dieses Foto gibt es nicht (mehr).");
+      if (answer.status < 200 || answer.status >= 300) throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host });
+      return answer;
+    },
+  };
 }
 
-/* ---------- Key and switch ---------- */
+/* ---------- Keys, provider and switch ---------- */
 
+type KeyedProvider = "pexels" | "pixabay";
+const keyStore: Record<KeyedProvider, { setting: string; aad: string; env: string }> = {
+  pexels: { setting: "imageLibraryKey", aad: "pexels-key:instance", env: "PEXELS_API_KEY" },
+  pixabay: { setting: "imageLibraryPixabayKey", aad: "pixabay-key:instance", env: "PIXABAY_API_KEY" },
+};
 type StoredKey = { cipher: string; hint: string };
-async function storedKey(): Promise<StoredKey | null> {
-  const row = await one<{ value: string }>("SELECT value FROM instance_settings WHERE key=?", KEY_SETTING);
+async function storedKey(provider: KeyedProvider): Promise<StoredKey | null> {
+  const row = await one<{ value: string }>("SELECT value FROM instance_settings WHERE key=?", keyStore[provider].setting);
   try {
     const value = row ? (JSON.parse(row.value) as StoredKey) : null;
     return value && typeof value.cipher === "string" && value.cipher ? value : null;
@@ -109,83 +125,100 @@ async function storedKey(): Promise<StoredKey | null> {
     return null;
   }
 }
-const envKey = () => (process.env.PEXELS_API_KEY || "").trim();
-// The key: one saved in the administration wins over PEXELS_API_KEY.
-export async function libraryKey(): Promise<{ key: string; source: "stored" | "env" | null; hint: string; unreadable: boolean }> {
-  const stored = await storedKey();
+const envKey = (provider: KeyedProvider) => (process.env[keyStore[provider].env] || "").trim();
+type KeyState = { key: string; source: "stored" | "env" | null; hint: string; unreadable: boolean };
+// A provider's key: one saved in the administration wins over the environment's.
+export async function providerKey(provider: KeyedProvider): Promise<KeyState> {
+  const stored = await storedKey(provider);
   if (stored) {
     try {
-      return { key: openSecret(stored.cipher, KEY_AAD), source: "stored", hint: stored.hint, unreadable: false };
+      return { key: openSecret(stored.cipher, keyStore[provider].aad), source: "stored", hint: stored.hint, unreadable: false };
     } catch {
       // Sealed with another key (a restore elsewhere): entered again.
       return { key: "", source: "stored", hint: stored.hint, unreadable: true };
     }
   }
-  const env = envKey();
+  const env = envKey(provider);
   return env ? { key: env, source: "env", hint: keyHint(env), unreadable: false } : { key: "", source: null, hint: "", unreadable: false };
 }
+// The Pexels key (#831).
+export const libraryKey = () => providerKey("pexels");
+
+// The provider in use and its key, or null when the chosen one has no key.
+// "auto": Pexels while its key is usable, else Openverse.
+export async function activeProvider(settings?: InstanceSettings): Promise<{ provider: ProviderId; key: string } | null> {
+  const choice = (settings ?? (await instanceSettings())).imageLibraryProvider;
+  if (choice === "openverse") return { provider: "openverse", key: "" };
+  if (choice === "pexels" || choice === "pixabay") {
+    const { key } = await providerKey(choice);
+    return key ? { provider: choice, key } : null;
+  }
+  const { key } = await providerKey("pexels");
+  return key ? { provider: "pexels", key } : { provider: "openverse", key: "" };
+}
 export async function imageLibraryEnabled() {
-  return (await instanceSettings()).imageLibrary && !!(await libraryKey()).key;
+  const settings = await instanceSettings();
+  return settings.imageLibrary && !!(await activeProvider(settings));
 }
-// The key for a request, or 404 as if the routes did not exist.
+// The provider for a request, or 404 as if the routes did not exist.
 async function requireLibrary() {
-  if (!(await instanceSettings()).imageLibrary) throw new HttpError(404, "Die Bildbibliothek ist auf diesem Server nicht eingerichtet.");
-  const { key } = await libraryKey();
-  if (!key) throw new HttpError(404, "Die Bildbibliothek ist auf diesem Server nicht eingerichtet.");
-  return key;
+  const settings = await instanceSettings();
+  const active = settings.imageLibrary ? await activeProvider(settings) : null;
+  if (!active) throw new HttpError(404, "Die Bildbibliothek ist auf diesem Server nicht eingerichtet.");
+  const provider = providers[active.provider];
+  return { provider, ctx: contextFor(provider, active.key) };
 }
-// For the administration: never the key, only where it comes from.
+// For the administration: never a key, only where it comes from.
 export async function imageLibraryAdminView() {
-  const { source, hint, unreadable } = await libraryKey();
-  return { enabled: (await instanceSettings()).imageLibrary, source, hint, unreadable, envKey: !!envKey() };
+  const settings = await instanceSettings();
+  const view = async (provider: KeyedProvider) => {
+    const { source, hint, unreadable } = await providerKey(provider);
+    return { source, hint, unreadable, envKey: !!envKey(provider) };
+  };
+  return {
+    enabled: settings.imageLibrary,
+    choice: settings.imageLibraryProvider,
+    // The provider in use (null: the chosen one has no key).
+    provider: (await activeProvider(settings))?.provider ?? null,
+    keys: { pexels: await view("pexels"), pixabay: await view("pixabay") },
+    openverseCredentials: openverseCredentials(),
+  };
 }
-// Pexels keys are letters and digits (56 today); a little room either way.
-const keySchema = z.string().trim().min(20).max(200).regex(/^[A-Za-z0-9]+$/, "Ungültiger API-Schlüssel.");
+// Pexels keys are letters and digits (56 today), Pixabay's digits, a dash
+// and hex digits (about 34); a little room either way.
+const keySchemas: Record<KeyedProvider, z.ZodString> = {
+  pexels: z.string().trim().min(20).max(200).regex(/^[A-Za-z0-9]+$/),
+  pixabay: z.string().trim().min(10).max(200).regex(/^[A-Za-z0-9-]+$/),
+};
+const invalidKey: Record<KeyedProvider, string> = {
+  pexels: "Bitte einen gültigen Pexels-API-Schlüssel eingeben.",
+  pixabay: "Bitte einen gültigen Pixabay-API-Schlüssel eingeben.",
+};
+// { apiKey, keyFor?: "pexels" | "pixabay" } – null removes the key.
 export async function saveImageLibraryKey(user: Identity, raw: unknown) {
   requireAdmin(user);
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-  const parsed = z.object({ apiKey: z.unknown() }).parse(raw ?? {});
+  const parsed = z.object({ apiKey: z.unknown(), keyFor: z.enum(["pexels", "pixabay"]).default("pexels") }).parse(raw ?? {});
+  const store = keyStore[parsed.keyFor];
   if (parsed.apiKey === null) {
-    await run("DELETE FROM instance_settings WHERE key=?", KEY_SETTING);
-    await audit(user.id, "admin.imageLibrary", "instance", "key removed");
+    await run("DELETE FROM instance_settings WHERE key=?", store.setting);
+    await audit(user.id, "admin.imageLibrary", "instance", `${parsed.keyFor} key removed`);
+    clearImageLibraryCache();
     return await imageLibraryAdminView();
   }
-  const key = keySchema.safeParse(parsed.apiKey);
-  if (!key.success) throw new HttpError(400, "Bitte einen gültigen Pexels-API-Schlüssel eingeben.");
-  const value: StoredKey = { cipher: sealSecret(key.data, KEY_AAD), hint: keyHint(key.data) };
-  await run("INSERT INTO instance_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", KEY_SETTING, JSON.stringify(value));
-  await audit(user.id, "admin.imageLibrary", "instance", "key replaced");
+  const key = keySchemas[parsed.keyFor].safeParse(parsed.apiKey);
+  if (!key.success) throw new HttpError(400, invalidKey[parsed.keyFor]);
+  const value: StoredKey = { cipher: sealSecret(key.data, store.aad), hint: keyHint(key.data) };
+  await run("INSERT INTO instance_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", store.setting, JSON.stringify(value));
+  await audit(user.id, "admin.imageLibrary", "instance", `${parsed.keyFor} key replaced`);
+  clearImageLibraryCache();
   return await imageLibraryAdminView();
 }
 
-/* ---------- Photos ---------- */
+/* ---------- Answers, cached ---------- */
 
-// The path of a picture on images.pexels.com: /photos/<id>/<file name>.
-export function photoPath(path: string) {
-  const match = /^\/photos\/(\d{1,12})\/([A-Za-z0-9][A-Za-z0-9._-]{0,200})\.(jpe?g|png|webp)$/i.exec(path);
-  return match && !match[2].includes("..") ? { id: match[1], path } : null;
-}
-// A picture of the photo in one of our sizes (fixed parameters).
-const sizes = {
-  thumb: "auto=compress&cs=tinysrgb&fit=crop&h=240&w=360",
-  cover: `auto=compress&cs=tinysrgb&w=${COVER_WIDTH}`,
-} as const;
-export const pictureUrl = (path: string, size: keyof typeof sizes) => `${PEXELS_IMAGES}${path}?${sizes[size]}`;
-
-const photoSchema = z.object({
-  id: z.number().int().positive(),
-  width: z.number().nullish(),
-  height: z.number().nullish(),
-  url: z.string().max(500).nullish(),
-  photographer: z.string().max(500).nullish(),
-  photographer_url: z.string().max(500).nullish(),
-  avg_color: z.string().max(20).nullish(),
-  alt: z.string().max(1000).nullish(),
-  src: z.object({ original: z.string().max(1000) }),
-});
-type PexelsPhoto = z.infer<typeof photoSchema>;
 export type LibraryPhoto = {
-  id: number;
+  id: number | string;
   width: number;
   height: number;
   alt: string;
@@ -194,72 +227,43 @@ export type LibraryPhoto = {
   thumbnail: string;
   credit: CoverCredit;
 };
-// The original's path on images.pexels.com, when it is one we take.
-function originalPath(photo: PexelsPhoto) {
-  try {
-    const url = new URL(photo.src.original);
-    const found = url.protocol === "https:" && url.hostname === IMAGE_HOST && !url.port ? photoPath(url.pathname) : null;
-    return found && found.id === String(photo.id) ? found.path : null;
-  } catch {
-    return null;
+// Answers are the same for everyone: kept per provider, query and page for
+// the provider's time (Pexels 10 minutes, Openverse an hour, Pixabay the 24
+// hours its terms ask for), at most 500 of them.
+const cache = new Map<string, { until: number; value: unknown }>();
+const CACHE_ENTRIES = 500;
+async function cached<T>(key: string, ms: number, load: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && hit.until > Date.now()) return hit.value as T;
+  const value = await load();
+  if (ms > 0) {
+    cache.delete(key);
+    cache.set(key, { until: Date.now() + ms, value });
+    // The expired first, then the oldest.
+    if (cache.size > CACHE_ENTRIES) for (const [k, v] of cache) if (v.until <= Date.now() || cache.size > CACHE_ENTRIES) cache.delete(k);
   }
-}
-function creditFor(photo: PexelsPhoto): CoverCredit {
-  return {
-    provider: "pexels",
-    author: (photo.photographer || "").trim().slice(0, 200) || "Pexels",
-    authorUrl: pexelsLink(photo.photographer_url),
-    sourceUrl: pexelsLink(photo.url),
-  };
-}
-function shown(photo: PexelsPhoto, pageId: string): LibraryPhoto | null {
-  const path = originalPath(photo);
-  if (!path) return null;
-  return {
-    id: photo.id,
-    width: Math.max(0, Math.round(photo.width || 0)),
-    height: Math.max(0, Math.round(photo.height || 0)),
-    alt: (photo.alt || "").slice(0, 300),
-    color: /^#[0-9a-f]{6}$/i.test(photo.avg_color || "") ? photo.avg_color!.toLowerCase() : "",
-    thumbnail: `/api/image-library/thumb?${new URLSearchParams({ pageId, src: path })}`,
-    credit: creditFor(photo),
-  };
-}
-function parseJson(answer: PexelsAnswer) {
-  try {
-    return JSON.parse(answer.data.toString("utf8")) as unknown;
-  } catch {
-    throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host: API_HOST });
-  }
-}
-// One page of photos (search, or curated without a query); each entry is
-// checked on its own, an odd one does not cost the rest.
-async function photoList(key: string, query: string, page: number) {
-  const params = new URLSearchParams({ per_page: String(PER_PAGE), page: String(page) });
-  if (query) {
-    params.set("query", query);
-    params.set("orientation", "landscape");
-  }
-  const cacheKey = `${query}\n${page}`;
-  const cached = listCache.get(cacheKey);
-  if (cached && cached.until > Date.now()) return cached.value;
-  const answer = await pexels(`${PEXELS_API}/v1/${query ? "search" : "curated"}?${params}`, { key, maxBytes: 2_000_000, timeout: 8000, accept: "application/json" });
-  const body = z.object({ photos: z.array(z.unknown()), next_page: z.string().nullish(), total_results: z.number().nullish() }).safeParse(parseJson(answer));
-  if (!body.success) throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host: API_HOST });
-  const photos = body.data.photos.flatMap((raw) => {
-    const photo = photoSchema.safeParse(raw);
-    return photo.success ? [photo.data] : [];
-  });
-  const value = { photos, more: !!body.data.next_page && page < MAX_RESULT_PAGE };
-  // Answers are the same for everyone: kept a few minutes (Pexels' hourly
-  // limit is per key, i.e. per instance).
-  listCache.set(cacheKey, { until: Date.now() + 10 * 60_000, value });
-  if (listCache.size > 200) for (const [k, v] of listCache) if (v.until <= Date.now() || listCache.size > 200) listCache.delete(k);
   return value;
 }
-const listCache = new Map<string, { until: number; value: { photos: PexelsPhoto[]; more: boolean } }>();
 export function clearImageLibraryCache() {
-  listCache.clear();
+  cache.clear();
+}
+const photoList = (provider: ImageProvider, ctx: ProviderContext, query: string, page: number) =>
+  cached(`list\n${provider.id}\n${query}\n${page}`, provider.listCacheMs, () => provider.list(ctx, query, page));
+const onePhoto = (provider: ImageProvider, ctx: ProviderContext, id: number | string, fresh = false) => {
+  const key = `photo\n${provider.id}\n${id}`;
+  if (fresh) cache.delete(key);
+  return cached(key, provider.photoCacheMs, () => provider.photo(ctx, id));
+};
+function shown(photo: ProviderPhoto, pageId: string): LibraryPhoto {
+  return {
+    id: photo.id,
+    width: photo.width,
+    height: photo.height,
+    alt: photo.alt,
+    color: photo.color,
+    thumbnail: `/api/image-library/thumb?${new URLSearchParams({ pageId, src: photo.src })}`,
+    credit: photo.credit,
+  };
 }
 
 /* ---------- Who may ---------- */
@@ -289,99 +293,132 @@ function limitImports(user: Identity) {
 /* ---------- The routes' work ---------- */
 
 export async function libraryStatus(user: Identity) {
-  return { enabled: !user.demo && (await imageLibraryEnabled()) };
+  if (user.demo) return { enabled: false };
+  const settings = await instanceSettings();
+  const active = settings.imageLibrary ? await activeProvider(settings) : null;
+  return active ? { enabled: true, provider: active.provider } : { enabled: false };
 }
 
-// Search (or, without a query, Pexels' curated photos), one page of them.
+// Search (or, without a query, the provider's selection), one page of it.
 export async function searchLibrary(user: Identity, input: { pageId: string; q?: string | null; resultPage?: string | number | null }) {
-  const key = await requireLibrary();
+  const { provider, ctx } = await requireLibrary();
   const page = await requireEditor(user, input.pageId);
   limitSearch(user);
   const query = querySchema.parse(input.q ?? "");
-  const resultPage = z.coerce.number().int().min(1).max(MAX_RESULT_PAGE).parse(input.resultPage ?? 1);
-  const list = await photoList(key, query, resultPage);
-  return { photos: list.photos.flatMap((p) => shown(p, page.id) ?? []), page: resultPage, more: list.more };
+  const resultPage = z.coerce.number().int().min(1).max(50).parse(input.resultPage ?? 1);
+  if (resultPage > provider.maxPage) return { provider: provider.id, photos: [], page: resultPage, more: false };
+  const list = await photoList(provider, ctx, query, resultPage);
+  return { provider: provider.id, photos: list.photos.map((p) => shown(p, page.id)), page: resultPage, more: list.more };
 }
 
-// "Zufällig": one photo matching the title (a random one of the first
-// results), else – no title, nothing found – a random curated one.
+// "Zufällig": one picture matching the title (a random one of the first
+// results), else – no title, nothing found – a random one of the
+// provider's selection.
 export async function randomPhoto(user: Identity, input: { pageId: string; q?: string | null }, random = Math.random) {
-  const key = await requireLibrary();
+  const { provider, ctx } = await requireLibrary();
   const page = await requireEditor(user, input.pageId);
   limitSearch(user);
   const query = querySchema.parse(input.q ?? "").replace(/\s+/g, " ");
-  const pick = (photos: PexelsPhoto[]) => {
-    const usable = photos.map((p) => shown(p, page.id)).filter((p): p is LibraryPhoto => !!p);
-    return usable.length ? usable[Math.floor(random() * usable.length)] : null;
-  };
+  const pick = (photos: ProviderPhoto[]) => (photos.length ? shown(photos[Math.floor(random() * photos.length)], page.id) : null);
   if (query.length >= 2) {
-    const found = pick((await photoList(key, query, 1)).photos);
+    const found = pick((await photoList(provider, ctx, query, 1)).photos);
     if (found) return { photo: found, matched: true };
   }
-  const curated = pick((await photoList(key, "", 1 + Math.floor(random() * 10))).photos) || pick((await photoList(key, "", 1)).photos);
-  if (!curated) throw new HttpError(404, "Die Bildbibliothek hat gerade kein Foto gefunden.");
-  return { photo: curated, matched: false };
+  const picks =
+    pick((await photoList(provider, ctx, "", 1 + Math.floor(random() * Math.min(10, provider.maxPage)))).photos) || pick((await photoList(provider, ctx, "", 1)).photos);
+  if (!picks) throw new HttpError(404, "Die Bildbibliothek hat gerade kein Foto gefunden.");
+  return { photo: picks, matched: false };
 }
 
-// A thumbnail of a result, through this server (browsers never contact
-// Pexels). Only a path of images.pexels.com, in our thumbnail size.
+// A thumbnail of a result, through this server (browsers never contact the
+// provider). Only an address the provider's pattern allows for `src`.
 export async function libraryThumbnail(user: Identity, input: { pageId: string; src: string | null }) {
-  await requireLibrary();
+  const { provider, ctx } = await requireLibrary();
   await requireEditor(user, input.pageId);
   limitThumbs(user);
-  const found = photoPath(z.string().max(300).parse(input.src ?? ""));
-  if (!found) throw new HttpError(400, "Ungültiges Vorschaubild.");
-  const answer = await pexels(pictureUrl(found.path, "thumb"), { maxBytes: THUMB_MAX_BYTES, timeout: 8000, accept: "image/webp,image/jpeg,image/png" });
-  const type = pictureType(answer);
-  return { type, data: answer.data };
+  const url = provider.thumbnailUrl(z.string().max(1000).parse(input.src ?? ""));
+  if (!url) throw new HttpError(400, "Ungültiges Vorschaubild.");
+  const headers = provider.pictureHeaders ? await provider.pictureHeaders(ctx, url) : {};
+  const answer = await ctx.get(url, { headers, maxBytes: THUMB_MAX_BYTES, timeout: 8000, accept: "image/webp,image/jpeg,image/png" });
+  return { type: pictureType(answer, url), data: answer.data };
 }
 const pictureTypes = ["image/jpeg", "image/png", "image/webp"];
 // The type the picture's bytes show (not just what the answer claims).
-function pictureType(answer: PexelsAnswer) {
+function pictureType(answer: LibraryAnswer, url: string) {
   const claimed = answer.type.split(";")[0].trim().toLowerCase();
   const type = verifiedMime(claimed, answer.data);
-  if (!pictureTypes.includes(type)) throw new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: IMAGE_HOST });
+  if (!pictureTypes.includes(type)) throw new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: new URL(url).hostname });
   return type;
 }
 
-// Takes a photo into the page as a file (like an uploaded cover) with its
-// attribution. The photo's data (picture, photographer) come from Pexels by
-// its id – nothing the browser sends ends up in a request or the credit.
+// Downloads the picture: its addresses in order (Openverse: the original on
+// an allowed host, then Openverse's thumbnails), the first that answers
+// with a picture within the limit.
+async function download(provider: ImageProvider, ctx: ProviderContext, photo: ProviderPhoto, maxBytes: number) {
+  let failure: unknown = new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: provider.apiHost });
+  for (const url of photo.downloads) {
+    try {
+      const headers = provider.pictureHeaders ? await provider.pictureHeaders(ctx, url) : {};
+      const answer = await ctx.get(url, { headers, maxBytes, timeout: 20_000, accept: "image/jpeg,image/png,image/webp" });
+      return { answer, mime: pictureType(answer, url) };
+    } catch (error) {
+      failure = error;
+      if (error instanceof HttpError && (error.status === 429 || error.status === 400)) break;
+    }
+  }
+  throw failure;
+}
+
+// Takes a picture into the page as a file (like an uploaded cover) with its
+// attribution. The picture's data (addresses, author, licence) come from the
+// provider by its id – nothing the browser sends ends up in a request or the
+// credit.
 export async function importPhoto(user: Identity, raw: unknown) {
-  const key = await requireLibrary();
-  const input = z.object({ pageId: z.uuid(), rowId: z.uuid().nullish(), photoId: z.coerce.number().int().positive().max(999_999_999_999) }).parse(raw);
+  const { provider, ctx } = await requireLibrary();
+  const input = z.object({ pageId: z.uuid(), rowId: z.uuid().nullish(), photoId: z.union([z.number(), z.string().max(100)]) }).parse(raw);
+  const photoId = provider.photoId.parse(input.photoId);
   const page = await requireEditor(user, input.pageId, input.rowId);
   limitImports(user);
-  const answer = await pexels(`${PEXELS_API}/v1/photos/${input.photoId}`, { key, maxBytes: 200_000, timeout: 8000, accept: "application/json" });
-  const photo = photoSchema.safeParse(parseJson(answer));
-  if (!photo.success || photo.data.id !== input.photoId) throw new HttpError(502, "Die Bildbibliothek hat nicht geantwortet.", { service: "image-library", host: API_HOST });
-  const path = originalPath(photo.data);
-  if (!path) throw new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: API_HOST });
   const maxBytes = Math.min((await maxUploadMbFor(user)) * 1024 * 1024, COVER_MAX_BYTES);
-  let picture: PexelsAnswer;
+  let photo = await onePhoto(provider, ctx, photoId);
+  if (!photo) throw new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: provider.apiHost });
+  let picture: Awaited<ReturnType<typeof download>>;
   try {
-    picture = await pexels(pictureUrl(path, "cover"), { maxBytes, timeout: 20_000, accept: "image/jpeg,image/png,image/webp" });
+    try {
+      picture = await download(provider, ctx, photo, maxBytes);
+    } catch (error) {
+      // A kept answer whose picture addresses expired (Pixabay's are
+      // temporary): asked once more, fresh.
+      if (!(error instanceof HttpError && error.status === 404 && provider.photoCacheMs > 0)) throw error;
+      photo = await onePhoto(provider, ctx, photoId, true);
+      if (!photo) throw error;
+      picture = await download(provider, ctx, photo, maxBytes);
+    }
   } catch (error) {
     // Larger than the person may upload: said as for an upload.
     if (error instanceof HttpError && error.status === 502 && maxBytes < COVER_MAX_BYTES)
       throw new HttpError(413, `Das Foto ist größer als deine Grenze für Uploads (${Math.round(maxBytes / 1024 / 1024)} MB).`);
     throw error;
   }
-  const mime = pictureType(picture);
+  const { mime } = picture;
   // Metadata as with uploads: photos lose their location.
-  const content = stripLocation(picture.data, mime);
-  const credit = creditFor(photo.data);
+  const content = stripLocation(picture.answer.data, mime);
+  const credit = photo.credit;
   const fid = newId();
   const ext = mime === "image/jpeg" ? "jpg" : mime.split("/")[1];
-  const name = sanitizeFileName(`Pexels ${photo.data.id} – ${credit.author}.${ext}`, `pexels-${photo.data.id}.${ext}`);
+  const what = provider.id === "openverse" ? credit.title || credit.author || "" : `${photo.id}${credit.author ? ` – ${credit.author}` : ""}`;
+  const name = sanitizeFileName(`${provider.label}${what ? ` ${what}` : ""}`.slice(0, 150) + `.${ext}`, `${provider.id}-${photo.id}.${ext}`);
   const pageId = await storeUpload(user, page, { id: fid, name, mime, content });
   await run(
-    "INSERT INTO file_credits(file_id,provider,author,author_url,source_url,created_at) VALUES(?,?,?,?,?,?)",
+    "INSERT INTO file_credits(file_id,provider,author,author_url,source_url,title,license,license_url,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
     fid,
     credit.provider,
     credit.author,
     credit.authorUrl,
     credit.sourceUrl,
+    credit.title || "",
+    credit.license || "",
+    credit.licenseUrl || "",
     Date.now(),
   );
   const placeholder = await placeholderForUpload(fid, mime, pageId, content);

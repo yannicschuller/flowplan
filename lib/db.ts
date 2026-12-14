@@ -1968,6 +1968,11 @@ function migrate(d: DatabaseSync) {
   // lib/page-record-values.ts): page_record_origins. An older version
   // ignores the table, so no new number.
   migratePageRecordOrigins(d);
+  // The licence of a picture from Openverse (#1128, lib/image-library.ts):
+  // file_credits.title, license and license_url. An older version leaves
+  // the columns empty and shows no credit for providers it doesn't know,
+  // so no new number.
+  migrateFileCreditLicense(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3674,6 +3679,15 @@ export function migrateRequesterKnown(d: DatabaseSync) {
 // restores the values exactly. Goes with the page.
 export function migratePageRecordOrigins(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
+}
+// file_credits (#1128): an Openverse work's title, its licence's name
+// ("CC BY 2.0") and the licence's deed – what its licence asks to show.
+// Empty for Pexels and Pixabay.
+export function migrateFileCreditLicense(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(file_credits)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("title")) d.exec("ALTER TABLE file_credits ADD COLUMN title TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("license")) d.exec("ALTER TABLE file_credits ADD COLUMN license TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("license_url")) d.exec("ALTER TABLE file_credits ADD COLUMN license_url TEXT NOT NULL DEFAULT ''");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

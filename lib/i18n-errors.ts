@@ -263,6 +263,10 @@ const exact: Record<string, string> = {
   "Dieses Foto gibt es nicht (mehr).": "This photo does not exist (any more).",
   "Ungültiges Vorschaubild.": "Invalid thumbnail.",
   "Bitte einen gültigen Pexels-API-Schlüssel eingeben.": "Please enter a valid Pexels API key.",
+  // Pixabay and Openverse (#1128, lib/image-provider-*.ts).
+  "Pixabay hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.": "Pixabay refused the API key. Please check it in the administration.",
+  "Openverse hat die Zugangsdaten abgelehnt. Bitte OPENVERSE_CLIENT_ID und OPENVERSE_CLIENT_SECRET prüfen.": "Openverse refused the credentials. Please check OPENVERSE_CLIENT_ID and OPENVERSE_CLIENT_SECRET.",
+  "Bitte einen gültigen Pixabay-API-Schlüssel eingeben.": "Please enter a valid Pixabay API key.",
   // Sub-spaces (#818, lib/subspaces.ts, lib/workspace-lifecycle.ts).
   "Verschlüsselte Bereiche haben keine Unterbereiche.": "Encrypted spaces have no sub-spaces.",
   "Unterbereiche gehen höchstens drei Ebenen tief.": "Sub-spaces go at most three levels deep.",

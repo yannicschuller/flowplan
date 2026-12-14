@@ -3,14 +3,14 @@
 // from (lib/plugins.ts) and whether owners may serve publications under
 // their own domain (lib/custom-domains.ts), and whether the instance uses
 // the Flowplan Marketplace (lib/marketplace-config.ts), and the image
-// library for covers (#831, lib/image-library.ts), and whether Google Drive
+// library for covers (#831, #1128, lib/image-library.ts), and whether Google Drive
 // and Docs may be embedded (#1095, lib/embed-providers.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
-import { ImageLibrarySettings } from "./image-library";
+import { ImageLibrarySettings, usedProvider } from "./image-library";
 
 export default function ExtensionsSection() {
   const t = useT();
@@ -43,7 +43,7 @@ export default function ExtensionsSection() {
           s.googleEmbeds
             ? { tone: "ok", label: t("Google-Einbettungen an", "Google embeds on") }
             : { tone: "off", label: t("Google-Einbettungen aus", "Google embeds off") },
-          s.imageLibrary && data.imageLibrary?.source && !data.imageLibrary.unreadable
+          s.imageLibrary && data.imageLibrary && usedProvider(data.imageLibrary, s.imageLibraryProvider)
             ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
             : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
         ]}
