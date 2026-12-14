@@ -1,4 +1,5 @@
-// Spam guard (.github/workflows/spam-guard.yml): deletes malware lures –
+// Spam guard (.github/workflows/reusable-spam-guard.yml, which this and the
+// other Flowplan repositories call): deletes malware lures –
 // comments that tell people to paste a download-and-execute command, such as
 // "open PowerShell (Win+X) and paste: iex (irm ("s{0}slab.{1}bs" -f "y","s"))".
 //
@@ -16,7 +17,9 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const MAINTAINER = "yannicschuller";
+// The maintainer of the calling repository (the reusable workflow's input
+// "maintainer").
+export const MAINTAINER = (process.env.SPAM_GUARD_MAINTAINER || "yannicschuller").toLowerCase();
 export const CHECKED_ASSOCIATIONS = new Set(["NONE", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR"]);
 
 // Hosts this project links to legitimately: downloads from them, and piping

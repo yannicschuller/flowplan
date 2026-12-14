@@ -1,0 +1,63 @@
+# Reusable: re-runs the failed jobs of a workflow run once when GitHub's
+# infrastructure failed them – a job never picked up by a runner ("The job
+# was not acquired by Runner"), a runner that "lost communication with the
+# server" or "received a shutdown signal", a job that failed before any of
+# its own steps ran, or one cancelled while no newer run of the same branch
+# replaced it. Never more than once per run: only attempt 1 is retried.
+# The decision is scripts/infra-retry.mjs of yannicschuller/flowplan,
+# checked out at `ref` – the calling repository needs no copy.
+#
+# Call it from a workflow_run workflow (see infra-retry.yml and
+# .github/workflows/README.md):
+#
+#   on:
+#     workflow_run:
+#       workflows: [CI]
+#       types: [completed]
+#   jobs:
+#     retry:
+#       if: contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt == 1
+#       permissions:
+#         actions: write
+#         checks: read
+#         contents: read
+#       uses: yannicschuller/flowplan/.github/workflows/reusable-infra-retry.yml@main
+#       with:
+#         run-id: ${{ github.event.workflow_run.id }}
+name: Infrastructure retry (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: The id of the completed workflow run to look at (github.event.workflow_run.id)
+        type: number
+        required: true
+      ref:
+        description: The ref of yannicschuller/flowplan whose scripts/infra-retry.mjs decides
+        type: string
+        default: main
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: yannicschuller/flowplan
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          sparse-checkout: scripts/infra-retry.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node scripts/infra-retry.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run-id }}

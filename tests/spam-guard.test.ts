@@ -110,20 +110,30 @@ test("spam guard: events and the job summary", () => {
   assert.match(text, /settings\/blocked_users · Report: https:\/\/github\.com\/contact\/report-abuse\?report=lurer/);
 });
 
-test("spam guard: the workflow keeps event text out of the shell and asks for little", () => {
-  const yml = readFileSync(join(import.meta.dirname, "..", ".github", "workflows", "spam-guard.yml"), "utf8");
-  const lines = yml.split("\n");
-  // Every run: block (inline or multi-line) is free of ${{ github.event… }}.
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^(\s*)(?:- )?run:(.*)$/);
-    if (!m) continue;
-    const indent = m[1].length;
-    const block = [m[2]];
-    for (let j = i + 1; j < lines.length && (lines[j].trim() === "" || lines[j].search(/\S/) > indent + 2); j++) block.push(lines[j]);
-    assert.doesNotMatch(block.join("\n"), /\$\{\{\s*github\.event/, `run: at line ${i + 1}`);
+test("spam guard: the workflows keep event text out of the shell and ask for little", () => {
+  const read = (name: string) => readFileSync(join(import.meta.dirname, "..", ".github", "workflows", name), "utf8");
+  const caller = read("spam-guard.yml");
+  const reusable = read("reusable-spam-guard.yml");
+  for (const yml of [caller, reusable]) {
+    const lines = yml.split("\n");
+    // Every run: block (inline or multi-line) is free of ${{ github.event… }}.
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(/^(\s*)(?:- )?run:(.*)$/);
+      if (!m) continue;
+      const indent = m[1].length;
+      const block = [m[2]];
+      for (let j = i + 1; j < lines.length && (lines[j].trim() === "" || lines[j].search(/\S/) > indent + 2); j++) block.push(lines[j]);
+      assert.doesNotMatch(block.join("\n"), /\$\{\{\s*github\.event/, `run: at line ${i + 1}`);
+    }
+    assert.doesNotMatch(yml, /pull_request_target|write-all|actions: write|contents: write/);
+    // The job asks for exactly these.
+    const job = yml.match(/^ {4}permissions:\n((?: {6}.+\n)+)/m)?.[1].trim().split("\n").map((l) => l.trim()).sort();
+    assert.deepEqual(job, ["contents: read", "discussions: write", "issues: write", "pull-requests: write"]);
   }
-  const permissions = yml.match(/^permissions:\n((?: {2}.+\n)+)/m)?.[1].trim().split("\n").map((l) => l.trim()).sort();
-  assert.deepEqual(permissions, ["contents: read", "discussions: write", "issues: write", "pull-requests: write"]);
-  assert.doesNotMatch(yml, /pull_request_target|write-all|actions: write|contents: write/);
-  assert.match(yml, /persist-credentials: false/);
+  assert.match(caller, /^permissions:\n {2}contents: read\n/m, "nothing more for the whole workflow");
+  assert.match(caller, /uses: \.\/\.github\/workflows\/reusable-spam-guard\.yml/);
+  assert.match(reusable, /workflow_call:/);
+  // The script always from this repository, never from the caller or a pull request.
+  assert.match(reusable, /repository: yannicschuller\/flowplan\n/);
+  assert.match(reusable, /persist-credentials: false/);
 });

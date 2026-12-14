@@ -56,3 +56,29 @@ test("flake report: flaky across retries and repeats, failing every time apart",
   assert.match(text, /\*\*Flaky:\*\*/);
   assert.match(markdown(collect([report([{ status: "expected" }])])), /No flaky or failing specs/);
 });
+
+test("infrastructure retry: only GitHub's failures, only the first attempt", async () => {
+  // @ts-ignore – plain JavaScript module
+  const { decide, infraReason } = await import("../scripts/infra-retry.mjs");
+  const step = (name: string, conclusion: string | null) => ({ name, conclusion });
+  const ours = { id: 1, name: "unit (1)", conclusion: "failure", steps: [step("Set up job", "success"), step("Run npm test", "failure"), step("Complete job", "success")] };
+  const lost = { id: 2, name: "build", conclusion: "failure", steps: [step("Set up job", "success"), step("Run npm ci", "success")] };
+  const never = { id: 3, name: "shard (4)", conclusion: "failure", steps: [] };
+  const cancelled = { id: 4, name: "browser shard 2", conclusion: "cancelled", steps: [step("Set up job", "success"), step("Browser specs", "cancelled")] };
+  const run = { run_attempt: 1, conclusion: "failure" };
+
+  assert.equal(infraReason(ours), "", "a failing test is the code's");
+  assert.match(infraReason(lost, ["The hosted runner: GitHub Actions 12 lost communication with the server."]), /lost communication/);
+  assert.match(infraReason(never), /before any of its own steps/);
+  assert.match(infraReason(lost, ["The job was not acquired by Runner of type hosted even after multiple attempts"]), /not acquired/);
+  assert.equal(infraReason(cancelled, ["The job running on runner X has exceeded the maximum execution time of 45 minutes."]), "", "its own time limit");
+  assert.match(infraReason(cancelled), /cancelled without a newer run/);
+  assert.equal(infraReason(cancelled, [], true), "", "replaced by a newer run (concurrency)");
+
+  assert.equal(decide(run, [ours]).retry, false);
+  assert.deepEqual(decide(run, [never]).reasons.map((r: { job: string }) => r.job), ["shard (4)"]);
+  assert.equal(decide({ ...run, run_attempt: 2 }, [never]).retry, false, "never a second retry");
+  assert.equal(decide({ ...run, conclusion: "success" }, [never]).retry, false);
+  assert.equal(decide({ ...run, conclusion: "cancelled" }, [ours, cancelled]).retry, false, "siblings cancelled by a real failure (fail-fast)");
+  assert.equal(decide(run, [ours, lost], { 2: ["The runner has received a shutdown signal."] }).retry, true, "a lost runner next to a real failure: retried");
+});

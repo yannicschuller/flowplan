@@ -1,0 +1,24 @@
+# Re-runs this repository's important workflows once when they failed
+# because of GitHub's infrastructure, not the code (reusable-infra-retry.yml:
+# lost or never acquired runners, shutdown signals, jobs cancelled without a
+# newer run). Release is left out: its jobs push tags and must not run twice.
+name: Infrastructure retry
+
+on:
+  workflow_run:
+    workflows: [CI, Browser specs, Visual regression, Docker image, Beta image, Generated files, Helm chart]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt == 1
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    uses: ./.github/workflows/reusable-infra-retry.yml
+    with:
+      run-id: ${{ github.event.workflow_run.id }}
