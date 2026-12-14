@@ -27,7 +27,7 @@ import { isShortTerm } from "./ai/chunks";
 import { inArea, shiftArea } from "./server-metrics";
 import { leaderDuty } from "./cluster/leader";
 import { moduleOff } from "./instance-modules";
-import { withLiveFileNames } from "./file-live-names-server";
+import { searchReadable, withLiveFileNames } from "./file-live-names-server";
 
 // Full-text index over page titles, document text, record cells and record
 // documents. Triggers (see db.ts) only mark changed pages/rows as dirty; the
@@ -120,8 +120,9 @@ async function indexPage(pageId: string) {
     // Handwriting: typed text and what the device recognised (notebook
     // sheets, drawing blocks still in the document).
     // Tags and property values (#70) as words of the page.
-    // Blocks that name a renamed file: its current name (#1143).
-    [documentText(await withLiveFileNames(page.html || "", { workspaceId: page.workspace_id })), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
+    // Blocks that name a renamed file: its current name where nobody could
+    // be kept from it (#1143, searchReadable).
+    [documentText(await withLiveFileNames(page.html || "", { workspaceId: page.workspace_id, readable: searchReadable(pageId) })), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
   );
 }
 async function indexRow(pageId: string, rowId: string, fields: Field[]) {
@@ -147,7 +148,7 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
     .filter(Boolean);
   const stored = row.html ?? row.content ?? "";
   // Blocks that name a renamed file: its current name (#1143).
-  const content = stored.startsWith("<") ? await withLiveFileNames(stored, { workspaceId: row.workspace_id }) : stored;
+  const content = stored.startsWith("<") ? await withLiveFileNames(stored, { workspaceId: row.workspace_id, readable: searchReadable(pageId) }) : stored;
   // The record's handwriting (#812): typed and recognised text.
   const ink = content.includes("data-ink-block") ? await pageInkSearchText(pageId, "database", content, rowId) : "";
   await addEntry(

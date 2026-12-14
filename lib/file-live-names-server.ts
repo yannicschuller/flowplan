@@ -12,6 +12,7 @@ import { all, one } from "./db";
 import { HttpError } from "./auth";
 import { readableFile } from "./file-access";
 import { isEncryptedPage } from "./e2ee-server";
+import { shieldsCover } from "./journal-extras";
 import { htmlJson, jsonHtml } from "./document-server";
 import { rewriteSchema } from "./document-rewrite";
 import { fileIdsIn, formerNames, liveFileBlocks, type FileNames } from "./file-live-names";
@@ -62,6 +63,19 @@ export async function withLiveFileNames(html: string, options: LiveNameOptions):
   const doc = PMNode.fromJSON(rewriteSchema(), htmlJson(html));
   const changed = liveFileBlocks(doc, (id) => names.get(id));
   return changed ? jsonHtml(changed.toJSON()) : html;
+}
+
+// The search index (lib/search-index.ts) is one for everyone, so it may
+// only take a file's current name where no reader could be kept from it:
+// not a file of a database (a record hidden from some people may hold it,
+// lib/row-files.ts) and not a file behind a lock the indexed page doesn't
+// share (a journal PIN, a protected space). Those keep the stored text.
+export function searchReadable(indexedPageId: string) {
+  return async (fileId: string) => {
+    const owner = await one<{ id: string; kind: string }>("SELECT p.id,p.kind FROM files f JOIN pages p ON p.id=f.page_id WHERE f.id=?", fileId);
+    if (!owner || owner.kind === "database") return false;
+    return await shieldsCover(owner.id, indexedPageId);
+  };
 }
 
 // POST /api/file-names {ids}: the current and earlier names of the renamed

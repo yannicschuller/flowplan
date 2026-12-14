@@ -153,6 +153,20 @@ test("shared pages and search show the current name", async () => {
   assert.doesNotMatch(entry!.body, /Scan 0042/);
 });
 
+test("search keeps the stored name of a database's file (a record may hide it)", async () => {
+  const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Private records", kind: "database" })) as { id: string }).id;
+  const recordFile = await file(db, "Salary 2026.pdf");
+  const doc = await page("Mentions a record's file");
+  const url = `/api/files/${recordFile}`;
+  await setDocument(doc, `<p>See <a href="${url}">Salary 2026.pdf</a>.</p>`);
+  await rename(recordFile, "Termination notice");
+
+  while ((await processSearchIndex()) > 0);
+  const entry = await one<{ body: string }>("SELECT body FROM search_index WHERE page_id=? AND row_id=''", doc);
+  assert.match(entry!.body, /Salary 2026/);
+  assert.doesNotMatch(entry!.body, /Termination/);
+});
+
 test("the editor's lookup: only renamed files the person may read", async () => {
   const doc = await page("Lookup");
   const renamed = await file(doc, "Old name.pdf");
