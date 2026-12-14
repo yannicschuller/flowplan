@@ -42,7 +42,7 @@ test("the My tasks count follows the browser's day, names its parts and turns re
   const stamp = `${Date.now()}`;
   const mention = `<span data-mention="${boot.user.id}" class="mention">@${boot.user.name}</span>`;
   const item = (text: string, due: string) => `<li data-type="taskItem" data-checked="false" data-due="${due}"><p>${text} ${mention}</p></li>`;
-  await command({
+  const created = await command({
     action: "page.import",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
@@ -75,4 +75,8 @@ test("the My tasks count follows the browser's day, names its parts and turns re
   expect(colours.color).toBe(colours.wantColor);
   expect(colours.background).toBe(colours.wantBackground);
   expect(errors).toEqual([]);
+  // The demo account is shared by the specs: "today" on Kiritimati is
+  // tomorrow in a browser in UTC from 10:00 UTC on, and the task would stand
+  // in "Nächste 7 Tage" of every later My tasks spec (my-tasks-list-move).
+  await command({ action: "page.delete", pageId: created.id });
 });
