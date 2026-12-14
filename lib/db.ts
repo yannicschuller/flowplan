@@ -1976,6 +1976,10 @@ function migrate(d: DatabaseSync) {
   // Schema 205 – instance and workspace branding and domain branding
   // profiles (#1127, lib/branding.ts): brandings and branding_assets.
   migrateBranding(d);
+  // The earlier names of a renamed file (#1143, lib/file-live-names.ts):
+  // files.former_names. An older version ignores the column (blocks show
+  // the name they were made with), so no new number.
+  migrateFileFormerNames(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3700,6 +3704,12 @@ export function migrateFileCreditLicense(d: DatabaseSync) {
   if (!columns.includes("title")) d.exec("ALTER TABLE file_credits ADD COLUMN title TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license")) d.exec("ALTER TABLE file_credits ADD COLUMN license TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license_url")) d.exec("ALTER TABLE file_credits ADD COLUMN license_url TEXT NOT NULL DEFAULT ''");
+}
+// files.former_names (#1143): the names a file had before it was renamed,
+// as a JSON list (oldest first); NULL for a file never renamed.
+export function migrateFileFormerNames(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "former_names"))
+    d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

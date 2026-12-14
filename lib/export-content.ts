@@ -43,6 +43,7 @@ import { exportPicture } from "./image-view-render";
 import { expandQueryBlocks } from "./query-block-export";
 import { expandPageBlocks } from "./page-blocks-server";
 import { expandPageEmbeds } from "./page-embed-export";
+import { withLiveFileNames } from "./file-live-names-server";
 
 export type ExportSelection = {
   pageId?: string;
@@ -320,7 +321,13 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   // Live embeds (#809) as the embedded content at export time, then query
   // blocks (#808) as their results.
   const embedMemo = new Map();
-  const expand = async (host: Page, html: string) => await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo);
+  // Blocks that name a renamed file show its current name (#1143), for the
+  // files this person may take along.
+  const expand = async (host: Page, html: string) =>
+    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo), {
+      workspaceId,
+      readable: async (id) => !!(await fileInfo(`/api/files/${id}`)),
+    });
   let name = space ? space.name : root!.title;
   const pages = await mapAsync(selected, async ({ page, depth }): Promise<ExportPage> => {
     // A cropped or turned cover (#804) as the address the server draws.

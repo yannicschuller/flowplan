@@ -27,6 +27,7 @@ import { isShortTerm } from "./ai/chunks";
 import { inArea, shiftArea } from "./server-metrics";
 import { leaderDuty } from "./cluster/leader";
 import { moduleOff } from "./instance-modules";
+import { withLiveFileNames } from "./file-live-names-server";
 
 // Full-text index over page titles, document text, record cells and record
 // documents. Triggers (see db.ts) only mark changed pages/rows as dirty; the
@@ -103,8 +104,8 @@ function cellWords(value: unknown): string {
 
 async function indexPage(pageId: string) {
   await removeEntry(pageId, "");
-  const page = await one<{ title: string; aliases: string | null; html: string | null; deleted_at: string; kind: string }>(
-    "SELECT p.title,p.aliases,p.deleted_at,p.kind,d.html FROM pages p LEFT JOIN documents d ON d.page_id=p.id WHERE p.id=?",
+  const page = await one<{ title: string; aliases: string | null; html: string | null; deleted_at: string; kind: string; workspace_id: string }>(
+    "SELECT p.title,p.aliases,p.deleted_at,p.kind,p.workspace_id,d.html FROM pages p LEFT JOIN documents d ON d.page_id=p.id WHERE p.id=?",
     pageId,
   );
   if (!page || page.deleted_at) return;
@@ -119,13 +120,14 @@ async function indexPage(pageId: string) {
     // Handwriting: typed text and what the device recognised (notebook
     // sheets, drawing blocks still in the document).
     // Tags and property values (#70) as words of the page.
-    [documentText(page.html || ""), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
+    // Blocks that name a renamed file: its current name (#1143).
+    [documentText(await withLiveFileNames(page.html || "", { workspaceId: page.workspace_id })), await pageInkSearchText(pageId, page.kind, page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
   );
 }
 async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   await removeEntry(pageId, rowId);
-  const row = await one<{ cells: string; content: string; html: string | null; number: number | null }>(
-    "SELECT r.cells,r.content,r.number,d.html FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.id=? AND r.page_id=?",
+  const row = await one<{ cells: string; content: string; html: string | null; number: number | null; workspace_id: string }>(
+    "SELECT r.cells,r.content,r.number,d.html,p.workspace_id FROM rows r JOIN pages p ON p.id=r.page_id LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.id=? AND r.page_id=?",
     rowId,
     pageId,
   );
@@ -143,7 +145,9 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
     // Formatted text (#126) as the words people read, without "**" or "\\_".
     .map((f) => (f.type === "id" ? ticketId(f, row.number) : isFormattedText(f, fields) ? clozeFilled(toPlain(cells[f.id])) : cellWords(cells[f.id])))
     .filter(Boolean);
-  const content = row.html ?? row.content ?? "";
+  const stored = row.html ?? row.content ?? "";
+  // Blocks that name a renamed file: its current name (#1143).
+  const content = stored.startsWith("<") ? await withLiveFileNames(stored, { workspaceId: row.workspace_id }) : stored;
   // The record's handwriting (#812): typed and recognised text.
   const ink = content.includes("data-ink-block") ? await pageInkSearchText(pageId, "database", content, rowId) : "";
   await addEntry(

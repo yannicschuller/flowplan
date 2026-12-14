@@ -20,6 +20,7 @@ import { parsePageLocation } from "./page-location";
 import { userExternalLinkIcon } from "./user-external-link-icon";
 import { DEFAULT_PUBLIC_APPEARANCE, publicAppearanceJson, type PublicAppearance, type PublicAppearanceChange } from "./public-appearance";
 import { storedPublicAppearance, userPublicAppearance } from "./user-public-appearance";
+import { withLiveFileNames } from "./file-live-names-server";
 
 export async function publicationSettings(pageId: string) {
   const row = await one<{
@@ -479,7 +480,7 @@ export function hiddenPlaceholder(token: string, value: string) {
     .digest("hex")
     .slice(0, 24)}`;
 }
-export function publishedHtml(
+export async function publishedHtml(
   html: string,
   token: string,
   pages: { id: string }[],
@@ -495,6 +496,9 @@ export function publishedHtml(
     }
   },
 ) {
+  // Blocks that name a renamed file the link serves show its current name
+  // (#1143, lib/file-live-names-server.ts).
+  html = await withLiveFileNames(html, { readable: served });
   const pageIds = new Set(pages.map((p) => p.id));
   const hide = (attrs: Record<string, string>, attr: string) => {
     if (hidden) {
