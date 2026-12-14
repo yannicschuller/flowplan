@@ -7,8 +7,9 @@ import { switchOn } from "./workspace-modules";
 // them, as do dragging and Alt + ← / →; all of it is kept for the person
 // (bootstrap, reload) and Alt + 1 … follow the order. The Calendar tab shows
 // a dot while a meeting begins within 15 minutes, the Chat tab a mention
-// dot for an unread @mention. On a phone a sideways swipe in the list
-// shows the neighbouring tab.
+// dot for an unread @mention. On a phone a sideways swipe on the tab strip
+// shows the neighbouring tab; a swipe to the left in the list closes the
+// drawer as always.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 let restore: (() => Promise<void>) | null = null;
@@ -189,55 +190,75 @@ test("sidebar tabs: a dot for a meeting starting soon, a mention dot on Chat", a
   expect(errors).toEqual([]);
 });
 
-test("sidebar tabs on a phone: a sideways swipe in the list shows the neighbouring tab", async ({ page }, info) => {
+test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neighbouring tab, the list's closes the drawer", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Swiping is the phone's.");
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await setUp(page, ["chat"]);
   await page.goto("/#home");
-  await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+  const openDrawer = page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ });
+  await openDrawer.click();
   const sidebar = page.locator("aside.sidebar");
-  const tab = (name: RegExp) => sidebar.getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab", { name });
+  const strip = sidebar.getByRole("tablist", { name: "Seitenleiste" });
+  const tab = (name: RegExp) => strip.getByRole("tab", { name });
   await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
   const list = sidebar.locator(".sidebar-scroll");
-  await expect(list).toHaveAttribute("data-tab-swipe-next", "");
+  const drawerOpen = page.locator(".app-shell.nav-open");
 
-  // A touch from (x0, y) to (x1, y + dy) in steps, as the finger sends it.
-  const swipe = (x0: number, x1: number, dy = 0) =>
-    list.evaluate(
+  // A touch on `on` from (x0, y) to (x1, y + dy) in steps, as the finger
+  // sends it; x0 and x1 are fractions of its width.
+  const swipe = (on: typeof list, x0: number, x1: number, dy = 0) =>
+    on.evaluate(
       (el, [x0, x1, dy]) => {
         const box = el.getBoundingClientRect();
-        const y = box.top + 160;
-        const target = document.elementFromPoint(box.left + x0, y) ?? el;
-        const touch = (x: number, yy: number) => new Touch({ identifier: 1, target, clientX: box.left + x, clientY: yy });
+        const y = box.top + Math.min(160, box.height / 2);
+        const [a, b] = [box.left + box.width * x0, box.left + box.width * x1];
+        const target = document.elementFromPoint(a, y) ?? el;
+        const touch = (x: number, yy: number) => new Touch({ identifier: 1, target, clientX: x, clientY: yy });
         const send = (type: string, x: number, yy: number) => {
           const t = touch(x, yy);
           target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === "touchend" ? [] : [t], changedTouches: [t] }));
         };
-        send("touchstart", x0, y);
-        for (let i = 1; i <= 8; i++) send("touchmove", x0 + ((x1 - x0) * i) / 8, y + (dy * i) / 8);
-        send("touchend", x1, y + dy);
+        send("touchstart", a, y);
+        for (let i = 1; i <= 8; i++) send("touchmove", a + ((b - a) * i) / 8, y + (dy * i) / 8);
+        send("touchend", b, y + dy);
       },
       [x0, x1, dy] as const,
     );
-  // To the left: Chat; again: Kalender; to the right: back to Chat.
-  await swipe(300, 120);
+  // On the strip, to the left: Chat; again: Kalender; to the right: back to Chat.
+  await swipe(strip, 0.8, 0.25);
   await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
-  await swipe(300, 120);
+  await swipe(strip, 0.8, 0.25);
   await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
-  await expect(list).not.toHaveAttribute("data-tab-swipe-next", "");
-  await swipe(100, 300);
+  await swipe(strip, 0.25, 0.8);
   await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
-  // Up and down (a little sideways) scrolls: no new tab, the drawer stays.
-  await swipe(200, 170, 200);
-  await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
+  // Back to Seiten; before the first tab nothing changes, and the drawer stays.
+  await swipe(strip, 0.25, 0.8);
+  await swipe(strip, 0.25, 0.8);
+  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(drawerOpen).toHaveCount(1);
+  // Up and down (a little sideways) in the list scrolls: no new tab, the drawer stays.
+  await swipe(list, 0.6, 0.5, 200);
+  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await expect(drawerOpen).toHaveCount(1);
   // Reduced motion: still switches, with nothing moving along.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await swipe(100, 300);
-  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await swipe(strip, 0.8, 0.25);
+  await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
   await expect(list).not.toHaveAttribute("data-swipe-enter", /./);
+  await expect(list).not.toHaveAttribute("data-swiping");
+  await swipe(strip, 0.25, 0.8);
+  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // In the list on the Pages tab, with tabs after it: a swipe to the left
+  // closes the drawer, and the tab stays.
+  await swipe(list, 0.8, 0.25);
+  await expect(drawerOpen).toHaveCount(0);
+  await openDrawer.click();
+  await expect(drawerOpen).toHaveCount(1);
+  await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
   expect(errors).toEqual([]);
 });
 

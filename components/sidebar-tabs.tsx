@@ -12,11 +12,12 @@
 // hides each tab (one stays) and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, Rows, Square, Star } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useChatList } from "./chat/chat-store";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
 import { api } from "./ui";
 import { chatBadgeTotal } from "@/lib/chat-client";
 import {
@@ -66,6 +67,7 @@ export function SidebarTabBar({
   onStacked,
   meetings,
   after,
+  list,
 }: {
   tabs: readonly SidebarTab[];
   current: SidebarTab;
@@ -83,6 +85,8 @@ export function SidebarTabBar({
   meetings: boolean;
   // Beside the row (the phone's compact drawer: the filter's magnifier).
   after?: ReactNode;
+  // The list below the row: it follows a swipe on the row (phones).
+  list?: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
@@ -94,6 +98,8 @@ export function SidebarTabBar({
   const press = useRef<{ tab: SidebarTab; id: number; x: number; y: number; touch: boolean; held: boolean; dragging: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
   // A click right after a drag or a long press does not choose the tab.
   const swallowClick = useRef(false);
+  // Phones: a sideways swipe on the row shows the neighbouring tab.
+  useSidebarTabSwipe(row, list, tabs, current, onChoose);
   const focusTab = (tab: SidebarTab) => requestAnimationFrame(() => row.current?.querySelector<HTMLElement>(`#${sidebarTabId(tab)}`)?.focus());
 
   const move = (tab: SidebarTab, step: -1 | 1 | { to: SidebarTab }) => {
@@ -213,7 +219,8 @@ export function SidebarTabBar({
         className={`sidebar-tabs${drag ? " sidebar-tabs-dragging" : ""}`}
         role="tablist"
         aria-label={t("Seitenleiste", "Sidebar")}
-        // A sideways move here belongs to the tabs (dragging), not the drawer.
+        // A sideways move here belongs to the tabs (a swipe to the
+        // neighbouring tab on phones, dragging after a hold), not the drawer.
         data-no-edge-swipe=""
         onKeyDown={(e) => {
           const tab = (e.target as HTMLElement).closest<HTMLElement>("[data-sidebar-tab]")?.dataset.sidebarTab as SidebarTab | undefined;

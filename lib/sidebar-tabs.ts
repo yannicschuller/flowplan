@@ -124,8 +124,8 @@ export function sidebarTabDropTarget(shown: readonly SidebarTab[], tab: SidebarT
   return to === from ? null : shown[to];
 }
 
-// The neighbouring shown tab a swipe goes to (phones): a swipe to the left
-// shows the next one, to the right the previous one – none past the ends.
+// The neighbouring shown tab a swipe on the tab strip goes to (phones): a
+// swipe to the left shows the next one, to the right the previous one – none past the ends.
 export function swipeSidebarTab(shown: readonly SidebarTab[], current: SidebarTab, direction: "left" | "right"): SidebarTab | null {
   const at = shown.indexOf(current);
   if (at < 0) return null;
