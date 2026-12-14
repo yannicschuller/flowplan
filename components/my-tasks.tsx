@@ -182,6 +182,7 @@
 // document changes its day only. On a selected card every selected task
 // moves, each by the same rule (tasks.batch with each item's own `due`).
 // Dragging to a group keeps the group's dates (lib/board-due.ts).
+import { DateField, DatePill } from "./date-picker";
 import { clockOptions } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
 import { useLocale, useT } from "./i18n";
@@ -2068,7 +2069,13 @@ export function MyTasks({
             {dueLabel(task.due)}
           </button>
         ) : (
-          <label className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}>
+          <DatePill
+            className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}
+            label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
+            value={task.due || ""}
+            disabled={busy === key}
+            onChange={(due) => void change(task, { due: due || null })}
+          >
             {task.due ? (
               <>
                 <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
@@ -2077,25 +2084,7 @@ export function MyTasks({
             ) : (
               t("+ Datum", "+ Date")
             )}
-            <input
-              type="date"
-              aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
-              value={task.due || ""}
-              disabled={busy === key}
-              // The input lies invisible over the whole pill; Chrome and Edge
-              // open their calendar only from the small icon at its right edge
-              // and otherwise just focus a date field, so most clicks did
-              // nothing (#863). Open the calendar on any click.
-              onClick={(e) => {
-                try {
-                  e.currentTarget.showPicker();
-                } catch {
-                  /* not allowed here (or no support): the browser's own behaviour */
-                }
-              }}
-              onChange={(e) => void change(task, { due: e.target.value || null })}
-            />
-          </label>
+          </DatePill>
         )}
         {m && !compact && <TaskBell target={bellOfTask(task)} onError={onError} />}
         {m && rowTools(m, task.text || t("Ohne Text", "No text"), () => taskMenuTarget(task, m))}
@@ -3128,12 +3117,7 @@ export function MyTasks({
               <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: null })}>
                 {t("Kein Datum", "No date")}
               </button>
-              <input
-                type="date"
-                aria-label={t("Datum wählen", "Choose a date")}
-                disabled={batchBusy}
-                onChange={(e) => e.target.value && batchAll({ kind: "due", due: e.target.value })}
-              />
+              <DateField label={t("Datum wählen", "Choose a date")} value="" disabled={batchBusy} onChange={(due) => due && batchAll({ kind: "due", due })} />
             </div>
           )}
         </div>
