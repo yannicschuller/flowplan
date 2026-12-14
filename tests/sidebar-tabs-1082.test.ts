@@ -107,7 +107,7 @@ test("Alt + digit and swiping follow the order shown", () => {
   assert.deepEqual([alt(1), alt(2), alt(3), alt(4), alt(5)], ["calendar", "pages", "chat", "favorites", null]);
   assert.equal(tabs.swipeSidebarTab(shown, "pages", "left"), "chat", "to the left: the next one");
   assert.equal(tabs.swipeSidebarTab(shown, "pages", "right"), "calendar");
-  assert.equal(tabs.swipeSidebarTab(shown, "favorites", "left"), null, "none past the last (the drawer closes)");
+  assert.equal(tabs.swipeSidebarTab(shown, "favorites", "left"), null, "none past the last");
   assert.equal(tabs.swipeSidebarTab(shown, "calendar", "right"), null);
   assert.equal(tabs.swipeSidebarTab(shown, "tasks", "left"), null, "a tab not shown");
 });
@@ -237,6 +237,19 @@ test("the stylesheet hides a tab's panel without unmounting it", () => {
   // animates only without "reduce motion".
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.sidebar-scroll\[data-swipe-enter="left"\]/);
   assert.match(css, /var\(--sidebar-swipe-x, 0px\) \* var\(--motion-move\)/);
+});
+
+test("phones: the tabs swipe on the tab strip, the list's swipe closes the drawer", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const bar = read("components/sidebar-tabs.tsx");
+  assert.match(bar, /useSidebarTabSwipe\(row, list, tabs, current, onChoose\)/, "listened for on the tab row");
+  assert.match(bar, /role="tablist"[\s\S]*?data-no-edge-swipe=""/, "the row is never the drawer's");
+  const app = read("components/workspace-app.tsx");
+  assert.ok(!app.includes("useSidebarTabSwipe"), "not on the list");
+  assert.ok(!app.includes("data-tab-swipe-next"), "the list leaves a swipe to the left to the drawer");
+  assert.ok(app.includes("list={treeRoot}"), "the list only follows the finger");
+  const drawer = read("components/drawer-swipe.ts");
+  assert.ok(!drawer.includes("tab-swipe"), "the drawer closes from the list as before");
 });
 
 test("the setting: on by default, saved per person, with the bootstrap, validated", async () => {

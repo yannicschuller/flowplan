@@ -94,14 +94,12 @@ import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
 import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
-import { useSidebarTabSwipe } from "./sidebar-tab-swipe";
 import {
   currentSidebarTab,
   sidebarTabShortcut,
   sidebarTabsShown,
   storeSidebarTab,
   storedSidebarTab,
-  swipeSidebarTab,
   tabForPlace,
   type SidebarTab,
   type SidebarTabLayout,
@@ -4826,8 +4824,6 @@ export default function WorkspaceApp({
   // positions measured at the drop).
   const treeRoot = useRef<HTMLDivElement>(null),
     treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
-  // Phones: a sideways swipe in the list shows the neighbouring tab.
-  useSidebarTabSwipe(treeRoot, sidebarTabs, sidebarTab, chooseSidebarTab);
   const treeItems = () =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
   function markTreeMove() {
@@ -6453,6 +6449,7 @@ export default function WorkspaceApp({
             onLayout={saveSidebarTabLayout}
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
+            list={treeRoot}
             after={
               chipNav ? (
                 <>
@@ -6478,9 +6475,6 @@ export default function WorkspaceApp({
         <div
           className="sidebar-scroll"
           ref={treeRoot}
-          // Phones: a swipe to the left in the list shows the next tab
-          // (components/sidebar-tab-swipe.ts), not the drawer's close.
-          data-tab-swipe-next={tabsActive && swipeSidebarTab(sidebarTabs, sidebarTab, "left") ? "" : undefined}
           // The stacked sidebar: a section heading's menu offers the tabs
           // (right click, the context menu key, a long press on touch).
           {...(!tabsActive && tabsPossible

@@ -104,21 +104,6 @@ test.describe("drawer swipe", () => {
     test.skip(info.project.name !== "mobile", "Touch emulation runs in the mobile project.");
     await setUp(page, true);
     await workspaceReady(page);
-    // With the sidebar's tabs (#1082) a swipe to the left in the list shows
-    // the next tab while there is one (components/sidebar-tab-swipe.ts);
-    // past the last tab it is the drawer's. The drawer shows its last tab.
-    const list = sidebar(page).locator(".sidebar-scroll");
-    if ((await list.getAttribute("data-tab-swipe-next")) !== null) {
-      await tabBar(page).getByRole("button", { name: /^Navigation öffnen/ }).tap();
-      await expect(shell(page)).toHaveClass(/\bnav-open\b/);
-      const last = sidebar(page).getByRole("tablist", { name: "Seitenleiste" }).getByRole("tab").last();
-      await last.tap();
-      await expect(last).toHaveAttribute("aria-selected", "true");
-      await expect(list).not.toHaveAttribute("data-tab-swipe-next", "");
-      await tabBar(page).getByRole("button", { name: "Navigation schließen" }).tap();
-      await expect(shell(page)).not.toHaveClass(/\bnav-open\b/);
-      await expect.poll(() => page.evaluate(() => Math.round(document.querySelector(".app-shell > .sidebar")!.getBoundingClientRect().right))).toBeLessThanOrEqual(0);
-    }
     const touch = await finger(page);
     // Open with a quick swipe: released while moving, it settles open.
     await touch.drag(3, 300);

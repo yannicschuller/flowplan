@@ -11,9 +11,7 @@
 // and places that pan sideways themselves are left alone. Who owns the very
 // edge – "back" in Safari, the person's choice in the iOS app – decides
 // lib/edge-swipe.ts; where back owns it, the swipe that opens starts a
-// little further in, where back never begins. In the sidebar's list on a
-// phone a swipe to the left shows the next tab while there is one (#1082,
-// components/sidebar-tab-swipe.ts); past the last tab it closes as before.
+// little further in, where back never begins.
 import "@/app/drawer-swipe.css";
 import { useEffect, useRef } from "react";
 import { canScrollBack, sidewaysBoxes } from "@/lib/sideways-scroll";
@@ -66,7 +64,7 @@ export function useDrawerSwipe(
         phone: phone.matches,
         collapsed: !!document.querySelector(".app-shell.desktop-collapsed"),
       });
-    let start: { x: number; y: number; t: number; open: boolean; tabs: boolean } | null = null;
+    let start: { x: number; y: number; t: number; open: boolean } | null = null;
     let dragging = false;
     let width = 0;
     let last = { x: 0, t: 0 };
@@ -133,9 +131,6 @@ export function useDrawerSwipe(
         y: touch.clientY,
         t: performance.now(),
         open,
-        // On a phone, in the sidebar's list with a tab after the one shown:
-        // a swipe to the left shows that tab (components/sidebar-tab-swipe.ts).
-        tabs: open && phone.matches && !!target?.closest("[data-tab-swipe-next]"),
       };
       last = { x: touch.clientX, t: start.t };
       velocity = 0;
@@ -168,7 +163,6 @@ export function useDrawerSwipe(
         if (
           Math.abs(dy) * SLANT > Math.abs(dx) ||
           (start.open ? dx > 0 : dx < 0) ||
-          start.tabs ||
           !e.cancelable
         ) {
           start = null;
