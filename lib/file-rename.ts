@@ -7,7 +7,7 @@
 // Names need not be unique: uploads never were (two "Scan.pdf" on one page
 // are two files, told apart by their id), so a rename is never refused for
 // a name another file already has.
-import { sanitizeFileName } from "./upload-safety";
+import { sanitizeFileName } from "./file-name";
 
 // As uploads (lib/upload-safety.ts sanitizeFileName): at most 200 characters.
 export const FILE_NAME_MAX = 200;
