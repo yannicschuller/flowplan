@@ -241,7 +241,7 @@ export async function callLog(user: Identity, input: unknown, now = Date.now()):
   return { entries, missed };
 }
 // A channel's name (none when encrypted), or the other people of a direct conversation.
-async function conversationTitle(channelId: string, self: string) {
+export async function conversationTitle(channelId: string, self: string) {
   const c = await one<{ kind: string; name: string | null; name_cipher: string | null; general: number }>("SELECT kind,name,name_cipher,general FROM chat_channels WHERE id=?", channelId);
   if (!c) return "";
   if (c.kind !== "direct") return c.name_cipher ? "" : c.general ? "Allgemein" : `#${c.name ?? ""}`;

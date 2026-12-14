@@ -63,3 +63,59 @@
     display: none;
   }
 }
+/* "Du bist in einem Anruf auf einem anderen Gerät" (#1126,
+   components/calls/other-device-call.tsx): a bar above the top bar, like
+   the maintenance banner, with "Hier beitreten" and a close button. */
+.other-device-call {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 16px;
+  background: var(--blue-light);
+  color: var(--text);
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.other-device-call > .call-running-dot {
+  flex: none;
+}
+.other-device-call-text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.other-device-call-title {
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.other-device-call > .button {
+  flex: none;
+}
+.other-device-call-close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.other-device-call-close:hover {
+  background: var(--hover);
+}
+@media print {
+  .other-device-call {
+    display: none;
+  }
+}

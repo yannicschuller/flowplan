@@ -12,6 +12,13 @@
     {
       "de": "Seitenleiste → Kalender: Ein Tag im Monat lässt sich antippen und zeigt seine Termine und Meetings statt der von heute; „Heute“ führt zurück.",
       "en": "Sidebar → Calendar: tap a day of the month to see its events and meetings instead of today's; “Today” goes back."
+    },
+    {
+      "de": "Meetings: Läuft der Anruf länger als geplant, bleibt das Meeting unter „Meetings“ und im Kalender der Seitenleiste mit „Läuft“ und „Beitreten“ stehen, solange jemand drin ist. Bist du auf einem anderen Gerät im Anruf, zeigt die App oben „Hier beitreten“.",
+      "en": "Meetings: when the call runs longer than planned, the meeting stays under “Meetings” and in the sidebar calendar with “Live” and “Join” while anyone is in it. When you are in a call on another device, the app shows “Join here” at the top.",
+      "issues": [
+        1126
+      ]
     }
   ],
   "fixes": [

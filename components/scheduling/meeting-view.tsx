@@ -14,7 +14,7 @@ import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { meetingLive } from "@/lib/sidebar-month";
+import { meetingListed, meetingLive } from "@/lib/sidebar-month";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { joinCall } from "../calls/call-store";
@@ -72,9 +72,26 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   useEffect(() => {
     void load();
   }, [load]);
+  // A meeting's call started or ended (#1126): the list asks again, so a
+  // meeting whose call runs past its end stays with "Beitreten" – and goes
+  // once the call is over. A moment later: several changes come together.
+  useEffect(() => {
+    let soon = 0;
+    const changed = (e: Event) => {
+      const keys = (e as CustomEvent<string[] | null>).detail;
+      if (keys && !keys.some((k) => k.startsWith("meeting:"))) return;
+      window.clearTimeout(soon);
+      soon = window.setTimeout(() => void load(), 1000);
+    };
+    window.addEventListener("flowplan:calls-changed", changed);
+    return () => {
+      window.clearTimeout(soon);
+      window.removeEventListener("flowplan:calls-changed", changed);
+    };
+  }, [load]);
   const now = Date.now();
   const polls = (items ?? []).filter((i) => i.status === "poll");
-  const upcoming = (items ?? []).filter((i) => i.status === "scheduled" && i.end > now);
+  const upcoming = (items ?? []).filter((i) => meetingListed(i, now));
   const any = polls.length + upcoming.length > 0;
   const callsShown = moduleShownIn(hidden, "calls");
   const days: { label: string; items: MeetingListItem[] }[] = [];
@@ -104,7 +121,10 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             )}
           </span>
           <span className="meetings-item-text">
-            <span className="meetings-item-title">{i.title}</span>
+            <span className="meetings-item-title">
+              {live && <span className="meetings-item-live">{t("Läuft", "Live")}</span>}
+              {i.title}
+            </span>
             <small>{i.status === "poll" ? t("Abstimmung läuft", "Poll running") : meta.join(" · ")}</small>
           </span>
         </button>
@@ -301,7 +321,8 @@ function MeetingDetailView({
     if (pageId) openPage(pageId);
   };
   const copy = () => void navigator.clipboard?.writeText(m.guest!.url).then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
-  const status = m.status === "poll" ? "poll" : m.running ? "running" : "scheduled";
+  // Its call runs on past the planned end (#1126): still "Läuft gerade".
+  const status = m.status === "poll" ? "poll" : m.running || m.callRunning ? "running" : "scheduled";
   const admittedGuests = m.waiting.filter((g) => g.state !== "waiting");
   return (
     <div className="mv">
