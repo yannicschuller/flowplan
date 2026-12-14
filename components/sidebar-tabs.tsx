@@ -12,7 +12,7 @@
 // hides each tab (one stays) and moves the tab it was opened on; the tabs
 // are dragged into another order (with the mouse, or on touch screens held
 // first), and Alt + ← / → move the focused tab.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CalendarBlank, ChatsCircle, CheckSquare, Files, Rows, Square, Star } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useChatList } from "./chat/chat-store";
@@ -65,6 +65,7 @@ export function SidebarTabBar({
   onLayout,
   onStacked,
   meetings,
+  after,
 }: {
   tabs: readonly SidebarTab[];
   current: SidebarTab;
@@ -80,6 +81,8 @@ export function SidebarTabBar({
   onStacked: () => void;
   // Scheduled meetings on: the Calendar tab's dot.
   meetings: boolean;
+  // Beside the row (the phone's compact drawer: the filter's magnifier).
+  after?: ReactNode;
 }) {
   const t = useT();
   const row = useRef<HTMLDivElement>(null);
@@ -204,8 +207,7 @@ export function SidebarTabBar({
   // While dragging, the tab it would land on shows the side it goes to.
   const dropSide = (tab: SidebarTab) => (drag?.over === tab ? (tabs.indexOf(tab) > tabs.indexOf(drag.tab) ? " drop-after" : " drop-before") : "");
 
-  return (
-    <>
+  const tablist = (
       <div
         ref={row}
         className={`sidebar-tabs${drag ? " sidebar-tabs-dragging" : ""}`}
@@ -279,13 +281,24 @@ export function SidebarTabBar({
               onPointerCancel={onPointerCancel}
             >
               <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
-              <span className={active ? "sidebar-tab-label" : "sr-only"}>{names[tab]}</span>
+              <span className={`sidebar-tab-name ${active ? "sidebar-tab-label" : "sr-only"}`}>{names[tab]}</span>
               {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
               {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
             </button>
           );
         })}
       </div>
+  );
+  return (
+    <>
+      {after ? (
+        <div className="sidebar-tab-strip">
+          {tablist}
+          {after}
+        </div>
+      ) : (
+        tablist
+      )}
       {menu && (
         <ContextMenu
           x={menu.x}

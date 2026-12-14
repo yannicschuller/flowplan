@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { holdToShowHandles } from "./tree-handles";
 
 // #1100: in the iPhone app, tapping a page in the drawer's page list – the
 // list scrolled a little, one page half under the sticky "Seiten filtern"
@@ -37,18 +38,22 @@ async function setUp(page: Page, tabs: boolean) {
 }
 
 // The page list (.sidebar-scroll) scrolled so that `first` lies half under
-// the sticky filter field – as in the report.
+// the sticky filter field – as in the report – or, where the phone's
+// compact drawer folds the field (#1082), half under the list's top edge.
 async function scrollUnderFilter(first: Locator) {
   await first.evaluate((row) => {
     const scroller = row.closest<HTMLElement>(".sidebar-scroll")!;
-    const filter = scroller.querySelector<HTMLElement>(".tree-filter")!;
-    scroller.scrollTop += row.getBoundingClientRect().top - filter.getBoundingClientRect().bottom + 12;
+    const filter = scroller.querySelector<HTMLElement>(".tree-filter")?.getBoundingClientRect();
+    const edge = filter && filter.height > 0 ? filter.bottom : scroller.getBoundingClientRect().top;
+    scroller.scrollTop += row.getBoundingClientRect().top - edge + 12;
   });
   // Settled (no smooth scroll under way).
   await first.page().waitForTimeout(200);
   const hidden = await first.evaluate((row) => {
-    const filter = row.closest(".sidebar-scroll")!.querySelector(".tree-filter")!;
-    return filter.getBoundingClientRect().bottom - row.getBoundingClientRect().top;
+    const scroller = row.closest<HTMLElement>(".sidebar-scroll")!;
+    const filter = scroller.querySelector<HTMLElement>(".tree-filter")?.getBoundingClientRect();
+    const edge = filter && filter.height > 0 ? filter.bottom : scroller.getBoundingClientRect().top;
+    return edge - row.getBoundingClientRect().top;
   });
   expect(hidden).toBeGreaterThan(4);
 }
@@ -127,6 +132,10 @@ for (const tabs of [true, false])
       await page.goto("/#home");
       await openDrawer(page);
       const row = (i: number) => page.locator(`.sidebar .page-nav[data-page-id="${ids[i]}"]`);
+      // The handle of the page tapped below shows once it was held (the
+      // compact drawer, #1082).
+      await row(1).scrollIntoViewIfNeeded();
+      await holdToShowHandles(page, row(1));
       await row(0).scrollIntoViewIfNeeded();
       await scrollUnderFilter(row(0));
       // The page right below the half-hidden one: in the drag's top edge zone.

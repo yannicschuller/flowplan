@@ -87,9 +87,13 @@ test("on a phone nothing to read is below 14 px and the drawer's rows are 16 px"
   found.push(...report("sidebar", await smallText(page, ".sidebar")));
   // The primary rows as large as the sheets' rows; the workspace's name
   // above its subtitle, both readable.
-  for (const selector of [".sidebar .main-nav > button", ".sidebar .add-space", ".sidebar .page-nav-title"]) expect(await fontSize(page, selector), selector).toBe("16px");
+  for (const selector of [".sidebar .add-space", ".sidebar .page-nav-title"]) expect(await fontSize(page, selector), selector).toBe("16px");
+  // The compact drawer (#1082): KI fragen, Meetings, Meine Aufgaben … as
+  // chips, the workspace in one row (its name only), the tabs' names.
+  expect(await fontSize(page, ".sidebar .main-nav.drawer-chips > button")).toBe("15px");
   expect(await fontSize(page, ".sidebar .workspace-switch > span:nth-child(2)")).toBe("15px");
-  expect(await fontSize(page, ".sidebar .workspace-switch small")).toBe("14px");
+  await expect(page.locator(".sidebar .workspace-switch small")).toBeHidden();
+  expect(await fontSize(page, ".sidebar .sidebar-tab-name")).toBe("14px");
   expect(await fontSize(page, ".sidebar .nav-section-title")).toBe("14px");
 
   await page.goto("/#inbox");

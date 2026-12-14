@@ -1,4 +1,5 @@
 import { test, expect, type Page, type CDPSession } from "@playwright/test";
+import { ensureHandles } from "./tree-handles";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -118,6 +119,8 @@ async function onlyMarked(page: Page, id: string, placement: "before" | "after" 
 }
 // Holds the handle of `from` and moves the finger to `y` in steps.
 async function liftAndMove(page: Page, hand: ReturnType<typeof finger>, from: string, x: number, y: number) {
+  // On a phone the handle shows once the page was held (#1082).
+  await ensureHandles(page, page.locator(`.page-nav[data-page-id="${from}"]`));
   const handle = await center(page, `.page-nav[data-page-id="${from}"] .nav-drag`);
   await hand.down(handle.x, handle.y);
   // Held past the long press (lib/pointer-drag.ts LONG_PRESS_MS).
@@ -190,6 +193,7 @@ test("a page dragged by its handle with a finger lands where it is let go, witho
   // at most (no render per move), and one row at a time is marked (#637).
   const top = await center(page, `.page-nav[data-page-id="${c}"]`);
   const bottom = await center(page, `.page-nav[data-page-id="${b}"]`);
+  await ensureHandles(page, page.locator(`.page-nav[data-page-id="${a}"]`));
   const handle = await center(page, `.page-nav[data-page-id="${a}"] .nav-drag`);
   await hand.down(handle.x, handle.y);
   await page.waitForTimeout(450);

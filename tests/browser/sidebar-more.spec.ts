@@ -46,8 +46,10 @@ test("on phones the less used places open from Mehr as a labelled list", async (
   // (With the sidebar's tabs, #1082, "Bereich hinzufügen" ends the Pages tab.)
   await expect(sidebar(page).locator(".sidebar-scroll > :is(.add-space, .sidebar-panel-pages:has(> .add-space:last-child)) + .sidebar-more")).toHaveCount(1);
   // (Measured in one frame: the drawer may still be sliding in.)
-  const [button, add, home] = await sidebar(page).evaluate((aside) =>
-    [".sidebar-more", ".add-space", ".main-nav > button.selected"].map((selector) => {
+  // (Startseite is the bottom bar's alone in the compact drawer, #1082: the
+  // axes are those of "Bereich hinzufügen".)
+  const [button, add] = await sidebar(page).evaluate((aside) =>
+    [".sidebar-more", ".add-space"].map((selector) => {
       const el = aside.querySelector(selector)!;
       const { x, y, width, height } = el.getBoundingClientRect();
       return { x, y, width, height, fontSize: getComputedStyle(el).fontSize };
@@ -55,9 +57,9 @@ test("on phones the less used places open from Mehr as a labelled list", async (
   );
   expect(button.height).toBeGreaterThanOrEqual(44);
   expect(Math.abs(button.y - (add.y + add.height))).toBeLessThan(1);
-  expect(Math.abs(button.x - home.x)).toBeLessThan(1);
-  expect(Math.abs(button.width - home.width)).toBeLessThan(1);
-  for (const entry of [button, add, home]) expect(entry.fontSize).toBe("16px");
+  expect(Math.abs(button.x - add.x)).toBeLessThan(1);
+  expect(Math.abs(button.width - add.width)).toBeLessThan(1);
+  for (const entry of [button, add]) expect(entry.fontSize).toBe("16px");
 
   await more(page).tap();
   await expect(sheet(page)).toBeVisible();

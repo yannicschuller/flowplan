@@ -2,7 +2,8 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // #1109: the caret that folds the sidebar's navigation (#452) sits centred
 // on the "Suchen" row (it sat at the row's top), and, folded, on the row of
-// icons. On a computer and on a phone, with the sidebar's tabs on and off.
+// icons. On a computer, with the sidebar's tabs on and off; a phone's
+// compact drawer has no caret (chips, #1082).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const centre = async (l: Locator) => {
   const b = (await l.boundingBox())!;
@@ -51,6 +52,15 @@ for (const tabs of [false, true])
     await page.goto("/#home");
     if (phone) await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü/ }).click();
     if (tabs && !phone) await expect(page.locator(".sidebar-tabs")).toBeVisible({ timeout: 30_000 });
-    await check(page, phone);
+    if (phone) {
+      // The phone's compact drawer (#1082): the navigation is one row of
+      // chips (Suchen is the bottom bar's), with no caret to fold it, with
+      // tabs and without.
+      const nav = page.locator(".sidebar .main-nav");
+      await expect(nav).toHaveClass(/\bdrawer-chips\b/, { timeout: 30_000 });
+      await expect(nav.locator(".main-nav-toggle")).toHaveCount(0);
+      await expect(nav.getByRole("button", { name: /^Suchen/ })).toHaveCount(0);
+      await expect(nav.getByRole("button", { name: /^Meine Aufgaben/ })).toBeVisible();
+    } else await check(page, phone);
     expect(errors).toEqual([]);
   });

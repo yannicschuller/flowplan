@@ -138,13 +138,19 @@ for (const inApp of [true, false]) {
 
       // From the drawer: screens and pages of the tree.
       const fromDrawer: [string, () => Promise<void>][] = [
-        ["Posteingang", () => drawer(page).getByRole("button", { name: /^Posteingang/ }).first().tap()],
-        ["Startseite", () => drawer(page).getByRole("button", { name: /^Startseite/ }).first().tap()],
+        // (Startseite, Suchen and Posteingang are the bar's alone – the
+        // compact drawer, #1082 – Meine Aufgaben is a chip there.)
+        ["Meine Aufgaben", () => drawer(page).locator(".main-nav").getByRole("button", { name: /^Meine Aufgaben/ }).first().tap()],
         ["document", () => drawer(page).getByText(doc.title, { exact: true }).tap()],
         ["database", () => drawer(page).getByText(db.title, { exact: true }).tap()],
         ["whiteboard", () => drawer(page).getByText(board.title, { exact: true }).tap()],
         ["Einstellungen", () => openSidebarTool(page, "Einstellungen", { tap: true })],
       ];
+      await menuTab(page).tap();
+      await expectDrawer(page, true);
+      for (const name of [/^Startseite/, /^Posteingang/, /^Suchen/]) await expect(drawer(page).locator(".main-nav").getByRole("button", { name })).toHaveCount(0);
+      await menuTab(page).tap();
+      await expectDrawer(page, false);
       for (const [, go] of fromDrawer) {
         await menuTab(page).tap();
         await expectDrawer(page, true);

@@ -240,3 +240,66 @@ test("sidebar tabs on a phone: a sideways swipe in the list shows the neighbouri
   await expect(list).not.toHaveAttribute("data-swipe-enter", /./);
   expect(errors).toEqual([]);
 });
+
+test("the phone's compact drawer: one workspace row, chips, a slim tab strip, the filter behind a magnifier", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const boot = await setUp(page, ["chat", "scheduling"]);
+  const created = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kompakt ${Date.now()}` },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const pageId = (await created.json()).id as string;
+  await page.goto("/#home");
+  await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+  const sidebar = page.locator("aside.sidebar");
+  await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
+  await expect(sidebar).toHaveAttribute("data-drawer-compact", "");
+  // No logo header; the workspace one row of 44 px without its subtitle.
+  await expect(sidebar.locator(".sidebar-top")).toBeHidden();
+  await expect(sidebar.locator(".workspace-switch small")).toBeHidden();
+  const ws = (await sidebar.locator(".workspace-switch").boundingBox())!;
+  expect(ws.height).toBeGreaterThanOrEqual(44);
+  expect(ws.height).toBeLessThan(50);
+  // The bar's places are not repeated; Meetings and Meine Aufgaben are chips in one row.
+  const nav = sidebar.locator(".main-nav.drawer-chips");
+  for (const name of [/^Suchen/, /^Startseite/, /^Posteingang/]) await expect(nav.getByRole("button", { name })).toHaveCount(0);
+  const meetings = nav.getByRole("button", { name: /^Meetings/ });
+  const tasks = nav.getByRole("button", { name: /^Meine Aufgaben/ });
+  await expect(meetings).toBeVisible();
+  await expect(tasks).toBeVisible();
+  const [m, tk] = [(await meetings.boundingBox())!, (await tasks.boundingBox())!];
+  expect(Math.abs(m.y - tk.y)).toBeLessThan(1);
+  expect(m.height).toBeGreaterThanOrEqual(44);
+  // The tab strip: slim, every tab named, the chosen one underlined.
+  const strip = (await sidebar.locator(".sidebar-tab-strip").boundingBox())!;
+  expect(strip.height).toBeLessThanOrEqual(46);
+  await expect(sidebar.locator(".sidebar-tab-name").filter({ hasText: "Kalender" })).toBeVisible();
+  // The list starts in the upper part of the screen (it started near the
+  // middle before): the drawer's own rows take less than a fifth of 844 px.
+  const list = (await sidebar.locator(".sidebar-scroll").boundingBox())!;
+  expect(list.y).toBeLessThan(844 / 5);
+  // The filter field is folded until the magnifier opens it, and folds again when left empty.
+  const field = sidebar.getByRole("searchbox", { name: "Seiten filtern" });
+  await expect(field).toBeHidden();
+  await sidebar.getByRole("button", { name: "Seiten filtern" }).tap();
+  await expect(field).toBeFocused();
+  await field.blur();
+  await expect(field).toBeHidden();
+  // Page rows show no handle and "+" until held.
+  const row = sidebar.locator(`.page-nav[data-page-id="${pageId}"]`);
+  await row.scrollIntoViewIfNeeded();
+  await expect(row.locator(".nav-drag")).toBeHidden();
+  await expect(row.locator(".nav-add")).toBeHidden();
+  // The stacked sidebar keeps the chips and no logo header.
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: false } });
+  await page.reload();
+  await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+  await expect(sidebar.getByRole("tablist")).toHaveCount(0);
+  await expect(sidebar.locator(".sidebar-top")).toBeHidden();
+  await expect(sidebar.locator(".main-nav.drawer-chips").getByRole("button", { name: /^Meine Aufgaben/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});

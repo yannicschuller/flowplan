@@ -3558,6 +3558,15 @@ export default function WorkspaceApp({
   };
   // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
   const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
+  // The phone's compact drawer: a tab's filter field opened by the magnifier
+  // beside the tabs (folded again when left empty).
+  const [drawerFilter, setDrawerFilter] = useState(false);
+  // …and the page whose handle and "+" show there after a long press
+  // (until the drawer closes or another page is held).
+  const [touchHandles, setTouchHandles] = useState<string | null>(null);
+  useEffect(() => {
+    if (!mobile) setTouchHandles(null);
+  }, [mobile]);
   const tabsPossible = sidebarTabsShown({ on: true, layout: sidebarTabLayout, ...tabsAvailable }).length > 0;
   const tabsActive = sidebarTabs.length > 0;
   const [chosenTab, setChosenTab] = useState<SidebarTab>("pages");
@@ -4647,7 +4656,13 @@ export default function WorkspaceApp({
     focus: (id) => setTreeFocus(id),
     key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
     menu: (page, x, y) => setPageMenu({ page, x, y }),
-    press: (p) => pressMenu(p),
+    // On a phone in the hand a held row also shows its handle and "+"
+    // (hidden there until then, the compact drawer, #1082).
+    press: (p) =>
+      pressOpen((x, y) => {
+        setPageMenu({ page: p, x, y });
+        if (touchPhone) setTouchHandles(p.id);
+      }),
     pointerDownCapture: (e) => {
       rowPressedByTouch.current = e.pointerType === "touch";
     },
@@ -5321,6 +5336,7 @@ export default function WorkspaceApp({
               unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
               canCreate={canCreate}
+              handles={touchHandles === p.id}
               draggable={canCreate && !coarsePointer}
               drops={treeDrops}
               actions={treeRowActions}
@@ -6043,19 +6059,27 @@ export default function WorkspaceApp({
       </section>
     );
   };
+  // The phone's drawer is compact (#1082): Suchen, Startseite and
+  // Posteingang are in the bottom bar, so the navigation keeps only the
+  // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
+  // as one row of small chips, without the caret that folds it.
+  const chipNav = phone;
   const mainNav = (
-    <nav className={`main-nav${navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+    <nav className={`main-nav${chipNav ? " drawer-chips" : navCompact ? " compact" : ""}`} aria-label={t("Navigation", "Navigation")}>
+      {!chipNav && (
       <button title={navCompact ? t("Suchen", "Search") : undefined} onClick={() => openSearch()}>
         <MagnifyingGlass size={19} />
         <span className="main-nav-label">{t("Suchen", "Search")}</span>
         {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
       </button>
+      )}
       {canAsk && (
         <button title={navCompact ? t("KI fragen", "Ask AI") : undefined} onClick={() => openAsk("")}>
           <Sparkle size={19} />
           <span className="main-nav-label">{t("KI fragen", "Ask AI")}</span>
         </button>
       )}
+      {!chipNav && (
       <button title={navCompact ? t("Startseite", "Home") : undefined}
         className={screen === "home" ? "selected" : ""}
         data-open-place=""
@@ -6065,6 +6089,7 @@ export default function WorkspaceApp({
         <House size={19} />
         <span className="main-nav-label">{t("Startseite", "Home")}</span>
       </button>
+      )}
       {/* The library (#329): only with a space shown as a library. */}
       {hasLibrary && (
         <button title={navCompact ? t("Bibliothek", "Library") : undefined}
@@ -6078,6 +6103,7 @@ export default function WorkspaceApp({
           <span className="main-nav-label">{t("Bibliothek", "Library")}</span>
         </button>
       )}
+      {!chipNav && (
       <button title={navCompact ? t("Posteingang", "Inbox") : undefined}
         className={screen === "inbox" ? "selected" : ""}
         data-open-place=""
@@ -6092,6 +6118,7 @@ export default function WorkspaceApp({
           </span>
         )}
       </button>
+      )}
       {/* Scheduled meetings (#953): only while switched on. */}
       {meetingsShown && (
         <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
@@ -6132,6 +6159,7 @@ export default function WorkspaceApp({
         )}
       </button>
       )}
+      {!chipNav && (
       <button
         className="main-nav-toggle"
         aria-expanded={!navCompact}
@@ -6141,8 +6169,11 @@ export default function WorkspaceApp({
       >
         {navCompact ? <CaretDown size={14} aria-hidden="true" /> : <CaretUp size={14} aria-hidden="true" />}
       </button>
+      )}
     </nav>
   );
+  // A row of chips with nothing in it is left out.
+  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).
@@ -6249,7 +6280,19 @@ export default function WorkspaceApp({
         aria-label={t("Navigation schließen", "Close navigation")}
         onClick={() => setMobile(false)}
       />
-      <aside className="sidebar" tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
+      <aside
+        className="sidebar"
+        tabIndex={mobile ? -1 : undefined}
+        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
+        // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
+        // fields of the tabs stay folded until the magnifier opens them.
+        data-drawer-compact={chipNav ? "" : undefined}
+        data-filter-open={drawerFilter ? "" : undefined}
+        onBlur={(e) => {
+          const field = e.target as HTMLElement;
+          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
+        }}
+      >
         <div className="sidebar-top">
           <a
             href="#home"
@@ -6376,7 +6419,7 @@ export default function WorkspaceApp({
         </Dropdown.Root>
         {/* With tabs (#1082) the navigation and the tab row stay above the
             list; without, the navigation scrolls with it as before. */}
-        {tabsActive && mainNav}
+        {(tabsActive || chipNav) && mainNavShown && mainNav}
         {tabsActive && (
           <SidebarTabBar
             tabs={sidebarTabs}
@@ -6389,6 +6432,26 @@ export default function WorkspaceApp({
             onLayout={saveSidebarTabLayout}
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
+            after={
+              chipNav ? (
+                <>
+                {(sidebarTab === "pages" || sidebarTab === "chat") && (
+                <button
+                  type="button"
+                  className="icon-button sidebar-filter-toggle"
+                  aria-label={sidebarTab === "chat" ? t("Unterhaltungen filtern", "Filter conversations") : t("Seiten filtern", "Filter pages")}
+                  aria-expanded={drawerFilter}
+                  onClick={() => {
+                    setDrawerFilter(true);
+                    requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(`#${sidebarPanelId(sidebarTab)} .tree-filter input`)?.focus());
+                  }}
+                >
+                  <MagnifyingGlass size={17} />
+                </button>
+                )}
+                </>
+              ) : undefined
+            }
           />
         )}
         <div
@@ -6413,7 +6476,7 @@ export default function WorkspaceApp({
               }
             : {})}
         >
-          {!tabsActive && mainNav}
+          {!tabsActive && !chipNav && mainNav}
           <SidebarPanel tab="pages" active={tabsActive} shown={sidebarTab === "pages"}>
           <div className="tree-filter">
             <MagnifyingGlass size={14} aria-hidden="true" />

@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type CDPSession, type Page } from "@playwright/test";
+import { holdToShowHandles } from "./tree-handles";
 
 // Mobile touch fluidity (#777):
 // - press feedback under a finger (components/touch-feedback.tsx): rows dim
@@ -126,9 +127,11 @@ test.describe("touch press feedback", () => {
     const row = `.page-nav:has-text("${title}") .page-nav-title`;
     await expect(page.locator(row)).toBeVisible();
     await pressAndCheck(page, row, "row");
-    // A compact control: the page's "+" beside it in the drawer.
+    // A compact control: the page's "+" beside it in the drawer (shown once
+    // the page was held, the compact drawer, #1082).
+    await holdToShowHandles(page, page.locator(`.page-nav:has-text("${title}")`));
     const add = `.page-nav:has-text("${title}") .nav-add`;
-    if (await page.locator(add).isVisible()) await pressAndCheck(page, add, "compact");
+    await pressAndCheck(page, add, "compact");
 
     // Lifting the finger ends it (a tap: the page opens).
     const cdp = await page.context().newCDPSession(page);

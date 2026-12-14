@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { ensureHandles } from "./tree-handles";
 
 // #166: on phones the drag handles (the sidebar's pages, the editor's
 // blocks, the home widgets, database records, cards, columns and calendar
@@ -58,6 +59,8 @@ test("sidebar by touch: a swipe over a handle scrolls the tree, a long press lif
   const centred = async (id: string) => {
     await page.locator(`.page-nav[data-page-id="${id}"]`).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await page.waitForTimeout(200);
+    // On a phone the handle shows once the page was held (#1082).
+    await ensureHandles(page, page.locator(`.page-nav[data-page-id="${id}"]`));
     await expect(page.locator(handleOf(id))).toBeVisible();
     return center(page, handleOf(id));
   };
