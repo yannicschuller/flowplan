@@ -29302,10 +29302,18 @@ h3 .block-reactions {
 .my-record-people-button[aria-expanded="true"] {
   background: var(--hover);
 }
+/* Touch screens: a bigger hit area that leaves the row as high as before
+   and reaches neither up into the gap below the title nor over it – a tap
+   in the middle of the row still opens the record (on narrow rows the
+   title's button spans both lines, the chip sits on the second). */
 @media (pointer: coarse) {
-  /* Big enough to hit with a finger, without moving the row. */
   .my-record-people-button {
-    min-height: 32px;
+    position: relative;
+  }
+  .my-record-people-button::after {
+    content: "";
+    position: absolute;
+    inset: 0 -4px -10px;
   }
 }
 .my-record-more {
