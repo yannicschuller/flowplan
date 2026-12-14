@@ -22,6 +22,12 @@ async function setUp(page: Page, tabs: boolean) {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.sidebarTabs", sidebarTabs: tabs } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
+  // The demo account is shared by the specs: once one of them starts its
+  // checklist "Erste Schritte" again (e.g. home-optimistic.spec.ts), it lies open
+  // over the sidebar's lower half – on a 640 px high window over the row
+  // clicked, and Playwright scrolls the list to reach it (not the app).
+  if (boot.gettingStarted && !boot.gettingStarted.hidden)
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
   const command = async (data: Record<string, unknown>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
