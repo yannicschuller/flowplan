@@ -751,6 +751,7 @@ function TiptapSession({
     [authorPeople, setAuthorPeople] = useState<Record<string, string>>({}),
     [authorShares, setAuthorShares] = useState<AuthorShares["shares"]>([]);
   const authorFetch = useRef({ at: 0, unknown: "" });
+  const latestAuthorLoad = useRef(0);
   // The writing assistant (modules/ai/ui/ai-writer.tsx): its panel and what it
   // works on. Hidden without the feature, disabled on pages the AI may not
   // read.
@@ -1497,6 +1498,7 @@ function TiptapSession({
   const loadAuthors = useCallback(() => {
     if (!editor || editor.isDestroyed) return Promise.resolve();
     authorFetch.current.at = Date.now();
+    const run = ++latestAuthorLoad.current;
     const params = new URLSearchParams({ page: pageId });
     if (rowId) params.set("row", rowId);
     return fetch(`/api/document-authors?${params}`, { cache: "no-store" }).then(async (response) => {
@@ -1506,7 +1508,7 @@ function TiptapSession({
         (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
       );
       if (!names[userId]) names[userId] = bindings.names().get(userId) || t("Du", "You");
-      if (editor.isDestroyed) return;
+      if (editor.isDestroyed || run !== latestAuthorLoad.current) return;
       setAuthorPeople(names);
       editor.view.dispatch(
         editor.state.tr.setMeta(authorshipKey, {
@@ -1692,6 +1694,7 @@ function TiptapSession({
     if (!authorsOn && editor && !editor.isDestroyed) setAuthorShares([]);
   }
   useEffect(() => {
+    latestAuthorLoad.current += 1;
     if (!editor || editor.isDestroyed) return;
     if (!authorsOn) {
       if (authorshipKey.getState(editor.state)?.info)
