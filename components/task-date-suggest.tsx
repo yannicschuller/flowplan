@@ -16,6 +16,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { useLocale, useT } from "./i18n";
+import { layerHost } from "./layer-host";
 import { popoverArea } from "./slash-menu";
 import { placeAtCaret } from "@/lib/caret-popover";
 import { dueLabel } from "@/lib/task-due";
@@ -151,7 +152,7 @@ export function TaskDateSuggest({ suggest }: { suggest: ReturnType<typeof useTas
   const { controller, suggestion } = suggest;
   if (!suggestion) return null;
   // Inside a dialog the chip lives in the dialog (its focus trap).
-  const container = controller.view?.dom.closest<HTMLElement>("[role=dialog]") || null;
+  const container = controller.view ? layerHost(controller.view.dom) : null;
   return <TaskDateChip controller={controller} suggestion={suggestion} container={container} />;
 }
 

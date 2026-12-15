@@ -67,6 +67,19 @@ import { actionSchemas, dataRequestSchema, MAX_ITEMS, MAX_WIDGET_BYTES, MAX_WIDG
 type Json = Record<string, unknown>;
 const uuid = z.uuid();
 const str = z.string().min(1).max(500);
+// A PDF template (#1206, lib/pdf-templates.ts).
+const pdfTemplateResult = z.object({
+  id: z.uuid(),
+  workspaceId: z.uuid(),
+  databaseId: z.uuid().nullable(),
+  name: z.string(),
+  source: z.string().describe("Empty in pdfTemplate.list without `full`"),
+  logo: z.string(),
+  isDefault: z.boolean(),
+  version: z.number().int(),
+  updatedAt: z.number().int(),
+  canEdit: z.boolean(),
+});
 
 // ---- Zod → JSON Schema ----
 
@@ -120,7 +133,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 // therefore not listed.
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
-  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
+  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "pdfTemplate.list", "pdfTemplate.get", "pdfTemplate.save", "pdfTemplate.delete", "workspace.font.rename", "workspace.font.delete", "workspace.branding", "workspace.branding.remove", "workspace.modules", "workspace.discoveryPanels",
   "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.discoveryPanels", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.sidebarTabs", "profile.sidebarTabLayout", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock", "profile.postponeOptions", "profile.googleEmbedsAuto",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
@@ -608,6 +621,49 @@ export const commandActions: ActionDoc[] = [
       defaultId: z.string().max(64).nullable().optional(),
     }),
     result: z.object({ presets: z.array(printPresetSchema.extend({ options: printOptionsSchema })), defaultId: z.string().nullable() }),
+  },
+  // PDF templates (#1206, lib/pdf-templates.ts).
+  {
+    action: "pdfTemplate.list",
+    summary: "List the PDF templates one can choose",
+    description:
+      "The workspace's PDF templates and, with `databaseId`, also that database's (the database's default first). Without `full` the sources are left out. `canEdit`: whether the caller may change the template (workspace templates: owners; database templates: editors of the database). `starter` is the source a new template starts with.",
+    input: z.object({ action: z.literal("pdfTemplate.list"), workspaceId: uuid.optional(), databaseId: uuid.optional(), full: z.boolean().optional() }),
+    result: z.object({ templates: z.array(pdfTemplateResult), starter: z.string() }),
+  },
+  {
+    action: "pdfTemplate.get",
+    summary: "Read one PDF template",
+    description: "With its Typst source. Anyone who may use it reads it.",
+    input: z.object({ action: z.literal("pdfTemplate.get"), id: uuid, databaseId: uuid.optional() }),
+    result: pdfTemplateResult,
+  },
+  {
+    action: "pdfTemplate.save",
+    summary: "Create or change a PDF template",
+    description:
+      "Without `id` a new template of the workspace (`workspaceId`) or of a database (`databaseId`); with `id` a change, refused with 409 when `version` is not the stored one. `source` is Typst (at most 200,000 characters), `logo` is \"\" (none), \"workspace\" (the workspace's logo) or a file address `/api/files/<id>` (shown only to people who may read that file). `isDefault` makes a database template the database's default. At most 50 templates per workspace. Test a source with POST /api/pdf-templates/preview, use it with `/api/export/pdf-file?template=<id>`.",
+    input: z.object({
+      action: z.literal("pdfTemplate.save"),
+      template: z.object({
+        id: uuid.optional(),
+        workspaceId: uuid.optional(),
+        databaseId: uuid.nullable().optional(),
+        name: z.string().min(1).max(80),
+        source: z.string().max(200_000),
+        logo: z.string().max(60).optional(),
+        isDefault: z.boolean().optional(),
+        version: z.number().int().optional(),
+      }),
+    }),
+    result: pdfTemplateResult,
+  },
+  {
+    action: "pdfTemplate.delete",
+    summary: "Delete a PDF template",
+    description: "Owners for the workspace's templates, editors of the database for a database's.",
+    input: z.object({ action: z.literal("pdfTemplate.delete"), id: uuid }),
+    result: z.object({ ok: z.literal(true) }),
   },
   {
     action: "profile.print",
@@ -3757,6 +3813,10 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/export/jira", method: "get", op: { id: "exportJira", tag: "Import and export", summary: "A page or record as Jira wiki markup", description: "Reads only, so read tokens may use it. `row` picks one record of the database `page`. One page without sub-pages, like the single Markdown file: headings `h1.`–`h6.`, `*bold*`, `_italic_`, `-strike-`, `+underline+`, `{{monospace}}`, `{code:language}`/`{noformat}`, `{quote}`, `*`/`#` lists, tasks as `[ ]`/`[x]`, tables, `[text|url]` links, `!url!` pictures, `{info}`/`{tip}`/`{note}`/`{warning}` callouts, `{panel}` toggles. Links and pictures keep absolute addresses of the instance.", params: [q("page", "Page ID", { type: "string", format: "uuid" }, true), q("row", "Record ID (one record of the database)", { type: "string", format: "uuid" })], ok: { content: "text/plain", description: "The markup as UTF-8 text (Content-Disposition: attachment, `.jira.txt`)" }, errors: [400, 401, 403, 404, 413] } },
   { path: "/api/export/confluence", method: "get", op: { id: "exportConfluence", tag: "Import and export", summary: "A page or record in Confluence's storage format", description: "Reads only, so read tokens may use it. `row` picks one record of the database `page`. One page without sub-pages, as Confluence storage-format XHTML (the body of a page for the REST API's `storage` representation or the source editor): code macro with language and CDATA body, info/tip/note/warning macros for callouts, expand for toggles, `<ac:task-list>` for tasks, `<ac:image><ri:url/></ac:image>` for pictures. Links and pictures keep absolute addresses of the instance.", params: [q("page", "Page ID", { type: "string", format: "uuid" }, true), q("row", "Record ID (one record of the database)", { type: "string", format: "uuid" })], ok: { content: "text/plain", description: "The XHTML as UTF-8 text (Content-Disposition: attachment, `.confluence.xhtml`)" }, errors: [400, 401, 403, 404, 413] } },
   { path: "/api/export/pdf", method: "get", op: { id: "exportPrintView", tag: "Import and export", summary: "A page with sub-pages or a whole space as one print view", description: "Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages.", params: [q("page", "Page ID", { type: "string", format: "uuid" }), q("children", "`1` includes the sub-pages", { type: "string", enum: ["0", "1"] }), q("space", "Space ID", { type: "string", format: "uuid" })], ok: { content: "text/html", description: "The print view" }, errors: [400, 401, 403, 404, 413] } },
+  // The server-side PDF (#1205, lib/export-native-pdf.ts).
+  { path: "/api/export/pdf-file", method: "get", op: { id: "exportPdfFile", tag: "Import and export", summary: "A page, record, view or space as a PDF file", description: "Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long.", params: [q("page", "Page ID", { type: "string", format: "uuid" }), q("children", "`1` includes the sub-pages", { type: "string", enum: ["0", "1"] }), q("space", "Space ID", { type: "string", format: "uuid" }), q("row", "Record ID (one record of the database `page`)", { type: "string", format: "uuid" }), q("view", "View ID (the records of this view of the database `page`)", { type: "string", maxLength: 64 }), q("q", "Search within the view", { type: "string", maxLength: 200 }), q("print", "Print options as JSON", { type: "string", maxLength: 2000 }), q("template", "PDF template ID", { type: "string", format: "uuid" })], ok: { content: "application/pdf", description: "The PDF file (Content-Disposition: attachment)" }, errors: [400, 401, 403, 404, 413, 503] } },
+  { path: "/api/export/pdf-file", method: "post", op: { id: "exportPdfFilePost", tag: "Import and export", summary: "Chosen records (or any PDF selection) as a PDF file", description: "As GET /api/export/pdf-file, with the selection as JSON – for chosen records (`rowIds`, in this order, up to 1000) that do not fit in an address. Reads only, so read tokens may use it.", body: { content: "application/json", required: true, schema: { type: "object", properties: { pageId: { type: "string", format: "uuid" }, spaceId: { type: "string", format: "uuid" }, children: { type: "boolean" }, rowId: { type: "string", format: "uuid" }, rowIds: { type: "array", items: { type: "string", format: "uuid" }, minItems: 1, maxItems: 1000 }, viewId: { type: "string", maxLength: 64 }, query: { type: "string", maxLength: 200 }, print: { type: "object", additionalProperties: true, description: "Print options, as `print` of the GET" }, templateId: { type: "string", format: "uuid", description: "A PDF template instead of the standard layout" } }, additionalProperties: false } }, ok: { content: "application/pdf", description: "The PDF file (Content-Disposition: attachment)" }, errors: [400, 401, 403, 404, 413, 503] } },
+  { path: "/api/pdf-templates/preview", method: "post", op: { id: "pdfTemplatePreview", tag: "Import and export", summary: "Preview a PDF template", description: "Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message.", body: { content: "application/json", required: true, schema: { type: "object", properties: { workspaceId: { type: "string", format: "uuid" }, databaseId: { type: ["string", "null"], format: "uuid" }, source: { type: "string", maxLength: 200000 }, logo: { type: "string" }, pageId: { type: "string", format: "uuid" }, rowId: { type: "string", format: "uuid" } }, required: ["source"], additionalProperties: false } }, ok: { content: "application/pdf", description: "The preview PDF (`X-Pdf-Pages`: its pages)" }, errors: [400, 401, 403, 404, 413, 422, 429, 503] } },
   { path: "/api/export/epub", method: "get", op: { id: "exportEpub", tag: "Import and export", summary: "A page tree or a whole space as an e-book", description: "Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages.", params: [q("page", "Page ID", { type: "string", format: "uuid" }), q("children", "`1` includes the sub-pages", { type: "string", enum: ["0", "1"] }), q("space", "Space ID", { type: "string", format: "uuid" })], ok: { content: "application/epub+zip", description: "The EPUB file (Content-Disposition: attachment)" }, errors: [400, 401, 403, 404, 413] } },
   { path: "/api/markdown-export", method: "post", op: { id: "markdownExport", tag: "Import and export", summary: "Export a page, record or space as Markdown", description: "Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15.", body: { content: "application/json", schema: ref("MarkdownExportOptions"), required: true }, ok: { content: "application/octet-stream", description: "`text/markdown` or `application/zip` (Content-Disposition: attachment)" }, errors: [400, 401, 403, 404, 413] } },
   { path: "/api/backup", method: "get", op: { id: "exportBackup", tag: "Import and export", summary: "Workspace backup as ZIP", description: "Streams everything you may read, with files.", params: [workspace], ok: { content: "application/zip", description: "The archive" }, errors: [400, 401, 403] } },

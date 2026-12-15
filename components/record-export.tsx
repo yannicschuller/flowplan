@@ -1,10 +1,11 @@
 "use client";
 // Export menus for databases and single records: CSV of the current view,
-// Markdown (with frontmatter) as one file or as a ZIP with files, and for a
-// record also Print / PDF.
+// Markdown (with frontmatter) as one file or as a ZIP with files, a PDF file
+// made by the server (#1205: the view's records or the chosen ones), and
+// for a record also Print / PDF.
 import { safeCollisionPadding } from "./safe-area";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { Article, BellRinging, Check, DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
+import { Article, BellRinging, Check, DotsThree, DownloadSimple, FileCsv, FileDoc, FilePdf, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { openPageReminder } from "./page-reminder-open";
 import { Fragment, useState, type ReactNode } from "react";
 import { serverMessage } from "@/lib/server-message";
@@ -14,7 +15,7 @@ import { useT } from "./i18n";
 import { downloadBlob } from "./ui";
 import { printPage } from "./print-page";
 import { requestPrint } from "./print-dialog";
-import { docxUrl, downloadExport } from "./export-download";
+import { docxUrl, downloadExport, downloadPdf } from "./export-download";
 
 export async function downloadMarkdown(pageId: string, title: string, format: "markdown" | "zip", rowId?: string) {
   await flushOpenDocuments();
@@ -35,6 +36,9 @@ export function DatabaseExportMenu({
   onError,
   onQrLabels,
   contentColumn,
+  onPdf,
+  selected = 0,
+  onPdfTemplates,
 }: {
   pageId: string;
   title: string;
@@ -46,6 +50,12 @@ export function DatabaseExportMenu({
   // Whether the CSV can carry the records' content ("Inhalt der Einträge
   // als Spalte"; not in an embedded view).
   contentColumn?: boolean;
+  // "PDF herunterladen" (#1205): the view's records, or the selected ones
+  // (`selected`: how many).
+  onPdf?: () => void;
+  selected?: number;
+  // "PDF-Vorlagen …" (#1206): the database's templates, for its editors.
+  onPdfTemplates?: () => void;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -102,6 +112,18 @@ export function DatabaseExportMenu({
             <FileDoc />
             {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word (DOCX)", "As Word (DOCX)")}
           </Dropdown.Item>
+          {onPdf && (
+            <Dropdown.Item className="dropdown-item" onSelect={onPdf}>
+              <FilePdf />
+              {selected ? t(`PDF der ${selected} ausgewählten Einträge`, `PDF of the ${selected} selected records`) : t("PDF (aktuelle Ansicht)", "PDF (current view)")}
+            </Dropdown.Item>
+          )}
+          {onPdfTemplates && (
+            <Dropdown.Item className="dropdown-item" onSelect={onPdfTemplates}>
+              <FilePdf />
+              {t("PDF-Vorlagen …", "PDF templates …")}
+            </Dropdown.Item>
+          )}
           {onQrLabels && (
             <>
               <Dropdown.Separator className="dropdown-separator" />
@@ -152,6 +174,19 @@ export function useRecordExportItems({ pageId, rowId, title, printRoot, onError,
     { id: "zip", icon: <FileZip />, label: t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)"), run: run("zip") },
     { id: "word", icon: <FileDoc />, label: busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (DOCX)", "Export as Word (DOCX)"), run: word, disabled: busy },
     { id: "print", icon: <Printer />, label: t("Drucken / PDF", "Print / PDF"), run: () => requestPrint({ kind: "page", run: (options) => printPage(printRoot() || undefined, options) }) },
+    // The record as a PDF file from the server (#1205).
+    {
+      id: "pdf",
+      icon: <FilePdf />,
+      label: t("PDF herunterladen", "Download PDF"),
+      run: () =>
+        requestPrint({
+          kind: "page",
+          download: true,
+          templates: { databaseId: pageId },
+          run: (options, templateId) => downloadPdf({ pageId, rowId }, options, `${exportName(title)}.pdf`, templateId),
+        }),
+    },
     ...(onQr ? [{ id: "qr", icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr }] : []),
     // A reminder of this record for oneself (#810).
     { id: "remind", icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: () => openPageReminder({ pageId, rowId, title }) },

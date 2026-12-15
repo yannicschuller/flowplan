@@ -44,7 +44,7 @@ When someone changes records, other open tabs fetch only the changed, added and 
 
 Measured with 70,000 records of 12 properties (SQLite): opening a table sends about 14 KB (compressed) instead of about 4 MB, each further 200 records take about 30 ms on the server, and a change reaches the other tabs as about 1.5 KB instead of the whole database.
 
-### Repeating large imports {since=0.14.4}
+### Repeating large imports {since=0.15.0}
 
 When you repeat a large import – an order overview of 60,000 rows you are still trying out, say – take the ways in this order:
 

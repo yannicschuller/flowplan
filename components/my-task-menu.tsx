@@ -34,6 +34,7 @@ import { choiceChipClass } from "@/lib/option-colors";
 import { isMenuKey, type StatusOption } from "@/lib/my-task-menu";
 import { nextStatus, type TaskStatus } from "@/lib/task-status";
 import { eventMatches, isMacPlatform } from "@/lib/keymap";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 
 export type TaskMenuStatus =
   | { kind: "task"; current: TaskStatus; onChoose: (status: TaskStatus) => void }
@@ -88,7 +89,12 @@ export function useTaskMenu(): {
   const { choicesOf, picker } = useMoveChoices();
   // `keyboard`: opened with a key – an item takes the focus.
   // `touch`: when a long press opened it.
-  const [state, setState] = useState<{ id: number; target: TaskMenuTarget; anchor: Anchor; focus: HTMLElement | null; keyboard?: boolean; touch?: number } | null>(null);
+  // `scroll`: the containers around the row when it was measured – the
+  // menu moves with the row from its place then while the list scrolls
+  // (#1189).
+  const [state, setState] = useState<{ id: number; target: TaskMenuTarget; anchor: Anchor; scroll: ScrollSnapshot; focus: HTMLElement | null; keyboard?: boolean; touch?: number } | null>(null);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  useFollowScroll(content, state?.scroll);
   const opened = useRef(0);
   // A finger is down (a long press opens the menu, not the browser's
   // "contextmenu" that Android sends as well), the press that opened it
@@ -99,20 +105,20 @@ export function useTaskMenu(): {
   // "Titel bearbeiten" chosen: the focus goes to the title's field, not
   // back to the row.
   const renaming = useRef(false);
-  const open = (target: TaskMenuTarget, anchor: Anchor, focus: HTMLElement | null, how: { keyboard?: boolean; touch?: number } = {}) =>
-    setState({ id: ++opened.current, target, anchor, focus, ...how });
+  const open = (target: TaskMenuTarget, anchor: Anchor, from: Element, focus: HTMLElement | null, how: { keyboard?: boolean; touch?: number } = {}) =>
+    setState({ id: ++opened.current, target, anchor, scroll: scrollSnapshot(from), focus, ...how });
   const row = (target: TaskMenuTarget): TaskMenuRow => ({
     onContextMenu: (e) => {
       e.preventDefault();
       if (touching.current) return;
-      open(target, { left: e.clientX, top: e.clientY, width: 0, height: 0 }, document.activeElement instanceof HTMLElement && e.currentTarget.contains(document.activeElement) ? document.activeElement : null);
+      open(target, { left: e.clientX, top: e.clientY, width: 0, height: 0 }, e.currentTarget, document.activeElement instanceof HTMLElement && e.currentTarget.contains(document.activeElement) ? document.activeElement : null);
     },
     onKeyDown: (e) => {
       const el = e.target instanceof HTMLElement ? e.target : e.currentTarget;
       if (isMenuKey(e)) {
         e.preventDefault();
         e.stopPropagation();
-        open(target, boxOf(el), el, { keyboard: true });
+        open(target, boxOf(el), el, el, { keyboard: true });
         return;
       }
       // Mod+L: the next state, as in the editor.
@@ -131,7 +137,7 @@ export function useTaskMenu(): {
       // choose the item it rests on.
       waiting.current = touchHold(e, () => {
         held.current = true;
-        open(target, boxOf(card), null, { touch: Date.now() });
+        open(target, boxOf(card), card, null, { touch: Date.now() });
       });
     },
     onPointerUp: () => {
@@ -179,6 +185,7 @@ export function useTaskMenu(): {
         </Dropdown.Trigger>
         <Dropdown.Portal>
           <Dropdown.Content
+            ref={setContent}
             collisionPadding={safeCollisionPadding()}
             className="dropdown task-status-menu my-task-menu"
             align="start"
@@ -327,7 +334,7 @@ export function useTaskMenu(): {
       </Dropdown.Root>
     );
   }
-  const openAt = (target: TaskMenuTarget, button: HTMLElement, keyboard: boolean) => open(target, boxOf(button), button, { keyboard });
+  const openAt = (target: TaskMenuTarget, button: HTMLElement, keyboard: boolean) => open(target, boxOf(button), button, button, { keyboard });
   return {
     row,
     openAt,

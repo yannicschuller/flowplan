@@ -36,7 +36,7 @@ The lists to choose from (databases, views, properties, calendars, forms …) co
 | **Flowplan Inbox** | Number of unread notifications | – |
 | **Flowplan Admin status, Live, Storage** | [Administrators](#widgets-for-administrators) only: a traffic light with health, errors, backup and free storage; one live number; storage | What to show or which metric |
 
-"My tasks" shows, besides tasks from documents, the open records of databases in which you are in a person property (such as "Assignee") – with the database and due date (the [database's due date](/projects-and-tickets#when-is-a-record-due)), and you can check them off right away if you may edit the record. By the same rules these records also appear in the **Flowplan** widget (including the count on the app icon and the reminders without push), with their due date in the **Today** widget and so in Siri's "What's on today in Flowplan", and in Spotlight on iPhone and iPad. Private records of others, databases behind a journal PIN, end-to-end encrypted spaces and properties hidden from you stay out everywhere; a record that a chosen calendar view in the **Today** widget already shows appears there only once.
+"My tasks" also shows the open records of databases in which you are in a person property (such as "Assignee"), with database and [due date](/projects-and-tickets#when-is-a-record-due), to check off if you may edit the record. The same records appear in the **Flowplan** widget (with the count on the app icon and the reminders without push), in **Today** and so in Siri's "What's on today in Flowplan", and in Spotlight. Private records of others, databases behind a journal PIN, end-to-end encrypted spaces and properties hidden from you stay out everywhere; a record that a chosen calendar view in **Today** already shows appears there once.
 
 **What a task belongs to:** under each task the **Tasks** widget shows its record (from its document or a record's first linked one, e.g. "Projects › Website relaunch") and up to two #tags, only what you may read (off: *Show tags and relations*). {since=0.14.2}
 
@@ -46,25 +46,24 @@ Good to know:
 - **Last update:** at the bottom of every widget with data – "12 min ago" on iPhone, "Updated 14:05" on Android; after more than an hour a warning and "As of 01:10" (small widgets: only the warning).
 - **Dates:** "Overdue · 10 d", "Today 14:00", "Tomorrow", the weekday within a week, beyond that the date. Nothing left: *All done* with a *New task* button.
 - **Privacy:** widgets only show what you may see in Flowplan. Pages behind a journal PIN or end-to-end encrypted only show their state in a widget, never content.
-- **Signed out?** When your session ends (e.g. a short SSO session), every widget shows *Open Flowplan to sign in*. Its settings stay; after signing in, the widgets fill again at once.
-- **Profiles:** every widget shows the profile set in its settings (see [Colour and profile per widget](#colour-and-profile-per-widget)).
-- **Colours:** every widget has a colour of its own (see [Colour and profile per widget](#colour-and-profile-per-widget)). Red, amber and green always keep their meaning.
+- **Signed out?** When your session ends (e.g. a short SSO session), every widget shows *Open Flowplan to sign in*; settings stay, and the widgets fill again once you sign in.
+- **Profile and colour:** each widget has its own (see [Colour and profile per widget](#colour-and-profile-per-widget)); red, amber and green keep their meaning.
 - **Check off today's tasks:** add the **My day** widget or **Tasks** with *Due today*.
 - **Updates:** when you change something in Flowplan, when the app comes to the foreground, and in the background about every 30 minutes (iOS decides how often). On iPhone with iOS 26 also [right away by push](#instant-updates-on-iphone).
-- **Requirements:** the configurable widgets, the Live Activities other than the timer, and Siri and Shortcuts need a Flowplan server 0.7.0 or newer. *Flowplan*, *Flowplan Inbox* and the running timer work from 0.4.0.
+- **Requirements:** the configurable widgets, Live Activities other than the timer, Siri and Shortcuts need Flowplan 0.7.0; *Flowplan*, *Flowplan Inbox* and the running timer 0.4.0.
 
 ### Next appointment, Recently opened, Key figure of a dashboard and Deadline {since=0.11.0}
 
-The next appointment in the small **Today** with **Join**, *Recently opened* in **Pages** (with books from the [library](/library)), **Key figure** from a dashboard and **Deadline** need Flowplan 0.11.0; older servers show *This widget needs a newer Flowplan on your instance*.
+These need Flowplan 0.11.0 – the next appointment in the small **Today**, *Recently opened* in **Pages** (with [library](/library) books), **Key figure** from a dashboard and **Deadline**; older servers show *This widget needs a newer Flowplan on your instance*.
 
 - **Join** appears only for links of known video services – Zoom, Microsoft Teams, Google Meet, Webex, Jitsi Meet and Whereby – in the location, a link or text property or the appointment's description (where synced Google and Microsoft calendars put them). Administrators add their own services (such as BigBlueButton or their own Jitsi) as host names in `MEETING_HOSTS`, comma-separated: `MEETING_HOSTS=bbb.example.org,meet.example.org`. Other links never get a Join button.
 - **Reading progress:** for library books, the page you read last, measured against all pages of the book.
 - **Key figure of a dashboard:** Flowplan keeps the value of every day; the line shows up to 30 days, from the day the widget was set up.
-- As everywhere: pages behind a journal PIN and end-to-end encrypted spaces only show their state, and properties hidden from you (such as a hidden due date) stay empty.
+- Properties hidden from you (such as a hidden due date) stay empty.
 
 ### Fewer widgets
 
-**Database counter** is a source of **Key figure**, **Continue reading** is *Recently opened* in **Pages**, **Next appointment** the small **Today**; **Mentions** and **Form responses** are gone (**Today** counts the unread mentions). Widgets already placed keep working – on iPhone marked "(old)" in the gallery (except *Mentions* and *Form responses*), on Android without an entry in the widget picker.
+**Database counter** is now a source of **Key figure**, **Continue reading** *Recently opened* in **Pages**, **Next appointment** the small **Today**; **Mentions** and **Form responses** are gone (**Today** counts the unread mentions). Placed widgets keep working – on iPhone marked "(old)" (except those two), on Android without an entry in the picker.
 
 ### Lock Screen (iPhone and iPad)
 
@@ -74,26 +73,34 @@ Round, rectangular and as a line above the clock: **Tasks** (open, overdue), **T
 
 In the settings of every widget:
 
-- **Profile:** which profile the widget shows – by default the active one. So a widget can show your work tasks while the personal profile is open in the app. A profile that is not active stays signed in for this; only the active profile gets notifications. Its widgets go only when you remove the profile or sign out.
+- **Profile:** which profile the widget shows (default: the active one) – say your work tasks while the personal profile is open in the app. An inactive profile stays signed in for this but gets no notifications; its widgets go when you remove it or sign out.
 - **Colour:** *Accent* (default: the accent colour of the workspace the content comes from), *Profile colour* (the profile's colour dot), *System* (Material You from the wallpaper or theme on Android 12 and later, the system tint on iPhone) or *Flowplan*. You choose the profile colour under *Manage profiles*; it also shows in the profile list and when switching.
 - On iPhone the widgets also look right tinted, accented and in the clear Liquid Glass look of iOS 26.
 
 ### Accent colour, "Widgets only" and instant updates {since=0.11.0}
 
-- **Accent colour:** the instance sends every widget the accent colour of its workspace (*Settings → Workspace → Appearance*), checked for legibility in light and dark mode like the web app. Workspaces without their own colour, people who chose Flowplan's own look and older servers get Flowplan's colours.
+- **Accent colour:** the instance sends every widget the accent colour of its workspace (*Settings → Workspace → Appearance*), legible in light and dark like the web app; without one, for people who chose Flowplan's look and on older servers: Flowplan's colours.
 - **"Widgets only":** under *Settings → Account & security → Signed-in devices*, a profile that is not active in the app right now shows as *Widgets only*; the test notification sends it nothing.
 
 #### Instant updates on iPhone
 
-From iOS 26 the instance has your iPhones reload their widgets as soon as something changes that they could show – new notifications, tasks, records and pages, time tracking, focus, flashcards, dashboards. To stay within what iOS allows, the instance collects changes for about 30 seconds and sends **at most one push per device every 5 minutes**; when nothing changes, none is sent. The push goes through the [push relay](/configuration-ai-push) like notifications and carries **no content** – only the signal to reload; the widget fetches its data from your instance itself. Without the push relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) the background updates remain.
+From iOS 26 the instance has your iPhones reload their widgets as soon as something changes they could show – notifications, tasks, records, pages, time tracking, focus, flashcards, dashboards. It collects changes for about 30 seconds and sends **at most one push per device every 5 minutes**, none when nothing changes. The push goes through the [push relay](/configuration-ai-push) and carries **no content**, only the signal to reload; the widget fetches its data itself. Without the push relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) the background updates remain.
 
-### Instance colour, Inbox and Instance status {since=0.14.4}
+### Instance colour, Inbox and Instance status {since=0.15.0}
 
 - **Colour:** the accent of the instance's [branding](/workspace-appearance#instance-branding) (or a domain profile's) is the default, signed-out widgets included; without it the workspace's. Otherwise one Flowplan blue everywhere (#4146e6, dark #8f93ff).
 - **Inbox:** unread notifications or mentions, 1–10 rows, to mark read singly or all at once.
 - **Instance status:** the [widgets for administrators](#widgets-for-administrators) in one.
 - **Deadline** ticks off its record or task. **Tasks** and **Pages** show 1–10 rows.
 - **Android** reloads widgets after changes (at most every 2 minutes) by an encrypted, content-free signal through the [push relay](/configuration-ai-push).
+
+### Cockpit, Chat, Next call, On this day and Progress {since=0.15.0}
+
+- **Cockpit** ([administrators only](#widgets-for-administrators)): the instance's whole state in numbers – live, storage, S3, backup, e-mail, push, AI, security, CPU, restarts. No names.
+- **Chat:** unread conversations that notify you, with sender and line (end-to-end encrypted: no text).
+- **Next call:** the next appointment of the next 7 days with a *Join* link, or [scheduled meeting](/scheduled-meetings) with a call.
+- **On this day:** your journal days and pages of 1, 2, 5 … years ago – readable ones only, never protected or encrypted.
+- **Progress:** tasks due and done today as "done of planned"; the **streak** counts days on which everything was done.
 
 ## Widgets for administrators
 

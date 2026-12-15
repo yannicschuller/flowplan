@@ -21,6 +21,7 @@ const { writeWhiteboard } = await import("../lib/whiteboard");
 const { exportDocx } = await import("../lib/export-docx");
 const { exportEpub } = await import("../lib/export-epub");
 const { exportPrintHtml } = await import("../lib/export-pdf");
+const { nativePdfSource } = await import("../lib/export-native-pdf");
 const { exportJira } = await import("../lib/export-jira");
 const { exportConfluence } = await import("../lib/export-confluence");
 const { exportMarkdown } = await import("../lib/markdown-export");
@@ -121,6 +122,11 @@ test("every moved export gives in the worker what it gives on the request thread
     ["print", () => exportPrintHtml(owner, { pageId: root, children: true }), async (r) => ({ ...(r as object), html: stamp((r as { html: string }).html) })],
     ["jira", () => exportJira(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
     ["confluence", () => exportConfluence(owner, { pageId: root }), async (r) => ({ ...(r as object), bytes: (r as { bytes: Buffer }).bytes.toString("utf8") })],
+    // The PDF file's Typst document and pictures (#1205); the compiler runs elsewhere.
+    ["pdf file", () => nativePdfSource(owner, { pageId: root, children: true }), async (r) => {
+      const source = r as { main: string; files: [string, Uint8Array][] };
+      return { ...source, files: source.files.map(([path, bytes]) => [path, Buffer.from(bytes).toString("base64")]) };
+    }],
   ];
   for (const [name, job, normalise] of cases) {
     const here = await normalise(await inThread(job));

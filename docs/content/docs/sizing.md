@@ -44,7 +44,7 @@ Ab 10.000 Einträgen (denen, die eine Person sehen darf) laden Tabellen und List
 
 Gemessen mit 70.000 Einträgen mit 12 Eigenschaften (SQLite): Das Öffnen einer Tabelle überträgt etwa 14 KB (komprimiert) statt etwa 4 MB, jede weiteren 200 Einträge brauchen auf dem Server etwa 30 ms, und eine Änderung erreicht die anderen Tabs mit etwa 1,5 KB statt der ganzen Datenbank.
 
-### Große Importe wiederholen {since=0.14.4}
+### Große Importe wiederholen {since=0.15.0}
 
 Wer einen großen Import wiederholt – etwa eine Bestellübersicht mit 60.000 Zeilen, die erst ausprobiert wird –, nimmt die Wege in dieser Reihenfolge:
 

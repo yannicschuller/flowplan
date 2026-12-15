@@ -20,6 +20,7 @@ import { ERASER_SIZE, type EraserMode } from "@/lib/ink/eraser";
 import { MAX_FAVORITES, favoriteMark, type InkFavorite } from "@/lib/ink/favorites";
 import type { InkEditor } from "./use-ink-editor";
 import { placeMenu } from "./menu-placement";
+import { stopFollowing } from "@/lib/scroll-follow";
 import { ColorPicker } from "./color-picker";
 import { InkSlider, SectionHead, Segmented, SettingSwitch } from "./panel-parts";
 import { RulerSection, ShapeFillSection, ShapeKindSection, ShapeLineSection, ShapePreview } from "./shape-panel";
@@ -536,6 +537,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
       return () => {
         cancelAnimationFrame(frame);
         ro?.disconnect();
+        stopFollowing(el);
         window.removeEventListener("resize", place);
         window.removeEventListener("scroll", place, true);
       };
