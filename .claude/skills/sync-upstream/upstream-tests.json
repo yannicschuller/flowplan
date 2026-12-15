@@ -5015,7 +5015,7 @@
     },
     "tests/chat-client.test.ts": {
       "upstream": "8587ef23690b006f0c8dcad910c082562f1db24f",
-      "fork": "d2a5d743c1d8fc5438469b2f15dee68ee253189e"
+      "fork": "9c2efc9c17d82f32cb4b26324ac62b34e0f10245"
     },
     "tests/chat-extras.test.ts": {
       "upstream": "15e53dbdc38b7c32e8da146972d89c63a66019f8",
@@ -6603,7 +6603,7 @@
     },
     "tests/native-app.test.ts": {
       "upstream": "53bf896e59ab8ba2fef8ac6eea76060242c714bd",
-      "fork": "0ed0898f0c614e362e5c901aa91d1d6118107609"
+      "fork": "78c21e40dcd1976284fbfa4bb1c2f1bad8ca4ba6"
     },
     "tests/native-memory-1054.test.ts": {
       "upstream": "b6df4aa1f54eccde8d63bbbd3b913a8906b38806",
@@ -7479,11 +7479,11 @@
     },
     "tests/sidebar-tabs-1082.test.ts": {
       "upstream": "3ccee166827845bc8867347779365a7fb66552e7",
-      "fork": "957056492bbdfe854f61a7677363cd257923faf0"
+      "fork": "a9b4dd596fd665514d72469a848bbf4ba59b8f01"
     },
     "tests/sidebar-tools-pref.test.ts": {
       "upstream": "a7e72b8c0142b5133e9b0414dd0dd36304fd490d",
-      "fork": "babd2c69f103773643275b25d0f6cc3070e97d08"
+      "fork": "0544d5544a6e963c4c8e225611dc0b8589737569"
     },
     "tests/sign-in-ways.test.ts": {
       "upstream": "9d3fd0418abb44dd14ce9122b305818eb5f54986",

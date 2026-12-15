@@ -2,37 +2,30 @@
 import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
 import { useHydrated } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { displayDateTime, setDisplayTimeZone } from "@/modules/shared/display-date";
+import { setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
-import type { EntryData } from "@/modules/journal/journal-extras";
 import { setCanCreatePages } from "@/modules/workspaces/ui/create-rights";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, type ThemeChoice } from "@/modules/appearance/theme";
 import { setPageModeOverride } from "@/modules/document-model/read-mode";
 import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/modules/document-model/page-mode-client";
 import { foldAllSections } from "@/modules/ui/heading-folds";
-import { PAGES_BULK_MAX, ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/modules/settings-kit/history-nav";
 import { usePaneScroll } from "@/modules/app-shell/pane-scroll";
-import { HistoryButtons, type StepLook } from "@/modules/settings-kit/ui/history-buttons";
+import type { StepLook } from "@/modules/settings-kit/ui/history-buttons";
 import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
 import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
-import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/modules/ui/native-app";
+import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, useProfileSwitcherWay } from "@/modules/ui/native-app";
 import { currentOS } from "@/modules/shared/device-os";
-import { isSpaceRefsRefusal } from "@/modules/shared/template-rules";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "@/modules/i18n/ui/i18n";
-import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { OfflineStatus } from "@/modules/offline/ui/offline-status";
 import { SaveStatusBadge, useSaveStatusStore } from "@/modules/documents/ui/save-status-badge";
 import { clearPlaceholders } from "@/modules/files/ui/image-placeholder";
 import { holdViewTransitions, transitionView, withoutViewTransition } from "@/modules/app-shell/view-transition";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
-import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
-import { WorkspaceMenuList } from "./workspace-menu-list";
-import { HeldKeyBadge } from "./held-keys";
-import { editorDigit, familyShortcut, favoriteNumber, ownDigitShortcut, workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
+import { editorDigit, familyShortcut, ownDigitShortcut } from "@/modules/app-shell/workspace-shortcuts";
 import {
   useOfflineQueue,
   isQueueable,
@@ -43,14 +36,14 @@ import { isOfflinePageKind, localPage as localPageOf, localPageChange, offlineTe
 import { isPendingPage, sendPendingNow } from "@/modules/ui/offline-pending";
 import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "@/modules/offline/ui/offline-mark";
 import { STUDY_PENDING, studyPendingFlag } from "@/modules/study/study-pending-flag";
-import { keyed, newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import {
   parsePageLocation,
   pageLocationHash,
   notificationUrl,
   type PageLocation,
 } from "@/modules/ui/page-location";
-import { SpaceAppearance, SpaceIcon, SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
+import { SpaceIcon, SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
 import type { OnboardingStep } from "@/modules/onboarding/ui/onboarding";
 import { FindInPage } from "./find-in-page";
@@ -74,7 +67,19 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN } from "@/modules/ui/edge-swipe";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/modules/ui/keymap";
+import {
+  activeKeymap,
+  cancelPendingSequence,
+  isMacPlatform,
+  matchKey,
+  shortcutLetter,
+  SEQUENCE_TIMEOUT_MS,
+  setKeymapOverrides,
+  shortcutHint,
+  subscribeKeymap,
+  type KeymapOverrides,
+  type ShortcutAction,
+} from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
 import { TagView } from "@/modules/documents/ui/tag-view";
 import { CollectionView } from "@/modules/search/ui/collection-view";
@@ -88,7 +93,7 @@ import type { CollectionDraft } from "@/modules/database-model/ui/collection-edi
 import type { CollectionInfo } from "@/modules/search/collections";
 import { TagOptionsContext } from "@/modules/document-model/ui/tag-options-context";
 import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-picker";
-import { contextOf, type TemplatePropertyField } from "@/modules/document-model/page-properties";
+import { contextOf } from "@/modules/document-model/page-properties";
 import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
 import {
   currentSidebarTab,
@@ -105,20 +110,17 @@ import { optInDesktopChrome } from "@/modules/ui/desktop-chrome";
 import type { KeepItem } from "@/modules/shared/offline-keep";
 import { deviceZone, zoneCookie, zoneFromCookies } from "@/modules/shared/person-day";
 import { localToday } from "@/modules/document-model/task-due";
-import { dueTasksLabel } from "@/modules/tasks/task-badge-label";
 import {
   Tag as TagIcon,
   type Icon,
   Images,
   Cards,
   Stack,
-  CaretDown,
   CaretRight,
   ArrowUp,
   ArrowDown,
   CheckSquare,
   Plus,
-  MagnifyingGlass,
   House,
   Bell,
   Star,
@@ -129,10 +131,8 @@ import {
   PaintBrush,
   PencilSimple,
   GearSix,
-  SidebarSimple,
   ListDashes,
   DotsThree,
-  ArrowSquareOut,
   ListNumbers,
   AppWindow,
   Desktop,
@@ -142,46 +142,32 @@ import {
   ArrowRight,
   FileText,
   Table,
-  Tray,
-  PresentationChart,
-  Gauge,
-  FlowArrow,
-  NotePencil,
-  Notebook,
   Lock,
-  LockOpen,
   Copy,
   DownloadSimple,
   ShieldCheck,
-  SignOut,
   Scales,
   Sun,
   Moon,
-  Link as LinkIcon,
   SquaresFour,
   Flag,
   ImageSquare,
-  TextAa,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   ArrowsOutLineHorizontal,
   Image as ImageIcon,
   UserCheck,
-  Printer,
   QrCode,
-  ClockCounterClockwise,
   Graph,
   Sparkle,
   Gift,
   MarkdownLogo,
   Question,
   Info as InfoIcon,
-  Keyboard,
   Presentation as PresentIcon,
   SquareSplitHorizontal,
-  Browsers,
-  SlidersHorizontal,
   FunnelSimple,
+  MagnifyingGlass,
   CalendarBlank,
   CalendarCheck,
   CalendarDot,
@@ -191,7 +177,6 @@ import {
   ArrowsOutSimple,
   ArrowLeft,
   Crosshair,
-  ArrowsLeftRight,
   UploadSimple,
   Archive,
   BellRinging,
@@ -199,20 +184,18 @@ import {
   Broom,
   ChatsCircle,
   CloudCheck,
-  Compass,
   ListChecks,
   LockKey,
-  Storefront,
 } from "@phosphor-icons/react";
-import { SidebarMore, SidebarToolsPopover, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
-import { FeedbackSheetPart, feedbackEntries, HelpMenu, openFeedbackEntry } from "./help-menu";
+import { SidebarMore, type SidebarTool } from "./sidebar-tools";
+import { FeedbackSheetPart, feedbackEntries, HelpMenu } from "./help-menu";
 import { feedbackArea, type FeedbackContext } from "@/modules/app-shell/feedback";
 import { clientDiagnostics, currentClientHints } from "@/modules/admin/diagnostics-text";
 import { docsLanguage } from "@/modules/i18n/i18n";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import type { AskRequest } from "@/modules/ai/ui/ai-ask";
 import { useMedia } from "@/modules/ui/ui/use-media";
-import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
+import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/modules/ui/side-dock";
 import { proposalPayload, type DatabaseProposal } from "@/modules/ai/ui/ai-database";
@@ -220,16 +203,12 @@ import { AiProvider, useAiRoute } from "@/modules/ui/ui/ai-context";
 import type { AiSummaryTarget } from "@/modules/ai/ui/ai-summary";
 import { aiUsable } from "@/modules/ai/client";
 import { FLASHCARDS_AI_EVENT, FLASHCARDS_AI_PROBE_EVENT, type AiCardsStart } from "@/modules/ui/ui/flashcards-ai";
-import { CommandPalette, type CommandAction, type CommandPaletteProps, type PaletteDeck, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
+import { CommandPalette, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
 import { PageIconPicker } from "@/modules/documents/ui/page-icon-picker";
 import { VersionChanges } from "@/modules/documents/ui/version-changes";
 import { LinkPreview } from "@/modules/documents/ui/link-preview";
 import { Inbox } from "@/modules/notifications/ui/inbox";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "@/modules/ui/ui/pointer-drag";
-import {
-  checkOfflineOwner,
-  registerServiceWorker,
-} from "@/modules/offline/ui/offline";
 import { offlineMarker } from "@/modules/ui/offline-marker";
 import { appCopyHolds } from "@/modules/offline/offline-assets";
 import { BUILD_META } from "@/modules/platform/stale-copy";
@@ -240,35 +219,22 @@ import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
 import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
 import { pageUrl } from "@/modules/offline/offline-plan";
 import { needsServer } from "@/modules/offline/offline-actions";
-import {
-  offlineEntryById,
-  offlineEntryCommand,
-  offlineEntryFor,
-  offlineEntryHasText,
-  offlineJournalKey,
-  parseOfflineJournal,
-  withOfflineEntry,
-  withoutOfflineEntry,
-  type OfflineJournalEntry,
-} from "@/modules/journal/journal-offline";
-import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
+import { offlineEntryById, offlineEntryFor, withOfflineEntry } from "@/modules/journal/journal-offline";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
-import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
-import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
+import { MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { useState, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
-import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
+import { Toaster, currentToast, dismissToast, showToast, showUndo } from "@/modules/ui/ui/toast";
 import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
 import { setMentionTags } from "@/modules/documents/ui/tag-mention-store";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
-import { indexById, structuralPath } from "@/modules/document-model/page-path";
+import { indexById } from "@/modules/document-model/page-path";
 import { e2eBuild } from "@/modules/platform/e2e-build";
-import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
 import type { UndoPlan } from "@/modules/app-shell/undo";
@@ -281,29 +247,22 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import { useCenterPage } from "./use-center-page";
 import type { StoredLayout } from "@/modules/app-shell/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
-import { ListSkeleton, SettingsSkeleton, ViewSkeleton, lastViewTypeOf } from "@/modules/ui/ui/skeleton";
+import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
 import { RoutePendingPlaceholder } from "./route-pending";
 import { PageMissing } from "@/modules/documents/ui/page-missing";
 import { classifyError } from "@/modules/shared/error-kinds";
 import { routePendingDone, ROUTE_PENDING_ATTRIBUTE, WORKSPACE_READY } from "@/modules/app-shell/route-pending";
-import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
+import { anyOf, byBlockId, byText, bySelector, jumpTo } from "@/modules/app-shell/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
 import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
-import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
-import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
+import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 // The hosts and their slots, for the feature files that show a host (loadHost).
 import "@/modules/app-shell/ui/host-registration";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
-import type {
-  Bootstrap,
-  Page,
-  PageKind,
-  Role,
-  Space,
-} from "@/modules/shared/types";
+import type { Bootstrap, Page, PageKind, Space } from "@/modules/shared/types";
 import { PageExportDialog } from "@/modules/import-export/ui/page-export";
 import { queueNotebookImport } from "@/modules/notebooks/ui/pending-import";
 import { importLimitOf } from "@/modules/import-export/import-limit";
@@ -313,8 +272,6 @@ import { HideKeyboardButton } from "./hide-keyboard-button";
 import {
   Modal,
   PageIcon,
-  SIDEBAR_EMOJI,
-  SIDEBAR_LIST_ICON,
   Avatar,
   setAvatarDirectory,
   api,
@@ -334,19 +291,16 @@ import {
   showNotice,
   OfflineNotice,
 } from "@/modules/ui/ui/ui";
-import type { DatabaseData } from "@/modules/database-model/database-data";
 import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
-import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/documents/ui/move-target-picker";
-import { moveTargets, rememberMoveTarget, withDescendants } from "@/modules/database-model/move-targets";
-import { MetaResolveDialog, moveIntro, ScopeChoice } from "@/modules/documents/ui/meta-scope";
+import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
-import { JournalView, localDay, localZone, type JournalDay } from "@/modules/journal/ui/journal-view";
+import { JournalView, localDay, localZone } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "@/modules/journal/ui/journal-nav";
 import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
 import { DocumentList } from "./document-list";
-import { docListIndex, hasListedChildren, parsePlace, placeKey, shownPlace as docListPlace, type DocPlace } from "@/modules/app-shell/document-list";
+import { hasListedChildren } from "@/modules/app-shell/document-list";
 import {
   allDaysKey,
   DEFAULT_SIDEBAR_MODE,
@@ -366,7 +320,7 @@ import { PageGraph } from "@/modules/documents/ui/page-graph";
 import { QuickCapture } from "@/modules/capture/ui/quick-capture";
 import { printPage } from "@/modules/ui/ui/print-page";
 import { PrintDialogHost, requestPrint } from "@/modules/import-export/ui/print-dialog";
-import type { FileFieldOptions, PagesMoved } from "@/modules/databases/ui/page-to-record";
+import type { PagesMoved } from "@/modules/databases/ui/page-to-record";
 import {
   databaseChoicePayload,
   rememberDatabaseKind,
@@ -378,27 +332,16 @@ import { COMPACT_HEADER_CLASS, compactHeaderCommand, compactHeaderOn } from "@/m
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
 import { htmlHasContent } from "@/modules/document-model/title-hint";
 import { NewPageDialog } from "@/modules/documents/ui/new-page-dialog";
-import { FilePageUploadDialog, useFilePageUploads } from "@/modules/files/ui/file-page-uploads";
-import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/modules/files/file-page-uploads";
-import { resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
-import {
-  FollowButton,
-  ReadersButton,
-  SinceVisitBanner,
-  type Reader,
-  type SinceVisit,
-} from "@/modules/documents/ui/page-activity";
-import {
-  JournalLockScreen,
-  type JournalSettings,
-} from "@/modules/journal/ui/journal-parts";
+import { FilePageUploadDialog } from "@/modules/files/ui/file-page-uploads";
+import { carriesFiles } from "@/modules/files/file-page-uploads";
+import { takeDropped } from "@/modules/files/dropped-files";
+import { FollowButton, ReadersButton, SinceVisitBanner, type SinceVisit } from "@/modules/documents/ui/page-activity";
+import { JournalLockScreen } from "@/modules/journal/ui/journal-parts";
 import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
-import type { ShareLink } from "@/modules/publishing/share-links";
 import { loadCatalog, loadedCatalog } from "@/modules/templates/template-catalog-client";
-import { templateCategories, templateKindLabel } from "@/modules/platform/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers, useDecryptedTitles } from "@/modules/auth/ui/e2ee";
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
-import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
+import { encryptTitle, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { conversationTitle, parseChatHash, type ChatPlace } from "@/modules/chat/chat-client";
 import { knownConversation as knownChat } from "@/modules/chat/ui/chat-store";
@@ -406,7 +349,7 @@ import { meetingHash, parseMeetingHash, parseMeetingJoinHash } from "@/modules/c
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 import { useActivityReport } from "@/modules/chat/ui/activity-report";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "@/modules/scheduling/ui/schedule-button";
-import { CONNECT_CALENDAR_EVENT, connectCalendar, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
+import { CONNECT_CALENDAR_EVENT, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "@/modules/notifications/ui/page-reminder-open";
@@ -424,13 +367,13 @@ import { setAutoLinkRules } from "@/modules/editor-kit/auto-link-active";
 import { setTextMenuPrefLocal } from "@/modules/documents/text-menu-pref-client";
 import { setPageIconPrefLocal } from "@/modules/documents/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documents/external-link-icon-pref-client";
-import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/modules/document-model/discovery-panels-prefs";
+import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/document-model/discovery-panels-prefs";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
-import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
+import { isSidebarToolId, moreSheetOf, setSidebarToolShown, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
 import { setSettingsLevelFromServer } from "@/modules/settings-kit/settings-level-client";
 import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
 import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/modules/instance/feature-modules";
@@ -443,9 +386,8 @@ import { setStrikeDoneTasksLocal, useStrikeDoneTasks } from "@/modules/documents
 import { DONE_TASKS_PLAIN_CLASS } from "@/modules/ui/done-strike-pref";
 import { setWhiteboardCanvasLocal } from "@/modules/whiteboards/whiteboard-canvas-pref-client";
 import { boardFillsPage } from "@/modules/whiteboards/whiteboard-title-card";
-import { pageOpen as pageOpenPref, setPageOpenLocal } from "@/modules/database-model/page-open-pref-client";
-import { pageClickOpen } from "@/modules/database-model/page-open-pref";
-import { OpenAsMenu, openAsLabel } from "@/modules/databases/ui/open-as-menu";
+import { setPageOpenLocal } from "@/modules/database-model/page-open-pref-client";
+import { OpenAsMenu } from "@/modules/databases/ui/open-as-menu";
 import { setNotificationSoundLocal } from "@/modules/notifications/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/modules/notifications/task-done-sound-client";
 import { formatDateTime, primeClockPref, setClockPrefLocal } from "@/modules/ui/clock";
@@ -469,237 +411,103 @@ import { CallHost } from "@/modules/calls/ui/call-host";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "@/modules/calls/ui/other-device-call";
-// Shown while the parts load (they use the reader's language).
-function Loading({ what }: { what: "document" | "whiteboard" }) {
-  const t = useT();
-  return (
-    <PageSkeleton
-      compact
-      label={what === "document" ? t("Dokument wird geöffnet …", "Opening document …") : t("Whiteboard wird geöffnet …", "Opening whiteboard …")}
-    />
-  );
-}
-// Share each import between preloadOfflineViews and the lazy view so
-// a page created offline can use the already cached chunk (#370).
-const loadEditor = () => import("@/modules/screens/ui/editor");
-const loadDatabaseView = () => import("@/modules/screens/ui/database-view");
-const loadWhiteboard = () => import("@/modules/whiteboards/ui/whiteboard");
-const loadNotebookView = () => import("@/modules/notebooks/ui/notebook-view");
-// The template catalog loads on demand (modules/templates/template-catalog-client.ts):
-// the gallery and the template flows await it; code that runs after a
-// template was chosen reads it with catalogNow().
-const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
-const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
-const DocumentEditor = dynamic(() => loadView(loadEditor), {
-  ssr: false,
-  loading: () => <Loading what="document" />,
-});
-// Databases with their views, toolbar, tools and records: loaded with the
-// first database (started together with the page's data, below, and on
-// hover by the prefetch), not with every page.
-const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <ViewSkeleton /> });
-// The collection editor with its filter builder (#86): loaded when opened.
-const CollectionEditor = dynamic(() => loadView(() => import("@/modules/database-model/ui/collection-editor")), { ssr: false });
-// "Arbeitsbereich erstellen" as a configurator: loads when opened.
-const WorkspaceWizard = dynamic(() => loadView(() => import("@/modules/settings/ui/workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
-// Only the online gallery needs saved templates. Built-in templates stay available offline.
-const SavedTemplates = dynamic(() => loadView(() => import("@/modules/templates/ui/saved-templates")), {
-  ssr: false,
-  loading: () => <p className="muted">{tr("Vorlagen werden geladen …", "Loading templates …")}</p>,
-});
-// "Importieren" (the quick search, "Erste Schritte"): the import assistant
-// and the Anki import it hands packages over to, loaded when opened.
-const ImportWizard = dynamic(() => loadView(() => import("@/modules/import-export/ui/import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
-const StudyAnkiImport = dynamic(() => loadView(() => import("@/modules/study/ui/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
-// The page's QR code (#448): loaded when opened.
-const ItemQrDialog = dynamic(() => loadView(() => import("@/modules/documents/ui/item-qr")), { ssr: false });
-// "Eingang sortieren" (#940): loaded when opened.
-const InboxSort = dynamic(() => loadView(() => import("@/modules/capture/ui/inbox-sort")), { ssr: false });
-// "Erinnern …" of a page or record (#810), loaded when opened.
-const PageReminderDialog = dynamic(() => loadView(() => import("@/modules/notifications/ui/page-reminder")), { ssr: false });
-const DashboardView = dynamic(() => loadView(() => import("@/modules/home/ui/dashboard-view")), { ssr: false });
-// The media library (#164): loaded when opened (#796: with its menus, not
-// with every page).
-const MediaLibrary = dynamic(() => loadView(() => import("@/modules/files/ui/media-library").then((m) => ({ default: m.MediaLibrary }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// Its "Als Eintrag in Datenbank …" and "In Seite einfügen …" (#947): the dialog
-// shows the pickers of documents and databases, which the library must not import.
-const MediaTargetDialog = dynamic(() => loadView(() => import("./media-target-dialog").then((m) => ({ default: m.MediaTargetDialog }))), { ssr: false });
-// A space as a library (#329): loaded when a library opens.
-const LibraryView = dynamic(() => loadView(() => import("@/modules/documents/ui/library-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// The workspace's library with all shelves and its search (#library).
-const LibraryHome = dynamic(() => loadView(() => import("@/modules/documents/ui/library-home")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// A sub-space's overview page and "Unterbereich hinzufügen" (#818): loaded when opened.
-const SubspaceOverview = dynamic(() => loadView(() => import("@/modules/documents/ui/subspace-overview")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-const SubspaceCreate = dynamic(() => import("@/modules/workspaces/ui/subspace-create"), { ssr: false });
-// The split view's second frame and its divider (#279, #910) and a page in
-// the middle (#859): loaded when one opens.
-const SplitPane = dynamic(() => loadView(() => import("./split-pane").then((m) => ({ default: m.SplitPane }))), {
-  ssr: false,
-  loading: () => (
-    <section className="split-pane">
-      <PageSkeleton compact />
-    </section>
-  ),
-});
-const SplitDivider = dynamic(() => import("./split-pane").then((m) => m.SplitDivider), { ssr: false });
-const SplitUnsupported = dynamic(() => import("./split-pane").then((m) => m.SplitUnsupported), { ssr: false });
-const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
-// The menu of a sub-space's row in the sidebar (#909).
-const SubspaceMenu = dynamic(() => import("@/modules/workspaces/ui/subspace-menu"), { ssr: false });
-const StudyScreen = dynamic(() => loadView(() => import("@/modules/study/ui/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// "Lernkarten mit KI erstellen" (modules/ai/flashcards.ts): loaded when opened.
-const StudyAiCards = dynamic(() => import("@/modules/study/ui/ai-cards"), { ssr: false });
-// The content manager and the archive of a space (#806): loaded when opened.
-const ContentManager = dynamic(() => import("@/modules/documents/ui/content-manager"), { ssr: false });
-type ContentManagerOpen = { spaceId?: string; filter?: "stale" | "unowned" | "overdue" | "archived"; archiveOnly?: boolean };
-// Spreadsheets as new databases from "Neue Seite" (#779): through the
-// database view (the database opens next) and the Excel import's chunk –
-// a lazy chunk of its own regrouped the shell's chunks (+2 KB everywhere).
-const SheetDatabaseUpload = dynamic(() => loadDatabaseView().then((m) => m.loadSheetDatabaseUpload()), { ssr: false });
-// "Lernen: <Stapel>" of the command palette: a session started from there.
-const StudyFocus = dynamic(() => import("@/modules/study/ui/focus").then((m) => m.StudyFocus), { ssr: false });
-// Notebooks bring the ink engine: loaded with the first notebook.
-const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageSkeleton compact /> });
-// Workflows bring the canvas (xyflow): loaded with the first workflow page.
-const WorkflowView = dynamic(() => loadView(() => import("@/modules/workflows/ui/workflow-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
-// The introduction (with its import and admin steps) and the checklist
-// "Erste Schritte": loaded only for the people who see them.
-const Onboarding = dynamic(() => import("@/modules/onboarding/ui/onboarding").then((m) => m.Onboarding), { ssr: false });
-// A setup link (#839): only loaded when one is opened.
-const SetupLinkDialog = dynamic(() => import("@/modules/admin/ui/setup-link-dialog"), { ssr: false });
-const GettingStarted = dynamic(() => import("@/modules/onboarding/ui/getting-started"), { ssr: false });
-// The desktop app's instance rail (desktop 1.5.0, modules/app-shell/ui/desktop-identity.tsx):
-// loaded only inside an app that has it.
-const DesktopIdentity = dynamic(() => import("./desktop-identity").then((m) => m.DesktopIdentity), { ssr: false });
+import {
+  loadEditor,
+  loadDatabaseView,
+  loadWhiteboard,
+  loadNotebookView,
+  CATALOG_LOCALE,
+  catalogNow,
+  DocumentEditor,
+  DatabaseView,
+  CollectionEditor,
+  WorkspaceWizard,
+  ImportWizard,
+  StudyAnkiImport,
+  ItemQrDialog,
+  InboxSort,
+  PageReminderDialog,
+  DashboardView,
+  MediaLibrary,
+  MediaTargetDialog,
+  LibraryView,
+  LibraryHome,
+  SubspaceOverview,
+  SubspaceCreate,
+  SplitPane,
+  SplitDivider,
+  SplitUnsupported,
+  CenterPage,
+  SubspaceMenu,
+  StudyScreen,
+  StudyAiCards,
+  ContentManager,
+  type ContentManagerOpen,
+  SheetDatabaseUpload,
+  StudyFocus,
+  NotebookView,
+  WorkflowView,
+  Onboarding,
+  SetupLinkDialog,
+  GettingStarted,
+  DesktopIdentity,
+  OfflineOfferPrompt,
+  Whiteboard,
+  Settings,
+  TasksToDatabase,
+  PageToRecord,
+  PagesToRecords,
+  DroppedFilesToRecords,
+  Presentation,
+  AskPanel,
+  CoverPicker,
+  AiSummaryPanel,
+  SpaceManager,
+  ShareDialog,
+  ProtectedLockScreen,
+  ChatView,
+  ChatNav,
+  SidebarCalendar,
+  SidebarTasks,
+  ChatNewDialogs,
+  MeetingScreen,
+  MeetingWizard,
+  CalendarWizard,
+  MyTasks,
+} from "./lazy-views";
+import {
+  runWorkspaceAction,
+  backgroundFailure,
+  preloadFailed,
+  refreshFailed,
+  preloadOpeningPage,
+  preloadCatalog,
+  takeOverDiscoveryChoice,
+  startOfflineSetup,
+} from "./background-tasks";
+import { type PageData, isOpenDatabase } from "./page-data";
+import type { Screen } from "./screen";
+import { useTemplateFlows } from "./templates/use-template-flows";
+import { useOfflineJournal } from "./use-offline-journal";
+import { useFilePageDrops } from "./use-file-page-drops";
+import { useDocListPlace } from "./use-doc-list-place";
+import { paletteActions } from "./palette-actions";
+import { openQuickCapture } from "./open-quick-capture";
+import { usePageSelection } from "./page-selection/use-page-selection";
+import { SaveTemplateDialog } from "./templates/save-template-dialog";
+import { TemplateGallery } from "./templates/template-gallery";
+import { VersionHistoryDialog } from "./version-history-dialog";
+import { NewSpaceDialog } from "./new-space-dialog";
+import { PageContextMenu } from "./page-context-menu";
+import { BulkMoveDialog } from "./page-selection/bulk-move-dialog";
+import { PageSelectionBar } from "./page-selection/page-selection-bar";
+import { MainNav } from "./sidebar/main-nav";
+import { SidebarToolbar } from "./sidebar/sidebar-toolbar";
+import { FavoritesSection } from "./sidebar/favorites-section";
+import { AccountMenu } from "./sidebar/account-menu";
+import { BreadcrumbBar } from "./breadcrumb-bar";
 const noIdentityChange = () => () => {};
 const identityRailHere = () => !!desktopApp()?.identity;
-// Offline use offered once on a further device (#295, modules/offline/offline-offer.ts).
-const OfflineOfferPrompt = dynamic(() => import("@/modules/offline/ui/offline-offer"), { ssr: false });
-const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
-  ssr: false,
-  loading: () => <Loading what="whiteboard" />,
-});
-// The settings with the instance's sections (#532; each section loads with
-// its page, modules/settings/ui/registry.tsx): loaded when opened.
-const SettingsLoading = () => (
-  <div className="settings-loading">
-    <SettingsSkeleton />
-  </div>
-);
-const Settings = dynamic(() => loadView(() => import("@/modules/settings/ui/settings")), { ssr: false, loading: SettingsLoading });
-// "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
-const TasksToDatabase = dynamic(() => import("@/modules/tasks/ui/tasks-to-database"), { ssr: false });
-// "In Datenbank verschieben …" and files dropped on a database whose Files
-// property is not clear (#905), loaded when they open.
-const PageToRecord = dynamic(() => import("@/modules/databases/ui/page-to-record").then((m) => m.PageToRecord), { ssr: false });
-const PagesToRecords = dynamic(() => import("@/modules/databases/ui/page-to-record").then((m) => m.PagesToRecords), { ssr: false });
-const DroppedFilesToRecords = dynamic(() => import("@/modules/databases/ui/page-to-record").then((m) => m.DroppedFilesToRecords), { ssr: false });
-// Opened by an action: the presentation (KaTeX and the read-only document
-// renderer), the Ask panel, the AI summary, the space manager.
-const Presentation = dynamic(() => loadView(() => import("@/modules/documents/ui/presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
-const AskPanel = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-ask").then((m) => ({ default: m.AskPanel }))), { ssr: false });
-// The cover dialog with its existing images (#396): loaded when opened.
-const CoverPicker = dynamic(() => loadView(() => import("@/modules/documents/ui/cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
-const AiSummaryPanel = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-summary").then((m) => ({ default: m.AiSummaryPanel }))), { ssr: false });
-const SpaceManager = dynamic(() => loadView(() => import("@/modules/settings/ui/space-manager").then((m) => ({ default: m.SpaceManager }))), { ssr: false });
-// Mounted with its first opening and kept (closing animation).
-const ShareDialog = dynamic(() => loadView(() => import("@/modules/publishing/ui/share-dialog").then((m) => ({ default: m.ShareDialog }))), { ssr: false });
-// "Meine Aufgaben" brings the task status commands (Yjs): loaded when opened.
-// The lock screen of a protected page (#950): loaded when one is opened locked.
-const ProtectedLockScreen = dynamic(() => import("@/modules/page-locks/ui/protected-lock"), { ssr: false });
-// The chat (#951, modules/chat/ui/): the screen and the sidebar section,
-// loaded only while chat is on for the workspace.
-const ChatView = dynamic(() => loadView(() => import("@/modules/chat/ui/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const ChatNav = dynamic(() => import("@/modules/chat/ui/chat-nav"), { ssr: false });
-// The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
-const SidebarCalendar = dynamic(() => import("@/modules/scheduling/ui/sidebar-calendar"), { ssr: false });
-// The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
-const SidebarTasks = dynamic(() => import("@/modules/tasks/ui/sidebar-tasks"), { ssr: false });
-const ChatNewDialogs = dynamic(() => import("@/modules/chat/ui/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
-// Scheduled meetings (#953, modules/scheduling/ui/): the screen (#meetings,
-// #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
-const MeetingScreen = dynamic(() => loadView(() => import("@/modules/scheduling/ui/meeting-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const MeetingWizard = dynamic(() => import("@/modules/scheduling/ui/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
-// "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx): settings, the
-// database's calendar sync, the command palette.
-const CalendarWizard = dynamic(() => import("@/modules/calendar/ui/calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
-const MyTasks = dynamic(() => loadView(() => import("@/modules/tasks/ui/my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-type DocumentData = Pick<DatabaseData, "comments" | "images" | "rowsWindow"> & {
-  database?: never;
-  rows?: DatabaseData["rows"];
-};
-type PageData = (DatabaseData | DocumentData) & {
-  whiteboard?: { state: string; generation: string };
-  workflow?: import("@/modules/workflows/ui/model").WorkflowState;
-  dashboard?: import("@/modules/home/ui/dashboard-view").DashboardPayload;
-  notebook?: import("@/modules/notebooks/notebook").NotebookPayload;
-  journal?: { days: JournalDay[]; settings?: JournalSettings };
-  journalDay?: {
-    journalId: string;
-    date: string;
-    trackers: JournalSettings["trackers"];
-    options?: { place: boolean; events: boolean; completed?: boolean };
-    entry: EntryData;
-  };
-  // Behind a journal PIN that was not entered yet – or a protected page
-  // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
-  // An unlocked protected page (#950): its space, the protected page above
-  // (or itself) and until when the space stays open.
-  protection?: { spaceId: string; rootId: string; until: number | null };
-  // Inside a journal with a PIN: until when it stays unlocked.
-  journalUnlock?: { journalId: string; until: number };
-  // Today's journal day before it exists (modules/journal/journal-days.ts): created by
-  // the first change, until then nothing is stored.
-  // `local`: written offline, kept on this device until the day exists
-  // (#333, modules/journal/journal-offline.ts).
-  draft?: { journalId: string; date: string; local?: boolean };
-  // A page made offline that the server does not have yet (#370,
-  // modules/offline/offline-create.ts): built on this device, its content kept here.
-  offlineNew?: boolean;
-  // A page of an end-to-end encrypted space (modules/screens/ui/encrypted-page.tsx).
-  encrypted?: { spaceId: string; keyVersion: number; encryptTitles: boolean };
-  // Tags and property values (#70, modules/documents/page-properties-server.ts).
-  properties?: import("@/modules/document-model/page-properties").PageMeta;
-  // A draft of a saved page template, for its creator (#461).
-  templateDraft?: TemplateDraftInfo | null;
-  // Whether this person collapsed that bar (#83; null: never chose).
-  propertiesCollapsed?: boolean | null;
-  sinceVisit?: SinceVisit | null;
-  readers?: Reader[];
-  following?: boolean;
-  followers?: number;
-  shareLinks?: ShareLink[];
-  publication?: {
-    includeChildren: boolean;
-    autoChildren?: boolean;
-    count: number;
-    allowCopy?: boolean;
-    externalLinkIcon?: boolean;
-    publishedAt?: string | null;
-    password?: boolean;
-    expiresAt?: number | null;
-  };
-  page: Page;
-  role: Role;
-  html: string;
-  state: string | null;
-  generation: string;
-  backlinks: { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string }[];
-  snapshots: {
-    id: string;
-    title: string;
-    created_at: string;
-    kind?: "auto" | "manual" | "unsent";
-  }[];
-  present: { id: string; name: string }[];
-};
-// A database with a missing payload must never open in the document editor.
-function isOpenDatabase(data: PageData): data is PageData & DatabaseData {
-  if (data.page.kind !== "database") return false;
-  if (!data.database) throw new TypeError("Missing database for an open database page");
-  return true;
-}
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -722,69 +530,6 @@ const isTyping = (el: EventTarget | null) =>
 // bare keys there are no shortcut either (the "G" of "G, then T", #967).
 const inKeyWidget = (el: EventTarget | null) =>
   el instanceof Element && !!el.closest('[role="menu"],[role="menubar"],[role="listbox"],[role="combobox"],[role="grid"]');
-type Screen =
-  | "home"
-  | "page"
-  | "trash"
-  | "inbox"
-  | "tasks"
-  | "graph"
-  | "media"
-  | "settings"
-  // Pages by tag (#70, modules/documents/ui/tag-view.tsx): #tags, #tags/<id>.
-  | "tags"
-  // A collection's results (#86, modules/search/ui/collection-view.tsx): #collection/<id>.
-  | "collection"
-  // A space as a library (#329, modules/documents/ui/library-view.tsx):
-  // #library/<space>, a book's contents #library/<space>/<book>; all
-  // shelves with the library search (modules/documents/ui/library-home.tsx): #library.
-  | "library"
-  // Flashcards of all decks (modules/study/ui/screen.tsx): #study.
-  | "study"
-  // A sub-space's overview page (#818, modules/documents/ui/subspace-overview.tsx): #space/<id>.
-  | "subspace"
-  // The chat (#951, modules/chat/ui/): #chat, #chat/<conversation>[/<message>].
-  | "chat"
-  // Scheduled meetings (#953, modules/scheduling/ui/): #meetings, #meeting/<id>.
-  | "meetings";
-// Quick capture: in the iPhone/Android app its own capture sheet – the one
-// of the widgets (flowplan#1042, modules/ui/native-app.ts nativeQuickCapture) –,
-// in browsers and older apps the dialog (modules/capture/ui/quick-capture.tsx).
-function openQuickCapture(open: (on: boolean) => void) {
-  if (!nativeQuickCapture()) open(true);
-}
-
-function runWorkspaceAction(action: Promise<unknown>) {
-  action.catch((cause) => {
-    if (cause instanceof Error && cause.name === "AbortError") return;
-    reportError(cause);
-  });
-}
-
-function backgroundFailure(operation: "refresh" | "preload" | "study sync" | "offline setup" | "discovery preferences" | "space key preload") {
-  return (cause: unknown) => {
-    if (cause instanceof Error && cause.name === "AbortError") return;
-    if (!deviceOffline() && !isTransient(cause)) console.warn("Workspace background task failed", operation);
-  };
-}
-const preloadFailed = backgroundFailure("preload");
-const refreshFailed = backgroundFailure("refresh");
-async function preloadOpeningPage(kind: string | undefined) {
-  const database = kind === "database" ? loadDatabaseView().catch(preloadFailed) : undefined;
-  const editor = kind === "document" || (kind === "database" && parsePageLocation(location.hash)?.rowId) ? loadEditor().catch(preloadFailed) : undefined;
-  await Promise.all([database, editor]);
-}
-async function preloadCatalog() {
-  await loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
-}
-async function takeOverDiscoveryChoice(...args: Parameters<typeof takeOverDeviceChoice>) {
-  await takeOverDeviceChoice(...args).catch(backgroundFailure("discovery preferences"));
-}
-async function startOfflineSetup(userId: string) {
-  await registerServiceWorker()
-    .then(() => checkOfflineOwner(userId))
-    .catch(backgroundFailure("offline setup"));
-}
 
 export function usePageDragEnd(active: boolean, end: () => void) {
   const target = active ? globalThis.document : null;
@@ -1307,69 +1052,27 @@ export default function WorkspaceApp({
   useLayoutSync(() => {
     if (!mobile) treeHandleEnd.current?.();
   }, [mobile]);
-  const [privateTemplate, setPrivateTemplate] = useState(false);
-  // The scope of a template being saved (#136): the page's space (null:
-  // the whole workspace); `templateSpaceRefs` holds the server's answer when
-  // the page uses tags of its space a workspace template may not carry.
-  const [templateScope, setTemplateScope] = useState<"space" | "workspace">("space"),
-    [templateSpaceRefs, setTemplateSpaceRefs] = useState("");
-  const [starterTemplate, setStarterTemplate] = useState<string | null>(null);
-  // A saved template chosen for the "New page" dialog; `meta` holds what
-  // to do with its space's tags, decided for the space `metaSpace` (#136).
-  const [savedTemplate, setSavedTemplate] = useState<{ id: string; name: string; meta?: MetaPlan; metaSpace?: string } | null>(null);
-  // The name a chosen template put into the dialog's name field: replaced by
-  // the next template's, unlike a name typed by hand (#213).
-  const [suggestedTitle, setSuggestedTitle] = useState<string | null>(null);
-  const [galleryCategory, setGalleryCategory] = useState("all");
-  // Saved templates of this workspace (and personal ones): their own
-  // category in the gallery, hidden while there are none (#132).
-  const [savedTemplateCount, setSavedTemplateCount] = useState(0);
-  const shownCategory = galleryCategory === "mine" && !savedTemplateCount ? "all" : galleryCategory;
-  // The chosen saved template's page properties in the "New page" dialog
-  // (#653), as a page from it in the dialog's space gets them, and the
-  // values typed there (by `key`; only those changed).
-  const [templateFields, setTemplateFields] = useState<TemplatePropertyField[] | null>(null),
-    [templateValues, setTemplateValues] = useState<Record<string, unknown>>({});
-  const templateFieldsSpace = savedTemplate && create ? spaceId : null;
-  const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
-  // Pages of encrypted spaces carry no properties.
-  const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace) as { encrypted?: number } | undefined)?.encrypted;
-  const templateFieldsKey = { savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, workspaceId: boot.workspace.id };
-  const [templateFieldsFor, setTemplateFieldsFor] = useState(templateFieldsKey);
-  if (
-    templateFieldsFor.savedTemplate !== savedTemplate ||
-    templateFieldsFor.templateFieldsSpace !== templateFieldsSpace ||
-    templateFieldsFor.templateFieldsMeta !== templateFieldsMeta ||
-    templateFieldsFor.templateSpaceEncrypted !== templateSpaceEncrypted ||
-    templateFieldsFor.workspaceId !== boot.workspace.id
-  ) {
-    setTemplateFieldsFor(templateFieldsKey);
-    setTemplateFields(null);
-    setTemplateValues({});
-  }
-  const loadTemplateFields = useCallback(async () => {
-    if (!savedTemplate || !templateFieldsSpace || templateSpaceEncrypted) return null;
-    try {
-      const result = await api<{ properties: TemplatePropertyField[] }>("/api/command", {
-        action: "template.properties",
-        workspaceId: boot.workspace.id,
-        templateId: savedTemplate.id,
-        spaceId: templateFieldsSpace,
-        ...(!!templateFieldsMeta && { meta: templateFieldsMeta }),
-      });
-      return result.properties;
-    } catch (cause) {
-      // Without them the page is made as before: with the template's values.
-      preloadFailed(cause);
-      return null;
-    }
-  }, [savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, boot.workspace.id]);
-  useAbortableTask(loadTemplateFields, {
-    onSuccess: (properties) => {
-      if (properties) setTemplateFields(properties);
-    },
-    onError: preloadFailed,
-  });
+  const {
+    privateTemplate,
+    setPrivateTemplate,
+    templateScope,
+    setTemplateScope,
+    templateSpaceRefs,
+    setTemplateSpaceRefs,
+    starterTemplate,
+    setStarterTemplate,
+    savedTemplate,
+    setSavedTemplate,
+    suggestedTitle,
+    setSuggestedTitle,
+    setGalleryCategory,
+    savedTemplateCount,
+    setSavedTemplateCount,
+    shownCategory,
+    templateFields,
+    templateValues,
+    setTemplateValues,
+  } = useTemplateFlows({ create, spaceId, boot });
   const [versionChanges, setVersionChanges] = useState<{
     id: string;
     label: string;
@@ -1981,156 +1684,13 @@ export default function WorkspaceApp({
     promise.catch(() => draftCreations.current.delete(key));
     return promise;
   }, [boot.workspace.id, refreshInBackground, notify, t]);
-  // Today's journal entry without a connection (#333, modules/journal/journal-offline.ts):
-  // a page on this device only, whose text is appended to the day once the
-  // connection is back. The list lives in localStorage (per person).
-  const offlineJournalStore = offlineJournalKey(boot.user.id);
-  const readOfflineJournal = useCallback(() => {
-    try {
-      return parseOfflineJournal(localStorage.getItem(offlineJournalStore));
-    } catch {
-      return [];
-    }
-  }, [offlineJournalStore]);
-  const writeOfflineJournal = useCallback(
-    (list: OfflineJournalEntry[]) => {
-      try {
-        if (list.length) localStorage.setItem(offlineJournalStore, JSON.stringify(list));
-        else localStorage.removeItem(offlineJournalStore);
-      } catch {}
-    },
-    [offlineJournalStore],
-  );
+  // For "Retry" on a page that failed to open.
+  const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
   const localeRef = useRef(locale);
   localeRef.current = locale;
-  // The local page as the editor opens it: no stored state, the text kept
-  // in IndexedDB (under its own id and generation) and in the list.
-  const offlineDayData = useCallback((entry: OfflineJournalEntry): PageData => {
-    const b = bootRef.current;
-    const journal = b.pages.find((p) => p.id === entry.journalId);
-    const page: Page = {
-      id: entry.id,
-      workspace_id: b.workspace.id,
-      space_id: journal?.space_id || "",
-      parent_id: entry.journalId,
-      title: journalDayTitle(entry.date, localeRef.current, b.journalDayTitle?.[entry.journalId], b.journalDayTitleCustom?.[entry.journalId]),
-      icon: "day",
-      cover: "",
-      kind: "document",
-      position: -Number(entry.date.replaceAll("-", "")),
-      deleted_at: null,
-      created_by: b.user.id,
-      updated_at: new Date(entry.at).toISOString(),
-      locked: 0,
-      public_token: null,
-      full_width: journal?.full_width || 0,
-      font: journal?.font || "sans",
-      journal_date: entry.date,
-      synced: 0,
-    };
-    return {
-      page,
-      role: "editor",
-      comments: [],
-      snapshots: [],
-      present: [],
-      backlinks: [],
-      images: [],
-      shareLinks: [],
-      draft: { journalId: entry.journalId, date: entry.date, local: true },
-      state: null,
-      html: entry.html,
-      generation: "offline",
-    };
-  }, []);
-  // The editor's text, kept with every change; new text gets a new key.
-  const keepOfflineText = useCallback(
-    (id: string, text: string) => {
-      const list = readOfflineJournal();
-      const entry = offlineEntryById(list, id);
-      if (!entry || entry.html === text) return;
-      writeOfflineJournal(withOfflineEntry(list, { ...entry, html: text, key: crypto.randomUUID(), at: Date.now() }));
-    },
-    [readOfflineJournal, writeOfflineJournal],
-  );
-  // The editor binds IndexedDB for the lifetime of its onHtml callback.
-  // A fresh callback on every status update would reconnect mid-keystroke.
-  const offlineDayId = data?.draft?.local ? data.page.id : null;
-  const setOfflineDayHtml = useCallback(
-    (value: string) => {
-      if (!offlineDayId) return;
-      if (currentId.current === offlineDayId) setHtml(value);
-      keepOfflineText(offlineDayId, value);
-    },
-    [offlineDayId, keepOfflineText, setHtml],
-  );
-  // Once online: the day is created (or found) and gets the text; an open
-  // local page gives way to it. One attempt per entry at a time; a refusal
-  // (not a missing connection) is shown once per visit, the text stays.
-  const offlineFlushes = useRef(new Map<string, Promise<string | null>>());
-  const offlineRefused = useRef(new Set<string>());
-  const flushOfflineDay = useCallback(
-    (id: string) => {
-      const known = offlineFlushes.current.get(id);
-      if (known) return known;
-      // Refused in this visit: the text stays, the next visit asks again.
-      if (offlineRefused.current.has(id)) return Promise.resolve(null);
-      const promise = (async () => {
-        const isOpen = () => currentId.current === id && dataRef.current?.page.id === id;
-        // An open entry: its editor hands on the text at most once a second.
-        if (isOpen()) await new Promise((done) => setTimeout(done, 1200));
-        const open = isOpen();
-        if (open) keepOfflineText(id, html.current);
-        const entry = offlineEntryById(readOfflineJournal(), id);
-        if (!entry) return null;
-        if (!offlineEntryHasText(entry.html)) {
-          // Nothing written: nothing to create (an open one stays for writing).
-          if (!open) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
-          return null;
-        }
-        let result: { dayId?: string; trashed?: boolean };
-        try {
-          result = await api<{ dayId?: string; trashed?: boolean }>(
-            "/api/command",
-            keyed({ workspaceId: bootRef.current.workspace.id, ...offlineEntryCommand(entry, localDay()), zone: localZone() }, entry.key),
-          );
-        } catch (error) {
-          if (!deviceOffline() && !isTransient(error) && !offlineRefused.current.has(id)) {
-            offlineRefused.current.add(id);
-            reportError(error);
-          }
-          return null;
-        }
-        // Text typed while the request ran stays for the next attempt.
-        const now = offlineEntryById(readOfflineJournal(), id);
-        if (now && now.key === entry.key) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
-        try {
-          indexedDB.deleteDatabase(`flowplan:${bootRef.current.user.id}:${id}:page:offline`);
-        } catch {}
-        refreshInBackground();
-        if (result.dayId && currentId.current === id && screenRef.current === "page") {
-          notify(t("Dein offline geschriebener Text steht jetzt in der Seite des Tages.", "What you wrote offline is now on the day's page."));
-          runWorkspaceAction(openPageRef.current(result.dayId));
-        }
-        return result.dayId || null;
-      })().finally(() => offlineFlushes.current.delete(id));
-      offlineFlushes.current.set(id, promise);
-      return promise;
-    },
-    [readOfflineJournal, writeOfflineJournal, keepOfflineText, refreshInBackground, notify, t],
-  );
+  const { readOfflineJournal, writeOfflineJournal, offlineDayData, setOfflineDayHtml, flushOfflineDay } = useOfflineJournal({ boot, localeRef, bootRef, data, currentId, setHtml, dataRef, html, refreshInBackground, screenRef, notify, t, openPageRef });
   const flushOfflineDayRef = useRef(flushOfflineDay);
   flushOfflineDayRef.current = flushOfflineDay;
-  // Every entry written offline, as soon as there is a connection again.
-  useSubscription(() => {
-    const flushAll = () => {
-      if (deviceOffline()) return;
-      for (const entry of readOfflineJournal()) runWorkspaceAction(flushOfflineDay(entry.id));
-    };
-    flushAll();
-    window.addEventListener("online", flushAll);
-    return () => window.removeEventListener("online", flushAll);
-  }, [readOfflineJournal, flushOfflineDay]);
   useSubscription(() => {
     if (!hasJournal) return () => {};
     let rolled = "";
@@ -2290,8 +1850,6 @@ export default function WorkspaceApp({
     const template = change.starterTemplate ? (await loadCatalog(CATALOG_LOCALE))[change.starterTemplate] : undefined;
     return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as PageData;
   }, []);
-  // For "Retry" on a page that failed to open.
-  const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
   const openPage = useCallback(
     async (id: string, target?: PageLocation, keepNav = false) => {
       // A book or chapter of a library opens as its overview (#329); its
@@ -3854,103 +3412,21 @@ export default function WorkspaceApp({
     setNewTitle("");
     setCreate(true);
   }
-  // Files uploaded straight into a space (#569, modules/files/ui/file-page-uploads.tsx):
-  // each file a page of its own, at the top level of the space or below a
-  // page – dropped on the tree, "Datei hochladen …" ("Neue Seite", a
-  // space's menu) and the media view's upload. The pages are made on the
-  // server with the file (page.create, as from "Neue Seite"), so they need
-  // the connection; encrypted spaces encrypt files and titles in the
-  // browser and keep the upload into a page.
-  const filePagesCreated = (page: CreatedFilePage) => {
-    if (page.parentId) foldPage(page.parentId, false);
-    else foldSpace(page.spaceId, false);
-    window.dispatchEvent(new Event("flowplan:pages-changed"));
-  };
-  const filePages = useFilePageUploads({
-    onCreated: filePagesCreated,
-    onOpen: (id) => runWorkspaceAction(openPage(id)),
-    onSheets: (files, place) => setSheetDatabases({ files, place }),
-    // Files dropped on a database (#905): the view shows the new records;
-    // "Rückgängig" moves them all to the trash again.
-    onRecords: (records) => {
-      refreshInBackground();
-      const byDatabase = new Map<string, string[]>();
-      for (const r of records) byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r.rowId]);
-      showUndo(
-        records.length === 1 ? t("1 Eintrag aus einer Datei angelegt.", "1 record created from a file.") : t(`${records.length} Einträge aus Dateien angelegt.`, `${records.length} records created from files.`),
-        async () => {
-          for (const [db, rows] of byDatabase)
-            for (let i = 0; i < rows.length; i += ROWS_BULK_MAX)
-              await act({ action: "rows.bulk", pageId: db, operation: "delete", rows: rows.slice(i, i + ROWS_BULK_MAX).map((id) => ({ id, version: 1 })) });
-          refreshInBackground();
-        },
-      );
-    },
-  });
-  // Files dropped on a database view (#905): straight into its one Files
-  // property, else after asking which one (or to add one).
-  const [filesDrop, setFilesDrop] = useState<{ files: File[]; databaseId: string; spaceId: string; title: string; options: FileFieldOptions } | null>(null);
-  const dropFilesOnDatabase = (dropped: Dropped, database: Page) => {
-    if (!dropped.length || needsConnection()) return;
-    runWorkspaceAction(resolveDropped(dropped).then(async ({ files, errors }) => {
-      for (const error of errors) reportError(error);
-      if (!files.length) return;
-      let options: FileFieldOptions;
-      try {
-        options = await api<FileFieldOptions>(`/api/pages/${database.id}/file-fields`);
-      } catch (error) {
-        notifyError(error);
-        return;
-      }
-      const place = { spaceId: database.space_id, parentId: null };
-      if (options.fileFields.length === 1) filePages.upload(files, { ...place, record: { databaseId: database.id, fileField: options.fileFields[0].id } });
-      else setFilesDrop({ files, databaseId: database.id, spaceId: database.space_id, title: database.title, options });
-    }));
-  };
-  const [sheetDatabases, setSheetDatabases] = useState<{ files: File[]; place: FilePagePlace } | null>(null);
-  // Where files from the computer are being dragged: "s:<space>" or "p:<page>".
-  const [fileDrop, setFileDrop] = useState<string | null>(null);
-  const [fileUploadDialog, setFileUploadDialog] = useState(false);
-  // Dropped elsewhere or dragged out of the window: no highlight left.
-  useWindowListener("drop", () => setFileDrop(null));
-  useWindowListener("dragend", () => setFileDrop(null));
-  useDocumentListener("dragleave", (event) => {
-    if (!event.relatedTarget) setFileDrop(null);
-  });
-  const filePagesAllowed = (sid: string, parentId: string | null) => {
-    if (!canCreate) return false;
-    const space = boot.spaces.find((s) => s.id === sid) as { encrypted?: number; encrypt_titles?: number } | undefined;
-    if (!space) return false;
-    if (space.encrypted || space.encrypt_titles) {
-      showNotice(
-        t(
-          "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
-          "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
-        ),
-      );
-      return false;
-    }
-    if (needsConnection()) return false;
-    if (parentId && isPendingPage(parentId)) {
-      showNotice(offlineNoteText());
-      return false;
-    }
-    return true;
-  };
-  // Files dropped on the tree: a package (a Pages document that is a
-  // folder) goes up zipped, another folder gets a message (#799).
-  const uploadFilePages = (dropped: Dropped, sid: string, parentId: string | null) => {
-    if (!dropped.length || !filePagesAllowed(sid, parentId)) return;
-    runWorkspaceAction(resolveDropped(dropped).then(({ files, errors }) => {
-      for (const error of errors) reportError(error);
-      if (files.length) filePages.upload(files, { spaceId: sid, parentId });
-    }));
-  };
-  // The file picker, from a click.
-  // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).
-  const pickFilePages = (sid: string, parentId: string | null, databases = false) => {
-    if (filePagesAllowed(sid, parentId)) filePages.pick({ spaceId: sid, parentId, databases });
-  };
+  const {
+    filePagesCreated,
+    filePages,
+    setSheetDatabases,
+    filesDrop,
+    setFilesDrop,
+    dropFilesOnDatabase,
+    sheetDatabases,
+    fileDrop,
+    setFileDrop,
+    fileUploadDialog,
+    setFileUploadDialog,
+    uploadFilePages,
+    pickFilePages,
+  } = useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackground, t, act, notifyError, canCreate, boot });
   // A book, chapter or page from a library's own small dialog (#329,
   // modules/documents/ui/library-view.tsx): a document with the given name; the
   // library then shows where it goes. Titles of an encrypted space are
@@ -4153,259 +3629,42 @@ export default function WorkspaceApp({
       if (version === latestSwitch.current) setSwitching(false);
     }
   }
-  // Pages in sidebar order, e.g. for range selection and move targets.
-  function flatPages(
-    parentId: string | null,
-    sid: string,
-    level = 0,
-  ): { page: Page; level: number }[] {
-    if (level > 20) return [];
-    return (treeIndex.get(parentId ?? `space:${sid}`) || [])
-      .filter((p) => p.space_id === sid)
-      .flatMap((p) => [{ page: p, level }, ...flatPages(p.id, sid, level + 1)]);
-  }
-  function toggleSelected(pid: string, range: boolean) {
-    setSelectedPages((previous) => {
-      if (range && lastSelected.current) {
-        const order = boot.spaces.flatMap((sp) =>
-          flatPages(null, sp.id).map((x) => x.page.id),
-        );
-        const a = order.indexOf(lastSelected.current),
-          b = order.indexOf(pid);
-        if (a >= 0 && b >= 0)
-          return [
-            ...new Set([
-              ...previous,
-              ...order.slice(Math.min(a, b), Math.max(a, b) + 1),
-            ]),
-          ];
-      }
-      lastSelected.current = pid;
-      return previous.includes(pid)
-        ? previous.filter((x) => x !== pid)
-        : [...previous, pid];
-    });
-  }
-  function clearSelection() {
-    setSelectedPages([]);
-    setSelecting(false);
-    lastSelected.current = null;
-  }
-  const pagesLabel = (n: number) => (n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`));
-  // Bulk actions run all or nothing on the server, up to PAGES_BULK_MAX
-  // pages (#675): above it they are disabled instead of failing.
-  const tooManyPages = selectedPages.length > PAGES_BULK_MAX;
-  // The bulk move's destination when it is a database (#926).
-  const bulkIntoDatabase = bulkTarget.startsWith("page:") ? activePages.find((p) => p.id === bulkTarget.slice(5) && p.kind === "database") : undefined;
-  // More actions for the selected pages (#275): in the selection bar's
-  // "…" menu and in the context menu of a selected page. Locking is offered
-  // like the single "Seite sperren" (members who may create pages); the
-  // server skips the pages the person may not change.
-  function selectionMenuItems() {
-    const chosen = selectedPages
-      .map((id) => activePages.find((p) => p.id === id))
-      .filter((p): p is Page => !!p);
-    const n = chosen.length;
-    const toLock = chosen.filter((p) => !p.locked).length,
-      toStar = chosen.filter((p) => !boot.favorites.includes(p.id)).length;
-    const count = (k: number, all: string, some: string) => (k === n ? all : some);
-    return (
-      <>
-        {canCreate && toLock > 0 && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("lock"))}>
-            <Lock />
-            {count(toLock, t("Seiten sperren", "Lock pages"), t(`${pagesLabel(toLock)} sperren`, `Lock ${pagesLabel(toLock)}`))}
-          </Dropdown.Item>
-        )}
-        {canCreate && toLock < n && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("unlock"))}>
-            <LockOpen />
-            {count(n - toLock, t("Seiten entsperren", "Unlock pages"), t(`${pagesLabel(n - toLock)} entsperren`, `Unlock ${pagesLabel(n - toLock)}`))}
-          </Dropdown.Item>
-        )}
-        {toStar > 0 && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("favorite"))}>
-            <Star />
-            {count(toStar, t("Zu Favoriten", "Add to favourites"), t(`${pagesLabel(toStar)} zu Favoriten`, `Add ${pagesLabel(toStar)} to favourites`))}
-          </Dropdown.Item>
-        )}
-        {toStar < n && (
-          <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("unfavorite"))}>
-            <Star />
-            {count(n - toStar, t("Aus Favoriten entfernen", "Remove from favourites"), t(`${pagesLabel(n - toStar)} aus Favoriten entfernen`, `Remove ${pagesLabel(n - toStar)} from favourites`))}
-          </Dropdown.Item>
-        )}
-        {/* Archive the selection with its sub-pages (#806); pages the
-            person may not change are skipped. */}
-        <Dropdown.Item className="dropdown-item" disabled={!n || bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("archive"))}>
-          <Archive />
-          {t("Archivieren", "Archive")}
-        </Dropdown.Item>
-        <Dropdown.Item
-          className="dropdown-item"
-          disabled={!n}
-          onSelect={async () => {
-            // One link per line, in the order the pages were selected.
-            const links = chosen.map((p) => `${location.origin}${location.pathname}${pageLocationHash({ pageId: p.id })}`);
-            try {
-              await navigator.clipboard.writeText(links.join("\n"));
-              notify(t("Links kopiert", "Links copied"));
-            } catch {
-              notifyError(t("Links konnten nicht kopiert werden.", "The links could not be copied."));
-            }
-          }}
-        >
-          <LinkIcon />
-          {t("Links kopieren", "Copy links")}
-        </Dropdown.Item>
-      </>
-    );
-  }
-  // Moves by drag and drop and of several pages: into another space, the
-  // tags and properties of the source space they use are resolved first
-  // (page.moveCheck); `run` then moves with the choices.
-  async function movingChecked(pageIds: string[], destination: { spaceId?: string; pageId?: string }, run: (meta?: MetaPlan) => Promise<CommandAnswer>): Promise<CommandAnswer> {
-    const spaceOf = (id: string) => boot.pages.find((p) => p.id === id)?.space_id;
-    const target = destination.spaceId ?? (destination.pageId ? spaceOf(destination.pageId) : undefined);
-    const leaving = pageIds.filter((id) => spaceOf(id) && spaceOf(id) !== target);
-    if (!target || !leaving.length) return run();
-    const found = new Map<string, ForeignMeta>();
-    // A few checks at a time: a selection can have up to PAGES_BULK_MAX pages (#675).
-    const checks: { foreign: ForeignMeta[] }[] = [];
-    for (let i = 0; i < leaving.length; i += 8)
-      checks.push(
-        ...(await Promise.all(
-          leaving.slice(i, i + 8).map((pageId) =>
-            api<{ foreign: ForeignMeta[] }>("/api/command", { action: "page.moveCheck", workspaceId: boot.workspace.id, pageId, spaceId: target }).catch(
-              () => ({ foreign: [] as ForeignMeta[] }),
-            ),
-          ),
-        )),
-      );
-    for (const check of checks) {
-      for (const item of check.foreign) {
-        const key = `${item.kind}:${item.id}`;
-        const seen = found.get(key);
-        found.set(key, seen ? { ...seen, pages: seen.pages + item.pages, records: seen.records + item.records } : item);
-      }
-    }
-    if (!found.size) return run();
-    setMetaMove({ items: [...found.values()], target: boot.spaces.find((sp) => sp.id === target)?.name ?? "", run });
-  }
-  // The destinations of the bulk move dialog (#929): built only while it is
-  // open, without the selected pages and what lies below them.
-  const bulkSearch = useRef<HTMLInputElement>(null);
-  const bulkTargets = useMemo(
-    () =>
-      bulkDialog === "move"
-        ? moveTargets({
-            spaces: boot.spaces,
-            pages: activePages,
-            exclude: withDescendants(activePages, selectedPages),
-            records: new Map([...recordItems].map(([id, rows]) => [id, rows.map((r) => ({ rowId: r.rowId, title: r.title }))])),
-            untitled: t("Ohne Titel", "Untitled"),
-          })
-        : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bulkDialog, boot.spaces, activePages, selectedPages, recordItems],
-  );
-  function submitBulkMove(target: string) {
-    if (!target) return;
-    setBulkTarget(target);
-    // Into a database as records (#926): the confirmation for all pages
-    // first. The choice reads the chosen target, not the last render's.
-    const database = target.startsWith("page:") ? activePages.find((p) => p.id === target.slice(5) && p.kind === "database") : undefined;
-    if (database && bulkAsRecords) {
-      rememberMoveTarget(boot.workspace.id, target);
-      setBulkDialog(null);
-      setToRecords({ pageIds: selectedPages.filter((id) => id !== database.id), databaseId: database.id });
-      return;
-    }
-    runWorkspaceAction(bulkPages("move", target));
-  }
-  async function bulkPages(
-    operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite" | "archive",
-    destination?: string,
-    meta?: MetaPlan,
-  ): Promise<CommandAnswer> {
-    if (selectedPages.length > PAGES_BULK_MAX) {
-      notifyError(t(`Höchstens ${PAGES_BULK_MAX} Seiten auf einmal.`, `At most ${PAGES_BULK_MAX} pages at a time.`));
-      return;
-    }
-    if (operation === "move" && destination && meta === undefined) {
-      const ids = selectedPages;
-      return movingChecked(
-        ids,
-        destination.startsWith("page:")
-          ? { pageId: destination.slice(5) }
-          : destination.startsWith("record:")
-            ? { pageId: destination.split(":")[1] }
-            : destination.startsWith("beside:")
-              ? { pageId: destination.split(":")[2] }
-              : { spaceId: destination.slice(6) },
-        (plan) => bulkPages("move", destination, plan ?? {}),
-      );
-    }
-    setBulkBusy(true);
-    const since = toastSerial();
-    try {
-      const result = await act({
-        action: "pages.bulk",
-        workspaceId: boot.workspace.id,
-        operation,
-        pageIds: selectedPages,
-        ...(!!meta && Object.keys(meta).length > 0 && { meta }),
-        ...(destination?.startsWith("page:")
-          ? { parentId: destination.slice(5) }
-          : destination?.startsWith("record:")
-            ? { parentId: destination.split(":")[1], parentRowId: destination.split(":")[2] }
-            : destination?.startsWith("beside:")
-            ? { placement: destination.split(":")[1], targetId: destination.split(":")[2] }
-            : destination?.startsWith("space:")
-            ? { spaceId: destination.slice(6) }
-            : {}),
-      });
-      if (result && operation === "archive") {
-        // Archived pages leave the tree (#806): the selection goes with them.
-        const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
-        clearSelection();
-        const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
-        notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
-      } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
-        // The selection stays: another action for the same pages may follow.
-        const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
-        const done =
-          operation === "lock"
-            ? t(`${pagesLabel(count)} gesperrt.`, `${pagesLabel(count)} locked.`)
-            : operation === "unlock"
-              ? t(`${pagesLabel(count)} entsperrt.`, `${pagesLabel(count)} unlocked.`)
-              : operation === "favorite"
-                ? t(`${pagesLabel(count)} zu den Favoriten hinzugefügt.`, `${pagesLabel(count)} added to favourites.`)
-                : t(`${pagesLabel(count)} aus den Favoriten entfernt.`, `${pagesLabel(count)} removed from favourites.`);
-        notify(
-          skipped
-            ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}`
-            : done,
-        );
-      } else if (result) {
-        // "Zuletzt benutzt" of the move dialogs (#929).
-        if (operation === "move" && destination && !destination.startsWith("beside:")) rememberMoveTarget(boot.workspace.id, destination);
-        setBulkDialog(null);
-        clearSelection();
-        // Deleting and moving offer "Rückgängig" instead (modules/app-shell/undo.ts).
-        if (!undoShownSince(since))
-          notify(
-          operation === "delete"
-            ? t("Seiten in den Papierkorb verschoben.", "Pages moved to the trash.")
-            : operation === "duplicate"
-              ? t("Seiten dupliziert.", "Pages duplicated.")
-              : t("Seiten verschoben.", "Pages moved."),
-        );
-      }
-    } finally {
-      setBulkBusy(false);
-    }
-  }
+  const {
+    toggleSelected,
+    clearSelection,
+    pagesLabel,
+    tooManyPages,
+    bulkIntoDatabase,
+    selectionMenuItems,
+    bulkPages,
+    movingChecked,
+    bulkSearch,
+    bulkTargets,
+    submitBulkMove,
+  } = usePageSelection({
+    treeIndex,
+    setSelectedPages,
+    lastSelected,
+    boot,
+    setSelecting,
+    t,
+    selectedPages,
+    bulkTarget,
+    activePages,
+    canCreate,
+    bulkBusy,
+    notify,
+    notifyError,
+    setMetaMove,
+    bulkDialog,
+    recordItems,
+    setBulkTarget,
+    bulkAsRecords,
+    setBulkDialog,
+    setToRecords,
+    setBulkBusy,
+    act,
+  });
   // Touch devices drag pages with a handle; the drop target is found under
   // the finger. The top and bottom 35 % of a row reorder, the middle 30 %
   // nests (#637): a finger moving along the list mostly reorders.
@@ -4594,89 +3853,20 @@ export default function WorkspaceApp({
       }
     },
   });
-  // The document list (#1010, modules/app-shell/ui/document-list.tsx): its place –
-  // a space or a page with sub-pages, chosen in the tree – kept for this
-  // window (sessionStorage), and on phones whether its screen shows.
-  const docListKey = `flowplan.doclist-place:${boot.workspace.id}`;
-  const [docPlaceChosen, setDocPlaceChosen] = useState<DocPlace | null>(null);
-  useLayoutSync(() => {
-    try {
-      setDocPlaceChosen(parsePlace(window.sessionStorage.getItem(docListKey)));
-    } catch {
-      setDocPlaceChosen(null);
-    }
-  }, [docListKey]);
-  const chooseDocPlace = (place: DocPlace) => {
-    setDocPlaceChosen(place);
-    try {
-      sessionStorage.setItem(docListKey, placeKey(place));
-    } catch {}
-  };
-  const [docListScreen, setDocListScreen] = useState(false);
-  // The screen gives way to the drawer and to any other place opened
-  // meanwhile (the tab bar, a link).
-  const [docListMobile, setDocListMobile] = useState(mobile);
-  if (docListMobile !== mobile) {
-    setDocListMobile(mobile);
-    if (mobile) setDocListScreen(false);
-  }
-  const [listLocation, setListLocation] = useState({ screen, pageId });
-  if (listLocation.screen !== screen || listLocation.pageId !== pageId) {
-    setListLocation({ screen, pageId });
-    setDocListScreen(false);
-  }
-  const docIndex = useMemo(() => docListIndex(activePages), [activePages]);
-  const docPlace = useMemo(
-    () => docListPlace(docPlaceChosen, activePages, boot.spaces, activePages.find((p) => p.id === pageId)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [docPlaceChosen, activePages, boot.spaces, pageId],
-  );
   const encryptedSpaces = useMemo(() => new Set(boot.spaces.filter((sp) => (sp as { encrypted?: number }).encrypted).map((sp) => sp.id)), [boot.spaces]);
-  const toggleDocList = () => {
-    // On phones the list is a screen: on, it shows at once.
-    const next = !docList;
-    setDocList(next);
-    setDocListScreen(next && isPhoneLayout());
-    if (next && isPhoneLayout()) setMobile(false);
-  };
-  // A click in the tree on a space or a page with sub-pages makes it the
-  // list's place. On phones that shows the list instead of the page.
-  // Returns true when the click is done (phones).
-  const placeFromTree = (place: DocPlace): boolean => {
-    if (!docList) return false;
-    chooseDocPlace(place);
-    if (!isPhoneLayout()) return false;
-    setMobile(false);
-    setDocListScreen(true);
-    return true;
-  };
-  // Beside the page on wide windows (hidden by the stylesheet below 1024 px
-  // and in focus mode); on phones only as its own screen.
-  const docListShown = docList && (phone ? docListScreen : true);
-  const docPlaceInfo = useMemo(() => {
-    if (docPlace?.kind === "page") {
-      const p = activePages.find((x) => x.id === docPlace.id);
-      return { title: p?.title || t("Ohne Titel", "Untitled"), icon: <PageIcon name={shownPageIcon(p?.icon || "", p?.kind || "document")} size={17} emojiSize={SIDEBAR_EMOJI} /> };
-    }
-    const sp = boot.spaces.find((x) => x.id === docPlace?.id);
-    return { title: sp?.name || "", icon: <SpaceIcon icon={sp?.icon || ""} color={sp?.icon_color} /> };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docPlace, activePages, boot.spaces]);
-  const openFromList = (e: React.MouseEvent | React.KeyboardEvent, id: string) => {
-    if ((e.metaKey || e.ctrlKey) && tabs.on) {
-      e.preventDefault();
-      tabs.openPlace(`page=${id}`, openModeOf(e));
-      return;
-    }
-    setDocListScreen(false);
-    if (tabs.on && tabs.openPlace(`page=${id}`, "here")) return;
-    runWorkspaceAction(openPage(id));
-  };
-  const auxOpenFromList = (e: React.MouseEvent, id: string) => {
-    if (e.button !== 1 || !tabs.on) return;
-    e.preventDefault();
-    tabs.openPlace(`page=${id}`, openModeOf(e));
-  };
+  const {
+    docPlaceChosen,
+    chooseDocPlace,
+    setDocListScreen,
+    docIndex,
+    docPlace,
+    toggleDocList,
+    placeFromTree,
+    docListShown,
+    docPlaceInfo,
+    openFromList,
+    auxOpenFromList,
+  } = useDocListPlace({ boot, mobile, screen, pageId, activePages, docList, setDocList, setMobile, phone, t, tabs, openPage });
   // What a page's row in the tree does (modules/app-shell/ui/page-tree-row.tsx): one
   // stable object, so the memoized rows skip the workspace's renders.
   const treeRowActions = useStableActions<PageTreeRowActions>({
@@ -5571,253 +4761,6 @@ export default function WorkspaceApp({
   // while the palette is open and asks for them, not on every render of
   // the workspace (modules/app-shell/ui/command-palette.tsx, #610).
   const canAsk = aiUsable(uiAi, "ask");
-  const paletteCommands = (query: string, paletteDecks: readonly PaletteDeck[]): CommandAction[] => {
-    const openPageData = screen === "page" && data ? data : null;
-    const commandActions: CommandAction[] = [
-      { label: t("Neue Seite", "New page"), keywords: t("dokument anlegen erstellen notiz", "dokument anlegen erstellen notiz document new create note page"), icon: FileText, run: () => addPage() },
-      { label: t("Erfassen", "Capture"), keywords: t("eingang inbox notiz schnell erfassen", "eingang inbox notiz schnell erfassen inbox note quick capture"), icon: Tray, run: () => openQuickCapture(setCapture) },
-      { label: t("Neue Datenbank", "New database"), keywords: t("tabelle projekt anlegen", "tabelle projekt anlegen table project create database"), icon: Table, run: () => addPage("database") },
-      { label: t("Neues Whiteboard", "New whiteboard"), keywords: "board canvas zeichnen", icon: PresentationChart, run: () => addPage("whiteboard"), module: PAGE_KIND_MODULE.whiteboard },
-      { label: t("Neues Journal", "New journal"), keywords: t("tagebuch tag", "tagebuch tag diary day journal"), icon: Notebook, run: () => addPage("journal"), module: PAGE_KIND_MODULE.journal },
-      // "Journal: Heute" – with several journals one per journal, the last used first.
-      ...journalsByUse().map((journal, _, list) => ({
-        label: list.length > 1 ? t(`Journal: Heute – ${journal.title || t("Ohne Titel", "Untitled")}`, `Journal: Today – ${journal.title || t("Ohne Titel", "Untitled")}`) : t("Journal: Heute", "Journal: Today"),
-        keywords: `${t("tagebuch tag heute eintrag", "tagebuch tag heute diary day today entry journal")} ${journal.title}`,
-        icon: CalendarCheck,
-        run: () => runWorkspaceAction(openJournalToday(journal.id)),
-        module: "journal" as const,
-        place: "journal" as const,
-      })),
-      { label: t("Neues Notizbuch", "New notebook"), keywords: t("handschrift stift zeichnen heft goodnotes pdf", "handschrift stift zeichnen heft goodnotes pdf handwriting pencil notebook sketch"), icon: NotePencil, run: () => addPage("notebook"), module: PAGE_KIND_MODULE.notebook },
-      ...(boot.workspace.guest ? [] : [{ label: t("Neuer Workflow", "New workflow"), keywords: t("automation ablauf regel auslöser", "automation ablauf regel auslöser automation flow rule trigger workflow"), icon: FlowArrow, run: () => addPage("workflow"), module: PAGE_KIND_MODULE.workflow }]),
-      { label: t("Neues Dashboard", "New dashboard"), keywords: t("übersicht kennzahlen kacheln", "übersicht kennzahlen kacheln overview metrics tiles dashboard"), icon: Gauge, run: () => addPage("dashboard"), module: PAGE_KIND_MODULE.dashboard },
-      { label: t("Auf der Seite suchen", "Find on page"), keywords: t("finden text treffer strg f", "finden text treffer strg f find text match ctrl f"), icon: MagnifyingGlass, run: () => setFind((f) => ({ open: true, key: f.key + 1 })) },
-      { label: t("Einführung ansehen", "Show introduction"), keywords: t("onboarding tour hilfe willkommen", "onboarding tour hilfe willkommen help welcome"), icon: Compass, run: () => { setOnboardingStep(undefined); setOnboarding(true); } },
-      // The checklist after the introduction, hidden earlier (modules/onboarding/getting-started.ts).
-      ...(boot.gettingStarted?.hidden
-        ? [{ label: t("Erste Schritte anzeigen", "Show getting started"), keywords: t("checkliste einstieg start", "checkliste einstieg start checklist onboarding getting started"), icon: CheckSquare, run: () => runWorkspaceAction(mutate({ action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: false })) }]
-        : []),
-      // Administrators: the introduction's traffic lights for the instance.
-      ...(boot.user.isAdmin
-        ? [{ label: t("Instanz einrichten", "Set up the instance"), keywords: t("admin status ampel mail sso sicherung backup ki https", "admin status ampel mail sso sicherung backup ki https traffic light setup backup ai"), icon: Compass, run: () => { setOnboardingStep("setup"); setOnboarding(true); } }]
-        : []),
-      { label: t("Vorlagen öffnen", "Open templates"), keywords: "template galerie", icon: SquaresFour, run: openTemplates },
-      ...(boot.workspace.role !== "viewer" && !boot.workspace.guest
-        ? [
-            {
-              label: t("Importieren …", "Import …"),
-              keywords: t(
-                "import notion obsidian markdown csv excel word confluence evernote trello jira anki bookstack zip datei hochladen",
-                "import notion obsidian markdown csv excel word confluence evernote trello jira anki bookstack zip datei hochladen file upload",
-              ),
-              icon: UploadSimple,
-              run: () => setImportWizard(true),
-            },
-          ]
-        : []),
-      { label: t("Zur Startseite", "Go to home"), keywords: "home start", icon: House, run: () => go("home") },
-      {
-        label: t("Startseite anpassen", "Customize home page"),
-        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalize customize home"),
-        icon: SlidersHorizontal,
-        run: () => {
-          go("home");
-          setCustomizeHome((n) => n + 1);
-        },
-      },
-      { label: t("Posteingang öffnen", "Open inbox"), keywords: "inbox benachrichtigungen", icon: Bell, run: () => go("inbox") },
-      ...(chatShown ? [{ label: t("Chat öffnen", "Open chat"), keywords: "chat kanal channel nachricht message", icon: ChatsCircle, module: "chat" as const, run: () => go("chat") }] : []),
-      ...(meetingsShown
-        ? [
-            { label: t("Meetings öffnen", "Open meetings"), keywords: t("meetings termine besprechung kalender", "meetings termine appointments calendar"), icon: CalendarCheck, module: "scheduling" as const, run: () => go("meetings") },
-            { label: t("Meeting planen", "Plan a meeting"), keywords: t("meeting einladen termin", "meeting invite schedule"), icon: CalendarCheck, module: "scheduling" as const, run: () => setPlanning({}) },
-          ]
-        : []),
-      ...(!boot.user.demo
-        ? [
-            {
-              label: t("Kalender verbinden", "Connect a calendar"),
-              keywords: t("kalender ical ics caldav google outlook abonnieren synchronisieren", "kalender calendar ical ics caldav google outlook subscribe sync"),
-              icon: CalendarCheck,
-              module: "calendar" as const,
-              run: () => connectCalendar(),
-            },
-          ]
-        : []),
-      { label: t("Meine Aufgaben", "My tasks"), keywords: t("tasks todo fällig", "tasks todo fällig due aufgaben"), icon: CheckSquare, run: () => go("tasks"), place: "tasks" },
-      { label: t("Tags", "Tags"), keywords: t("tags schlagwörter eigenschaften", "tags labels properties schlagwörter"), icon: TagIcon, run: () => go("tags") },
-      ...(hasLibrary ? [{ label: t("Bibliothek öffnen", "Open library"), keywords: t("bibliothek regale bücher wissen", "bibliothek regale bücher library shelves books knowledge"), icon: Books, run: openLibraryHome }] : []),
-      { label: t("Medien", "Media"), keywords: t("bilder dateien", "bilder dateien images files media"), icon: ImageSquare, run: () => go("media") },
-      { label: t("Lernen: fällige Karten", "Study: due cards"), keywords: t("lernkarten karteikarten wiederholen stapel vokabeln", "lernkarten karteikarten flashcards cards review decks spaced repetition study"), icon: Cards, run: () => go("study"), module: "flashcards", place: "study" },
-      // Each deck with something left today (#study's counts, loaded when the
-      // palette opens).
-      ...paletteDecks.map((d) => ({ label: t(`Lernen: ${d.title || t("Ohne Titel", "Untitled")}`, `Study: ${d.title || t("Ohne Titel", "Untitled")}`), keywords: t(`lernkarten stapel fällig ${d.left}`, `lernkarten stapel flashcards deck due ${d.left}`), icon: Cards, run: () => setStudyDeck({ pageId: d.pageId, title: d.title }), module: "flashcards" as const, place: "study" as const })),
-      // From the open page (a deck: into it), else from pasted text or a file.
-      ...(aiUsable(uiAi, "flashcards") && !boot.workspace.guest && featureShown("flashcards")
-        ? [
-            {
-              label: t("Lernkarten mit KI erstellen", "Create flashcards with AI"),
-              keywords: t("ki karteikarten lernen generieren vorschlagen pdf", "ki karteikarten lernen generieren vorschlagen pdf ai flashcards generate cards quiz"),
-              icon: Cards,
-              run: () =>
-                setAiCards(
-                  openPageData && !openPageData.encrypted
-                    ? openPageData.page.kind === "database"
-                      ? { deckId: openPageData.page.id }
-                      : { pageId: openPageData.page.id, pageTitle: openPageData.page.title }
-                    : {},
-                ),
-            },
-          ]
-        : []),
-      { label: t("Graph der Verlinkungen", "Graph of links"), keywords: "graph netz verbindungen links karte", icon: Graph, run: () => go("graph"), place: "graph" },
-      { label: t("Papierkorb", "Trash"), keywords: t("trash gelöscht wiederherstellen", "trash gelöscht wiederherstellen papierkorb deleted restore"), icon: Trash, run: () => go("trash") },
-      { label: t("Einstellungen", "Settings"), keywords: t("settings konto mitglieder profil sprache", "settings konto mitglieder preferences account members profile language"), icon: GearSix, run: () => go("settings") },
-      // The configurator of a new workspace, as in the workspace menu.
-      ...(boot.instance?.allowWorkspaceCreation !== false
-        ? [{ label: t("Arbeitsbereich erstellen", "Create workspace"), keywords: t("neuer arbeitsbereich anlegen team einrichten", "neuer arbeitsbereich anlegen team einrichten new workspace create team set up"), icon: Plus, run: () => setNewWorkspace(true) }]
-        : []),
-      { label: t("Tastenkürzel", "Keyboard shortcuts"), keywords: t("shortcuts tasten hilfe tastatur", "shortcuts tasten hilfe keyboard keys help hotkeys"), icon: Keyboard, run: () => setShortcuts(true) },
-      // Feedback (#846): report a bug, suggest an idea, ask in Discord – or
-      // the instance's own form; none when the instance switched it off.
-      ...feedback().map((entry) => ({ label: entry.label, keywords: entry.keywords, icon: entry.icon, run: () => openFeedbackEntry(entry) })),
-      { label: t("Über K-Note", "About K-Note"), keywords: t("über info version lizenz quellcode hilfe", "über info about version licence license source code help"), icon: InfoIcon, run: () => { if (!toPlace("settings/about")) location.hash = "settings/about"; } },
-      { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Gift, run: openWhatsNew },
-      // The instance's part of the settings (#532; formerly "Administration").
-      ...(boot.user.isAdmin
-        ? [{ label: t("Einstellungen: Instanz", "Settings: instance"), keywords: t("admin administration instanz betrieb", "admin administration instanz betrieb instance operations"), icon: ShieldCheck, run: () => { if (!toPlace(settingsHash({ area: "admin" }).slice(1))) location.hash = settingsHash({ area: "admin" }); } }]
-        : []),
-      { label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), keywords: "theme dark light nacht farbe", icon: dark ? Sun : Moon, run: toggleTheme },
-      { label: t("Seitenleiste ein- oder ausblenden", "Show or hide sidebar"), keywords: "sidebar navigation", icon: SidebarSimple, run: toggleCollapsed },
-      {
-        label: docList ? t("Dokumentliste ausblenden", "Hide the document list") : t("Dokumentliste anzeigen", "Show the document list"),
-        keywords: t("dokumentliste seitenliste notizen liste spalte", "dokumentliste seitenliste notizen liste spalte document list page list notes column"),
-        icon: ListDashes,
-        run: toggleDocList,
-      },
-      ...(wide
-        ? [
-            splitShown
-              ? { label: t("Geteilte Ansicht schließen", "Close split view"), keywords: t("split nebeneinander zwei seiten", "split nebeneinander zwei seiten side by side two pages"), icon: SquareSplitHorizontal, run: () => tabs.closeFrame(1) }
-              : { label: t("Seite daneben öffnen …", "Open a page beside it …"), keywords: t("split geteilte ansicht nebeneinander zwei seiten", "split geteilte ansicht nebeneinander zwei seiten view side by side two pages"), icon: SquareSplitHorizontal, run: () => setTimeout(openSplitSearch) },
-          ]
-        : []),
-      ...(openPageData
-        ? [
-            { label: t("Fokusmodus", "Focus mode"), keywords: "schreiben ablenkungsfrei zen wortziel", icon: TextAa, run: () => setFocusMode(true) },
-            ...(canRead
-              ? [
-                  reading
-                    ? { label: t("Bearbeiten", "Edit"), keywords: "lesemodus bearbeiten schreiben edit read", icon: PencilSimple, run: toggleReading }
-                    : { label: t("Lesemodus", "Reading mode"), keywords: "lesemodus lesen nur lesen read view", icon: BookOpen, run: toggleReading },
-                ]
-              : []),
-            {
-              label: boot.favorites.includes(openPageData.page.id) ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites"),
-              keywords: "favorit stern",
-              icon: Star,
-              run: () =>
-                runWorkspaceAction(act({ action: "favorite", pageId: openPageData.page.id, value: !boot.favorites.includes(openPageData.page.id) })),
-            },
-            ...(todayJournal
-              ? [
-                  {
-                    label: boot.todayFavorites?.includes(todayJournal.id) ? t("Heute aus Favoriten entfernen", "Remove today from favourites") : t("Heute zu Favoriten", "Add today to favourites"),
-                    keywords: t("favorit stern journal tag heute", "favorit stern journal tag heute favourite favorite star journal day today"),
-                    icon: CalendarDot,
-                    run: () => runWorkspaceAction(toggleTodayFavorite(todayJournal.id)),
-                  },
-                ]
-              : []),
-            {
-              label: openPageData.following ? t("Seite nicht mehr folgen", "Unfollow page") : t("Seite folgen", "Follow page"),
-              keywords: "benachrichtigen glocke follow",
-              icon: Bell,
-              run: () => runWorkspaceAction(act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following })),
-            },
-            ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: showCommentsPanel }] : []),
-            { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
-            { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
-            { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
-            ...(openPageData.page.kind === "document" && !openPageData.locked
-              ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
-              : []),
-            // Folding headings (modules/ui/heading-folds.ts): the page's text, or an open record's.
-            ...(["document", "journal", "database"].includes(openPageData.page.kind)
-              ? [
-                  {
-                    label: t("Alle Abschnitte einklappen", "Collapse all sections"),
-                    keywords: t("überschriften zuklappen falten gliederung abschnitte", "überschriften zuklappen falten gliederung abschnitte headings fold collapse outline sections"),
-                    icon: ArrowsInLineVertical,
-                    run: () => foldAllSections(true),
-                  },
-                  {
-                    label: t("Alle Abschnitte ausklappen", "Expand all sections"),
-                    keywords: t("überschriften aufklappen entfalten gliederung abschnitte", "überschriften aufklappen entfalten gliederung abschnitte headings unfold expand outline sections"),
-                    icon: ArrowsOutLineVertical,
-                    run: () => foldAllSections(false),
-                  },
-                ]
-              : []),
-            ...(openPageData.page.kind === "document"
-              ? [
-                  {
-                    label: t("Als Markdown bearbeiten", "Edit as Markdown"),
-                    keywords: "markdown quelltext source text md",
-                    icon: MarkdownLogo,
-                    run: () => setSourcePage(openPageData.page.id),
-                  },
-                ]
-              : []),
-            { label: t("Versionsverlauf", "Version history"), keywords: "history versionen wiederherstellen", icon: ClockCounterClockwise, run: () => setHistory(true) },
-            { label: t("Teilen", "Share"), keywords: "share link freigeben", icon: ShareNetwork, run: () => setShare(true) },
-          ]
-        : []),
-    ];
-    if (canAsk)
-      commandActions.unshift({
-        label: t("KI fragen …", "Ask AI …"),
-        keywords: t("ki fragen frage antwort assistent chat", "ki fragen frage antwort assistent chat ai ask question answer assistant"),
-        icon: Sparkle,
-        // The text typed so far becomes the question.
-        run: () => openAsk(query.replace(/^>\s*/, "").replace(/^(ki fragen|ask ai)\s*…?\s*/i, "").trim()),
-      });
-    return commandActions.filter((a) => featureShown(a.module) && placeShown(a.place));
-  };
-  // A command chosen in the palette (closed by then).
-  const runPaletteCommand = (action: CommandAction, intoTab: number | null) => {
-    // After the "+" of the tab bar (#444): a command that leads to a screen
-    // (My tasks, Inbox, Settings …) opens it in a new tab of that frame;
-    // dialogs and other commands run as usual.
-    commandTab.current = intoTab !== null && tabs.on ? intoTab : null;
-    try {
-      action.run();
-    } finally {
-      commandTab.current = null;
-    }
-  };
-  // A hit or recently viewed page chosen in the palette (closed by then).
-  const openPaletteHit: CommandPaletteProps["onOpen"] = (item, mode, { split: intoSplit, tab: intoTab }) => {
-    // Chosen for the split view: the page opens next to the open one.
-    if (intoSplit) return openSplit(item.result.id);
-    const p = item.result;
-    // A page chosen plainly: as the person's "Seiten öffnen" says (#859);
-    // records, comments and files open where they are, as before.
-    if (intoTab === null && mode === "here" && !p.rowId && p.kind !== "comment" && p.kind !== "file") {
-      const how = pageClickOpen(pageOpenPref(), null, { beside: besideRoom });
-      if (how && how !== "full") return openPageAs(p.id, how);
-    }
-    // Chosen for a new tab (#444): there, in the frame it was asked for.
-    if (intoTab !== null && tabs.on && tabs.openPlace(pageLocationHash({ pageId: p.id, rowId: p.rowId }).slice(1), "tab", intoTab)) return;
-    // ⌘/Ctrl+Enter or -click: a new tab (with Shift the other frame); a
-    // page chosen while the right frame is worked in opens there (#279).
-    if (tabs.on && (mode !== "here" || !p.rowId) && tabs.openPlace(pageLocationHash({ pageId: p.id, rowId: p.rowId }).slice(1), mode)) return;
-    if (item.kind === "recent") return runWorkspaceAction(openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined));
-    // The block with the hit flashes once the page is open.
-    const hit = item.result.kind === "comment" || item.result.kind === "file" ? "" : snippetHit(item.result.snippet);
-    if (hit) jumpTo({ pageId: p.id, rowId: p.rowId }, byText(hit));
-    runWorkspaceAction(openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined));
-  };
   // "Feedback" (#846, modules/app-shell/feedback.ts): what the report says about where it
   // comes from – the version, browser and system, the kind of page; read
   // when the entries are built, never a title, an id or an address.
@@ -5835,6 +4778,70 @@ export default function WorkspaceApp({
     };
   };
   const feedback = () => feedbackEntries(boot.instance?.feedback, feedbackContext, t);
+  const { paletteCommands, runPaletteCommand, openPaletteHit } = paletteActions({
+    screen,
+    data,
+    t,
+    addPage,
+    setCapture,
+    journalsByUse,
+    openJournalToday,
+    boot,
+    setFind,
+    setOnboardingStep,
+    setOnboarding,
+    mutate,
+    openTemplates,
+    setImportWizard,
+    go,
+    setCustomizeHome,
+    chatShown,
+    meetingsShown,
+    setPlanning,
+    hasLibrary,
+    openLibraryHome,
+    setStudyDeck,
+    uiAi,
+    featureShown,
+    setAiCards,
+    setNewWorkspace,
+    setShortcuts,
+    feedback,
+    toPlace,
+    dark,
+    toggleTheme,
+    toggleCollapsed,
+    docList,
+    toggleDocList,
+    wide,
+    splitShown,
+    tabs,
+    openSplitSearch,
+    setFocusMode,
+    canRead,
+    reading,
+    toggleReading,
+    act,
+    todayJournal,
+    toggleTodayFavorite,
+    commentsShown,
+    showCommentsPanel,
+    setPageExport,
+    printOpenPage,
+    setPageQr,
+    startPresentation,
+    setSourcePage,
+    setHistory,
+    setShare,
+    canAsk,
+    openAsk,
+    placeShown,
+    commandTab,
+    openSplit,
+    besideRoom,
+    openPageAs,
+    openPage,
+  });
   // The workspace footer keeps Settings in reach and reveals other tools on demand.
   const sidebarTools: SidebarTool[] = [
     { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: openTemplates },
@@ -5987,218 +4994,32 @@ export default function WorkspaceApp({
     },
   };
   const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;
-  const favoritesSection = (inTab: boolean) => {
-    const favFolded = !inTab && groupFolded("favorites");
-    return (
-        <section
-          className={`nav-section favorites-section${favFolded ? " space-collapsed" : ""}`}
-          aria-label={t("Favoriten", "Favourites")}
-        >
-        <div className="nav-section-title">
-          {inTab ? (
-            <h2 className="space-toggle chat-nav-tab-title">
-              <span className="space-name">{t("Favoriten", "Favourites")}</span>
-            </h2>
-          ) : (
-            <button
-              type="button"
-              className="space-toggle"
-              aria-expanded={!favFolded}
-              aria-controls="favorites-list"
-              onClick={() => foldGroup("favorites", !favFolded)}
-            >
-              <CaretRight size={10} className="space-caret" aria-hidden="true" />
-              <span className="space-name">{t("Favoriten", "Favourites")}</span>
-            </button>
-          )}
-        </div>
-          <Collapse open={!favFolded} className="space-tree">
-          {!favFolded ? (
-          <div id="favorites-list">
-          {/* Page favourites and journals' "Heute" links (#537), then the
-              favourite records (favoritePageItems); while the favourite
-              chord is held, the number of its digit beside the first
-              nine. */}
-          {favoritePageItems.map(({ p, today }, index) => today ? (
-            <button
-              className={`favorite-nav flex justify-start today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
-              key={`today:${p.id}`}
-              data-today-favorite={p.id}
-              onClick={() => {
-                setMobile(false);
-                runWorkspaceAction(openJournalToday(p.id));
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
-              }}
-              {...pressMenu(p, true)}
-            >
-              <CalendarDot size={16} aria-hidden="true" />
-              <span>{todayFavoriteLabel(p)}</span>
-              <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-            </button>
-          ) : (
-            <button
-              className={`favorite-nav flex justify-start ${pageId === p.id && screen === "page" ? "selected" : ""}`}
-              key={p.id}
-              data-prefetch-page={p.id}
-              data-open-place=""
-              onClick={(e) => {
-                if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
-                runWorkspaceAction(openPage(p.id));
-              }}
-              onAuxClick={(e) => {
-                if (e.button !== 1 || !tabs.on) return;
-                e.preventDefault();
-                tabs.openPlace(`page=${p.id}`, openModeOf(e));
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setPageMenu({ page: p, x: e.clientX, y: e.clientY });
-              }}
-              {...pressMenu(p)}
-            >
-              <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
-              <span>{p.title}</span>
-              {/* Locked and protected as in the page tree (#1007). */}
-              {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
-              {!!p.protected_at && (
-                <span className="favorite-mark tree-protected inline-flex" title={t("Geschützt", "Protected")}>
-                  <LockKey size={12} weight="fill" aria-hidden />
-                  <span className="sr-only">{t("Geschützt", "Protected")}</span>
-                </span>
-              )}
-              <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-            </button>
-          ))}
-          {/* Favourite records open as pages of their own (#231), by
-              a real link: ⌘/Ctrl or the middle button open a new tab. */}
-          {boot.favoriteRows?.map((f, row) => {
-            const target = { pageId: f.pageId, rowId: f.rowId, full: true };
-            return (
-              <a
-                className={`favorite-nav flex justify-start${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
-                key={f.rowId}
-                href={pageLocationHash(target)}
-                aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
-                // The address opens it (the hash route); the drawer closes.
-                onClick={() => setMobile(false)}
-              >
-                <PageIcon name={shownPageIcon(f.icon, "document")} size={SIDEBAR_LIST_ICON} />
-                <span>{f.title}</span>
-                <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
-              </a>
-            );
-          })}
-          </div>
-          ) : null}
-          </Collapse>
-        </section>
-    );
-  };
+  const favoritesSection = (inTab: boolean) => (
+    <FavoritesSection
+      inTab={inTab}
+      groupFolded={groupFolded}
+      t={t}
+      foldGroup={foldGroup}
+      favoritePageItems={favoritePageItems}
+      screen={screen}
+      todayOpen={todayOpen}
+      setMobile={setMobile}
+      openJournalToday={openJournalToday}
+      setPageMenu={setPageMenu}
+      pressMenu={pressMenu}
+      todayFavoriteLabel={todayFavoriteLabel}
+      pageId={pageId}
+      tabs={tabs}
+      openPage={openPage}
+      boot={boot}
+      recordView={recordView}
+    />
+  );
   // The phone's drawer is compact (#1082): Suchen, Startseite and
   // Posteingang are in the bottom bar, so the navigation keeps only the
   // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
   // as one row of small chips, without the caret that folds it.
   const chipNav = phone;
-  const mainNav = (
-    <nav className={`main-nav${chipNav ? " drawer-chips" : ""}`} aria-label={t("Navigation", "Navigation")}>
-      {!chipNav && (
-        <button onClick={() => openSearch()}>
-          <MagnifyingGlass size={19} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Suchen", "Search")}</span>
-          {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
-        </button>
-      )}
-      {canAsk && (
-        <button onClick={() => openAsk("")}>
-          <Sparkle size={19} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("KI fragen", "Ask AI")}</span>
-        </button>
-      )}
-      {!chipNav && (
-        <button
-          className={screen === "home" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "home" ? "page" : undefined}
-          data-open-place=""
-          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
-          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
-        >
-          <House size={19} weight={screen === "home" ? "fill" : "regular"} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Startseite", "Home")}</span>
-        </button>
-      )}
-      {/* Scheduled meetings (#953): only while switched on. */}
-      {meetingsShown && (
-        <button className={screen === "meetings" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "meetings" ? "page" : undefined} onClick={() => go("meetings")}>
-          <CalendarCheck size={19} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meetings", "Meetings")}</span>
-        </button>
-      )}
-      {/* The library (#329): only with a space shown as a library. */}
-      {hasLibrary && (
-        <button
-          className={screen === "library" && !libraryPlace ? "selected" : ""}
-          data-open-place=""
-          aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
-          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
-          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
-        >
-          <Books size={19} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Bibliothek", "Library")}</span>
-        </button>
-      )}
-      {!chipNav && (
-        <button
-          className={screen === "inbox" ? "selected" : ""}
-          aria-current={screen === "inbox" ? "page" : undefined}
-          {...inboxAction}
-        >
-          <Bell size={19} />
-          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Posteingang", "Inbox")}</span>
-          {unreadNotifications > 0 && (
-            <span className="notification-count rounded-control">
-                {unreadNotifications}
-            </span>
-          )}
-        </button>
-      )}
-      {/* Hidden by the workspace (#564) – while open, it stays. */}
-      {(placeShown("tasks") || screen === "tasks") && (
-      <button
-        className={screen === "tasks" ? "selected" : ""}
-        aria-current={screen === "tasks" ? "page" : undefined}
-        data-open-place=""
-        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
-        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
-      >
-        <CheckSquare size={19} />
-        <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meine Aufgaben", "My tasks")}</span>
-        {/* Given to me by others since I last opened My tasks (#208). */}
-        {!!boot.newTasks && screen !== "tasks" && (
-          <span
-            className="notification-count rounded-control new-tasks"
-            title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-            aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-          >
-            {boot.newTasks > 99 ? "99+" : boot.newTasks}
-          </span>
-        )}
-        {/* Due today or overdue on the person's day; red while anything
-            is overdue, the tooltip names both parts (#1112). */}
-        {!!boot.dueTasks && (
-          <span
-            className={`notification-count rounded-control due-tasks${boot.overdueTasks ? " overdue" : ""}`}
-            title={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
-            aria-label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
-          >
-            {boot.dueTasks > 99 ? "99+" : boot.dueTasks}
-          </span>
-        )}
-      </button>
-      )}
-    </nav>
-  );
   // A row of chips with nothing in it is left out.
   const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
@@ -6325,56 +5146,40 @@ export default function WorkspaceApp({
           if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
         }}
       >
-        <div className="sidebar-toolbar flex items-center flex-none gap-(--action-gap)">
-          <button
-            ref={filterToggle}
-            type="button"
-            className="icon-button tree-filter-toggle"
-            aria-label={t("Seiten filtern", "Filter pages")}
-            title={t("Seiten filtern", "Filter pages")}
-            aria-expanded={filterOpen}
-            aria-controls={filterOpen ? "sidebar-filter" : undefined}
-            onClick={() => {
-              if (filterOpen) setTreeFilter("");
-              setFilterOpen(!filterOpen);
-            }}
-          >
-            <FunnelSimple size={17} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-button sidebar-inbox"
-            aria-label={t("Posteingang öffnen", "Open inbox")}
-            title={t("Posteingang öffnen", "Open inbox")}
-            {...inboxAction}
-          >
-            <Tray size={19} aria-hidden="true" />
-          </button>
-          {canCreate && (
-            <button
-              type="button"
-              className="icon-button sidebar-new-page"
-              aria-label={t("Neue Seite", "New page")}
-              title={t("Neue Seite", "New page")}
-              onClick={newPageFromNavigation}
-            >
-              <NotePencil size={19} aria-hidden="true" />
-            </button>
-          )}
-          <button
-            type="button"
-            className="icon-button sidebar-hide"
-            aria-label={t("Navigation schließen", "Close navigation")}
-            title={t("Navigation schließen", "Close navigation")}
-            onClick={() => {
-              setMobile(false);
-              if (!isPhoneLayout()) chooseCollapsed(true);
-            }}
-          >
-            <SidebarSimple size={19} />
-          </button>
-        </div>
-        {mainNavShown && mainNav}
+        <SidebarToolbar
+          filterToggle={filterToggle}
+          t={t}
+          filterOpen={filterOpen}
+          setTreeFilter={setTreeFilter}
+          setFilterOpen={setFilterOpen}
+          inboxAction={inboxAction}
+          canCreate={canCreate}
+          newPageFromNavigation={newPageFromNavigation}
+          setMobile={setMobile}
+          chooseCollapsed={chooseCollapsed}
+        />
+        {mainNavShown && (
+          <MainNav
+            chipNav={chipNav}
+            t={t}
+            openSearch={openSearch}
+            keyHints={keyHints}
+            mac={mac}
+            canAsk={canAsk}
+            openAsk={openAsk}
+            screen={screen}
+            tabs={tabs}
+            go={go}
+            meetingsShown={meetingsShown}
+            hasLibrary={hasLibrary}
+            libraryPlace={libraryPlace}
+            openLibraryHome={openLibraryHome}
+            inboxAction={inboxAction}
+            unreadNotifications={unreadNotifications}
+            placeShown={placeShown}
+            boot={boot}
+          />
+        )}
         {tabsActive && (
           <SidebarTabBar
             tabs={sidebarTabs}
@@ -6481,78 +5286,19 @@ export default function WorkspaceApp({
               onFold={(fold) => foldGroup("collections", fold)}
             />
           )}
-          {(selecting || selectedPages.length > 0) && (
-            <div
-              className="page-selection-bar position-sticky top-fixed-40 z-3 [box-shadow:theme(--selection-bar-shadow)] flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-sm)]"
-              role="toolbar"
-              aria-label={t("Seitenauswahl", "Page selection")}
-            >
-              <span>{selectedPages.length} {t("ausgewählt", "selected")}</span>
-              {/* Two lines: the count and "Fertig", the actions below – in the
-                  narrow sidebar they wrapped into three uneven ones. */}
-              <button className="text-button page-selection-done" onClick={clearSelection}>
-                {t("Fertig", "Done")}
-              </button>
-              {tooManyPages && (
-                <p className="page-selection-limit basis-full m-[0] text-muted-foreground [font-size:var(--text-xs)]" role="status">
-                  {t(
-                    `Höchstens ${PAGES_BULK_MAX} Seiten auf einmal. Wähle weniger Seiten aus, um sie zu verschieben, zu duplizieren oder in den Papierkorb zu legen.`,
-                    `At most ${PAGES_BULK_MAX} pages at a time. Select fewer pages to move, duplicate or trash them.`,
-                  )}
-                </p>
-              )}
-              <div className="page-selection-actions basis-full flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)]">
-                <button
-                  className="text-button"
-                  disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => {
-                    setBulkTarget("");
-                    setBulkAsRecords(true);
-                    setBulkDialog("move");
-                  }}
-                >
-                  {t("Verschieben", "Move")}
-                </button>
-                <button
-                  className="text-button"
-                  disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => runWorkspaceAction(bulkPages("duplicate"))}
-                >
-                  {t("Duplizieren", "Duplicate")}
-                </button>
-                <button
-                  className="text-button danger"
-                  disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => setBulkDialog("delete")}
-                >
-                  {t("Papierkorb", "Trash")}
-                </button>
-                <Dropdown.Root modal={false}>
-                  <Dropdown.Trigger asChild>
-                    <button
-                      className="text-button"
-                      disabled={!selectedPages.length || bulkBusy}
-                      aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
-                      title={t("Weitere Aktionen", "More actions")}
-                    >
-                      <DotsThree size={16} />
-                    </button>
-                  </Dropdown.Trigger>
-                  <Dropdown.Portal>
-                    <Dropdown.Content
-                      className="dropdown"
-                      align="end"
-                      sideOffset={4}
-                      collisionPadding={safeCollisionPadding()}
-                      aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
-                    >
-                      {selectionMenuItems()}
-                    </Dropdown.Content>
-                  </Dropdown.Portal>
-                </Dropdown.Root>
-              </div>
-            </div>
-          )}
+          <PageSelectionBar
+            selecting={selecting}
+            selectedPages={selectedPages}
+            t={t}
+            clearSelection={clearSelection}
+            tooManyPages={tooManyPages}
+            bulkBusy={bulkBusy}
+            setBulkTarget={setBulkTarget}
+            setBulkAsRecords={setBulkAsRecords}
+            setBulkDialog={setBulkDialog}
+            bulkPages={bulkPages}
+            selectionMenuItems={selectionMenuItems}
+          />
           {branchPage && treeBranchView(branchPage)}
           {!branchPage && rootSpaces(boot.spaces)
             .filter((space) => spaceMatches(space.id))
@@ -6904,120 +5650,24 @@ export default function WorkspaceApp({
           )}
         </div>
         {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
-        <Dropdown.Root>
-          <div className="sidebar-account flex items-center flex-none min-h-fixed-44 mx-(--sidebar-list-inset)">
-            <Dropdown.Trigger className="workspace-switch" title={`${boot.workspace.name} · ${boot.user.name}`}>
-              <WorkspaceIcon
-                name={boot.workspace.name}
-                icon={boot.workspace.icon}
-              />
-              <span>{boot.workspace.name}</span>
-              {/* Its number while Ctrl/⌘ + Shift are held (#991). */}
-              {boot.workspaces.length > 1 && (
-                <HeldKeyBadge chord="workspaces" number={workspaceNumber(boot.workspaces, boot.workspace.id)} />
-              )}
-              <CaretDown size={14} />
-            </Dropdown.Trigger>
-            {phone ? sidebarMore : (
-              <>
-                {settingsTools.length > 0 && (
-                  <SidebarToolRow tools={settingsTools} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
-                )}
-                {extraTools.length > 0 && (
-                  <SidebarToolsPopover tools={extraTools} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
-                )}
-              </>
-            )}
-          </div>
-          <Dropdown.Portal>
-            {/* One menu for the workspace and the account (#565): who is
-                signed in, the workspaces, then the account's entries (on
-                phones too: "Mehr" holds the tools alone, #613) and signing
-                out last, apart. */}
-            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
-              <Dropdown.Label className="workspace-menu-person">
-                <Avatar name={boot.user.name} userId={boot.user.id} small />
-                <span className="workspace-menu-person-name min-w-[0] text-foreground [font-size:var(--text-base)] [font-weight:600]">
-                  {boot.user.name}
-                  {boot.user.email && <small>{boot.user.email}</small>}
-                  <small>
-                    {boot.members.length}{" "}
-                    {boot.members.length === 1 ? t("Mitglied", "member") : t("Mitglieder", "members")}
-                    {boot.instance?.name && (
-                      <> · <span className="instance-name">{boot.instance.name}</span></>
-                    )}
-                  </small>
-                </span>
-              </Dropdown.Label>
-              <Dropdown.Separator className="dropdown-separator" />
-              {/* In the person's own order, rearranged here (#991). */}
-              <WorkspaceMenuList
-                workspaces={boot.workspaces}
-                current={boot.workspace.id}
-                mac={isMacPlatform()}
-                onSwitch={(id) => runWorkspaceAction(switchWorkspace(id, { fromSidebar: true }))}
-                onReorder={reorderWorkspaces}
-              />
-              {boot.instance?.allowWorkspaceCreation !== false && (
-                <>
-                  <Dropdown.Separator className="dropdown-separator" />
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => setNewWorkspace(true)}
-                  >
-                    <Plus />
-                    {t("Arbeitsbereich erstellen", "Create workspace")}
-                  </Dropdown.Item>
-                </>
-              )}
-              {profileSwitcher && (
-                <>
-                  <Dropdown.Separator className="dropdown-separator" />
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => {
-                      openProfileSwitcher();
-                    }}
-                  >
-                    <ArrowsLeftRight />
-                    {t("Instanz wechseln …", "Switch instance…")}
-                  </Dropdown.Item>
-                </>
-              )}
-              <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Group aria-label={t("Konto", "Account")}>
-                {/* Settings hidden from the row (#589): here instead, so the
-                    choice can always be undone in one step. */}
-                {settingsInMenu(hiddenTools) && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
-                    <GearSix />
-                    {t("Einstellungen", "Settings")}
-                  </Dropdown.Item>
-                )}
-                {accountItems.map(({ id, label, icon: ItemIcon, href, external, onSelect }) =>
-                  href ? (
-                    <Dropdown.Item key={id} className="dropdown-item" asChild>
-                      <a href={href} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
-                        <ItemIcon />
-                        {label}
-                      </a>
-                    </Dropdown.Item>
-                  ) : (
-                    <Dropdown.Item key={id} className="dropdown-item" onSelect={onSelect}>
-                      <ItemIcon />
-                      {label}
-                    </Dropdown.Item>
-                  ),
-                )}
-              </Dropdown.Group>
-              <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Item className="dropdown-item workspace-menu-sign-out" onSelect={() => runWorkspaceAction(signOut())}>
-                <SignOut />
-                {t("Abmelden", "Sign out")}
-              </Dropdown.Item>
-            </Dropdown.Content>
-          </Dropdown.Portal>
-        </Dropdown.Root>
+        <AccountMenu
+          boot={boot}
+          phone={phone}
+          sidebarMore={sidebarMore}
+          settingsTools={settingsTools}
+          hideSidebarTool={hideSidebarTool}
+          customizeSidebarTools={customizeSidebarTools}
+          extraTools={extraTools}
+          t={t}
+          switchWorkspace={switchWorkspace}
+          reorderWorkspaces={reorderWorkspaces}
+          setNewWorkspace={setNewWorkspace}
+          profileSwitcher={profileSwitcher}
+          hiddenTools={hiddenTools}
+          go={go}
+          accountItems={accountItems}
+          signOut={signOut}
+        />
         {/* Over the page (open drawer) the sidebar has a width of its own –
             on tablets; on phones it is as wide as the screen and has no
             edge to drag (#621, #622). */}
@@ -7126,102 +5776,32 @@ export default function WorkspaceApp({
           </div>
         )}
         <header className="topbar relative" inert={!hydrated} ref={guardChromeTouches}>
-          <div className="breadcrumb">
-            <button
-              className="icon-button mobile-menu"
-              aria-label={t("Navigation öffnen", "Open navigation")}
-              onClick={() => {
-                setMobile(true);
-                if (!isPhoneLayout()) chooseCollapsed(false);
-              }}
-            >
-              <SidebarSimple size={21} />
-            </button>
-            {/* The document list (#1010): on or off; on phones, where it is a
-                screen of its own, the way back to it. */}
-            <button
-              type="button"
-              className={`icon-button doclist-toggle${docList ? " active" : ""}`}
-              aria-pressed={phone ? undefined : docList}
-              aria-label={phone && docList ? t("Zur Dokumentliste", "To the document list") : t("Dokumentliste", "Document list")}
-              title={
-                phone && docList
-                  ? t("Zur Dokumentliste", "To the document list")
-                  : (docList ? t("Dokumentliste ausblenden", "Hide the document list") : t("Dokumentliste anzeigen", "Show the document list")) + hint("docList")
-              }
-              onClick={() => (phone && docList ? setDocListScreen(true) : toggleDocList())}
-            >
-              <ListDashes size={20} />
-            </button>
-            <HistoryButtons
-              backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
-              forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
-              describe={describeStep}
-            />
-            <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
-            <span className="breadcrumb-divider text-muted-foreground">/</span>
-            {screen === "page" && data ? (
-              <PageBreadcrumb
-                segments={[
-                  // A page in a sub-space (#818): its spaces first.
-                  ...spaceCrumbs(data.page.space_id),
-                  ...structuralPath(
-                    titledPages,
-                    { ...data.page, title: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title },
-                    data.page.kind === "database" ? recordView : null,
-                    boot.recordParents,
-                  ),
-                ]}
-                room={phone ? 2 : 4}
-              />
-            ) : screen === "subspace" && subspaceId && boot.spaces.some((sp) => sp.id === subspaceId) ? (
-              <PageBreadcrumb segments={spaceCrumbs(subspaceId, true)} room={phone ? 2 : 4} />
-            ) : screen === "library" && librarySpace ? (
-              <span className="library-crumbs inline-flex items-center gap-fixed-6 min-w-[0]">
-                <a href={`#${LIBRARY_HOME}`}>{t("Bibliothek", "Library")}</a>
-                <span className="breadcrumb-divider text-muted-foreground">/</span>
-                {libraryPlace?.bookId ? (
-                  <>
-                    <a href={`#${libraryHash(librarySpace.id)}`}>{librarySpace.name}</a>
-                    <span className="breadcrumb-divider text-muted-foreground">/</span>
-                    {libraryPlace.chapterId ? (
-                      <>
-                        <a href={`#${libraryHash(librarySpace.id, libraryPlace.bookId)}`}>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</a>
-                        <span className="breadcrumb-divider text-muted-foreground">/</span>
-                        <span>{titledPages.find((p) => p.id === libraryPlace.chapterId)?.title || t("Kapitel", "Chapter")}</span>
-                      </>
-                    ) : (
-                      <span>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</span>
-                    )}
-                  </>
-                ) : (
-                  <span>{librarySpace.name}</span>
-                )}
-              </span>
-            ) : (
-              <span className={screen === "home" ? "breadcrumb-home" : undefined}>
-                {
-                  {
-                    home: t("Startseite", "Home"),
-                    trash: t("Papierkorb", "Trash"),
-                    inbox: t("Posteingang", "Inbox"),
-                    tasks: t("Meine Aufgaben", "My tasks"),
-                    chat: t("Chat", "Chat"),
-                    meetings: t("Meetings", "Meetings"),
-                    tags: t("Tags", "Tags"),
-                    collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
-                    library: t("Bibliothek", "Library"),
-                    graph: t("Graph", "Graph"),
-                    media: t("Medien", "Media"),
-                    study: t("Lernen", "Study"),
-                    settings: t("Einstellungen", "Settings"),
-                    subspace: t("Unterbereich", "Sub-space"),
-                    page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
-                  }[screen]
-                }
-              </span>
-            )}
-          </div>
+          <BreadcrumbBar
+            t={t}
+            setMobile={setMobile}
+            chooseCollapsed={chooseCollapsed}
+            docList={docList}
+            phone={phone}
+            hint={hint}
+            setDocListScreen={setDocListScreen}
+            toggleDocList={toggleDocList}
+            keyHints={keyHints}
+            mac={mac}
+            describeStep={describeStep}
+            boot={boot}
+            screen={screen}
+            data={data}
+            spaceCrumbs={spaceCrumbs}
+            titledPages={titledPages}
+            recordView={recordView}
+            subspaceId={subspaceId}
+            librarySpace={librarySpace}
+            libraryPlace={libraryPlace}
+            collectionId={collectionId}
+            missingPage={missingPage}
+            pageId={pageId}
+            busy={busy}
+          />
           {/* Offline: a small icon instead of a banner over the page (#296). */}
           {!online && <OfflineStatus />}
           {screen === "page" && data?.offlineNew && localOpen ? (
@@ -8742,74 +7322,23 @@ export default function WorkspaceApp({
           onDone={refresh}
         />
       )}
-      <Modal sheet
-        open={bulkDialog === "move"}
-        onClose={() => setBulkDialog(null)}
-        title={t("Seiten verschieben", "Move pages")}
-        onEscapeKeyDown={searchHoldsEscape}
-        onOpenAutoFocus={(e) => {
-          // The search first on computers (#929); on touch the keyboard
-          // would cover the list.
-          if (touchInput()) return;
-          e.preventDefault();
-          bulkSearch.current?.focus();
-        }}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitBulkMove(bulkTarget);
-          }}
-        >
-          <MoveTargetPicker
-            options={bulkTargets}
-            value={bulkTarget}
-            onChange={setBulkTarget}
-            // Enter on a database chooses it first, so "Als Einträge" /
-            // "Als Unterseiten" can be seen; Enter again moves.
-            onConfirm={(v) => (v !== bulkTarget && activePages.some((p) => `page:${p.id}` === v && p.kind === "database") ? setBulkTarget(v) : submitBulkMove(v))}
-            workspaceId={boot.workspace.id}
-            label={t("Ziel suchen", "Search destination")}
-            inputRef={bulkSearch}
-          />
-          {bulkIntoDatabase && (
-            <fieldset className="bulk-move-as">
-              <legend>{t("In die Datenbank", "Into the database")}</legend>
-              <label className="checkbox-label">
-                <input type="radio" name="bulk-move-as" checked={bulkAsRecords} onChange={() => setBulkAsRecords(true)} />
-                {t("Als Einträge", "As records")}
-              </label>
-              <label className="checkbox-label">
-                <input type="radio" name="bulk-move-as" checked={!bulkAsRecords} onChange={() => setBulkAsRecords(false)} />
-                {t("Als Unterseiten", "As sub-pages")}
-              </label>
-            </fieldset>
-          )}
-          <p className="muted">
-            {bulkIntoDatabase && bulkAsRecords
-              ? t(
-                  `${selectedPages.length} Seiten werden Einträge der Datenbank. Was sich dabei ändert, siehst du im nächsten Schritt.`,
-                  `${selectedPages.length} pages become records of the database. The next step shows what changes.`,
-                )
-              : `${selectedPages.length} ${t("Seiten mit ihren Unterseiten verschieben.", "Move pages with their sub-pages.")}`}
-          </p>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => setBulkDialog(null)}
-            >
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button
-              className="button primary"
-              disabled={!bulkTarget || bulkBusy}
-            >
-              {t("Verschieben", "Move")}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      <BulkMoveDialog
+        bulkDialog={bulkDialog}
+        setBulkDialog={setBulkDialog}
+        t={t}
+        bulkSearch={bulkSearch}
+        submitBulkMove={submitBulkMove}
+        bulkTarget={bulkTarget}
+        bulkTargets={bulkTargets}
+        setBulkTarget={setBulkTarget}
+        activePages={activePages}
+        boot={boot}
+        bulkIntoDatabase={bulkIntoDatabase}
+        bulkAsRecords={bulkAsRecords}
+        setBulkAsRecords={setBulkAsRecords}
+        selectedPages={selectedPages}
+        bulkBusy={bulkBusy}
+      />
       <Modal sheet
         open={bulkDialog === "delete"}
         onClose={() => setBulkDialog(null)}
@@ -9191,83 +7720,18 @@ export default function WorkspaceApp({
         onError={notifyError}
       />
       )}
-      <Modal
-        open={history}
-        onClose={() => setHistory(false)}
-        title={t("Versionsverlauf", "Version history")}
-        className="version-history"
-        sheet
-      >
-        {data && (
-          <>
-            <button
-              className="button primary"
-              onClick={() => act({ action: "page.snapshot", pageId })}
-            >
-              <Plus />
-              {t("Aktuelle Version sichern", "Save current version")}
-            </button>
-            <div className="version-list mt-fixed-23">
-              {data.snapshots.map((s) => (
-                <div className="utility-row flex items-center version-row" key={s.id}>
-                  <Clock />
-                  <span className="version-text">
-                    <strong>{s.title}</strong>
-                    <small>
-                      {formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG)}
-                      {" · "}
-                      {s.kind === "manual"
-                        ? t("Manuell gesichert", "Saved manually")
-                        : s.kind === "unsent"
-                          ? t("Konfliktkopie", "Conflict copy")
-                          : t("Automatisch", "Automatic")}
-                    </small>
-                  </span>
-                  <span className="version-actions">
-                  <button
-                    className="button compact"
-                    onClick={() => {
-                      // Replace the history dialog; closing returns to it.
-                      setHistory(false);
-                      setVersionChanges({
-                        id: s.id,
-                        label: displayDateTime(new Date(s.created_at + "Z")),
-                      });
-                    }}
-                  >
-                    {t("Änderungen", "Changes")}
-                  </button>
-                  <button
-                    className="button compact"
-                    disabled={!editable}
-                    onClick={async () => {
-                      // Asked first (#943); the current state is kept as a
-                      // version by the server before it is replaced.
-                      if (!(await confirmDanger(t("Diese Version wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.", "Restore this version? The current state is saved as a version first."), t("Wiederherstellen", "Restore")))) return;
-                      const r = await act({
-                        action: "snapshot.restore",
-                        pageId,
-                        snapshotId: s.id,
-                      });
-                      if (r) {
-                        setEpoch((x) => x + 1);
-                        setHistory(false);
-                        notify(t("Version wiederhergestellt", "Version restored"));
-                      }
-                    }}
-                  >
-                    {t("Wiederherstellen", "Restore")}
-                  </button>
-                  </span>
-                </div>
-              ))}
-              {!data.snapshots.length && (
-                <p className="muted">{t("Noch keine gesicherten Versionen.", "No saved versions yet.")}</p>
-              )}
-            </div>
-          </>
-        )}
-      </Modal>
+      <VersionHistoryDialog
+        history={history}
+        setHistory={setHistory}
+        t={t}
+        data={data}
+        act={act}
+        pageId={pageId}
+        setVersionChanges={setVersionChanges}
+        editable={editable}
+        setEpoch={setEpoch}
+        notify={notify}
+      />
       <LinkPreview members={boot.members} />
       {versionChanges && data && (
         <VersionChanges
@@ -9366,569 +7830,108 @@ export default function WorkspaceApp({
           onClose={() => setNewWorkspace(false)}
         />
       )}
-      <Modal sheet
-        open={newSpace}
-        onClose={() => setNewSpace(false)}
-        title={t("Bereich hinzufügen", "Add space")}
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (encryptedSpace) {
-              // Keys first: set up or unlock, then the space key is made here.
-              try {
-                const identity = await loadIdentity(boot.user.id);
-                if (identity === undefined) return;
-                if (!identity) return setE2eeDialog("setup");
-                if (!e2eeState.unlocked) return setE2eeDialog("unlock");
-                const id = await createEncryptedSpace({
-                  workspaceId: boot.workspace.id,
-                  name: spaceName,
-                  icon: spaceIcon,
-                  iconColor: spaceColor,
-                  encryptTitles,
-                });
-                setNewSpace(false);
-                setEncryptedSpace(false);
-                await refresh();
-                openSpace(id).catch(backgroundFailure("space key preload"));
-              } catch (error) {
-                notifyError(error);
-              }
-              return;
-            }
-            const r = await act({
-              action: "space.create",
-              workspaceId: boot.workspace.id,
-              name: spaceName,
-              private: privateSpace,
-              icon: spaceIcon,
-              iconColor: spaceColor,
-            });
-            if (r) setNewSpace(false);
-          }}
-        >
-          <label>
-            {t("Name", "Name")}
-            <input
-              autoFocus
-              required
-              value={spaceName}
-              onChange={(e) => setSpaceName(e.target.value)}
-            />
-          </label>
-          <SpaceAppearance
-            icon={spaceIcon}
-            color={spaceColor}
-            onChange={(icon, color) => {
-              setSpaceIcon(icon);
-              setSpaceColor(color);
-            }}
-          />
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={privateSpace}
-              onChange={(e) => setPrivateSpace(e.target.checked)}
-            />
-            {t("Privater Bereich", "Private space")}
-          </label>
-          <p className="muted">
-            {t("Private Bereiche sind nur für dich und ausdrücklich berechtigte Mitglieder sichtbar.", "Private spaces are only visible to you and members with explicit access.")}
-          </p>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              name="encrypted-space"
-              checked={encryptedSpace}
-              onChange={(e) => setEncryptedSpace(e.target.checked)}
-            />
-            <LockKey size={14} /> {t("Verschlüsselter Bereich", "Encrypted space")}
-          </label>
-          {encryptedSpace && (
-            <div className="e2ee-create-note flex flex-col gap-fixed-8">
-              <label className="checkbox-label">
-                <input type="checkbox" checked={encryptTitles} onChange={(e) => setEncryptTitles(e.target.checked)} />
-                {t("Titel verschlüsseln", "Encrypt titles")}
-              </label>
-              <p className="muted">
-                {t(
-                  "Ende-zu-Ende-verschlüsselt: Inhalte, Dateien und auf Wunsch Titel werden im Browser verschlüsselt; der Server und Sicherungen enthalten nur Chiffretext. Sichtbar bleiben Seitenstruktur, Größen, Zeitpunkte und Mitglieder. Nur Dokumente – keine Datenbanken, Kommentare, Suche, KI, Freigabelinks oder Veröffentlichung.",
-                  "End-to-end encrypted: content, files and optionally titles are encrypted in the browser; the server and backups hold only ciphertext. Page structure, sizes, times and members stay visible. Documents only – no databases, comments, search, AI, share links or publishing.",
-                )}
-              </p>
-              <p className="e2ee-warning flex gap-fixed-8 items-start m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[theme(--spacing-fixed-8)]">
-                {t(
-                  "Wer Passphrase und Wiederherstellungsschlüssel verliert, verliert den Zugang zu den Daten. Niemand kann sie wiederherstellen.",
-                  "Whoever loses passphrase and recovery key loses access to the data. Nobody can restore it.",
-                )}
-              </p>
-            </div>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={() => setNewSpace(false)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button className="button primary">{t("Bereich erstellen", "Create space")}</button>
-          </div>
-        </form>
-      </Modal>
-      <Modal sheet
-        open={templates}
-        onClose={() => {
-          setTemplates(false);
-          // Opened from the "New page" dialog: back to it.
-          if (templatesFor) {
-            setTemplatesFor(null);
-            setCreate(true);
-          }
-        }}
-        title={t("Vorlagen", "Templates")}
-      >
-        <p className="muted">
-          {t("Starte mit einer Struktur oder verwende deine gespeicherten Vorlagen.", "Start with a structure or use your saved templates.")}
-        </p>
-        <nav className="template-categories" aria-label={t("Kategorien", "Categories")}>
-          {[
-            ["all", t("Alle", "All")],
-            ...(savedTemplateCount ? [["mine", t("Eigene Vorlagen", "My templates")]] : []),
-            ...Object.entries(templateCategories).map(([id, label]) => [id, t(label)]),
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={shownCategory === id ? "selected" : ""}
-              aria-pressed={shownCategory === id}
-              onClick={() => setGalleryCategory(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        {shownCategory !== "mine" && (
-          <div className="template-grid display-grid gap-fixed-15">
-            {Object.entries(catalogNow())
-              .filter(([, template]) => shownCategory === "all" || template.category === shownCategory)
-              .map(([templateKey, template]) => (
-                <button
-                  key={templateKey}
-                  // Offline: templates whose content comes with the app (#370).
-                  disabled={!online && !offlineTemplate(templateKey, template)}
-                  title={!online && !offlineTemplate(templateKey, template) ? offlineNoteText() : undefined}
-                  onClick={() => {
-                    setTemplates(false);
-                    // From the "New page" dialog the page keeps its place
-                    // and the name typed there (#213).
-                    newPageFromTemplate({ starter: templateKey, name: template.name, kind: template.kind }, templatesFor?.spaceId ?? currentSpaceId, templatesFor?.parent ?? null, !!templatesFor);
-                    setTemplatesFor(null);
-                  }}
-                >
-                  <span className="template-emoji text-[length:theme(--spacing-fixed-24)] [line-height:1] mb-fixed-4" aria-hidden="true">
-                    {template.icon}
-                  </span>
-                  <strong>{template.name}</strong>
-                  <small>{template.description}</small>
-                  <small className="template-meta">
-                    {templateKindLabel(t, template)} · {t(templateCategories[template.category])}
-                  </small>
-                </button>
-              ))}
-          </div>
-        )}
-        {/* The Flowplan Marketplace for more (modules/editor-kit/ui/marketplace.tsx); nothing when it is off. */}
-        <MarketplaceLink config={boot.workspace.guest ? null : boot.instance?.marketplace} className="template-more">
-          <Storefront aria-hidden /> {t("Mehr Vorlagen im Marketplace", "More templates in the marketplace")}
-          <ArrowSquareOut aria-hidden />
-        </MarketplaceLink>
-        {!online ? (
-          <p className="muted" role="note">
-            {t("Gespeicherte Vorlagen und der Marketplace gehen nur mit Verbindung – du bist gerade offline.", "Saved templates and the marketplace need a connection – you're offline right now.")}
-          </p>
-        ) : (
-        <SavedTemplates
-          workspaceId={boot.workspace.id}
-          canCreate={canCreate}
-          isAdmin={!!boot.user.isAdmin}
-          trashDays={boot.trashDays}
-          onError={notifyError}
-          onCount={setSavedTemplateCount}
-          // The space a new page goes to – the "New page" dialog's, else the
-          // current one (#317): its templates and the workspace's first;
-          // others bring their space's tags along (#136).
-          spaceId={templatesFor?.spaceId ?? (currentSpaceId || undefined)}
-          spaces={liveSpaces}
-          manageWorkspace={!!boot.taxonomy?.manage}
-          marketplace={boot.workspace.guest ? null : boot.instance?.marketplace}
-          // The "New page" dialog with the template chosen: the name first
-          // (#213), then the page.
-          onUse={async (t, meta) => {
-            setTemplates(false);
-            newPageFromTemplate({ saved: t.id, name: t.name, kind: t.kind, meta }, templatesFor?.spaceId ?? currentSpaceId, templatesFor?.parent ?? null, !!templatesFor);
-            setTemplatesFor(null);
-          }}
-          // "Inhalt bearbeiten" (#461): the template's draft opens as a page.
-          onOpenDraft={(id) => {
-            setTemplates(false);
-            setTemplatesFor(null);
-            appCache().delete(pageKey(id));
-            runWorkspaceAction(openPage(id));
-          }}
-          // "Aus Seite ersetzen …" (#461): the pages to choose from.
-          pages={activePages}
-        />
-        )}
-      </Modal>
-      <Modal sheet
-        open={templateName}
-        onClose={() => setTemplateName(false)}
-        title={t("Vorlage speichern", "Save template")}
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const body = {
-              action: "template.save",
-              pageId,
-              name: templateTitle || data?.page.title,
-              private: privateTemplate,
-              ...(templateScope === "workspace" && { spaceId: null, ...(!!templateSpaceRefs && { spaceMeta: "remove" }) }),
-            };
-            let saved = false;
-            try {
-              saved = !!(await mutate(body));
-            } catch (error) {
-              // A workspace template with tags of this space: say which, and
-              // offer to save it without them.
-              const message = (error as Error).message;
-              if (templateScope === "workspace" && !templateSpaceRefs && isSpaceRefsRefusal(error)) {
-                setTemplateSpaceRefs(message);
-                return;
-              }
-              notifyError(error);
-            }
-            if (saved) {
-              setTemplateName(false);
-              setTemplateSpaceRefs("");
-              notify(t("Vorlage gespeichert", "Template saved"));
-            }
-          }}
-        >
-          <label>
-            {t("Name", "Name")}
-            <input
-              autoFocus
-              value={templateTitle}
-              onChange={(e) => setTemplateTitle(e.target.value)}
-              placeholder={data?.page.title}
-            />
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={privateTemplate}
-              onChange={(e) => setPrivateTemplate(e.target.checked)}
-            />
-            {t("Nur für mich sichtbar", "Only visible to me")}
-          </label>
-          {data?.page && (
-            <ScopeChoice
-              value={templateScope === "workspace" ? null : data.page.space_id}
-              spaceId={data.page.space_id}
-              spaceName={boot.spaces.find((sp) => sp.id === data.page.space_id)?.name}
-              workspaceAllowed={privateTemplate || !!boot.taxonomy?.manage}
-              onChange={(next) => {
-                setTemplateScope(next ? "space" : "workspace");
-                setTemplateSpaceRefs("");
-              }}
-            />
-          )}
-          {templateSpaceRefs && (
-            <p className="callout" role="alert">
-              {templateSpaceRefs}{" "}
-              {t("„Speichern“ speichert die Vorlage ohne sie.", "“Save” saves the template without them.")}
-            </p>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={() => setTemplateName(false)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button className="button primary">{t("Speichern", "Save")}</button>
-          </div>
-        </form>
-      </Modal>
+      <NewSpaceDialog
+        newSpace={newSpace}
+        setNewSpace={setNewSpace}
+        t={t}
+        encryptedSpace={encryptedSpace}
+        boot={boot}
+        setE2eeDialog={setE2eeDialog}
+        e2eeState={e2eeState}
+        spaceName={spaceName}
+        spaceIcon={spaceIcon}
+        spaceColor={spaceColor}
+        encryptTitles={encryptTitles}
+        setEncryptedSpace={setEncryptedSpace}
+        refresh={refresh}
+        notifyError={notifyError}
+        act={act}
+        privateSpace={privateSpace}
+        setSpaceName={setSpaceName}
+        setSpaceIcon={setSpaceIcon}
+        setSpaceColor={setSpaceColor}
+        setPrivateSpace={setPrivateSpace}
+        setEncryptTitles={setEncryptTitles}
+      />
+      <TemplateGallery
+        templates={templates}
+        setTemplates={setTemplates}
+        templatesFor={templatesFor}
+        setTemplatesFor={setTemplatesFor}
+        setCreate={setCreate}
+        t={t}
+        savedTemplateCount={savedTemplateCount}
+        shownCategory={shownCategory}
+        setGalleryCategory={setGalleryCategory}
+        online={online}
+        newPageFromTemplate={newPageFromTemplate}
+        currentSpaceId={currentSpaceId}
+        boot={boot}
+        canCreate={canCreate}
+        notifyError={notifyError}
+        setSavedTemplateCount={setSavedTemplateCount}
+        liveSpaces={liveSpaces}
+        openPage={openPage}
+        activePages={activePages}
+      />
+      <SaveTemplateDialog
+        templateName={templateName}
+        setTemplateName={setTemplateName}
+        t={t}
+        pageId={pageId}
+        templateTitle={templateTitle}
+        data={data}
+        privateTemplate={privateTemplate}
+        templateScope={templateScope}
+        templateSpaceRefs={templateSpaceRefs}
+        mutate={mutate}
+        setTemplateSpaceRefs={setTemplateSpaceRefs}
+        notifyError={notifyError}
+        notify={notify}
+        setTemplateTitle={setTemplateTitle}
+        setPrivateTemplate={setPrivateTemplate}
+        boot={boot}
+        setTemplateScope={setTemplateScope}
+      />
       {subspaceMenu && subspaceMenuView(subspaceMenu)}
-      {pageMenu && (
-        <Dropdown.Root
-          open
-          modal={false}
-          onOpenChange={(open) => !open && setPageMenu(null)}
-        >
-          <Dropdown.Trigger asChild>
-            <span
-              className="context-anchor position-fixed size-fixed-0 pointer-events-none"
-              style={{ left: pageMenu.x, top: pageMenu.y }}
-              aria-hidden="true"
-            />
-          </Dropdown.Trigger>
-          <Dropdown.Portal>
-            <Dropdown.Content
-              className="dropdown"
-              onCloseAutoFocus={(event) => {
-                const from = pageMenu.focusBack;
-                if (!from) return;
-                event.preventDefault();
-                requestAnimationFrame(() => {
-                  if (document.activeElement === document.body && from.isConnected) from.focus();
-                });
-              }}
-              align="start"
-              sideOffset={2}
-              collisionPadding={safeCollisionPadding()}
-              aria-label={
-                pageMenu.today
-                  ? t(`Aktionen für ${todayFavoriteLabel(pageMenu.page)}`, `Actions for ${todayFavoriteLabel(pageMenu.page)}`)
-                  : selectedPages.length > 1 && selectedPages.includes(pageMenu.page.id)
-                  ? t(`Aktionen für ${pagesLabel(selectedPages.length)}`, `Actions for ${pagesLabel(selectedPages.length)}`)
-                  : t(`Aktionen für ${pageMenu.page.title || t("Ohne Titel", "Untitled")}`, `Actions for ${pageMenu.page.title || t("Ohne Titel", "Untitled")}`)
-              }
-            >
-              {(() => {
-                const target = pageMenu.page;
-                // A journal's "Heute" favourite (#537).
-                if (pageMenu.today)
-                  return (
-                    <>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(openJournalToday(target.id))}>
-                        <CalendarDot />
-                        {t("Heute öffnen", "Open today")}
-                      </Dropdown.Item>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(openPage(target.id))}>
-                        <Notebook />
-                        {t("Journal öffnen", "Open journal")}
-                      </Dropdown.Item>
-                      <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "favorite.today", pageId: target.id, value: false }))}>
-                        <X />
-                        {t("Heute aus Favoriten entfernen", "Remove today from favourites")}
-                      </Dropdown.Item>
-                    </>
-                  );
-                // A page of a selection of several (#275): the actions for
-                // all selected pages, as in the selection bar.
-                if (selectedPages.length > 1 && selectedPages.includes(target.id))
-                  return (
-                    <>
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        disabled={bulkBusy || tooManyPages}
-                        onSelect={() => {
-                          setBulkTarget("");
-                          setBulkAsRecords(true);
-                          setBulkDialog("move");
-                        }}
-                      >
-                        <ArrowRight />
-                        {t("Verschieben", "Move")}
-                      </Dropdown.Item>
-                      <Dropdown.Item className="dropdown-item" disabled={bulkBusy || tooManyPages} onSelect={() => runWorkspaceAction(bulkPages("duplicate"))}>
-                        <Copy />
-                        {t("Duplizieren", "Duplicate")}
-                      </Dropdown.Item>
-                      {selectionMenuItems()}
-                      <Dropdown.Separator className="dropdown-separator" />
-                      <Dropdown.Item className="dropdown-item danger" disabled={bulkBusy || tooManyPages} onSelect={() => setBulkDialog("delete")}>
-                        <Trash />
-                        {t("In den Papierkorb", "Move to trash")}
-                      </Dropdown.Item>
-                    </>
-                  );
-                // Dialogs of the page menu work on the open page: open it
-                // first, then show the dialog.
-                const openThen = async (show: () => void) => {
-                  if (pageId !== target.id || screen !== "page")
-                    await openPage(target.id);
-                  show();
-                };
-                const url = () =>
-                  `${location.origin}${location.pathname}${pageLocationHash({ pageId: target.id })}`;
-                const starred = boot.favorites.includes(target.id);
-                return (
-                  <>
-                    {/* The iPad app and the desktop app open the page in a window of its own. */}
-                    {openInWindow() ? (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => openInWindow()?.(url())}>
-                        <ArrowSquareOut />
-                        {t("In neuem Fenster öffnen", "Open in new window")}
-                      </Dropdown.Item>
-                    ) : (
-                      <Dropdown.Item
-                        className="dropdown-item"
-                        onSelect={() => window.open(url(), "_blank", "noopener")}
-                      >
-                        <ArrowSquareOut />
-                        {tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab")}
-                      </Dropdown.Item>
-                    )}
-                    {/* Tabs of the app (#279). */}
-                    {tabs.on && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => tabs.openPlace(`page=${target.id}`, "tab")}>
-                        <Browsers />
-                        {t("In neuem Tab öffnen", "Open in new tab")}
-                      </Dropdown.Item>
-                    )}
-                    {wide && tabs.on && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => openSplit(target.id)}>
-                        <SquareSplitHorizontal />
-                        {t("In geteilter Ansicht öffnen", "Open in split view")}
-                      </Dropdown.Item>
-                    )}
-                    {/* A large window over the page one is on (#859). */}
-                    <Dropdown.Item className="dropdown-item" onSelect={() => openPageAs(target.id, "center")}>
-                      <AppWindow />
-                      {openAsLabel(t, "center")}
-                    </Dropdown.Item>
-                    {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
-                    {branchRef.current === target.id ? (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
-                        <X />
-                        {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
-                      </Dropdown.Item>
-                    ) : (
-                      hasSubPages(target.id) && (
-                        <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
-                          <Crosshair />
-                          {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
-                        </Dropdown.Item>
-                      )
-                    )}
-                    <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={async () => {
-                        try {
-                          await navigator.clipboard.writeText(url());
-                          notify(t("Link kopiert", "Link copied"));
-                        } catch {
-                          notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
-                        }
-                      }}
-                    >
-                      <LinkIcon />
-                      {t("Link kopieren", "Copy link")}
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={() =>
-                        act({ action: "favorite", pageId: target.id, value: !starred })
-                      }
-                    >
-                      <Star />
-                      {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
-                    </Dropdown.Item>
-                    {target.kind === "journal" && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(target.id))}>
-                        <CalendarDot />
-                        {boot.todayFavorites?.includes(target.id)
-                          ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
-                          : t("Heute zu Favoriten", "Add today to favourites")}
-                      </Dropdown.Item>
-                    )}
-                    <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={() => openThen(() => setShare(true))}
-                    >
-                      <ShareNetwork />
-                      {t("Teilen", "Share")}
-                    </Dropdown.Item>
-                    {canCreate && (
-                      <>
-                        <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => addPage("document", target.id, target.space_id)}
-                        >
-                          <Plus />
-                          {t("Unterseite hinzufügen", "Add sub-page")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => openThen(() => setIconPicker(true))}
-                        >
-                          <Flag />
-                          {t("Icon ändern", "Change icon")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={async () => {
-                            const r = await act({ action: "page.duplicate", pageId: target.id });
-                            if (r?.id) runWorkspaceAction(openPage(String(r.id)));
-                          }}
-                        >
-                          <Copy />
-                          {t("Duplizieren", "Duplicate")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => openThen(() => setMove(true))}
-                        >
-                          <ArrowRight />
-                          {t("Verschieben", "Move")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => openThen(() => setPageExport(true))}
-                        >
-                          <DownloadSimple />
-                          {t("Exportieren", "Export")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() =>
-                            act({
-                              action: "page.update",
-                              pageId: target.id,
-                              patch: { locked: !target.locked },
-                            })
-                          }
-                        >
-                          <Lock />
-                          {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                        </Dropdown.Item>
-                        {/* Protected pages (#950); unmarking needs the space unlocked. */}
-                        {PROTECTABLE_KINDS.includes(target.kind) && (
-                          <Dropdown.Item
-                            className="dropdown-item"
-                            onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
-                          >
-                            <LockKey />
-                            {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
-                          </Dropdown.Item>
-                        )}
-                        <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>
-                          <Archive />
-                          {t("Archivieren", "Archive")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item danger"
-                          onSelect={async () => {
-                            const open = screen === "page" && pageId === target.id;
-                            const pending = act({ action: "page.delete", pageId: target.id });
-                            if (open) leaveDeleted(target.id);
-                            if (!(await pending) && open) runWorkspaceAction(openPage(target.id));
-                          }}
-                        >
-                          <Trash />
-                          {t("In den Papierkorb", "Move to trash")}
-                        </Dropdown.Item>
-                      </>
-                    )}
-                  </>
-                );
-              })()}
-            </Dropdown.Content>
-          </Dropdown.Portal>
-        </Dropdown.Root>
-      )}
+      <PageContextMenu
+        pageMenu={pageMenu}
+        setPageMenu={setPageMenu}
+        t={t}
+        todayFavoriteLabel={todayFavoriteLabel}
+        selectedPages={selectedPages}
+        pagesLabel={pagesLabel}
+        openJournalToday={openJournalToday}
+        openPage={openPage}
+        act={act}
+        bulkBusy={bulkBusy}
+        tooManyPages={tooManyPages}
+        setBulkTarget={setBulkTarget}
+        setBulkAsRecords={setBulkAsRecords}
+        setBulkDialog={setBulkDialog}
+        bulkPages={bulkPages}
+        selectionMenuItems={selectionMenuItems}
+        pageId={pageId}
+        screen={screen}
+        boot={boot}
+        tabs={tabs}
+        wide={wide}
+        openSplit={openSplit}
+        openPageAs={openPageAs}
+        branchId={branchRef.current}
+        setTreeBranch={setTreeBranch}
+        hasSubPages={hasSubPages}
+        notify={notify}
+        notifyError={notifyError}
+        toggleTodayFavorite={toggleTodayFavorite}
+        setShare={setShare}
+        canCreate={canCreate}
+        addPage={addPage}
+        setIconPicker={setIconPicker}
+        setMove={setMove}
+        setPageExport={setPageExport}
+        leaveDeleted={leaveDeleted}
+      />
       {metaMove && (
         <MetaResolveDialog
           open

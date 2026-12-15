@@ -5429,6 +5429,114 @@
       "importers": [
         "modules/ui/native-app.ts"
       ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/lazy-views.tsx",
+      "names": [
+        "Loading",
+        "loadEditor",
+        "loadDatabaseView",
+        "loadWhiteboard",
+        "loadNotebookView",
+        "CATALOG_LOCALE",
+        "catalogNow",
+        "DocumentEditor",
+        "DatabaseView",
+        "CollectionEditor",
+        "WorkspaceWizard",
+        "SavedTemplates",
+        "ImportWizard",
+        "StudyAnkiImport",
+        "ItemQrDialog",
+        "InboxSort",
+        "PageReminderDialog",
+        "DashboardView",
+        "MediaLibrary",
+        "MediaTargetDialog",
+        "LibraryView",
+        "LibraryHome",
+        "SubspaceOverview",
+        "SubspaceCreate",
+        "SplitPane",
+        "SplitDivider",
+        "SplitUnsupported",
+        "CenterPage",
+        "SubspaceMenu",
+        "StudyScreen",
+        "StudyAiCards",
+        "ContentManager",
+        "ContentManagerOpen",
+        "SheetDatabaseUpload",
+        "StudyFocus",
+        "NotebookView",
+        "WorkflowView",
+        "Onboarding",
+        "SetupLinkDialog",
+        "GettingStarted",
+        "DesktopIdentity",
+        "OfflineOfferPrompt",
+        "Whiteboard",
+        "SettingsLoading",
+        "Settings",
+        "TasksToDatabase",
+        "PageToRecord",
+        "PagesToRecords",
+        "DroppedFilesToRecords",
+        "Presentation",
+        "AskPanel",
+        "CoverPicker",
+        "AiSummaryPanel",
+        "SpaceManager",
+        "ShareDialog",
+        "ProtectedLockScreen",
+        "ChatView",
+        "ChatNav",
+        "SidebarCalendar",
+        "SidebarTasks",
+        "ChatNewDialogs",
+        "MeetingScreen",
+        "MeetingWizard",
+        "CalendarWizard",
+        "MyTasks"
+      ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/background-tasks.ts",
+      "names": [
+        "runWorkspaceAction",
+        "backgroundFailure",
+        "preloadFailed",
+        "refreshFailed",
+        "preloadOpeningPage",
+        "preloadCatalog",
+        "takeOverDiscoveryChoice",
+        "startOfflineSetup"
+      ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/page-data.ts",
+      "names": [
+        "DocumentData",
+        "PageData",
+        "isOpenDatabase"
+      ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/screen.ts",
+      "names": [
+        "Screen"
+      ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/open-quick-capture.ts",
+      "names": [
+        "openQuickCapture"
+      ]
     }
   ],
   "packages": [

@@ -217,6 +217,10 @@
    "ai",
    "shared"
   ],
+  "modules/app-shell/ui/breadcrumb-bar.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/center-page.tsx": [
    "shared"
   ],
@@ -247,6 +251,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/lazy-views.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/media-target-dialog.tsx": [
    "app-shell",
    "shared"
@@ -255,7 +263,31 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/new-space-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-context-menu.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-selection/bulk-move-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-selection/page-selection-bar.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-selection/use-page-selection.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/page-tree-row.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/palette-actions.ts": [
    "app-shell",
    "shared"
   ],
@@ -274,6 +306,22 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/sidebar/account-menu.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/favorites-section.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/main-nav.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/split-edge.tsx": [
    "app-shell"
   ],
@@ -283,6 +331,27 @@
   ],
   "modules/app-shell/ui/start-gate.tsx": [
    "app-shell"
+  ],
+  "modules/app-shell/ui/templates/save-template-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/templates/template-gallery.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/use-doc-list-place.tsx": [
+   "shared"
+  ],
+  "modules/app-shell/ui/use-file-page-drops.ts": [
+   "app-shell"
+  ],
+  "modules/app-shell/ui/use-offline-journal.ts": [
+   "app-shell"
+  ],
+  "modules/app-shell/ui/version-history-dialog.tsx": [
+   "app-shell",
+   "shared"
   ],
   "modules/app-shell/ui/workspace-app.tsx": [
    "app-shell",

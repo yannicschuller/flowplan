@@ -233,7 +233,7 @@ test("the small month: weeks of seven days from Monday or Sunday", () => {
 test("the stylesheet hides a tab's panel without unmounting it", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.sidebar-panel\[hidden\]\s*\{\s*display: none;/);
-  const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
+  const app = ["workspace-app.tsx", "lazy-views.tsx"].map((file) => readFileSync(new URL(`../modules/app-shell/ui/${file}`, import.meta.url), "utf8")).join("\n");
   assert.ok(app.includes('role="tabpanel"') && app.includes("hidden={!shown}"), "Pages stays mounted, hidden");
   assert.ok(app.includes('import("@/modules/scheduling/ui/sidebar-calendar")'), "the Calendar tab is loaded when needed");
   assert.ok(app.includes('import("@/modules/tasks/ui/sidebar-tasks")'), "so is the Aufgaben tab");

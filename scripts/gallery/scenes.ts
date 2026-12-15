@@ -1611,6 +1611,7 @@ const editorScenes: Scene[] = [
     id: "version-history",
     group: "Documents & editor",
     title: "Version history",
+    covers: ["modules/app-shell/ui/version-history-dialog.tsx"],
     path: docPath,
     steps: async (page) => {
       await pageAction(page, "Version history");
@@ -2961,6 +2962,7 @@ const dialogScenes: Scene[] = [
     id: "save-as-template",
     group: "Dialogs",
     title: "Save as template",
+    covers: ["modules/app-shell/ui/templates/save-template-dialog.tsx"],
     path: docPath,
     steps: async (page) => {
       await pageAction(page, "Save as template");
@@ -2971,6 +2973,7 @@ const dialogScenes: Scene[] = [
     id: "templates",
     group: "Dialogs",
     title: "Templates",
+    covers: ["modules/app-shell/ui/templates/template-gallery.tsx"],
     path: "#home",
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Templates");
@@ -3052,6 +3055,7 @@ const dialogScenes: Scene[] = [
     id: "add-space",
     group: "Dialogs",
     title: "Add a space",
+    covers: ["modules/app-shell/ui/new-space-dialog.tsx"],
     path: "#home",
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);

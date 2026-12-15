@@ -242,7 +242,7 @@ test("\"Instanz wechseln …\": the app's own switcher, older apps' profiles, no
 });
 
 test("the switcher sits in the workspace menu, only with the bridge; no account row below the tools (#570)", () => {
-  const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
+  const app = ["workspace-app.tsx", "sidebar/account-menu.tsx"].map((file) => readFileSync(new URL(`../modules/app-shell/ui/${file}`, import.meta.url), "utf8")).join("\n");
   assert.match(app, /\{profileSwitcher && \([\s\S]{0,300}onSelect=\{\(\) => \{\s*openProfileSwitcher\(\);\s*\}\}[\s\S]{0,120}t\("Instanz wechseln …", "Switch instance…"\)/);
   assert.doesNotMatch(app, /className="profile"/);
 });

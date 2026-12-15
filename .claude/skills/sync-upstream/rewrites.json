@@ -903,14 +903,6 @@
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check mock message fields and narrow server and device improvement replies."
     },
     {
-      "from": "tests/chat-client.test.ts",
-      "names": [],
-      "to": [
-        "tests/chat-client.test.ts"
-      ],
-      "note": "Layout: the shell imports the chat view as @/modules/chat/ui/chat-view (moved), so the regular expressions match that specifier instead of ./chat/chat-view. Untangle chat: Added a test of the one token reading (replaceTokens, mentions cap CHAT_LIMITS.mentions)."
-    },
-    {
       "from": "tests/chat-presence.test.ts",
       "names": [],
       "to": [
@@ -22463,14 +22455,6 @@
       "note": "Expect the K-Note display name or fork link in the user interface."
     },
     {
-      "from": "tests/native-app.test.ts",
-      "names": [],
-      "to": [
-        "tests/native-app.test.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check that the switcher’s onSelect calls openProfileSwitcher() immediately without returning its result or forwarding the event. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Check that a blocked popup calls handToFile(\"blocked\") and returns, and that the READY_MS timeout calls handToFile(\"silent\") only while unready. The helper closes over the package. Mac Keychain sign-in checks the in-app guard, HTTP 401 mapping to \"unknown\", other failures mapping to \"failed\" and rethrow in the checked-status and restored null-guard implementations. Desktop passkey link uses a typed older bridge fixture with only passkeys set to \"window\" and no addPasskeyInBrowser property."
-    },
-    {
       "from": "tests/page-location.test.ts",
       "names": [],
       "to": [
@@ -24935,17 +24919,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".main-nav-label"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".tree-filter-empty"
       ],
       "to": [
@@ -24980,17 +24953,6 @@
       "from": "app/globals.css",
       "names": [
         ".sidebar-bottom"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".breadcrumb-divider"
       ],
       "to": [
         "modules/app-shell/ui/workspace-app.tsx"
@@ -25528,17 +25490,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".workspace-menu-person-name"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".workspace-menu-name"
       ],
       "to": [
@@ -25755,17 +25706,6 @@
       ],
       "to": [
         "modules/ui/ui/icon-library-picker.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".version-list"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -27269,20 +27209,6 @@
       ],
       "to": [
         "modules/ui/ui/emoji-suggest-menu.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".context-anchor"
-      ],
-      "to": [
-        "modules/app-shell/ui/frame-tabs.tsx",
-        "modules/app-shell/ui/sidebar-tools.tsx",
-        "modules/app-shell/ui/workspace-app.tsx",
-        "modules/workspaces/ui/subspace-menu.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -30864,17 +30790,6 @@
     {
       "from": "app/library.css",
       "names": [
-        ".library-crumbs"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/library.css",
-      "names": [
         ".library-title-text"
       ],
       "to": [
@@ -33902,39 +33817,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".page-selection-bar"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".page-selection-limit"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".page-selection-actions"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".public-compact-head"
       ],
       "to": [
@@ -34106,18 +33988,6 @@
       ],
       "to": [
         "src/routes/templates.index.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".template-emoji"
-      ],
-      "to": [
-        "src/routes/templates.index.tsx",
-        "modules/app-shell/ui/workspace-app.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -42117,14 +41987,6 @@
         "tests/sidebar-state.test.ts"
       ],
       "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
-    },
-    {
-      "from": "tests/sidebar-tools-pref.test.ts",
-      "names": [],
-      "to": [
-        "tests/sidebar-tools-pref.test.ts"
-      ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/space-order.test.ts",
@@ -73304,16 +73166,6 @@
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
       "names": [
-        "PageData"
-      ],
-      "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
-      ],
-      "note": "Distinguish complete database payloads from document data shared with offline journal drafts."
-    },
-    {
-      "from": "modules/app-shell/ui/workspace-app.tsx",
-      "names": [
         "WorkspaceApp"
       ],
       "to": [
@@ -76445,7 +76297,7 @@
       "to": [
         "tests/sidebar-tabs-1082.test.ts"
       ],
-      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void."
+      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void. Untangle (workspace-app): the shell's lazy views live in modules/app-shell/ui/lazy-views.tsx, so the panel check reads workspace-app.tsx and lazy-views.tsx together."
     },
     {
       "from": "modules/app-shell/ui/desktop-identity.tsx",
@@ -78742,6 +78594,322 @@
         "app/mobile-ux.css"
       ],
       "note": "Fork (4e4149b84): the workspace switch sits in the account row beside Mehr, so it has no margin of its own and the safe-top margin rule is dropped."
+    },
+    {
+      "from": "tests/chat-client.test.ts",
+      "names": [],
+      "to": [
+        "tests/chat-client.test.ts"
+      ],
+      "note": "Layout: the shell imports the chat view as @/modules/chat/ui/chat-view (moved), so the regular expressions match that specifier instead of ./chat/chat-view. Untangle chat: Added a test of the one token reading (replaceTokens, mentions cap CHAT_LIMITS.mentions). Untangle (workspace-app): the shell's lazy views moved to modules/app-shell/ui/lazy-views.tsx, so the chat-view dynamic import is read there; the static-import check reads both files."
+    },
+    {
+      "from": "tests/native-app.test.ts",
+      "names": [],
+      "to": [
+        "tests/native-app.test.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Check that the switcher’s onSelect calls openProfileSwitcher() immediately without returning its result or forwarding the event. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Check that a blocked popup calls handToFile(\"blocked\") and returns, and that the READY_MS timeout calls handToFile(\"silent\") only while unready. The helper closes over the package. Mac Keychain sign-in checks the in-app guard, HTTP 401 mapping to \"unknown\", other failures mapping to \"failed\" and rethrow in the checked-status and restored null-guard implementations. Desktop passkey link uses a typed older bridge fixture with only passkeys set to \"window\" and no addPasskeyInBrowser property. Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the switcher test reads workspace-app.tsx and account-menu.tsx together."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".main-nav-label"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/main-nav.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".breadcrumb-divider"
+      ],
+      "to": [
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".workspace-menu-person-name"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/account-menu.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".version-list"
+      ],
+      "to": [
+        "modules/app-shell/ui/version-history-dialog.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".context-anchor"
+      ],
+      "to": [
+        "modules/app-shell/ui/frame-tabs.tsx",
+        "modules/app-shell/ui/sidebar-tools.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx",
+        "modules/workspaces/ui/subspace-menu.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/library.css",
+      "names": [
+        ".library-crumbs"
+      ],
+      "to": [
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".page-selection-bar"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".page-selection-limit"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".page-selection-actions"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".template-emoji"
+      ],
+      "to": [
+        "src/routes/templates.index.tsx",
+        "modules/app-shell/ui/templates/template-gallery.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "tests/sidebar-tools-pref.test.ts",
+      "names": [],
+      "to": [
+        "tests/sidebar-tools-pref.test.ts"
+      ],
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "PageData"
+      ],
+      "to": [
+        "modules/app-shell/ui/page-data.ts"
+      ],
+      "note": "Distinguish complete database payloads from document data shared with offline journal drafts."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/templates/use-template-flows.ts"
+      ],
+      "note": "Untangle (workspace-app): useTemplateFlows owns the template state of the shell: the save-as-template choices (privateTemplate, templateScope, templateSpaceRefs), the template chosen for \"New page\" (starterTemplate, savedTemplate, suggestedTitle), the gallery category and saved-template count, and the chosen template's property fields with their loading. The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/use-offline-journal.ts"
+      ],
+      "note": "Untangle (workspace-app): useOfflineJournal owns today's journal entries written offline (#333): the localStorage list, the local page the editor opens, keeping its text, and creating the day with that text once online. The hook body is the WorkspaceApp block moved and called at the same place; openPageRef (declared just above the call), localeRef and flushOfflineDayRef stay in WorkspaceApp, and the refs the hook receives are listed in its useCallback dependencies. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/use-file-page-drops.ts"
+      ],
+      "note": "Untangle (workspace-app): useFilePageDrops owns files uploaded as pages (#569) and dropped on a database (#905): the upload hook with its undo, the file-field choice, the spreadsheet databases, the tree's drop highlight and the checks before an upload (encrypted spaces, offline, pending parent). The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/use-doc-list-place.tsx"
+      ],
+      "note": "Untangle (workspace-app): useDocListPlace owns the document list's place (#1010): the place chosen in the tree, kept in sessionStorage per workspace, the phone screen of the list, toggling it, and opening a page from it. The hook body is the WorkspaceApp block moved verbatim (encryptedSpaces, which sat inside it but is not the list's, stays in WorkspaceApp just above the call). Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/palette-actions.ts"
+      ],
+      "note": "Untangle (workspace-app): paletteActions owns what the command palette offers and does: the command list (paletteCommands), running a chosen command (runPaletteCommand, the tab after \"+\") and opening a chosen hit (openPaletteHit). The three closures are the WorkspaceApp block moved verbatim into one function; WorkspaceApp calls it right after feedback, which the commands read. Port new or changed palette commands into palette-actions.ts (its parameter list names what each command uses)."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx"
+      ],
+      "note": "Untangle (workspace-app): usePageSelection owns what is done with several selected pages of the sidebar: range selection in sidebar order (flatPages), clearing it, the selection menu items, the bulk move dialog's targets, the space check before a move that brings tags or properties (movingChecked, #136) and the bulk actions (bulkPages, #275, #675, #926). The selection state stays in WorkspaceApp. The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/templates/template-gallery.tsx",
+        "modules/app-shell/ui/templates/save-template-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): TemplateGallery owns the templates dialog (categories, built-in templates, the marketplace link, saved templates) and SaveTemplateDialog the \"Save template\" dialog (name, private, scope, the space-tags refusal). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to those two dialogs into these components."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/version-history-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): VersionHistoryDialog owns the \"Version history\" dialog (save the current version, list the snapshots, show changes, restore). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to that dialog into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/new-space-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): NewSpaceDialog owns the \"Add space\" dialog (name, look, private, encrypted space with its key setup). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to that dialog into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx"
+      ],
+      "note": "Untangle (workspace-app): PageContextMenu owns the context menu of a page in the sidebar and the document list (open in a tab, a split, a window or the center, focus in the tree, favorite, share, duplicate, move, export, lock, delete, and the menu for several selected pages). Its JSX was moved verbatim out of WorkspaceApp, except that the tree branch is passed as branchId (branchRef.current read by WorkspaceApp) instead of the ref. Port upstream changes to that menu into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx",
+        "modules/app-shell/ui/page-selection/bulk-move-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): PageSelectionBar owns the bar above the page tree while pages are selected (count, limit, move, delete, more actions) and BulkMoveDialog the dialog that moves the selected pages (target search, pages or database records). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes the selection state as props. Port upstream changes to them into these components."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx",
+        "modules/app-shell/ui/sidebar/main-nav.tsx"
+      ],
+      "note": "Untangle (workspace-app): SidebarToolbar owns the row at the top of the sidebar (filter, inbox, new page, close navigation) and MainNav the main navigation below it (search, ask AI, home, meetings, library, inbox, my tasks). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Upstream's `mainNav` constant (the phone drawer's chips, #1082) is MainNav with `chipNav`; WorkspaceApp keeps `chipNav` and `mainNavShown`. Port upstream changes to them into these components."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/sidebar/favorites-section.tsx"
+      ],
+      "note": "Untangle (workspace-app): FavoritesSection owns the \"Favorites\" group of the sidebar (favorite pages and \"today\" favorites of journals, folding, long press and context menu). Its JSX was moved verbatim out of WorkspaceApp, which keeps the condition that shows it and passes its state as props. Upstream's `favoritesSection(inTab)` (the Favoriten tab, #1082) calls FavoritesSection with `inTab`; WorkspaceApp keeps `hasFavorites` and where each section shows. Port upstream changes to that group into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/sidebar/account-menu.tsx"
+      ],
+      "note": "Untangle (workspace-app): AccountMenu owns the workspace menu at the foot of the sidebar (workspace switcher and order, new workspace, the instance switcher of the app, the sidebar tools beside it, account entries and sign-out). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps signOut, the account entries and the tool lists and passes them as props. Port upstream changes to that menu into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
+      ],
+      "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
     }
   ]
 }

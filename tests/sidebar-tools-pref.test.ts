@@ -104,7 +104,7 @@ test("documented as a command, found in the settings search, and the row has its
   assert.match(row, /pointerType !== "touch"/, "a long press on touch screens");
   assert.match(row, /t\("Aus Leiste ausblenden", "Hide from toolbar"\)/);
   assert.match(row, /t\("Leiste anpassen …", "Customize toolbar…"\)/);
-  const app = readFileSync("modules/app-shell/ui/workspace-app.tsx", "utf8");
+  const app = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/sidebar/account-menu.tsx"].map((file) => readFileSync(file, "utf8")).join("\n");
   assert.match(app, /toolRowOf\(sidebarTools, hiddenTools\)/);
   assert.match(app, /moreSheetOf\(sidebarTools, hiddenTools\)/);
   assert.match(app, /settingsInMenu\(hiddenTools\)/);

@@ -29,7 +29,7 @@ test("only the catalog client and the date resolver load with the workspace shel
     client,
   ]);
   assert.deepEqual(lazy.sort(), [
-    `${shell} -> modules/templates/ui/saved-templates.tsx`,
+    "modules/app-shell/ui/lazy-views.tsx -> modules/templates/ui/saved-templates.tsx",
     `${client} -> modules/templates/template-catalogs.ts`,
   ]);
 });
