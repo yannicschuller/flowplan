@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 // Shapes of ink: lines, arrows, rectangles, ellipses, polygons and stars
 // that stay editable. Free of React and the DOM (browser and server).
 //
@@ -48,7 +49,7 @@ export const normDeg = (deg: number) => {
 // stays a plain stroke).
 export function cleanShape(raw: unknown): InkShape | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const s = raw as Record<string, unknown>;
+  const s = raw as Record<string, JsonValue | undefined>;
   const style: Partial<InkShape> = {};
   if (typeof s.fill === "string" && COLOR.test(s.fill)) style.fill = s.fill.toLowerCase();
   if (s.dash === "dash" || s.dash === "dot") style.dash = s.dash;

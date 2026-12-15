@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // The panels below pages and records (#191, #1015): "Verwandte Seiten"
 // (related), "Verlinkt von" with the record backlinks "Verknüpft von" /
@@ -44,7 +45,7 @@ export function panelChoiceOf(value: unknown): Partial<DiscoveryPanels> | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const out: Partial<DiscoveryPanels> = {};
   for (const panel of DISCOVERY_PANELS) {
-    const v = (data as Record<string, unknown>)[panel];
+    const v = (data as Record<string, JsonValue | undefined>)[panel];
     if (typeof v === "boolean") out[panel] = v;
   }
   return Object.keys(out).length ? out : null;

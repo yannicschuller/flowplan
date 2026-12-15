@@ -1,4 +1,4 @@
-import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { useMemo, useSyncExternalStore } from "react";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "./feature-levels";
@@ -94,7 +94,7 @@ function savedChoice<Result>(result: Result) {
   return fields;
 }
 let queue: Promise<unknown> = Promise.resolve();
-export function saveFeatureModules<Result>(mutate: (body: Parameters<CommandRunner>[1]) => Promise<Result>, hidden: FeatureModule[] | null) {
+export function saveFeatureModules<Result>(mutate: (body: Record<string, JsonValue | undefined>) => Promise<Result>, hidden: FeatureModule[] | null) {
   const before = current;
   setLocal(hidden === null ? { ...current, hidden: current.standard, own: false } : { ...current, hidden: hiddenModulesOf(hidden), own: true });
   const body: ModuleChange = hidden === null ? { action: "profile.modules", hidden: null } : { action: "profile.modules", ...listDelta(before.hidden, current.hidden) };

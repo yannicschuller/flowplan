@@ -8,6 +8,7 @@ import { ResizableNodeView, getRenderedAttributes, mergeAttributes, type NodeVie
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { isPlainView, viewOf } from "@/modules/files/image-view";
 import { showView } from "@/modules/files/image-view-dom";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Resize = { directions?: ("left" | "right" | "bottom-left" | "bottom-right")[]; minWidth?: number; minHeight?: number } | false;
 const hasView = (node: PMNode) => !isPlainView(viewOf(node.attrs));
@@ -31,13 +32,13 @@ export function viewedImageNodeViews(plain: NodeViewRenderer, viewed: NodeViewRe
 }
 
 // The box view; with `resize` the editor's handles (as Tiptap's image).
-export function viewedImageNodeView(resize: Resize, extraAttributes: Record<string, unknown> = {}): NodeViewRenderer {
+export function viewedImageNodeView(resize: Resize, extraAttributes: Record<string, JsonValue | undefined> = {}): NodeViewRenderer {
   return ({ node, getPos, HTMLAttributes, editor }) => {
     const img = document.createElement("img");
     img.draggable = false;
     const box = document.createElement("span");
-    let shown: Record<string, unknown> = {};
-    const attributes = (attrs: Record<string, unknown>) => {
+    let shown: Record<string, JsonValue | undefined> = {};
+    const attributes = (attrs: Record<string, JsonValue | undefined>) => {
       const next = mergeAttributes(extraAttributes, attrs);
       for (const key of Object.keys(shown)) if (!(key in next)) img.removeAttribute(key);
       for (const [key, value] of Object.entries(next)) {

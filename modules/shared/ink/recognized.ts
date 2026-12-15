@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 // Text recognised in handwriting (on the device, modules/notebooks/ink/recognition.ts).
 // It comes from the client and is only ever treated as plain text: stored
 // next to the ink, indexed for search, shown escaped. Control and
@@ -32,7 +33,7 @@ export function cleanRecognizedMap(value: unknown, total = RECOGNIZED_LIMITS.fil
   const out: Record<string, string> = {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return out;
   let used = 0;
-  for (const [key, text] of Object.entries(value as Record<string, unknown>)) {
+  for (const [key, text] of Object.entries(value as Record<string, JsonValue | undefined>)) {
     if (!/^[\w.-]{1,64}$/.test(key)) continue;
     const clean = cleanRecognizedText(text, Math.min(RECOGNIZED_LIMITS.surface, total - used));
     if (!clean) continue;

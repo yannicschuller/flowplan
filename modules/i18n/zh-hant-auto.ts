@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 // In builds that enable Chinese, browsers in Taiwan, Hong Kong and Macau
 // stay on Simplified Chinese until the Traditional catalogue is ready
 // (#1057). An explicit choice of zh-Hant still takes precedence.
@@ -10,7 +11,7 @@
 // detection does not flip back and forth with every new text.
 export const ZH_HANT_AUTO_SHARE = 0.95;
 
-export function zhHantCatalogComplete(catalog: Record<string, unknown>): boolean {
+export function zhHantCatalogComplete(catalog: Record<string, JsonValue | undefined>): boolean {
   const values = Object.values(catalog);
   if (!values.length) return false;
   const done = values.filter((value) => typeof value === "string" && value.trim() !== "").length;

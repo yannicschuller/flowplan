@@ -15,6 +15,7 @@
 //   accepted only from that origin and from the opener, and only when the
 //   bytes match the checksum.
 import { PACKAGE_LIMITS } from "./marketplace-format";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export const MAX_PACKAGE_BYTES = PACKAGE_LIMITS.packageBytes;
 export const PACKAGE_EXTENSION = ".flowplan-template";
@@ -90,7 +91,7 @@ const isBuffer = (v: unknown): v is ArrayBuffer => v instanceof ArrayBuffer || O
 // hex sha256; the extras only for the preview (the package itself decides).
 export function parseTemplateMessage(data: unknown): TemplateMessage | null {
   if (!data || typeof data !== "object") return null;
-  const m = data as Record<string, unknown>;
+  const m = data as Record<string, JsonValue | undefined>;
   if (m.type !== TEMPLATE_MESSAGE) return null;
   if (!isBuffer(m.bytes) || m.bytes.byteLength === 0 || m.bytes.byteLength > MAX_PACKAGE_BYTES) return null;
   if (typeof m.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(m.sha256)) return null;

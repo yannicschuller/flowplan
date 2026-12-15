@@ -70,6 +70,7 @@ import { docsLanguage } from "@/modules/i18n/i18n";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { useLinkedDatabasesOf } from "@/modules/databases/ui/linked-database-registry";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
@@ -232,7 +233,7 @@ export function PagePropertyBar({
     // The kept copy of the page (modules/shared/swr-cache.ts) opens it the same way
     // next time, before the fresh data is there.
     const cache = appCache();
-    const kept = cache.get<Record<string, unknown>>(pageKey(page.id));
+    const kept = cache.get<Record<string, JsonValue | undefined>>(pageKey(page.id));
     if (kept)
       cache.set(pageKey(page.id), { ...kept.value, propertiesCollapsed: next }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
     // Stored in the account; a failure (offline) keeps it for this tab.

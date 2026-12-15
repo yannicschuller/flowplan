@@ -56,6 +56,7 @@ import { rewriteTagValues, syncTagFieldOptions } from "@/modules/databases/tag-f
 import { choiceFor, metaKey, type ForeignMeta, type MetaChoice, type MetaKind, type MetaPlan } from "@/modules/document-model/meta-scope";
 import type { Field, Identity, Page, Space } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const uuid = z.string().uuid();
 const choiceSchema = z.discriminatedUnion("action", [
@@ -196,7 +197,7 @@ async function recordTagNames(dbs: TagDb[]) {
   const counts = new Map<string, { name: string; records: number; spaceId: string; workspaceId: string }[]>();
   for (const db of dbs)
     for (const row of await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.page_id, db.page.id))) {
-      const cells = JSON.parse(row.cells) as Record<string, unknown>;
+      const cells = JSON.parse(row.cells) as Record<string, JsonValue | undefined>;
       const names = new Set<string>();
       for (const f of db.fields) {
         const value = cells[f.id];
@@ -393,7 +394,7 @@ async function clashesIn(item: ScopeItem, target: string | null) {
 }
 
 // "meta.usage": what changing the scope would meet.
-export async function metaUsage(user: Identity, input: Record<string, unknown>) {
+export async function metaUsage(user: Identity, input: object) {
   const b = z.object({ workspaceId: uuid, kind: z.enum(["tag", "property"]), id: uuid, spaceId: uuid.nullable() }).parse(input);
   await requireMember(user, b.workspaceId);
   if (!(await canManageTaxonomy(user, b.workspaceId))) throw new HttpError(403, "Den Geltungsbereich ändern nur Eigentümer des Arbeitsbereichs.");
@@ -407,7 +408,7 @@ export async function metaUsage(user: Identity, input: Record<string, unknown>) 
 // "tag.scope" / "property.scope": { workspaceId, tagId | propertyId,
 // spaceId (null: whole workspace), resolve?: "block" | "copy" | "remove",
 // mergeSameName? }.
-export async function changeScope(user: Identity, kind: MetaKind, input: Record<string, unknown>) {
+export async function changeScope(user: Identity, kind: MetaKind, input: object) {
   const b = z
     .object({
       workspaceId: uuid,
@@ -479,8 +480,8 @@ export async function changeScope(user: Identity, kind: MetaKind, input: Record<
 type TemplatePayload = {
   meta?: PortableMeta;
   database?: { fields: Field[] };
-  rows?: { cells: Record<string, unknown> }[];
-  rowTemplates?: { cells: Record<string, unknown> }[];
+  rows?: { cells: Record<string, JsonValue | undefined> }[];
+  rowTemplates?: { cells: Record<string, JsonValue | undefined> }[];
 };
 // Every tag name a template carries in its records (tag-backed properties).
 function payloadRecordTags(payload: TemplatePayload) {
@@ -581,7 +582,7 @@ export async function resolveTemplatePayload(payload: string, items: ForeignMeta
   for (const row of [...(data.rows ?? []), ...(data.rowTemplates ?? [])])
     for (const f of fields) {
       const value = row.cells?.[f.id];
-      if (Array.isArray(value)) row.cells[f.id] = value.flatMap((v) => (typeof v === "string" ? (rename(v) ?? []) : [v]));
+      if (Array.isArray(value)) row.cells[f.id] = value.flatMap<JsonValue>((v) => (typeof v === "string" ? (rename(v) ?? []) : [v]));
     }
   return { payload: JSON.stringify(data), createProperties, copies };
 }

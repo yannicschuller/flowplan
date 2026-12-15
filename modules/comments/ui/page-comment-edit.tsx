@@ -11,6 +11,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { commentReady, plainCommentContent, type CommentNode } from "@/modules/document-model/comment-content";
 import type { Comment } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export default function PageCommentEdit({
   pageId,
@@ -20,7 +21,7 @@ export default function PageCommentEdit({
 }: {
   pageId: string;
   comment: Comment;
-  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
+  act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   onDone: () => void;
 }) {
   const t = useT();

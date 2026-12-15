@@ -18,6 +18,7 @@ import { api } from "@/modules/ui/ui/ui";
 import { CALENDAR_CHANGED_EVENT, connectCalendar } from "./calendar-wizard-event";
 import { MappingStatus, syncedAt } from "./calendar-mapping-status";
 import { mappingState, providerName, type CalendarSyncStatus } from "@/modules/calendar/calendar-sync-view";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();
@@ -43,7 +44,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
   useWindowListener(CALENDAR_CHANGED_EVENT, load);
   if (!status) return null;
   const configured = status.providers.filter((p) => p.configured);
-  const act = async (body: Record<string, unknown>, path = "/api/command") => {
+  const act = async (body: Record<string, JsonValue | undefined>, path = "/api/command") => {
     setActing(true);
     try {
       await api(path, body);

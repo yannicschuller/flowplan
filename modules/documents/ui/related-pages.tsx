@@ -19,6 +19,7 @@ import { appCache, pageKey } from "@/modules/shared/swr-cache";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import type { RelatedItem, RelatedReason, SimilarItem } from "@/modules/documents/related-pages";
 import { recordPart } from "@/modules/databases/record-context-client";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const go = (pageId: string, rowId?: string) => {
   location.hash = pageLocationHash({ pageId, rowId });
@@ -74,7 +75,7 @@ export function RelatedPages({
     setToggled({ key, collapsed: next });
     // The kept copy of the database opens records the same way next time.
     const cache = appCache();
-    const kept = cache.get<Record<string, unknown>>(pageKey(pageId));
+    const kept = cache.get<Record<string, JsonValue | undefined>>(pageKey(pageId));
     if (kept)
       cache.set(pageKey(pageId), { ...kept.value, recordRelatedCollapsed: next }, { version: kept.version, policy: kept.persist ? "persist" : "memory" });
     // Stored in the account; a failure (offline) keeps it for this tab.

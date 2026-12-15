@@ -20,9 +20,10 @@ import { Segmented, SettingsBlock, SettingsGroup, SettingsRow } from "@/modules/
 import { PageAliases } from "./page-aliases";
 import type { Page, User } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Member = Pick<User, "id" | "name"> & { guest?: number; disabled?: number };
-type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
+type Act = (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 
 const todayLocal = () => {
   const d = new Date();

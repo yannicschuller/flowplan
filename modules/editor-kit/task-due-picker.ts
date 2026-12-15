@@ -9,6 +9,7 @@ import { localToday, dueLabel } from "@/modules/document-model/task-due";
 import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
 import type { EditorView } from "@tiptap/pm/view";
 import { openTaskPopover } from "./task-popover";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -63,7 +64,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   const saveRule = (rule: TaskRepeat | null) => {
     const node = task();
     if (!node) return;
-    const attrs: Record<string, unknown> = { repeat: rule ? formatTaskRepeat(rule) : null };
+    const attrs: Record<string, JsonValue | undefined> = { repeat: rule ? formatTaskRepeat(rule) : null };
     // A recurring task without a date gets its first one.
     if (rule && !node.attrs.due) attrs.due = firstTaskDue(rule, localToday());
     patch(attrs);

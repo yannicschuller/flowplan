@@ -40,6 +40,7 @@ import { recordTitle } from "@/modules/ai/sources";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { recordSubPageIds } from "@/modules/databases/record-pages";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type RelatedReason = "meaning" | "link" | "backlink" | "shared-links" | "tags" | "title";
 export type RelatedItem = {
@@ -95,7 +96,7 @@ async function fieldsOf(pageId: string): Promise<Field[]> {
     return [];
   }
 }
-async function cellsOf(rowId: string): Promise<Record<string, unknown>> {
+async function cellsOf(rowId: string): Promise<Record<string, JsonValue | undefined>> {
   try {
     return JSON.parse((await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1))[0]?.cells || "{}");
   } catch {
@@ -192,7 +193,7 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
   const tagFields = fields.filter((f) => f.type === "multiselect" && !hiddenFields.has(f.id) && Array.isArray(own[f.id]) && (own[f.id] as unknown[]).length);
   if (tagFields.length)
     for (const row of await orm.select({ id: rowsTable.id, cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.page_id, pageId), ne(rowsTable.id, rowId!))).limit(3000)) {
-      let cells: Record<string, unknown> = {};
+      let cells: Record<string, JsonValue | undefined> = {};
       try {
         cells = JSON.parse(row.cells);
       } catch {}

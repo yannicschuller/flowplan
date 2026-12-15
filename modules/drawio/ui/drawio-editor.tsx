@@ -31,6 +31,7 @@ import {
 import { requestExpand } from "@/modules/ui/expand-items";
 import { drawioKeptOffline, warmDrawio } from "@/modules/drawio/drawio-offline";
 import { PAGE_LOCALE, tr } from "@/modules/i18n/locale-tag";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type DrawioTarget = {
   xml: string;
@@ -188,7 +189,7 @@ export function DrawioEditorDialog({
     const guardFrameEdits = () => {
       if (loaded && frame.current && document.activeElement === frame.current) modified.current = true;
     };
-    const post = (message: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(JSON.stringify(message), origin);
+    const post = (message: Record<string, JsonValue | undefined>) => frame.current?.contentWindow?.postMessage(JSON.stringify(message), origin);
     const fail = (text: string) => {
       saving = null;
       setState("ready");

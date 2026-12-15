@@ -1,4 +1,5 @@
 import { isOneOf } from "@/modules/shared/is-one-of";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // Paper of notebook sheets (modules/notebooks/notebook.ts): templates, sizes, colours and
 // the lines and dots they consist of. Free of React and the DOM: the sheet
@@ -75,8 +76,8 @@ export const SHEET_SIZES: Record<Exclude<PaperSize, "custom">, { width: number; 
 // An own size as stored: points within the limits, two decimals.
 export function cleanCustomSize(raw: unknown): PaperCustomSize | null {
   if (!raw || typeof raw !== "object") return null;
-  const w = Number((raw as Record<string, unknown>).width),
-    h = Number((raw as Record<string, unknown>).height);
+  const w = Number((raw as Record<string, JsonValue | undefined>).width),
+    h = Number((raw as Record<string, JsonValue | undefined>).height);
   if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
   const clampSize = (n: number) => Math.round(Math.min(CUSTOM_SIZE_LIMITS.max, Math.max(CUSTOM_SIZE_LIMITS.min, n)) * 100) / 100;
   return { width: clampSize(w), height: clampSize(h) };
@@ -88,7 +89,7 @@ export const GRID_STEP = 5 * MM;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function cleanPaperImage(raw: unknown): PaperImage | null {
   if (!raw || typeof raw !== "object") return null;
-  const value = raw as Record<string, unknown>;
+  const value = raw as Record<string, JsonValue | undefined>;
   const fit: PaperFit = isOneOf(PAPER_FITS, value.fit) ? value.fit : "stretch";
   const out: PaperImage = { fit };
   if (typeof value.template === "string" && UUID.test(value.template)) out.template = value.template.toLowerCase();
@@ -107,7 +108,7 @@ export function cleanPaperImage(raw: unknown): PaperImage | null {
 export function cleanPaper(raw: unknown): PaperOverride {
   const out: PaperOverride = {};
   if (!raw || typeof raw !== "object") return out;
-  const value = raw as Record<string, unknown>;
+  const value = raw as Record<string, JsonValue | undefined>;
   if (value.image === null) out.image = null;
   else if (value.image !== undefined) {
     const image = cleanPaperImage(value.image);

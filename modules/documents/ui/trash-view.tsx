@@ -13,8 +13,9 @@ import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { relativeTime } from "@/modules/ui/ui/format";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
-type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
+type Act = (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
 type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string };
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };

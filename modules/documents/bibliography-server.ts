@@ -58,7 +58,7 @@ export async function addToBibliography(user: Identity, workspaceId: string, ite
   }
   return { added, updated, items: stored };
 }
-export async function importBibliography(user: Identity, input: Record<string, unknown>) {
+export async function importBibliography(user: Identity, input: object) {
   const { workspaceId, text } = z
     .object({ workspaceId: z.uuid(), text: z.string().min(1).max(CITATION_LIMITS.text) })
     .parse(input);
@@ -72,7 +72,7 @@ export async function importBibliography(user: Identity, input: Record<string, u
   if (!items.length) throw new HttpError(400, "Keine Literaturangaben gefunden (BibTeX oder CSL-JSON).");
   return await addToBibliography(user, workspaceId, items);
 }
-export async function removeFromBibliography(user: Identity, input: Record<string, unknown>) {
+export async function removeFromBibliography(user: Identity, input: object) {
   const { workspaceId, key } = z.object({ workspaceId: z.uuid(), key: z.string().min(1).max(200) }).parse(input);
   await requireMember(user, workspaceId, "editor");
   await orm.delete(bibliographyTable).where(and(eq(bibliographyTable.workspace_id, workspaceId), eq(bibliographyTable.key, key)));

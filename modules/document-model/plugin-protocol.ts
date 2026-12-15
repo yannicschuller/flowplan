@@ -4,6 +4,7 @@
 // (registration, modules/marketplace/plugins.ts) and the browser (modules/editor-kit/ui/plugin-block.ts),
 // so it holds no server imports.
 import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export const MANIFEST_FILE = "flowplan-plugin.json";
 // Stored block data (JSON in the block's attributes) and the searchable text
@@ -211,7 +212,7 @@ export function pluginContext(
 
 // Messages the page sends into a frame.
 export type HostMessage =
-  | { protocol: typeof PROTOCOL; nonce: string; type: "init"; blockType: string; readOnly: boolean; permissions: string[]; settings: Record<string, unknown> }
+  | { protocol: typeof PROTOCOL; nonce: string; type: "init"; blockType: string; readOnly: boolean; permissions: string[]; settings: Record<string, JsonValue | undefined> }
   | { protocol: typeof PROTOCOL; nonce: string; type: "response"; id: string; ok: true; result: unknown }
   | { protocol: typeof PROTOCOL; nonce: string; type: "response"; id: string; ok: false; error: string }
   | { protocol: typeof PROTOCOL; nonce: string; type: "data"; data: unknown };

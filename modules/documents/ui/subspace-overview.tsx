@@ -44,6 +44,7 @@ import {
 } from "@/modules/workspaces/subspace-tree";
 import type { Page, Space } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Props = {
   space: Space;
@@ -61,7 +62,7 @@ type Props = {
   onNewPage: () => void;
   onNewSubspace: () => void;
   onSettings: () => void;
-  act: (command: Record<string, unknown>) => Promise<CommandAnswer>;
+  act: (command: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 };
 
 export default function SubspaceOverview({ space, spaces, pages, taxonomy, members, clock, canEdit, canManage, onOpenPage, onOpenSpace, onNewPage, onNewSubspace, onSettings, act }: Props) {
@@ -288,7 +289,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
 }
 
 type Filter = "all" | "documents" | "folders" | "databases";
-type Values = Record<string, Record<string, unknown>>;
+type Values = Record<string, Record<string, JsonValue | undefined>>;
 function Cards({
   top,
   children,
@@ -317,7 +318,7 @@ function Cards({
   taxonomy?: WorkspaceTaxonomy;
   members?: { id: string; name: string }[];
   canEdit: boolean;
-  act: (command: Record<string, unknown>) => Promise<CommandAnswer>;
+  act: (command: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<Filter>("all");

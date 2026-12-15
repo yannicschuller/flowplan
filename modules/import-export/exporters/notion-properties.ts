@@ -18,8 +18,9 @@
 import { toPlain } from "@/modules/shared/inline-markdown";
 import { MAX_TEXT, notionColor, type NotionExportNote, type NotionFile, type RichText } from "./notion-blocks";
 import type { Field } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 
-type Json = Record<string, unknown>;
+type Json = Record<string, JsonValue | undefined>;
 
 export type PropertyContext = {
   file: (src: string) => NotionFile | null;

@@ -7,6 +7,7 @@
 import { formulaReferences } from "@/modules/shared/formula";
 import type { Field, Role } from "@/modules/shared/types";
 import type { AccessRule } from "@/modules/shared/field-access-rules";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type FieldViewer = {
   role: Role | null;
@@ -105,11 +106,11 @@ export function canWriteField(viewer: FieldViewer, field: Field, readable: Set<s
 export function stripCells<T>(cells: T, hidden: Set<string>): T {
   if (!hidden.size || !cells) return cells;
   if (typeof cells === "string") {
-    const parsed = JSON.parse(cells) as Record<string, unknown>;
+    const parsed = JSON.parse(cells) as Record<string, JsonValue | undefined>;
     for (const key of hidden) delete parsed[key];
     return JSON.stringify(parsed) as T;
   }
-  const copy = { ...(cells as Record<string, unknown>) };
+  const copy = { ...(cells as Record<string, JsonValue | undefined>) };
   for (const key of hidden) delete copy[key];
   return copy as T;
 }

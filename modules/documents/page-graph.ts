@@ -24,6 +24,7 @@ import { contentLocale } from "@/modules/platform/content-locale";
 import { localeTag } from "@/modules/i18n/i18n";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { filterAsync } from "@/modules/shared/each-async";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // A link to a page, a record (#page=…&row=…) or an embedded board, database
 // or synced block. In stored HTML the "&" before row= is "&amp;".
@@ -51,7 +52,7 @@ async function readableRecords(user: Identity, workspaceId: string, readable: (p
     }
     const database = databases.get(row.page_id);
     if (!database || !database.visible(row)) continue;
-    const cells = JSON.parse(row.cells) as Record<string, unknown>;
+    const cells = JSON.parse(row.cells) as Record<string, JsonValue | undefined>;
     records.set(row.id, { ...row, database: database.page, title: cellText(cells[database.fields[0]?.id || "title"]) });
   }
   return records;
@@ -193,7 +194,7 @@ async function recordInfo(page: Page, rowId: string) {
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(and(eq(rowsTable.id, rowId), eq(rowsTable.page_id, page.id))).limit(1);
   if (!row) return { title: "", aliases: [] as string[] };
   const fields = JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1))[0]?.fields || "[]") as Field[];
-  const cells = JSON.parse(row.cells) as Record<string, unknown>;
+  const cells = JSON.parse(row.cells) as Record<string, JsonValue | undefined>;
   return { title: cellText(cells[fields[0]?.id || "title"]), aliases: recordAliases(fields, cells) };
 }
 const recordTitle = async (page: Page, rowId: string) => (await recordInfo(page, rowId)).title;

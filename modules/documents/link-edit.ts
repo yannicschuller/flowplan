@@ -6,6 +6,7 @@
 // replaces the range, keeping the marks of its first character.
 import type { Mark, Node } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type LinkTarget = {
   from: number;
@@ -15,7 +16,7 @@ export type LinkTarget = {
   // The address of the link the range touches; "" if none.
   href: string;
   // Attributes of that link (kept when only the address changes).
-  attrs: Record<string, unknown> | null;
+  attrs: Record<string, JsonValue | undefined> | null;
   // False when the range spans blocks or holds more than text (a mention,
   // a line break): then only the address is set, as before #530.
   textEditable: boolean;

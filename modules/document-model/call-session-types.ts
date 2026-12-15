@@ -1,5 +1,6 @@
 import type { CallContext, CallRight, CallView } from "@/modules/document-model/call-view";
 import type { CallMode } from "@/modules/shared/limits";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type LinkQuality = "good" | "fair" | "poor" | "unknown";
 
@@ -194,7 +195,7 @@ export type CallSession = {
   // is a guest's call screen, a request to the call's API (/api/calls/… or
   // the guest's), the call's other events, and the microphone sent now.
   guest: boolean;
-  request: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
-  onEvent: (listener: (data: Record<string, unknown>) => void) => () => void;
+  request: <T>(path: string, body: Record<string, JsonValue | undefined>) => Promise<T>;
+  onEvent: (listener: (data: { type: string; from?: unknown; name?: unknown; text?: unknown; what?: unknown; by?: unknown }) => void) => () => void;
   micTrack: () => MediaStreamTrack | null;
 };

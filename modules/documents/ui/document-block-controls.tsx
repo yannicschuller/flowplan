@@ -127,6 +127,7 @@ import { useBlockHandlesAlways } from "@/modules/documents/block-handle-prefs";
 import { shortcutLetter } from "@/modules/ui/keymap";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/modules/database-model/linked-block-options";
+import type { JsonValue } from "@/modules/shared/json-value";
 type Positioned = DocumentBlock & {
   left: number;
   top: number;
@@ -2386,7 +2387,7 @@ export function DocumentBlockControls({
       editor.view.dom.dispatchEvent(new CustomEvent("comment-create"));
     }, 60);
   }
-  function setAttribute(block: DocumentBlock, attrs: Record<string, unknown>) {
+  function setAttribute(block: DocumentBlock, attrs: Record<string, JsonValue | undefined>) {
     if (!editor?.isEditable) return;
     const tr = editor.state.tr.setNodeMarkup(block.pos, undefined, { ...block.node.attrs, ...attrs });
     editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [block.pos]));

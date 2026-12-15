@@ -7,10 +7,11 @@ import { TableMap } from "@tiptap/pm/tables";
 import { captionText } from "../document-model/block-captions";
 import type { TableCell } from "@/modules/database-model/table-database";
 import { escapeInline, safeHref, serializeInline, type InlineRun } from "@/modules/shared/inline-markdown";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 function leafText(node: PMNode) {
   if (node.type.name === "hardBreak") return "\n";
-  const attrs: Record<string, unknown> = node.attrs;
+  const attrs: Record<string, JsonValue | undefined> = node.attrs;
   if (node.type.name === "mention" && attrs.label) return `@${attrs.label}`;
   for (const key of ["label", "title", "expression"])
     if (typeof attrs[key] === "string" && attrs[key]) return String(attrs[key]);

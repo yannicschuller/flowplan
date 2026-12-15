@@ -12,6 +12,7 @@ import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 
 import { useNotificationSaves } from "./notification-settings";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export function WeeklyDigestSettings({
   prefs,
@@ -23,7 +24,7 @@ export function WeeklyDigestSettings({
   ai: AiStatus | null | undefined;
   // The instance can send e-mail.
   mail: boolean;
-  save: (body: Record<string, unknown>) => Promise<CommandAnswer>;
+  save: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const { status, enqueue, saving } = useNotificationSaves();

@@ -21,6 +21,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
 import { COMMENT_MAIN } from "./comment-parts";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type ThreadEditing = { message: InlineMessage; body: string; content?: CommentNode | null };
 export type ThreadReply = { id: string; body: string; content?: CommentNode | null };
@@ -31,7 +32,7 @@ type ThreadProps = {
   rowId?: string;
   userId: string;
   busy: boolean;
-  act: (action: string, data: Record<string, unknown>) => Promise<boolean>;
+  act: (action: string, data: Record<string, JsonValue | undefined>) => Promise<boolean>;
   editing: ThreadEditing | null;
   setEditing: (editing: ThreadEditing | null) => void;
   reply?: ThreadReply;

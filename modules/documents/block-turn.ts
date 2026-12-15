@@ -13,6 +13,7 @@ import { BLOCK_COLOR_TYPES, blockColor } from "../document-model/block-colors";
 import { MAX_COLUMNS } from "./document-blocks";
 import { containsColumns } from "../document-model/columns-block";
 import { beginUndoStep } from "@/modules/editor-kit/node-target";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const LIST_ITEMS = ["listItem", "taskItem"];
 
@@ -37,7 +38,7 @@ function textBlock(trn: Transaction, kind: TitleBlock, text: string, blockId?: u
   const { schema } = trn.doc.type;
   const inline = text ? schema.text(text) : null;
   const id = validBlockId(blockId) || null;
-  const paragraph = (attrs?: Record<string, unknown>) => schema.nodes.paragraph.create(attrs ?? null, inline);
+  const paragraph = (attrs?: Record<string, JsonValue | undefined>) => schema.nodes.paragraph.create(attrs ?? null, inline);
   switch (kind.type) {
     case "heading":
       return schema.nodes.heading.create({ level: kind.level, blockId: id }, inline);

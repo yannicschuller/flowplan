@@ -9,6 +9,7 @@ import { userShortcutsTable } from "@/modules/platform/db-schema/user-shortcuts"
 import { HttpError } from "@/modules/platform/http-error";
 import { ALL_SHORTCUTS, cleanOverrides, MAX_COMBOS, normalizeFor, type AnyShortcut, type KeymapOverrides } from "@/modules/ui/keymap";
 import type { Identity } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export async function userShortcuts(user: Pick<Identity, "id">): Promise<KeymapOverrides> {
   const [row] = await orm.select({ bindings: userShortcutsTable.bindings }).from(userShortcutsTable).where(eq(userShortcutsTable.user_id, user.id)).limit(1);
@@ -37,12 +38,12 @@ export async function saveShortcuts(user: Identity, body: unknown): Promise<{ bi
   // A digit chord (modules/ui/keymap.ts DIGIT_ACTIONS) needs Ctrl, ⌘ or Alt.
   for (const [action, list] of [...Object.entries(b.bindings ?? {}), ...Object.entries(b.set ?? {})])
     if (list?.some((c) => !normalizeFor(action as AnyShortcut, c))) throw new HttpError(400, "Ungültige Eingabe.");
-  let whole: Record<string, unknown> | undefined = b.bindings;
+  let whole: Record<string, JsonValue | undefined> | undefined = b.bindings;
   if (b.set) {
     // The person's row locked (PostgreSQL): two merges at once do not both
     // start from the same set.
     await orm.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, user.id)).for("update");
-    const now: Record<string, unknown> = { ...(await userShortcuts(user)) };
+    const now: Record<string, JsonValue | undefined> = { ...(await userShortcuts(user)) };
     for (const [action, value] of Object.entries(b.set)) {
       if (value === null) delete now[action];
       else if (value) now[action] = value;

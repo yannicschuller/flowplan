@@ -12,6 +12,7 @@ import type { Field, Page, Space } from "@/modules/shared/types";
 import { cellText } from "@/modules/shared/cell-text";
 import { moveTargets, parseTargetValue, rememberMoveTarget, withDescendants } from "@/modules/database-model/move-targets";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Workspace = { id: string; name: string; role: string; guest?: number };
 type Place = { spaces: Space[]; pages: Page[] };
@@ -158,7 +159,7 @@ export function MovePageDialog({
   const loadRecords = useCallback(async () => {
     if (!open || !parentDatabase) return null;
     // The records the person may edit (only those take sub-pages).
-    const d = await api<{ rows: { id: string; cells: Record<string, unknown>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`);
+    const d = await api<{ rows: { id: string; cells: Record<string, JsonValue | undefined>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`);
     const title = d.database.fields[0]?.id || "title";
     return d.rows
       .filter((r) => r.role !== "viewer")
