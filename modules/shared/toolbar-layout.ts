@@ -110,7 +110,7 @@ export type ToolbarBlock = (typeof TOOLBAR_BLOCKS)[number];
 export const TOOLBAR_ITEMS = [...TOOLBAR_BUTTONS, ...TOOLBAR_BLOCKS] as const;
 export type ToolbarItem = (typeof TOOLBAR_ITEMS)[number];
 const blocks = new Set<string>(TOOLBAR_BLOCKS);
-export const isToolbarBlock = (value: unknown): value is ToolbarBlock => typeof value === "string" && blocks.has(value);
+export const isToolbarBlock = (value: z.JSONType | undefined): value is ToolbarBlock => typeof value === "string" && blocks.has(value);
 // The id of the "/" menu entry a block button stands for.
 export const slashIdOf = (block: ToolbarBlock) => block.slice("block:".length);
 export const TOOLBAR_DIVIDER = "|";
@@ -159,7 +159,7 @@ export const isToolbarGroup = (entry: ToolbarEntry): entry is ToolbarGroup => Ar
 const known = new Set<string>(TOOLBAR_ITEMS);
 const groupable = new Set<string>(GROUPABLE_ITEMS);
 export const isToolbarItem = (value: unknown): value is ToolbarItem => typeof value === "string" && known.has(value);
-export const isGroupableItem = (value: unknown): value is GroupableItem => typeof value === "string" && groupable.has(value);
+export const isGroupableItem = (value: z.JSONType | undefined): value is GroupableItem => typeof value === "string" && groupable.has(value);
 
 export const DEFAULT_TOOLBAR_ORDER: ToolbarEntry[] = [
   "undo",

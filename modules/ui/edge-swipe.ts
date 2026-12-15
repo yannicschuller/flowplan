@@ -25,12 +25,13 @@
 // back button (Android).
 //
 // Pure – no DOM, no React; tests/edge-swipe.test.ts.
+import type { z } from "zod";
 
 export type EdgeSwipePref = "drawer" | "back";
 export const EDGE_SWIPE_PREFS: readonly EdgeSwipePref[] = ["drawer", "back"];
 export const DEFAULT_EDGE_SWIPE: EdgeSwipePref = "drawer";
 
-export function parseEdgeSwipePref(value: unknown): EdgeSwipePref {
+export function parseEdgeSwipePref(value: z.JSONType | undefined): EdgeSwipePref {
   return value === "back" ? "back" : DEFAULT_EDGE_SWIPE;
 }
 

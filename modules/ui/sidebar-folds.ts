@@ -15,11 +15,12 @@
 //   go:chat             … and the chat section)
 //   jo:<journal>:<y|m>  a year or month folder of a journal opened by hand
 //   jc:<journal>:<y|m>  … closed by hand (modules/shared/journal-nav.ts)
+import type { z } from "zod";
 export const SIDEBAR_STATE_LIMIT = 3000;
 export const SIDEBAR_CHANGES_LIMIT = 2000;
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const KEY = new RegExp(`^(?:p:${uuid}|so?:${uuid}|g:(?:favorites|collections|nav|chat)|go:(?:favorites|collections|chat)|j[oc]:${uuid}:\\d{4}(?:-\\d{2})?)$`, "i");
-export const isSidebarKey = (key: unknown): key is string => typeof key === "string" && KEY.test(key);
+export const isSidebarKey = (key: z.JSONType | undefined): key is string => typeof key === "string" && KEY.test(key);
 
 // The page or space a key belongs to (null for groups).
 function owner(key: string): { page?: string; space?: string } {

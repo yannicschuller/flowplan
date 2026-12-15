@@ -21,7 +21,7 @@ import { mentionTags, setMentionTags, subscribeMentionTags, useMentionTags } fro
 export { mentionTags, setMentionTags, useMentionTags };
 
 // Opens the tag's pages: true when the chip stands for a known tag.
-export function openTagMention(id: unknown) {
+export function openTagMention(id: string | null | undefined) {
   const tag = tagOfMention(mentionTags(), id);
   if (!tag) return false;
   location.hash = `tags/${tag.id}`;

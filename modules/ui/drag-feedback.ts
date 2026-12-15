@@ -62,10 +62,10 @@ export function sameHint<T extends object>(a: T | null, b: T | null): boolean {
  * version forgets them all. The block drag asks whether its blocks fit at
  * a boundary – a whole ProseMirror transaction – a dozen times per lookup.
  */
-export function dragMemo<V>() {
-  let version: unknown = undefined;
+export function dragMemo<V, Version extends object = object>() {
+  let version: Version | undefined = undefined;
   let answers = new Map<string, V>();
-  return (now: unknown, key: string, compute: () => V): V => {
+  return (now: Version, key: string, compute: () => V): V => {
     if (now !== version) {
       version = now;
       answers = new Map();

@@ -3,6 +3,7 @@
 // inline Markdown ("[text]{.color-blue}", modules/shared/inline-markdown.ts) and in
 // the class that shows it (.text-color-blue in globals.css) – no style
 // attributes, so the strict CSP of published pages holds.
+import type { z } from "zod";
 export const textColorList = [
   { id: "gray", de: "Grau", hex: "#8b8a92" },
   { id: "brown", de: "Braun", hex: "#b5703c" },
@@ -16,6 +17,6 @@ export const textColorList = [
 ] as const;
 export type TextColorId = (typeof textColorList)[number]["id"];
 const ids = new Set<string>(textColorList.map((c) => c.id));
-export const isTextColorId = (value: unknown): value is TextColorId => typeof value === "string" && ids.has(value);
+export const isTextColorId = (value: z.JSONType | undefined): value is TextColorId => typeof value === "string" && ids.has(value);
 // A colour of the palette by its hex value (pasted from the document editor).
 export const textColorByHex = (hex: string): TextColorId | undefined => textColorList.find((c) => c.hex === hex.toLowerCase())?.id;

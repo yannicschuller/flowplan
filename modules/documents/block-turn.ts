@@ -33,7 +33,7 @@ function canReplace(trn: Transaction, from: number, to: number, content: Fragmen
 
 // A block of the given kind holding a line of text (its block id: the one
 // given, so links to the block keep working).
-function textBlock(trn: Transaction, kind: TitleBlock, text: string, blockId?: unknown): PMNode {
+function textBlock(trn: Transaction, kind: TitleBlock, text: string, blockId?: string | null): PMNode {
   const { schema } = trn.doc.type;
   const inline = text ? schema.text(text) : null;
   const id = validBlockId(blockId) || null;

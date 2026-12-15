@@ -5,6 +5,7 @@
 // the personal settings and the resolver pick it up from this list.
 //
 // Safe for the browser: no server imports.
+import type { z } from "zod";
 
 // i18n-table: 1 – [German, English] pairs
 export const AI_FEATURES = [
@@ -128,7 +129,7 @@ export function withoutDerivedFeatures<T extends Partial<Record<AiFeature, boole
   for (const id of Object.keys(FEATURE_DEFAULTS) as AiFeature[]) if (!explicit.some((e) => !!e && id in e)) delete next[id];
   return next;
 }
-export const isAiFeature = (value: unknown): value is AiFeature =>
+export const isAiFeature = (value: z.JSONType | undefined): value is AiFeature =>
   typeof value === "string" && (AI_FEATURE_IDS as string[]).includes(value);
 
 // The provider kinds. "openai" covers every OpenAI-compatible server
@@ -162,7 +163,7 @@ export const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high"] as
 export const REASONING_EFFORT_MAX = 32;
 export const REASONING_EFFORT_PATTERN = /^[a-z_-]+$/;
 // The value to send, or "" for none (not set or not a valid token).
-export const reasoningEffortValue = (raw: unknown) => {
+export const reasoningEffortValue = (raw: z.JSONType | undefined) => {
   const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   return value.length <= REASONING_EFFORT_MAX && REASONING_EFFORT_PATTERN.test(value) ? value : "";
 };

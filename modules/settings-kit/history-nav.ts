@@ -22,6 +22,7 @@
 // sessionStorage follows every hash change (follow()). Entries of other
 // addresses (/login, a public page) end the list: the arrows stay within
 // the workspace.
+import type { z } from "zod";
 import { stepOf } from "./navigation-place";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "@/modules/shared/tab-storage";
 import type { DesktopHistory } from "@/modules/shared/native-app-types";
@@ -174,7 +175,7 @@ const hereUrl = () => `${location.pathname}${location.hash}`;
 function readTrail(): Trail | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || "null");
-    if (value && Array.isArray(value.entries) && Number.isInteger(value.index)) return { entries: value.entries.filter((e: unknown) => typeof e === "string"), index: value.index };
+    if (value && Array.isArray(value.entries) && Number.isInteger(value.index)) return { entries: value.entries.filter((e: z.JSONType) => typeof e === "string"), index: value.index };
   } catch {}
   return null;
 }

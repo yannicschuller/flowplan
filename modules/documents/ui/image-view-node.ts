@@ -14,7 +14,7 @@ const hasView = (node: PMNode) => !isPlainView(viewOf(node.attrs));
 // What draws the box anew rather than updating it in place.
 const GEOMETRY = ["src", "crop", "rotate", "flip", "width", "height"] as const;
 const sameGeometry = (a: PMNode, b: PMNode) => GEOMETRY.every((key) => a.attrs[key] === b.attrs[key]);
-const size = (value: unknown) => (typeof value === "number" && value > 0 ? value : Number(value) > 0 ? Number(value) : undefined);
+const size = (value: number | string | null | undefined) => (typeof value === "number" && value > 0 ? value : Number(value) > 0 ? Number(value) : undefined);
 
 // Chooses the view: `plain` for images as they are, the box for the others.
 export function viewedImageNodeViews(plain: NodeViewRenderer, viewed: NodeViewRenderer): NodeViewRenderer {

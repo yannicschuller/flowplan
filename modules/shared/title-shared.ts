@@ -51,7 +51,7 @@ export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): stri
 // The model's answer – {"titles": […]} as asked, or plain lines when a
 // model ignores that – as up to TITLE_LIMITS.count different, clean titles,
 // none equal to the current one, each at most `max` characters.
-export function parseTitles(answer: unknown, current = "", max: number = TITLE_LIMITS.title): string[] {
+export function parseTitles(answer: z.JSONType | undefined, current = "", max: number = TITLE_LIMITS.title): string[] {
   let list: unknown[] = [];
   const json = typeof answer === "string" ? extractJsonSafe(answer) : answer;
   if (Array.isArray(json)) list = json;

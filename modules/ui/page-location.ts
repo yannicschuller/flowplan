@@ -1,3 +1,4 @@
+import type { z } from "zod";
 /** Internal links carry identifiers only; authorization remains on every API read. */
 export type PageLocation = {
   pageId: string;
@@ -93,7 +94,7 @@ export function pageLocationHash(target: PageLocation): string {
 // (#951) – never another address.
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const notificationLink = new RegExp(`^(#admin(/[A-Za-z0-9_-]{1,64}){0,3}|#settings(/instance)?(/[A-Za-z0-9_-]{1,64}){0,3}|#study|#chat/${UUID}(/${UUID})?)$`);
-export const isNotificationLink = (link: unknown): link is string =>
+export const isNotificationLink = (link: z.JSONType | undefined): link is string =>
   typeof link === "string" && link.length <= 200 && notificationLink.test(link);
 export function notificationUrl(notification: {
   page_id: string | null;
@@ -120,11 +121,11 @@ export function notificationUrl(notification: {
 const FORM_RETURN = /^\/forms\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // The way back to a form after signing in: "/forms/<token>", or "" if the
 // value is no form token.
-export const formReturnPath = (token: unknown) => (typeof token === "string" && FORM_RETURN.test(`/forms/${token}`) ? `/forms/${token}` : "");
+export const formReturnPath = (token: z.JSONType | undefined) => (typeof token === "string" && FORM_RETURN.test(`/forms/${token}`) ? `/forms/${token}` : "");
 // "/#setup?config=v1.…": the code's characters only (base64url; at most
 // MAX_SETUP_CODE = 2048 with the version in front).
 const SETUP_RETURN = /^\/#setup\?config=(?=.{4,2048}$)v\d{1,4}\.[A-Za-z0-9_-]+$/;
-export function loginReturnPath(value: unknown): string {
+export function loginReturnPath(value: z.JSONType | undefined): string {
   if (value === "/#inbox") return value;
   // An invitation link for several people (#320, modules/workspaces/invite-links.ts).
   if (typeof value === "string" && /^\/\?join=[A-Za-z0-9_-]{43}$/.test(value)) return value;

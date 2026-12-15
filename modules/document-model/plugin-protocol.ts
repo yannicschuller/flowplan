@@ -169,7 +169,7 @@ export function parsePluginMessage(raw: Parameters<typeof pluginMessageSchema.sa
 // Messages from a sandboxed frame (sandbox="allow-scripts", no
 // allow-same-origin) come from an opaque origin: "null", and only from the
 // frame's own window.
-export function trustedSource(event: { origin: string; source: unknown }, frame: unknown) {
+export function trustedSource<Source>(event: { origin: string; source: Source | null }, frame: Source | null) {
   return event.origin === "null" && !!frame && event.source === frame;
 }
 
