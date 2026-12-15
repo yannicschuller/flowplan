@@ -92,7 +92,7 @@ export default function FormulaEditor({
   const categories = Array.from(
     new Set(formulaFunctions.map((fn) => fn.category)),
   );
-  const sampleRows = useMemo(() => rows.slice(0, 100), [rows]);
+  const sampleRows = rows.slice(0, 100);
   const row = useMemo(() => sampleRows.find((r) => r.id === sample) || sampleRows[0], [sampleRows, sample]);
   const now = useFilterClock(hasClockFormulas(draftFields, schemas));
   const invalid = !!syntax || tooLong;

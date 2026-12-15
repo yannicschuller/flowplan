@@ -238,8 +238,8 @@ import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
 import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
-import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
@@ -254,7 +254,7 @@ import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
 import type { UndoPlan } from "@/modules/app-shell/undo";
-import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/modules/shared/swr-cache";
+import { appCache, bootKey, clearAppCache, onAppCacheClear as subscribeToAppCacheClear, pageCachePolicy, pageKey } from "@/modules/shared/swr-cache";
 import { announceLock } from "@/modules/page-locks/unlock-signal";
 import { useUnlockWatch } from "@/modules/documents/ui/use-unlock-watch";
 import { clearAccountData } from "@/modules/auth/ui/sign-out";
@@ -267,7 +267,7 @@ import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "@/mod
 import { RoutePendingPlaceholder } from "./route-pending";
 import { PageMissing } from "@/modules/documents/ui/page-missing";
 import { classifyError } from "@/modules/shared/error-kinds";
-import { routePendingDone, WORKSPACE_READY } from "@/modules/app-shell/route-pending";
+import { routePendingDone, ROUTE_PENDING_ATTRIBUTE, WORKSPACE_READY } from "@/modules/app-shell/route-pending";
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
 import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
@@ -592,7 +592,11 @@ const MeetingWizard = dynamic(() => import("@/modules/scheduling/ui/meeting-wiza
 // database's calendar sync, the command palette.
 const CalendarWizard = dynamic(() => import("@/modules/calendar/ui/calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
 const MyTasks = dynamic(() => loadView(() => import("@/modules/tasks/ui/my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-type PageData = DatabaseData & {
+type DocumentData = Pick<DatabaseData, "comments" | "images" | "rowsWindow"> & {
+  database?: never;
+  rows?: DatabaseData["rows"];
+};
+type PageData = (DatabaseData | DocumentData) & {
   whiteboard?: { state: string; generation: string };
   workflow?: import("@/modules/workflows/ui/model").WorkflowState;
   dashboard?: import("@/modules/home/ui/dashboard-view").DashboardPayload;
@@ -658,6 +662,12 @@ type PageData = DatabaseData & {
   }[];
   present: { id: string; name: string }[];
 };
+// A database with a missing payload must never open in the document editor.
+function isOpenDatabase(data: PageData): data is PageData & DatabaseData {
+  if (data.page.kind !== "database") return false;
+  if (!data.database) throw new TypeError("Missing database for an open database page");
+  return true;
+}
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -764,9 +774,10 @@ export default function WorkspaceApp({
   // The browser specs' build only (modules/platform/e2e-build.ts): how often the
   // workspace rendered, so tests/browser/search.spec.ts can assert that the
   // quick search opens and filters without it (#610).
-  useEffect(() => {
-    if (e2eBuild) (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
-  });
+  const countWorkspaceRender = (node: HTMLDivElement | null) => {
+    if (!node) return;
+    (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
+  };
   // The open page's save state: a store of its own, shown by
   // SaveStatusBadge only (modules/documents/ui/save-status-badge.tsx).
   const saveStatus = useSaveStatusStore("Gespeichert");
@@ -785,8 +796,8 @@ export default function WorkspaceApp({
   // A language fixed in the profile: the server already renders it; the
   // cookie follows for the pages before signing in. No reload – a cookie the
   // browser keeps elsewhere must not lead to a loop.
-  useEffect(() => {
-    if (initial.language) writeLocaleCookie(initial.language);
+  useLayoutSync(() => {
+    if (initial.language && globalThis.document) writeLocaleCookie(initial.language);
   }, [initial.language]);
   const [clock, setClock] = useState<number | null>(null);
   useSubscription(() => {
@@ -954,7 +965,8 @@ export default function WorkspaceApp({
   // Apply the latest server policy before paint, never in a shared server
   // render. Refresh time labels even when only this setting changed.
   const zone = boot.instance?.displayTimeZone;
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
+    if (!globalThis.window) return;
     setDisplayTimeZone(zone);
     setClock(Date.now());
     return () => setDisplayTimeZone(null);
@@ -962,34 +974,15 @@ export default function WorkspaceApp({
   // The workspace's automatic link rules (#202) for every editor; set while
   // rendering so editors created in this render already have them.
   setAutoLinkRules(boot.linkRules);
-  // "Menü bei Textauswahl" (#200): the editors' text menus read it.
-  useEffect(() => setTextMenuPrefLocal(boot.textMenu), [boot.textMenu]);
-  // "Seitensymbol" (#214): the page header reads it.
-  useEffect(() => setPageIconPrefLocal(boot.pageIcon), [boot.pageIcon]);
-  // "Neuigkeiten nach Updates" (#223): the settings read it.
-  useEffect(() => setUpdateNotesLevelLocal(boot.updateNotes?.level), [boot.updateNotes?.level]);
-  // "Symbol bei externen Links" (#217, modules/document-model/external-link-icon-pref.ts): off
-  // puts a class on <html> that hides the arrow everywhere in the app;
-  // gone again when the app is left (published pages keep the arrow).
-  useEffect(() => setExternalLinkIconLocal(boot.externalLinkIcon), [boot.externalLinkIcon]);
   // The panels below pages and records (#1015, modules/shared/discovery-panels.ts):
   // from the first bootstrap before anything renders – a panel turned off
   // is never loaded – later ones in the effect.
   primeDiscoveryPanels(boot.discoveryPanels);
-  useEffect(() => setDiscoveryPanelsFromServer(boot.discoveryPanels), [boot.discoveryPanels]);
-  // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts): the editor's "> " rule.
-  useEffect(() => setQuoteShortcutLocal(boot.quoteShortcut), [boot.quoteShortcut]);
-  // "Formatierungsleiste" (#235): the editors read it.
-  useEffect(() => setFormattingToolbarLocal(boot.formattingToolbar), [boot.formattingToolbar]);
-  useEffect(() => setToolbarLayoutFromServer(boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom), [boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom]);
-  // The settings level (#294): Settings shows what is up to it.
-  useEffect(() => setSettingsLevelFromServer(boot.settingsLevel), [boot.settingsLevel]);
   // Switched-off features (#378, modules/instance/feature-modules.ts): taken from the
   // first bootstrap before anything renders, later ones in the effect. The
   // entry points ask `featureShown`; with the AI off its status is left out of
   // the interface (the AI settings still see it in `boot`).
   primeFeatureModules(boot.modules);
-  useEffect(() => setFeatureModulesFromServer(boot.modules), [boot.modules]);
   const { effective: hiddenModules, off: offModules } = useFeatureModules(boot.modules);
   const featureShown = (module: FeatureModule | undefined) => moduleShownIn(hiddenModules, module);
   // Comments hidden (#794): no button, panel, shortcut or command for them.
@@ -1000,7 +993,6 @@ export default function WorkspaceApp({
   // modules/shared/sidebar-tools-pref.ts): from the first bootstrap before anything
   // renders, later ones in the effect.
   primeHiddenSidebarTools(boot.hiddenSidebarTools);
-  useEffect(() => setHiddenSidebarToolsFromServer(boot.hiddenSidebarTools), [boot.hiddenSidebarTools]);
   const hiddenTools = useHiddenSidebarTools();
   const filterToggle = useRef<HTMLButtonElement>(null);
   // The sidebar's places the workspace does without (#564,
@@ -1011,52 +1003,84 @@ export default function WorkspaceApp({
   // "Animationen" (#260, modules/shared/motion-pref.ts): data-motion on <html>, which
   // menus and dialogs outside the app's root follow; the root carries it
   // too, so the server-rendered first paint has it. Gone when the app is left.
-  useEffect(() => setMotionPrefLocal(boot.motion), [boot.motion]);
-  useEffect(() => () => { delete document.documentElement.dataset.motion; }, []);
+  useSubscription(() => {
+    setMotionPrefLocal(boot.motion);
+    return () => { delete document.documentElement.dataset.motion; };
+  }, [boot.motion]);
   const motion = useMotionPref(motionPrefOf(boot.motion));
   // "Textgröße" (#857, modules/shared/text-size-pref.ts): the factor of this person's
   // text size as a style element (modules/appearance/ui/text-size-style.tsx); from the
   // bootstrap until the browser's copy is set, so the first paint has it.
   // Gone with the app.
-  useEffect(() => setTextSizeLocal(boot.textSize), [boot.textSize]);
   const textSize = useTextSize(textSizeOf(boot.textSize));
   // "Seiten in voller Breite anzeigen" (#257, modules/document-model/page-width-pref.ts): every
   // page at full width for this person; from the bootstrap until the
   // browser's copy is set, so the first paint has the width.
-  useEffect(() => setFullWidthPagesLocal(boot.fullWidthPages), [boot.fullWidthPages]);
   const allPagesWide = useFullWidthPages(fullWidthPagesOf(boot.fullWidthPages));
-  // "Textkommentare: am Rand / unter dem Dokument" (#387, modules/comments/comment-margin-pref.ts).
-  useEffect(() => setCommentMarginLocal(boot.commentMargin), [boot.commentMargin]);
-  useEffect(() => setStrikeDoneTasksLocal(boot.strikeDoneTasks), [boot.strikeDoneTasks]);
-  // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, modules/shared/whiteboard-canvas-pref.ts).
-  useEffect(() => setWhiteboardCanvasLocal(boot.whiteboardCanvas), [boot.whiteboardCanvas]);
-  useEffect(() => setPageOpenLocal(boot.pageOpen), [boot.pageOpen]);
-  // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts): the person's choice and the spaces' defaults.
-  useEffect(() => setPageModeLocal(boot.pageMode), [boot.pageMode]);
-  useEffect(() => setSpacePageModes(boot.spaces), [boot.spaces]);
-  // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
-  useEffect(() => setNotificationSoundLocal(boot.notificationSound), [boot.notificationSound]);
-  // "Ton beim Abhaken von Aufgaben" (#960, modules/notifications/task-done-sound.ts).
-  useEffect(() => setTaskDoneSoundLocal(boot.taskDoneSound), [boot.taskDoneSound]);
   // "Uhrzeit" (#986, modules/ui/clock.ts): times of day in 24 or 12 hours, from the
   // first bootstrap before anything renders; a change (the settings, the
   // app's device clock) renders the workspace again.
   primeClockPref(boot.clock);
-  useEffect(() => setClockPrefLocal(boot.clock), [boot.clock]);
   useClockVersion();
   // The due groups folded in My tasks (#961, modules/shared/my-tasks-folded.ts); as
   // text, so an unchanged list in a new bootstrap changes nothing.
   const myTasksFolded = (boot.myTasksFolded || []).join("\n");
-  useEffect(() => setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []), [myTasksFolded]);
   // The postpone options of My tasks (#1031, modules/shared/postpone-options.ts); as
   // text, like the folded groups.
   const postponeKey = JSON.stringify(boot.postponeOptions ?? null);
-  useEffect(() => setPostponeOptionsLocal(JSON.parse(postponeKey)), [postponeKey]);
   // Inside the iPhone, iPad and Android app: the app's profiles from the
   // workspace menu and a long press on the own account row (modules/ui/native-app.ts).
   const profileSwitcher = useProfileSwitcherWay();
-  // "Beim Öffnen auf dem Handy" (modules/shared/start-screen.ts): the settings show it.
-  useEffect(() => setStartScreenLocal(boot.startScreen), [boot.startScreen]);
+  // Keep unsaved local choices when an unrelated bootstrap field changes.
+  const appliedPreferences = useRef<{ boot: Bootstrap; myTasksFolded: string; postponeKey: string } | null>(null);
+  useSubscription(() => {
+    if (signedOut) return () => {};
+    const previous = appliedPreferences.current;
+    // "Menü bei Textauswahl" (#200): the editors' text menus read it.
+    // "Seitensymbol" (#214): the page header reads it.
+    // "Neuigkeiten nach Updates" (#223): the settings read it.
+    // "Symbol bei externen Links" (#217, modules/document-model/external-link-icon-pref.ts): off
+    // puts a class on <html> that hides the arrow everywhere in the app;
+    // gone again when the app is left (published pages keep the arrow).
+    if (!previous || previous.boot.textMenu !== boot.textMenu) setTextMenuPrefLocal(boot.textMenu);
+    if (!previous || previous.boot.pageIcon !== boot.pageIcon) setPageIconPrefLocal(boot.pageIcon);
+    if (!previous || previous.boot.updateNotes?.level !== boot.updateNotes?.level) setUpdateNotesLevelLocal(boot.updateNotes?.level);
+    if (!previous || previous.boot.externalLinkIcon !== boot.externalLinkIcon) setExternalLinkIconLocal(boot.externalLinkIcon);
+    if (!previous || previous.boot.discoveryPanels !== boot.discoveryPanels) setDiscoveryPanelsFromServer(boot.discoveryPanels);
+    // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts): the editor's "> " rule.
+    // "Formatierungsleiste" (#235): the editors read it.
+    // The settings level (#294): Settings shows what is up to it.
+    if (!previous || previous.boot.quoteShortcut !== boot.quoteShortcut) setQuoteShortcutLocal(boot.quoteShortcut);
+    if (!previous || previous.boot.formattingToolbar !== boot.formattingToolbar) setFormattingToolbarLocal(boot.formattingToolbar);
+    if (!previous || previous.boot.toolbarLayout !== boot.toolbarLayout || previous.boot.toolbarLayoutDefault !== boot.toolbarLayoutDefault || previous.boot.toolbarLayoutCustom !== boot.toolbarLayoutCustom) setToolbarLayoutFromServer(boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom);
+    if (!previous || previous.boot.settingsLevel !== boot.settingsLevel) setSettingsLevelFromServer(boot.settingsLevel);
+    if (!previous || previous.boot.modules !== boot.modules) setFeatureModulesFromServer(boot.modules);
+    if (!previous || previous.boot.hiddenSidebarTools !== boot.hiddenSidebarTools) setHiddenSidebarToolsFromServer(boot.hiddenSidebarTools);
+    if (!previous || previous.boot.textSize !== boot.textSize) setTextSizeLocal(boot.textSize);
+    if (!previous || previous.boot.fullWidthPages !== boot.fullWidthPages) setFullWidthPagesLocal(boot.fullWidthPages);
+    // "Textkommentare: am Rand / unter dem Dokument" (#387, modules/comments/comment-margin-pref.ts).
+    // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, modules/shared/whiteboard-canvas-pref.ts).
+    // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts): the person's choice and the spaces' defaults.
+    // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
+    // "Ton beim Abhaken von Aufgaben" (#960, modules/notifications/task-done-sound.ts).
+    if (!previous || previous.boot.commentMargin !== boot.commentMargin) setCommentMarginLocal(boot.commentMargin);
+    if (!previous || previous.boot.strikeDoneTasks !== boot.strikeDoneTasks) setStrikeDoneTasksLocal(boot.strikeDoneTasks);
+    if (!previous || previous.boot.whiteboardCanvas !== boot.whiteboardCanvas) setWhiteboardCanvasLocal(boot.whiteboardCanvas);
+    if (!previous || previous.boot.pageOpen !== boot.pageOpen) setPageOpenLocal(boot.pageOpen);
+    if (!previous || previous.boot.pageMode !== boot.pageMode) setPageModeLocal(boot.pageMode);
+    if (!previous || previous.boot.spaces !== boot.spaces) setSpacePageModes(boot.spaces);
+    if (!previous || previous.boot.notificationSound !== boot.notificationSound) setNotificationSoundLocal(boot.notificationSound);
+    if (!previous || previous.boot.taskDoneSound !== boot.taskDoneSound) setTaskDoneSoundLocal(boot.taskDoneSound);
+    if (!previous || previous.boot.clock !== boot.clock) setClockPrefLocal(boot.clock);
+    if (!previous || previous.myTasksFolded !== myTasksFolded) setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []);
+    if (!previous || previous.postponeKey !== postponeKey) setPostponeOptionsLocal(JSON.parse(postponeKey));
+    // "Beim Öffnen auf dem Handy" (modules/shared/start-screen.ts): the settings show it.
+    if (!previous || previous.boot.startScreen !== boot.startScreen) setStartScreenLocal(boot.startScreen);
+    appliedPreferences.current = { boot, myTasksFolded, postponeKey };
+    return subscribeToAppCacheClear(() => {
+      appliedPreferences.current = null;
+    });
+  }, [boot, myTasksFolded, postponeKey, signedOut]);
   // The share dialog loads with its first opening and stays mounted.
   useEffect(() => {
     if (share) setShareMounted(true);
@@ -1072,14 +1096,14 @@ export default function WorkspaceApp({
     if (openingKind === "document" || (openingKind === "database" && parsePageLocation(location.hash)?.rowId)) loadEditor().catch(preloadFailed);
   }, [openingKind, pageId]);
   const linkIcon = useExternalLinkIcon();
-  useEffect(() => {
+  useSubscription(() => {
     const root = document.documentElement;
     root.classList.toggle(HIDE_EXTERNAL_LINK_ICON_CLASS, !linkIcon);
     return () => root.classList.remove(HIDE_EXTERNAL_LINK_ICON_CLASS);
   }, [linkIcon]);
   // "Erledigte Aufgaben durchstreichen" off (#458): done tasks only ticked.
   const strikeDone = useStrikeDoneTasks();
-  useEffect(() => {
+  useSubscription(() => {
     const root = document.documentElement;
     root.classList.toggle(DONE_TASKS_PLAIN_CLASS, !strikeDone);
     return () => root.classList.remove(DONE_TASKS_PLAIN_CLASS);
@@ -1181,7 +1205,7 @@ export default function WorkspaceApp({
     return () => media.removeEventListener("change", update);
   }, []);
   // The address follows the split page (the hash stays the main page's).
-  useEffect(() => {
+  useLayoutSync(() => {
     const url = new URL(location.href);
     if ((url.searchParams.get("split") || null) === split) return;
     if (split) url.searchParams.set("split", split);
@@ -1189,8 +1213,11 @@ export default function WorkspaceApp({
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   }, [split]);
   // The own keyboard shortcuts (modules/ui/keymap.ts) for every global handler.
-  useEffect(() => setKeymapOverrides(boot.shortcuts), [boot.shortcuts]);
-  useSyncExternalStore(subscribeKeymap, activeKeymap, activeKeymap);
+  const followKeymap = useCallback((notify: () => void) => {
+    setKeymapOverrides(boot.shortcuts);
+    return subscribeKeymap(notify);
+  }, [boot.shortcuts]);
+  useSyncExternalStore(followKeymap, activeKeymap, activeKeymap);
   // Sidebar multi-selection (Ctrl/⌘/Shift-click or selection mode on touch).
   const [selectedPages, setSelectedPages] = useState<string[]>([]),
     [selecting, setSelecting] = useState(false),
@@ -1214,7 +1241,7 @@ export default function WorkspaceApp({
   // A page drag by the handle ends with the workspace (no stray drop marks).
   useEffect(() => () => treeHandleEnd.current?.(), []);
   // … and with the phone's drawer (#637).
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!mobile) treeHandleEnd.current?.();
   }, [mobile]);
   const [privateTemplate, setPrivateTemplate] = useState(false);
@@ -1291,7 +1318,6 @@ export default function WorkspaceApp({
   // the workspace (#610). Opened and closed through this handle.
   const palette = useRef<PaletteHandle>(null);
   const openSearch = useCallback((options?: PaletteOpenOptions) => palette.current?.open(options), []);
-  const closeSearch = () => palette.current?.close();
   const searchOpen = () => !!palette.current?.isOpen();
   // A new tab (#444): the quick search; the page picked opens in a new tab
   // of that frame. Nothing is opened before, so Esc leaves the tabs alone.
@@ -1337,10 +1363,17 @@ export default function WorkspaceApp({
     loadCatalog(CATALOG_LOCALE).then(() => setTemplates(true)).catch(notifyError);
   }, [notifyError]);
   // A slow import must not reopen a dismissed dialog or use an old parent.
-  const createVersion = useRef(0);
-  useLayoutEffect(() => {
-    createVersion.current++;
-  }, [create, spaceId, parent, newKind, boot.workspace.id]);
+  const createScope = useMemo(
+    () => create ? { spaceId, parent, newKind, workspaceId: boot.workspace.id } : null,
+    [create, spaceId, parent, newKind, boot.workspace.id],
+  );
+  const templateRequest = useRef<AbortController | null>(null);
+  useLayoutSync(() => {
+    if (!createScope) return;
+    const request = new AbortController();
+    templateRequest.current = request;
+    return () => request.abort();
+  }, [createScope]);
   // The "New page" dialog fetches it ahead, for "From template".
   useEffect(() => {
     if (create) loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
@@ -1348,10 +1381,7 @@ export default function WorkspaceApp({
   const setHtml = useCallback((s: string) => {
     html.current = s;
   }, []);
-  const readHtml = useCallback(
-    () => html.current || dataRef.current?.html || "",
-    [],
-  );
+  const readHtml = useCallback(() => html.current || dataRef.current?.html || "", []);
   const navigationVersion = useRef(0);
   const navigationPending = useRef(false);
   // Set by a workspace switch in the sidebar that changes the address: the
@@ -1361,10 +1391,7 @@ export default function WorkspaceApp({
   // those of the open database's context – the workspace's and its space's
   // (#136).
   const openPageSpace = data?.page.space_id;
-  const tagOptions = useMemo(
-    () => ({ tags: contextOf(boot.taxonomy?.tags ?? [], openPageSpace), createTags: !!boot.taxonomy?.createTags }),
-    [boot.taxonomy, openPageSpace],
-  );
+  const tagOptions = useMemo(() => ({ tags: contextOf(boot.taxonomy?.tags ?? [], openPageSpace), createTags: !!boot.taxonomy?.createTags }), [boot.taxonomy, openPageSpace]);
   // Reloads overlap (after each change, every 10 s, …) and their answers
   // may come in another order: one that started earlier and answers later
   // would put back the state from before a change – the record's old values
@@ -1473,27 +1500,24 @@ export default function WorkspaceApp({
         setData((before) => withPageRows(p, first ? null : before));
       }
     }
-  }, []);
+  }, [localWaiting]);
   refreshRef.current = refresh;
   const refreshInBackground = useCallback(() => {
     refresh().catch(refreshFailed);
   }, [refresh]);
   // A large database's records as its view loaded them (modules/databases/ui/row-window.ts).
-  const setPageRows = useCallback(
-    (pageId: string, update: RowsUpdate) =>
-      setData((d) => {
-        if (!d || d.page.id !== pageId) return d;
-        const next = update(d.rows || [], d.rowsWindow);
-        return { ...d, rows: next.rows, rowsWindow: next.info };
-      }),
-    [],
-  );
+  const setPageRows = useCallback((pageId: string, update: RowsUpdate) =>
+    setData((d) => {
+      if (!d || d.page.id !== pageId) return d;
+      const next = update(d.rows || [], d.rowsWindow);
+      return { ...d, rows: next.rows, rowsWindow: next.info };
+    }), []);
   // The open page, when it was made offline and is not on the server yet.
   const localOpen = data?.offlineNew ? localPageChange(offlineQueue.queue, offlineQueue.failed, data.page.id) : null;
   // Flashcard ratings made offline (modules/study/ui/sync.ts): sent once
   // the connection is back. The sending is loaded only while some wait on
   // this device and the device is online (modules/study/study-pending-flag.ts).
-  useEffect(() => {
+  useSubscription(() => {
     const userId = boot.user.id;
     const run = () => {
       if (!studyPendingFlag() || deviceOffline()) return;
@@ -1532,7 +1556,7 @@ export default function WorkspaceApp({
   );
   // Every state of the open page the server sent (opening, the reload after
   // a change, live refreshes) is the kept copy for the next visit.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!dataState || dataState.page.id !== currentId.current) return;
     const cache = appCache();
     cache.set(pageKey(dataState.page.id), dataState, { version: dataState.page.updated_at, policy: cachePolicy(dataState) });
@@ -1544,7 +1568,8 @@ export default function WorkspaceApp({
   }, [dataState, cachePolicy]);
   // Pages that are gone (trash, permissions) leave the cache; the current
   // workspace's bootstrap is kept for switching back to it.
-  useEffect(() => {
+  useLayoutSync(() => {
+    if (bootRef.current.workspace.id !== bootState.workspace.id) return;
     const cache = appCache();
     const live = new Set(bootState.pages.filter((p) => !p.deleted_at).map((p) => p.id));
     cache.invalidate((key) => {
@@ -1555,7 +1580,7 @@ export default function WorkspaceApp({
   }, [bootState]);
   // A reload, a new tab or the next visit opens this workspace again (#188,
   // modules/workspaces/last-workspace.ts).
-  useEffect(() => {
+  useLayoutSync(() => {
     const cookie = workspaceCookie(bootState.workspace.id);
     if (cookie) document.cookie = cookie;
   }, [bootState.workspace.id]);
@@ -1592,7 +1617,7 @@ export default function WorkspaceApp({
   }, [cachePolicy]);
   // Requests that do not go through api() (uploads, exports …) notice an
   // ended session too.
-  useEffect(() => {
+  useSubscription(() => {
     const original = window.fetch;
     window.fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -1607,7 +1632,7 @@ export default function WorkspaceApp({
     };
   }, []);
   // An invitation link: say what happened and drop it from the address.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!inviteResult) return;
     notify(
       inviteResult === "accepted"
@@ -1619,7 +1644,7 @@ export default function WorkspaceApp({
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!joinResult) return;
     notify(
       joinResult === "joined" || joinResult === "member"
@@ -1633,7 +1658,7 @@ export default function WorkspaceApp({
   }, []);
   // "Back" in the apps (swipe from the edge, Android's back): closes what is
   // open, then goes up and to the place before (modules/settings-kit/app-back.ts).
-  useEffect(() => (nativeApp() ? installAppBack() : undefined), []);
+  useSubscription(() => (nativeApp() ? installAppBack() : () => {}), []);
   // Back and forward (#125, modules/settings-kit/history-nav.ts): the arrows in the top bar
   // follow the tab's history; the desktop app's menu, swipe and mouse
   // buttons come through its bridge. Once per command, also when the key
@@ -1662,15 +1687,15 @@ export default function WorkspaceApp({
     [],
   );
   // The navigation drawer on phones closes on back like a dialog.
-  useEffect(() => (mobile ? addBackCloser(() => setMobile(false)) : undefined), [mobile]);
+  useSubscription(() => (mobile ? addBackCloser(() => setMobile(false)) : () => {}), [mobile, setMobile]);
   // While it is open, and until it has slid out (0.18 s, app/globals.css),
   // screens and pages change without a view transition: on iOS one that
   // captured the page while the drawer slid out of it (Einstellungen in the
   // drawer) left WebKit with a stale picture of the drawer, and the next
   // "Navigation" dimmed the page with the drawer still off screen. The
   // drawer's own slide is the animation (modules/app-shell/view-transition.ts).
-  useEffect(() => {
-    if (!mobile) return;
+  useSubscription(() => {
+    if (!mobile) return () => {};
     const release = holdViewTransitions();
     return () => { window.setTimeout(release, 250); };
   }, [mobile]);
@@ -1681,8 +1706,8 @@ export default function WorkspaceApp({
   // sidebar takes over, and the drawer closes – instead of staying open
   // unseen, taking the next "back" and coming back when the window narrows
   // again. The same when the collapsed sidebar is docked again.
-  useEffect(() => {
-    if (!mobile) return;
+  useSubscription(() => {
+    if (!mobile) return () => {};
     const wide = matchMedia(TABLET_UP_MEDIA);
     const close = () => {
       if (wide.matches && !desktopCollapsed) setMobile(false);
@@ -1690,17 +1715,18 @@ export default function WorkspaceApp({
     close();
     wide.addEventListener("change", close);
     return () => wide.removeEventListener("change", close);
-  }, [mobile, desktopCollapsed]);
+  }, [mobile, desktopCollapsed, setMobile]);
   // Open, the drawer is the place to be: focus moves into it (the page
   // beside it is inert, see .main below), and back to the page when it
   // closes with the focus still in it.
-  useEffect(() => {
-    if (!mobile) return;
+  useSubscription(() => {
+    if (!mobile) return () => {};
     const sidebar = document.querySelector<HTMLElement>(".app-shell > .sidebar");
+    const main = mainRef.current;
     if (sidebar && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
     return () => {
       const active = document.activeElement;
-      if (!active || active === document.body || sidebar?.contains(active)) mainRef.current?.focus({ preventScroll: true });
+      if (!active || active === document.body || sidebar?.contains(active)) main?.focus({ preventScroll: true });
     };
   }, [mobile]);
   // Settings → Konto opens the introduction and the shortcut overlay again.
@@ -1788,7 +1814,7 @@ export default function WorkspaceApp({
         if (layer) setLayers((list) => list.filter((x) => x !== layer));
       }
     },
-    [refresh, offlineQueue],
+    [refresh, offlineQueue, localWaiting],
   );
   // This device's "off" for the panels below pages from before 0.14.1
   // becomes the account's choice once (#1015, modules/document-model/discovery-panels-prefs.ts).
@@ -1815,11 +1841,11 @@ export default function WorkspaceApp({
   const onPaletteOpened = () => {
     if (checklistOpen && !searchTicked) tick("search");
   };
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!checklistOpen || appTicked) return;
     let standalone = false;
     try {
-      standalone = matchMedia("(display-mode: standalone)").matches || !!nativeApp() || inDesktopApp();
+      standalone = window.matchMedia("(display-mode: standalone)").matches || !!nativeApp() || inDesktopApp();
     } catch {}
     if (standalone) tick("app");
   }, [checklistOpen, appTicked, tick]);
@@ -1851,33 +1877,30 @@ export default function WorkspaceApp({
   // otherwise the day was created differently meanwhile (another device,
   // other carried tasks) and opens as it is stored.
   const draftCreations = useRef(new Map<string, Promise<boolean>>());
-  const ensureDraftDay = useCallback(
-    (draftData: PageData) => {
-      const key = draftData.page.id;
-      const known = draftCreations.current.get(key);
-      if (known) return known;
-      const promise = (async () => {
-        const result = await api<{ dayId: string; generation?: string }>("/api/command", {
-          action: "journal.roll",
-          workspaceId: boot.workspace.id,
-          pageId: draftData.draft!.journalId,
-          date: draftData.draft!.date,
-          zone: localZone(),
-          write: true,
-        });
-        const same = result.dayId === draftData.page.id && result.generation === draftData.generation;
-        if (!same) {
-          notify(t("Die Seite für heute wurde inzwischen angelegt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
-          runWorkspaceAction(openPageRef.current(result.dayId));
-        } else refreshInBackground();
-        return same;
-      })();
-      draftCreations.current.set(key, promise);
-      promise.catch(() => draftCreations.current.delete(key));
-      return promise;
-    },
-    [boot.workspace.id, refreshInBackground, notify, t],
-  );
+  const ensureDraftDay = useCallback((draftData: PageData) => {
+    const key = draftData.page.id;
+    const known = draftCreations.current.get(key);
+    if (known) return known;
+    const promise = (async () => {
+      const result = await api<{ dayId: string; generation?: string }>("/api/command", {
+        action: "journal.roll",
+        workspaceId: boot.workspace.id,
+        pageId: draftData.draft!.journalId,
+        date: draftData.draft!.date,
+        zone: localZone(),
+        write: true,
+      });
+      const same = result.dayId === draftData.page.id && result.generation === draftData.generation;
+      if (!same) {
+        notify(t("Die Seite für heute wurde inzwischen angelegt und wird geöffnet.", "Today's page was created meanwhile and opens now."));
+        runWorkspaceAction(openPageRef.current(result.dayId));
+      } else refreshInBackground();
+      return same;
+    })();
+    draftCreations.current.set(key, promise);
+    promise.catch(() => draftCreations.current.delete(key));
+    return promise;
+  }, [boot.workspace.id, refreshInBackground, notify, t]);
   // Today's journal entry without a connection (#333, modules/journal/journal-offline.ts):
   // a page on this device only, whose text is appended to the day once the
   // connection is back. The list lives in localStorage (per person).
@@ -1938,7 +1961,7 @@ export default function WorkspaceApp({
       state: null,
       html: entry.html,
       generation: "offline",
-    } as unknown as PageData;
+    };
   }, []);
   // The editor's text, kept with every change; new text gets a new key.
   const keepOfflineText = useCallback(
@@ -2019,7 +2042,7 @@ export default function WorkspaceApp({
   const flushOfflineDayRef = useRef(flushOfflineDay);
   flushOfflineDayRef.current = flushOfflineDay;
   // Every entry written offline, as soon as there is a connection again.
-  useEffect(() => {
+  useSubscription(() => {
     const flushAll = () => {
       if (deviceOffline()) return;
       for (const entry of readOfflineJournal()) runWorkspaceAction(flushOfflineDay(entry.id));
@@ -2028,8 +2051,8 @@ export default function WorkspaceApp({
     window.addEventListener("online", flushAll);
     return () => window.removeEventListener("online", flushAll);
   }, [readOfflineJournal, flushOfflineDay]);
-  useEffect(() => {
-    if (!hasJournal) return;
+  useSubscription(() => {
+    if (!hasJournal) return () => {};
     let rolled = "";
     const check = () => {
       if (document.visibilityState === "hidden" || !navigator.onLine) return;
@@ -2113,7 +2136,7 @@ export default function WorkspaceApp({
   // My tasks opened (#208): the badge of new tasks goes at once.
   const markTasksSeen = useCallback(() => setBoot((b) => (b.newTasks ? { ...b, newTasks: 0 } : b)), []);
   const focusTitleOf = useRef<string | null>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!shownPage || focusTitleOf.current !== shownPage) return;
     focusTitleOf.current = null;
     const title = document.querySelector<HTMLTextAreaElement>("textarea.page-title");
@@ -2357,7 +2380,7 @@ export default function WorkspaceApp({
         }
       }
     },
-    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, refresh],
+    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, refresh, setMobile, setStatus],
   );
   openPageRef.current = openPage;
   // A page in the other frame (the split view, #279): "In geteilter Ansicht
@@ -2365,13 +2388,10 @@ export default function WorkspaceApp({
   // tabs (phones) it opens normally; between 768 and 1024 px in a new tab.
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
-  const openSplit = useCallback(
-    (id: string, from?: number) => {
-      if (!tabsRef.current.on) return runWorkspaceAction(openPage(id));
-      tabsRef.current.openPlace(`page=${id}`, "side", from);
-    },
-    [openPage],
-  );
+  const openSplit = useCallback((id: string, from?: number) => {
+    if (!tabsRef.current.on) return runWorkspaceAction(openPage(id));
+    tabsRef.current.openPlace(`page=${id}`, "side", from);
+  }, [openPage]);
   // A page in the middle (#859, modules/app-shell/ui/center-page.tsx): the
   // three ways to open a page are its hook's (use-center-page.ts).
   const besideRoom = wide && tabs.on;
@@ -2415,8 +2435,18 @@ export default function WorkspaceApp({
     () => lookShown({ look: boot.look, plainLook: boot.plainLook, lookChoice: boot.lookChoice, personalLook: boot.personalLook }),
     [boot.look, boot.plainLook, boot.lookChoice, boot.personalLook],
   );
-  useEffect(() => syncThemeColor(), [shownLook]);
-  useEffect(() => {
+  const syncedLook = useRef<typeof shownLook | undefined>(undefined);
+  useLayoutSync(() => {
+    if (!document.head || syncedLook.current === shownLook) return;
+    syncThemeColor();
+    syncedLook.current = shownLook;
+  }, [shownLook]);
+  const navigationReady = useRef(false);
+  const announceReady = useEffectEvent(() => {
+    if (hydrated) window.dispatchEvent(new Event(WORKSPACE_READY));
+  });
+  const switchFromNavigation = useEffectEvent(switchWorkspace);
+  useSubscription(() => {
     installTaskFeedback();
     const choice = themeChoice();
     setTheme(choice);
@@ -2561,7 +2591,7 @@ export default function WorkspaceApp({
           screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
         window.history.replaceState(null, "", `${location.pathname}#${back}`);
         if (workspace && /^[0-9a-f-]{36}$/i.test(workspace) && workspace !== currentWorkspace.current)
-          runWorkspaceAction(switchWorkspace(workspace));
+          runWorkspaceAction(switchFromNavigation(workspace));
         if (text !== null) openSearch({ query: text.slice(0, 200) });
       }
     };
@@ -2609,7 +2639,7 @@ export default function WorkspaceApp({
         if (target) {
           e.preventDefault();
           cancelPendingSequence();
-          if (target.id !== currentWorkspace.current) runWorkspaceAction(switchWorkspace(target.id));
+          if (target.id !== currentWorkspace.current) runWorkspaceAction(switchFromNavigation(target.id));
           return;
         }
       }
@@ -2659,6 +2689,10 @@ export default function WorkspaceApp({
     window.addEventListener("online", network);
     window.addEventListener("offline", network);
     window.addEventListener(SIGNED_OUT_EVENT, signedOut);
+    if (!navigationReady.current) {
+      navigationReady.current = true;
+      announceReady();
+    }
     return () => {
       stopTheme();
       window.removeEventListener("hashchange", navigate);
@@ -2667,13 +2701,13 @@ export default function WorkspaceApp({
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [initial.pages, openPage, notify, openSearch, refreshInBackground]);
-  useEffect(() => {
-    if (hydrated) window.dispatchEvent(new Event(WORKSPACE_READY));
+  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t]);
+  useLayoutSync(() => {
+    if (hydrated && navigationReady.current) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (screen === "home") return;
-    routePendingDone();
+    if (document.documentElement.hasAttribute(ROUTE_PENDING_ATTRIBUTE)) routePendingDone();
     setRouteSettled(true);
   }, [screen]);
   const templateUsed = useRef(false);
@@ -2720,8 +2754,8 @@ export default function WorkspaceApp({
   // a device short of room), their code loads ahead in the background once
   // the page is up: a page made offline later in this session opens all the
   // same instead of "Not available offline".
-  useEffect(() => {
-    if (!offlineKeep.enabled) return;
+  useSubscription(() => {
+    if (!offlineKeep.enabled) return () => {};
     let stopped = false;
     const timer = setTimeout(() => {
       offlineMarker().then((marker) => {
@@ -2750,7 +2784,7 @@ export default function WorkspaceApp({
   const notificationSoundCheck = useRef<() => void>(() => {});
   const live = useWorkspaceSignals(boot.user.id, boot.workspace.id, currentId, refresh, notificationSoundCheck, !signedOut);
   useNotificationSoundAlerts(boot.user.id, boot.notifications, live, notificationSoundCheck);
-  useEffect(() => {
+  useSubscription(() => {
     let polling = false;
     // Paused while the tab is hidden, made up for when it is shown (#383).
     return visiblePoll(() => {
@@ -2764,8 +2798,8 @@ export default function WorkspaceApp({
     }, live ? LIVE_REFRESH_MS : POLL_REFRESH_MS);
   }, [refresh, live]);
   // With the signal, the open page in between: the person stays present on it.
-  useEffect(() => {
-    if (!live) return;
+  useSubscription(() => {
+    if (!live) return () => {};
     let polling = false;
     return visiblePoll(() => {
       if (polling) return;
@@ -2831,41 +2865,45 @@ export default function WorkspaceApp({
   askRef.current = ask;
   const openAsk = (question: string) => {
     setMobile(false);
+    setAskMounted(true);
+    setComments(false);
+    evictDock();
     setAsk({ question, n: Date.now() + Math.random() });
   };
   // The panel and the comments share the right edge: opening one closes
   // the other, so neither squeezes the page or covers the other.
   const askOpen = !!ask;
   const [askMounted, setAskMounted] = useState(false);
-  useEffect(() => {
-    if (!askOpen) return;
-    setAskMounted(true);
-    setComments(false);
-    evictDock();
-  }, [askOpen]);
-  useEffect(() => {
-    if (!comments) return;
+  const showCommentsPanel = () => {
     setAsk(null);
     evictDock();
-  }, [comments]);
+    setComments(true);
+  };
   // The docked side panel of a record or a PDF (#392, modules/app-shell/side-dock.ts)
   // takes the same edge: opening it closes the other two.
   const dock = useSyncExternalStore(subscribeDock, dockState, serverDockState);
-  useEffect(() => {
-    if (!dock) return;
-    setAsk(null);
-    setComments(false);
-    // Opened from a hit of the search (its menu): the search closes.
-    if (searchOpen()) closeSearch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dock?.owner]);
+  useSubscription(() => {
+    let owner: string | undefined;
+    const changed = () => {
+      const next = dockState()?.owner;
+      if (next === owner) return;
+      owner = next;
+      if (next === undefined) return;
+      setAsk(null);
+      setComments(false);
+      if (palette.current?.isOpen()) palette.current.close();
+    };
+    const stop = subscribeDock(changed);
+    changed();
+    return stop;
+  }, []);
   // Narrow wide screens (an iPad, a small window): the panel lies over the
   // page; pinned beside it, the sidebar makes room while the panel is open
   // and comes back when it closes or lies over the page again – unless the
   // person changed it in between.
   const askDockedNarrow = askOpen && askPinned && askNarrowWindow;
   const askCollapsed = useRef(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (askDockedNarrow) {
       if (!desktopCollapsed) {
         askCollapsed.current = true;
@@ -2912,7 +2950,9 @@ export default function WorkspaceApp({
         if (screenRef.current === "page" && dataRef.current) setFocusMode((v) => !v);
         break;
       case "comments":
-        if (screenRef.current === "page" && dataRef.current && commentsShownRef.current) setComments((v) => !v);
+        if (screenRef.current !== "page" || !dataRef.current || !commentsShownRef.current) break;
+        if (comments) setComments(false);
+        else showCommentsPanel();
         break;
       case "ask":
         // Closed: opens. Open: focus moves into it, or – from inside – it closes.
@@ -3048,10 +3088,10 @@ export default function WorkspaceApp({
   };
   // The journal used last ("Journal: Heute", its shortcut).
   const usedJournal = data?.page.kind === "journal" ? data.page.id : data?.journalDay?.journalId || null;
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!usedJournal) return;
     try {
-      localStorage.setItem(LAST_JOURNAL, usedJournal);
+      window.localStorage.setItem(LAST_JOURNAL, usedJournal);
     } catch {}
   }, [usedJournal]);
   // Phones: the bottom bar steps aside while the keyboard is open.
@@ -3234,11 +3274,19 @@ export default function WorkspaceApp({
     shareSpace = boot.spaces.find((s) => s.id === data?.page.space_id);
   // Links in documents show the icons of these pages (#96) and follow
   // their changes like titles do (modules/editor-kit/ui/page-link-icons.tsx).
-  useEffect(() => setLinkTargetPages(activePages), [activePages]);
   // Tags in the text (#984, modules/documents/ui/tag-mention-view.tsx): their look and where they lead.
-  useEffect(() => setMentionTags(boot.taxonomy?.tags ?? []), [boot.taxonomy]);
   // Editors deep below read whether pages may be created here (#118).
-  useEffect(() => setCanCreatePages(canCreate), [canCreate]);
+  useSubscription(() => {
+    if (signedOut) return () => {};
+    setLinkTargetPages(activePages);
+    setMentionTags(boot.taxonomy?.tags ?? []);
+    setCanCreatePages(canCreate);
+    return subscribeToAppCacheClear(() => {
+      setLinkTargetPages([]);
+      setMentionTags([]);
+      setCanCreatePages(false);
+    });
+  }, [activePages, boot.taxonomy, canCreate, signedOut]);
   // A page created from inside a document (a table turned into a database,
   // #118) shows in the sidebar at once instead of on the next poll.
   useWindowListener("flowplan:pages-changed", refreshInBackground);
@@ -3419,17 +3467,16 @@ export default function WorkspaceApp({
   const branchPage = treeBranch ? activePages.find((p) => p.id === treeBranch) : undefined;
   const branchRef = useRef<string | null>(null);
   branchRef.current = branchPage ? branchPage.id : null;
-  useEffect(() => {
-    setTreeBranchState(readBranch(localStorage, boot.workspace.id, boot.pages));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boot.workspace.id]);
-  // Its page deleted or gone: the whole tree, also after a reload.
-  useEffect(() => {
-    if (treeBranch && !branchPage) {
+  const branchWorkspace = useRef<string | null>(null);
+  useLayoutSync(() => {
+    if (branchWorkspace.current !== boot.workspace.id) {
+      branchWorkspace.current = boot.workspace.id;
+      setTreeBranchState(readBranch(window.localStorage, boot.workspace.id, boot.pages));
+    } else if (treeBranch && !branchPage) {
       setTreeBranchState(null);
-      writeBranch(localStorage, boot.workspace.id, null);
+      writeBranch(window.localStorage, boot.workspace.id, null);
     }
-  }, [treeBranch, branchPage, boot.workspace.id]);
+  }, [treeBranch, branchPage, boot.workspace.id, boot.pages]);
   const setTreeBranch = (id: string | null, { moveFocus = false } = {}) => {
     const before = branchRef.current;
     if (id === before) return;
@@ -3465,7 +3512,7 @@ export default function WorkspaceApp({
   // Opening a page outside the branch leaves it. Not for the page the app
   // opens with (the address after a reload): only changes after that.
   const branchSeen = useRef<{ armed: boolean; page: string | null }>({ armed: false, page: null });
-  useEffect(() => {
+  useLayoutSync(() => {
     const seen = branchSeen.current;
     if (screen === "page" && pageId) {
       const branch = branchRef.current;
@@ -3497,7 +3544,7 @@ export default function WorkspaceApp({
   };
   // Opening a page unfolds its space.
   const openSpaceId = openingPage?.space_id;
-  useEffect(() => {
+  const unfoldOpenSpace = useEffectEvent(() => {
     // Not a library (#329): its book navigation leads on, the tree stays folded.
     if (openSpaceId && !boot.spaces.find((sp) => sp.id === openSpaceId)?.library) foldSpace(openSpaceId, false);
     // In a sub-space (#818): its folders and the space it sits in open too.
@@ -3507,7 +3554,12 @@ export default function WorkspaceApp({
       const top = chain[chain.length - 1];
       folds.change(Object.fromEntries([...chain.filter((sp) => sp.parent_id).map((sp) => [`so:${sp.id}`, true]), [`s:${top.id}`, false]]));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  const unfoldedSpace = useRef<typeof openSpaceId>(undefined);
+  useLayoutSync(() => {
+    if (unfoldedSpace.current === openSpaceId) return;
+    unfoldedSpace.current = openSpaceId;
+    unfoldOpenSpace();
   }, [openSpaceId]);
   // The space one is in (#317) – where the template gallery looks and a page
   // made from a template goes: the open page's, else the one of the page
@@ -4303,9 +4355,9 @@ export default function WorkspaceApp({
   // window (sessionStorage), and on phones whether its screen shows.
   const docListKey = `flowplan.doclist-place:${boot.workspace.id}`;
   const [docPlaceChosen, setDocPlaceChosen] = useState<DocPlace | null>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     try {
-      setDocPlaceChosen(parsePlace(sessionStorage.getItem(docListKey)));
+      setDocPlaceChosen(parsePlace(window.sessionStorage.getItem(docListKey)));
     } catch {
       setDocPlaceChosen(null);
     }
@@ -4322,7 +4374,11 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (mobile) setDocListScreen(false);
   }, [mobile]);
-  useEffect(() => setDocListScreen(false), [screen, pageId]);
+  const [listLocation, setListLocation] = useState({ screen, pageId });
+  if (listLocation.screen !== screen || listLocation.pageId !== pageId) {
+    setListLocation({ screen, pageId });
+    setDocListScreen(false);
+  }
   const docIndex = useMemo(() => docListIndex(activePages), [activePages]);
   const docPlace = useMemo(
     () => docListPlace(docPlaceChosen, activePages, boot.spaces, activePages.find((p) => p.id === pageId)),
@@ -4523,24 +4579,29 @@ export default function WorkspaceApp({
   // After a page is dropped elsewhere in the tree, the other pages move up
   // or down to make room smoothly instead of jumping (FLIP from the
   // positions measured at the drop).
+  const treeLayout = useMemo(
+    () => ({ treeIndex, treeFilter, treeBranch, keys: folds.keys, revealed, recordFolds, spaces: boot.spaces }),
+    [treeIndex, treeFilter, treeBranch, folds.keys, revealed, recordFolds, boot.spaces],
+  );
   const treeRoot = useRef<HTMLDivElement>(null),
-    treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
-  const treeItems = () =>
-    [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
+    treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number; layout: typeof treeLayout } | null>(null);
+  const treeItems = useCallback(() =>
+    [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])], []);
   function markTreeMove() {
     const root = treeRoot.current;
     if (!root) return;
     const items = treeItems();
     treeMove.current = {
+      layout: treeLayout,
       at: flipList(root, items, (el) => (el as HTMLElement).dataset.pageId, null),
       order: items.map((el) => el.dataset.pageId!),
       time: Date.now(),
     };
   }
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const move = treeMove.current,
       root = treeRoot.current;
-    if (!move || !root) return;
+    if (!move || !root || move.layout === treeLayout) return;
     if (Date.now() - move.time > 4000) {
       treeMove.current = null;
       return;
@@ -4550,7 +4611,7 @@ export default function WorkspaceApp({
     if (sameRelativeOrder(move.order, order) && order.length === move.order.length) return;
     treeMove.current = null;
     flipList(root, items, (el) => (el as HTMLElement).dataset.pageId, move.at, { duration: 220 });
-  });
+  }, [treeItems, treeLayout]);
   // The pages of a level of the tree, in order.
   const treeLevel = (parentId: string | null, sid: string) =>
     (treeIndex.get(parentId ?? `space:${sid}`) || []).filter(
@@ -5421,7 +5482,7 @@ export default function WorkspaceApp({
               icon: Bell,
               run: () => runWorkspaceAction(act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following })),
             },
-            ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) }] : []),
+            ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: showCommentsPanel }] : []),
             { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
             { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
@@ -5716,6 +5777,7 @@ export default function WorkspaceApp({
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
     <div
+      ref={e2eBuild ? countWorkspaceRender : undefined}
       data-motion={motionAttribute(motion)}
       className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
       style={
@@ -6791,7 +6853,7 @@ export default function WorkspaceApp({
                   title={t("Kommentare", "Comments")}
                   aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
                   className={`icon-button comments-button${comments ? " active" : ""}${openComments ? " has-count" : comments ? "" : " topbar-phone-hidden"}`}
-                  onClick={() => setComments(!comments)}
+                  onClick={() => comments ? setComments(false) : showCommentsPanel()}
                 >
                   <ChatCircle size={20} />
                   {openComments > 0 && <small className="comments-count">{openComments}</small>}
@@ -6876,7 +6938,7 @@ export default function WorkspaceApp({
                           )}
                         </PageMenu.Group>
                         {!data.encrypted && commentsShown && !openComments && !comments && (
-                          <PageMenu.Item className="dropdown-item" onSelect={() => setComments(true)}>
+                          <PageMenu.Item className="dropdown-item" onSelect={showCommentsPanel}>
                             <ChatCircle />
                             {t("Kommentare", "Comments")}
                           </PageMenu.Item>
@@ -7523,7 +7585,7 @@ export default function WorkspaceApp({
                       canReset={!!data.locked.canReset}
                       onUnlocked={refresh}
                     />
-                  ) : data.page.kind === "database" ? (
+                  ) : isOpenDatabase(data) ? (
                     <>
                       {!recordFull && (
                         <OfflinePending
@@ -8428,10 +8490,11 @@ export default function WorkspaceApp({
             : null
         }
         onTemplates={() => {
-          const version = createVersion.current;
+          const request = templateRequest.current;
+          if (!request || !createScope) return;
           loadCatalog(CATALOG_LOCALE).then(() => {
-            if (version !== createVersion.current) return;
-            setTemplatesFor({ spaceId, parent });
+            if (request.signal.aborted) return;
+            setTemplatesFor({ spaceId: createScope.spaceId, parent: createScope.parent });
             setCreate(false);
             setTemplates(true);
           }).catch(notifyError);
@@ -8644,7 +8707,11 @@ export default function WorkspaceApp({
         fields={(pid) =>
           data?.page.id === pid ? data.database?.fields || [] : []
         }
-        row={(pid, id) => data?.page.id === pid ? data.rows.find((r) => r.id === id) : undefined}
+        row={(pid, id) => {
+          if (data?.page.id !== pid) return undefined;
+          if (!data.rows) throw new TypeError("Missing rows for an offline record conflict");
+          return data.rows.find((r) => r.id === id);
+        }}
         resolve={offlineQueue.resolve}
       />
       {(share || shareMounted) && (
@@ -9604,7 +9671,8 @@ export default function WorkspaceApp({
 // Who else has the page open: avatars pop in when someone arrives and
 // shrink away when they leave.
 function PresenceAvatars({ users }: { users: { id: string; name: string }[] }) {
-  const shown = useLeaving(users, (u) => u.id);
+  const idOf = useCallback((u: { id: string }) => u.id, []);
+  const shown = useLeaving(users, idOf);
   return (
     <div className="presence">
       {shown.map(({ item: u, leaving }) => (

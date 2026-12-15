@@ -40,7 +40,7 @@ export async function preparePostgres(url: string) {
         await client.connect();
         while (created.length) await dropSchema(client, created.shift()!);
       } finally {
-        await client.end().catch(() => {});
+        await Promise.allSettled([client.end()]);
       }
     });
   return schema;

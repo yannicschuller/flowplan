@@ -54,24 +54,24 @@ export function useConversation(channelId: string, around: number | null) {
     const messages = state.channelId === channelId ? state.messages.filter(unsent) : [];
     setState({ ...EMPTY, channelId, around, messages });
   }
-  const current = useLiveRef(state);
+  const currentRef = useLiveRef(state);
   const latest = useRef(0);
   const lifetime = useRef<AbortSignal | null>(null);
   const pendingRefresh = useRef(false);
   const busyOlder = useRef<AbortSignal | null>(null);
   const catchUp = useCallback(async (initial?: Page) => {
     const signal = lifetime.current;
-    if (!signal || signal.aborted || current.current?.channelId !== channelId) return;
-    const before = initial ?? current.current;
-    if (!initial && !current.current.loaded) {
+    if (!signal || signal.aborted || currentRef.current?.channelId !== channelId) return;
+    const before = initial ?? currentRef.current;
+    if (!initial && !currentRef.current.loaded) {
       pendingRefresh.current = true;
       return;
     }
-    if (!initial && current.current.error) return;
+    if (!initial && currentRef.current.error) return;
     const request = ++latest.current;
     const loaded = before.messages.filter((m) => !unsent(m)).length;
     const limit = String(Math.min(100, Math.max(50, loaded)));
-    const linked = !!initial && current.current.around !== null;
+    const linked = !!initial && currentRef.current.around !== null;
     let after = linked ? lastStoredSeq(initial.messages) : null;
     try {
       do {
@@ -97,14 +97,14 @@ export function useConversation(channelId: string, around: number | null) {
     } catch (error) {
       refreshFailed(error);
     }
-  }, [channelId, current]);
+  }, [channelId, currentRef]);
 
   const firstPage = useCallback(async (signal: AbortSignal) => {
     lifetime.current = signal;
     pendingRefresh.current = false;
     if (around === -1) return null;
     return fetchPage(channelId, around !== null ? { before: String(around + 25), limit: "50" } : { limit: "50" }, signal);
-  }, [channelId, around]);
+  }, [around, channelId]);
   useAbortableTask(firstPage, {
     onSuccess(page) {
       if (!page) return;
@@ -119,24 +119,27 @@ export function useConversation(channelId: string, around: number | null) {
   useChatChanges(channelId, catchUp);
 
   const loadOlder = useCallback(async () => {
-    const s = current.current;
+    const s = currentRef.current;
     const signal = lifetime.current;
     if (!signal || signal.aborted || busyOlder.current === signal || !s?.hasOlder || s.channelId !== channelId) return;
     const first = firstStoredSeq(s.messages);
     if (first === null) return;
     busyOlder.current = signal;
-    try {
-      const page = await fetchPage(channelId, { before: String(first), limit: "50" }, signal);
-      if (signal.aborted) return;
-      setState((x) => firstStoredSeq(x.messages) !== first ? x : ({
-        ...x, messages: mergeMessages(page.messages, x.messages), refs: mergeRefs(page.refs, x.refs), hasOlder: !!page.hasOlder,
-      }));
-    } catch (error) {
-      refreshFailed(error);
-    } finally {
+    const work = async () => {
+      try {
+        const page = await fetchPage(channelId, { before: String(first), limit: "50" }, signal);
+        if (signal.aborted) return;
+        setState((x) => firstStoredSeq(x.messages) !== first ? x : ({
+          ...x, messages: mergeMessages(page.messages, x.messages), refs: mergeRefs(page.refs, x.refs), hasOlder: !!page.hasOlder,
+        }));
+      } catch (error) {
+        refreshFailed(error);
+      }
+    };
+    await work().finally(() => {
       if (busyOlder.current === signal) busyOlder.current = null;
-    }
-  }, [channelId, current]);
+    });
+  }, [channelId, currentRef]);
 
   const put = useCallback((messages: ChatMessage[]) => setState((s) => s.channelId === channelId ? { ...s, messages: mergeMessages(s.messages, messages) } : s), [channelId]);
   const drop = useCallback((id: string) => setState((s) => ({ ...s, messages: s.messages.filter((m) => m.id !== id) })), []);
@@ -155,17 +158,20 @@ export function useThread(channelId: string | null, messageId: string | null) {
     setState({ ...EMPTY_THREAD, scope: { channelId, messageId } });
   }
   const latest = useRef(0);
-  const current = useLiveRef(state);
+  const currentRef = useLiveRef(state);
   const load = useCallback(async (signal?: AbortSignal) => {
-    const before = current.current;
+    const before = currentRef.current;
     if (!scope.messageId || before?.scope !== scope) return;
     const request = ++latest.current;
     try {
       const data = await api<{ parent: ChatMessage; replies: ChatMessage[]; refs: ChatRefs }>(
         `/api/chat/thread?message=${scope.messageId}`, undefined, {}, signal,
       );
-      if (signal?.aborted || request !== latest.current || current.current?.scope !== scope) return;
-      if (data.parent.id !== scope.messageId || data.parent.channelId !== scope.channelId || !Array.isArray(data.replies) || !data.refs) throw new Error("Invalid chat thread");
+      if (signal?.aborted || request !== latest.current || currentRef.current?.scope !== scope) return;
+      if (data.parent.id !== scope.messageId || data.parent.channelId !== scope.channelId || !Array.isArray(data.replies) || !data.refs) {
+        setState((s) => s.scope === scope ? { ...s, error: friendlyError(new Error("Invalid chat thread")) } : s);
+        return;
+      }
       const previous = new Set(before.replies);
       setState((s) => {
         if (s.scope !== scope) return s;
@@ -173,9 +179,9 @@ export function useThread(channelId: string | null, messageId: string | null) {
         return { scope, parent: data.parent, replies: mergeMessages(keep, data.replies), refs: data.refs, error: null };
       });
     } catch (error) {
-      if (!signal?.aborted && request === latest.current && current.current?.scope === scope) setState((s) => s.scope === scope ? { ...s, error: friendlyError(error) } : s);
+      if (!signal?.aborted && request === latest.current && currentRef.current?.scope === scope) setState((s) => s.scope === scope ? { ...s, error: friendlyError(error) } : s);
     }
-  }, [scope, current]);
+  }, [scope, currentRef]);
   useAbortableTask(load, { onError: refreshFailed });
   useChatChanges(channelId, load);
   const put = useCallback((replies: ChatMessage[]) => setState((s) => s.scope === scope ? { ...s, replies: mergeMessages(s.replies, replies) } : s), [scope]);

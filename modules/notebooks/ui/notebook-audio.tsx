@@ -16,7 +16,7 @@
 //   reached yet is dimmed. "Play from here" (or a long press with a finger)
 //   on a stroke jumps to when it was written.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffectEvent, useMemo, useRef, useState, type RefObject, useCallback } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -107,7 +107,7 @@ export function useNotebookAudio({
   userId,
   editor,
   canEdit,
-  scroller,
+  scroller: scrollerRef,
   onError,
   off = false,
 }: {
@@ -125,18 +125,18 @@ export function useNotebookAudio({
   const t = useT();
   const placeMenu = useMenuPlacement();
   const scope = useMemo(() => ({ userId, pageId, off }), [userId, pageId, off]);
-  const active = useLiveRef(scope);
+  const activeRef = useLiveRef(scope);
   const [displayed, setDisplayed] = useState(scope);
   const base = `/api/pages/${pageId}/recordings`;
   const { stampRef } = editor;
   const [info, setInfo] = useState<Info | null>(null);
   const [status, setStatusState] = useState<Status>({ kind: "idle" });
   const statusRef = useRef(status);
-  const setStatus = useCallback((next: Status) => {
-    if (active.current !== scope) return;
+  const setStatus = (next: Status) => {
+    if (activeRef.current !== scope) return;
     statusRef.current = next;
     setStatusState(next);
-  }, [active, scope]);
+  };
   const [elapsed, setElapsed] = useState(0);
   const [level, setLevel] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -149,19 +149,19 @@ export function useNotebookAudio({
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; meter?: number; push?: ReturnType<typeof setInterval> }>({});
   const uploading = useRef<Promise<void> | null>(null);
   const lifetime = useRef<{ scope: typeof scope; signal: AbortSignal } | null>(null);
-  const stillOwner = useCallback(() => (active.current ?? lifetime.current?.scope) === scope, [active, scope]);
-  const reportFailure = useCallback((cause: Error) => {
-    if (active.current === scope && lifetime.current && cause?.name !== "AbortError")
+  const stillOwner = useCallback(() => (activeRef.current ?? lifetime.current?.scope) === scope, [activeRef, scope]);
+  const reportFailure = (cause: Error) => {
+    if (activeRef.current === scope && lifetime.current && cause?.name !== "AbortError")
       onError(cause?.message || t("Anfrage fehlgeschlagen", "Request failed"));
-  }, [active, onError, scope, t]);
+  };
 
   // ---- The list ----
   const load = useCallback(async (signal?: AbortSignal) => {
     if (scope.off) return null;
     const data = await api<Info>(base, undefined, {}, signal);
-    if (!signal?.aborted && active.current === scope) setInfo(data);
+    if (!signal?.aborted && activeRef.current === scope) setInfo(data);
     return data;
-  }, [active, base, scope]);
+  }, [activeRef, base, scope]);
   useAbortableTask(load, {
     onStart: () => {
       setDisplayed(scope);
@@ -182,10 +182,10 @@ export function useNotebookAudio({
   const refreshPending = useCallback(async (signal?: AbortSignal) => {
     if (!canEdit || !userId || scope.off) return;
     const list = await pendingSessions(userId, pageId);
-    if (signal?.aborted || active.current !== scope) return;
+    if (signal?.aborted || activeRef.current !== scope) return;
     const recordingId = liveRef.current?.session.id;
     setPending(list.filter((s) => s.id !== recordingId && !(s.state === "recording" && Date.now() - s.updatedAt < 20_000) && s.bytes > 0));
-  }, [active, canEdit, pageId, scope, userId]);
+  }, [activeRef, canEdit, pageId, scope, userId]);
   useAbortableTask(refreshPending, {
     onStart: () => setPending([]),
     onError: (cause) => {
@@ -203,88 +203,86 @@ export function useNotebookAudio({
   }, [base]);
   // Sends what the server does not have yet; with `finish` the recording is
   // then stored. Resumes from the server's size (a retry, a reload).
-  const send = useCallback(
-    async (session: StoredSession, finish: boolean, onProgress?: (share: number) => void): Promise<NotebookRecording | null> => {
-      const checkOwner = () => {
-        if (!stillOwner()) throw new DOMException("Recording owner changed", "AbortError");
-      };
+  const send = useCallback(async (session: StoredSession, finish: boolean, onProgress?: (share: number) => void): Promise<NotebookRecording | null> => {
+    const checkOwner = () => {
+      if (!stillOwner()) throw new DOMException("Recording owner changed", "AbortError");
+    };
+    checkOwner();
+    const state = await statusOf(session.id);
+    if (state.finished) return state.recording || null;
+    let size = state.size;
+    const blob = await sessionBlob(session.id, session.mime);
+    if (blob.size < session.bytes && size < session.bytes) throw new UploadError(serverMessage("Die Aufnahme ist unvollständig."), 409);
+    const chunk = info?.chunkBytes || RECORDING_CHUNK_BYTES;
+    let restarts = 0;
+    for (let range = nextUploadRange(size, blob.size, chunk); range; range = nextUploadRange(size, blob.size, chunk)) {
       checkOwner();
-      const state = await statusOf(session.id);
-      if (state.finished) return state.recording || null;
-      let size = state.size;
-      const blob = await sessionBlob(session.id, session.mime);
-      if (blob.size < session.bytes && size < session.bytes) throw new UploadError(serverMessage("Die Aufnahme ist unvollständig."), 409);
-      const chunk = info?.chunkBytes || RECORDING_CHUNK_BYTES;
-      let restarts = 0;
-      for (let range = nextUploadRange(size, blob.size, chunk); range; range = nextUploadRange(size, blob.size, chunk)) {
+      const query = new URLSearchParams({ upload: session.id, offset: String(range.start), type: session.mime });
+      const response = await fetch(`${base}?${query}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: blob.slice(range.start, range.end),
+        credentials: "same-origin",
+      });
+      if (response.status === 409 && restarts++ < 3) {
         checkOwner();
-        const query = new URLSearchParams({ upload: session.id, offset: String(range.start), type: session.mime });
-        const response = await fetch(`${base}?${query}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: blob.slice(range.start, range.end),
-          credentials: "same-origin",
-        });
-        if (response.status === 409 && restarts++ < 3) {
-          checkOwner();
-          const latest = await statusOf(session.id);
-          if (latest.finished) return latest.recording || null;
-          size = latest.size;
-          continue;
-        }
-        const data = await uploadAnswer(response);
-        if (data.size < range.end) throw new UploadError(serverMessage("Anfrage fehlgeschlagen"), 502);
-        size = data.size;
-        if (liveRef.current?.session.id === session.id) liveRef.current.uploaded = size;
-        onProgress?.(blob.size ? size / blob.size : 1);
+        const latest = await statusOf(session.id);
+        if (latest.finished) return latest.recording || null;
+        size = latest.size;
+        continue;
       }
-      if (!finish) return null;
-      checkOwner();
-      const answer = await api<{ recording: NotebookRecording }>(base, { action: "finish", recId: session.id, name: session.name, durationMs: session.durationMs });
-      return answer.recording;
-    },
-    [base, info?.chunkBytes, statusOf, stillOwner],
-  );
-  const finishUpload = useCallback(
-    async (session: StoredSession) => {
-      setStatus({ kind: "uploading", progress: 0, name: session.name });
-      // Pieces sent while recording: wait for them, then go on from there.
-      await uploading.current;
-      let lastError: Error | undefined;
-      for (let attempt = 0; attempt < 4; attempt++) {
-        try {
-          const recording = await send(session, true, (progress) => setStatus({ kind: "uploading", progress, name: session.name }));
-          if (recording?.id !== session.id) throw new UploadError(serverMessage("Anfrage fehlgeschlagen"), 502);
-          await removeSession(session.id);
-          if (active.current !== scope) return;
-          setPending((list) => list.filter((item) => item.id !== session.id));
-          setStatus({ kind: "idle" });
-          setInfo((now) => (now ? { ...now, recordings: [...now.recordings.filter((r) => r.id !== recording.id), recording] } : now));
-          setNotice(t(`„${session.name}“ ist gespeichert.`, `“${session.name}” is saved.`));
-          if (lifetime.current) {
-            load(lifetime.current.signal).catch(reportFailure);
-            refreshPending().catch(reportFailure);
-          }
-          return;
-        } catch (e) {
-          lastError = e instanceof Error ? e : undefined;
-          // Refused (too long, quota, rights): no point in trying again.
-          if (lastError?.name === "AbortError" || attempt === 3) break;
-          if ((e instanceof UploadError || e instanceof ApiError) && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break;
-          await new Promise((done) => setTimeout(done, 1500 * (attempt + 1)));
-        }
+      const data = await uploadAnswer(response);
+      if (data.size < range.end) throw new UploadError(serverMessage("Anfrage fehlgeschlagen"), 502);
+      size = data.size;
+      if (liveRef.current?.session.id === session.id) liveRef.current.uploaded = size;
+      onProgress?.(blob.size ? size / blob.size : 1);
+    }
+    if (!finish) return null;
+    checkOwner();
+    const answer = await api<{ recording: NotebookRecording }>(base, { action: "finish", recId: session.id, name: session.name, durationMs: session.durationMs });
+    return answer.recording;
+  }, [base, info?.chunkBytes, statusOf, stillOwner]);
+  const finishUpload = async (session: StoredSession) => {
+    setStatus({ kind: "uploading", progress: 0, name: session.name });
+    // Pieces sent while recording: wait for them, then go on from there.
+    await uploading.current;
+    let lastError: Error | undefined;
+    const attemptUpload = async () => {
+      const recording = await send(session, true, (progress) => setStatus({ kind: "uploading", progress, name: session.name }));
+      if (recording?.id !== session.id) throw new UploadError(serverMessage("Anfrage fehlgeschlagen"), 502);
+      await removeSession(session.id);
+      if (activeRef.current !== scope) return;
+      setPending((list) => list.filter((item) => item.id !== session.id));
+      setStatus({ kind: "idle" });
+      setInfo((now) => (now ? { ...now, recordings: [...now.recordings.filter((r) => r.id !== recording.id), recording] } : now));
+      setNotice(t(`„${session.name}“ ist gespeichert.`, `“${session.name}” is saved.`));
+      if (lifetime.current) {
+        load(lifetime.current.signal).catch(reportFailure);
+        refreshPending().catch(reportFailure);
       }
-      const message =
-        lastError?.message && lastError.name !== "AbortError" && !(lastError instanceof TypeError)
-          ? lastError.message
-          : t("Die Aufnahme konnte nicht hochgeladen werden. Sie bleibt auf diesem Gerät.", "The recording could not be uploaded. It stays on this device.");
-      setStatus({ kind: "failed", session, message });
-    },
-    [active, load, refreshPending, reportFailure, scope, send, setStatus, t],
-  );
+    };
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        await attemptUpload();
+        return;
+      } catch (e) {
+        lastError = e instanceof Error ? e : undefined;
+        // Refused (too long, quota, rights): no point in trying again.
+        if (lastError?.name === "AbortError" || attempt === 3) break;
+        if ((e instanceof UploadError || e instanceof ApiError) && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break;
+        const delay = 1500 * (attempt + 1);
+        await new Promise((done) => setTimeout(done, delay));
+      }
+    }
+    const message =
+      lastError?.message && lastError.name !== "AbortError" && !(lastError instanceof TypeError)
+        ? lastError.message
+        : t("Die Aufnahme konnte nicht hochgeladen werden. Sie bleibt auf diesem Gerät.", "The recording could not be uploaded. It stays on this device.");
+    setStatus({ kind: "failed", session, message });
+  };
 
   // ---- Recording ----
-  const release = useCallback(() => {
+  const release = () => {
     const now = liveRef.current;
     if (timers.current.tick) clearInterval(timers.current.tick);
     if (timers.current.push) clearInterval(timers.current.push);
@@ -296,8 +294,8 @@ export function useNotebookAudio({
     now.context?.close().catch(() => console.warn("Notebook audio context could not be closed"));
     now.wake?.release().catch(() => console.warn("Notebook wake lock could not be released"));
     setLevel(0);
-  }, [stampRef]);
-  const stop = useCallback((reason = "") => {
+  };
+  const stop = (reason = "") => {
     const now = liveRef.current;
     if (!now || now.recorder.state === "inactive") return;
     now.reason = reason;
@@ -306,7 +304,7 @@ export function useNotebookAudio({
       now.since = null;
     }
     now.recorder.stop();
-  }, []);
+  };
   const togglePause = () => {
     const now = liveRef.current;
     if (!now) return;
@@ -395,15 +393,17 @@ export function useNotebookAudio({
       state: "recording",
     };
     signal.addEventListener("abort", stopTracks, { once: true });
-    let persisted: boolean;
-    try {
-      persisted = await saveSession(session);
-    } catch (cause) {
-      stopTracks();
-      throw cause;
-    } finally {
+    const saveFirst = async () => {
+      try {
+        return await saveSession(session);
+      } catch (cause) {
+        stopTracks();
+        throw cause;
+      }
+    };
+    const persisted = await saveFirst().finally(() => {
       signal.removeEventListener("abort", stopTracks);
-    }
+    });
     if (signal.aborted) {
       await removeSession(session.id);
       return;
@@ -614,9 +614,8 @@ export function useNotebookAudio({
   const known = useMemo(() => new Map((info?.recordings || []).map((r) => [r.id, r])), [info?.recordings]);
 
   // ---- "Play from here" ----
-  const itemAt = useCallback(
-    (x: number, y: number): InkItem | null => {
-      const root = scroller.current;
+  const itemAt = useCallback((x: number, y: number): InkItem | null => {
+      const root = scrollerRef.current;
       const layer = document.elementFromPoint(x, y)?.closest?.<HTMLElement>(".ink-layer[data-page]");
       if (!root || !layer || !root.contains(layer)) return null;
       const box = layer.querySelector<SVGSVGElement>("svg.ink-strokes")?.viewBox.baseVal;
@@ -628,22 +627,16 @@ export function useNotebookAudio({
       const items = editor.docRef.current.pages[layer.dataset.page || ""] || [];
       for (let i = items.length - 1; i >= 0; i--) if (items[i].rec && known.has(items[i].rec!.id) && hitItem(items[i], at, tolerance)) return items[i];
       return null;
-    },
-    [editor.docRef, known, scroller],
-  );
-  const seekTo = useCallback(
-    (item: InkItem) => {
-      const target = seekTimeOf(item);
-      const recording = target && known.get(target.id);
-      if (!target || !recording) return false;
-      open(recording, target.t, true);
-      return true;
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [known, current],
-  );
+    }, [editor.docRef, known, scrollerRef]);
+  const seekTo = useEffectEvent((item: InkItem) => {
+    const target = seekTimeOf(item);
+    const recording = target && known.get(target.id);
+    if (!target || !recording) return false;
+    open(recording, target.t, true);
+    return true;
+  });
   useSubscription(() => {
-    const root = scroller.current;
+    const root = scrollerRef.current;
     if (!root || !known.size) return () => undefined;
     let press: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
     const cancel = () => {
@@ -692,18 +685,18 @@ export function useNotebookAudio({
       root.removeEventListener("pointerup", cancel, true);
       root.removeEventListener("pointercancel", cancel, true);
     };
-  }, [canEdit, editor.penOnly, itemAt, known.size, scroller, seekMode, seekTo, t]);
+  }, [canEdit, editor.penOnly, itemAt, known.size, scrollerRef, seekMode, t]);
   useEventListener(seekMode ? globalThis.window : null, "keydown", (event) => {
     if (event.key !== "Escape") return;
     event.stopPropagation();
     setSeekMode(false);
   }, true);
   useLayoutSync(() => {
-    const root = scroller.current;
+    const root = scrollerRef.current;
     if (!root) return;
     if (seekMode) root.setAttribute("data-audio-seek", "true");
     else root.removeAttribute("data-audio-seek");
-  }, [scroller, seekMode]);
+  }, [scrollerRef, seekMode]);
 
   // ---- The menu ----
   useEventListener(menu ? globalThis.document : null, "pointerdown", (event) => {
@@ -716,13 +709,16 @@ export function useNotebookAudio({
   }, true);
   const download = async (recording: NotebookRecording) => {
     setMenu(false);
-    try {
+    const fetchBlob = async () => {
       const response = await fetch(`/api/files/${recording.fileId}`, { credentials: "same-origin" });
       if (!response.ok) throw new Error();
-      const blob = await response.blob();
-      if (active.current === scope) downloadBlob(`${recording.name}.${recordingExt(recording.mime)}`, blob);
+      return response.blob();
+    };
+    try {
+      const blob = await fetchBlob();
+      if (activeRef.current === scope) downloadBlob(`${recording.name}.${recordingExt(recording.mime)}`, blob);
     } catch (cause) {
-      if (active.current === scope && !(cause instanceof Error && cause.name === "AbortError")) onError(t("Die Aufnahme konnte nicht geladen werden.", "The recording could not be loaded."));
+      if (activeRef.current === scope && !(cause instanceof Error && cause.name === "AbortError")) onError(t("Die Aufnahme konnte nicht geladen werden.", "The recording could not be loaded."));
     }
   };
   const rename = async () => {
@@ -731,7 +727,7 @@ export function useNotebookAudio({
     if (!recording || !newName.trim() || newName.trim() === recording.name) return;
     try {
       const answer = await api<{ recording: NotebookRecording }>(base, { action: "rename", recId: recording.id, name: newName.trim() });
-      if (active.current !== scope) return;
+      if (activeRef.current !== scope) return;
       setInfo((now) => (now ? { ...now, recordings: now.recordings.map((r) => (r.id === recording.id ? answer.recording : r)) } : now));
       if (current?.id === recording.id) setCurrent(answer.recording);
     } catch (e) {
@@ -744,7 +740,7 @@ export function useNotebookAudio({
     if (!recording) return;
     try {
       await api(base, { action: "delete", recId: recording.id });
-      if (active.current !== scope) return;
+      if (activeRef.current !== scope) return;
       if (current?.id === recording.id) closePlayer();
       setInfo((now) => (now ? { ...now, recordings: now.recordings.filter((r) => r.id !== recording.id) } : now));
     } catch (e) {

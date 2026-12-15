@@ -3,7 +3,7 @@ import { serverMessage } from "@/modules/i18n/server-message";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useState, useCallback } from "react";
+import { useCallback, useState } from "react";
 import { z } from "zod";
 import { errorMessage } from "@/modules/platform/error-message";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -108,7 +108,7 @@ export default function SavedTemplates({
     [emptying, setEmptying] = useState(false);
   const load = useCallback((signal?: AbortSignal) =>
     api<Template[]>(`/api/templates?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
-  const currentWorkspace = useLiveRef(workspaceId);
+  const currentWorkspaceRef = useLiveRef(workspaceId);
   function showItems(next: Template[]) {
     setItems(next);
     setLoading(false);
@@ -124,7 +124,7 @@ export default function SavedTemplates({
   });
   async function refresh() {
     const next = await load();
-    if (currentWorkspace.current === workspaceId) showItems(next);
+    if (currentWorkspaceRef.current === workspaceId) showItems(next);
   }
   async function change(t: Template, action: string, extra: ScopeChange = {}) {
     setBusy(true);
@@ -150,9 +150,8 @@ export default function SavedTemplates({
       if (isSpaceRefsRefusal(e) && !extra.spaceMeta) setSpaceRefs(e.message);
       else onError(errorMessage(e) ?? "");
       await refresh().catch(() => console.warn("Could not refresh saved templates."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   // Saving the edit dialog: a new scope is sent along, a template moving to
   // another space resolves its space's tags there first.
@@ -193,9 +192,8 @@ export default function SavedTemplates({
       onOpenDraft?.(draft.id);
     } catch (e) {
       onError(errorMessage(e) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   async function replaceContent(t: Template, withoutSpaceMeta = false) {
     const current = items.find((x) => x.id === t.id) ?? t;
@@ -216,9 +214,8 @@ export default function SavedTemplates({
       if (!withoutSpaceMeta && isSpaceRefsRefusal(e)) setReplaceRefs(e.message);
       else onError(errorMessage(e) ?? "");
       await refresh().catch(() => console.warn("Could not refresh saved templates."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   // The template trash, emptied: only templates this person manages.
   async function emptyTemplates() {
@@ -229,9 +226,8 @@ export default function SavedTemplates({
       setEmptying(false);
     } catch (e) {
       onError(errorMessage(e) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   const purgeable = items.filter((item) => item.deleted_at && item.can_manage);
   const [search, setSearch] = useState(""),
@@ -259,14 +255,12 @@ export default function SavedTemplates({
         body,
       });
       const result = await response.json();
-      if (!response.ok)
-        throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
-      await refresh();
+      if (!response.ok) onError(errorMessage(new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."))) ?? "");
+      else await refresh();
     } catch (e) {
       onError(errorMessage(e) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   return (
     <section className="saved-templates">
@@ -392,11 +386,12 @@ export default function SavedTemplates({
                   disabled={busy || !canCreate}
                   onClick={async () => {
                     setBusy(true);
-                    try {
+                    const work = async () => {
                       await withDependencies(template, spaceId, (meta) => onUse(template, meta));
-                    } finally {
+                    };
+                    await work().finally(() => {
                       setBusy(false);
-                    }
+                    });
                   }}
                 >
                   {t("Verwenden", "Use")}
@@ -712,11 +707,12 @@ export default function SavedTemplates({
             const run = resolving.run;
             setResolving(null);
             setBusy(true);
-            try {
+            const work = async () => {
               await run(plan);
-            } finally {
+            };
+            await work().finally(() => {
               setBusy(false);
-            }
+            });
           }}
         />
       )}

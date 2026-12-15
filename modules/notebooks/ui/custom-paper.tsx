@@ -55,25 +55,28 @@ export function useNotebookLibrary<T extends { id: string; name: string }>(
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const loading = useRef<AbortSignal | null>(null);
   const pending = useRef(false);
-  const report = useLiveRef(onError);
+  const reportRef = useLiveRef(onError);
   const load = useCallback(async (signal: AbortSignal) => {
     if (!visible) return;
     loading.current = signal;
     signal.addEventListener("abort", () => {
       if (loading.current === signal) loading.current = null;
     }, { once: true });
-    try {
-      const items = await list(pageId);
-      if (loading.current === signal) setEntries(items);
-    } catch (cause) {
-      if (loading.current === signal) throw cause;
-    } finally {
+    const work = async () => {
+      try {
+        const items = await list(pageId);
+        if (loading.current === signal) setEntries(items);
+      } catch (cause) {
+        if (loading.current === signal) throw cause;
+      }
+    };
+    await work().finally(() => {
       if (loading.current === signal) loading.current = null;
-    }
+    });
   }, [list, pageId, visible]);
   useAbortableTask(load, {
     reload: revision,
-    onError: () => report.current?.(t("Anfrage fehlgeschlagen", "Request failed")),
+    onError: () => reportRef.current?.(t("Anfrage fehlgeschlagen", "Request failed")),
   });
 
   function refresh() {
@@ -85,10 +88,10 @@ export function useNotebookLibrary<T extends { id: string; name: string }>(
     pending.current = true;
     setBusy(true);
     action().catch(() => {
-      report.current?.(t("Anfrage fehlgeschlagen", "Request failed"));
+      reportRef.current?.(t("Anfrage fehlgeschlagen", "Request failed"));
     }).finally(() => {
       pending.current = false;
-      if (report.current) setBusy(false);
+      if (reportRef.current) setBusy(false);
     });
   }
   function rename<Result>(update: (id: string, name: string) => Promise<Result>) {
@@ -111,7 +114,7 @@ export function useNotebookLibrary<T extends { id: string; name: string }>(
     setEntries((items) => items?.filter((entry) => entry.id !== id) ?? null);
     setRenaming((draft) => draft?.id === id ? null : draft);
   }
-  return { entries, setEntries, busy, run, rename, renaming, setRenaming, removeEntry, isMounted: () => report.current !== null,
+  return { entries, setEntries, busy, run, rename, renaming, setRenaming, removeEntry, isMounted: () => reportRef.current !== null,
     refresh };
 }
 
@@ -133,7 +136,7 @@ function CustomPaperSectionBody({
 }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
-  const choice = useLiveRef({ chosen: draft.image?.template, onChoose });
+  const choiceRef = useLiveRef({ chosen: draft.image?.template, onChoose });
   const { entries: templates, setEntries: setTemplates, busy, run, rename, renaming, setRenaming, removeEntry, isMounted, refresh } =
     useNotebookLibrary(pageId, true, listTemplates, onError);
   const chosen = draft.image?.template || null;
@@ -143,7 +146,7 @@ function CustomPaperSectionBody({
     if (!isMounted()) return;
     await api("/api/command", { action: "notebook.template.delete", templateId: template.id });
     removeEntry(template.id);
-    if (choice.current?.chosen === template.id) choice.current.onChoose(null);
+    if (choiceRef.current?.chosen === template.id) choiceRef.current.onChoose(null);
   };
   return (
     <fieldset className="paper-dialog-section display-grid gap-fixed-8 min-w-[0] m-[0] p-[0] [border:0] notebook-own-paper">
@@ -236,7 +239,7 @@ function AddTemplateDialog({ pageId, onClose, onAdded, onError }: { pageId: stri
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const pdf = !!file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name));
-  const active = useLiveRef({ onAdded, onError });
+  const activeRef = useLiveRef({ onAdded, onError });
   const cancelled = useRef(false);
   const saving = useRef(false);
   function cancel() {
@@ -255,21 +258,24 @@ function AddTemplateDialog({ pageId, onClose, onAdded, onError }: { pageId: stri
     onError: () => setPages(0),
   });
   const save = async () => {
-    if (!file || saving.current || !active.current || cancelled.current) return;
+    if (!file || saving.current || !activeRef.current || cancelled.current) return;
     saving.current = true;
     setBusy(true);
-    try {
-      // Pictures as shown (camera orientation applied, no EXIF data).
-      const upload = pdf ? file : (await preparePicture(file)).file;
-      if (!active.current || cancelled.current) return;
-      const template = await createTemplate(pageId, upload, { name: name.trim() || file.name.replace(/\.[^.]+$/, ""), fit: pdf ? "stretch" : fit, pdfPage: pdf ? page : undefined });
-      if (active.current && !cancelled.current) active.current.onAdded(template);
-    } catch {
-      if (active.current && !cancelled.current) active.current.onError(t("Anfrage fehlgeschlagen", "Request failed"));
-    } finally {
+    const work = async () => {
+      try {
+        // Pictures as shown (camera orientation applied, no EXIF data).
+        const upload = pdf ? file : (await preparePicture(file)).file;
+        if (!activeRef.current || cancelled.current) return;
+        const template = await createTemplate(pageId, upload, { name: name.trim() || file.name.replace(/\.[^.]+$/, ""), fit: pdf ? "stretch" : fit, pdfPage: pdf ? page : undefined });
+        if (activeRef.current && !cancelled.current) activeRef.current.onAdded(template);
+      } catch {
+        if (activeRef.current && !cancelled.current) activeRef.current.onError(t("Anfrage fehlgeschlagen", "Request failed"));
+      }
+    };
+    await work().finally(() => {
       saving.current = false;
-      if (active.current && !cancelled.current) setBusy(false);
-    }
+      if (activeRef.current && !cancelled.current) setBusy(false);
+    });
   };
   return (
     <Modal sheet open onClose={cancel} title={t("Papiervorlage hinzufügen", "Add paper template")} className="notebook-template-dialog">

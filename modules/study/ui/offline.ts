@@ -145,21 +145,21 @@ export function flushStudyReviews(userId: string): Promise<number> {
 // The waiting ratings of the person (of one deck, or all), kept current;
 // `sync`: also send them once the connection is back.
 export function useStudyPending(userId: string | undefined, pageId?: string, sync = false, onDecrease?: () => void) {
-  const decreased = useLiveRef(onDecrease);
+  const decreasedRef = useLiveRef(onDecrease);
   const store = useMemo(() => {
-    let count = 0;
+    const pending = { count: 0 };
     const subscribe = (notify: () => void) => {
       let live = true;
       const update = async () => {
         if (!userId) return 0;
         const list = await pendingReviews(userId, pageId);
         if (!live) return 0;
-        if (list.length < count) decreased.current?.();
-        if (count !== list.length) {
-          count = list.length;
+        if (list.length < pending.count) decreasedRef.current?.();
+        if (pending.count !== list.length) {
+          pending.count = list.length;
           notify();
         }
-        return count;
+        return pending.count;
       };
       const send = async () => {
         if (userId && (await update()) && sync) {
@@ -182,7 +182,7 @@ export function useStudyPending(userId: string | undefined, pageId?: string, syn
         if (timer) clearInterval(timer);
       };
     };
-    return { subscribe, getSnapshot: () => count };
-  }, [userId, pageId, sync, decreased]);
+    return { subscribe, getSnapshot: () => pending.count };
+  }, [userId, pageId, sync, decreasedRef]);
   return useSyncExternalStore(store.subscribe, store.getSnapshot, () => 0);
 }

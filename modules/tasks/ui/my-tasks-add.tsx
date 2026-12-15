@@ -15,7 +15,7 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { usePanelKey, usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState, useMemo } from "react";
 import { MagnifyingGlass, Plus, Tray } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon, reportError } from "@/modules/ui/ui/ui";
@@ -105,8 +105,8 @@ function useTaskTargets(workspaceId: string, open: boolean, personal: Personal, 
   const scope = JSON.stringify(usePanelKey(key));
   const context = useMemo(() => ({ scope, canAdd }), [scope, canAdd]);
   const selection = target && target.kind !== "page" ? `${target.kind}:${target.id}` : "page";
-  const latest = useLiveRef({ context, selection, active, onError, onTarget });
-  const currentField = () => latest.current?.context === context ? latest.current : null;
+  const latestRef = useLiveRef({ context, selection, active, onError, onTarget });
+  const currentField = () => latestRef.current?.context === context ? latestRef.current : null;
 
   const { isFetching, error, isError } = targets;
   const current = targets.data?.target;
@@ -115,14 +115,14 @@ function useTaskTargets(workspaceId: string, open: boolean, personal: Personal, 
   const reportFailure = useEffectEvent(onError);
   useLayoutSync(() => {
     if (!active || isFetching) {
-      pending.current = active ? latest.current : null;
+      pending.current = active ? latestRef.current : null;
       return;
     }
     const started = pending.current;
     pending.current = null;
     if (isError) reportFailure(error instanceof Error ? error.message : String(error));
-    else if (current && started?.context === context && started.selection === latest.current?.selection) applyTarget(current);
-  }, [context, active, isFetching, error, isError, current, latest]);
+    else if (current && started?.context === context && started.selection === latestRef.current?.selection) applyTarget(current);
+  }, [context, active, isFetching, error, isError, current, latestRef]);
 
   const readForShortcut = async () => {
     const result = await targets.refetch({ cancelRefetch: false });
@@ -195,19 +195,22 @@ export function MyTasksAdd({
   };
   const chooseTarget = async (databaseId: string | null, journalId: string | null = null) => {
     setTargetBusy(true);
-    try {
-      const r = await api<{ target: TaskTarget }>("/api/command", { action: "task.target", workspaceId, databaseId, journalId });
-      const field = currentField();
-      if (!field) return;
-      field.onTarget(r.target);
-      setNotice("");
-      setTargetOpen(false);
-      requestAnimationFrame(() => input.current?.focus());
-    } catch (e) {
-      currentField()?.onError(e instanceof Error ? e.message : String(e));
-    } finally {
+    const work = async () => {
+      try {
+        const r = await api<{ target: TaskTarget }>("/api/command", { action: "task.target", workspaceId, databaseId, journalId });
+        const field = currentField();
+        if (!field) return;
+        field.onTarget(r.target);
+        setNotice("");
+        setTargetOpen(false);
+        requestAnimationFrame(() => input.current?.focus());
+      } catch (e) {
+        currentField()?.onError(e instanceof Error ? e.message : String(e));
+      }
+    };
+    await work().finally(() => {
       setTargetBusy(false);
-    }
+    });
   };
   // "Journal · heute" – with the journal's name when there are several (#803).
   const journalChoice = (title: string, count: number) =>
@@ -240,7 +243,7 @@ export function MyTasksAdd({
   };
   // #1024: the due date the text names ("morgen", "Freitag 15:00"), or the
   // first day of a repeat, shown as a chip before saving: "Morgen, Fr. 11. Dez.".
-  const draftDate = useMemo(() => {
+  const draftDate = (() => {
     const now = today();
     const found = draftDue(draft, { today: now, locale });
     if (!found) return "";
@@ -249,16 +252,16 @@ export function MyTasksAdd({
     const relative = days === 0 ? t("Heute", "Today") : days === 1 ? t("Morgen", "Tomorrow") : "";
     const time = found.time ? ` ${found.time}` : "";
     return `${relative ? `${relative}, ` : ""}${date}${time}`;
-  }, [draft, locale, t]);
+  })();
   // #973: the reminder the text asks for, shown as a chip before saving.
-  const draftReminder = useMemo(() => {
+  const draftReminder = (() => {
     const found = quickReminder(draft, { today: today(), locale });
     if (!found) return "";
     const at = reminderLocalDate(found.wall, 0);
     if (!at) return "";
     const time = displayTime(at);
     return found.wall.slice(0, 10) === today() ? time : `${displayWeekdayDate(at, locale, "short")} ${time}`;
-  }, [draft, locale]);
+  })();
   // #978: the repeat the text names ("jeden Montag"), shown as a chip
   // before saving – a database's record counts from its date, without
   // "nach Erledigung".
@@ -295,11 +298,10 @@ export function MyTasksAdd({
       await onAdded(result);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setAdding(false);
-      // Ready for the next one.
-      requestAnimationFrame(() => input.current?.focus());
     }
+    setAdding(false);
+    // Ready for the next one.
+    requestAnimationFrame(() => input.current?.focus());
   };
   const show = (key: string) => {
     setSimilarActive(-1);

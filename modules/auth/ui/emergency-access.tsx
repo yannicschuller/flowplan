@@ -9,7 +9,7 @@
 import { AuthNotice } from "./auth-action";
 import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
@@ -66,28 +66,31 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
   }, [refresh]);
   // Keys my contacts still wait for: sealed while I am unlocked.
   const pending = data?.rewrap.length || 0;
-  const contacts = useLiveRef(data?.rewrap);
+  const contactsRef = useLiveRef(data?.rewrap);
   const seal = useCallback(async (signal: AbortSignal) => {
-    if (!pending || !e2eeState.unlocked || !contacts.current) return;
-    const count = await sealEmergencyKeys(contacts.current);
+    if (!pending || !e2eeState.unlocked || !contactsRef.current) return;
+    const count = await sealEmergencyKeys(contactsRef.current);
     if (count && !signal.aborted) await load(signal);
-  }, [pending, e2eeState.unlocked, contacts, load]);
+  }, [pending, e2eeState.unlocked, contactsRef, load]);
   useAbortableTask(seal, { onError: (cause) => onError(accountMessage(cause)) });
   type Command =
     | { action: "emergency.designate"; email: string; waitDays: number; accessDays: number | null }
     | { action: "emergency.deny" | "emergency.revoke" | "emergency.remove" | "emergency.accept" | "emergency.cancel" | "emergency.leave" | "emergency.request"; linkId: string };
   const act = async (input: Command) => {
     setBusy(true);
-    try {
-      await api("/api/command", input);
-      await load().catch((cause) => onError(accountMessage(cause)));
-      return true;
-    } catch (e) {
-      onError(accountMessage(e));
-      return false;
-    } finally {
+    const work = async () => {
+      try {
+        await api("/api/command", input);
+        await load().catch((cause) => onError(accountMessage(cause)));
+        return true;
+      } catch (e) {
+        onError(accountMessage(e));
+        return false;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   if (!data)
     return (
@@ -303,7 +306,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
   const base = `/api/emergency/${link.id}`;
   const loadContent = useCallback((signal: AbortSignal) => api<EmergencyContent>(`${base}/content`, undefined, {}, signal), [base]);
   useAbortableTask(loadContent, { onSuccess: setContent, onError: (cause) => onError(accountMessage(cause)) });
-  const encrypted = useMemo(() => new Set(content?.spaces.filter((s) => s.encrypted).map((s) => s.id) || []), [content]);
+  const encrypted = new Set(content?.spaces.filter((s) => s.encrypted).map((s) => s.id) || []);
   // Encrypted spaces: the keys sealed for me, once I am unlocked.
   const readKeys = useCallback(async (signal: AbortSignal) => {
     if (!encrypted.size || !e2eeState.unlocked || keys) return;
@@ -325,7 +328,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
         } catch {}
     }
     return names;
-  }, [keys, content]);
+  }, [content, keys]);
   useAbortableTask(readTitles, {
     onSuccess: (names) => { if (names) setTitles(names); },
     onError: (cause) => onError(accountMessage(cause)),
@@ -333,7 +336,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
   const titleOf = (page: EmergencyPage) => titles.get(page.id) || page.title || t("Ohne Titel", "Untitled");
   const open = async (page: EmergencyPage) => {
     setLoading(true);
-    try {
+    const flow = async () => {
       if (!encrypted.has(page.spaceId)) {
         const result = await api<{ markdown: string; title: string }>(`${base}/pages/${page.id}`);
         setShown({ page, markdown: result.markdown, title: result.title });
@@ -360,17 +363,22 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
       const title = titleOf(page);
       const { content } = yDocToProsemirrorJSON(doc, "default");
       setShown({ page, title, markdown: documentMarkdown({ type: "doc", content }, title) });
+    };
+    try {
+      await flow();
     } catch (e) {
       onError(accountMessage(e));
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
   const exportSpace = async (spaceId: string, name: string) => {
-    try {
+    const download = async () => {
       const r = await fetch(`${base}/export?space=${spaceId}`, { cache: "no-store" });
       if (!r.ok) throw new AuthNotice(t("Export fehlgeschlagen.", "Export failed."));
       downloadBlob(`${exportName(name) || "flowplan"}.zip`, await r.blob());
+    };
+    try {
+      await download();
     } catch (e) {
       onError(accountMessage(e));
     }

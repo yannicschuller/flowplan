@@ -11,7 +11,7 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { useInterval } from "@/modules/ui/ui/browser-effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode, useMemo } from "react";
 import { SlidersHorizontal } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, reportError } from "@/modules/ui/ui/ui";
@@ -48,11 +48,11 @@ export type HomeProps = {
 
 export default function HomeScreen(props: HomeProps) {
   const scope = JSON.stringify([props.boot.user.id, props.boot.workspace.id]);
-  const current = useLiveRef(scope);
+  const currentRef = useLiveRef(scope);
   const { onHome } = props;
-  const update = useCallback((home: HomeState) => {
-    if (current.current === null || current.current === scope) onHome(home);
-  }, [current, scope, onHome]);
+  const update = (home: HomeState) => {
+    if (currentRef.current === null || currentRef.current === scope) onHome(home);
+  };
   return <WorkspaceHome key={scope} {...props} onHome={update} />;
 }
 
@@ -67,15 +67,12 @@ function WorkspaceHome(props: HomeProps) {
   const [draft, setDraft] = useState<HomeLayout | null>(null);
   const layout = (editing && draft) || saved;
   // The day changes at midnight with the clock.
-  const today = useMemo(() => localDay(clock === null ? new Date() : new Date(clock)), [clock]);
+  const today = localDay(clock === null ? new Date() : new Date(clock));
 
   // ---- Data of the server widgets ----
   const [data, setData] = useState<Record<string, WidgetResult | undefined>>({});
   const [version, setVersion] = useState(0);
-  const serverWidgets = useMemo(
-    () => (layout?.widgets || []).filter((w) => isServerKind(w.kind) && (w.kind !== "instance" || boot.user.isAdmin)),
-    [layout, boot.user.isAdmin],
-  );
+  const serverWidgets = useMemo(() => (layout?.widgets || []).filter((w) => isServerKind(w.kind) && (w.kind !== "instance" || boot.user.isAdmin)), [layout, boot.user.isAdmin]);
   const request = JSON.stringify(serverWidgets.map((w) => ({ id: w.id, kind: w.kind, config: w.config })));
   const lastLoad = useRef(0);
   const load = useCallback(async (signal: AbortSignal) => {
@@ -115,55 +112,46 @@ function WorkspaceHome(props: HomeProps) {
     if (document.visibilityState === "visible") reload();
   }, 5 * 60_000);
 
-  const action = useCallback<HomeEnv["action"]>(
-    async (body) => {
-      await api("/api/home/action", body);
-      reload();
-      return true;
-    },
-    [reload],
-  );
+  const action: HomeEnv["action"] = async (body) => {
+    await api("/api/home/action", body);
+    reload();
+    return true;
+  };
   const { onHome } = props;
-  const saveNote = useCallback(
-    (widgetId: string, text: string) => {
-      api("/api/command", { action: "home.note", workspaceId, widgetId, text }).catch(notifyError);
-      // Kept in the layout here too, so leaving and coming back shows it.
-      if (boot.home)
-        onHome({
-          ...boot.home,
-          layout: { ...boot.home.layout, widgets: boot.home.layout.widgets.map((w) => (w.id === widgetId && w.kind === "notes" ? { ...w, config: { ...w.config, text } } : w)) },
-        });
-    },
-    [workspaceId, boot.home, onHome, notifyError],
-  );
+  const saveNote = (widgetId: string, text: string) => {
+    api("/api/command", { action: "home.note", workspaceId, widgetId, text }).catch(notifyError);
+    // Kept in the layout here too, so leaving and coming back shows it.
+    if (boot.home)
+      onHome({
+        ...boot.home,
+        layout: { ...boot.home.layout, widgets: boot.home.layout.widgets.map((w) => (w.id === widgetId && w.kind === "notes" ? { ...w, config: { ...w.config, text } } : w)) },
+      });
+  };
 
-  const saveConfig = useCallback<HomeEnv["saveConfig"]>(
-    (widgetId, config) => {
-      api("/api/command", { action: "home.config", workspaceId, widgetId, config }).catch(notifyError);
-      // In the layout right away: the widget's data follows its settings.
-      if (boot.home)
-        onHome({
-          ...boot.home,
-          layout: {
-            ...boot.home.layout,
-            widgets: boot.home.layout.widgets.map((w) => {
-              if (w.id !== widgetId) return w;
-              if (w.kind === "tasks" && "mine" in config) return { ...w, config: { ...w.config, mine: config.mine } };
-              if (w.kind === "myActivity" && "period" in config) return { ...w, config: { ...w.config, period: config.period } };
-              return w;
-            }),
-          },
-        });
-    },
-    [workspaceId, boot.home, onHome, notifyError],
-  );
+  const saveConfig: HomeEnv["saveConfig"] = (widgetId, config) => {
+    api("/api/command", { action: "home.config", workspaceId, widgetId, config }).catch(notifyError);
+    // In the layout right away: the widget's data follows its settings.
+    if (boot.home)
+      onHome({
+        ...boot.home,
+        layout: {
+          ...boot.home.layout,
+          widgets: boot.home.layout.widgets.map((w) => {
+            if (w.id !== widgetId) return w;
+            if (w.kind === "tasks" && "mine" in config) return { ...w, config: { ...w.config, mine: config.mine } };
+            if (w.kind === "myActivity" && "period" in config) return { ...w, config: { ...w.config, period: config.period } };
+            return w;
+          }),
+        },
+      });
+  };
 
   // ---- Editing ----
-  const start = useCallback(() => {
+  const start = () => {
     if (!saved) return;
     setDraft(structuredClone(saved));
     setEditing(true);
-  }, [saved]);
+  };
   const [lastSignal, setLastSignal] = useState(props.customize);
   if (props.customize !== lastSignal) {
     setLastSignal(props.customize);
@@ -172,12 +160,12 @@ function WorkspaceHome(props: HomeProps) {
   const customizeButton = useRef<HTMLButtonElement>(null);
   // Short widgets next to a tall one fill the gap below them (#218).
   const gridRef = useMasonry();
-  const finish = useCallback((home?: HomeState) => {
+  const finish = (home?: HomeState) => {
     if (home) onHome(home);
     setEditing(false);
     setDraft(null);
     requestAnimationFrame(() => customizeButton.current?.focus());
-  }, [onHome]);
+  };
 
   const env: HomeEnv = {
     boot,

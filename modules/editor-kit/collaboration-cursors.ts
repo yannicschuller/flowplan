@@ -345,12 +345,15 @@ export function collaborationCursors(
               show([]);
               // A higher sequence tombstone also defeats an older in-flight update.
               if (!stopped)
-                void fetch("/api/presence", {
+                fetch("/api/presence", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify(request(null)),
                   keepalive: true,
-                }).catch(() => {});
+                }).catch((error) => {
+                  if (error instanceof TypeError || error?.name === "AbortError") return;
+                  console.debug("Presence cleanup failed");
+                });
             }
             function environment() {
               if (active()) schedule(0);

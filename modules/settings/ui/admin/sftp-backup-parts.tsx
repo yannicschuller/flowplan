@@ -5,6 +5,8 @@
 // of /api/admin/sftp-backup, the running backup's progress and the space
 // text. A leaf of its own so the wizard, loaded lazily by the form, does
 // not import the form back.
+import { useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { bytes } from "@/modules/admin/ui/admin-storage";
 import { ago } from "./format";
@@ -70,7 +72,14 @@ export function RunProgress({ run, uploads }: { run: SftpProgressState; uploads:
       : run.phase === "files" && run.filesTotal > 0
         ? Math.min(1, run.filesDone / run.filesTotal)
         : null;
-  const elapsed = Math.max(0, Math.round((Date.now() - run.startedAt) / 1000));
+  // The clock is state the render reads: the compiler would cache a bare
+  // Date.now() on run.startedAt and the time so far would stand still.
+  const [now, setNow] = useState(Date.now);
+  useSubscription(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const elapsed = Math.max(0, Math.round((now - run.startedAt) / 1000));
   const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
   const detail =
     run.phase === "upload" && run.bytesTotal > 0

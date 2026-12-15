@@ -71,15 +71,18 @@ function WorkspaceIssueSettings({ workspaceId, onError }: SettingsProps) {
   if (!overview?.available) return null;
   const work = async (fn: () => Promise<void>) => {
     setBusy(true);
-    try {
-      await fn();
-      return true;
-    } catch (error) {
-      onError(serverMessage(errorMessage(error) ?? ""));
-      return false;
-    } finally {
+    const run = async () => {
+      try {
+        await fn();
+        return true;
+      } catch (error) {
+        onError(serverMessage(errorMessage(error) ?? ""));
+        return false;
+      }
+    };
+    return await run().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const input = (d: Draft) => ({
     id: d.id,

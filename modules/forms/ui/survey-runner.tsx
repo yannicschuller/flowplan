@@ -2,7 +2,7 @@
 import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { errorMessage } from "@/modules/platform/error-message";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { ArrowDown, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "@/modules/i18n/ui/i18n";
@@ -107,8 +107,8 @@ export function SurveyRunner({
   const [done, setDone] = useState<Row["cells"] | null>(null);
   const [error, setError] = useState("");
   // Keep the same option order through hydration, then shuffle once before editing.
-  const seed = useMemo(() => hydrated ? Math.random().toString(36) : "", [hydrated]);
-  const invalid = useFocusFirstError();
+  const seed = hydrated ? Math.random().toString(36) : "";
+  const { root: invalidRoot, failed: markInvalid } = useFocusFirstError();
   // After the welcome screen the survey's title heads the questions and
   // takes the focus (#716), so the move to the first page is announced.
   const [welcomed, setWelcomed] = useState(false);
@@ -137,7 +137,7 @@ export function SurveyRunner({
     }
     const mine = Object.fromEntries(Object.entries(result.errors).filter(([key]) => here.has(key)));
     setErrors(mine);
-    if (Object.keys(mine).length) invalid.failed();
+    if (Object.keys(mine).length) markInvalid();
     return !Object.keys(mine).length;
   };
   const next = async () => {
@@ -151,9 +151,8 @@ export function SurveyRunner({
       setDone(answers);
     } catch (e) {
       setError(errorMessage(e) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <div className={cn("display-grid gap-4.5", SURVEY_ACCENTS[survey.accent])}>
@@ -188,7 +187,7 @@ export function SurveyRunner({
           {current?.title && <h2 className="m-0 text-[1.1875rem]">{current.title}</h2>}
           <form
             className="display-grid gap-5.5"
-            ref={invalid.root}
+            ref={invalidRoot}
             method={hydrated ? undefined : "dialog"}
             aria-busy={!hydrated || busy}
             noValidate

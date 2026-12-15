@@ -3,7 +3,7 @@
 // formatting, "@" for people and for pages and records, attachments (button,
 // drag & drop, paste) and previews of the first links.
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { isCancelled, postUpload } from "@/modules/ui/upload-progress";
 import { resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
@@ -16,7 +16,6 @@ import StarterKit from "@tiptap/starter-kit";
 import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
 import { Plugin, Selection } from "@tiptap/pm/state";
 import {
-  useEffect,
   useRef,
   useState,
   useId,
@@ -188,6 +187,7 @@ export function CommentComposer({
     live.current.previews = shown;
     live.current.onChange(commentText(value), value);
   };
+  const field = useRef<HTMLFieldSetElement>(null);
   const selectMention = useRef<(person: MentionChoice) => void>(() => {});
   // Emoji suggestions after ":" (#388), as in the document.
   const emojiSuggest = useEmojiSuggest();
@@ -367,8 +367,8 @@ export function CommentComposer({
     setMention(null);
     setChoices([]);
   };
-  useEffect(() => {
-    if (!editor) return;
+  useLayoutSync(() => {
+    if (!editor || editor.isDestroyed || !field.current) return;
     const next = withoutAttrs(content || plainCommentContent(body));
     if (
       JSON.stringify(withoutAttrs(normalizeCommentContent(editor.getJSON()))) !==
@@ -444,16 +444,20 @@ export function CommentComposer({
     }
   }
   const initialDrop = useRef<{ pageId: string; rowId?: string; started: boolean } | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const scope = uploadScope.current;
-    if (!editor || !scope || !initialFiles?.length || !attachments || disabled) return;
+    if (!editor || !scope || !initialFiles?.length || !attachments || disabled) return () => {};
     const drop = initialDrop.current ??= { pageId, rowId, started: false };
-    if (drop.pageId !== pageId || drop.rowId !== rowId || drop.started) return;
+    if (drop.pageId !== pageId || drop.rowId !== rowId || drop.started) return () => {};
+    let cancelled = false;
     queueMicrotask(() => {
-      if (scope.signal.aborted || drop.started) return;
+      if (cancelled || scope.signal.aborted || drop.started) return;
       drop.started = true;
       uploadDropped.current(initialFiles);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [editor, initialFiles, attachments, disabled, pageId, rowId]);
   const removeFile = (index: number) => {
     if (!editor) return;
@@ -462,13 +466,13 @@ export function CommentComposer({
   // Previews of the first links (#450): what GET /api/embed finds for them
   // (server-side and SSRF-safe, modules/document-model/oembed.ts); a removed one stays away.
   const links = contentLinks(content || plainCommentContent(body)).join("\n");
-  useEffect(() => {
-    if (!editor) return;
+  useSubscription(() => {
+    if (!editor) return () => {};
     const wanted = links ? links.split("\n").filter((url) => !dismissed.current.has(url)).slice(0, MAX_COMMENT_PREVIEWS) : [];
     const kept = live.current.previews.filter((p) => wanted.includes(p.url));
     if (kept.length !== live.current.previews.length) emit(normalizeCommentContent(editor.getJSON()), { previews: kept });
     const missing = wanted.filter((url) => !kept.some((p) => p.url === url));
-    if (!missing.length) return;
+    if (!missing.length) return () => {};
     let active = true;
     const loadPreviews = async () => {
       const found: CommentLinkPreview[] = [];
@@ -511,18 +515,14 @@ export function CommentComposer({
     dismissed.current.add(url);
     emit(normalizeCommentContent(editor.getJSON()), { previews: live.current.previews.filter((p) => p.url !== url) });
   };
-  useEffect(() => {
-    editor?.setEditable(!disabled);
+  useLayoutSync(() => {
+    if (field.current && editor && !editor.isDestroyed) editor.setEditable(!disabled);
   }, [editor, disabled]);
-  // Not a document editor: without tiptap's class (its styles and the
-  // document's lookups), also when the view is mounted again later.
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) editor.view.dom.classList.remove("tiptap");
-  });
-  useEffect(() => {
-    if (!mention) {
+  const mentionQuery = mention?.query;
+  useSubscription(() => {
+    if (mentionQuery === undefined) {
       setChoices([]);
-      return;
+      return () => {};
     }
     const controller = new AbortController();
     setLoading(true);
@@ -535,7 +535,7 @@ export function CommentComposer({
       setSearchError(t("Die Personensuche hat zu lange gedauert. Bitte erneut suchen.", "The person search took too long. Please search again."));
     }, 8000);
     const timer = setTimeout(() => {
-      const query = `page=${pageId}${rowId ? `&row=${rowId}` : ""}&q=${encodeURIComponent(mention.query)}`;
+      const query = `page=${pageId}${rowId ? `&row=${rowId}` : ""}&q=${encodeURIComponent(mentionQuery)}`;
       const load = async <T,>(path: string): Promise<T> => {
         const r = await fetch(`${path}?${query}`, { signal: controller.signal, cache: "no-store" });
         await checkEditorResponse(r);
@@ -570,7 +570,7 @@ export function CommentComposer({
       clearTimeout(timer);
       clearTimeout(timeout);
     };
-  }, [mention?.query, !!mention, pageId, rowId]);
+  }, [mentionQuery, pageId, rowId, t]);
   const actions = editor
     ? [
         {
@@ -630,7 +630,7 @@ export function CommentComposer({
       ]
     : [];
   return (
-    <fieldset className="comment-composer" disabled={disabled}>
+    <fieldset ref={field} className="comment-composer" disabled={disabled}>
       <span className="comment-input-label block p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-4)] [font-size:var(--text-sm)] [font-weight:600]">{label}</span>
       <div
         className="comment-format-tools flex flex-wrap gap-(--action-gap) p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-8)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]"
@@ -780,7 +780,13 @@ export function CommentComposer({
           uploadDropped.current(takeDropped(e.dataTransfer));
         }}
       >
-        <EditorContent editor={editor} />
+        <EditorContent
+          editor={editor}
+          ref={(host) => {
+            // A remounted comment must not inherit document styles or lookups.
+            if (host && editor && !editor.isDestroyed) editor.view.dom.classList.remove("tiptap");
+          }}
+        />
       </div>
       <EmojiSuggest suggest={emojiSuggest} />
       {(files.length > 0 || uploading.length > 0) && <CommentFiles files={files} pending={uploading} onRemove={disabled ? undefined : removeFile} />}

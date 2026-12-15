@@ -33,7 +33,9 @@ async function cardMenu(page: Page, name: string) {
     await editor.locator("p").last().tap();
     await page.keyboard.press("End");
     const active = page.locator(".document-block-handle.active");
-    for (let i = 0; i < 3 && (await active.getAttribute("aria-label", { timeout: 1000 }).catch(() => null)) !== label; i++) {
+    for (let i = 0; i < 3; i++) {
+      const [current] = await Promise.allSettled([active.getAttribute("aria-label", { timeout: 1000 })]);
+      if (current.status === "fulfilled" && current.value === label) break;
       await page.keyboard.press("ArrowUp");
       await page.waitForTimeout(150);
     }
@@ -60,7 +62,7 @@ test("a Numbers file in a document: the card, the viewer with its sheets, Conver
   const doc = createdResult(await created.json()).id;
   await page.goto(`/#page=${doc}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   const text = page.locator(".page-content .ProseMirror").first();
   await expect(text).toBeVisible({ timeout: 20_000 });
   await text.click();

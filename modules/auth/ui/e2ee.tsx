@@ -102,9 +102,8 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
               setPrepared(await prepareIdentity(passphrase));
             } catch (err) {
               setError(accountMessage(err));
-            } finally {
-              setBusy(false);
             }
+            setBusy(false);
           }}
         >
           <p>
@@ -169,9 +168,8 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
                 onDone?.();
               } catch (err) {
                 setError(accountMessage(err));
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {t("Einrichtung abschließen", "Finish setup")}
@@ -211,20 +209,22 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
           e.preventDefault();
           setBusy(true);
           setError("");
-          try {
+          const attempt = async () => {
             if (mode === "passphrase") await unlock(passphrase);
             else {
               if (passphrase.length < MIN_PASSPHRASE)
                 throw new AuthNotice(t(`Die Passphrase braucht mindestens ${MIN_PASSPHRASE} Zeichen.`, `The passphrase needs at least ${MIN_PASSPHRASE} characters.`));
               await recover(recovery, passphrase);
             }
+          };
+          try {
+            await attempt();
             onClose();
             onDone?.();
           } catch (err) {
             setError(accountMessage(err));
-          } finally {
-            setBusy(false);
           }
+          setBusy(false);
         }}
       >
         {mode === "recovery" && (
@@ -283,17 +283,15 @@ export function useDecryptedTitles<P extends TitledPage>(pages: P[], spaces: (Sp
     if (!signal.aborted) await decryptTitles(encrypted);
   }, [state.unlocked, encrypted, spaces]);
   useAbortableTask(readTitles, { onError: (cause) => reportError(accountMessage(cause)) });
-  return useMemo(
-    () =>
-      state.unlocked && encrypted.length
-        ? pages.map((p) => {
-            const title = decryptedTitle(p.id, p.title_cipher);
-            return title === undefined ? p : { ...p, title };
-          })
-        : pages,
-    // The revision changes when titles were decrypted or the keys locked.
-    [pages, encrypted, state],
-  );
+  return useMemo(() => withDecryptedTitles(state, pages, encrypted), [pages, encrypted, state]);
+}
+function withDecryptedTitles<P extends TitledPage>(state: { unlocked: boolean }, pages: P[], encrypted: P[]): P[] {
+  return state.unlocked && encrypted.length
+    ? pages.map((p) => {
+        const title = decryptedTitle(p.id, p.title_cipher);
+        return title === undefined ? p : { ...p, title };
+      })
+    : pages;
 }
 // ---- Members and keys of a space ----
 
@@ -323,9 +321,8 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
       await onChanged?.();
     } catch (e) {
       setError(accountMessage(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Mitglieder und Schlüssel", "Members and keys")}>
@@ -446,9 +443,8 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
       await task();
     } catch (e) {
       onError(accountMessage(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <SettingGroup
@@ -614,9 +610,8 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
                 setOpen(false);
               } catch (e) {
                 onError(accountMessage(e));
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {t("Endgültig zurücksetzen", "Reset for good")}

@@ -134,14 +134,14 @@ export function useCallFullView(joined: boolean) {
 // app also its global shortcut for the microphone (flowplan-desktop
 // call-mute.js).
 export function useCallKeys(session: CallSession | null, view: SessionView | null) {
-  const latest = useLiveRef(view);
+  const latestRef = useLiveRef(view);
   const joined = view?.status === "joined" && !!session;
   useSubscription(() => {
     if (!joined) return () => {};
     const mac = isMacPlatform();
     let talking = false;
     const down = (e: KeyboardEvent) => {
-      const v = latest.current;
+      const v = latestRef.current;
       if (v?.status !== "joined" || e.defaultPrevented || e.isComposing) return;
       const where = focusContext(e.target);
       const action = callKeyAction(e, {
@@ -180,7 +180,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
     // The desktop app's global shortcut ("Stummschalten im Anruf"), from
     // any app in front – active only while this call runs.
     const muteFromApp = () => {
-      const v = latest.current;
+      const v = latestRef.current;
       if (v?.status === "joined" && v.speaker) session.toggleMic().catch(() => showError("unknown"));
     };
     window.addEventListener("keydown", down);
@@ -205,7 +205,7 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
       window.removeEventListener("blur", blur);
       if (talking) session.talk(false).catch(() => showError("unknown"));
     };
-  }, [joined, session, latest]);
+  }, [joined, session, latestRef]);
 }
 
 // The network's notice and push to talk, over the controls.

@@ -4,7 +4,7 @@
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
 import { formatDateTime } from "@/modules/ui/clock";
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useRef, useState, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   Alarm,
@@ -174,14 +174,11 @@ export function Inbox(props: InboxProps) {
   const pending = useRef(new Set<string>());
   const paging = useRef(false);
   const now = props.clock ?? Date.now();
-  const all = useMemo(() => {
+  const all = (() => {
     const seen = new Set(props.notifications.map((n) => n.id));
     return [...props.notifications, ...older.filter((n) => !seen.has(n.id))];
-  }, [props.notifications, older]);
-  const items: Item[] = useMemo(
-    () => all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage), unread: !n.read_at, date: parseTime(n.created_at) })),
-    [all, t, props.members],
-  );
+  })();
+  const items: Item[] = useMemo(() => all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage), unread: !n.read_at, date: parseTime(n.created_at) })), [all, t, props.members]);
   const more = olderMore ?? props.more;
   const shown = items.filter((i) => filter === "all" || i.unread);
 
@@ -203,10 +200,9 @@ export function Inbox(props: InboxProps) {
       else setCommandError(friendlyError(null));
     } catch {
       setCommandError(friendlyError(null));
-    } finally {
-      ids.forEach((id) => active.delete(id));
-      if (allRows) setMarkingAll(false);
     }
+    ids.forEach((id) => active.delete(id));
+    if (allRows) setMarkingAll(false);
   };
   // One or several at once: one command (notification.bulk).
   const change = (list: Item[], op: "read" | "unread" | "delete") => {
@@ -241,10 +237,9 @@ export function Inbox(props: InboxProps) {
       setOlderMore(page.more);
     } catch {
       setError(true);
-    } finally {
-      paging.current = false;
-      setLoading(false);
     }
+    paging.current = false;
+    setLoading(false);
   };
 
   const markLabel = (i: Item) => (i.unread ? t("Als gelesen markieren", "Mark as read") : t("Als ungelesen markieren", "Mark as unread"));

@@ -121,7 +121,7 @@ export function ImageFrame({
   const [alpha, setAlpha] = useState<number | null>(null);
   const drag = useRef<Drag | null>(null);
   const [dragging, setDragging] = useState(false);
-  const latest = useLiveRef(item);
+  const latestRef = useLiveRef(item);
   // A picture that is not cropped any more leaves crop mode as it is.
   if (cropId !== null && !cropping) setCropId(null);
 
@@ -160,7 +160,7 @@ export function ImageFrame({
     setDragging(false);
     if (cancelled) return onPreview(null);
     // The preview holds the last state (latest follows the shown items).
-    commit(latest.current ?? item);
+    commit(latestRef.current ?? item);
   }
   const handlers = { onPointerMove: move, onPointerUp: (e: React.PointerEvent) => end(e), onPointerCancel: (e: React.PointerEvent) => end(e, true) };
 
@@ -190,7 +190,7 @@ export function ImageFrame({
   // The opacity slider shows while it moves and is stored when let go.
   const commitAlpha = () => {
     if (alpha === null) return;
-    const next: InkImage = { ...(latest.current ?? item) };
+    const next: InkImage = { ...(latestRef.current ?? item) };
     if (alpha >= 1) delete next.opacity;
     else next.opacity = alpha;
     setAlpha(null);

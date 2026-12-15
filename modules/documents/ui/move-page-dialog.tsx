@@ -1,4 +1,5 @@
 "use client";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentFailed, useDocumentScope } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -62,29 +63,38 @@ export function MovePageDialog({
   // "Verschieben" move the page where it already was.
   const known = !!page;
   const active = useDocumentScope(open && page ? JSON.stringify([currentWorkspace, page.id, workspaceId]) : "");
-  useEffect(() => {
-    if (!open) return;
-    setBusy(false);
-    setResolve(null);
-    setChoices({});
-    setWorkspaceId(currentWorkspace);
-    if (!page) return;
-    setSpaceId(page.space_id);
-    setParentId(page.parent_id || "");
-    setRowId(page.parent_row_id || "");
-    // Only on opening, a workspace switch or the page becoming known.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, currentWorkspace, known, page?.id]);
+  // Only on opening, a workspace switch or the page becoming known (also on
+  // the first render, as an effect would). Adjusted while rendering, before
+  // the dialog paints with the old choice.
+  const choiceKey = JSON.stringify([open, currentWorkspace, known, page?.id]);
+  const [choiceSeen, setChoiceSeen] = useState<string | null>(null);
+  if (choiceSeen !== choiceKey) {
+    setChoiceSeen(choiceKey);
+    if (open) {
+      setBusy(false);
+      setResolve(null);
+      setChoices({});
+      setWorkspaceId(currentWorkspace);
+      if (page) {
+        setSpaceId(page.space_id);
+        setParentId(page.parent_id || "");
+        setRowId(page.parent_row_id || "");
+      }
+    }
+  }
   // Opened before the page was known: the search gets the focus it could
   // not take while it waited (desktops, as on opening).
   const waited = useRef(false);
-  useEffect(() => {
+  useSubscription(() => {
     if (!open || !known) {
       waited.current = open;
-      return;
+      return () => {};
     }
-    if (waited.current && !touchInput()) requestAnimationFrame(() => search.current?.focus());
+    const frame = waited.current && !touchInput() ? requestAnimationFrame(() => search.current?.focus()) : undefined;
     waited.current = false;
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
   }, [open, known]);
   const foreign = workspaceId !== currentWorkspace;
   useEffect(() => {
@@ -163,17 +173,20 @@ export function MovePageDialog({
   const chosen: Destination = { spaceId, parentId, rowId: parentDatabase ? rowId : "" };
   const move = async (meta?: MetaPlan, to: Destination = chosen) => {
     setBusy(true);
-    try {
-      const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(!!meta && { meta }) });
-      if (!ok || !active()) return;
-      // "Zuletzt benutzt" of the picker, in this browser only.
-      rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
-      onClose();
-    } catch (error) {
-      if (active()) documentFailed(error);
-    } finally {
+    const work = async () => {
+      try {
+        const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(!!meta && { meta }) });
+        if (!ok || !active()) return;
+        // "Zuletzt benutzt" of the picker, in this browser only.
+        rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
+        onClose();
+      } catch (error) {
+        if (active()) documentFailed(error);
+      }
+    };
+    await work().finally(() => {
       if (active()) setBusy(false);
-    }
+    });
   };
   const submit = async (to: Destination = chosen) => {
     if (!page) return;

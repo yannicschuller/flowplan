@@ -35,7 +35,7 @@ async function colourAt(element: Locator, u: number, v: number): Promise<Colour>
 }
 // Every running animation of the page finished (a dialog sliding in).
 async function settled(page: Page) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))));
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
 }
 async function drag(page: Page, handle: Locator, toX: number, toY: number) {
   const box = (await handle.boundingBox())!;

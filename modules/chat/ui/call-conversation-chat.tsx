@@ -38,7 +38,8 @@ function CallMessages({ channelId, self, mayWrite }: CallChatProps) {
   const list = useRef<HTMLOListElement | null>(null);
   const lifetime = useRef<AbortSignal | null>(null);
   const latest = useRef(0);
-  const load = useCallback(async (signal = lifetime.current) => {
+  const load = useCallback(async (given?: AbortSignal | null) => {
+    const signal = given === undefined ? lifetime.current : given;
     if (!signal || signal.aborted) return;
     lifetime.current = signal;
     const request = ++latest.current;
@@ -68,10 +69,9 @@ function CallMessages({ channelId, self, mayWrite }: CallChatProps) {
       await load();
     } catch (e) {
       reportError(e);
-    } finally {
-      endSend();
-      setBusy(false);
     }
+    endSend();
+    setBusy(false);
   };
   const key = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

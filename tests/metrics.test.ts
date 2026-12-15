@@ -23,7 +23,11 @@ const { streamChat } = await import("../modules/ai/providers");
 const MINUTE = 60_000,
   HOUR = 3_600_000,
   DAY = 86_400_000;
-const state = () => (globalThis as unknown as { flowplanMetrics: { current: unknown; done: unknown[]; hour: { at: number; people: Map<string, number> } } }).flowplanMetrics;
+const state = () => {
+  const holder: typeof globalThis & { flowplanMetrics?: { current: { at: number } | null; hour: { people: Map<string, number> } } } = globalThis;
+  assert.ok(holder.flowplanMetrics);
+  return holder.flowplanMetrics;
+};
 
 async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();

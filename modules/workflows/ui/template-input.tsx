@@ -7,7 +7,7 @@
 // with the value of the last test where there is one, and the built-ins.
 import type { PickerContext } from "@/modules/workflows/ui/picker-context";
 export type { PickerContext } from "@/modules/workflows/ui/picker-context";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState, useMemo } from "react";
 import { errorText } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { BracketsCurly } from "@phosphor-icons/react";
@@ -111,8 +111,8 @@ export function TemplateInput({
   const locale = useLocale();
   const own = useId();
   const inputId = id || own;
-  const ctx = useMemo(() => (picker ? displayContext(picker.graph, locale, picker.ws) : null), [picker, locale]);
-  const shown = useMemo(() => (ctx ? showText(value, ctx) : value), [value, ctx]);
+  const ctx = picker ? displayContext(picker.graph, locale, picker.ws) : null;
+  const shown = useMemo(() => ctx ? showText(value, ctx) : value, [value, ctx]);
   const [text, setText] = useState(shown);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -240,7 +240,7 @@ export function PlaceholderPicker({ ctx, onPick, onClose }: { ctx: PickerContext
   const t = useStableT();
   const [query, setQuery] = useState("");
   const found = usePickerItems(ctx, query);
-  const items = useMemo(() => found.map((item): PickerItem => ({ ...item, detail: t(TYPE_TEXT[item.type][0], TYPE_TEXT[item.type][1]) })), [found, t]);
+  const items = found.map((item): PickerItem => ({ ...item, detail: t(TYPE_TEXT[item.type][0], TYPE_TEXT[item.type][1]) }));
   return (
     <PickerList
       items={items}

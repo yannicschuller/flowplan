@@ -6,7 +6,7 @@
 // Settings → Über Flowplan passes the backend part from the boot data;
 // without it (Administration → Name & Version) it is fetched once.
 import { useSettingsResource } from "./panel-resource";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
 import { clientDiagnostics, currentClientHints, diagnosticsText, type BackendDiagnostics } from "@/modules/admin/diagnostics-text";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -24,13 +24,13 @@ export function DiagnosticsCopy({ backend, anchor }: { backend?: BackendDiagnost
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const client = useSyncExternalStore(noSubscribe, readClient, () => null);
   const data = backend ?? query.data;
-  const attachBox = useCallback((node: HTMLElement | null) => {
+  const attachBox = (node: HTMLElement | null) => {
     box.current = node;
     return () => {
       box.current = null;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, []);
+  };
   const text = data && client ? diagnosticsText(data, client) : "";
   const later = (next: "idle") => {
     if (timer.current) clearTimeout(timer.current);

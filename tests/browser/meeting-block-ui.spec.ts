@@ -50,7 +50,7 @@ async function openMeeting(page: Page, options: Options = {}) {
   ).json();
   await page.goto(`/#page=${id}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.click();
   const segments = [

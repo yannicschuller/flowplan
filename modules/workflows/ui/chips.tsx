@@ -4,7 +4,7 @@
 // a chip opens its filters (the list of §7.2 with their arguments) and a
 // preview of the result from the last test run. Clicking the text (or Enter
 // on it) goes back to typing. One-line fields keep the text form.
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode, useMemo } from "react";
 import { errorText } from "@/modules/platform/error-message";
 import { z } from "zod";
 import { Trash, X } from "@phosphor-icons/react";
@@ -126,7 +126,7 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
   const id = useId();
   const set = (filters: Placeholder["filters"]) => onChange({ ...placeholder, filters });
   // The result with the values of the last test run, where there are some.
-  const preview = useMemo(() => {
+  const preview = (() => {
     const values = Object.fromEntries(picker.values);
     if (!Object.keys(values).length) return null;
     try {
@@ -134,7 +134,7 @@ function FilterPopover({ placeholder, title, picker, onChange, onRemove, onClose
     } catch (e) {
       return `⚠ ${errorText(e)}`;
     }
-  }, [placeholder, picker, locale]);
+  })();
   const argInput = (f: number, a: number, kind: "text" | "number", label: string, value: FilterArg | undefined): ReactNode => (
     <input
       key={a}

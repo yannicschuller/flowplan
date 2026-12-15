@@ -1,4 +1,5 @@
 "use client";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { documentError, documentFailed } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { createPortal, flushSync } from "react-dom";
@@ -58,6 +59,7 @@ import {
 } from "@phosphor-icons/react";
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -150,9 +152,10 @@ type Positioned = DocumentBlock & {
 // ProseMirror's own reading of pasted HTML and text (what a paste in the
 // editor does), for pasting copied blocks after chosen ones (#237). Exported
 // by prosemirror-view, though not in its types.
-const parseFromClipboard = (pmView as unknown as {
-  __parseFromClipboard: (view: Editor["view"], text: string, html: string | null, plainText: boolean, $context: ResolvedPos) => Slice | null;
-}).__parseFromClipboard;
+declare module "@tiptap/pm/view" {
+  function __parseFromClipboard(view: Editor["view"], text: string, html: string | null, plainText: boolean, $context: ResolvedPos): Slice | null;
+}
+const parseFromClipboard = pmView.__parseFromClipboard;
 // The glide a handle plays with its block, by handle.
 const replays = new WeakMap<Element, { source: Animation; replay: Animation }>();
 // Boxes whose first line is the first line of their content (a toggle has a
@@ -327,31 +330,43 @@ export function DocumentBlockControls({
   const t = useT();
   const phone = usePhone();
   const surface = useRef<HTMLDivElement>(null);
-  const selected = useRef<number[]>([]);
+  const [selectionPositions, setSelectionPositions] = useState<number[]>([]);
+  const selected = useRef(selectionPositions);
   const bookmarks = useRef<Awaited<ReturnType<typeof captureBlockSelection>>>([]);
   function remember(positions: number[]) {
     selected.current = positions;
+    setSelectionPositions(positions);
     bookmarks.current = editor ? captureBlockSelection(editor, positions) : [];
   }
   const dragging = useRef<Drag | null>(null);
   const holding = useRef<(() => void) | null>(null);
   useEffect(() => () => holding.current?.(), []);
   const geometry = useRef<Positioned[]>([]);
-  // The latest render's locate, for the drag's frame (#777).
-  const locateNow = useRef<(clientX: number, clientY: number) => void>(() => {});
   const [blocks, setBlocks] = useState<Positioned[]>([]),
     [, setTick] = useState(0),
     [error, setError] = useState("");
   // The menu of a block (a click on its handle) and the selection mode
   // ("Select" in it): circles in place of the handles and a bar of actions.
-  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean } | null>(null),
+  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean; chip?: number } | null>(null),
     [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
-  pickingRef.current = picking;
+  // Choosing blocks with the mouse and the keyboard (#237), like Notion:
+  // a rectangle dragged from the page margin or empty space, Esc in a block,
+  // ⌘A twice, ⇧-click on a handle. The chosen blocks are tinted (no circles,
+  // nothing moves); the keyboard acts on all of them. The selection mode
+  // with circles and a bar (above) stays for touch screens.
+  const [selecting, setSelecting] = useState(false);
+  const selectingRef = useRef(false);
+  // The block the selection started at and the one it reaches to.
+  const anchorRef = useRef<number | null>(null);
+  const headRef = useRef<number | null>(null);
+  const focusTarget = useRef<HTMLDivElement>(null);
+  const [band, setBand] = useState<{ host: HTMLElement; box: Box } | null>(null);
   // The callout whose own symbol is being chosen (block menu → Symbol).
   const [symbolFor, setSymbolFor] = useState<number | null>(null),
     [ownSymbol, setOwnSymbol] = useState("");
   const [pointerActive, setPointerActive] = useState(false);
+  const [dragCaret, setDragCaret] = useState<number | null>(null);
   // Handles show only where they are wanted (#138): at the block under the
   // mouse, the block with the caret, a chosen block and a handle with
   // keyboard focus – or everywhere (Settings › Appearance › Editor).
@@ -360,8 +375,8 @@ export function DocumentBlockControls({
   // The caret counts once the document has been in use (focused): a page
   // just opened shows no handle at its first block.
   const [engaged, setEngaged] = useState(false);
-  useEffect(() => {
-    if (!editor) return;
+  useSubscription(() => {
+    if (!editor) return () => {};
     if (editor.isFocused) setEngaged(true);
     const focus = () => setEngaged(true);
     editor.on("focus", focus);
@@ -374,8 +389,8 @@ export function DocumentBlockControls({
   // (#255). Set during a drag only when it changed (#777).
   const [drop, setDropLine] = useState<DropLine | null>(null);
   const setDrop = (next: DropLine | null) => setDropLine((previous) => (sameDropLine(previous, next) ? previous : next));
-  useEffect(() => {
-    if (!editor || !surface.current) return;
+  useSubscription(() => {
+    if (!editor || !surface.current) return () => {};
     let frame = 0;
     const refresh = () => {
       cancelAnimationFrame(frame);
@@ -483,11 +498,10 @@ export function DocumentBlockControls({
           );
         }
         const explicit: number[] | undefined = tr.getMeta(BLOCK_SELECTION_META);
-        if (explicit) remember(explicit);
-        else {
-          bookmarks.current = mapBlockSelection(editor, tr, bookmarks.current);
-          selected.current = bookmarks.current.map((bookmark) => bookmark.pos);
-        }
+        bookmarks.current = explicit ? captureBlockSelection(editor, explicit) : mapBlockSelection(editor, tr, bookmarks.current);
+        const positions = explicit ?? bookmarks.current.map((bookmark) => bookmark.pos);
+        selected.current = positions;
+        setSelectionPositions(positions);
         setTick((t) => t + 1);
       }
       refresh();
@@ -527,7 +541,7 @@ export function DocumentBlockControls({
       window.removeEventListener("scroll", refresh, true);
       dragging.current = null;
     };
-  }, [editor]);
+  }, [editor, t]);
   function select(positions: number[]) {
     remember(positions);
     setTick((t) => t + 1);
@@ -611,6 +625,8 @@ export function DocumentBlockControls({
     if (!rect.width || !rect.height) return null;
     return { top: rect.top - origin.top, left: rect.left - origin.left, width: rect.width, height: rect.height };
   }
+  const all = editor ? documentBlocks(editor.state.doc) : [];
+  const byPos = new Map(all.map((b) => [b.pos, b]));
   function locate(clientX: number, clientY: number) {
     const drag = dragging.current,
       host = surface.current;
@@ -793,7 +809,7 @@ export function DocumentBlockControls({
     drag.tick?.(null);
     setDrop(null);
   }
-  locateNow.current = locate;
+  const locateAfterScroll = useEffectEvent(locate);
   function pointerDown(
     event: ReactPointerEvent<HTMLButtonElement>,
     block: Positioned,
@@ -825,8 +841,9 @@ export function DocumentBlockControls({
     };
     const started = dragging.current;
     started.frame = frameBatch(() => {
-      if (dragging.current === started && started.active) locateNow.current(started.clientX, started.clientY);
+      if (dragging.current === started && started.active) locate(started.clientX, started.clientY);
     });
+    setDragCaret(caret);
     setPointerActive(true);
     event.currentTarget.setPointerCapture(event.pointerId);
     const pointer = event.pointerId;
@@ -860,8 +877,8 @@ export function DocumentBlockControls({
       else locate(event.clientX, event.clientY);
     }
   }
-  useEffect(() => {
-    if (!pointerActive) return;
+  useSubscription(() => {
+    if (!pointerActive) return () => {};
     const key = (event: KeyboardEvent) => {
       if (event.key === "Alt" && dragging.current) copying(dragging.current, event.type === "keydown");
     };
@@ -873,8 +890,8 @@ export function DocumentBlockControls({
       document.documentElement.classList.remove("dragging-blocks-copy");
     };
   }, [pointerActive]);
-  useEffect(() => {
-    if (!pointerActive) return;
+  useSubscription(() => {
+    if (!pointerActive || !editor) return () => {};
     let frame = 0;
     const scroll = () => {
       const drag = dragging.current;
@@ -896,7 +913,7 @@ export function DocumentBlockControls({
         if (delta) {
           if (element) element.scrollTop += delta;
           else window.scrollBy(0, delta);
-          locate(drag.clientX, drag.clientY);
+          locateAfterScroll(drag.clientX, drag.clientY);
         }
       }
       frame = requestAnimationFrame(scroll);
@@ -936,27 +953,25 @@ export function DocumentBlockControls({
       if (animation.startTime === null) animation.ready.then(sync).catch(() => replay.cancel());
     }
   }, [blocks]);
-  const all = editor ? documentBlocks(editor.state.doc) : [];
-  const byPos = new Map(all.map((b) => [b.pos, b]));
   let rangeValid = false,
     up = false,
     down = false,
     copyAllowed = true;
-  if (editor && selected.current.length)
+  if (editor && selectionPositions.length)
     try {
-      const range = blockRange(editor.state.doc, selected.current);
+      const range = blockRange(editor.state.doc, selectionPositions);
       rangeValid = true;
       up =
-        adjacentBlockTarget(editor.state, selected.current, -1) !== undefined;
+        adjacentBlockTarget(editor.state, selectionPositions, -1) !== undefined;
       down =
-        adjacentBlockTarget(editor.state, selected.current, 1) !== undefined;
+        adjacentBlockTarget(editor.state, selectionPositions, 1) !== undefined;
       copyAllowed =
         allowLinkedCopies || !range.blocks.some((b) => hasLinkedBlocks(b.node));
     } catch {}
   // A chosen block, or one inside a chosen block (the items of a chosen list).
-  function chosen(block: DocumentBlock) {
+  function chosen(block: DocumentBlock, positions: number[]) {
     for (let b: DocumentBlock | undefined = block; b; b = byPos.get(b.parentPos))
-      if (selected.current.includes(b.pos)) return true;
+      if (positions.includes(b.pos)) return true;
     return false;
   }
   // All items of a list chosen: the list itself (it moves as a whole).
@@ -977,11 +992,11 @@ export function DocumentBlockControls({
   function toggle(block: DocumentBlock) {
     let positions = [...selected.current];
     const container = positions.find(
-      (pos) => pos !== block.pos && chosen(block) && byPos.get(block.parentPos)?.pos === pos,
+      (pos) => pos !== block.pos && chosen(block, positions) && byPos.get(block.parentPos)?.pos === pos,
     );
     if (container !== undefined)
       positions = all.filter((b) => b.parentPos === container).map((b) => b.pos);
-    else if (!positions.includes(block.pos) && chosen(block)) positions = [];
+    else if (!positions.includes(block.pos) && chosen(block, positions)) positions = [];
     if (positions.includes(block.pos)) {
       const sorted = positions.sort((a, b) => a - b),
         at = sorted.indexOf(block.pos);
@@ -1002,8 +1017,7 @@ export function DocumentBlockControls({
   // The menu was opened by a click on a handle, which chose its block
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
-  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect) {
-    menuChip.current = null;
+  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect, chip?: number) {
     if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
@@ -1015,16 +1029,14 @@ export function DocumentBlockControls({
         menuChose.current = true;
       }
     }
-    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at });
+    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at, chip });
   }
   // A right click on a file card (#796: a spreadsheet's, an HTML, Office or
   // 3D file's – a PDF's has a menu of its own, images and videos keep the
   // browser's): the menu of its handle, at the pointer.
   // A right click on a page link (#1000): "Als Karte" / "Als Chip" for
   // that link, in the menu of the block it is in.
-  const cardMenu = useRef<(event: MouseEvent) => void>(() => {});
-  const menuChip = useRef<number | null>(null);
-  cardMenu.current = (event) => {
+  const onCardMenu = useEffectEvent((event: MouseEvent) => {
     const target = event.target instanceof Element ? event.target : null;
     const chip = target?.closest<HTMLElement>("a[data-page-link]");
     if (chip && editor?.isEditable && !picking && !event.shiftKey && editor.view.dom.contains(chip)) {
@@ -1038,8 +1050,7 @@ export function DocumentBlockControls({
       const open = () =>
         requestAnimationFrame(() => {
           if (!handle.isConnected) return;
-          openMenu(handle, block, "pageLinks", at);
-          menuChip.current = pos;
+          openMenu(handle, block, "pageLinks", at, pos);
         });
       if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
       else open();
@@ -1059,14 +1070,13 @@ export function DocumentBlockControls({
     const open = () => requestAnimationFrame(() => handle.isConnected && openMenu(handle, block, "main", at));
     if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
     else open();
-  };
+  });
   useSubscription(() => {
-    const context = (event: MouseEvent) => cardMenu.current(event);
+    const context = (event: MouseEvent) => onCardMenu(event);
     document.addEventListener("contextmenu", context, true);
     return () => document.removeEventListener("contextmenu", context, true);
   }, []);
   function closeMenu(reason?: BlockMenuClose) {
-    menuChip.current = null;
     const handle = menu?.handle;
     const chose = menuChose.current;
     menuChose.current = false;
@@ -1120,27 +1130,9 @@ export function DocumentBlockControls({
     setMenu(null);
     select([]);
   }
-  useEffect(() => {
-    if (!picking) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) stopPicking();
-    };
-    window.addEventListener("keydown", escape);
-    return () => window.removeEventListener("keydown", escape);
+  useEventListener(picking ? globalThis.window : null, "keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented) stopPicking();
   });
-  // Choosing blocks with the mouse and the keyboard (#237), like Notion:
-  // a rectangle dragged from the page margin or empty space, Esc in a block,
-  // ⌘A twice, ⇧-click on a handle. The chosen blocks are tinted (no circles,
-  // nothing moves); the keyboard acts on all of them. The selection mode
-  // with circles and a bar (above) stays for touch screens.
-  const [selecting, setSelecting] = useState(false);
-  const selectingRef = useRef(false);
-  selectingRef.current = selecting;
-  // The block the selection started at and the one it reaches to.
-  const anchorRef = useRef<number | null>(null);
-  const headRef = useRef<number | null>(null);
-  const focusTarget = useRef<HTMLDivElement>(null);
-  const [band, setBand] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   function startSelection(positions: number[], anchor = positions[0], head = positions[positions.length - 1], focus = true) {
     if (!editor || !positions.length) return;
     select(positions);
@@ -1370,16 +1362,20 @@ export function DocumentBlockControls({
     editor.view.dom.blur();
     keep(positions.length ? positions : selected.current);
   }
-  // The functions of the latest render, for the listeners below.
-  const live = useRef({ startSelection, endSelection, bandBlocks, handled });
-  live.current = { startSelection, endSelection, bandBlocks, handled };
+  // Native listeners stay attached while using the latest editor actions.
+  const startFromListener = useEffectEvent(startSelection);
+  const endFromListener = useEffectEvent(endSelection);
+  const blocksInBand = useEffectEvent(bandBlocks);
+  const handledBlocks = useEffectEvent(handled);
+  const readClipboard = useEffectEvent(clipboardData);
+  const deleteSelection = useEffectEvent(() => perform("delete"));
+  const clearSelection = useEffectEvent(() => select([]));
   // Nothing left chosen (deleted, moved away by someone else): the
   // selection ends.
-  useEffect(() => {
-    if (selecting && !band && !selected.current.length) endSelection(false);
-  });
-  const keyActions = useRef<(event: KeyboardEvent) => void>(() => {});
-  keyActions.current = (event: KeyboardEvent) => {
+  useLayoutSync(() => {
+    if (selecting && selectingRef.current && !band && !selectionPositions.length) endFromListener(false);
+  }, [selecting, band, selectionPositions]);
+  const onSelectionKey = useEffectEvent((event: KeyboardEvent) => {
     if (!editor || !selectingRef.current) return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key;
@@ -1450,17 +1446,17 @@ export function DocumentBlockControls({
       const handle = surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${Math.min(...selected.current)}"]`);
       if (handle) setMenu({ anchor: handle.getBoundingClientRect(), handle, view: "main" });
     }
-  };
+  });
   // While blocks are chosen: their keys, the clipboard, and a click into
   // the text (or elsewhere) ends it.
-  useEffect(() => {
-    if (!selecting || !editor) return;
-    const keydown = (event: KeyboardEvent) => keyActions.current(event);
+  useSubscription(() => {
+    if (!selecting || !editor) return () => {};
+    const keydown = (event: KeyboardEvent) => onSelectionKey(event);
     const copy = (event: ClipboardEvent, cut: boolean) => {
       if (menu || !selectingRef.current || !event.clipboardData) return;
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, [contenteditable='true']")) return;
-      const data = clipboardData();
+      const data = readClipboard();
       if (!data) return;
       event.preventDefault();
       event.clipboardData.clearData();
@@ -1468,8 +1464,8 @@ export function DocumentBlockControls({
       event.clipboardData.setData("text/plain", data.text);
       if (cut && editor.isEditable) {
         const first = Math.min(...selected.current);
-        perform("delete");
-        endSelection(false);
+        deleteSelection();
+        endFromListener(false);
         editor.chain().focus().setTextSelection(Math.max(0, Math.min(first, editor.state.doc.content.size))).run();
       }
     };
@@ -1493,7 +1489,7 @@ export function DocumentBlockControls({
       const slice = parseFromClipboard(editor.view, text, html || null, false, $at);
       if (!slice) return;
       const tr = editor.state.tr.replaceRange(range.to, range.to, slice);
-      endSelection(false);
+      endFromListener(false);
       applyBlockChange(editor, tr.scrollIntoView());
       editor.commands.focus();
     };
@@ -1501,7 +1497,7 @@ export function DocumentBlockControls({
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest(".document-block-handle, .document-block-add, [role='menu'], .block-menu-sheet, .block-select-band")) return;
       // Inside the text: the caret goes there (the editor does that).
-      endSelection(false);
+      endFromListener(false);
       // The editor's own selection is still the one from before the choice
       // (kept while blocks were chosen, e.g. across the items Tab nested). It
       // moves to the click now: read before the editor has taken the click –
@@ -1520,7 +1516,7 @@ export function DocumentBlockControls({
     document.addEventListener("cut", onCut);
     document.addEventListener("paste", onPaste);
     document.addEventListener("pointerdown", down, true);
-    const focus = () => selectingRef.current && endSelection(false);
+    const focus = () => selectingRef.current && endFromListener(false);
     editor.on("focus", focus);
     return () => {
       window.removeEventListener("keydown", keydown, true);
@@ -1534,10 +1530,10 @@ export function DocumentBlockControls({
   // Esc in a block chooses the block; ⌘A where the whole document is
   // already selected chooses all blocks. Only when nothing else took the
   // key (the "/" menu, a calculation hint, a dialog's own Esc).
-  useEffect(() => {
-    if (!editor?.isEditable) return;
+  useSubscription(() => {
+    if (!editor?.isEditable) return () => {};
     const host = surface.current;
-    if (!host) return;
+    if (!host) return () => {};
     // Esc after every other handler of the editor (the "/" menu, a
     // calculation hint …): a plugin of the lowest priority. ProseMirror
     // itself marks every Esc as handled, so a DOM listener cannot tell.
@@ -1550,7 +1546,7 @@ export function DocumentBlockControls({
             if (event.key !== "Escape" || event.isComposing || event.shiftKey || selectingRef.current || pickingRef.current) return false;
             // A click just before may not have reached the editor's selection yet.
             (view as { domObserver?: { flush?: () => void } }).domObserver?.flush?.();
-            const blocks = live.current.handled();
+            const blocks = handledBlocks();
             const known = new Set(blocks.map((b) => b.pos));
             const { selection } = view.state;
             // Where the caret is on screen (the editor's own selection can
@@ -1565,7 +1561,7 @@ export function DocumentBlockControls({
               selection instanceof NodeSelection && known.has(selection.from) && $at.pos === selection.from ? selection.from : null;
             for (let d = $at.depth; pos === null && d > 0; d--) if (known.has($at.before(d))) pos = $at.before(d);
             if (pos === null) return false;
-            live.current.startSelection([pos]);
+            startFromListener([pos]);
             return true;
           },
         },
@@ -1596,7 +1592,7 @@ export function DocumentBlockControls({
           return;
         }
       }
-      live.current.startSelection(documentBlocks(editor.state.doc).filter((b) => b.parentPos === -1).map((b) => b.pos));
+      startFromListener(documentBlocks(editor.state.doc).filter((b) => b.parentPos === -1).map((b) => b.pos));
     };
     host.addEventListener("keydown", all, true);
     return () => {
@@ -1608,8 +1604,8 @@ export function DocumentBlockControls({
   // (not on text, a control or a menu) and dragged; every block it touches
   // is chosen while dragging. A rectangle inside one container (a list, a
   // toggle, a callout) chooses the blocks inside it.
-  useEffect(() => {
-    if (!editor?.isEditable || picking) return;
+  useSubscription(() => {
+    if (!editor?.isEditable || picking) return () => {};
     const down = (event: PointerEvent) => {
       if (event.pointerType !== "mouse" || event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
       const host = surface.current;
@@ -1641,11 +1637,11 @@ export function DocumentBlockControls({
           top = Math.min(startY, e.clientY),
           width = Math.abs(e.clientX - startX),
           height = Math.abs(e.clientY - startY);
-        setBand({ left, top, width, height });
-        const positions = live.current.bandBlocks({ left, top, right: left + width, bottom: top + height });
-        if (positions.length) live.current.startSelection(positions);
+        setBand({ host: layerHost(host), box: { left, top, width, height } });
+        const positions = blocksInBand({ left, top, right: left + width, bottom: top + height });
+        if (positions.length) startFromListener(positions);
         else if (selectingRef.current) {
-          select([]);
+          clearSelection();
         }
       };
       const up = () => {
@@ -1654,7 +1650,7 @@ export function DocumentBlockControls({
         window.removeEventListener("pointercancel", up, true);
         document.documentElement.classList.remove("selecting-blocks-band");
         setBand(null);
-        if (active && !selected.current.length) live.current.endSelection(false);
+        if (active && !selected.current.length) endFromListener(false);
       };
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", up, true);
@@ -1820,20 +1816,33 @@ export function DocumentBlockControls({
     }));
     return items;
   }
+  const selectionActions = {
+    focusEditor, perform, shift, indent, toClipboard, startPicking, setAllTasks, deleteChecked,
+    turnIntoPage: () => {
+      onTurnIntoPage?.([...selected.current]).catch((e) => setError(documentError(e)));
+    },
+  };
+  type SelectionItem = BlockMenuItem | (Omit<Extract<BlockMenuItem, { label: string }>, "run"> & {
+    onSelect: (actions: typeof selectionActions) => void;
+  });
+  function bindSelectionActions(items: SelectionItem[]): BlockMenuItem[] {
+    return items.map((item) => {
+      if (item === "separator" || !("onSelect" in item)) return item;
+      const { onSelect, ...entry } = item;
+      return { ...entry, run: () => onSelect(selectionActions) };
+    });
+  }
   // "Turn into" for one or more blocks: a page and columns.
   function wholeTurnItems(): BlockMenuItem[] {
     if (!editor || !rangeValid) return [];
-    const items: BlockMenuItem[] = [];
-    const range = blockRange(editor.state.doc, selected.current);
+    const items: SelectionItem[] = [];
+    const range = blockRange(editor.state.doc, selectionPositions);
     if (onTurnIntoPage && !range.blocks.some((b) => hasLinkedBlocks(b.node)))
       items.push({
         icon: <FileText />,
         label: t("Seite", "Page"),
         keywords: "page sub-page subpage unterseite",
-        run: () => {
-          const positions = [...selected.current];
-          onTurnIntoPage(positions).catch((e) => setError(documentError(e)));
-        },
+        onSelect: (actions) => actions.turnIntoPage(),
       });
     const columnsFit = (count: number) => {
       try {
@@ -1848,13 +1857,13 @@ export function DocumentBlockControls({
           icon: <Columns />,
           label: t(`${count} Spalten`, `${count} columns`),
           keywords: `${count} columns spalten`,
-          run: () => {
+          onSelect: (actions) => {
             if (!editor.isEditable) return;
             const tr = editor.state.tr;
             if (!blocksToColumns(tr, range.from, range.to, count))
               return setError(t("Diese Blöcke lassen sich nicht in Spalten setzen.", "These blocks cannot be put into columns."));
             applyBlockChange(editor, tr.scrollIntoView());
-            focusEditor();
+            actions.focusEditor();
           },
         });
     // Tabs (#272): each heading among the blocks starts a tab.
@@ -1870,16 +1879,16 @@ export function DocumentBlockControls({
         icon: <TabsIcon />,
         label: t("Tabs", "Tabs"),
         keywords: "tabs reiter registerkarten",
-        run: () => {
+        onSelect: (actions) => {
           if (!editor.isEditable) return;
           const tr = editor.state.tr;
           if (!blocksToTabs(tr, range.from, range.to, (n) => t(`Tab ${n}`, `Tab ${n}`)))
             return setError(t("Diese Blöcke lassen sich nicht in Tabs setzen.", "These blocks cannot be put into tabs."));
           applyBlockChange(editor, tr.scrollIntoView());
-          focusEditor();
+          actions.focusEditor();
         },
       });
-    return items;
+    return bindSelectionActions(items);
   }
   // "Farbe" (#238): text or background colour of the blocks, ten each.
   function colorItems(blocks: DocumentBlock[]): BlockMenuItem[] {
@@ -1923,19 +1932,19 @@ export function DocumentBlockControls({
   // "Move below …": the headings of the page (and its start and end).
   function moveItems(): BlockMenuItem[] {
     if (!editor || !rangeValid) return [];
-    const range = blockRange(editor.state.doc, selected.current);
+    const range = blockRange(editor.state.doc, selectionPositions);
     const fits = (target: number) => {
       if (target === range.from || target === range.to) return false;
       try {
-        changeBlocks(editor.state, selected.current, "move", target);
+        changeBlocks(editor.state, selectionPositions, "move", target);
         return true;
       } catch {
         return false;
       }
     };
-    const items: BlockMenuItem[] = [];
+    const items: SelectionItem[] = [];
     if (fits(0))
-      items.push({ icon: <ArrowLineUp />, label: t("An den Anfang", "To the top"), run: () => perform("move", 0) });
+      items.push({ icon: <ArrowLineUp />, label: t("An den Anfang", "To the top"), onSelect: (actions) => actions.perform("move", 0) });
     for (const b of all) {
       if (b.parentPos !== -1 || b.node.type.name !== "heading") continue;
       if (b.pos >= range.from && b.end <= range.to) continue;
@@ -1945,21 +1954,21 @@ export function DocumentBlockControls({
           icon: level === 1 ? <TextHOne /> : level === 2 ? <TextHTwo /> : <TextHThree />,
           label: b.node.textContent.trim().slice(0, 60) || t("Überschrift ohne Text", "Empty heading"),
           indent: Math.min(level, 3) - 1,
-          run: () => perform("move", b.end),
+          onSelect: (actions) => actions.perform("move", b.end),
         });
     }
     const end = editor.state.doc.content.size;
     if (fits(end))
-      items.push({ icon: <ArrowLineDown />, label: t("Ans Ende", "To the end"), run: () => perform("move", end) });
-    return items;
+      items.push({ icon: <ArrowLineDown />, label: t("Ans Ende", "To the end"), onSelect: (actions) => actions.perform("move", end) });
+    return bindSelectionActions(items);
   }
   function menuViews(): Record<string, BlockMenuView> {
     const views: Record<string, BlockMenuView> = {};
     if (!editor) return views;
-    const only = selected.current.length === 1 ? byPos.get(selected.current[0]) : undefined;
-    const many = selected.current.length > 1;
-    const chosenBlocks = all.filter((b) => selected.current.includes(b.pos));
-    const items: BlockMenuItem[] = [];
+    const only = selectionPositions.length === 1 ? byPos.get(selectionPositions[0]) : undefined;
+    const many = selectionPositions.length > 1;
+    const chosenBlocks = all.filter((b) => selectionPositions.includes(b.pos));
+    const items: SelectionItem[] = [];
     // "Turn into": the block types (one block), then a page and columns.
     const turns = [...(only ? turnItems(only) : []), ...wholeTurnItems()];
     if (turns.length) {
@@ -1967,37 +1976,37 @@ export function DocumentBlockControls({
       views.turn = { title: t("Umwandeln in …", "Turn into …"), items: turns };
     }
     // Two or three chosen blocks side by side: each in a column of its own.
-    const besides = many && editor.isEditable && rangeValid ? blockRange(editor.state.doc, selected.current) : null;
+    const besides = many && editor.isEditable && rangeValid ? blockRange(editor.state.doc, selectionPositions) : null;
     if (besides && besides.blocks.length <= MAX_COLUMNS && blocksToColumns(editor.state.tr, besides.from, besides.to, besides.blocks.length))
       items.push({
         icon: <Columns />,
         label: t("Nebeneinander", "Side by side"),
         keywords: "side by side nebeneinander columns spalten",
-        run: () => {
+        onSelect: (actions) => {
           const tr = editor.state.tr;
           if (!blocksToColumns(tr, besides.from, besides.to, besides.blocks.length))
             return setError(t("Diese Blöcke lassen sich nicht in Spalten setzen.", "These blocks cannot be put into columns."));
           applyBlockChange(editor, tr.scrollIntoView());
-          focusEditor();
+          actions.focusEditor();
         },
       });
     // All tasks at once (#309): the checklist of a task, or the tasks in
     // the chosen blocks – back to open (a packing list used again) or done.
-    const taskPositions = editor.isEditable ? blockMenuTasks(editor.state.doc, selected.current) : [];
+    const taskPositions = editor.isEditable ? blockMenuTasks(editor.state.doc, selectionPositions) : [];
     if (taskPositions.length) {
       items.push({
         icon: <Square />,
         label: t("Alle als offen markieren", "Mark all as open"),
         keywords: "reset uncheck untick open all tasks zurücksetzen aufgaben",
         disabled: !canBulkTasks(editor.state.doc, taskPositions, "open"),
-        run: () => setAllTasks(taskPositions, "open"),
+        onSelect: (actions) => actions.setAllTasks(taskPositions, "open"),
       });
       items.push({
         icon: <CheckSquareOffset />,
         label: t("Alle abhaken", "Check all"),
         keywords: "check tick done complete all tasks erledigt aufgaben",
         disabled: !canBulkTasks(editor.state.doc, taskPositions, "done"),
-        run: () => setAllTasks(taskPositions, "done"),
+        onSelect: (actions) => actions.setAllTasks(taskPositions, "done"),
       });
       // The checked ones out (#1052), after a question with the count.
       items.push({
@@ -2006,7 +2015,7 @@ export function DocumentBlockControls({
         keywords: "delete remove clear checked done completed tasks erledigte löschen entfernen aufgaben",
         danger: true,
         disabled: !canDeleteChecked(editor.state.doc, taskPositions),
-        run: () => deleteChecked(taskPositions).catch(documentFailed),
+        onSelect: (actions) => actions.deleteChecked(taskPositions).catch(documentFailed),
       });
     }
     // Block colours (#238): text and background, for the blocks that take one.
@@ -2110,10 +2119,11 @@ export function DocumentBlockControls({
     }
     // Page links as cards or chips (#1000): the one right-clicked, or all in
     // the chosen blocks.
-    const chipAt = menuChip.current !== null ? editor.state.doc.nodeAt(menuChip.current) : null;
+    const chipPos = menu?.chip;
+    const chipAt = chipPos !== undefined ? editor.state.doc.nodeAt(chipPos) : null;
     const chipRanges =
-      chipAt?.type.name === PAGE_CHIP
-        ? [{ from: menuChip.current!, to: menuChip.current! + chipAt.nodeSize }]
+      chipPos !== undefined && chipAt?.type.name === PAGE_CHIP
+        ? [{ from: chipPos, to: chipPos + chipAt.nodeSize }]
         : chosenBlocks.map((b) => ({ from: b.pos, to: b.pos + b.node.nodeSize }));
     const chips = editor.isEditable ? chipsIn(editor.state.doc, chipRanges) : [];
     if (chips.length) {
@@ -2185,7 +2195,7 @@ export function DocumentBlockControls({
     // Text direction: automatic (by the text), left to right, right to left
     // – for the blocks and everything inside them.
     const turnable = all
-      .filter((b) => selected.current.includes(b.pos))
+      .filter((b) => selectionPositions.includes(b.pos))
       .filter((b) => {
         if (TEXT_DIRECTION_TYPES.includes(b.node.type.name)) return true;
         let inside = false;
@@ -2220,32 +2230,32 @@ export function DocumentBlockControls({
         icon: <TextIndent />,
         label: t("Einrücken", "Indent"),
         keywords: "indent nest einrücken tab",
-        disabled: !canShiftBlocks(editor.state, selected.current, false),
-        run: () => indent(false),
+        disabled: !canShiftBlocks(editor.state, selectionPositions, false),
+        onSelect: (actions) => actions.indent(false),
         shortcut: "Tab",
       });
       items.push({
         icon: <TextOutdent />,
         label: t("Ausrücken", "Outdent"),
         keywords: "outdent unindent lift ausrücken",
-        disabled: !canShiftBlocks(editor.state, selected.current, true),
-        run: () => indent(true),
+        disabled: !canShiftBlocks(editor.state, selectionPositions, true),
+        onSelect: (actions) => actions.indent(true),
         shortcut: "Shift+Tab",
       });
     }
     // Moving: on phones on this level (no shortcuts there, dragging needs
     // a hold); with a mouse in a flyout, next to their shortcuts (#238).
-    const moves: BlockMenuItem[] = [
-      { icon: <ArrowUp />, label: t("Nach oben", "Move up"), keywords: "move up", disabled: !up, run: () => shift(-1), shortcut: "Mod+Shift+ArrowUp" },
-      { icon: <ArrowDown />, label: t("Nach unten", "Move down"), keywords: "move down", disabled: !down, run: () => shift(1), shortcut: "Mod+Shift+ArrowDown" },
+    const moves: SelectionItem[] = [
+      { icon: <ArrowUp />, label: t("Nach oben", "Move up"), keywords: "move up", disabled: !up, onSelect: (actions) => actions.shift(-1), shortcut: "Mod+Shift+ArrowUp" },
+      { icon: <ArrowDown />, label: t("Nach unten", "Move down"), keywords: "move down", disabled: !down, onSelect: (actions) => actions.shift(1), shortcut: "Mod+Shift+ArrowDown" },
       { icon: <ArrowBendDownRight />, label: t("Verschieben unter …", "Move below …"), keywords: "move below", disabled: !rangeValid, view: "move" },
     ];
+    const destinations = moveItems();
     views.move = {
       title: t("Verschieben unter …", "Move below …"),
-      items: moveItems(),
-      note: t("Überschriften der Seite", "Headings of the page"),
+      items: destinations,
+      note: destinations.length ? t("Überschriften der Seite", "Headings of the page") : t("Keine andere Stelle möglich.", "No other place available."),
     };
-    if (!views.move.items.length) views.move.note = t("Keine andere Stelle möglich.", "No other place available.");
     items.push("separator");
     // Copy and cut (#263): as ⌘C and ⌘X on chosen blocks.
     items.push({
@@ -2253,7 +2263,7 @@ export function DocumentBlockControls({
       label: t("Kopieren", "Copy"),
       keywords: "copy kopieren clipboard zwischenablage",
       disabled: !rangeValid,
-      run: () => toClipboard(false),
+      onSelect: (actions) => actions.toClipboard(false),
       shortcut: "Mod+C",
     });
     items.push({
@@ -2261,7 +2271,7 @@ export function DocumentBlockControls({
       label: t("Ausschneiden", "Cut"),
       keywords: "cut ausschneiden clipboard zwischenablage",
       disabled: !rangeValid || !editor.isEditable,
-      run: () => toClipboard(true),
+      onSelect: (actions) => actions.toClipboard(true),
       shortcut: "Mod+X",
     });
     items.push({
@@ -2269,13 +2279,13 @@ export function DocumentBlockControls({
       label: t("Duplizieren", "Duplicate"),
       keywords: "duplicate copy",
       disabled: !rangeValid || !copyAllowed,
-      run: () => perform("duplicate"),
+      onSelect: (actions) => actions.perform("duplicate"),
       shortcut: "Mod+D",
     });
     if (phone) items.push(...moves);
     else {
       items.push({ icon: <ArrowsDownUp />, label: t("Verschieben", "Move"), keywords: "move", view: "moveTo" });
-      views.moveTo = { title: t("Verschieben", "Move"), items: moves };
+      views.moveTo = { title: t("Verschieben", "Move"), items: bindSelectionActions(moves) };
     }
     // An empty block below or above (#261): what "+" beside the handle
     // does, also on touch screens (no "+" there) and for every kind of
@@ -2319,14 +2329,14 @@ export function DocumentBlockControls({
     // The link of a block, for every kind of block (#88).
     if (only && onCopyLink)
       items.push({ icon: <LinkIcon />, label: t("Link zum Block kopieren", "Copy link to block"), keywords: "copy link", shortcut: "Mod+Shift+L", run: () => onCopyLink(only.pos) });
-    if (!pickingRef.current)
-      items.push({ icon: <CheckCircle />, label: t("Mehrere auswählen", "Select several"), keywords: "select several multiple", run: startPicking });
-    items.push({ icon: <Trash />, label: t("Löschen", "Delete"), keywords: "delete remove", danger: true, disabled: !rangeValid, run: () => perform("delete") });
+    if (!picking)
+      items.push({ icon: <CheckCircle />, label: t("Mehrere auswählen", "Select several"), keywords: "select several multiple", onSelect: (actions) => actions.startPicking() });
+    items.push({ icon: <Trash />, label: t("Löschen", "Delete"), keywords: "delete remove", danger: true, disabled: !rangeValid, onSelect: (actions) => actions.perform("delete") });
     views.main = {
       title: many
-        ? t(`${selected.current.length} Blöcke`, `${selected.current.length} blocks`)
+        ? t(`${selectionPositions.length} Blöcke`, `${selectionPositions.length} blocks`)
         : only?.label || t("Block", "Block"),
-      items,
+      items: bindSelectionActions(items),
       note: !copyAllowed
         ? t("Verknüpfte Datenbanken lassen sich nur im Arbeitsbereich duplizieren.", "Linked databases can only be duplicated in the workspace.")
         : offlineNote,
@@ -2335,9 +2345,9 @@ export function DocumentBlockControls({
   }
   // The kind of the chosen block over its menu (#253), or how many.
   function menuHeading() {
-    const count = selected.current.length;
+    const count = selectionPositions.length;
     if (count > 1) return t(`${count} Blöcke`, `${count} blocks`);
-    const only = count === 1 ? byPos.get(selected.current[0]) : undefined;
+    const only = count === 1 ? byPos.get(selectionPositions[0]) : undefined;
     if (!only || !editor) return undefined;
     return blockTypeName(only.node, editor.state.doc.resolve(only.pos).parent);
   }
@@ -2445,9 +2455,8 @@ export function DocumentBlockControls({
   // selected block itself).
   // While a block is dragged the caret's handle stays where it was: the
   // dragged handle must not change under the finger.
-  const caretBefore = useRef<number | null>(null);
   const caret = (() => {
-    if (pointerActive) return caretBefore.current;
+    if (pointerActive) return dragCaret;
     if (!editor || !engaged) return null;
     const handled = new Set(visible.map((b) => b.pos));
     const selection = editor.state.selection;
@@ -2459,13 +2468,12 @@ export function DocumentBlockControls({
     }
     return null;
   })();
-  caretBefore.current = caret;
   const isEmptyParagraph = (block: Positioned) => block.node.type.name === "paragraph" && block.node.childCount === 0;
   // An empty paragraph has a handle only while it has the caret (or is
   // chosen, or under the mouse: its "+" and ⠿ are how to fill it).
   const handles = handlesAlways
     ? visible
-    : visible.filter((block) => !isEmptyParagraph(block) || block.pos === caret || block.pos === hovered || selected.current.includes(block.pos));
+    : visible.filter((block) => !isEmptyParagraph(block) || block.pos === caret || block.pos === hovered || selectionPositions.includes(block.pos));
   const visibleKeys = blockKeys(visible),
     handleKeys = blockKeys(handles);
   // The block under the mouse (#236): anywhere on its row, the page margin
@@ -2473,13 +2481,14 @@ export function DocumentBlockControls({
   // inside a callout or quote only right of its handle, so the box's own
   // handle further left stays reachable. A gap between blocks keeps the one
   // before, and so does a pointer on a handle or "+".
-  const hoverRef = useRef(hovered);
-  hoverRef.current = hovered;
+  const updateHover = useEffectEvent((pos: number | null) => {
+    if (hovered !== pos) setHovered(pos);
+  });
   // The toggle tinted while its handle is under the mouse (#246).
   const scoped = useRef<HTMLElement | null>(null);
   useEffect(() => () => scoped.current?.classList.remove("toggle-scope"), []);
-  useEffect(() => {
-    if (!editor?.isEditable || picking) return;
+  useSubscription(() => {
+    if (!editor?.isEditable || picking) return () => {};
     // At most once a frame (#546): the pointer reports every pixel, the
     // layout reads and the search below need only its latest position.
     let frame = 0;
@@ -2516,7 +2525,7 @@ export function DocumentBlockControls({
         page.contains(target) &&
         !target.closest('[role="menu"], .dropdown');
       if (!inside) {
-        if (hoverRef.current !== null) setHovered(null);
+        updateHover(null);
         return;
       }
       const x = event.clientX - box.left,
@@ -2531,14 +2540,14 @@ export function DocumentBlockControls({
             (!b.boxed || (b.rtl ? x <= b.right + 26 : x >= b.left - 26)),
         )
         .sort((a, b) => b.depth - a.depth)[0];
-      if (under && under.pos !== hoverRef.current) setHovered(under.pos);
+      if (under) updateHover(under.pos);
     };
     // A move still waiting for its frame does not bring the handle back.
     const leave = () => {
       cancelAnimationFrame(frame);
       frame = 0;
       latest = null;
-      if (hoverRef.current !== null) setHovered(null);
+      updateHover(null);
     };
     // Typing hides the handle (#255, like Notion) until the mouse moves again.
     const typing = (event: KeyboardEvent) => {
@@ -2576,10 +2585,10 @@ export function DocumentBlockControls({
     if (!view.someProp("handleTextInput", (f) => f(view, pos, pos, "/", insert))) view.dispatch(insert());
     setError("");
   }
-  const count = selected.current.length;
+  const count = selectionPositions.length;
   // Chosen blocks are tinted: in the selection mode, and while the menu of
   // a block is open (#236), so it is clear what the menu applies to.
-  const marked = picking || menu || selecting ? blocks.filter((b) => selected.current.includes(b.pos)) : [];
+  const marked = picking || menu || selecting ? blocks.filter((b) => selectionPositions.includes(b.pos)) : [];
   const adding = !picking && hovered !== null && !pointerActive ? handles.find((b) => b.pos === hovered && !b.boxed) : undefined;
   return (
     <>
@@ -2600,11 +2609,11 @@ export function DocumentBlockControls({
               aria-label={
                 !selecting
                   ? undefined
-                  : selected.current.length === 1
+                  : selectionPositions.length === 1
                     ? t("1 Block ausgewählt. Pfeiltasten wählen andere Blöcke, Entf löscht, Esc beendet die Auswahl.", "1 block selected. Arrow keys choose other blocks, Delete deletes, Esc ends the selection.")
                     : t(
-                        `${selected.current.length} Blöcke ausgewählt. Pfeiltasten wählen andere Blöcke, Entf löscht, Esc beendet die Auswahl.`,
-                        `${selected.current.length} blocks selected. Arrow keys choose other blocks, Delete deletes, Esc ends the selection.`,
+                        `${selectionPositions.length} Blöcke ausgewählt. Pfeiltasten wählen andere Blöcke, Entf löscht, Esc beendet die Auswahl.`,
+                        `${selectionPositions.length} blocks selected. Arrow keys choose other blocks, Delete deletes, Esc ends the selection.`,
                       )
               }
             />
@@ -2618,7 +2627,7 @@ export function DocumentBlockControls({
             ))}
             {picking
               ? visible.map((block, index) => {
-                  const on = chosen(block);
+                  const on = chosen(block, selectionPositions);
                   return (
                     <button
                       key={visibleKeys[index]}
@@ -2646,7 +2655,7 @@ export function DocumentBlockControls({
                 // Near the left edge on phones: dragging a block is not the
                 // swipe that opens the sidebar (modules/app-shell/ui/drawer-swipe.ts).
                 data-no-edge-swipe=""
-                className={`document-block-handle${block.rtl ? " rtl" : ""}${block.boxed ? " boxed" : ""}${selected.current.includes(block.pos) ? " selected" : ""}${block.pos === caret ? " active" : ""}${block.pos === hovered ? " hovered" : ""}`}
+                className={`document-block-handle${block.rtl ? " rtl" : ""}${block.boxed ? " boxed" : ""}${selectionPositions.includes(block.pos) ? " selected" : ""}${block.pos === caret ? " active" : ""}${block.pos === hovered ? " hovered" : ""}`}
                 // Placed at the edge of the text; the gap to it is the
                 // stylesheet's (wider with a mouse than on touch screens).
                 style={{
@@ -2655,7 +2664,7 @@ export function DocumentBlockControls({
                 }}
                 aria-label={t(`Blockaktionen: ${block.label}`, `Block actions: ${block.label}`)}
                 aria-haspopup="menu"
-                aria-expanded={!!menu && selected.current.includes(block.pos)}
+                aria-expanded={!!menu && selectionPositions.includes(block.pos)}
                 title={t("Ziehen zum Verschieben · Klicken für Menü", "Drag to move · Click to open menu")}
                 onPointerDown={(event) => pointerDown(event, block)}
                 onPointerMove={pointerMove}
@@ -2739,7 +2748,7 @@ export function DocumentBlockControls({
               typeof document !== "undefined" &&
               // In the layer of the page's dialog (a record, #705): in <body>
               // it would draw below the dialog and never show.
-              createPortal(<div className="block-select-band" style={band} aria-hidden="true" />, layerHost(surface.current))}
+              createPortal(<div className="block-select-band" style={band.box} aria-hidden="true" />, band.host)}
             {drop?.container && (
               <div className="document-block-drop-container absolute m-[calc(-1*theme(--spacing-fixed-2))_calc(-1*theme(--spacing-fixed-4))] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-4)] box-content rounded-[theme(--spacing-fixed-6)] [background:var(--drop-container)] z-1 pointer-events-none" style={drop.container} aria-hidden="true" />
             )}

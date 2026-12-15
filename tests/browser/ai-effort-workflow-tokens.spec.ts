@@ -56,7 +56,9 @@ test("an OpenAI-compatible provider takes an optional reasoning effort", async (
   test.skip(testInfo.project.name !== "desktop", "Instance settings are global.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const { admin, close } = await adminPage(browser, origin);
-  const before = await (await admin.request.get(`${origin}/api/ai/admin`)).json().catch(() => null);
+  const response = await admin.request.get(`${origin}/api/ai/admin`);
+  const [settings] = await Promise.allSettled([response.json()]);
+  const before = settings.status === "fulfilled" ? settings.value : null;
   try {
     await admin.request.post(`${origin}/api/command`, {
       headers: { origin },

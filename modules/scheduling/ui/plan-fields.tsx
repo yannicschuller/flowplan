@@ -188,10 +188,7 @@ export function RepeatFields({ value, onChange, missing = [] }: { value: Repeat;
 // sends mail, addresses by e-mail.
 export function InviteeFields({ ctx, value, onChange }: { ctx: MeetingDialogContext; value: Invitees; onChange: (patch: Partial<Invitees>) => void }) {
   const t = useT();
-  const people = useMemo(
-    () => ctx.members.filter((m) => !m.guest && m.id !== ctx.me.id).map((m) => ({ id: m.id, name: m.name, ...(!!m.email && { email: m.email }) })),
-    [ctx.members, ctx.me.id],
-  );
+  const people = useMemo(() => ctx.members.filter((m) => !m.guest && m.id !== ctx.me.id).map((m) => ({ id: m.id, name: m.name, ...(!!m.email && { email: m.email }) })), [ctx.members, ctx.me.id]);
   const noMail = t(
     "Einladungen per E-Mail an Adressen ohne Konto gehen erst, wenn die Instanz E-Mails verschicken kann (SMTP).",
     "Invitations by e-mail to addresses without an account need the instance to send e-mail (SMTP).",

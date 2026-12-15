@@ -156,6 +156,7 @@ export default function HomeEditor({
     loop: number;
     tick: (key: string | null) => void;
   };
+  const grid = useRef<HTMLDivElement>(null);
   const drag = useRef<WidgetDrag | null>(null);
   const endDrag = useCallback(() => {
     const current = drag.current;
@@ -166,12 +167,12 @@ export default function HomeEditor({
     return current;
   }, []);
   // Where the dragged widget goes with the pointer where it is now.
-  const place = (current: WidgetDrag) => {
+  const place = (current: WidgetDrag, box: HTMLElement) => {
     if (drag.current !== current) return;
     const over = document
       .elementsFromPoint(current.x, current.y)
       .map((el) => el.closest<HTMLElement>("[data-widget-id]"))
-      .find((el) => el && el.dataset.widgetId !== current.id && grid.current?.contains(el));
+      .find((el) => el && el.dataset.widgetId !== current.id && box.contains(el));
     if (!over) return;
     const rect = over.getBoundingClientRect();
     const before = current.y < rect.top + rect.height * 0.25 || (current.y <= rect.bottom - rect.height * 0.25 && current.x < rect.left + rect.width / 2);
@@ -205,7 +206,6 @@ export default function HomeEditor({
     }
     current.loop = requestAnimationFrame(() => edgeScroll(current));
   };
-  const grid = useRef<HTMLDivElement>(null);
   const holding = useRef<(() => void) | null>(null);
   // The same masonry as the start page (#218): what you arrange is what you get.
   const masonry = useMasonry();
@@ -235,6 +235,7 @@ export default function HomeEditor({
       e,
       () => {
         if (!handle.isConnected || !grid.current || !widgetsRef.current) return;
+        const box = grid.current;
         // Reordering moves the handle in the DOM and drops its pointer
         // capture. The grid stays mounted through every move and release.
         grid.current.setPointerCapture(pointer);
@@ -253,7 +254,7 @@ export default function HomeEditor({
           roamed: false,
           from,
           at: from,
-          lookup: frameBatch(() => place(current)),
+          lookup: frameBatch(() => place(current, box)),
           loop: 0,
           tick,
         };
@@ -337,9 +338,8 @@ export default function HomeEditor({
       onDone(await api<HomeState>("/api/command", { action: "home.save", workspaceId: workspace.id, scope: everywhere ? "personal" : "workspace", layout: draft }));
     } catch (e) {
       onError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const reset = async () => {
     setBusy(true);
@@ -347,10 +347,9 @@ export default function HomeEditor({
       onDone(await api<HomeState>("/api/command", { action: "home.reset", workspaceId: workspace.id, scope: state.source === "personal" ? "personal" : "workspace" }));
     } catch (e) {
       onError(e);
-    } finally {
-      setBusy(false);
-      setConfirmReset(false);
     }
+    setBusy(false);
+    setConfirmReset(false);
   };
   const makeTeamDefault = async (layout: HomeLayout | null) => {
     setBusy(true);
@@ -360,9 +359,8 @@ export default function HomeEditor({
       say(layout ? t("Als Standard für Mitglieder festgelegt.", "Set as the default for members.") : t("Standard für Mitglieder entfernt.", "Default for members removed."));
     } catch (e) {
       onError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const look = draft.appearance;
   const cover = headerStyle(look.header);

@@ -5,7 +5,7 @@
 // the learning state stays in this browser (modules/study/public-study-progress.ts) –
 // nothing about the practice goes to the server. Loaded only when a visitor
 // starts it (modules/study/ui/public-study.tsx).
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { FocusSession, type FocusBackend } from "./focus-core";
@@ -61,8 +61,8 @@ export default function PublicPractice({
   const [store] = useState(() => progressStore(token, localStore()));
   const [noted, setNoted] = useState(() => !!store.read().noted);
   const deck = useRef<Promise<Awaited<ReturnType<typeof fetchCards>>> | null>(null);
-  const backend = useMemo<FocusBackend>(() => {
-    const cards = () => (deck.current ??= fetchCards(token, pageId, viewId));
+  const backend: FocusBackend = (() => {
+    const cards = () => (deck.current = deck.current ?? fetchCards(token, pageId, viewId));
     const progressOf = async (now: number) => {
       const { settings } = await cards();
       return currentDeck(store.read().decks[pageId], practiceParams(settings), now, zone);
@@ -100,7 +100,7 @@ export default function PublicPractice({
         save(progress);
       },
     };
-  }, [token, pageId, viewId, zone, store]);
+  })();
   const clear = () => {
     store.clear();
     onCleared();

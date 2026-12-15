@@ -46,7 +46,7 @@ async function askAi(page, question) {
   await input.fill(question);
   await page.keyboard.press("Enter");
   // The answer streams; it is done when "Stop" turns back into "Ask".
-  await page.getByRole("button", { name: /^(Stop|Stopp)$/ }).waitFor({ state: "visible", timeout: 30_000 }).catch(() => {});
+  await Promise.allSettled([page.getByRole("button", { name: /^(Stop|Stopp)$/ }).waitFor({ state: "visible", timeout: 30_000 })]);
   await page.getByRole("button", { name: /^(Stop|Stopp)$/ }).waitFor({ state: "hidden", timeout: 300_000 });
   await sleep(1500);
   // Question, answer and sources from the top.
@@ -60,7 +60,7 @@ async function openPdf(page) {
   await page.getByRole("button", { name: /^(Open PDF|PDF .* öffnen)/ }).first().click();
   await sleep(4000);
   // One step smaller, so the whole first page shows.
-  await page.getByRole("button", { name: /^(Zoom out|Verkleinern)$/ }).first().click().catch(() => {});
+  await Promise.allSettled([page.getByRole("button", { name: /^(Zoom out|Verkleinern)$/ }).first().click()]);
   await sleep(1500);
   await page.getByRole("button", { name: /^(Annotate|Anmerken)$/ }).first().click();
   await sleep(2500);
@@ -132,7 +132,7 @@ for (const [name, s] of Object.entries(SHOTS)) {
   } catch (e) {
     console.error(name, e.message.split("\n")[0]);
     failed.push(name);
-    await page.screenshot({ path: join(out, `${name}-failed.png`) }).catch(() => {});
+    await Promise.allSettled([page.screenshot({ path: join(out, `${name}-failed.png`) })]);
   }
   await ctx.close();
 }

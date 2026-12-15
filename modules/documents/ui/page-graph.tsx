@@ -2,6 +2,7 @@
 // The workspace as a graph: pages are dots, links between them are lines.
 // A small force layout places linked pages close together; drag to pan,
 // scroll or pinch to zoom, click a page to open it.
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -137,17 +138,14 @@ function WorkspaceGraph({
       live = false;
     };
   }, [workspaceId, onError, days]);
-  const edges = useMemo(
-    () => (graph?.edges || []).filter((e) => parents || e.kind === "link"),
-    [graph, parents],
-  );
+  const edges = (graph?.edges || []).filter((e) => parents || e.kind === "link");
   const nodes = useMemo(() => {
     if (!graph) return [];
     const connected = new Set(edges.flatMap((e) => [e.from, e.to]));
     return graph.nodes.filter((n) => orphans || connected.has(n.id) || n.id === currentId);
   }, [graph, edges, orphans, currentId]);
   const positions = useMemo(() => layoutGraph(nodes, edges), [nodes, edges]);
-  const hitLimits = useMemo(() => {
+  const hitLimits = (() => {
     const limits = new Map<string, number>();
     for (const [id, point] of positions) {
       let nearest = Infinity;
@@ -157,9 +155,9 @@ function WorkspaceGraph({
       limits.set(id, nearest / 2);
     }
     return limits;
-  }, [positions]);
+  })();
   // Fit the graph into view once it is laid out.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!svg.current || !nodes.length) return;
     const xs = [...positions.values()].map((p) => p.x);
     const ys = [...positions.values()].map((p) => p.y);
@@ -193,9 +191,9 @@ function WorkspaceGraph({
   // Wheel zooms the graph and must not scroll the page as well (#761): React's
   // onWheel is passive, so a native listener that may preventDefault.
   const shown = !!graph;
-  useEffect(() => {
+  useSubscription(() => {
     const el = svg.current;
-    if (!el) return;
+    if (!shown || !el) return () => {};
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const rect = el.getBoundingClientRect();

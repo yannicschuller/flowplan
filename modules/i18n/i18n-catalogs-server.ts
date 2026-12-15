@@ -29,7 +29,7 @@ const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
 export const SERVER_CATALOGS: readonly string[] = Object.keys(loaders);
 
 // One state per process, whichever bundle imports this module.
-const holder = globalThis as unknown as { flowplanCatalogLoads?: { loading: Map<string, Promise<Catalog | null>>; warned: Set<string> } };
+const holder: typeof globalThis & { flowplanCatalogLoads?: { loading: Map<string, Promise<Catalog | null>>; warned: Set<string> } } = globalThis;
 const state = (holder.flowplanCatalogLoads ??= { loading: new Map(), warned: new Set() });
 
 // The catalogue of a language ("fr", or "fr-FR" for its texts; "zh-Hant" is

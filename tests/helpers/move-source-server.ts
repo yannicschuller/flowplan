@@ -43,7 +43,7 @@ const server = createServer(async (req, res) => {
   const path = url.pathname.replace(/^\/api\/move\//, "").split("/").filter(Boolean);
   const response = await (req.method === "POST" ? route.POST : route.GET)(request, { params: Promise.resolve({ path }) });
   res.writeHead(response.status, Object.fromEntries(response.headers));
-  if (response.body) for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) res.write(chunk);
+  if (response.body) for await (const chunk of response.body) res.write(chunk);
   res.end();
 });
 server.listen(0, "127.0.0.1", () => {

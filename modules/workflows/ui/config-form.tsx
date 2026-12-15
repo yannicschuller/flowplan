@@ -6,7 +6,7 @@
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
 import { formatDateTime } from "@/modules/ui/clock";
-import { useId, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useId, useReducer, useRef, useState, type ReactNode, useMemo } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import { usePanelKey, usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
@@ -681,7 +681,7 @@ function CheckList({ label, options, value, disabled, onChange }: { label: strin
 }
 
 export function DatabaseSelect({ id, value, ws, disabled, onChange, t }: { id: string; value: string; ws: Workspace; disabled: boolean; onChange: (v: string) => void; t: T }) {
-  const dbs = useMemo(() => ws.pages.filter((p) => p.kind === "database"), [ws.pages]);
+  const dbs = ws.pages.filter((p) => p.kind === "database");
   // Grouped by space, twins named apart (#520).
   const groups = useDatabaseGroups(dbs, { pages: ws.pages, spaces: ws.spaces });
   return (
@@ -745,7 +745,7 @@ function ScopeEditor({ value, ws, disabled, onChange, t }: { value: NodeConfig["
 
 export function PageSelect({ id, value, ws, disabled, onChange, t }: { id?: string; value: string; ws: Workspace; disabled: boolean; onChange: (v: string) => void; t: T }) {
   // Pages by space, indented below their parents.
-  const options = useMemo(() => {
+  const options = (() => {
     const out: { id: string; label: string; group: string }[] = [];
     const kids = new Map<string | null, typeof ws.pages>();
     for (const p of ws.pages) {
@@ -761,7 +761,7 @@ export function PageSelect({ id, value, ws, disabled, onChange, t }: { id?: stri
     };
     for (const s of ws.spaces) walk(`space:${s.id}`, 0, s.name);
     return out;
-  }, [ws, t]);
+  })();
   return (
     <Select id={id} aria-label={id ? undefined : t("Seite", "Page")} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t("Seite wählen …", "Choose a page …")}</option>

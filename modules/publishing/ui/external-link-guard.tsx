@@ -6,14 +6,14 @@
 // data-link-checked (the operator's legal links, the question's own
 // "Öffnen"). Mounted once per page.
 import { z } from "zod";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ASK_LINK_EVENT, externalTarget, setLinkGuard } from "@/modules/publishing/external-links";
 import { LinkQuestion } from "@/modules/ui/ui/link-question";
 
 export function ExternalLinkGuard() {
   const [asking, setAsking] = useState<string | null>(null);
-  const close = useCallback(() => setAsking(null), []);
+  const close = () => setAsking(null);
   useSubscription(() => {
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || (event.type === "click" ? event.button !== 0 : event.button !== 1)) return;

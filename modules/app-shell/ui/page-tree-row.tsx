@@ -7,7 +7,8 @@
 // reads the drop target from a small store of its own (treeDropStore): a
 // new target re-renders the row it leaves and the row it enters, nothing
 // else. The sub-pages below the row stay with the caller.
-import { memo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { memo, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { CaretRight, DotsSixVertical, DotsThree, Lock, LockKey, Plus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { OfflineMark } from "@/modules/offline/ui/offline-mark";
@@ -74,12 +75,11 @@ type Handler = (...args: never[]) => unknown;
  * closures. The functions must not be called during a render.
  */
 export function useStableActions<T extends Record<string, Handler>>(actions: T): T {
-  const latest = useRef(actions);
-  latest.current = actions;
+  const latestRef = useLiveRef(actions);
   const [stable] = useState(() => {
     const out: Record<string, Handler> = {};
     for (const name of Object.keys(actions))
-      out[name] = (...args: never[]) => latest.current[name](...args);
+      out[name] = (...args: never[]) => latestRef.current?.[name](...args);
     return out as T;
   });
   return stable;
@@ -200,7 +200,12 @@ export const PageTreeRow = memo(function PageTreeRow({
         e.preventDefault();
         actions.menu(p, e.clientX, e.clientY);
       }}
-      {...actions.press(p)}
+      onPointerDown={(e) => actions.press(p).onPointerDown(e)}
+      onPointerMove={(e) => actions.press(p).onPointerMove(e)}
+      onPointerUp={() => actions.press(p).onPointerUp()}
+      onPointerCancel={() => actions.press(p).onPointerCancel()}
+      onMouseDownCapture={(e) => actions.press(p).onMouseDownCapture(e)}
+      onClickCapture={(e) => actions.press(p).onClickCapture(e)}
       onPointerDownCapture={actions.pointerDownCapture}
       draggable={draggable}
       onDragStart={(e) => actions.dragStart(e, p)}

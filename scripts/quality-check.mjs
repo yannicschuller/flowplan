@@ -334,7 +334,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
       sizes.push(gzipSize(request).catch(() => request.sizes().then((s) => s.responseBodySize)));
   });
   const response = await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: 15000 })]);
   if (options.ready) await options.ready(page);
   // Paint once more before reading LCP.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -447,7 +447,7 @@ async function main() {
       for (const vp of VIEWPORTS) {
         // A first visit warms the server (rendering, file cache); the
         // numbers come from the second.
-        if (vp === VIEWPORTS[0]) await checkPage(browser, server.origin, path, vp, options).catch(() => {});
+        if (vp === VIEWPORTS[0]) await Promise.allSettled([checkPage(browser, server.origin, path, vp, options)]);
         rows.push({ path: entry.name ? `${entry.name} (${path.slice(0, 18)}…)` : path, vp, jsBudget: jsBudgetOf(entry), lang: (entry.locale || LOCALE).slice(0, 2), r: await checkPage(browser, server.origin, path, vp, options) });
       }
     }

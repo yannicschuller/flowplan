@@ -118,7 +118,7 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
   // Pages not drawn yet take page 1's proportions (#728), so a jump to a
   // page lands on it.
   const placeholder = useFirstPageSize(doc);
-  const onScroll = useCallback(() => setCurrent(currentPageOf(scroller.current)), []);
+  const onScroll = () => setCurrent(currentPageOf(scroller.current));
   // Opened at a page (a link to it, #392): there once the pages are laid
   // out in their proportions.
   useSubscription(() => {

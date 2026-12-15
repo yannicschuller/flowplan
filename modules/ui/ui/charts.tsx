@@ -6,7 +6,7 @@
 // and dark), a title and description for screen readers, keyboard and
 // touch to read values (arrow keys, tap or drag), and the data as a table
 // below each chart (ChartTable).
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -124,7 +124,7 @@ export function LineChart({
   series,
   formatX,
   formatTip,
-  formatY = (n) => String(n),
+  formatY = String,
   height = 200,
   area = true,
   maxY,
@@ -159,45 +159,41 @@ export function LineChart({
   const cursor = useCursor(x.length);
   const max = Math.max(maxY ?? 0, ...series.flatMap((s) => s.values.filter((v): v is number => typeof v === "number")));
   const ticks = niceTicks(max);
-  const top = ticks[ticks.length - 1];
+  const top = Math.max(...ticks);
   const rightMax = right ? Math.max(right.max ?? 0, ...right.series.flatMap((s) => s.values.filter((v): v is number => typeof v === "number"))) : 0;
-  const rightTop = right ? (right.max !== undefined && rightMax <= right.max ? right.max : niceTicks(rightMax)[niceTicks(rightMax).length - 1]) : 1;
+  const rightTop = right ? (right.max !== undefined && rightMax <= right.max ? right.max : Math.max(...niceTicks(rightMax))) : 1;
   const marginRight = right ? 44 : MARGIN.right;
-  const inner = { w: Math.max(10, width - MARGIN.left - marginRight), h: height - MARGIN.top - MARGIN.bottom };
-  const px = (i: number) => MARGIN.left + (x.length <= 1 ? inner.w : (i / (x.length - 1)) * inner.w);
-  const py = (v: number) => MARGIN.top + (1 - v / (top || 1)) * inner.h;
-  const pyRight = (v: number) => MARGIN.top + (1 - v / (rightTop || 1)) * inner.h;
-  const all = useMemo(() => [...series.map((s) => ({ s, y: py, right: false })), ...(right?.series || []).map((s) => ({ s, y: pyRight, right: true }))], [series, right, width, height, top, rightTop]); // eslint-disable-line react-hooks/exhaustive-deps
+  const innerWidth = Math.max(10, width - MARGIN.left - marginRight);
+  const innerHeight = height - MARGIN.top - MARGIN.bottom;
+  const count = x.length;
+  const px = (i: number) => MARGIN.left + (count <= 1 ? innerWidth : (i / (count - 1)) * innerWidth);
+  const py = (v: number, secondary = false) => MARGIN.top + (1 - v / ((secondary ? rightTop : top) || 1)) * innerHeight;
+  const all = [...series.map((s) => ({ s, right: false })), ...(right?.series || []).map((s) => ({ s, right: true }))];
   const formatOf = (k: number) => (all[k]?.right && right ? right.format : formatY);
-  const paths = useMemo(
-    () =>
-      all.map(({ s, y: py }) => {
-        const parts: { line: string; area: string; dot: { x: number; y: number } | null }[] = [];
-        let line = "",
-          first = -1,
-          last = -1;
-        const close = () => {
-          if (line)
-            parts.push({
-              line,
-              area: `${line}L${px(last).toFixed(1)},${py(0).toFixed(1)}L${px(first).toFixed(1)},${py(0).toFixed(1)}Z`,
-              // A lone value has no line: it shows as a dot.
-              dot: first === last ? { x: px(first), y: py(s.values[first] as number) } : null,
-            });
-          line = "";
-        };
-        s.values.forEach((v, i) => {
-          if (typeof v !== "number") return close();
-          if (!line) first = i;
-          last = i;
-          line += `${line ? "L" : "M"}${px(i).toFixed(1)},${py(v).toFixed(1)}`;
+  const paths = all.map(({ s, right: secondary }) => {
+    const parts: { line: string; area: string; dot: { x: number; y: number } | null }[] = [];
+    let line = "",
+      first = -1,
+      last = -1;
+    for (let i = 0; i <= s.values.length; i++) {
+      if (i < s.values.length && !(i in s.values)) continue;
+      const v = i === s.values.length ? null : s.values[i];
+      if (typeof v === "number") {
+        if (!line) first = i;
+        last = i;
+        line += `${line ? "L" : "M"}${px(i).toFixed(1)},${py(v, secondary).toFixed(1)}`;
+      } else if (line) {
+        parts.push({
+          line,
+          area: `${line}L${px(last).toFixed(1)},${py(0, secondary).toFixed(1)}L${px(first).toFixed(1)},${py(0, secondary).toFixed(1)}Z`,
+          // A lone value has no line: it shows as a dot.
+          dot: first === last ? { x: px(first), y: py(s.values[first] as number, secondary) } : null,
         });
-        close();
-        return parts;
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [all],
-  );
+        line = "";
+      }
+    }
+    return parts;
+  });
   // One series alone in the first colour: the accent (#590).
   const colorOf = (k: number) => seriesColor(all[k].s.color, k, all.length);
   const valueText = (k: number, index: number) => {
@@ -205,11 +201,11 @@ export function LineChart({
     return typeof v === "number" ? formatOf(k)(v) : "–";
   };
   // About one x label per 90 px.
-  const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(inner.w / 90))));
-  const xLabels = x.map((at, i) => ({ at, i })).filter(({ i }) => i % labelEvery === 0 && px(i) < MARGIN.left + inner.w - 30);
+  const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(innerWidth / 90))));
+  const xLabels = x.map((at, i) => ({ at, i })).filter(({ i }) => i % labelEvery === 0 && px(i) < MARGIN.left + innerWidth - 30);
   const pick = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const rel = (e.clientX - rect.left - MARGIN.left) / inner.w;
+    const rel = (e.clientX - rect.left - MARGIN.left) / innerWidth;
     cursor.setAnnounce(false);
     cursor.setIndex(Math.max(0, Math.min(x.length - 1, Math.round(rel * (x.length - 1)))));
   };
@@ -231,7 +227,7 @@ export function LineChart({
           onPick
             ? (e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                onPick(Math.max(0, Math.min(x.length - 1, Math.round(((e.clientX - rect.left - MARGIN.left) / inner.w) * (x.length - 1)))));
+                onPick(Math.max(0, Math.min(x.length - 1, Math.round(((e.clientX - rect.left - MARGIN.left) / innerWidth) * (x.length - 1)))));
               }
             : undefined
         }
@@ -245,13 +241,13 @@ export function LineChart({
             <desc id={`${id}-desc`}>{description}</desc>
             {ticks.map((tick) => (
               <g key={tick}>
-                <line x1={MARGIN.left} x2={MARGIN.left + inner.w} y1={py(tick)} y2={py(tick)} className="vz-grid" />
+                <line x1={MARGIN.left} x2={MARGIN.left + innerWidth} y1={py(tick)} y2={py(tick)} className="vz-grid" />
                 <text x={MARGIN.left - 6} y={py(tick)} dy="0.32em" textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                   {formatY(tick)}
                 </text>
                 {right && (
                   // The right scale at the same grid lines.
-                  <text x={MARGIN.left + inner.w + 6} y={py(tick)} dy="0.32em" textAnchor="start" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                  <text x={MARGIN.left + innerWidth + 6} y={py(tick)} dy="0.32em" textAnchor="start" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                     {right.format((tick / (top || 1)) * rightTop)}
                   </text>
                 )}
@@ -264,8 +260,8 @@ export function LineChart({
             ))}
             {marks?.map((mark, k) => (
               <g key={`mark-${mark.index}-${k}`} className="vz-mark">
-                <line x1={px(mark.index)} x2={px(mark.index)} y1={MARGIN.top} y2={MARGIN.top + inner.h} />
-                <text x={px(mark.index)} y={MARGIN.top + 10 + k * 13} dx={px(mark.index) > MARGIN.left + inner.w * 0.7 ? -4 : 4} textAnchor={px(mark.index) > MARGIN.left + inner.w * 0.7 ? "end" : "start"} className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                <line x1={px(mark.index)} x2={px(mark.index)} y1={MARGIN.top} y2={MARGIN.top + innerHeight} />
+                <text x={px(mark.index)} y={MARGIN.top + 10 + k * 13} dx={px(mark.index) > MARGIN.left + innerWidth * 0.7 ? -4 : 4} textAnchor={px(mark.index) > MARGIN.left + innerWidth * 0.7 ? "end" : "start"} className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                   {mark.label}
                 </text>
               </g>
@@ -281,9 +277,9 @@ export function LineChart({
             )}
             {i !== null && (
               <g>
-                <line x1={px(i)} x2={px(i)} y1={MARGIN.top} y2={MARGIN.top + inner.h} className="vz-cursor" />
-                {all.map(({ s, y }, k) =>
-                  typeof s.values[i] === "number" ? <circle key={s.key} cx={px(i)} cy={y(s.values[i])} r={4} fill={colorOf(k)} className="vz-dot" /> : null,
+                <line x1={px(i)} x2={px(i)} y1={MARGIN.top} y2={MARGIN.top + innerHeight} className="vz-cursor" />
+                {all.map(({ s, right: secondary }, k) =>
+                  typeof s.values[i] === "number" ? <circle key={s.key} cx={px(i)} cy={py(s.values[i], secondary)} r={4} fill={colorOf(k)} className="vz-dot" /> : null,
                 )}
               </g>
             )}
@@ -319,7 +315,7 @@ export function BarChart({
   labels,
   tips,
   series,
-  formatY = (n) => String(n),
+  formatY = String,
   height = 190,
   total = true,
   limit,
@@ -473,18 +469,23 @@ export function Donut({
   const r = size / 2 - 10,
     stroke = 18;
   const circumference = 2 * Math.PI * r;
-  let offset = 0;
+  const arcs: { segment: (typeof segments)[number]; length: number; offset: number }[] = [];
+  let nextOffset = 0;
+  for (const segment of segments) {
+    const length = (segment.value / sum) * circumference;
+    arcs.push({ segment, length, offset: nextOffset });
+    nextOffset += length;
+  }
   const id = useId();
   return (
     <div className="vz-donut flex flex-wrap items-center gap-[theme(--spacing-fixed-12)_theme(--spacing-fixed-18)] min-w-[0]">
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-labelledby={`${id}-title`}>
         <title id={`${id}-title`}>{`${title}: ${segments.map((s) => `${s.label} ${format(s.value)}`).join(", ")}`}</title>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" className="vz-track stroke-surface" strokeWidth={stroke} />
-        {segments.map((s) => {
-          const length = (s.value / sum) * circumference;
+        {arcs.map(({ segment: s, length, offset }) => {
           // A 2 px gap between segments (only when there is room).
           const gap = segments.length > 1 && length > 4 ? 2 : 0;
-          const el = (
+          return (
             <circle
               key={s.key}
               cx={size / 2}
@@ -499,8 +500,6 @@ export function Donut({
               opacity={active && active !== s.key ? 0.45 : 1}
             />
           );
-          offset += length;
-          return el;
         })}
         <text x="50%" y="47%" textAnchor="middle" className="vz-donut-value fill-foreground text-[length:theme(--spacing-fixed-15)] [font-weight:620] [font-variant-numeric:tabular-nums]">
           {active ? format(segments.find((s) => s.key === active)?.value || 0) : center}

@@ -82,6 +82,6 @@ test("offline settings: budget, persistent storage, storage per space and keepin
   await page.goto("/#settings/devices");
   await page.getByRole("button", { name: "Offline-Kopien entfernen" }).click();
   await expect(page.getByText("Offline-Kopien auf diesem Gerät wurden entfernt.")).toBeVisible();
-  await command({ action: "space.delete", spaceId: space.id }).catch(() => undefined);
+  await Promise.allSettled([command({ action: "space.delete", spaceId: space.id })]);
   expect(errors).toEqual([]);
 });

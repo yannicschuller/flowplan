@@ -14,7 +14,7 @@
 // share one identity per link, so they edit and delete nothing.
 import { errorText } from "@/modules/platform/error-message";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { lazy, Suspense, useEffectEvent, useMemo, useRef, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -54,9 +54,17 @@ function requestMentionTitles(pageId: string, wanted: string) {
     })
     .catch(() => list.forEach((k) => asked.delete(`${pageId}|${k}`)));
 }
+// `version` is only an input: it changes when a title arrives, so the compiler
+// re-reads the module-level maps instead of caching on `pageId` and `keys`.
+function unaskedKeys(pageId: string, keys: string[], _version: number) {
+  return keys.filter((k) => !asked.has(`${pageId}|${k}`)).join(",");
+}
+function knownTitles(pageId: string, keys: string[], _version: number) {
+  return Object.fromEntries(keys.map((k) => [k, titles.get(`${pageId}|${k}`)]));
+}
 function useMentionTitles(pageId: string, keys: string[], enabled: boolean) {
-  const [, bump] = useState(0);
-  const wanted = keys.filter((k) => !asked.has(`${pageId}|${k}`)).join(",");
+  const [version, bump] = useState(0);
+  const wanted = unaskedKeys(pageId, keys, version);
   useSubscription(() => {
     const listener = () => bump((n) => n + 1);
     titleListeners.add(listener);
@@ -65,7 +73,7 @@ function useMentionTitles(pageId: string, keys: string[], enabled: boolean) {
       titleListeners.delete(listener);
     };
   }, [pageId, wanted, enabled]);
-  return Object.fromEntries(keys.map((k) => [k, titles.get(`${pageId}|${k}`)]));
+  return knownTitles(pageId, keys, version);
 }
 
 const shownContent = (m: WhiteboardMessage, known: Record<string, string | null | undefined>) => {
@@ -183,8 +191,8 @@ export function BoardCommentPopover({
   // The own message being edited (its draft) and the one to delete.
   const [editing, setEditing] = useState<{ id: string; body: string; content: CommentNode | null } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const messages = useMemo(() => item.messages || [], [item.messages]);
-  const keys = useMemo(() => boardMentionKeys(messages.map(boardMessageContent)), [messages]);
+  const messages = item.messages || [];
+  const keys = boardMentionKeys(messages.map(boardMessageContent));
   const known = useMentionTitles(pageId, keys, !guest);
   // Beside the pin, inside the board: moved up when it grows (replies,
   // attachments) past the board's bottom.
@@ -205,6 +213,19 @@ export function BoardCommentPopover({
   }, [anchor.x, anchor.y, bounds.width, bounds.height]);
   const rich = editable && !guest;
   const label = messages.length ? t("Antworten", "Reply") : t("Kommentar schreiben", "Write a comment");
+  // "@Name": that person hears of it once the board has it (after an edit:
+  // only who was not mentioned before).
+  async function notify(messageId: string, stored: CommentNode) {
+    if (!commentMentions(stored).length) return;
+    await actions.flush();
+    fetch(`/api/whiteboards/${pageId}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notify: { item: item.id, message: messageId } }),
+    }).then((response) => {
+      if (!response.ok) console.warn("Whiteboard mention notification failed");
+    }).catch(() => console.warn("Whiteboard mention notification failed"));
+  }
   async function submit() {
     setError("");
     if (!rich) {
@@ -227,19 +248,6 @@ export function BoardCommentPopover({
     setBody("");
     setContent(null);
     if (id && stored) await notify(id, stored.content);
-  }
-  // "@Name": that person hears of it once the board has it (after an edit:
-  // only who was not mentioned before).
-  async function notify(messageId: string, stored: CommentNode) {
-    if (!commentMentions(stored).length) return;
-    await actions.flush();
-    fetch(`/api/whiteboards/${pageId}/comments`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notify: { item: item.id, message: messageId } }),
-    }).then((response) => {
-      if (!response.ok) console.warn("Whiteboard mention notification failed");
-    }).catch(() => console.warn("Whiteboard mention notification failed"));
   }
   async function saveEdit() {
     if (!editing || !commentReady(editing.body, editing.content)) return;
@@ -461,7 +469,7 @@ function Preview({
   const root = useRef<HTMLButtonElement>(null);
   const messages = item.messages || [];
   const first = messages[0];
-  const keys = useMemo(() => (first ? boardMentionKeys([boardMessageContent(first)]) : []), [first]);
+  const keys = first ? boardMentionKeys([boardMessageContent(first)]) : [];
   const known = useMentionTitles(pageId, keys, !guest);
   useLayoutSync(() => {
     const el = root.current;
@@ -609,13 +617,13 @@ export function useCommentFileCleanup({
   enabled: boolean;
   flush: () => Promise<void>;
 }) {
-  const own = useMemo(() => {
+  const own = (() => {
     const files = new Set<string>();
     for (const item of items)
       if (item.type === "comment")
         for (const id of boardMessageFiles((item.messages || []).filter((m) => m.author === userId))) files.add(id);
     return files;
-  }, [items, userId]);
+  })();
   const previous = useRef<Set<string> | null>(null);
   const pending = useRef(new Set<string>());
   const flushBoard = useEffectEvent(flush);

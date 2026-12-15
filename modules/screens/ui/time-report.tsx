@@ -3,7 +3,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { databaseError } from "@/modules/databases/ui/database-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { CheckCircle, DownloadSimple, Printer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -55,7 +55,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
   }));
   const printable = useRef<HTMLDivElement>(null);
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));
-  const query = useMemo(() => {
+  const query = (() => {
     const params = new URLSearchParams();
     if (scope === "database" && pageId) params.set("page", pageId);
     else params.set("workspace", workspaceId);
@@ -65,12 +65,9 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
       params.set(key, value);
     }
     return params.toString();
-  }, [filters, scope, pageId, workspaceId]);
+  })();
   const ready = filters.period !== "custom" || (!!filters.from && !!filters.to);
-  const request = useCallback(
-    (signal?: AbortSignal) => ready ? api<TimeReportData>(`/api/time-reports?${query}`, undefined, {}, signal) : Promise.resolve(null),
-    [query, ready],
-  );
+  const request = useCallback((signal?: AbortSignal) => ready ? api<TimeReportData>(`/api/time-reports?${query}`, undefined, {}, signal) : Promise.resolve(null), [query, ready]);
   function showReport(data: TimeReportData | null) {
     if (!data) return;
     setReport(data);
@@ -113,9 +110,8 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
       showReport(await request());
     } catch (e) {
       setError(e instanceof Error ? e.message : databaseError(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   async function saveRate(kind: "person" | "project", targetId: string, raw: string) {
     const rate = raw.trim() === "" ? null : Number(raw.replace(",", "."));

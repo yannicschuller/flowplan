@@ -1,4 +1,5 @@
-import { createElement, Fragment, useEffect, type ComponentType, type ReactNode } from "react"
+import { useSubscription } from "@/modules/ui/ui/effects"
+import { createElement, Fragment, type ComponentType, type ReactNode } from "react"
 import { useRouter } from "@tanstack/react-router"
 import { ASK_LINK_EVENT } from "@/modules/publishing/external-links"
 import { RECORD_DOCK_MEDIA } from "@/modules/ui/side-panel"
@@ -103,12 +104,16 @@ const earlyLinks = `(() => {
     window.removeEventListener("auxclick", hold, true);
     pending?.();
   }, { once: true });
+  document.dispatchEvent(new Event("flowplan:share-listening"));
 })();`
 
 export function ShareView({ view }: { view: ShareNode }) {
   const nonce = useRouter().options.ssr?.nonce
-  useEffect(() => {
-    document.dispatchEvent(new Event("flowplan:share-ready"))
+  useSubscription(() => {
+    const ready = () => document.dispatchEvent(new Event("flowplan:share-ready"))
+    document.addEventListener("flowplan:share-listening", ready)
+    ready()
+    return () => document.removeEventListener("flowplan:share-listening", ready)
   }, [])
   return (
     <Fragment>

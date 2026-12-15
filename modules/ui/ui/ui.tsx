@@ -1,4 +1,5 @@
 "use client";
+import { useSubscription, useLayoutSync } from "./effects";
 import { cn } from "@/modules/ui/cn";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf } from "@/modules/platform/idempotency-key";
@@ -58,16 +59,7 @@ import {
   Info,
   Rows,
 } from "@phosphor-icons/react";
-import {
-  createContext,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 const icons = {
   file: FileText,
   table: Table,
@@ -196,24 +188,22 @@ export function Modal({
     content = useRef<HTMLDivElement>(null),
     alertRef = useRef<HTMLDivElement>(null),
     overlay = useRef<HTMLDivElement>(null);
-  // One message at a time: the newer one replaces the other.
-  const showAlert = useCallback((e: ShownError | null) => {
-    setAlert(e);
-    if (e) setNotice(null);
-  }, []);
   // The content element as state too: the drag attaches once it is there.
   const [element, setElement] = useState<HTMLDivElement | null>(null);
-  const contentRef = useCallback((node: HTMLDivElement | null) => {
+  const contentRef = (node: HTMLDivElement | null) => {
     content.current = node;
     setElement(node);
     if (node) restoreFocusLikeRadix(node);
-  }, []);
+  };
   useSheetDrag(element, sheet && open, { onDismiss: onClose, media: SHEET_MEDIA, backdrop: () => overlay.current });
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     const sink: DialogSink = {
       el: () => content.current,
-      show: showAlert,
+      show: (error) => {
+        setAlert(error);
+        setNotice(null);
+      },
       notice: (text) => {
         setAlert(null);
         setNotice(text);
@@ -226,8 +216,8 @@ export function Modal({
       setAlert(null);
       setNotice(null);
     };
-  }, [open, showAlert]);
-  useEffect(() => {
+  }, [open]);
+  useLayoutSync(() => {
     if (alert || notice) alertRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [alert, notice]);
   // The heading sticks to the dialog's top edge (app/globals.css,
@@ -235,8 +225,8 @@ export function Modal({
   // (the sentinel at the very top left the dialog's view), and its lower
   // edge as --modal-heading-bottom for sticky parts of the content.
   const [stuck, setStuck] = useState(false);
-  useEffect(() => {
-    if (!element) return;
+  useSubscription(() => {
+    if (!element) return () => {};
     const heading = element.querySelector<HTMLElement>(":scope > .modal-heading");
     const sentinel = element.querySelector<HTMLElement>(":scope > .modal-scroll-sentinel");
     const observers: { disconnect: () => void }[] = [];
@@ -269,22 +259,20 @@ export function Modal({
   //   else the dialog;
   // - closing: onCloseAutoFocus, and no focus return of its own (Radix
   //   returns it only to a Dialog.Trigger, which a Modal has none of).
-  const latest = useRef({ open, onClose, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown });
-  latest.current = { open, onClose, onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown };
   useEscapeLayer(open, (event) => {
-    latest.current.onEscapeKeyDown?.(event);
+    onEscapeKeyDown?.(event);
     if (!event.defaultPrevented) keepDialogForLayer(content.current, event);
     if (event.defaultPrevented) return;
     event.preventDefault();
-    latest.current.onClose();
+    onClose();
   });
   const unmount = useUnmountOnClose(open);
   const outsidePressCounts = useOutsidePressArmed(open);
-  const initialFocus = useCallback(() => {
+  const initialFocus = (): HTMLDivElement | false | null => {
     // An autoFocus field took it already: Radix then neither asks nor moves.
     if (content.current?.contains(document.activeElement)) return false;
     const event = new CustomEvent("focusScope.autoFocusOnMount", { cancelable: true });
-    latest.current.onOpenAutoFocus?.(event);
+    onOpenAutoFocus?.(event);
     if (event.defaultPrevented) return false;
     if (!usingKeyboard()) {
       // Opened by a tap or click: the dialog itself takes the focus (its
@@ -298,25 +286,24 @@ export function Modal({
     first.focus({ preventScroll: true });
     if (first instanceof HTMLInputElement) first.select();
     return false;
-  }, []);
+  };
   // Set while the Modal itself goes away: a dialog rendered only while shown
   // unmounts with open still true, and Radix called onCloseAutoFocus then too.
   const unmounting = useRef(false);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     // Strict Mode runs this effect twice; the first cleanup is no unmount.
     unmounting.current = false;
     return () => {
       unmounting.current = true;
     };
   }, []);
-  const finalFocus = useCallback(() => {
+  const finalFocus = (): false => {
     // Base UI may ask while the dialog stays open (a re-run of its focus effect).
-    if (latest.current.open && !unmounting.current) return false;
-    latest.current.onCloseAutoFocus?.(new CustomEvent("focusScope.autoFocusOnUnmount", { cancelable: true }));
+    if (open && !unmounting.current) return false;
+    onCloseAutoFocus?.(new CustomEvent("focusScope.autoFocusOnUnmount", { cancelable: true }));
     return false;
-  }, []);
+  };
   return (
-    <DialogErrorContext.Provider value={showAlert}>
     <Dialog.Root
       open={open}
       actionsRef={unmount as Dialog.Root.Props["actionsRef"]}
@@ -375,7 +362,6 @@ export function Modal({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
-    </DialogErrorContext.Provider>
   );
 }
 
@@ -436,7 +422,6 @@ function hiddenIn(el: HTMLElement, upTo: HTMLElement) {
 export type ShownError = ErrorText & { kind: ErrorKind; retry?: () => void };
 type DialogSink = { el: () => HTMLElement | null; show: (e: ShownError) => void; notice: (text: string) => void };
 const dialogSinks: DialogSink[] = [];
-const DialogErrorContext = createContext<((e: ShownError | null) => void) | null>(null);
 let toaster: ((e: ShownError) => void) | null = null;
 // The workspace shell renders the error toasts; returns the unregister function.
 export function setErrorToaster(show: (e: ShownError) => void) {
@@ -646,6 +631,15 @@ export function PageSkeleton({
 // Profile pictures of the people in the current workspace (from the identity
 // provider), keyed by user id. The app fills it from the member list.
 const pictures = { byId: new Map<string, string>(), byName: new Map<string, string>() };
+const pictureListeners = new Set<() => void>();
+const subscribePictures = (listener: () => void) => {
+  pictureListeners.add(listener);
+  return () => {
+    pictureListeners.delete(listener);
+  };
+};
+const pictureOf = (userId: string | null | undefined, name: string) =>
+  (userId && pictures.byId.get(userId)) || pictures.byName.get(name);
 export function setAvatarDirectory(
   people: { id: string; name: string; avatar?: string | null }[],
 ) {
@@ -660,9 +654,14 @@ export function setAvatarDirectory(
       // Places that only know a name use it when the name is unique.
       if (names.get(p.name) === 1) byName.set(p.name, src);
     }
+  const changed = !sameMap(pictures.byId, byId) || !sameMap(pictures.byName, byName);
   pictures.byId = byId;
   pictures.byName = byName;
+  // Called while the workspace renders: tell the avatars afterwards.
+  if (changed) queueMicrotask(() => pictureListeners.forEach((l) => l()));
 }
+const sameMap = (a: Map<string, string>, b: Map<string, string>) =>
+  a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
 // A person's picture for places drawn without React (a task's avatar in
 // the editor, #998, modules/editor-kit/task-due-plugin.ts).
 export const avatarPicture = (userId: string) => pictures.byId.get(userId) || null;
@@ -679,8 +678,8 @@ export function Avatar({
   // a cached picture is in the first paint; lists keep loading lazily.
   eager?: boolean;
 }) {
-  const src =
-    (userId && pictures.byId.get(userId)) || pictures.byName.get(name);
+  // The snapshot is the picture itself: the compiler caches a plain read of the module state.
+  const src = useSyncExternalStore(subscribePictures, () => pictureOf(userId, name), () => pictureOf(userId, name));
   const [broken, setBroken] = useState<string | null>(null);
   // The picture's blurred placeholder until it has loaded; no fade-in, so
   // a cached picture is there from the first paint (the server renders it).

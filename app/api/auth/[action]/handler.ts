@@ -433,7 +433,8 @@ async function handlePOST(
     // The app's sign-in page: a hand-off to the app that failed or went
     // unanswered (modules/auth/app-sign-in.ts, #109) – a line for whoever runs it.
     if (action === "app-sign-in-report") {
-      const line = appSignInReportLine(await readJsonLimited(req, 16_000).catch(() => null));
+      const [report] = await Promise.allSettled([readJsonLimited(req, 16_000)]);
+      const line = appSignInReportLine(report.status === "fulfilled" ? report.value : null);
       if (line) console.warn(line);
       return new Response(null, { status: 204 });
     }
@@ -513,7 +514,7 @@ async function handlePOST(
       });
     }
     if (action === "desktop-redeem") {
-      const { code, verifier } = (await readJsonLimited(req, 16_000).catch(() => null) ?? {}) as { code?: unknown; verifier?: unknown };
+      const { code, verifier } = ((await readJsonLimited(req, 16_000).catch(() => ({}))) ?? {}) as { code?: unknown; verifier?: unknown };
       const handoff = await redeemDesktopCode(code, verifier);
       if (!handoff)
         throw new HttpError(400, translate(locale)("Der Anmeldecode ist ungültig oder abgelaufen. Bitte erneut anmelden.", "The sign-in code is invalid or has expired. Please sign in again."));

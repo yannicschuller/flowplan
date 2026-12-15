@@ -12,8 +12,8 @@
 // the list shows, and Enter only once a name is typed or an entry was
 // chosen with the arrows ("#" and Enter stays a line break).
 import { documentFailed } from "./document-action";
-import { useEffect, useId, useLayoutEffect, useMemo, useState, useRef, useSyncExternalStore } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useId, useState, useRef, useSyncExternalStore } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
@@ -33,6 +33,12 @@ export class TagSuggestController {
   view: EditorView | null = null;
   trigger: TagTrigger | null = null;
   list: TagList | null = null;
+  registerList(list: TagList) {
+    this.list = list;
+    return () => {
+      if (this.list === list) this.list = null;
+    };
+  }
   private listeners = new Set<() => void>();
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -147,8 +153,10 @@ function tagSuggestExtension(controller: TagSuggestController) {
 
 // The extension for the editor and the trigger to render the list for.
 export function useTagSuggest() {
-  const [controller] = useState(() => new TagSuggestController());
-  const extension = useMemo(() => tagSuggestExtension(controller), [controller]);
+  const [{ controller, extension }] = useState(() => {
+    const controller = new TagSuggestController();
+    return { controller, extension: tagSuggestExtension(controller) };
+  });
   const trigger = useSyncExternalStore(controller.subscribe, controller.get, () => null);
   return { extension, controller, trigger };
 }
@@ -190,15 +198,17 @@ function TagSuggestMenu({
   const t = useT();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const { matches, create: newName } = useMemo(() => tagChoices(tags, trigger.query, { createTags }), [tags, trigger.query, createTags]);
+  const { matches, create: newName } = tagChoices(tags, trigger.query, { createTags });
   const count = matches.length + (newName ? 1 : 0);
   const [active, setActive] = useState(0),
     [moved, setMoved] = useState(false),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
+  const [activeQuery, setActiveQuery] = useState(trigger.query);
+  if (activeQuery !== trigger.query) {
+    setActiveQuery(trigger.query);
     setActive(0);
     setMoved(false);
-  }, [trigger.query]);
+  }
   const chosen = Math.min(active, Math.max(0, count - 1));
   const pick = (index: number) => {
     const tag = matches[index];
@@ -216,31 +226,43 @@ function TagSuggestMenu({
       .finally(() => setBusy(false))
       .catch(documentFailed);
   };
-  controller.list = {
-    count,
-    moved,
-    move: (step) => {
-      if (!count) return;
-      setMoved(true);
-      setActive((i) => (Math.min(i, count - 1) + step + count) % count);
-    },
-    pick: () => pick(chosen),
-  };
-  useEffect(
-    () => () => {
-      controller.list = null;
-    },
-    [controller],
-  );
-  useEffect(() => {
+  const pickChosen = useEffectEvent(() => pick(chosen));
+  useLayoutSync(() => {
+    if (!box.current || !count) return;
+    return controller.registerList({
+      count,
+      moved,
+      move: (step) => {
+        setMoved(true);
+        setActive((i) => (Math.min(i, count - 1) + step + count) % count);
+      },
+      pick: () => pickChosen(),
+    });
+  }, [controller, count, moved]);
+  useLayoutSync(() => {
     box.current?.querySelector<HTMLElement>(`[data-index="${chosen}"]`)?.scrollIntoView({ block: "nearest" });
   }, [chosen]);
   // Next to the "#", inside the part of the screen the person sees (as the
   // "/" menu, modules/ui/caret-popover.ts); placed through the element's style
   // object, no style attribute (strict CSP).
-  const [, setTick] = useState(0);
+  const placeMenu = useEffectEvent((range = trigger) => {
+    const el = box.current,
+      view = controller.view;
+    if (!el || el.parentElement !== (container || document.body) || !view || view.isDestroyed) return;
+    if (!count) return;
+    let caret: { left: number; top: number; bottom: number };
+    try {
+      caret = view.coordsAtPos(Math.min(range.from, view.state.doc.content.size));
+    } catch {
+      return;
+    }
+    const place = placeAtCaret(caret, el.scrollHeight, popoverArea(el), { max: 280 });
+    el.style.maxHeight = `${place.maxHeight}px`;
+    el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${place.top}px`;
+  });
   useSubscription(() => {
-    const again = () => setTick((n) => n + 1);
+    const again = () => placeMenu();
     const vv = window.visualViewport;
     vv?.addEventListener("resize", again);
     vv?.addEventListener("scroll", again);
@@ -254,21 +276,9 @@ function TagSuggestMenu({
       window.removeEventListener("scroll", scrolled, true);
     };
   }, []);
-  useLayoutEffect(() => {
-    const el = box.current,
-      view = controller.view;
-    if (!el || !view || view.isDestroyed) return;
-    let caret: { left: number; top: number; bottom: number };
-    try {
-      caret = view.coordsAtPos(Math.min(trigger.from, view.state.doc.content.size));
-    } catch {
-      return;
-    }
-    const place = placeAtCaret(caret, el.scrollHeight, popoverArea(el), { max: 280 });
-    el.style.maxHeight = `${place.maxHeight}px`;
-    el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
-    el.style.top = `${place.top}px`;
-  });
+  useLayoutSync(() => {
+    if (count && box.current?.parentElement === (container || document.body)) placeMenu(trigger);
+  }, [count, container, trigger]);
   if (!count) return null;
   return createPortal(
     <div

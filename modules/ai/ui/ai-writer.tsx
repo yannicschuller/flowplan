@@ -17,7 +17,7 @@
 // (modules/ai/title-links.ts, #134).
 import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
-import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { DOMParser as ProseMirrorDOMParser, type Schema } from "@tiptap/pm/model";
@@ -123,11 +123,7 @@ export function AiWriter({
   const input = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<AbortController | null>(null);
   // The selected text as it was when the panel opened.
-  const source = useMemo(
-    () => (request.kind === "selection" ? selectionText(editor.state.doc, request.from, request.to) : ""),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  const [source] = useState(() => request.kind === "selection" ? selectionText(editor.state.doc, request.from, request.to) : "");
   const [phase, setPhase] = useState<"choose" | "running" | "done" | "error">("choose");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -197,87 +193,84 @@ export function AiWriter({
     };
   }, [editor, position]);
 
-  const run = useCallback(
-    (next: Job) => {
-      controller.current?.abort();
-      const abort = new AbortController();
-      controller.current = abort;
-      setJob(next);
-      setAnswer("");
-      setError("");
-      setRanOn(null);
-      setTargets([]);
-      setDatabases([]);
-      setPhase("running");
-      const onText = (all: string) => {
-        if (!abort.signal.aborted) setAnswer(all);
-      };
-      // The pages the server offered (only on the server route).
-      let offered: LinkTarget[] = [];
-      let onServer = false;
-      const route = next.device.kind === "summary" ? summaryRoute : writeRoute;
-      runRouted(route, {
-        // No page links on the device: finding candidates means searching
-        // the workspace on the server with the text, which the device route
-        // promises keeps on this device (and in encrypted spaces the server
-        // cannot search at all) – and the model's context (about 4 000
-        // tokens, DEVICE_LIMITS) has no room for a list of pages next to
-        // the text and the answer. So the device writes without links.
-        device: async () => {
-          setRanOn("device");
-          const work = next.device;
-          if (work.kind === "summary") {
-            if (!deviceSummaryFits(work.text)) throw new DeviceAiError("context-too-long");
-            return (await deviceSummary(work.text, { locale, signal: abort.signal })).markdown;
-          }
-          if (!deviceWriteFits(work.request)) throw new DeviceAiError("context-too-long");
-          return String(await runOnDevice(deviceWritePrompt(work.request), { signal: abort.signal, onText }));
-        },
-        server: () => {
-          abort.signal.throwIfAborted();
-          onServer = true;
-          setRanOn("server");
-          setAnswer("");
-          return streamAiFrom(next.url, next.body, {
-            signal: abort.signal,
-            onText: (_piece, all) => onText(all),
-            // The pages offered to the model, by handle (only those become links).
-            onResponse: (response) => {
-              if (abort.signal.aborted) return;
-              offered = decodeLinkTargets(response.headers.get(LINKS_HEADER));
-              setTargets(offered);
-              setDatabases(decodeDatabaseNotes(response.headers.get(DATABASES_HEADER)));
-            },
-          });
-        },
-      }).then(async ({ result: text }) => {
+  const run = (next: Job) => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setJob(next);
+    setAnswer("");
+    setError("");
+    setRanOn(null);
+    setTargets([]);
+    setDatabases([]);
+    setPhase("running");
+    const onText = (all: string) => {
+      if (!abort.signal.aborted) setAnswer(all);
+    };
+    // The pages the server offered (only on the server route).
+    let offered: LinkTarget[] = [];
+    let onServer = false;
+    const route = next.device.kind === "summary" ? summaryRoute : writeRoute;
+    runRouted(route, {
+      // No page links on the device: finding candidates means searching
+      // the workspace on the server with the text, which the device route
+      // promises keeps on this device (and in encrypted spaces the server
+      // cannot search at all) – and the model's context (about 4 000
+      // tokens, DEVICE_LIMITS) has no room for a list of pages next to
+      // the text and the answer. So the device writes without links.
+      device: async () => {
+        setRanOn("device");
+        const work = next.device;
+        if (work.kind === "summary") {
+          if (!deviceSummaryFits(work.text)) throw new DeviceAiError("context-too-long");
+          return (await deviceSummary(work.text, { locale, signal: abort.signal })).markdown;
+        }
+        if (!deviceWriteFits(work.request)) throw new DeviceAiError("context-too-long");
+        return String(await runOnDevice(deviceWritePrompt(work.request), { signal: abort.signal, onText }));
+      },
+      server: () => {
         abort.signal.throwIfAborted();
-        let final = text;
-        // Titles in list items that stayed plain text: linked when exactly
-        // one page the person may read has that title.
-        const titles = onServer && next.body.links ? listTitleCandidates(text) : [];
-        if (titles.length)
-          try {
-            const linked = applyTitleLinks(text, await resolveTitleLinks(pageId, titles, abort.signal), offered);
-            abort.signal.throwIfAborted();
-            final = linked.markdown;
-            setTargets(linked.targets);
-          } catch {
-            // Linking is extra: the answer stays as it is.
-            abort.signal.throwIfAborted();
-          }
-        setAnswer(final);
-        setPhase(final.trim() ? "done" : "error");
-        if (!text.trim()) setError(t("Die KI hat nichts geantwortet.", "The AI did not answer anything."));
-      }).catch((e) => {
-        if (controller.current !== abort) return;
-        if (abort.signal.aborted || (e instanceof Error && e.name === "AbortError")) return setPhase("done");
-        setError(e instanceof DeviceAiError ? deviceErrorText(e, t) : aiError(e));
-        setPhase("error");
-      });
-    },
-    [t, locale, pageId, summaryRoute, writeRoute],
-  );
+        onServer = true;
+        setRanOn("server");
+        setAnswer("");
+        return streamAiFrom(next.url, next.body, {
+          signal: abort.signal,
+          onText: (_piece, all) => onText(all),
+          // The pages offered to the model, by handle (only those become links).
+          onResponse: (response) => {
+            if (abort.signal.aborted) return;
+            offered = decodeLinkTargets(response.headers.get(LINKS_HEADER));
+            setTargets(offered);
+            setDatabases(decodeDatabaseNotes(response.headers.get(DATABASES_HEADER)));
+          },
+        });
+      },
+    }).then(async ({ result: text }) => {
+      abort.signal.throwIfAborted();
+      let final = text;
+      // Titles in list items that stayed plain text: linked when exactly
+      // one page the person may read has that title.
+      const titles = onServer && next.body.links ? listTitleCandidates(text) : [];
+      if (titles.length)
+        try {
+          const linked = applyTitleLinks(text, await resolveTitleLinks(pageId, titles, abort.signal), offered);
+          abort.signal.throwIfAborted();
+          final = linked.markdown;
+          setTargets(linked.targets);
+        } catch {
+          // Linking is extra: the answer stays as it is.
+          abort.signal.throwIfAborted();
+        }
+      setAnswer(final);
+      setPhase(final.trim() ? "done" : "error");
+      if (!text.trim()) setError(t("Die KI hat nichts geantwortet.", "The AI did not answer anything."));
+    }).catch((e) => {
+      if (controller.current !== abort) return;
+      if (abort.signal.aborted || (e instanceof Error && e.name === "AbortError")) return setPhase("done");
+      setError(e instanceof DeviceAiError ? deviceErrorText(e, t) : aiError(e));
+      setPhase("error");
+    });
+  };
   // The page as context of the free prompt on the device: from the open
   // editor, cut to what the model takes.
   const pageContext = () => {
@@ -352,8 +345,8 @@ export function AiWriter({
     if (request.kind === "prompt") write("prompt", { instruction: text, context, text: undefined }, text);
     else write("custom", { instruction: text }, text);
   };
-  const preview = useMemo(() => aiMarkdownToHtml(answer, targets.length ? targets : null), [answer, targets]);
-  const linked = useMemo(() => linkedTargets(answer, targets), [answer, targets]);
+  const preview = aiMarkdownToHtml(answer, targets.length ? targets : null);
+  const linked = linkedTargets(answer, targets);
   const linkToggle = linksUsable && (
     <label className={cn(CONTEXT, "mb-1")}>
       <input

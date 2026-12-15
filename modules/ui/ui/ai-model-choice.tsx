@@ -6,7 +6,7 @@
 // the server (command ai.settings { instanceModel }) and applies at once to
 // every feature, on every device; workflows keep the default. The server
 // checks it against the allowed set – the browser only offers.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { api } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -45,13 +45,13 @@ async function storeChoice(model: string, choice: AiModelChoiceInfo) {
 
 // The picked model shows at once and stays until the AI status has it.
 function useChoice(current: string, choice: AiModelChoiceInfo, onChanged?: () => unknown) {
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ current: string; model: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => setPicked(null), [current]);
+  if (picked && picked.current !== current) setPicked(null);
   const pick = async (model: string) => {
-    if (model === (picked ?? current)) return;
-    setPicked(model);
+    if (model === (picked?.model ?? current)) return;
+    setPicked({ current, model });
     setBusy(true);
     setError("");
     try {
@@ -64,7 +64,7 @@ function useChoice(current: string, choice: AiModelChoiceInfo, onChanged?: () =>
       setBusy(false);
     }
   };
-  return { value: picked ?? current, busy, error, pick };
+  return { value: picked?.model ?? current, busy, error, pick };
 }
 
 // The model choice in the AI panel's model details (#538): the group and a

@@ -93,7 +93,7 @@ test("the main frame shows the lock screens before the database view", () => {
   const app = source("modules/app-shell/ui/workspace-app.tsx");
   const view = app.indexOf("<ViewBoundary key={`view-${data.page.id}`}>");
   assert.ok(view > 0);
-  assert.ok(before(app, /data\.locked\?\.protected \? \(\s*<ProtectedLockScreen/, /data\.page\.kind === "database" \? \(/, view));
+  assert.ok(before(app, /data\.locked\?\.protected \? \(\s*<ProtectedLockScreen/, /isOpenDatabase\(data\) \? \(/, view));
   assert.ok(before(app, /<JournalLockScreen/, /<DatabaseView/, view));
   assert.ok(before(app, /<ProtectedLockScreen/, /<Whiteboard\b/, view));
 });

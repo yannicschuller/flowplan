@@ -50,7 +50,7 @@ export function saveHiddenSidebarTools(next: readonly SidebarToolId[], save: (de
   const delta = listDelta(before, current);
   pending++;
   const done = queue.then(() => save(delta));
-  queue = done.catch(() => undefined);
+  queue = Promise.allSettled([done]);
   return done
     .then((result) => {
       const saved = (result as { hidden?: unknown } | null)?.hidden;

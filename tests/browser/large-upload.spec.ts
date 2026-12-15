@@ -74,7 +74,7 @@ test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser
     expect(((await refused.json()) as { error: string }).error).toMatch(/20 MB/);
     expect((db.prepare("SELECT COUNT(*) n FROM files WHERE page_id=?").get(page.id) as { n: number }).n).toBe(1);
   } finally {
-    await command({ action: "admin.settings", settings: { maxUploadMb: saved ? JSON.parse(saved) : 10 } }).catch(() => {});
+    await Promise.allSettled([command({ action: "admin.settings", settings: { maxUploadMb: saved ? JSON.parse(saved) : 10 } })]);
     await context.close();
     db.close();
   }

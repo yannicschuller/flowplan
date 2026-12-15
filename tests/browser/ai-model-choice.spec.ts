@@ -149,8 +149,8 @@ test("a group with 'Bis Opus – frei wählbar': its member picks the model in t
     expect(forged.status()).toBe(400);
     expect(errors).toEqual([]);
   } finally {
-    await command({ action: "admin.aiRule", scope: "group", target: group, model: null, quota: null }).catch(() => {});
-    await command({ action: "ai.settings", instanceModel: null }).catch(() => {});
+    await Promise.allSettled([command({ action: "admin.aiRule", scope: "group", target: group, model: null, quota: null })]);
+    await Promise.allSettled([command({ action: "ai.settings", instanceModel: null })]);
     db.prepare("DELETE FROM group_members WHERE group_id=?").run(group);
     db.prepare("DELETE FROM groups WHERE id=?").run(group);
     db.close();
@@ -236,8 +236,8 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect(picker.getByRole("radio", { name: /Opus 4\.5 · Standard\s*am stärksten/ })).toBeChecked();
     expect(errors).toEqual([]);
   } finally {
-    await command({ action: "admin.aiRule", scope: "group", target: group, model: null, quota: null }).catch(() => {});
-    await command({ action: "ai.settings", instanceModel: null }).catch(() => {});
+    await Promise.allSettled([command({ action: "admin.aiRule", scope: "group", target: group, model: null, quota: null })]);
+    await Promise.allSettled([command({ action: "ai.settings", instanceModel: null })]);
     db.prepare("DELETE FROM group_members WHERE group_id=?").run(group);
     db.prepare("DELETE FROM groups WHERE id=?").run(group);
     db.close();

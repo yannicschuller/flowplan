@@ -202,8 +202,9 @@ export function LibraryIcon({
   className?: string;
 }) {
   const parsed = parseLibraryIcon(value);
-  const Symbol = parsed && libraryIcons[parsed.name];
-  if (!parsed || !Symbol) return null;
+  if (!parsed) return null;
+  const Symbol = libraryIcons[parsed.name];
+  if (!Symbol) return null;
   return (
     <Symbol
       size={size}

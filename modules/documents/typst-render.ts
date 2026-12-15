@@ -73,7 +73,7 @@ export function renderTypst(source: string, line: (n: number) => string = (n) =>
       return svg.replace(/<script\b[\s\S]*?<\/script>/gi, "");
     });
   });
-  queue = result.catch(() => undefined);
+  queue = Promise.allSettled([result]);
   cache.set(source, result);
   result.catch(() => cache.delete(source));
   if (cache.size > 20) cache.delete(cache.keys().next().value!);

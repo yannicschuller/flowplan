@@ -93,7 +93,7 @@ async function openPanel(page: Page, phone: boolean) {
   return panel;
 }
 // Animations finished and the caret gone, for steady screenshots.
-const settled = (el: Locator) => el.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+const settled = (el: Locator) => el.evaluate((node) => Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)));
 async function shoot(page: Page, panel: Locator, name: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
@@ -251,6 +251,6 @@ test("Ask AI: an error shows in the conversation with a retry", async ({ page },
     await expect(error.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
     await shoot(page, panel, "desktop-error");
   } finally {
-    await mock.close().catch(() => {});
+    await Promise.allSettled([mock.close()]);
   }
 });

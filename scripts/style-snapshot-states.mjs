@@ -1124,7 +1124,7 @@ async function seedMeetings(api, command, where, writeDocument) {
 // ---- helpers for open() ----
 
 export async function settle(page) {
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: 5000 })]);
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
@@ -1255,7 +1255,7 @@ async function reached(page, what, ready, arg = null) {
       const el = [...document.querySelectorAll('[role="alert"]')].find((e) => e.checkVisibility() && e.textContent.trim());
       return el ? el.textContent.trim().replace(/\s+/g, " ").slice(0, 120) : false;
     }, null, { timeout })
-    .then((handle) => handle.jsonValue(), () => null);
+    .then((handle) => handle.jsonValue(), () => false);
   const done = page.waitForFunction(ready, arg, { timeout }).then(
     () => "ok",
     (error) => `not reached: ${String(error?.message || error).split("\n")[0]}`,
@@ -5402,7 +5402,7 @@ export const STATES = [
         await route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
       });
       await openFileCard(p, c, ja("Open preview of “{0}”", "bericht.html"), "bericht.html");
-      await p.getByRole("checkbox", { name: ja("Always allow for this file") }).check({ force: true }).catch(() => {});
+      await Promise.allSettled([p.getByRole("checkbox", { name: ja("Always allow for this file") }).check({ force: true })]);
       await visibleAlert(p, "bericht.html", ja("Something went wrong on the server. Try again."));
     },
   },

@@ -16,7 +16,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { z } from "zod";
 import { errorMessage } from "@/modules/platform/error-message";
 import type { Row } from "@/modules/shared/record-types";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
@@ -602,7 +602,7 @@ function RecordsForm({
     },
     onError: (error) => setError(error.message),
   });
-  const colors = useMemo(() => [...new Set(notes.map((n) => n.fill || "#fff6b6"))], [notes]);
+  const colors = [...new Set(notes.map((n) => n.fill || "#fff6b6"))];
   const selects = (fields || []).slice(1).filter((f) => f.type === "select");
   const people = (fields || []).slice(1).filter((f) => f.type === "person");
   const options = selects.find((f) => f.id === colorField)?.options || [];

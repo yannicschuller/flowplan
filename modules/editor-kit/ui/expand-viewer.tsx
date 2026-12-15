@@ -22,7 +22,7 @@
 // properties (strict CSP, app/expand-viewer.css). Images are shown from
 // their own file; a diagram is its vector picture drawn at the shown size,
 // so it stays sharp at any zoom. Nothing here changes the document.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import {
@@ -86,11 +86,20 @@ function imageFileName(item: { src: string; alt: string }) {
     return "image";
   }
 }
+const loadDiagramTools = () => import("@/modules/editor-kit/diagram-tools");
 // The picture for a diagram's downloads: Mermaid drawn light (#241).
 async function exportUrl(item: Extract<ExpandItem, { kind: "diagram" }>) {
   if (item.exportUrl) return item.exportUrl();
   if (item.source) return import("@/modules/editor-kit/mermaid-render").then((m) => m.renderDiagram(item.source!, "light"));
   return Promise.resolve(item.url);
+}
+
+function ViewerButton({ label, children, ...props }: React.ComponentProps<"button"> & { label: string }) {
+  return (
+    <button type="button" className={buttonClass} aria-label={label} title={label} {...props}>
+      {children}
+    </button>
+  );
 }
 
 export default function ExpandViewer({
@@ -127,7 +136,7 @@ export default function ExpandViewer({
     const id = slide.current;
     setFailure("");
     exportUrl(diagram)
-      .then(async (url) => format === "svg" ? url : (await import("@/modules/editor-kit/diagram-tools")).diagramPng(url))
+      .then(async (url) => format === "svg" ? url : (await loadDiagramTools()).diagramPng(url))
       .then((url) => {
         if (dialog.current && id === slide.current) save(url, `diagramm.${format}`);
       })
@@ -135,7 +144,7 @@ export default function ExpandViewer({
         if (dialog.current && id === slide.current) setFailure(t("Das hat nicht geklappt.", "That didn't work."));
       });
   }
-  const copySource = useCallback((source: string) => {
+  const copySource = (source: string) => {
     const id = ++copyRequest.current;
     setCopied(false);
     setFailure("");
@@ -149,42 +158,36 @@ export default function ExpandViewer({
     } catch {
       failed();
     }
-  }, [t]);
+  };
   const dragged = useRef(false);
   // Whether the press began beside the picture (with the pointer captured,
   // the click lands on the stage even on the picture).
   const beside = useRef(false);
 
   const maxFit = item.kind === "diagram" ? DIAGRAM_FIT_MAX : 1;
-  const fit = useCallback(() => {
+  const fit = () => {
     if (!natural || !box) return;
     fitted.current = true;
     setView(fitView(natural, box, maxFit));
-  }, [natural, box, maxFit]);
-  const actual = useCallback(() => {
+  };
+  const actual = () => {
     if (!natural || !box) return;
     fitted.current = false;
     setView(clampPan(actualView(natural, box), natural, box));
-  }, [natural, box]);
-  const zoom = useCallback(
-    (scale: (current: number) => number, at?: Point) => {
-      if (!natural || !box) return;
-      fitted.current = false;
-      setView((current) => {
-        if (!current) return current;
-        const point = at ?? { x: box.width / 2, y: box.height / 2 };
-        return clampPan(zoomAt(current, scale(current.scale), point), natural, box);
-      });
-    },
-    [natural, box],
-  );
-  const pan = useCallback(
-    (dx: number, dy: number) => {
-      if (!natural || !box) return;
-      setView((current) => (current ? clampPan({ ...current, x: current.x + dx, y: current.y + dy }, natural, box) : current));
-    },
-    [natural, box],
-  );
+  };
+  const zoom = (scale: (current: number) => number, at?: Point) => {
+    if (!natural || !box) return;
+    fitted.current = false;
+    setView((current) => {
+      if (!current) return current;
+      const point = at ?? { x: box.width / 2, y: box.height / 2 };
+      return clampPan(zoomAt(current, scale(current.scale), point), natural, box);
+    });
+  };
+  const pan = (dx: number, dy: number) => {
+    if (!natural || !box) return;
+    setView((current) => (current ? clampPan({ ...current, x: current.x + dx, y: current.y + dy }, natural, box) : current));
+  };
   const go = (delta: number) => {
     const next = stepIndex(index, delta, items.length);
     if (next === index) return;
@@ -210,22 +213,23 @@ export default function ExpandViewer({
     return () => observer.disconnect();
   }, []);
   // The picture's natural size once it is known; fitted.
-  const measured = useCallback(() => {
+  const measured = (slideItem: ExpandItem) => {
     const img = picture.current;
     if (!img) return;
-    const own = item.kind === "diagram" ? svgSize(svgOfDataUrl(item.url)) : null;
+    const own = slideItem.kind === "diagram" ? svgSize(svgOfDataUrl(slideItem.url)) : null;
     const size = own ?? { width: img.naturalWidth || 600, height: img.naturalHeight || 400 };
     setNatural((current) => (current && current.width === size.width && current.height === size.height ? current : size));
+  };
+  useLayoutSync(() => {
+    if (picture.current?.complete) measured(item);
   }, [item]);
-  useEffect(() => {
-    if (picture.current?.complete) measured();
-  }, [measured]);
-  useEffect(() => {
+  const hasView = useEffectEvent(() => !!view);
+  const fitNow = useEffectEvent(() => fit());
+  const clampView = useEffectEvent((size: Size, bounds: Size) => setView((current) => (current ? clampPan(current, size, bounds) : current)));
+  useLayoutSync(() => {
     if (!natural || !box) return;
-    if (fitted.current || !view) fit();
-    else setView((current) => (current ? clampPan(current, natural, box) : current));
-    // Only when the sizes change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (fitted.current || !hasView()) fitNow();
+    else clampView(natural, box);
   }, [natural, box]);
   // Size and place, through custom properties (no style attribute).
   useLayoutSync(() => {
@@ -241,8 +245,7 @@ export default function ExpandViewer({
   }, [view, natural]);
 
   // The keys, the focus kept inside, the focus back on close.
-  const keys = useRef<(event: KeyboardEvent) => void>(() => {});
-  keys.current = (event: KeyboardEvent) => {
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -305,13 +308,13 @@ export default function ExpandViewer({
       event.preventDefault();
       event.stopPropagation();
     }
-  };
+  });
   useSubscription(() => {
     const before = document.activeElement as HTMLElement | null;
     // Back to the button or image it opened from when that can take the focus.
     const origin = from instanceof HTMLElement && from.matches(FOCUSABLE) ? from : before;
     close.current?.focus();
-    const key = (event: KeyboardEvent) => keys.current(event);
+    const key = (event: KeyboardEvent) => onKey(event);
     document.addEventListener("keydown", key, true);
     return () => {
       document.removeEventListener("keydown", key, true);
@@ -320,18 +323,19 @@ export default function ExpandViewer({
   }, [from]);
 
   // Wheel: Ctrl/⌘ (and trackpad pinch) zooms at the pointer, else pans.
-  useEffect(() => {
+  const onWheel = useEffectEvent((event: WheelEvent, element: HTMLElement) => {
+    event.preventDefault();
+    const rect = element.getBoundingClientRect();
+    if (event.ctrlKey || event.metaKey) zoom((s) => wheelScale(s, event.deltaY), { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    else pan(-event.deltaX, -event.deltaY);
+  });
+  useSubscription(() => {
     const element = stage.current;
-    if (!element) return;
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const rect = element.getBoundingClientRect();
-      if (event.ctrlKey || event.metaKey) zoom((s) => wheelScale(s, event.deltaY), { x: event.clientX - rect.left, y: event.clientY - rect.top });
-      else pan(-event.deltaX, -event.deltaY);
-    };
+    if (!element) return () => {};
+    const wheel = (event: WheelEvent) => onWheel(event, element);
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
-  }, [zoom, pan]);
+  }, []);
 
   // Dragging pans; two fingers pinch.
   const pointers = useRef(new Map<number, Point>());
@@ -390,11 +394,6 @@ export default function ExpandViewer({
   };
 
   const title = item.title || (item.kind === "image" ? item.alt : "") || (item.kind === "image" ? t("Bild", "Image") : t("Diagramm", "Diagram"));
-  const button = (label: string, icon: React.ReactNode, action: () => void, extra: Record<string, unknown> = {}) => (
-    <button type="button" className={buttonClass} aria-label={label} title={label} onClick={action} {...extra}>
-      {icon}
-    </button>
-  );
   const fitScale = natural && box ? fitView(natural, box, maxFit).scale : null;
 
   return createPortal(
@@ -419,22 +418,22 @@ export default function ExpandViewer({
           </span>
           {items.length > 1 && (
             <div className="expand-viewer-group flex items-center gap-fixed-2">
-              {button(t("Zurück", "Previous"), <CaretLeft size={16} />, () => go(-1), { disabled: index === 0 })}
+              <ViewerButton label={t("Zurück", "Previous")} onClick={() => go(-1)} disabled={index === 0}><CaretLeft size={16} /></ViewerButton>
               <span className="expand-viewer-count" aria-live="polite">
                 {index + 1} / {items.length}
               </span>
-              {button(t("Weiter", "Next"), <CaretRight size={16} />, () => go(1), { disabled: index === items.length - 1 })}
+              <ViewerButton label={t("Weiter", "Next")} onClick={() => go(1)} disabled={index === items.length - 1}><CaretRight size={16} /></ViewerButton>
             </div>
           )}
           <div className="expand-viewer-group flex items-center gap-fixed-2">
-            {button(t("Verkleinern", "Zoom out"), <MagnifyingGlassMinus size={16} />, () => zoom((s) => stepScale(s, -1)))}
+            <ViewerButton label={t("Verkleinern", "Zoom out")} onClick={() => zoom((s) => stepScale(s, -1))}><MagnifyingGlassMinus size={16} /></ViewerButton>
             <output className="expand-viewer-zoom" aria-live="polite">
               {view ? percent(view.scale) : ""}
             </output>
-            {button(t("Vergrößern", "Zoom in"), <MagnifyingGlassPlus size={16} />, () => zoom((s) => stepScale(s, 1)))}
-            {button(t("An Bildschirm anpassen", "Fit to screen"), <CornersIn size={16} />, fit, {
-              "aria-pressed": !!view && fitScale !== null && Math.abs(view.scale - fitScale) < 0.01,
-            })}
+            <ViewerButton label={t("Vergrößern", "Zoom in")} onClick={() => zoom((s) => stepScale(s, 1))}><MagnifyingGlassPlus size={16} /></ViewerButton>
+            <ViewerButton label={t("An Bildschirm anpassen", "Fit to screen")} onClick={fit} aria-pressed={!!view && fitScale !== null && Math.abs(view.scale - fitScale) < 0.01}>
+              <CornersIn size={16} />
+            </ViewerButton>
             <button
               type="button"
               className="expand-viewer-button inline-grid place-items-center min-w-fixed-32 h-fixed-32 p-[0_theme(--spacing-fixed-6)] [font-weight:600] [text-decoration:none] expand-viewer-actual"
@@ -452,7 +451,7 @@ export default function ExpandViewer({
                 <a className={buttonClass} href={item.src} target="_blank" rel="noopener" aria-label={t("Original öffnen", "Open original")} title={t("Original öffnen", "Open original")}>
                   <ArrowSquareOut size={16} />
                 </a>
-                {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => save(item.src, imageFileName(item)))}
+                <ViewerButton label={t("Herunterladen", "Download")} onClick={() => save(item.src, imageFileName(item))}><DownloadSimple size={16} /></ViewerButton>
               </>
             ) : (
               <>
@@ -516,8 +515,8 @@ export default function ExpandViewer({
             src={item.kind === "image" ? item.src : item.url}
             alt={item.kind === "image" ? item.alt : title}
             draggable={false}
-            onLoad={measured}
-            onError={measured}
+            onLoad={() => measured(item)}
+            onError={() => measured(item)}
           />
         </div>
       </div>

@@ -55,7 +55,7 @@ async function holdScripts(context: BrowserContext, page: Page) {
     blocked++;
     sawScript();
     await scriptsReleased;
-    await route.continue().catch(() => {});
+    await Promise.allSettled([route.continue()]);
   });
   return {
     firstScript,
@@ -63,8 +63,8 @@ async function holdScripts(context: BrowserContext, page: Page) {
     blockedScripts: () => blocked,
     close: async () => {
       release();
-      await page.unroute("**/*").catch(() => {});
-      await context.close().catch(() => {});
+      await Promise.allSettled([page.unroute("**/*")]);
+      await Promise.allSettled([context.close()]);
     },
   };
 }
@@ -132,7 +132,7 @@ test("a public form blocks editing until hydration and saves all answers after i
     });
   } finally {
     await gate.close();
-    await fixture.command({ action: "page.delete", pageId: fixture.pageId }).catch(() => {});
+    await Promise.allSettled([fixture.command({ action: "page.delete", pageId: fixture.pageId })]);
   }
 });
 
@@ -180,6 +180,6 @@ test("an early public date-form submit saves every entered field instead of relo
     });
   } finally {
     await gate.close();
-    await fixture.command({ action: "page.delete", pageId: fixture.pageId }).catch(() => {});
+    await Promise.allSettled([fixture.command({ action: "page.delete", pageId: fixture.pageId })]);
   }
 });

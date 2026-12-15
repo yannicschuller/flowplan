@@ -68,6 +68,14 @@ export const keyOf = (request: Request | string) => {
   return url.pathname + url.search;
 };
 
+async function storageEstimate(request: ReturnType<AppOfflineBridge["estimate"]> | undefined) {
+  try {
+    return (await request) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function browserStore(storage: CacheStorage): OfflineStore {
   const wrap = (cache: Cache): OfflineCache => ({
     match: (key) => cache.match(key),
@@ -81,7 +89,7 @@ export function browserStore(storage: CacheStorage): OfflineStore {
     names: () => storage.keys(),
     remove: (name) => storage.delete(name),
     match: (key) => storage.match(key),
-    estimate: async () => (await navigator.storage?.estimate?.().catch(() => null)) ?? null,
+    estimate: async () => storageEstimate(navigator.storage?.estimate?.()),
   };
 }
 
@@ -151,7 +159,7 @@ export function appStore(bridge: AppOfflineBridge): OfflineStore {
       const entry = await bridge.match(null, key);
       return entry ? entryResponse(entry) : undefined;
     },
-    estimate: () => bridge.estimate().catch(() => null),
+    estimate: () => storageEstimate(bridge.estimate()),
   };
 }
 

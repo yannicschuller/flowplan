@@ -16,6 +16,16 @@ export class EmojiSuggestController {
   exact: ((query: string) => { emoji: string } | null) | null = null;
   remember: ((emoji: string) => void) | null = null;
   row: EmojiRow | null = null;
+  registerRow(row: EmojiRow) {
+    this.row = row;
+    return () => {
+      if (this.row === row) this.row = null;
+    };
+  }
+  setShortcodes(exact: (query: string) => { emoji: string } | null, remember: (emoji: string) => void) {
+    this.exact = exact;
+    this.remember = remember;
+  }
   private listeners = new Set<() => void>();
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

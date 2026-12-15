@@ -57,7 +57,7 @@ export function PluginSettings({
     } catch (e) {
       if (!signal?.aborted) onError(errorMessage(e) ?? "");
     }
-  }, [workspaceId, onError]);
+  }, [onError, workspaceId]);
   useAbortableTask(load, { onError: (e) => onError(e.message) });
   const act = async (body: PluginAction) => {
     try {
@@ -76,9 +76,8 @@ export function PluginSettings({
       await load();
     } catch (e) {
       onError(errorMessage(e) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const permissionLabel = (permission: string) => {
     if (permission === "read:page") return t("Seitentitel lesen", "Read the page title");

@@ -3,7 +3,7 @@
 // rules that turn text like "ABC-123" into a link while someone types or
 // pastes it in a page, a record's document or a comment. Owners change
 // them, members see them; a tester shows what a sample text becomes.
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import { LinkSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
@@ -58,18 +58,19 @@ export default function LinkRulesSection() {
   const update = (index: number, change: Partial<AutoLinkRule>) => setDraft((list) => list.map((r, i) => (i === index ? { ...r, ...change } : r)));
   const save = settingsHandler(async () => {
     setBusy(true);
-    try {
+    const work = async () => {
       const result = savedRules.parse(await mutate({ action: "workspace.linkRules", workspaceId: boot.workspace.id, rules: draft }));
       setDraft(result.rules);
       setBase(result.rules);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }, onError);
   // The tester uses the rules as they are being edited (enabled and valid).
-  const compiled = useMemo(() => compileRules(draft), [draft]);
+  const compiled = compileRules(draft);
   const matches = useMemo(() => findAutoLinks(sample.slice(0, 4000), compiled), [sample, compiled]);
-  const preview = useMemo(() => {
+  const preview = (() => {
     const parts: { text: string; href?: string }[] = [];
     let at = 0;
     for (const m of matches) {
@@ -79,7 +80,7 @@ export default function LinkRulesSection() {
     }
     if (at < sample.length) parts.push({ text: sample.slice(at, 4000) });
     return parts;
-  }, [matches, sample]);
+  })();
   return (
     <form
       onSubmit={(e) => {

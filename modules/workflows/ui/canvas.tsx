@@ -111,8 +111,8 @@ function Flow(props: CanvasProps) {
     return () => m.removeEventListener("change", on);
   }, []);
   const [pending, setPending] = useState<{ node: string; port: string } | null>(null);
-  const ctx = useMemo(() => displayContext(graph, locale, ws), [graph, locale, ws]);
-  const inline = useMemo(() => inlineNodes(graph), [graph]);
+  const ctx = displayContext(graph, locale, ws);
+  const inline = inlineNodes(graph);
   const derived = useMemo<CardNode[]>(
     () =>
       orderedNodes(graph).map((n) => {
@@ -154,7 +154,6 @@ function Flow(props: CanvasProps) {
           },
         };
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph, ws, ctx, t, statuses, issues, selected, inline, props.marks, touch, editable, pending],
   );
   const [nodes, setNodes] = useState<CardNode[]>(derived);
@@ -168,7 +167,7 @@ function Flow(props: CanvasProps) {
     }));
   }
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
-  const edges = useMemo<Edge[]>(() => {
+  const edges = (() => {
     const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
     return graph.edges.map((e) => ({
       id: e.id,
@@ -182,10 +181,9 @@ function Flow(props: CanvasProps) {
       selected: e.id === selectedEdge,
       data: { onInsert: editable ? props.onInsert : undefined, label: t("Knoten dazwischen einfügen", "Insert a node in between") },
     }));
-  }, [graph, editable, props.onInsert, t, selectedEdge]);
+  })();
 
-  const onNodesChange = useCallback(
-    (changes: NodeChange<CardNode>[]) => {
+  const onNodesChange = (changes: NodeChange<CardNode>[]) => {
       setNodes((ns) => applyNodeChanges(changes, ns));
       // Selection by the person (click, Enter, Esc, the pane): the panel follows.
       const picked = changes.find((c): c is NodeSelectionChange => c.type === "select" && c.selected);
@@ -193,9 +191,7 @@ function Flow(props: CanvasProps) {
       else if (changes.some((c) => c.type === "select" && !c.selected && c.id === selected)) props.onSelect(null);
       const moves = changes.flatMap((c) => (c.type === "position" && c.position && !c.dragging ? [{ id: c.id, x: Math.round(c.position.x), y: Math.round(c.position.y) }] : []));
       if (moves.length && editable) props.onMove(moves);
-    },
-    [editable, props, selected],
-  );
+    };
   const wrapper = useRef<HTMLDivElement>(null);
   const focusedNode = () => {
     const el = document.activeElement?.closest?.(".react-flow__node");

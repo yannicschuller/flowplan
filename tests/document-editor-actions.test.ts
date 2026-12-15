@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import * as Y from "yjs";
 import { Schema } from "@tiptap/pm/model";
-import { NodeSelection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection, type Selection } from "@tiptap/pm/state";
 import { pendingCommentMoves } from "../modules/comments/inline-comment-plugin";
 import { takeRide } from "../modules/editor-kit/cursor-ride";
 import { FolderNotUploadable } from "../modules/files/dropped-files";
@@ -24,7 +24,7 @@ function section(start: string, end: string) {
 const handlers = section("const actionFailed =", "const keyHints =");
 const base64 = section("function bytesTo64(", "// Headings and blocks");
 const leave = section("const persistOnLeave =", "useEffect(");
-const syncCode = section("const applyRemote =", "// Changes go out shortly");
+const syncCode = section("const applyRemote =", "const lastChecked =");
 
 function documentSession() {
   const errors: string[] = [], warnings: string[][] = [], statuses: string[] = [];
@@ -105,6 +105,7 @@ test("a failed generation check keeps the full update for retry and merges the n
   const sent: string[] = [];
   const sync: () => Promise<void> = runInNewContext(base64 + handlers + syncCode + "\nsync", {
     ...session,
+    useRef: <T>(current: T) => ({ current }),
     api: async (_url: string, command: { update: string }) => {
       sent.push(command.update);
       if (sent.length === 1) throw new ApiError("private conflict", 409);
@@ -153,14 +154,19 @@ test("copy uses the selected image immediately and leaves a later selection inta
   const session = documentSession();
   const schema = new Schema({ nodes: { doc: { content: "image+" }, text: {}, image: { attrs: { src: { default: "" } } } } });
   const doc = schema.node("doc", null, [schema.node("image", { src: "first" }), schema.node("image", { src: "second" })]);
-  const state = { selection: NodeSelection.create(doc, 0) };
+  const createState = (selection: Selection) => ({ selection });
+  const state = createState(new AllSelection(doc));
   const selected: string[] = [];
   const pending = Promise.withResolvers<void>();
+  const guard = section("function hasSelectedNode(", "type EditorPluginData =");
   const copy = section("async function copySelectedImage()", "// Uploads the marked-up image");
-  const start: () => void = runInNewContext(handlers + copy + "\n() => runAction(copySelectedImage())", {
+  const start: () => void = runInNewContext(handlers + guard + copy + "\n() => runAction(copySelectedImage())", {
     ...session, editor: { state },
     copyImage: (src: string) => { selected.push(src); return pending.promise; },
   });
+  start();
+  assert.deepEqual(selected, []);
+  state.selection = NodeSelection.create(doc, 0);
   start();
   assert.deepEqual(selected, ["first"]);
   state.selection = NodeSelection.create(doc, 1);

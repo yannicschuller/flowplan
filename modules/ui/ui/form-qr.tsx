@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DownloadSimple, Printer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "./ui";
@@ -92,14 +92,14 @@ export function QrDialog({
 }) {
   const t = useT();
   const sheet = useRef<HTMLDivElement>(null);
-  const modules = useMemo(() => {
+  const modules = (() => {
     if (!open || !qrFits(url)) return null;
     try {
       return qrModules(url);
     } catch {
       return null;
     }
-  }, [open, url]);
+  })();
   const [svgUrl, setSvgUrl] = useState(""),
     [pngUrl, setPngUrl] = useState("");
   useEffect(() => {
@@ -109,13 +109,15 @@ export function QrDialog({
     let pngLink = "",
       gone = false;
     setSvgUrl(svgLink);
-    void pngBlob(modules, svg)
+    pngBlob(modules, svg)
       .then((blob) => {
         if (!blob || gone) return;
         pngLink = URL.createObjectURL(blob);
         setPngUrl(pngLink);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!gone) setPngUrl("");
+      });
     return () => {
       gone = true;
       URL.revokeObjectURL(svgLink);

@@ -185,7 +185,7 @@ import { useTagOptions } from "@/modules/document-model/ui/tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
-import { Fragment, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
@@ -366,29 +366,86 @@ function emojiIcon(symbol: string) {
   }
   return Icon;
 }
-export default function DocumentEditor({
-  pageId,
-  rowId,
-  userId,
-  pages,
-  members,
-  state,
-  html,
-  generation,
-  editable,
-  onStatus,
-  onError,
-  onHtml,
-  embedded = false,
-  transcription = false,
-  source = false,
-  sourceNotice,
-  readOnlyHint,
-  onSourceClose,
-  draft,
-  captionNumbers = false,
-  toolbarInPlace = false,
-}: {
+
+function pluginBlockCommands(plugins: PluginInfo[]) {
+  return plugins.flatMap((plugin) =>
+    plugin.blocks.map((block) => ({
+      plugin,
+      block,
+      icon: block.icon && !/[a-z0-9]/i.test(block.icon) ? emojiIcon(block.icon) : PuzzlePiece,
+    })),
+  );
+}
+function hasSelectedNode(selection: Selection): selection is Selection & Pick<NodeSelection, "node"> {
+  return "node" in selection;
+}
+
+type EditorDraft = { ensure: () => Promise<boolean>; journal?: boolean };
+
+type EditorPluginData = {
+  draft?: EditorDraft;
+  linked: LinkedEditorContext;
+  synced: SyncedContext;
+  meeting: MeetingContext;
+  names: Map<string, string>;
+  readOnlyHint: string;
+  suggesting: boolean;
+  numberCaptions: boolean;
+};
+
+type EditorPluginActions = {
+  copyLink: (pos: number) => void;
+  openDateChip: (pos: number) => void;
+  openFootnote: (target: FootnoteEdit) => void;
+  onShares: (result: AuthorShares) => void;
+};
+
+function editorPluginBindings(doc: Y.Doc, initial: EditorPluginData) {
+  let data = initial;
+  let actions: EditorPluginActions | undefined;
+  const copyLink = (pos: number) => actions?.copyLink(pos);
+  let meeting = { ...initial.meeting, copyLink };
+  return {
+    doc,
+    commit(next: EditorPluginData, handlers: EditorPluginActions) {
+      data = next;
+      meeting = { ...next.meeting, copyLink };
+      actions = handlers;
+    },
+    draft: () => data.draft,
+    linked: () => data.linked,
+    synced: () => data.synced,
+    meeting: () => meeting,
+    workspaceId: () => data.meeting.workspaceId,
+    names: () => data.names,
+    readOnlyHint: () => data.readOnlyHint,
+    suggesting: () => data.suggesting,
+    numberCaptions: () => data.numberCaptions,
+    copyLink,
+    openDateChip: (pos: number) => actions?.openDateChip(pos),
+    openFootnote: (target: FootnoteEdit) => actions?.openFootnote(target),
+    onShares: (result: AuthorShares) => actions?.onShares(result),
+  };
+}
+
+// The editor's keyboard handlers and extensions must see the same committed menu and document.
+function useEditorPluginCommit<T>(
+  bindings: ReturnType<typeof editorPluginBindings>,
+  data: EditorPluginData,
+  actions: EditorPluginActions,
+  slashStateRef: RefObject<T>,
+  slash: T,
+  slashActiveRef: RefObject<number>,
+  slashActive: number,
+) {
+  useLayoutSync(() => {
+    slashStateRef.current = slash;
+    slashActiveRef.current = slashActive;
+    bindings.commit(data, actions);
+  }, [bindings, data, actions, slashStateRef, slash, slashActiveRef, slashActive]);
+}
+
+type DocumentEditorProps = {
   // The page numbers the captions of images, tables and code blocks.
   captionNumbers?: boolean;
   // A record written inline in a feed, one of many: on a phone its toolbar
@@ -401,7 +458,7 @@ export default function DocumentEditor({
   // A page made offline (#370) is a draft too: ensure() waits until the
   // offline queue created it. `journal`: a journal day (files need the
   // server there).
-  draft?: { ensure: () => Promise<boolean>; journal?: boolean };
+  draft?: EditorDraft;
   // "Als Markdown bearbeiten": the page as Markdown instead of the editor.
   source?: boolean;
   // Why the source can only be read (locked page …), if so.
@@ -428,6 +485,101 @@ export default function DocumentEditor({
   onStatus: (v: SaveStatus) => void;
   onError: (v: string) => void;
   onHtml: (v: string) => void;
+};
+
+// Where the caret sits on screen. `tick` only keys the React Compiler's cache:
+// the redraws after a transaction or a scroll move the point, the editor
+// object and its state do not change then.
+function caretCoordinates(editor: TiptapEditor, from: number, _tick: number) {
+  return editor.view.coordsAtPos(Math.min(from, editor.state.doc.content.size));
+}
+
+export default function DocumentEditor(props: DocumentEditorProps) {
+  const { pageId, rowId, generation, pages, members } = props;
+  const liveKey = documentKey(pageId, rowId, generation);
+  const host = pages.find((p) => p.id === pageId);
+  const names = new Map(members.map((m) => [m.id, m.name]));
+  // The linked view's sources, sorted by space, twins named apart (#520).
+  const databases = pages.filter((p) => p.kind === "database" && !p.deleted_at);
+  const linkedSources = useDatabaseEntries(databases, { pages });
+  return (
+    <TiptapSession
+      key={liveKey}
+      {...props}
+      liveKey={liveKey}
+      host={host}
+      names={names}
+      linkedSources={linkedSources}
+    />
+  );
+}
+
+function documentHeadings(doc: PMNode | undefined) {
+  const headings: { text: string; pos: number; level: number }[] = [];
+  doc?.descendants((node, pos) => {
+    if (node.type.name === "heading")
+      headings.push({ text: node.textContent, pos, level: node.attrs.level });
+  });
+  return headings;
+}
+
+function useDocumentIndex(doc: PMNode | undefined, embedded: boolean) {
+  "use memo";
+  return { headings: documentHeadings(doc), groups: doc && !embedded ? suggestionGroups(doc) : [] };
+}
+
+const loadYAdapter = () => import("@tiptap/y-tiptap");
+const loadClipClient = () => import("@/modules/files/ui/clip-client");
+
+const editorImage = () => AnnotatedImage.extend({
+  addNodeView() {
+    const render = this.parent?.();
+    const resize = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
+    return viewedImageNodeViews(
+      imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
+      commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
+    );
+  },
+});
+
+const editorAlignment = () => TextAlign.extend({
+  addKeyboardShortcuts() {
+    const { "Mod-Shift-l": _left, ...rest } = this.parent?.() || {};
+    return rest;
+  },
+});
+
+function TiptapSession({
+  pageId,
+  rowId,
+  userId,
+  pages,
+  members,
+  state,
+  html,
+  generation,
+  editable,
+  onStatus,
+  onError,
+  onHtml,
+  embedded = false,
+  transcription = false,
+  source = false,
+  sourceNotice,
+  readOnlyHint,
+  onSourceClose,
+  draft,
+  captionNumbers = false,
+  toolbarInPlace = false,
+  liveKey,
+  host,
+  names,
+  linkedSources,
+}: DocumentEditorProps & {
+  liveKey: string;
+  host: Page | undefined;
+  names: Map<string, string>;
+  linkedSources: ReturnType<typeof useDatabaseEntries>;
 }) {
   const t = useT();
   const actionFailed = useCallback((cause: unknown, fallback?: string) => {
@@ -441,8 +593,6 @@ export default function DocumentEditor({
   }, [actionFailed]);
   const keyHints = useKeyboardHints();
   const locale = useLocale();
-  const readOnlyHintRef = useRef(readOnlyHint);
-  readOnlyHintRef.current = readOnlyHint;
   // On a phone the toolbar docks above the on-screen keyboard; a button at
   // its end closes the keyboard to see what it covered (#120).
   const keyboardOpen = useSoftKeyboard();
@@ -461,24 +611,22 @@ export default function DocumentEditor({
   // The text the page came with shows at once (also a kept copy, see
   // modules/shared/swr-cache.ts); the device's stored changes and the server's newer
   // ones merge into it as they arrive (applying a state twice is harmless).
-  const doc = useMemo(() => {
+  const [{ doc, commentMoves, liveId }] = useState(() => {
     const created = new Y.Doc();
     try {
       if (state) Y.applyUpdate(created, from64(state), "remote");
     } catch {
       console.warn("Initial document state could not be applied");
     }
-    return created;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, rowId]);
-  const commentMoves = useMemo(() => pendingCommentMoves(), [doc]);
+    return { doc: created, commentMoves: pendingCommentMoves(), liveId: crypto.randomUUID() };
+  });
   // A newer state of the same document as a prop – the fresh answer after a
   // kept copy, the reload after a change – merges at once. Without this the
   // kept copy stayed on screen until the editor's own sync (after the live
   // channel opened, seconds later), and what one did meanwhile acted on the
   // old text: e.g. a formula changed elsewhere could not be deleted.
   const mergedState = useRef(state);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!state || state === mergedState.current) return;
     try {
       Y.applyUpdate(doc, from64(state), "remote");
@@ -487,9 +635,6 @@ export default function DocumentEditor({
       console.warn("Updated document state could not be applied");
     }
   }, [doc, state]);
-  // One id per open editor: the live channel does not echo its own changes
-  // and cursor moves back to it.
-  const liveId = useMemo(() => crypto.randomUUID(), [pageId, rowId, generation]);
   const ready = useRef(false),
     dirty = useRef(false),
     // The device refused to store this document (no room, #370).
@@ -517,32 +662,10 @@ export default function DocumentEditor({
     created = useRef(!draft),
     touched = useRef(false),
     changedByUser = useRef(false),
-    creating = useRef<Promise<boolean> | null>(null),
-    draftRef = useRef(draft);
-  draftRef.current = draft;
+    creating = useRef<Promise<boolean> | null>(null);
   // The push channel and polling start once the day exists.
   const [liveOn, setLiveOn] = useState(!draft);
-  // Creates the draft day once (several callers may ask at the same time).
-  const ensureCreated = useCallback(async () => {
-    if (created.current || !draftRef.current) return true;
-    // The text as it is now (onHtml runs at most once a second): an entry
-    // written offline sends it along (#333).
-    currentHtml.current();
-    creating.current ??= draftRef.current.ensure().then(
-      (ok) => {
-        if (ok) {
-          created.current = true;
-          setLiveOn(true);
-        } else creating.current = null;
-        return ok;
-      },
-      (error) => {
-        creating.current = null;
-        throw error;
-      },
-    );
-    return creating.current;
-  }, []);
+  const currentHtml = useRef(() => lastHtml.current);
   // "/" menu: typed in the text (inline) or opened from the toolbar (button,
   // with its own search field). `from` is where the "/" sits; `sub` is the
   // entry whose second level (the callout kinds) is open.
@@ -580,26 +703,24 @@ export default function DocumentEditor({
   // contents gives way to them (modules/comments/ui/inline-comments.tsx).
   const [commentMargin, setCommentMargin] = useState(false);
   const outline = useOutline(commentMargin && !embedded);
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   // The toolbar and menus follow the selection and the stored marks: at
   // most once per frame, however many transactions a keystroke brings
   // (input, input rules, the save's answer, decorations).
   const tickFrame = useRef(0);
-  const tickSoon = useRef(() => {});
-  tickSoon.current = () => {
+  const tickSoon = useRef(() => {
     if (tickFrame.current) return;
     tickFrame.current = requestAnimationFrame(() => {
       tickFrame.current = 0;
       setTick((t) => t + 1);
     });
-  };
+  });
   useEffect(() => () => cancelAnimationFrame(tickFrame.current), []);
   // The document as HTML (for the save, the page's export and print): the
   // whole document serialised, so not on every keystroke – when saving, and
   // otherwise at most once a second.
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const currentHtml = useRef(() => lastHtml.current);
   useEffect(() => () => clearTimeout(htmlTimer.current), []);
   const [references, setReferences] = useState(false),
     [referenceQuery, setReferenceQuery] = useState(""),
@@ -630,7 +751,6 @@ export default function DocumentEditor({
     [authorPeople, setAuthorPeople] = useState<Record<string, string>>({}),
     [authorShares, setAuthorShares] = useState<AuthorShares["shares"]>([]);
   const authorFetch = useRef({ at: 0, unknown: "" });
-  const authorSharesRef = useRef((_result: AuthorShares) => {});
   // The writing assistant (modules/ai/ui/ai-writer.tsx): its panel and what it
   // works on. Hidden without the feature, disabled on pages the AI may not
   // read.
@@ -648,15 +768,20 @@ export default function DocumentEditor({
   const commentsShown = !hiddenModules.includes("comments");
   const [transcriptActions, setTranscriptActions] = useState<AiActionsRequest | null>(null);
   const aiBlockedHint = useAiBlockedHint();
-  const aiWriteRef = useRef(aiWrite);
-  aiWriteRef.current = aiWrite;
   // ⌘J, the text menu and /ki: the selection, else the current line, else
   // (an empty line) a free prompt.
-  const openAi = useRef((_prompt?: boolean) => {});
+  const editorInput = useRef<{
+    aiVisible: boolean;
+    requestAi: () => void;
+    handleDropped: (dropped: Dropped) => void;
+    insertClip: (clip: PdfClip) => Promise<boolean>;
+    pasteLink: (target: BlockTarget) => Promise<void>;
+    slashMatches: SlashItem[];
+    pickSlashCommand: (index: number) => void;
+    backInSlashMenu: () => void;
+  } | null>(null);
   // "Vorschlagen": changes become suggestions others can accept or reject.
   const [suggesting, setSuggesting] = useState(false);
-  const suggestingRef = useRef(false);
-  suggestingRef.current = suggesting && editable;
   const [suggestionList, setSuggestionList] = useState(false);
   const [syncedPicker, setSyncedPicker] = useState<
     { id: string; preview: string; origin: string }[] | null
@@ -667,9 +792,595 @@ export default function DocumentEditor({
     // In a record's content: only the records related to this record (#649).
     [linkedRelated, setLinkedRelated] = useState(false),
     [linkedProblem, setLinkedProblem] = useState("");
-  // The linked view's sources, sorted by space, twins named apart (#520).
-  const linkedSources = useDatabaseEntries(useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]), { pages });
   const linkedShown = linkedSources.filter((d) => `${d.label} ${d.space}`.toLowerCase().includes(linkedSearch.trim().toLowerCase()));
+  const canCreatePages = useCanCreatePages();
+  const [convertingTable, setConvertingTable] = useState(false);
+  // The spreadsheet card being converted to a table (#790).
+  const [sheetToTable, setSheetToTable] = useState<{ pos: number; card: PMNode } | null>(null);
+  const numberCaptions = !rowId && captionNumbers;
+  const pluginWorkspaceId = host?.workspace_id || pages[0]?.workspace_id || "";
+  const pluginData = useMemo<EditorPluginData>(() => ({
+    draft,
+    linked: {
+      pageId,
+      rowId,
+      userId,
+      pages,
+      members,
+      generation,
+      update: () => bytesTo64(Y.encodeStateAsUpdate(doc)),
+      receive: (state) => Y.applyUpdate(doc, from64(state), "remote"),
+    },
+    synced: { userId, pages, members, editable, onError },
+    meeting: {
+      userId,
+      pageId,
+      rowId,
+      workspaceId: pluginWorkspaceId,
+      members,
+      editable,
+      onError,
+    },
+    names,
+    readOnlyHint: readOnlyHint || t("Nicht änderbar", "Cannot be changed"),
+    suggesting: suggesting && editable,
+    numberCaptions,
+  }), [draft, pageId, rowId, userId, pages, members, generation, doc, editable, onError, pluginWorkspaceId, names, readOnlyHint, t, suggesting, numberCaptions]);
+  const [bindings, setBindings] = useState(() => editorPluginBindings(doc, pluginData));
+  if (bindings.doc !== doc) setBindings(editorPluginBindings(doc, pluginData));
+  // Creates the draft day once (several callers may ask at the same time).
+  const ensureCreated = useCallback(async () => {
+    const currentDraft = bindings.draft();
+    if (created.current || !currentDraft) return true;
+    // The text as it is now (onHtml runs at most once a second): an entry
+    // written offline sends it along (#333).
+    currentHtml.current();
+    if (!creating.current) creating.current = currentDraft.ensure().then(
+      (ok) => {
+        if (ok) {
+          created.current = true;
+          setLiveOn(true);
+        } else creating.current = null;
+        return ok;
+      },
+      (error) => {
+        creating.current = null;
+        throw error;
+      },
+    );
+    return creating.current;
+  }, [bindings]);
+  const slashState = useRef(slash);
+  const slashActiveRef = useRef(slashActive);
+  // The dialog of a date chip (#983): where the chip is (mapped through
+  // every change, also others' while the dialog is open) and its value.
+  const [dateChip, setDateChip] = useState<{ pos: number; value: DateChipValue } | null>(null);
+  const dateChipPos = useRef(-1);
+  // The menu of a task's states (#201): right click or long press on its box.
+  const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
+  // Emoji suggestions after ":" (#388).
+  const emojiSuggest = useEmojiSuggest();
+  const taskDateSuggest = useTaskDateSuggest();
+  // Tag suggestions after "#" (#984): the tags the open page may use.
+  const tagSuggest = useTagSuggest();
+  // Those of this editor's own page's space (the split view may show a
+  // page of another space than the main view's); creating one may be
+  // allowed at all (createTags), the server checks the space.
+  const createTags = useTagOptions().createTags;
+  const allMentionTags = useMentionTags();
+  const createMentionTag = async (name: string) => {
+    if (!host) return null;
+    try {
+      // A new tag of the page's space, as one added in its properties bar;
+      // the server checks the rights (tag.save).
+      const made = await api<{ id: string }>("/api/command", { action: "tag.save", workspaceId: host.workspace_id, name, spaceId: host.space_id ?? null });
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+      return { id: made.id, name };
+    } catch (error) {
+      actionFailed(error);
+      return null;
+    }
+  };
+  // Block extensions of the workspace (modules/marketplace/plugins.ts) for the block menu.
+  const [pluginCommands, setPluginCommands] = useState<ReturnType<typeof pluginBlockCommands>>([]);
+  useEffect(() => {
+    if (!editable || !pageId || !liveOn) return;
+    let live = true;
+    pagePlugins(pageId).then((list) => live && setPluginCommands(pluginBlockCommands(list))).catch(() => {
+      if (live) console.warn("Document plugins could not be loaded");
+    });
+    return () => {
+      live = false;
+    };
+  }, [pageId, editable, liveOn]);
+  const uploadsInProgress = useRef(0);
+  // Dropped or pasted files, a package zipped and a folder refused (#799).
+  // Keeps the typed query in step with the text; leaving the "/…" word,
+  // a line break or a query without any match closes the menu.
+  const slashFollow = useRef((current: TiptapEditor) => {
+    const menu = slashState.current;
+    if (menu?.mode !== "inline") return;
+    const { selection, doc: content } = current.state;
+    const close = () => setSlash(null);
+    if (!selection.empty || selection.from <= menu.from) return close();
+    if (content.resolve(menu.from).parent !== selection.$from.parent)
+      return close();
+    const text = content.textBetween(menu.from, selection.from, "\n", "\ufffc");
+    if (!text.startsWith("/") || /[\n\ufffc]/.test(text) || text.length > 40)
+      return close();
+    const query = text.slice(1);
+    // "/ " is a plain slash: a space right after it closes the menu.
+    if (/^\s/.test(query)) return close();
+    if (query !== menu.query) {
+      // Typing on leaves a second level: the matches cover every entry.
+      setSlash({ ...menu, query, sub: null });
+      setSlashActive(0);
+    }
+  });
+  // Block links (#88): copy the link of a block, paste one as "Page › text".
+  const editor = useEditor(
+    {
+      immediatelyRender: false,
+      editable,
+      extensions: [
+        StarterKit.configure({
+          code: false,
+          codeBlock: false,
+          // Below, with its typing shortcuts: "> " makes a toggle or a
+          // quote, as the person chose (#230).
+          blockquote: false,
+          undoRedo: false,
+          link: {
+            openOnClick: false,
+            // Links are left out of the spellchecker (#1001): its red squiggle over
+            // the link underline made link colours look inconsistent.
+            HTMLAttributes: { rel: "noopener noreferrer", spellcheck: "false" },
+          },
+        }),
+        FlowCode,
+        ShortcutBlockquote.configure({ creates: quoteShortcut }),
+        EditableCodeBlock,
+        BlockShortcuts,
+        TextTurnShortcut,
+        // Room for a new block between tables, images and embeds (#261).
+        BlockGaps,
+        // Rows and columns of tables: move and duplicate the selected ones (#240).
+        TableShortcuts,
+        PlainNewLine,
+        TaskList,
+        FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor) => setStatusMenu({ pos, anchor }), readOnlyHint: bindings.readOnlyHint }),
+        ListTidy,
+        // Last of the Tab handlers: Tab never leaves the text (#254).
+        TabStaysInText,
+        // The people a task is given to (#998) by their current name and picture.
+        TaskDue.configure({
+          person: (id) => {
+            const name = bindings.names().get(id);
+            return name ? { name, picture: avatarPicture(id) } : null;
+          },
+        }),
+        // A date typed at the end of a task's line, offered as its due date (#996).
+        taskDateSuggest.extension,
+        CalcHint.configure({ locale }),
+        TicketRefs.configure({ pageId }),
+        // The workspace's automatic links (#202) while typing and pasting.
+        AutoLinkRules,
+        // $…$ and $$…$$ become formulas as they are typed; "$$" + space or
+        // Enter in an empty line opens the formula dialog (#446).
+        MathDollars.configure({ openBlock: () => setMath({ type: "mathBlock", expression: "" }) }),
+        emojiSuggest.extension,
+        tagSuggest.extension,
+        Suggestion,
+        SuggestChanges.configure({
+          enabled: bindings.suggesting,
+          user: () => ({
+            id: userId,
+            name: bindings.names().get(userId) || t("Jemand", "Someone"),
+          }),
+        }),
+        BlockReactionAttribute,
+        // Stable block ids and their links (#88).
+        BlockIdAttribute,
+        BlockIds,
+        HeadingLinks.configure({ copy: bindings.copyLink, enabled: () => !embedded }),
+        BlockReactions.configure({
+          userId,
+          names: bindings.names,
+        }),
+        CaptionedTable.configure({ resizable: true }),
+        TableRow,
+        TableCell,
+        TableHeader,
+        // Images are resized by their side handles, keeping proportions.
+        // Uploaded images show their blurred placeholder while they load.
+        // Cropped or turned images (#804) in a box of their own.
+        editorImage().configure({
+          allowBase64: false,
+          resize: editable
+            ? {
+                enabled: true,
+                directions: ["left", "right", "bottom-left", "bottom-right"],
+                minWidth: 60,
+                alwaysPreserveAspectRatio: true,
+              }
+            : false,
+        }),
+        // Captions below images, tables and code (modules/document-model/block-captions.ts),
+        // numbered when the page says so.
+        BlockCaptions.configure({ numbered: bindings.numberCaptions }),
+        // Not on a code block that is the page's only block (#113): its own
+        // header (language, copy) sits where the hint would be drawn.
+        Placeholder.configure({
+          placeholder: ({ node }) =>
+            node.type.name === "codeBlock" ? "" : t("Schreibe etwas oder tippe / für Befehle …", "Write something or type / for commands …"),
+        }),
+        Highlight.configure({ multicolor: true }),
+        TextColor,
+        Superscript,
+        Subscript,
+        Spoiler,
+        Cloze,
+        Indent,
+        // ⌘⇧L copies the block's link (#88), not "align left" (the
+        // default alignment, also in the toolbar).
+        editorAlignment().configure({ types: ["heading", "paragraph"] }),
+        // Not inside a formula being typed between dollars (#446).
+        outsideDollarMath(Typography),
+        // A new page in print, PDF and Word (#216).
+        PageBreak,
+        Callout,
+        // Closed toggles stay closed after a reload, per person and device
+        // (#230; not in an embedded view of another document).
+        Toggle.configure({ storageKey: embedded || !pageId ? null : toggleDocumentKey(userId, pageId, rowId) }),
+        ...mathNodeViews(setMath),
+        mermaidNodeView(setDiagram),
+        drawioNodeView(setDrawio),
+        FunctionPlotView,
+        FlowDiagramView,
+        MetricView.configure({ pageId }),
+        // The query block (#808): its results and settings load on demand.
+        QueryBlockNodeView.configure({ pageId }),
+        // Table of contents, sub-pages, recently updated, status badge (#807).
+        ...pageBlockNodes(pageId),
+        // Live embeds of pages and sections (#809): the content loads on demand.
+        PageEmbedNodeView.configure({ pageId, pages: () => bindings.linked().pages }),
+        PluginBlockView.configure({ pageId, title: () => bindings.linked().pages.find((p) => p.id === pageId)?.title || "" }),
+        // The workflow button (#168): starts a workflow with a manual trigger.
+        WorkflowButtonView.configure({ pageId, workspaceId: bindings.workspaceId }),
+        Mention,
+        // Page links as chips (#466): one piece of the text.
+        PageLink,
+        // Tags in the text (#984): chips in the tag's look that open its pages.
+        TagMentionView,
+        // Dates (#983): a click opens the chip's dialog.
+        DateChip.configure({ onOpen: bindings.openDateChip }),
+        // The linked page's or record's own icon in front of the link (#96).
+        PageLinkIcons,
+        // Android keyboards next to mentions and badges (#916).
+        ImeGuards,
+        // Markdown shortcuts with Android keyboards, menu formatting without
+        // the spaces at the ends of a selection (#918).
+        MarkShortcuts,
+        // The status of linked issues and pull requests (#654).
+        IssueLinkStates.configure({ label: (state) => issueStateLabel(state, t) }),
+        Columns,
+        Column,
+        // Backspace or Delete in an empty column removes it.
+        ColumnKeys,
+        // Tabs (#272): the tab shown is remembered per person and device,
+        // like closed toggles; a deleted tab can be taken back.
+        Tabs.configure({
+          storageKey: embedded || !pageId ? null : toggleDocumentKey(userId, pageId, rowId),
+          onTabDeleted: (title, undo) => showUndo(t(`Tab „${title}“ gelöscht`, `Tab “${title}” deleted`), undo),
+        }),
+        Tab,
+        withPdfView(Media),
+        LinkCard,
+        linkedDatabaseNode(bindings.linked),
+        syncedBlockNode(bindings.synced),
+        meetingNode(bindings.meeting),
+        MeetingSummary,
+        MeetingAgenda,
+        MeetingTranscriptView,
+        MeetingSegmentNode,
+        MeetingCiteView,
+        whiteboardEmbedNode(),
+        // Handwriting; in a record's document the ink is the record's (#812).
+        drawBlockNode({ pageId, rowId: rowId || "", enabled: true }),
+        Footnote.configure({ edit: bindings.openFootnote }),
+        BlockDirectionExtension.configure({ auto: true }),
+        BlockColorAttribute,
+        // Folding headings, per person and device (not in a synced block).
+        HeadingFolds.configure({ pageId, rowId, enabled: !embedded }),
+        Collaboration.configure({ document: doc }),
+        RemoteSelection,
+        collaborationCursors({ pageId, rowId, generation }, liveId),
+        inlineCommentExtension(generation),
+        CitationView,
+        BibliographyView,
+        Authorship.configure({ onShares: bindings.onShares }),
+        // Marks the text the writing assistant works on (modules/editor-kit/target.ts) and
+        // briefly what it inserted (modules/ai/insert.ts).
+        Extension.create({ name: "aiTarget", addProseMirrorPlugins: () => [aiTargetPlugin, aiInsertedPlugin] }),
+        // Files on their way to the server (#561).
+        UploadPlaceholders,
+      ],
+      editorProps: {
+        // Copies of blocks pasted into the same document get new ids;
+        // moved (dragged or cut) blocks keep theirs.
+        transformPasted: (slice, view) => {
+          const fresh = freshLinkedIds(slice);
+          return view.dragging?.move ? fresh : withoutTakenBlockIds(fresh, view.state.doc);
+        },
+        // Formulas rendered with KaTeX on copied pages come back as LaTeX.
+        transformPastedHTML: mathFromPastedHtml,
+        attributes: {
+          class: "document-editor",
+          "aria-label": t("Dokumentinhalt", "Document content"),
+        },
+        // With the on-screen keyboard docked, the caret stays above it and
+        // its toolbar (#181, modules/documents/ui/keep-caret.ts).
+        handleScrollToSelection: (view) => keepCaretAboveKeyboard(view),
+        // The caret moved by a key just before ⌘V/⌘C/⌘X, or by a click just
+        // before a key (modules/documents/block-paste.ts).
+        handleDOMEvents: {
+          paste: syncDomSelection,
+          copy: syncDomSelection,
+          cut: syncDomSelection,
+          keydown: syncDomSelectionOnKey,
+        },
+        // Images and files from the clipboard or dropped on the page are
+        // uploaded and inserted where the caret is.
+        handlePaste: (_view, event, slice) => {
+          const data = event.clipboardData;
+          const files = [...(data?.files || [])];
+          // Answers copied from ChatGPT & co. as text: formulas, lists and
+          // tables formatted (rich HTML from a page goes the usual way).
+          const plain = data?.getData("text/plain") || "";
+          const rich = data?.getData("text/html") || "";
+          // A block link of this Flowplan: a link with "Page › text" (#88).
+          const blockLink = editable && !files.length ? parseBlockLink(plain, location.origin) : null;
+          const input = editorInput.current;
+          if (blockLink && input && _view.state.selection.$from.parent.type.name !== "codeBlock") {
+            event.preventDefault();
+            runAction(input.pasteLink(blockLink));
+            return true;
+          }
+          if (
+            editable &&
+            !files.length &&
+            plain &&
+            (!/<(p|li|table|h[1-6]|div|br)[\s>]|katex|<math/i.test(rich) || plainLines(rich)) &&
+            _view.state.selection.$from.parent.type.name !== "codeBlock" &&
+            looksLikeChatText(plain)
+          ) {
+            event.preventDefault();
+            _view.pasteHTML(chatTextToHtml(plain));
+            return true;
+          }
+          // Copied or cut blocks: above, in place of or below the text
+          // (modules/documents/block-paste.ts).
+          const blocks = editable && !files.length ? blockPaste(_view.state, slice) : null;
+          if (blocks) {
+            event.preventDefault();
+            _view.dispatch(blocks.setMeta("paste", true).setMeta("uiEvent", "paste"));
+            return true;
+          }
+          if (!editable || !files.length || !input) return false;
+          // Copied web content brings text along; then paste it as usual.
+          if (data?.getData("text/plain").trim()) return false;
+          event.preventDefault();
+          input.handleDropped(takeDropped(data));
+          return true;
+        },
+        handleDrop: (view, event, _slice, moved) => {
+          // Folders apart (#799): a Pages package goes up zipped.
+          const input = editorInput.current;
+          if (!input) return false;
+          const dropped = takeDropped(event.dataTransfer);
+          // A region of a PDF from the side panel (#392, modules/ui/pdf-clip.ts).
+          const clip = editable && !moved ? getClip(event.dataTransfer?.getData(CLIP_TYPE) || "") : null;
+          if (clip) {
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (at) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at.pos))));
+            event.preventDefault();
+            runAction(input.insertClip(clip));
+            return true;
+          }
+          if (!editable || moved || !dropped.length) return false;
+          event.preventDefault();
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (at)
+            view.dispatch(
+              view.state.tr.setSelection(
+                Selection.near(view.state.doc.resolve(at.pos)),
+              ),
+            );
+          input.handleDropped(dropped);
+          return true;
+        },
+        // Double-clicking a photo opens it for marking up.
+        // "@" and "/" typed without a key that names them – Android's
+        // on-screen keyboards, also inside an IME composition (#207): the
+        // menus open as for the key. The "@" goes into the text first (the
+        // keyboard has put it there) and comes out again once the
+        // composition is over, as if the dialog had caught the key.
+        handleTextInput: (view, from, to, text) => {
+          const menu = editable ? typedMenu(view.state, from, to, text, lastKey.current) : null;
+          lastKey.current = "";
+          if (menu === "slash") {
+            setSlash({ from, mode: "inline", query: "" });
+            setSlashActive(0);
+            setSlashRecents(readSlashRecents());
+          } else if (menu === "mention") {
+            referenceByAt.current = true;
+            setReferenceTask(!!taskLineAt(view.state));
+            setReferences(true);
+            const drop = (attempt: number) =>
+              window.setTimeout(() => {
+                if (view.isDestroyed) return;
+                if (view.composing && attempt < 40) return drop(attempt + 1);
+                const { selection, doc: content } = view.state;
+                const head = selection.from;
+                if (selection.empty && head > 0 && content.textBetween(head - 1, head) === "@")
+                  view.dispatch(view.state.tr.delete(head - 1, head));
+                // Not found: Escape must not type a second "@".
+                else referenceByAt.current = false;
+              }, attempt ? 50 : 0);
+            drop(0);
+          }
+          return false;
+        },
+        // `nodePos`, not the clicked position: they differ when the click
+        // lands on the image's far side (seen without the editor's focus).
+        handleDoubleClickOn: (_view, _pos, node, nodePos) => {
+          if (!editable || node.type.name !== "image") return false;
+          setAnnotate({ pos: nodePos, src: node.attrs.src, original: node.attrs.original, annotations: node.attrs.annotations });
+          return true;
+        },
+        handleKeyDown: (_view, event) => {
+          lastKey.current = event.key;
+          // The emoji row after ":" (#388) takes its keys first.
+          if (emojiSuggest.controller.keyDown(_view, event)) {
+            event.preventDefault();
+            return true;
+          }
+          // So does the tag list after "#" (#984).
+          if (tagSuggest.controller.keyDown(_view, event)) {
+            event.preventDefault();
+            return true;
+          }
+          // And the date suggestion of a task line (#996).
+          if (taskDateSuggest.controller.keyDown(_view, event)) {
+            event.preventDefault();
+            return true;
+          }
+          // ⌘J / Ctrl+J: the writing assistant for the selection or line.
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            !event.altKey &&
+            !event.shiftKey &&
+            shortcutLetter(event) === "j" &&
+            editable &&
+            editorInput.current?.aiVisible
+          ) {
+            event.preventDefault();
+            editorInput.current.requestAi();
+            return true;
+          }
+          // ⌘⇧L / Ctrl+Shift+L: the link of the block at the cursor (#88).
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            event.shiftKey &&
+            !event.altKey &&
+            shortcutLetter(event) === "l" &&
+            !embedded
+          ) {
+            event.preventDefault();
+            const { selection } = _view.state;
+            const block = linkableBlockAt(_view.state.doc, selection instanceof NodeSelection ? selection.from : selection.$from.pos);
+            if (block) bindings.copyLink(block.pos);
+            return true;
+          }
+          if (_view.state.selection.$from.parent.type.name === "codeBlock")
+            return false;
+          // Tab and Escape belong to a visible calculation hint ("3/4 =" also
+          // opened the slash menu with its "/").
+          if ((event.key === "Tab" || event.key === "Escape") && calcHintShown(_view.state)) {
+            setSlash(null);
+            return false;
+          }
+          // "@" opens the mention dialog only where a mention can start
+          // (modules/editor-kit/mention-trigger.ts) – inside a word, as in an e-mail
+          // address, it is typed.
+          if (event.key === "@" && editable && atOpensMention(_view.state)) {
+            referenceByAt.current = true;
+            setReferenceTask(!!taskLineAt(_view.state));
+            setReferences(true);
+            return true;
+          }
+          const menu = slashState.current;
+          const input = editorInput.current;
+          if (menu?.mode === "inline" && input) {
+            const count = input.slashMatches.length;
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              if (count)
+                setSlashActive(
+                  (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + count) % count,
+                );
+              return true;
+            }
+            if ((event.key === "Enter" || event.key === "Tab") && count) {
+              input.pickSlashCommand(slashActiveRef.current);
+              return true;
+            }
+            // Right opens an entry's second level, Left returns from it.
+            if (event.key === "ArrowRight" && !menu.sub && input.slashMatches[slashActiveRef.current]?.children) {
+              input.pickSlashCommand(slashActiveRef.current);
+              return true;
+            }
+            if (event.key === "ArrowLeft" && menu.sub) {
+              input.backInSlashMenu();
+              return true;
+            }
+            // Escape closes the menu; the caret and the typed text stay.
+            if (event.key === "Escape") {
+              setSlash(null);
+              return true;
+            }
+          }
+          // The "/" stays in the text; what follows filters the menu.
+          if (event.key === "/" && editable && _view.state.selection.empty) {
+            setSlash({ from: _view.state.selection.from, mode: "inline", query: "" });
+            setSlashActive(0);
+            setSlashRecents(readSlashRecents());
+          }
+          return false;
+        },
+      },
+      onBlur: () => {
+        if (slashState.current?.mode === "inline") setSlash(null);
+      },
+      onUpdate: ({ editor, transaction }) => {
+        htmlStale.current = true;
+        currentHtml.current = () => {
+          if (htmlStale.current && !editor.isDestroyed) {
+            htmlStale.current = false;
+            lastHtml.current = editor.getHTML();
+            onHtml(lastHtml.current);
+          }
+          return lastHtml.current;
+        };
+        if (!htmlTimer.current)
+          htmlTimer.current = setTimeout(() => {
+            htmlTimer.current = undefined;
+            currentHtml.current();
+          }, 1000);
+        if (
+          ready.current &&
+          editable &&
+          !transaction.getMeta("y-sync$")?.isChangeOrigin
+        ) {
+          dirty.current = true;
+          onStatus(navigator.onLine ? "unsaved" : notKept.current ? "not-kept" : "saved-offline");
+        }
+        slashFollow.current(editor);
+      },
+      onSelectionUpdate: ({ editor }) => {
+        tickSoon.current();
+        slashFollow.current(editor);
+      },
+      // Toggling a format without a selection only changes the marks for the
+      // next character; the toolbar has to show that right away. The
+      // suggestion bar follows suggestions added, accepted or rejected,
+      // also where the caret stays put (modules/document-model/suggestions.ts).
+      onTransaction: ({ transaction, appendedTransactions }) => {
+        if ((!transaction.docChanged && !transaction.selectionSet) || changesSuggestions([transaction, ...appendedTransactions]))
+          tickSoon.current();
+      },
+    },
+    [doc],
+  );
   const colorSelection = useRef<{ from: number; to: number } | null>(null);
   const colorChain = () => {
     const saved = colorSelection.current,
@@ -695,10 +1406,8 @@ export default function DocumentEditor({
   // this page – a single text block its title, a toggle its title and
   // content, other blocks its content – and a link to the new page takes
   // their place, in one step (undo brings the blocks back; the page stays).
-  const turnIntoPage = useRef(async (_positions: number[]) => {});
-  turnIntoPage.current = async (positions: number[]) => {
+  const convertBlocksToPage = async (positions: number[]) => {
     if (!editor || editor.isDestroyed) return;
-    const host = pages.find((p) => p.id === pageId);
     if (!host) throw new Error(t("Die Seite wurde nicht gefunden.", "The page was not found."));
     const range = blockRange(editor.state.doc, positions);
     const first = range.blocks[0].node;
@@ -722,7 +1431,7 @@ export default function DocumentEditor({
       kind: "document",
     });
     if (content.length) {
-      const { prosemirrorJSONToYDoc } = await import("@tiptap/y-tiptap");
+      const { prosemirrorJSONToYDoc } = await loadYAdapter();
       const json = { type: "doc", content: content.map((node) => node.toJSON()) };
       const fresh = await api<{ generation: string }>(`/api/pages/${created.id}`);
       await api("/api/command", {
@@ -760,8 +1469,7 @@ export default function DocumentEditor({
   // with "Umwandeln in → Seite"). Once the link is stored the new page
   // opens with its title ready for typing; the link text follows its
   // renames (modules/documents/link-titles.ts).
-  const addSubPage = useRef(async () => {});
-  addSubPage.current = async () => {
+  const createSubPage = async () => {
     const creator = subPageCreator();
     if (!editor || editor.isDestroyed || !creator) return;
     const before = editor.state.doc,
@@ -784,12 +1492,376 @@ export default function DocumentEditor({
     }
     creator.open(created.id, editor.isDestroyed ? null : editor.view.dom);
   };
+  // Who wrote what: the people behind the sessions, from the server (only
+  // for people who may read the page); this session counts as oneself.
+  const loadAuthors = useCallback(async () => {
+    if (!editor || editor.isDestroyed) return;
+    authorFetch.current.at = Date.now();
+    const params = new URLSearchParams({ page: pageId });
+    if (rowId) params.set("row", rowId);
+    const response = await fetch(`/api/document-authors?${params}`, { cache: "no-store" });
+    if (!response.ok) throw new ApiError("Document authors unavailable", response.status);
+    const data = await response.json();
+    const names: Record<string, string> = Object.fromEntries(
+      (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
+    );
+    if (!names[userId]) names[userId] = bindings.names().get(userId) || t("Du", "You");
+    if (editor.isDestroyed) return;
+    setAuthorPeople(names);
+    editor.view.dispatch(
+      editor.state.tr.setMeta(authorshipKey, {
+        info: {
+          clients: data.clients,
+          self: { client: doc.clientID, userId },
+          names,
+          earlier: t("Früher geschrieben (vor der Aufzeichnung)", "Written earlier (before tracking)"),
+        },
+      }),
+    );
+  }, [editor, pageId, rowId, userId, doc, t, bindings]);
+  const updateAuthorShares = useCallback(({ shares, unknown }: AuthorShares) => {
+    setAuthorShares(shares);
+    // Sessions of others that arrived meanwhile: ask again (at most every 5 s).
+    const key = [...unknown].sort().join(",");
+    if (unknown.length && key !== authorFetch.current.unknown && Date.now() - authorFetch.current.at > 5000) {
+      authorFetch.current.unknown = key;
+      loadAuthors().catch(() => {
+        if (editor?.isDestroyed || authorFetch.current.unknown !== key) return;
+        authorFetch.current.unknown = "";
+        console.warn("Document authors could not be refreshed");
+      });
+    }
+  }, [loadAuthors, editor]);
+  const openFootnote = useCallback((target: FootnoteEdit) => {
+    if (!editor) return;
+    setFootnote({ ...target, at: editor.state.selection.to, original: target.note });
+  }, [editor]);
+  // A date chip's dialog (#983): opened on the chip at `pos`, it follows
+  // the chip while the text changes; when the chip is gone, it closes.
+  const openDateChip = useCallback((pos: number) => {
+    const node = editor?.state.doc.nodeAt(pos);
+    const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
+    if (!value) return;
+    dateChipPos.current = pos;
+    setDateChip({ pos, value });
+  }, [editor, setDateChip]);
+  // The id of the block at `pos`: its own, a new one (written into the
+  // document, not undone with ⌘Z), or – reading only – one the server
+  // gives the blocks of the stored document (only to people who may edit
+  // the page; readers get a refusal for a block without id).
+  const blockIdAt = useCallback(async (pos: number) => {
+    if (!editor) return null;
+    const doc = editor.state.doc;
+    const blocks = linkableBlocks(doc);
+    const block = blocks.find((b) => b.pos === pos) || linkableBlockAt(doc, pos);
+    if (!block) return null;
+    const own = validBlockId(block.node.attrs.blockId);
+    if (own) return { id: own, node: block.node };
+    if (editor.isEditable) {
+      const id = newBlockId();
+      editor.view.dispatch(
+        editor.state.tr.setNodeAttribute(block.pos, "blockId", id).setMeta("addToHistory", false),
+      );
+      return { id, node: block.node };
+    }
+    const result = await api<{ blockId: string | null }>("/api/command", {
+      action: "block.ids",
+      pageId,
+      ...(!!rowId && { rowId }),
+      index: blocks.indexOf(block),
+      text: blockText(block.node, 200),
+    });
+    return result.blockId ? { id: result.blockId, node: block.node } : null;
+  }, [editor, pageId, rowId]);
+  const copyBlockLink = useCallback(async (pos: number): Promise<void> => {
+    try {
+      const found = await blockIdAt(pos);
+      if (!found) return onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
+      const url = `${location.origin}${blockLinkHref({ pageId, ...(!!rowId && { rowId }), blockId: found.id })}`;
+      const label = blockLinkLabel(host?.title || "", blockText(found.node));
+      const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+      // As text the address; as rich text a link with "Page › text".
+      try {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/plain": new Blob([url], { type: "text/plain" }),
+            "text/html": new Blob([`<a href="${escape(url)}">${escape(label)}</a>`], { type: "text/html" }),
+          }),
+        ]);
+      } catch {
+        await navigator.clipboard.writeText(url);
+      }
+      showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
+    } catch (e) {
+      actionFailed(e, t("Der Link konnte nicht kopiert werden.", "The link could not be copied."));
+    }
+  }, [blockIdAt, onError, t, pageId, rowId, host, actionFailed]);
+  const pluginActions = useMemo<EditorPluginActions>(() => ({
+    copyLink: (pos) => runAction(copyBlockLink(pos)),
+    openDateChip,
+    openFootnote,
+    onShares: updateAuthorShares,
+  }), [runAction, copyBlockLink, openDateChip, openFootnote, updateAuthorShares]);
+  useEditorPluginCommit(bindings, pluginData, pluginActions, slashState, slash, slashActiveRef, slashActive);
+  function insertSynced(id: string) {
+    editor
+      ?.chain()
+      .focus()
+      .command(({ tr, state }) => {
+        if (state.selection instanceof NodeSelection)
+          tr.setSelection(Selection.near(tr.doc.resolve(state.selection.to)));
+        return true;
+      })
+      .insertContent([{ type: "syncedBlock", attrs: { pageId: id } }, { type: "paragraph" }])
+      .run();
+    setSyncedPicker(null);
+  }
+  // Comments hidden meanwhile (#794): the passages lose their highlights.
+  useEffect(() => {
+    if (!commentsShown && editor) setCommentHighlights(editor, [], null);
+  }, [commentsShown, editor]);
+  // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
+  // node views as it unmounts, while the editor is still alive (it is
+  // destroyed a tick later) – ProseMirror then draws the whole old document
+  // anew, in the page, and the next read forced a style and layout pass
+  // over it in the middle of the switch. The text leaves the page first
+  // (this cleanup runs before the children's), so that redraw touches
+  // nothing on screen. Mounted again (React's development double run), it
+  // goes back to its place.
+  const detached = useRef<{ dom: HTMLElement; parent: Node; next: Node | null } | null>(null);
+  useLayoutSync(() => {
+    if (!editor || editor.isDestroyed) return;
+    const dom = editor.view.dom;
+    const away = detached.current;
+    if (away?.dom === dom && !dom.isConnected && away.parent.isConnected) away.parent.insertBefore(dom, away.next);
+    detached.current = null;
+    return () => {
+      // The offline journal is sent from its HTML copy. Flush the last
+      // second of typing before the editor and its timer disappear.
+      if (bindings.draft()?.journal && generation === "offline") currentHtml.current();
+      if (editor.isDestroyed || !dom.parentNode) return;
+      detached.current = { dom, parent: dom.parentNode, next: dom.nextSibling };
+      dom.remove();
+    };
+  }, [editor, generation, bindings]);
+  useLayoutSync(() => {
+    if (editor && !editor.isDestroyed && !detached.current && bindings.numberCaptions() === numberCaptions) refreshCaptions(editor.view);
+  }, [editor, bindings, numberCaptions]);
+  // The caret follows the keyboard as it comes up and moves (#181).
+  useSubscription(() => {
+    if (!editor || editor.isDestroyed || !editable || !keyboardOpen) return () => {};
+    return followKeyboard(editor.view);
+  }, [editor, editable, keyboardOpen]);
+  // A page just created from the "Diagramm-Seite" template: draw.io opens
+  // for its empty diagram as soon as the content is in the editor (the
+  // Yjs binding fills it a moment after the editor exists).
+  useSubscription(() => {
+    if (!editor || editor.isDestroyed || !editable || rowId || embedded || !drawioEditor() || !drawioOpenQueued(pageId)) return () => {};
+    const open = () => {
+      let found: number | undefined;
+      editor.state.doc.descendants((node, pos) => {
+        if (found !== undefined) return false;
+        if (node.type.name === "drawioBlock" && !node.attrs.xml) found = pos;
+        return found === undefined;
+      });
+      if (found === undefined) return false;
+      const at = found;
+      takeDrawioOpen(pageId);
+      setDrawio({ xml: "", getPos: () => at });
+      return true;
+    };
+    if (open()) return () => {};
+    const check = () => {
+      if (open()) stop();
+    };
+    const timer = setTimeout(() => {
+      takeDrawioOpen(pageId);
+      stop();
+    }, 10_000);
+    const stop = () => {
+      clearTimeout(timer);
+      editor.off("transaction", check);
+    };
+    editor.on("transaction", check);
+    return stop;
+  }, [editor, editable, pageId, rowId, embedded]);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    if (!authorsOn) {
+      if (authorshipKey.getState(editor.state)?.info)
+        editor.view.dispatch(editor.state.tr.setMeta(authorshipKey, { info: null }));
+      setAuthorShares([]);
+      return;
+    }
+    let active = true;
+    loadAuthors().catch((cause) => {
+      if (!active) return;
+      setAuthorsOn(false);
+      actionFailed(cause, t("Autoren konnten nicht geladen werden.", "Authors could not be loaded."));
+    });
+    return () => { active = false; };
+  }, [authorsOn, editor, loadAuthors, actionFailed, t]);
+  // The page menu's "Autoren anzeigen".
+  useSubscription(() => {
+    if (embedded || rowId) return () => {};
+    const toggle = (event: Event) => {
+      if ((event as CustomEvent).detail === pageId) setAuthorsOn((on) => !on);
+    };
+    window.addEventListener("flowplan:authors", toggle);
+    return () => window.removeEventListener("flowplan:authors", toggle);
+  }, [pageId, rowId, embedded]);
+  // Changes of others, from the push channel or a save/poll answer.
+  const applyRemote = useCallback((state: string) => {
+      Y.applyUpdate(doc, from64(state), "remote");
+    }, [doc]);
+  // Changes go out shortly after typing instead of on the next interval.
+  const saveSoon = useRef<(() => void) | null>(null);
+  const sync = useCallback(async () => {
+    // Signed out: the changes wait on this device until the next sign-in.
+    if (!editor || !ready.current || inflight.current || outdated.current || !navigator.onLine || sessionEnded())
+      return;
+    // A draft day: nothing to poll; created by the first change the person made.
+    if (!created.current && !(dirty.current && editable && changedByUser.current)) return;
+    // Pictures added offline are uploaded first (modules/offline/ui/offline-queue.tsx):
+    // the shared document never points at a file the server lacks (#370).
+    if (hasPendingUploads(pageId)) return;
+    inflight.current = true;
+    // A cursor waiting to go out rides along with this save (#418).
+    let ride: Ride | null = null;
+    const finish = () => {
+      ride?.done(null);
+      inflight.current = false;
+      // Typing went on during the request: send the rest right away.
+      if (dirty.current && editable && navigator.onLine && !sendAll.current)
+        saveSoon.current?.();
+    };
+    attempt: try {
+      if (!created.current) {
+        if (!(await ensureCreated())) break attempt;
+        sendAll.current = true;
+      }
+      if (dirty.current && editable) {
+        dirty.current = false;
+        // Normally only the changes since the last save; the whole state
+        // on the first save and after a failed one.
+        const all = sendAll.current,
+          sent = pending.current.length;
+        const update = all
+          ? Y.encodeStateAsUpdate(doc)
+          : sent
+            ? Y.mergeUpdates(pending.current)
+            : null;
+        if (update) {
+          onStatus("saving");
+          ride = takeRide(liveId);
+          const movedComments = commentMoves.snapshot();
+          const result = await api<{ state: string; peers?: CursorPeer[] }>("/api/command", {
+            action: rowId ? "row.document.sync" : "document.sync",
+            rowId,
+            pageId,
+            generation,
+            update: bytesTo64(update),
+            movedComments,
+            vector: bytesTo64(Y.encodeStateVector(doc)),
+            client: liveId,
+            html: currentHtml.current(),
+            ...(!!ride && { presence: ride.presence }),
+          });
+          commentMoves.acknowledge(movedComments);
+          ride?.done(result.peers || null);
+          ride = null;
+          pending.current.splice(0, sent);
+          if (all) sendAll.current = false;
+          // Everything is on the server: the store holds nothing unsent.
+          if (marked.current && !pending.current.length && !dirty.current && stored.current) {
+            marked.current = false;
+            markUnsent(stored.current, false);
+          }
+          applyRemote(result.state);
+          // Page cards of whiteboards in this window show it anew (#549).
+          if (!rowId) announcePageSaved(pageId);
+        }
+        checkPending.current = false;
+        onStatus(dirty.current ? "unsaved" : "saved");
+      } else {
+        const poll = () => {
+          // A hidden tab does not check (#383): the check follows once it is
+          // shown again (visibilitychange below). Saves still go out.
+          if (document.visibilityState === "hidden") return;
+          // With the live channel open, changes arrive by push; the full
+          // check (new document version, missed updates) runs less often.
+          if (live.current && Date.now() - lastPoll.current < 20_000) return;
+          lastPoll.current = Date.now();
+          // With the ETag of the last answer: unchanged (304) is the same
+          // object, and its state was applied already.
+          return apiIfChanged<{ state: string | null; generation: string }>(
+            rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`,
+          );
+        };
+        const request = poll();
+        if (!request) break attempt;
+        const result = await request;
+        if (result !== lastChecked.current) {
+          lastChecked.current = result;
+          // A restored or guest-edited document has a new CRDT identity. The parent
+          // remounts this editor with that generation; merging it into this one duplicates content.
+          if (result.generation !== generation) {
+            onStatus("reloading");
+            break attempt;
+          }
+          if (result.state) applyRemote(result.state);
+        }
+        // Opened unchanged: "Synchronisieren …" until the first check with
+        // the server, then "Gespeichert" – not "Synchronisieren …" for as
+        // long as nobody types.
+        if (checkPending.current && !dirty.current) {
+          checkPending.current = false;
+          onStatus("saved");
+        }
+      }
+    } catch (e) {
+      try {
+        dirty.current = true;
+        sendAll.current = true;
+        // A new generation of the document (a version restored meanwhile,
+        // #943): the changes stay in this device's store (marked unsent) and
+        // go to the server once the editor of the new generation opens
+        // (modules/documents/ui/unsent-rescue.ts). The page is loaded anew.
+        if (e instanceof ApiError && e.status === 409 && created.current) {
+          const now = await apiIfChanged<{ generation?: string }>(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => {
+            console.warn("Document generation check failed");
+            return null;
+          });
+          if (now?.generation && now.generation !== generation) {
+            outdated.current = true;
+            onStatus("reloading");
+            window.dispatchEvent(new Event("flowplan:pages-changed"));
+            break attempt;
+          }
+        }
+        // Server briefly away (e.g. restarting): the changes stay here and
+        // go out with the next try, without an error message.
+        const away = !navigator.onLine || isTransient(e);
+        // Signed out: the banner says it once; the text stays here (IndexedDB).
+        // Locked (a protection or a journal PIN): the lock screen follows
+        // (modules/documents/ui/unlock-watch.ts); the text stays here, marked unsent,
+        // and goes out after the next unlock.
+        if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
+        else {
+          onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away ? "retrying" : "failed");
+          if (!away) actionFailed(e, t("Speichern fehlgeschlagen", "Saving failed"));
+        }
+      } catch (cause) {
+        finish();
+        throw cause;
+      }
+    }
+    finish();
+  }, [doc, commentMoves, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, actionFailed, ensureCreated, t]);
   // "In Datenbank umwandeln" (#118): the table around the cursor becomes a
   // database below this document (the server creates it with its records);
   // an embedded view of it takes the table's place in one step, so undo
   // brings the table back – the database stays.
-  const canCreatePages = useCanCreatePages();
-  const [convertingTable, setConvertingTable] = useState(false);
   async function convertTableToDatabase() {
     if (!editor || convertingTable) return;
     const { $from } = editor.state.selection;
@@ -809,7 +1881,7 @@ export default function DocumentEditor({
       return;
     }
     setConvertingTable(true);
-    try {
+    const convert = async () => {
       const created = await api<{ id: string; view: import("@/modules/shared/types").View }>("/api/command", {
         action: "table.toDatabase",
         pageId,
@@ -879,898 +1951,9 @@ export default function DocumentEditor({
         duration: 10000,
         action: { label: t("Datenbank öffnen", "Open database"), run: open },
       });
-    } catch (error) {
-      actionFailed(error);
-    } finally {
-      setConvertingTable(false);
-    }
+    };
+    await convert().catch((error) => actionFailed(error)).finally(() => setConvertingTable(false));
   }
-  // The spreadsheet card being converted to a table (#790).
-  const [sheetToTable, setSheetToTable] = useState<{ pos: number; card: PMNode } | null>(null);
-  const linkedContext = useRef<LinkedEditorContext>(null!);
-  linkedContext.current = {
-    pageId,
-    rowId,
-    userId,
-    pages,
-    members,
-    generation,
-    update: () => bytesTo64(Y.encodeStateAsUpdate(doc)),
-    receive: (state) => Y.applyUpdate(doc, from64(state), "remote"),
-  };
-  // Names for reaction tooltips (read by the reactions plugin).
-  const memberNames = useRef(new Map<string, string>());
-  memberNames.current = new Map(members.map((m) => [m.id, m.name]));
-  // The page's "Number captions" switch (not in record documents).
-  const numberCaptions = !rowId && captionNumbers;
-  const captionsNumbered = useRef(numberCaptions);
-  captionsNumbered.current = numberCaptions;
-  const syncedContext = useRef<SyncedContext>(null!);
-  syncedContext.current = { userId, pages, members, editable, onError };
-  // The meeting block (#199, modules/meetings/ui/meeting-block.tsx).
-  const meetingContext = useRef<MeetingContext>(null!);
-  meetingContext.current = {
-    userId,
-    pageId,
-    rowId,
-    workspaceId: pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "",
-    members,
-    editable,
-    onError,
-    copyLink: (pos) => runAction(copyBlockLink.current(pos)),
-  };
-  function insertSynced(id: string) {
-    editor
-      ?.chain()
-      .focus()
-      .command(({ tr, state }) => {
-        if (state.selection instanceof NodeSelection)
-          tr.setSelection(Selection.near(tr.doc.resolve(state.selection.to)));
-        return true;
-      })
-      .insertContent([{ type: "syncedBlock", attrs: { pageId: id } }, { type: "paragraph" }])
-      .run();
-    setSyncedPicker(null);
-  }
-  const openFootnote = useRef((_target: FootnoteEdit) => {});
-  // The dialog of a date chip (#983): where the chip is (mapped through
-  // every change, also others' while the dialog is open) and its value.
-  const [dateChip, setDateChip] = useState<{ pos: number; value: DateChipValue } | null>(null);
-  const dateChipPos = useRef(-1);
-  const openDateChip = useRef((_pos: number) => {});
-  // The menu of a task's states (#201): right click or long press on its box.
-  const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
-  // Emoji suggestions after ":" (#388).
-  const emojiSuggest = useEmojiSuggest();
-  const taskDateSuggest = useTaskDateSuggest();
-  // Tag suggestions after "#" (#984): the tags the open page may use.
-  const tagSuggest = useTagSuggest();
-  // Those of this editor's own page's space (the split view may show a
-  // page of another space than the main view's); creating one may be
-  // allowed at all (createTags), the server checks the space.
-  const createTags = useTagOptions().createTags;
-  const allMentionTags = useMentionTags();
-  const mentionSpace = pages.find((p) => p.id === pageId)?.space_id;
-  const mentionTagChoices = useMemo(() => tagsForPage(allMentionTags, mentionSpace), [allMentionTags, mentionSpace]);
-  const createMentionTag = async (name: string) => {
-    const host = pages.find((p) => p.id === pageId);
-    if (!host) return null;
-    try {
-      // A new tag of the page's space, as one added in its properties bar;
-      // the server checks the rights (tag.save).
-      const made = await api<{ id: string }>("/api/command", { action: "tag.save", workspaceId: host.workspace_id, name, spaceId: host.space_id ?? null });
-      window.dispatchEvent(new Event("flowplan:pages-changed"));
-      return { id: made.id, name };
-    } catch (error) {
-      actionFailed(error);
-      return null;
-    }
-  };
-  const slashState = useRef(slash);
-  slashState.current = slash;
-  const slashActiveRef = useRef(slashActive);
-  slashActiveRef.current = slashActive;
-  const slashItems = useRef<SlashItem[]>([]);
-  // Block extensions of the workspace (modules/marketplace/plugins.ts) for the block menu.
-  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
-  useEffect(() => {
-    if (!editable || !pageId || !liveOn) return;
-    let live = true;
-    pagePlugins(pageId).then((list) => live && setPlugins(list)).catch(() => {
-      if (live) console.warn("Document plugins could not be loaded");
-    });
-    return () => {
-      live = false;
-    };
-  }, [pageId, editable, liveOn]);
-  const pluginCommands = useMemo(
-    () =>
-      plugins.flatMap((plugin) =>
-        plugin.blocks.map((block) => ({
-          plugin,
-          block,
-          icon: block.icon && !/[a-z0-9]/i.test(block.icon) ? emojiIcon(block.icon) : PuzzlePiece,
-        })),
-      ),
-    [plugins],
-  );
-  const uploadsInProgress = useRef(0);
-  const uploadFile = useRef(async (_file: File, _caption?: { text: string; href: string }) => {});
-  // Dropped or pasted files, a package zipped and a folder refused (#799).
-  const uploadDropped = useRef((_dropped: Dropped) => {});
-  const slashPick = useRef((_index: number) => {});
-  const slashBack = useRef(() => {});
-  // Keeps the typed query in step with the text; leaving the "/…" word,
-  // a line break or a query without any match closes the menu.
-  const slashFollow = useRef((current: TiptapEditor) => {
-    const menu = slashState.current;
-    if (menu?.mode !== "inline") return;
-    const { selection, doc: content } = current.state;
-    const close = () => setSlash(null);
-    if (!selection.empty || selection.from <= menu.from) return close();
-    if (content.resolve(menu.from).parent !== selection.$from.parent)
-      return close();
-    const text = content.textBetween(menu.from, selection.from, "\n", "\ufffc");
-    if (!text.startsWith("/") || /[\n\ufffc]/.test(text) || text.length > 40)
-      return close();
-    const query = text.slice(1);
-    // "/ " is a plain slash: a space right after it closes the menu.
-    if (/^\s/.test(query)) return close();
-    if (query !== menu.query) {
-      // Typing on leaves a second level: the matches cover every entry.
-      setSlash({ ...menu, query, sub: null });
-      setSlashActive(0);
-    }
-  });
-  // Block links (#88): copy the link of a block, paste one as "Page › text".
-  const copyBlockLink = useRef(async (_pos: number) => {});
-  const pasteBlockLink = useRef(async (_target: BlockTarget) => {});
-  const editor = useEditor(
-    {
-      immediatelyRender: false,
-      editable,
-      extensions: [
-        StarterKit.configure({
-          code: false,
-          codeBlock: false,
-          // Below, with its typing shortcuts: "> " makes a toggle or a
-          // quote, as the person chose (#230).
-          blockquote: false,
-          undoRedo: false,
-          link: {
-            openOnClick: false,
-            // Links are left out of the spellchecker (#1001): its red squiggle over
-            // the link underline made link colours look inconsistent.
-            HTMLAttributes: { rel: "noopener noreferrer", spellcheck: "false" },
-          },
-        }),
-        FlowCode,
-        ShortcutBlockquote.configure({ creates: quoteShortcut }),
-        EditableCodeBlock,
-        BlockShortcuts,
-        TextTurnShortcut,
-        // Room for a new block between tables, images and embeds (#261).
-        BlockGaps,
-        // Rows and columns of tables: move and duplicate the selected ones (#240).
-        TableShortcuts,
-        PlainNewLine,
-        TaskList,
-        FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor) => setStatusMenu({ pos, anchor }), readOnlyHint: () => readOnlyHintRef.current || t("Nicht änderbar", "Cannot be changed") }),
-        ListTidy,
-        // Last of the Tab handlers: Tab never leaves the text (#254).
-        TabStaysInText,
-        // The people a task is given to (#998) by their current name and picture.
-        TaskDue.configure({
-          person: (id) => {
-            const name = memberNames.current.get(id);
-            return name ? { name, picture: avatarPicture(id) } : null;
-          },
-        }),
-        // A date typed at the end of a task's line, offered as its due date (#996).
-        taskDateSuggest.extension,
-        CalcHint.configure({ locale }),
-        TicketRefs.configure({ pageId }),
-        // The workspace's automatic links (#202) while typing and pasting.
-        AutoLinkRules,
-        // $…$ and $$…$$ become formulas as they are typed; "$$" + space or
-        // Enter in an empty line opens the formula dialog (#446).
-        MathDollars.configure({ openBlock: () => setMath({ type: "mathBlock", expression: "" }) }),
-        emojiSuggest.extension,
-        tagSuggest.extension,
-        Suggestion,
-        SuggestChanges.configure({
-          enabled: () => suggestingRef.current,
-          user: () => ({
-            id: userId,
-            name: memberNames.current.get(userId) || t("Jemand", "Someone"),
-          }),
-        }),
-        BlockReactionAttribute,
-        // Stable block ids and their links (#88).
-        BlockIdAttribute,
-        BlockIds,
-        HeadingLinks.configure({ copy: (pos) => runAction(copyBlockLink.current(pos)), enabled: () => !embedded }),
-        BlockReactions.configure({
-          userId,
-          names: () => memberNames.current,
-        }),
-        CaptionedTable.configure({ resizable: true }),
-        TableRow,
-        TableCell,
-        TableHeader,
-        // Images are resized by their side handles, keeping proportions.
-        // Uploaded images show their blurred placeholder while they load.
-        // Cropped or turned images (#804) in a box of their own.
-        AnnotatedImage.extend({
-          addNodeView() {
-            const render = this.parent?.();
-            const resize = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
-            return viewedImageNodeViews(
-              imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
-              commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
-            );
-          },
-        }).configure({
-          allowBase64: false,
-          resize: editable
-            ? {
-                enabled: true,
-                directions: ["left", "right", "bottom-left", "bottom-right"],
-                minWidth: 60,
-                alwaysPreserveAspectRatio: true,
-              }
-            : false,
-        }),
-        // Captions below images, tables and code (modules/document-model/block-captions.ts),
-        // numbered when the page says so.
-        BlockCaptions.configure({ numbered: () => captionsNumbered.current }),
-        // Not on a code block that is the page's only block (#113): its own
-        // header (language, copy) sits where the hint would be drawn.
-        Placeholder.configure({
-          placeholder: ({ node }) =>
-            node.type.name === "codeBlock" ? "" : t("Schreibe etwas oder tippe / für Befehle …", "Write something or type / for commands …"),
-        }),
-        Highlight.configure({ multicolor: true }),
-        TextColor,
-        Superscript,
-        Subscript,
-        Spoiler,
-        Cloze,
-        Indent,
-        // ⌘⇧L copies the block's link (#88), not "align left" (the
-        // default alignment, also in the toolbar).
-        TextAlign.extend({
-          addKeyboardShortcuts() {
-            const { "Mod-Shift-l": _left, ...rest } = this.parent?.() || {};
-            return rest;
-          },
-        }).configure({ types: ["heading", "paragraph"] }),
-        // Not inside a formula being typed between dollars (#446).
-        outsideDollarMath(Typography),
-        // A new page in print, PDF and Word (#216).
-        PageBreak,
-        Callout,
-        // Closed toggles stay closed after a reload, per person and device
-        // (#230; not in an embedded view of another document).
-        Toggle.configure({ storageKey: embedded || !pageId ? null : toggleDocumentKey(userId, pageId, rowId) }),
-        ...mathNodeViews(setMath),
-        mermaidNodeView(setDiagram),
-        drawioNodeView(setDrawio),
-        FunctionPlotView,
-        FlowDiagramView,
-        MetricView.configure({ pageId }),
-        // The query block (#808): its results and settings load on demand.
-        QueryBlockNodeView.configure({ pageId }),
-        // Table of contents, sub-pages, recently updated, status badge (#807).
-        ...pageBlockNodes(pageId),
-        // Live embeds of pages and sections (#809): the content loads on demand.
-        PageEmbedNodeView.configure({ pageId, pages: () => linkedContext.current?.pages ?? [] }),
-        PluginBlockView.configure({ pageId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
-        // The workflow button (#168): starts a workflow with a manual trigger.
-        WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
-        Mention,
-        // Page links as chips (#466): one piece of the text.
-        PageLink,
-        // Tags in the text (#984): chips in the tag's look that open its pages.
-        TagMentionView,
-        // Dates (#983): a click opens the chip's dialog.
-        DateChip.configure({ onOpen: (pos) => openDateChip.current(pos) }),
-        // The linked page's or record's own icon in front of the link (#96).
-        PageLinkIcons,
-        // Android keyboards next to mentions and badges (#916).
-        ImeGuards,
-        // Markdown shortcuts with Android keyboards, menu formatting without
-        // the spaces at the ends of a selection (#918).
-        MarkShortcuts,
-        // The status of linked issues and pull requests (#654).
-        IssueLinkStates.configure({ label: (state) => issueStateLabel(state, t) }),
-        Columns,
-        Column,
-        // Backspace or Delete in an empty column removes it.
-        ColumnKeys,
-        // Tabs (#272): the tab shown is remembered per person and device,
-        // like closed toggles; a deleted tab can be taken back.
-        Tabs.configure({
-          storageKey: embedded || !pageId ? null : toggleDocumentKey(userId, pageId, rowId),
-          onTabDeleted: (title, undo) => showUndo(t(`Tab „${title}“ gelöscht`, `Tab “${title}” deleted`), undo),
-        }),
-        Tab,
-        withPdfView(Media),
-        LinkCard,
-        linkedDatabaseNode(() => linkedContext.current),
-        syncedBlockNode(() => syncedContext.current),
-        meetingNode(() => meetingContext.current),
-        MeetingSummary,
-        MeetingAgenda,
-        MeetingTranscriptView,
-        MeetingSegmentNode,
-        MeetingCiteView,
-        whiteboardEmbedNode(),
-        // Handwriting; in a record's document the ink is the record's (#812).
-        drawBlockNode({ pageId, rowId: rowId || "", enabled: true }),
-        Footnote.configure({ edit: (target) => openFootnote.current(target) }),
-        BlockDirectionExtension.configure({ auto: true }),
-        BlockColorAttribute,
-        // Folding headings, per person and device (not in a synced block).
-        HeadingFolds.configure({ pageId, rowId, enabled: !embedded }),
-        Collaboration.configure({ document: doc }),
-        RemoteSelection,
-        collaborationCursors({ pageId, rowId, generation }, liveId),
-        inlineCommentExtension(generation),
-        CitationView,
-        BibliographyView,
-        Authorship.configure({ onShares: (result) => authorSharesRef.current(result) }),
-        // Marks the text the writing assistant works on (modules/editor-kit/target.ts) and
-        // briefly what it inserted (modules/ai/insert.ts).
-        Extension.create({ name: "aiTarget", addProseMirrorPlugins: () => [aiTargetPlugin, aiInsertedPlugin] }),
-        // Files on their way to the server (#561).
-        UploadPlaceholders,
-      ],
-      editorProps: {
-        // Copies of blocks pasted into the same document get new ids;
-        // moved (dragged or cut) blocks keep theirs.
-        transformPasted: (slice, view) => {
-          const fresh = freshLinkedIds(slice);
-          return view.dragging?.move ? fresh : withoutTakenBlockIds(fresh, view.state.doc);
-        },
-        // Formulas rendered with KaTeX on copied pages come back as LaTeX.
-        transformPastedHTML: mathFromPastedHtml,
-        attributes: {
-          class: "document-editor",
-          "aria-label": t("Dokumentinhalt", "Document content"),
-        },
-        // With the on-screen keyboard docked, the caret stays above it and
-        // its toolbar (#181, modules/documents/ui/keep-caret.ts).
-        handleScrollToSelection: (view) => keepCaretAboveKeyboard(view),
-        // The caret moved by a key just before ⌘V/⌘C/⌘X, or by a click just
-        // before a key (modules/documents/block-paste.ts).
-        handleDOMEvents: {
-          paste: syncDomSelection,
-          copy: syncDomSelection,
-          cut: syncDomSelection,
-          keydown: syncDomSelectionOnKey,
-        },
-        // Images and files from the clipboard or dropped on the page are
-        // uploaded and inserted where the caret is.
-        handlePaste: (_view, event, slice) => {
-          const data = event.clipboardData;
-          const files = [...(data?.files || [])];
-          // Answers copied from ChatGPT & co. as text: formulas, lists and
-          // tables formatted (rich HTML from a page goes the usual way).
-          const plain = data?.getData("text/plain") || "";
-          const rich = data?.getData("text/html") || "";
-          // A block link of this Flowplan: a link with "Page › text" (#88).
-          const blockLink = editable && !files.length ? parseBlockLink(plain, location.origin) : null;
-          if (blockLink && _view.state.selection.$from.parent.type.name !== "codeBlock") {
-            event.preventDefault();
-            runAction(pasteBlockLink.current(blockLink));
-            return true;
-          }
-          if (
-            editable &&
-            !files.length &&
-            plain &&
-            (!/<(p|li|table|h[1-6]|div|br)[\s>]|katex|<math/i.test(rich) || plainLines(rich)) &&
-            _view.state.selection.$from.parent.type.name !== "codeBlock" &&
-            looksLikeChatText(plain)
-          ) {
-            event.preventDefault();
-            _view.pasteHTML(chatTextToHtml(plain));
-            return true;
-          }
-          // Copied or cut blocks: above, in place of or below the text
-          // (modules/documents/block-paste.ts).
-          const blocks = editable && !files.length ? blockPaste(_view.state, slice) : null;
-          if (blocks) {
-            event.preventDefault();
-            _view.dispatch(blocks.setMeta("paste", true).setMeta("uiEvent", "paste"));
-            return true;
-          }
-          if (!editable || !files.length) return false;
-          // Copied web content brings text along; then paste it as usual.
-          if (data?.getData("text/plain").trim()) return false;
-          event.preventDefault();
-          uploadDropped.current(takeDropped(data));
-          return true;
-        },
-        handleDrop: (view, event, _slice, moved) => {
-          // Folders apart (#799): a Pages package goes up zipped.
-          const dropped = takeDropped(event.dataTransfer);
-          // A region of a PDF from the side panel (#392, modules/ui/pdf-clip.ts).
-          const clip = editable && !moved ? getClip(event.dataTransfer?.getData(CLIP_TYPE) || "") : null;
-          if (clip) {
-            const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-            if (at) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at.pos))));
-            event.preventDefault();
-            runAction(insertClip.current(clip));
-            return true;
-          }
-          if (!editable || moved || !dropped.length) return false;
-          event.preventDefault();
-          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-          if (at)
-            view.dispatch(
-              view.state.tr.setSelection(
-                Selection.near(view.state.doc.resolve(at.pos)),
-              ),
-            );
-          uploadDropped.current(dropped);
-          return true;
-        },
-        // Double-clicking a photo opens it for marking up.
-        // "@" and "/" typed without a key that names them – Android's
-        // on-screen keyboards, also inside an IME composition (#207): the
-        // menus open as for the key. The "@" goes into the text first (the
-        // keyboard has put it there) and comes out again once the
-        // composition is over, as if the dialog had caught the key.
-        handleTextInput: (view, from, to, text) => {
-          const menu = editable ? typedMenu(view.state, from, to, text, lastKey.current) : null;
-          lastKey.current = "";
-          if (menu === "slash") {
-            setSlash({ from, mode: "inline", query: "" });
-            setSlashActive(0);
-            setSlashRecents(readSlashRecents());
-          } else if (menu === "mention") {
-            referenceByAt.current = true;
-            setReferenceTask(!!taskLineAt(view.state));
-            setReferences(true);
-            const drop = (attempt: number) =>
-              window.setTimeout(() => {
-                if (view.isDestroyed) return;
-                if (view.composing && attempt < 40) return drop(attempt + 1);
-                const { selection, doc: content } = view.state;
-                const head = selection.from;
-                if (selection.empty && head > 0 && content.textBetween(head - 1, head) === "@")
-                  view.dispatch(view.state.tr.delete(head - 1, head));
-                // Not found: Escape must not type a second "@".
-                else referenceByAt.current = false;
-              }, attempt ? 50 : 0);
-            drop(0);
-          }
-          return false;
-        },
-        // `nodePos`, not the clicked position: they differ when the click
-        // lands on the image's far side (seen without the editor's focus).
-        handleDoubleClickOn: (_view, _pos, node, nodePos) => {
-          if (!editable || node.type.name !== "image") return false;
-          setAnnotate({ pos: nodePos, src: node.attrs.src, original: node.attrs.original, annotations: node.attrs.annotations });
-          return true;
-        },
-        handleKeyDown: (_view, event) => {
-          lastKey.current = event.key;
-          // The emoji row after ":" (#388) takes its keys first.
-          if (emojiSuggest.controller.keyDown(_view, event)) {
-            event.preventDefault();
-            return true;
-          }
-          // So does the tag list after "#" (#984).
-          if (tagSuggest.controller.keyDown(_view, event)) {
-            event.preventDefault();
-            return true;
-          }
-          // And the date suggestion of a task line (#996).
-          if (taskDateSuggest.controller.keyDown(_view, event)) {
-            event.preventDefault();
-            return true;
-          }
-          // ⌘J / Ctrl+J: the writing assistant for the selection or line.
-          if (
-            (event.metaKey || event.ctrlKey) &&
-            !event.altKey &&
-            !event.shiftKey &&
-            shortcutLetter(event) === "j" &&
-            editable &&
-            aiWriteRef.current !== "hidden"
-          ) {
-            event.preventDefault();
-            openAi.current();
-            return true;
-          }
-          // ⌘⇧L / Ctrl+Shift+L: the link of the block at the cursor (#88).
-          if (
-            (event.metaKey || event.ctrlKey) &&
-            event.shiftKey &&
-            !event.altKey &&
-            shortcutLetter(event) === "l" &&
-            !embedded
-          ) {
-            event.preventDefault();
-            const { selection } = _view.state;
-            const block = linkableBlockAt(_view.state.doc, selection instanceof NodeSelection ? selection.from : selection.$from.pos);
-            if (block) runAction(copyBlockLink.current(block.pos));
-            return true;
-          }
-          if (_view.state.selection.$from.parent.type.name === "codeBlock")
-            return false;
-          // Tab and Escape belong to a visible calculation hint ("3/4 =" also
-          // opened the slash menu with its "/").
-          if ((event.key === "Tab" || event.key === "Escape") && calcHintShown(_view.state)) {
-            setSlash(null);
-            return false;
-          }
-          // "@" opens the mention dialog only where a mention can start
-          // (modules/editor-kit/mention-trigger.ts) – inside a word, as in an e-mail
-          // address, it is typed.
-          if (event.key === "@" && editable && atOpensMention(_view.state)) {
-            referenceByAt.current = true;
-            setReferenceTask(!!taskLineAt(_view.state));
-            setReferences(true);
-            return true;
-          }
-          const menu = slashState.current;
-          if (menu?.mode === "inline") {
-            const count = slashItems.current.length;
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              if (count)
-                setSlashActive(
-                  (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + count) % count,
-                );
-              return true;
-            }
-            if ((event.key === "Enter" || event.key === "Tab") && count) {
-              slashPick.current(slashActiveRef.current);
-              return true;
-            }
-            // Right opens an entry's second level, Left returns from it.
-            if (event.key === "ArrowRight" && !menu.sub && slashItems.current[slashActiveRef.current]?.children) {
-              slashPick.current(slashActiveRef.current);
-              return true;
-            }
-            if (event.key === "ArrowLeft" && menu.sub) {
-              slashBack.current();
-              return true;
-            }
-            // Escape closes the menu; the caret and the typed text stay.
-            if (event.key === "Escape") {
-              setSlash(null);
-              return true;
-            }
-          }
-          // The "/" stays in the text; what follows filters the menu.
-          if (event.key === "/" && editable && _view.state.selection.empty) {
-            setSlash({ from: _view.state.selection.from, mode: "inline", query: "" });
-            setSlashActive(0);
-            setSlashRecents(readSlashRecents());
-          }
-          return false;
-        },
-      },
-      onBlur: () => {
-        if (slashState.current?.mode === "inline") setSlash(null);
-      },
-      onUpdate: ({ editor, transaction }) => {
-        htmlStale.current = true;
-        currentHtml.current = () => {
-          if (htmlStale.current && !editor.isDestroyed) {
-            htmlStale.current = false;
-            lastHtml.current = editor.getHTML();
-            onHtml(lastHtml.current);
-          }
-          return lastHtml.current;
-        };
-        if (!htmlTimer.current)
-          htmlTimer.current = setTimeout(() => {
-            htmlTimer.current = undefined;
-            currentHtml.current();
-          }, 1000);
-        if (
-          ready.current &&
-          editable &&
-          !transaction.getMeta("y-sync$")?.isChangeOrigin
-        ) {
-          dirty.current = true;
-          onStatus(navigator.onLine ? "unsaved" : notKept.current ? "not-kept" : "saved-offline");
-        }
-        slashFollow.current(editor);
-      },
-      onSelectionUpdate: ({ editor }) => {
-        tickSoon.current();
-        slashFollow.current(editor);
-      },
-      // Toggling a format without a selection only changes the marks for the
-      // next character; the toolbar has to show that right away. The
-      // suggestion bar follows suggestions added, accepted or rejected,
-      // also where the caret stays put (modules/document-model/suggestions.ts).
-      onTransaction: ({ transaction, appendedTransactions }) => {
-        if ((!transaction.docChanged && !transaction.selectionSet) || changesSuggestions([transaction, ...appendedTransactions]))
-          tickSoon.current();
-      },
-    },
-    [doc],
-  );
-  // Comments hidden meanwhile (#794): the passages lose their highlights.
-  useEffect(() => {
-    if (!commentsShown && editor) setCommentHighlights(editor, [], null);
-  }, [commentsShown, editor]);
-  // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
-  // node views as it unmounts, while the editor is still alive (it is
-  // destroyed a tick later) – ProseMirror then draws the whole old document
-  // anew, in the page, and the next read forced a style and layout pass
-  // over it in the middle of the switch. The text leaves the page first
-  // (this cleanup runs before the children's), so that redraw touches
-  // nothing on screen. Mounted again (React's development double run), it
-  // goes back to its place.
-  const detached = useRef<{ dom: HTMLElement; parent: Node; next: Node | null } | null>(null);
-  useLayoutSync(() => {
-    if (!editor || editor.isDestroyed) return;
-    const dom = editor.view.dom;
-    const away = detached.current;
-    if (away?.dom === dom && !dom.isConnected && away.parent.isConnected) away.parent.insertBefore(dom, away.next);
-    detached.current = null;
-    return () => {
-      // The offline journal is sent from its HTML copy. Flush the last
-      // second of typing before the editor and its timer disappear.
-      if (draftRef.current?.journal && generation === "offline") currentHtml.current();
-      if (editor.isDestroyed || !dom.parentNode) return;
-      detached.current = { dom, parent: dom.parentNode, next: dom.nextSibling };
-      dom.remove();
-    };
-  }, [editor, generation]);
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) refreshCaptions(editor.view);
-  }, [editor, numberCaptions]);
-  // The caret follows the keyboard as it comes up and moves (#181).
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || !editable || !keyboardOpen) return;
-    return followKeyboard(editor.view);
-  }, [editor, editable, keyboardOpen]);
-  // A page just created from the "Diagramm-Seite" template: draw.io opens
-  // for its empty diagram as soon as the content is in the editor (the
-  // Yjs binding fills it a moment after the editor exists).
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || !editable || rowId || embedded || !drawioEditor() || !drawioOpenQueued(pageId)) return;
-    const open = () => {
-      let found: number | undefined;
-      editor.state.doc.descendants((node, pos) => {
-        if (found !== undefined) return false;
-        if (node.type.name === "drawioBlock" && !node.attrs.xml) found = pos;
-        return found === undefined;
-      });
-      if (found === undefined) return false;
-      const at = found;
-      takeDrawioOpen(pageId);
-      setDrawio({ xml: "", getPos: () => at });
-      return true;
-    };
-    if (open()) return;
-    const check = () => {
-      if (open()) stop();
-    };
-    const timer = setTimeout(() => {
-      takeDrawioOpen(pageId);
-      stop();
-    }, 10_000);
-    const stop = () => {
-      clearTimeout(timer);
-      editor.off("transaction", check);
-    };
-    editor.on("transaction", check);
-    return stop;
-  }, [editor, editable, pageId, rowId, embedded]);
-  // Who wrote what: the people behind the sessions, from the server (only
-  // for people who may read the page); this session counts as oneself.
-  const loadAuthors = useCallback(async () => {
-    if (!editor || editor.isDestroyed) return;
-    authorFetch.current.at = Date.now();
-    const params = new URLSearchParams({ page: pageId });
-    if (rowId) params.set("row", rowId);
-    const response = await fetch(`/api/document-authors?${params}`, { cache: "no-store" });
-    if (!response.ok) throw new ApiError("Document authors unavailable", response.status);
-    const data = await response.json();
-    const names: Record<string, string> = Object.fromEntries(
-      (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
-    );
-    names[userId] ||= memberNames.current.get(userId) || t("Du", "You");
-    if (editor.isDestroyed) return;
-    setAuthorPeople(names);
-    editor.view.dispatch(
-      editor.state.tr.setMeta(authorshipKey, {
-        info: {
-          clients: data.clients,
-          self: { client: doc.clientID, userId },
-          names,
-          earlier: t("Früher geschrieben (vor der Aufzeichnung)", "Written earlier (before tracking)"),
-        },
-      }),
-    );
-  }, [editor, pageId, rowId, userId, doc, t]);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    if (!authorsOn) {
-      if (authorshipKey.getState(editor.state)?.info)
-        editor.view.dispatch(editor.state.tr.setMeta(authorshipKey, { info: null }));
-      setAuthorShares([]);
-      return;
-    }
-    let active = true;
-    loadAuthors().catch((cause) => {
-      if (!active) return;
-      setAuthorsOn(false);
-      actionFailed(cause, t("Autoren konnten nicht geladen werden.", "Authors could not be loaded."));
-    });
-    return () => { active = false; };
-  }, [authorsOn, editor, loadAuthors, actionFailed, t]);
-  authorSharesRef.current = ({ shares, unknown }) => {
-    setAuthorShares(shares);
-    // Sessions of others that arrived meanwhile: ask again (at most every 5 s).
-    const key = [...unknown].sort().join(",");
-    if (unknown.length && key !== authorFetch.current.unknown && Date.now() - authorFetch.current.at > 5000) {
-      authorFetch.current.unknown = key;
-      loadAuthors().catch(() => {
-        if (editor?.isDestroyed || authorFetch.current.unknown !== key) return;
-        authorFetch.current.unknown = "";
-        console.warn("Document authors could not be refreshed");
-      });
-    }
-  };
-  // The page menu's "Autoren anzeigen".
-  useEffect(() => {
-    if (embedded || rowId) return;
-    const toggle = (event: Event) => {
-      if ((event as CustomEvent).detail === pageId) setAuthorsOn((on) => !on);
-    };
-    window.addEventListener("flowplan:authors", toggle);
-    return () => window.removeEventListener("flowplan:authors", toggle);
-  }, [pageId, rowId, embedded]);
-  // Changes of others, from the push channel or a save/poll answer.
-  const applyRemote = useCallback(
-    (state: string) => {
-      Y.applyUpdate(doc, from64(state), "remote");
-    },
-    [doc],
-  );
-  const sync = useCallback(async () => {
-    // Signed out: the changes wait on this device until the next sign-in.
-    if (!editor || !ready.current || inflight.current || outdated.current || !navigator.onLine || sessionEnded())
-      return;
-    // A draft day: nothing to poll; created by the first change the person made.
-    if (!created.current && !(dirty.current && editable && changedByUser.current)) return;
-    // Pictures added offline are uploaded first (modules/offline/ui/offline-queue.tsx):
-    // the shared document never points at a file the server lacks (#370).
-    if (hasPendingUploads(pageId)) return;
-    inflight.current = true;
-    // A cursor waiting to go out rides along with this save (#418).
-    let ride: Ride | null = null;
-    try {
-      if (!created.current) {
-        if (!(await ensureCreated())) return;
-        sendAll.current = true;
-      }
-      if (dirty.current && editable) {
-        dirty.current = false;
-        // Normally only the changes since the last save; the whole state
-        // on the first save and after a failed one.
-        const all = sendAll.current,
-          sent = pending.current.length;
-        const update = all
-          ? Y.encodeStateAsUpdate(doc)
-          : sent
-            ? Y.mergeUpdates(pending.current)
-            : null;
-        if (update) {
-          onStatus("saving");
-          ride = takeRide(liveId);
-          const movedComments = commentMoves.snapshot();
-          const result = await api<{ state: string; peers?: CursorPeer[] }>("/api/command", {
-            action: rowId ? "row.document.sync" : "document.sync",
-            rowId,
-            pageId,
-            generation,
-            update: bytesTo64(update),
-            movedComments,
-            vector: bytesTo64(Y.encodeStateVector(doc)),
-            client: liveId,
-            html: currentHtml.current(),
-            ...(!!ride && { presence: ride.presence }),
-          });
-          commentMoves.acknowledge(movedComments);
-          ride?.done(result.peers || null);
-          ride = null;
-          pending.current.splice(0, sent);
-          if (all) sendAll.current = false;
-          // Everything is on the server: the store holds nothing unsent.
-          if (marked.current && !pending.current.length && !dirty.current && stored.current) {
-            marked.current = false;
-            markUnsent(stored.current, false);
-          }
-          applyRemote(result.state);
-          // Page cards of whiteboards in this window show it anew (#549).
-          if (!rowId) announcePageSaved(pageId);
-        }
-        checkPending.current = false;
-        onStatus(dirty.current ? "unsaved" : "saved");
-      } else {
-        // A hidden tab does not check (#383): the check follows once it is
-        // shown again (visibilitychange below). Saves still go out.
-        if (document.visibilityState === "hidden") return;
-        // With the live channel open, changes arrive by push; the full
-        // check (new document version, missed updates) runs less often.
-        if (live.current && Date.now() - lastPoll.current < 20_000) return;
-        lastPoll.current = Date.now();
-        // With the ETag of the last answer: unchanged (304) is the same
-        // object, and its state was applied already.
-        const result = await apiIfChanged<{ state: string | null; generation: string }>(
-          rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`,
-        );
-        if (result !== lastChecked.current) {
-          lastChecked.current = result;
-          // A restored or guest-edited document has a new CRDT identity. The parent
-          // remounts this editor with that generation; merging it into this one duplicates content.
-          if (result.generation !== generation) {
-            onStatus("reloading");
-            return;
-          }
-          if (result.state) applyRemote(result.state);
-        }
-        // Opened unchanged: "Synchronisieren …" until the first check with
-        // the server, then "Gespeichert" – not "Synchronisieren …" for as
-        // long as nobody types.
-        if (checkPending.current && !dirty.current) {
-          checkPending.current = false;
-          onStatus("saved");
-        }
-      }
-    } catch (e) {
-      dirty.current = true;
-      sendAll.current = true;
-      // A new generation of the document (a version restored meanwhile,
-      // #943): the changes stay in this device's store (marked unsent) and
-      // go to the server once the editor of the new generation opens
-      // (modules/documents/ui/unsent-rescue.ts). The page is loaded anew.
-      if (e instanceof ApiError && e.status === 409 && created.current) {
-        const now = await apiIfChanged<{ generation?: string }>(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => {
-          console.warn("Document generation check failed");
-          return null;
-        });
-        if (now?.generation && now.generation !== generation) {
-          outdated.current = true;
-          onStatus("reloading");
-          window.dispatchEvent(new Event("flowplan:pages-changed"));
-          return;
-        }
-      }
-      // Server briefly away (e.g. restarting): the changes stay here and
-      // go out with the next try, without an error message.
-      const away = !navigator.onLine || isTransient(e);
-      // Signed out: the banner says it once; the text stays here (IndexedDB).
-      // Locked (a protection or a journal PIN): the lock screen follows
-      // (modules/documents/ui/unlock-watch.ts); the text stays here, marked unsent,
-      // and goes out after the next unlock.
-      if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
-      else {
-        onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away ? "retrying" : "failed");
-        if (!away) actionFailed(e, t("Speichern fehlgeschlagen", "Saving failed"));
-      }
-    } finally {
-      ride?.done(null);
-      inflight.current = false;
-      // Typing went on during the request: send the rest right away.
-      if (dirty.current && editable && navigator.onLine && !sendAll.current)
-        saveSoon.current();
-    }
-  }, [doc, commentMoves, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, actionFailed, ensureCreated, t]);
-  // Changes go out shortly after typing instead of on the next interval.
-  const saveSoon = useRef(() => {});
   // The last answer of the full check (apiIfChanged).
   const lastChecked = useRef<unknown>(null);
   // "Synchronisieren …" shows since the document opened: the first save or
@@ -1781,31 +1964,32 @@ export default function DocumentEditor({
   // typing on at the latest 10 s after the first unsaved change. Until then
   // the text is kept on this device (IndexedDB); leaving the page, a tick or
   // a moved block (below) send it at once.
-  const liveKey = documentKey(pageId, rowId, generation);
   const firstUnsaved = useRef(0);
   // When the save waiting in saveTimer goes out (modules/editor-kit/cursor-ride.ts).
   const saveAt = useRef(0);
   useSubscription(() => registerSave(liveId, () => (saveTimer.current ? saveAt.current : Infinity)), [liveId]);
-  saveSoon.current = () => {
-    const now = Date.now();
-    if (audienceOthers(liveKey)) {
-      if (saveTimer.current) return;
-      saveAt.current = now + SAVE_SOON_MS;
+  useImperativeHandle(saveSoon, () => {
+    return () => {
+      const now = Date.now();
+      if (audienceOthers(liveKey)) {
+        if (saveTimer.current) return;
+        saveAt.current = now + SAVE_SOON_MS;
+        saveTimer.current = setTimeout(() => {
+          saveTimer.current = undefined;
+          runAction(sync());
+        }, SAVE_SOON_MS);
+        return;
+      }
+      if (!saveTimer.current) firstUnsaved.current = now;
+      clearTimeout(saveTimer.current);
+      const wait = Math.max(0, Math.min(SAVE_ALONE_PAUSE_MS, firstUnsaved.current + SAVE_ALONE_MAX_MS - now));
+      saveAt.current = now + wait;
       saveTimer.current = setTimeout(() => {
         saveTimer.current = undefined;
         runAction(sync());
-      }, SAVE_SOON_MS);
-      return;
-    }
-    if (!saveTimer.current) firstUnsaved.current = now;
-    clearTimeout(saveTimer.current);
-    const wait = Math.max(0, Math.min(SAVE_ALONE_PAUSE_MS, firstUnsaved.current + SAVE_ALONE_MAX_MS - now));
-    saveAt.current = now + wait;
-    saveTimer.current = setTimeout(() => {
-      saveTimer.current = undefined;
-      runAction(sync());
-    }, wait);
-  };
+      }, wait);
+    };
+  }, [liveKey, runAction, sync]);
   useEffect(() => () => clearTimeout(saveTimer.current), []);
   // Someone else opened the document: what waits goes out now.
   useSubscription(() => {
@@ -1823,8 +2007,8 @@ export default function DocumentEditor({
   // what was typed before goes out first, in a save of its own. The server
   // tells "ticked off now" from "written already done" by comparing two
   // saves (modules/tasks/doc-tasks.ts), which one merged save would hide.
-  useEffect(() => {
-    if (!editor) return;
+  useSubscription(() => {
+    if (!editor) return () => {};
     const before = ({ transaction }: { transaction: Transaction }) => {
       if (!transaction.docChanged || !saveTimer.current) return;
       if (transaction.steps.every((step) => step instanceof ReplaceStep)) return;
@@ -1844,17 +2028,17 @@ export default function DocumentEditor({
         if (hasPendingUploads(pageId) || isPendingPage(pageId)) return;
         // A page made offline is on the server now: the editor goes on as
         // for any page (live channel, polling).
-        if (!created.current && draftRef.current && !draftRef.current.journal)
+        if (!created.current && bindings.draft() && !bindings.draft()?.journal)
           runAction(ensureCreated().then((ok) => {
-            if (ok) saveSoon.current();
+            if (ok) saveSoon.current?.();
           }));
-        else if (dirty.current) saveSoon.current();
+        else if (dirty.current) saveSoon.current?.();
       }),
-    [pageId, ensureCreated, runAction],
+    [pageId, ensureCreated, runAction, bindings],
   );
   // Push channel: changes and cursor moves of the others arrive at once.
-  useEffect(() => {
-    if (typeof EventSource === "undefined" || !liveOn) return;
+  useSubscription(() => {
+    if (typeof EventSource === "undefined" || !liveOn) return () => {};
     const params = new URLSearchParams({ page: pageId, generation, client: liveId });
     if (rowId) params.set("row", rowId);
     const source = new EventSource(`/api/documents/live?${params}`);
@@ -1906,8 +2090,8 @@ export default function DocumentEditor({
       setLiveState(key, false);
       source.close();
     };
-  }, [doc, pageId, rowId, generation, liveId, sync, runAction, applyRemote, liveOn]);
-  useEffect(
+  }, [pageId, rowId, generation, liveId, sync, runAction, applyRemote, liveOn]);
+  useSubscription(
     () =>
       registerDocumentFlush(pageId, async (movingRecord) => {
         // Online uploads only have a local placeholder until insertion.
@@ -1961,7 +2145,7 @@ export default function DocumentEditor({
     }).then((response) => {
       if (!response.ok) failed();
     }).catch(failed);
-  }, [doc, commentMoves, editable, pageId, rowId, generation]);
+  }, [commentMoves, editable, pageId, rowId, generation, doc]);
   useEffect(() => {
     if (!editor) return;
     let alive = true;
@@ -1999,11 +2183,11 @@ export default function DocumentEditor({
         marked.current = true;
         markUnsent(persistence, true);
       }
-      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable ? "syncing" : "saved") : "saved-offline";
+      const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!bindings.draft()) ? "not-kept" : navigator.onLine ? (editable ? "syncing" : "saved") : "saved-offline";
       checkPending.current = status === "syncing";
       onStatus(status);
       // Changes this device kept under an older generation (#943).
-      if (editable && created.current && !draftRef.current)
+      if (editable && created.current && !bindings.draft())
         rescueOlderGenerations(userId, pageId, rowId, generation).catch(() => console.warn("Document recovery failed"));
     };
     const startupFailed = () => {
@@ -2024,7 +2208,7 @@ export default function DocumentEditor({
       }
       if (ready.current) {
         dirty.current = true;
-        saveSoon.current();
+        saveSoon.current?.();
       }
     };
     doc.on("update", update);
@@ -2047,8 +2231,9 @@ export default function DocumentEditor({
     onHtml,
     onStatus,
     persistOnLeave,
+    bindings,
   ]);
-  useEffect(() => {
+  useSubscription(() => {
     // The regular check; a save that waits for a pause in typing (#515)
     // is not sent early by it.
     const interval = setInterval(() => {
@@ -2075,13 +2260,14 @@ export default function DocumentEditor({
       runAction(sync());
     };
   }, [sync, runAction, persistOnLeave]);
-  useEffect(() => {
-    editor?.setEditable(editable);
+  useLayoutSync(() => {
+    if (editor && !editor.isDestroyed && !detached.current) editor.setEditable(editable);
   }, [editable, editor]);
   // A draft day counts as written only after the person did something:
   // typing, pasting, dropping, ticking a task or a toolbar button.
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || !draft) return;
+  const isDraft = !!draft;
+  useSubscription(() => {
+    if (!editor || editor.isDestroyed || !isDraft) return () => {};
     const dom = editor.view.dom;
     const wrapper = dom.closest(".editor-wrapper") || dom;
     const mark = () => {
@@ -2106,17 +2292,11 @@ export default function DocumentEditor({
     return () => {
       for (const [target, name, listener] of events) target.removeEventListener(name, listener, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, !!draft]);
-  uploadFile.current = (file: File, caption?: { text: string; href: string }) => upload(file, caption).then(() => {});
-  uploadDropped.current = (dropped: Dropped) => {
-    resolveDropped(dropped).then(({ files, errors }) => {
-      for (const error of errors) actionFailed(error, t("Upload fehlgeschlagen.", "Upload failed."));
-      for (const file of files) runAction(upload(file));
-    }).catch(actionFailed);
-  };
+  }, [editor, isDraft]);
+  function checkUploadResponse(response: Response, message: string) {
+    if (!response.ok) throw new ApiError(message, response.status);
+  }
   async function importDrawing(file: File) {
-    const host = pages.find((p) => p.id === pageId);
     if (!host || needsConnection()) return;
     try {
       onStatus("importing");
@@ -2127,16 +2307,16 @@ export default function DocumentEditor({
       form.set("file", file);
       const r = await fetch("/api/whiteboards/import", { method: "POST", body: form });
       const data = await r.json();
-      if (!r.ok) throw new ApiError("Document import failed", r.status);
+      checkUploadResponse(r, "Document import failed");
       insertBoard(data.pageId);
     } catch (error) {
       actionFailed(error, t("Import fehlgeschlagen.", "Import failed."));
     }
   }
-  openAi.current = (prompt = false) => {
+  const requestAi = (prompt = false) => {
     if (!editor || editor.isDestroyed || !editable || embedded) return;
-    if (aiWriteRef.current === "blocked") return onError(aiBlockedHint);
-    if (aiWriteRef.current !== "ok") return;
+    if (aiWrite === "blocked") return onError(aiBlockedHint);
+    if (aiWrite !== "ok") return;
     const { from, to, empty, $from } = editor.state.selection;
     if (!prompt && !empty && editor.state.doc.textBetween(from, to, " ").trim())
       return setAiRequest({ kind: "selection", from, to });
@@ -2146,13 +2326,13 @@ export default function DocumentEditor({
     setAiRequest({ kind: "prompt", from, to: from });
   };
   // On-device summaries read the document from here.
-  useEffect(() => {
-    if (!editor || embedded) return;
+  useSubscription(() => {
+    if (!editor || embedded) return () => {};
     return registerAiReader(pageId, rowId, () => (editor.isDestroyed ? "" : selectionText(editor.state.doc, 0, editor.state.doc.content.size)));
   }, [editor, pageId, rowId, embedded]);
   // Summaries from the side panel or a record's dialog land here.
-  useEffect(() => {
-    if (!editor || !editable || embedded) return;
+  useSubscription(() => {
+    if (!editor || !editable || embedded) return () => {};
     return registerAiInserter(pageId, rowId, (markdown, place) => {
       if (editor.isDestroyed) return false;
       const { from, to } = editor.state.selection;
@@ -2168,36 +2348,6 @@ export default function DocumentEditor({
       return true;
     });
   }, [editor, editable, embedded, pageId, rowId]);
-  // "Einfügen" in the PDF side panel (#392): the region as a picture where
-  // the cursor is, below it its caption linking back to the PDF page.
-  const insertClip = useRef(async (clip: PdfClip) => {
-    await uploadFile.current(new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }), {
-      text: t(`${clip.title}, S. ${clip.page}`, `${clip.title}, p. ${clip.page}`),
-      href: clipHref(clip.src, clip.page),
-    });
-    return true;
-  });
-  useEffect(() => {
-    const dom = editor && !editor.isDestroyed ? editor.view.dom : null;
-    if (!dom || !editable) return;
-    const id = `editor:${pageId}:${rowId || ""}`;
-    const off = registerClipTarget({ id, element: () => (!editor || editor.isDestroyed ? null : editor.view.dom), insert: (clip) => insertClip.current(clip) });
-    const untrack = trackClipTarget(id, dom);
-    return () => {
-      off();
-      untrack();
-    };
-  }, [editor, editable, pageId, rowId]);
-  // `as`: "clip" – a recorded video clip becomes a clip block (modules/calls/clips.ts).
-  // Answers the stored file's address (undefined: not uploaded).
-  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
-    uploadsInProgress.current++;
-    try {
-      return await insertUpload(original, caption, as);
-    } finally {
-      uploadsInProgress.current--;
-    }
-  }
   async function insertUpload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
     // A file that cannot be read (#799): its own message, not "No connection".
     try {
@@ -2221,7 +2371,7 @@ export default function DocumentEditor({
     // it by the id it will have. A journal draft and bigger files need the
     // server (#333): a note says so.
     const later = deviceOffline() || isPendingPage(pageId);
-    const queue = later && !draftRef.current?.journal ? offlineUploader() : null;
+    const queue = later && !bindings.draft()?.journal ? offlineUploader() : null;
     if (later && !queue && needsConnection()) return;
     // Going to the server (#561): a placeholder where the file will go,
     // with the progress and a cancel button; the file lands there even if
@@ -2246,7 +2396,7 @@ export default function DocumentEditor({
             },
           )
         : null;
-    try {
+    const transfer = async () => {
       // A file in a draft day creates the day first.
       if (!queue)
         try {
@@ -2312,12 +2462,47 @@ export default function DocumentEditor({
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
       return data.url;
-    } catch (e) {
+    };
+    return transfer().catch((e) => {
       if (!cancelled) actionFailed(e, t("Upload fehlgeschlagen.", "Upload failed."));
-    } finally {
-      slot?.remove();
-    }
+      return undefined;
+    }).finally(() => slot?.remove());
   }
+  // `as`: "clip" – a recorded video clip becomes a clip block (modules/calls/clips.ts).
+  // Answers the stored file's address (undefined: not uploaded).
+  function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
+    uploadsInProgress.current++;
+    return insertUpload(original, caption, as).finally(() => {
+      uploadsInProgress.current--;
+    });
+  }
+  const handleDropped = (dropped: Dropped) => {
+    resolveDropped(dropped).then(({ files, errors }) => {
+      for (const error of errors) actionFailed(error, t("Upload fehlgeschlagen.", "Upload failed."));
+      for (const file of files) runAction(upload(file));
+    }).catch(actionFailed);
+  };
+  // "Einfügen" in the PDF side panel (#392): the region as a picture where
+  // the cursor is, below it its caption linking back to the PDF page.
+  const insertClip = async (clip: PdfClip) => {
+    await upload(new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }), {
+      text: t(`${clip.title}, S. ${clip.page}`, `${clip.title}, p. ${clip.page}`),
+      href: clipHref(clip.src, clip.page),
+    });
+    return true;
+  };
+  const insertFromPanel = useEffectEvent(insertClip);
+  useSubscription(() => {
+    const dom = editor && !editor.isDestroyed ? editor.view.dom : null;
+    if (!dom || !editable) return () => {};
+    const id = `editor:${pageId}:${rowId || ""}`;
+    const off = registerClipTarget({ id, element: () => (!editor || editor.isDestroyed ? null : editor.view.dom), insert: (clip) => insertFromPanel(clip) });
+    const untrack = trackClipTarget(id, dom);
+    return () => {
+      off();
+      untrack();
+    };
+  }, [editor, editable, pageId, rowId]);
   const calloutLabel = calloutLabels(t),
     calloutDescription = calloutDescriptions(t);
   // A voice note: the audio, below it the spoken words (from the server's
@@ -2327,7 +2512,7 @@ export default function DocumentEditor({
     await upload(file);
     if (!toText) return;
     onStatus("transcribing");
-    try {
+    const transcribe = async () => {
       // Long recordings go up in chunks (modules/transcription/transcribe-client.ts); the
       // app may have transcribed on the device already.
       const data = transcript || (await transcribeRecording(file, pageId, { seconds }));
@@ -2361,11 +2546,8 @@ export default function DocumentEditor({
         if (actions && aiWorkspace)
           setTranscriptActions({ instruction: t("Aufgaben und Zusammenfassung erzeugen", "Generate tasks and summary"), context: paragraphs.join("\n\n"), pageId, mode: "transcript" });
       } else onError(t("In der Aufnahme wurde keine Sprache erkannt.", "No speech was recognised in the recording."));
-    } catch (error) {
-      actionFailed(error);
-    } finally {
-      onStatus("saved");
-    }
+    };
+    await transcribe().catch(actionFailed).finally(() => onStatus("saved"));
   };
   // In the app the recording is native (modules/mobile/native-voice.ts).
   const recordVoice = async () => {
@@ -2393,12 +2575,30 @@ export default function DocumentEditor({
         break;
       }
   };
+  const slashActions = {
+    ai: () => requestAi(true),
+    file: () => uploadRef.current?.click(),
+    subpage: () => runAction(createSubPage()),
+    mention: () => {
+      referenceByAt.current = false;
+      setReferenceTask(false);
+      setReferences(true);
+    },
+    "page-link-card": () => {
+      referenceByAt.current = false;
+      referenceAsCard.current = true;
+      setReferenceTask(false);
+      setReferences(true);
+    },
+    voice: () => (canRecordInApp() ? runAction(recordVoice()) : setVoice(true)),
+  };
+  type SlashActionItem = Omit<SlashItem, "id" | "run"> & { id: keyof typeof slashActions };
   // Every block of the "/" menu, with a stable id (remembered as recently
   // used) and its section. Second levels (the callout kinds) are reached
   // by choosing the entry or found directly when typing. Entries of a
   // switched-off feature (#378, modules/instance/feature-modules.ts) are left out – and
   // with them their toolbar buttons; blocks already in the page stay.
-  const allCommands: SlashItem[] = [
+  const allCommands: (SlashItem | SlashActionItem)[] = [
     ...(aiWrite !== "hidden" && !embedded
       ? [
           {
@@ -2409,8 +2609,7 @@ export default function DocumentEditor({
             description: aiWrite === "blocked" ? aiBlockedHint : t("Text von der KI schreiben lassen", "Let the AI write text") + keyHints.suffix("Mod+J"),
             icon: Sparkle,
             disabled: aiWrite === "blocked",
-            run: () => openAi.current(true),
-          },
+          } satisfies SlashActionItem,
         ]
       : []),
     {
@@ -2643,7 +2842,6 @@ export default function DocumentEditor({
       keywords: ["bild", "image", "img", "datei", "file", "upload", "foto"],
       description: t("Datei vom Gerät hochladen", "Upload a file from your device"),
       icon: ImageIcon,
-      run: () => uploadRef.current?.click(),
     },
     {
       id: "media-library",
@@ -2815,8 +3013,7 @@ export default function DocumentEditor({
               ? t("Neue Unterseite des Eintrags anlegen und hier verlinken", "Create a sub-page of the record and link it here")
               : t("Neue Unterseite anlegen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
-            run: () => runAction(addSubPage.current()),
-          } satisfies SlashItem,
+          } satisfies SlashActionItem,
         ]
       : []),
     {
@@ -2826,11 +3023,6 @@ export default function DocumentEditor({
       keywords: ["mention", "link", "@", "seite", "person", "eintrag", "record"],
       description: t("Mit @ Wissen verknüpfen", "Connect knowledge with @"),
       icon: LinkIcon,
-      run: () => {
-        referenceByAt.current = false;
-        setReferenceTask(false);
-        setReferences(true);
-      },
     },
     // A page link as a card over the full width (#1000): the same choice
     // of a page or record, inserted as a card.
@@ -2841,12 +3033,6 @@ export default function DocumentEditor({
       keywords: ["page link card", "seitenlink karte", "karte", "card", "kapitel", "chapter", "link", "verlinken"],
       description: t("Eine Seite als Karte über die ganze Breite verlinken", "Link a page as a card across the full width"),
       icon: Rectangle,
-      run: () => {
-        referenceByAt.current = false;
-        referenceAsCard.current = true;
-        setReferenceTask(false);
-        setReferences(true);
-      },
     },
     {
       id: "draw",
@@ -2896,7 +3082,7 @@ export default function DocumentEditor({
           .focus()
           .insertContent({
             type: "meeting",
-            attrs: { meetingId: crypto.randomUUID(), title: "", date: todayLocal(), attendees: JSON.stringify([{ id: userId, name: memberNames.current.get(userId) || "" }].filter((a) => a.name)) },
+            attrs: { meetingId: crypto.randomUUID(), title: "", date: todayLocal(), attendees: JSON.stringify([{ id: userId, name: bindings.names().get(userId) || "" }].filter((a) => a.name)) },
             content: [
               { type: "meetingSummary", content: [{ type: "paragraph" }] },
               { type: "meetingAgenda", content: [{ type: "paragraph" }] },
@@ -2922,7 +3108,6 @@ export default function DocumentEditor({
       keywords: ["audio", "aufnahme", "mikrofon", "diktat", "voice", "sprache"],
       description: transcription ? t("Aufnehmen und als Text einfügen", "Record and insert as text") : t("Aufnehmen und als Audio einfügen", "Record and insert as audio"),
       icon: Microphone,
-      run: () => (canRecordInApp() ? runAction(recordVoice()) : setVoice(true)),
     },
     // A live, read-only embed of another page or one of its sections (#809).
     {
@@ -2973,7 +3158,6 @@ export default function DocumentEditor({
       description: t("Einen bestehenden synchronisierten Block zeigen", "Show an existing synced block"),
       icon: ArrowsClockwise,
       run: async () => {
-        const host = pages.find((p) => p.id === pageId);
         try {
           const list = await api<{ blocks: { id: string; preview: string; origin: string }[] }>(
             `/api/synced?workspace=${host?.workspace_id || ""}`,
@@ -3114,7 +3298,9 @@ export default function DocumentEditor({
           .run(),
     })),
   ];
-  const commands = allCommands.filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]));
+  const commands = allCommands
+    .filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]))
+    .map((command): SlashItem => "run" in command ? command : { ...command, run: slashActions[command.id] });
   // The sections shown: a second level alone, or recents and groups
   // (filtered by the typed query). Arrow keys move over the flat list.
   const slashParent = slash?.sub ? commands.find((command) => command.id === slash.sub) || null : null;
@@ -3124,13 +3310,11 @@ export default function DocumentEditor({
       ? [{ group: slashParent.group || "blocks", items: slashParent.children || [] }]
       : slashSections(commands, slash.query, slashRecents);
   const slashMatches = slashSectionList.flatMap((section) => section.items);
-  slashItems.current = slashMatches;
   // Runs a block command; typed "/…" text is removed first. An entry with a
   // second level opens it instead.
-  slashPick.current = (index: number) => {
-    const list = slashItems.current,
-      item = list[Math.min(index, list.length - 1)],
-      menu = slashState.current;
+  const pickSlashCommand = (index: number) => {
+    const item = slashMatches[Math.min(index, slashMatches.length - 1)],
+      menu = slash;
     if (!item || !menu || item.disabled) return;
     if (item.children) {
       setSlash({ ...menu, sub: item.id });
@@ -3152,8 +3336,8 @@ export default function DocumentEditor({
     if (editor) beginUndoStep(editor.state);
   };
   // Back from a second level to the entry that opened it.
-  slashBack.current = () => {
-    const menu = slashState.current;
+  const backInSlashMenu = () => {
+    const menu = slash;
     if (!menu?.sub) return;
     const parentIndex = slashSections(commands, menu.query, slashRecents)
       .flatMap((section) => section.items)
@@ -3167,8 +3351,8 @@ export default function DocumentEditor({
       setSlash(null);
   }, [slash, slashMatches.length]);
   // The menu stays next to the text while the page scrolls.
-  useEffect(() => {
-    if (!slash) return;
+  useSubscription(() => {
+    if (!slash) return () => {};
     const follow = () => setTick((t) => t + 1);
     window.addEventListener("scroll", follow, true);
     return () => window.removeEventListener("scroll", follow, true);
@@ -3177,16 +3361,10 @@ export default function DocumentEditor({
     null;
   if (slash && editor && !editor.isDestroyed)
     try {
-      slashAnchor = editor.view.coordsAtPos(
-        Math.min(slash.from, editor.state.doc.content.size),
-      );
+      slashAnchor = caretCoordinates(editor, slash.from, tick);
     } catch {
       slashAnchor = null;
     }
-  openFootnote.current = (target) => {
-    if (!editor) return;
-    setFootnote({ ...target, at: editor.state.selection.to, original: target.note });
-  };
   // Saves the note being written: changes it, or adds the marker.
   function saveFootnote(remove = false) {
     if (!editor || !footnote) return;
@@ -3248,7 +3426,7 @@ export default function DocumentEditor({
       form.set("file", file);
       const r = await postUpload(form, { headers: idempotencyHeaders() });
       const data = await r.json();
-      if (!r.ok) throw new ApiError("Image upload failed", r.status);
+      checkUploadResponse(r, "Image upload failed");
       primePlaceholder(data.url, data.placeholder);
       if (editor.isDestroyed) return;
       const node = editor.state.doc.nodeAt(pos);
@@ -3264,7 +3442,7 @@ export default function DocumentEditor({
   // selection. On the iPad a focused editor kept its keyboard and text menu
   // (copy, cut …) over the window, and taps on its tools went there.
   const annotating = !!annotate;
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!annotating || !editor || editor.isDestroyed) return;
     if (editor.view.dom.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     window.getSelection()?.removeAllRanges();
@@ -3273,7 +3451,7 @@ export default function DocumentEditor({
   function annotateSelectedImage() {
     if (!editor) return;
     const { selection } = editor.state;
-    const node = "node" in selection ? (selection as unknown as { node: { type: { name: string }; attrs: Record<string, string | null> } }).node : null;
+    const node = hasSelectedNode(selection) ? selection.node : null;
     if (node?.type.name !== "image") return;
     setAnnotate({ pos: selection.from, src: node.attrs.src || "", original: node.attrs.original, annotations: node.attrs.annotations });
   }
@@ -3297,7 +3475,7 @@ export default function DocumentEditor({
   async function copySelectedImage() {
     if (!editor) return;
     const { selection } = editor.state;
-    const node = "node" in selection ? (selection as unknown as { node: { type: { name: string }; attrs: Record<string, string | null> } }).node : null;
+    const node = hasSelectedNode(selection) ? selection.node : null;
     if (node?.type.name !== "image" || !node.attrs.src) return;
     try {
       const result = await copyImage(node.attrs.src);
@@ -3326,9 +3504,24 @@ export default function DocumentEditor({
       : { ...current.attrs, src: result.original, original: null, annotations: null };
     editor.view.dispatch(editor.state.tr.setNodeMarkup(target.pos, undefined, attrs));
   }
-  const imageSelected = useEditorState({
+  const activeFormats = useEditorState({
     editor,
-    selector: ({ editor: current }) => !!current?.isActive("image"),
+    selector: ({ editor: current }) => ({
+      bold: !!current?.isActive("bold"),
+      bulletList: !!current?.isActive("bulletList"),
+      cloze: !!current?.isActive("cloze"),
+      highlight: !!current?.isActive("highlight"),
+      image: !!current?.isActive("image"),
+      italic: !!current?.isActive("italic"),
+      orderedList: !!current?.isActive("orderedList"),
+      spoiler: !!current?.isActive("spoiler"),
+      strike: !!current?.isActive("strike"),
+      subscript: !!current?.isActive("subscript"),
+      superscript: !!current?.isActive("superscript"),
+      taskItem: !!current?.isActive("taskItem"),
+      taskList: !!current?.isActive("taskList"),
+      underline: !!current?.isActive("underline"),
+    }),
   });
   // The toolbar follows the selection for the width of videos and embeds.
   const selectedMediaWidth = useEditorState({
@@ -3357,15 +3550,11 @@ export default function DocumentEditor({
       return `${canShiftText(current.state, false) ? "i" : ""}${canShiftText(current.state, true) ? "o" : ""}`;
     },
   });
-  const headings: { text: string; pos: number; level: number }[] = [];
-  editor?.state.doc.descendants((node, pos) => {
-    if (node.type.name === "heading")
-      headings.push({ text: node.textContent, pos, level: node.attrs.level });
-  });
+  const { headings, groups } = useDocumentIndex(editor?.state.doc, embedded);
   // The mention dialog's day of the journal (modules/documents/ui/mention-picker.tsx).
   async function insertDayLink(date: string) {
     try {
-      const link = await linkJournalDay(pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "", pageId, date);
+      const link = await linkJournalDay(host?.workspace_id || pages[0]?.workspace_id || "", pageId, date);
       editor
         ?.chain()
         .focus()
@@ -3377,35 +3566,7 @@ export default function DocumentEditor({
       actionFailed(e);
     }
   }
-  const workspaceId = pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "";
-  // The id of the block at `pos`: its own, a new one (written into the
-  // document, not undone with ⌘Z), or – reading only – one the server
-  // gives the blocks of the stored document (only to people who may edit
-  // the page; readers get a refusal for a block without id).
-  async function blockIdAt(pos: number) {
-    if (!editor) return null;
-    const doc = editor.state.doc;
-    const blocks = linkableBlocks(doc);
-    const block = blocks.find((b) => b.pos === pos) || linkableBlockAt(doc, pos);
-    if (!block) return null;
-    const own = validBlockId(block.node.attrs.blockId);
-    if (own) return { id: own, node: block.node };
-    if (editor.isEditable) {
-      const id = newBlockId();
-      editor.view.dispatch(
-        editor.state.tr.setNodeAttribute(block.pos, "blockId", id).setMeta("addToHistory", false),
-      );
-      return { id, node: block.node };
-    }
-    const result = await api<{ blockId: string | null }>("/api/command", {
-      action: "block.ids",
-      pageId,
-      ...(!!rowId && { rowId }),
-      index: blocks.indexOf(block),
-      text: blockText(block.node, 200),
-    });
-    return result.blockId ? { id: result.blockId, node: block.node } : null;
-  }
+  const workspaceId = host?.workspace_id || pages[0]?.workspace_id || "";
   // The link dialog works on the selection grown to the whole link it
   // touches: text and address prefilled (#530).
   const openLinkDialog = () => {
@@ -3416,34 +3577,11 @@ export default function DocumentEditor({
     setLinkUrl(target.href || String(editor.getAttributes("link").href || ""));
     setLink(true);
   };
-  copyBlockLink.current = async (pos: number) => {
-    try {
-      const found = await blockIdAt(pos);
-      if (!found) return onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
-      const url = `${location.origin}${blockLinkHref({ pageId, ...(!!rowId && { rowId }), blockId: found.id })}`;
-      const label = blockLinkLabel(pages.find((p) => p.id === pageId)?.title || "", blockText(found.node));
-      const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
-      // As text the address; as rich text a link with "Page › text".
-      try {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            "text/plain": new Blob([url], { type: "text/plain" }),
-            "text/html": new Blob([`<a href="${escape(url)}">${escape(label)}</a>`], { type: "text/html" }),
-          }),
-        ]);
-      } catch {
-        await navigator.clipboard.writeText(url);
-      }
-      showToast({ text: t("Link zum Block kopiert", "Link to block copied") });
-    } catch (e) {
-      actionFailed(e, t("Der Link konnte nicht kopiert werden.", "The link could not be copied."));
-    }
-  };
   // The mention dialog's hits in the order they are shown; mouse and
   // keyboard pick through the same list.
   const referenceBlockHits = useBlockReferences(workspaceId, references ? referenceQuery : "", pageId);
   const referenceBlocks = [
-    ...ownHeadingReferences(rowId ? [] : headings, referenceQuery, pageId, pages.find((p) => p.id === pageId)?.title || ""),
+    ...ownHeadingReferences(rowId ? [] : headings, referenceQuery, pageId, host?.title || ""),
     ...referenceBlockHits,
   ];
   const pickBlock = async (hit: BlockHit) => {
@@ -3532,18 +3670,9 @@ export default function DocumentEditor({
   const blocksLabelId = useId();
   // Opened by "@" and left without a hit: the "@" and what was searched
   // are typed into the text, as without the dialog.
-  // A date chip's dialog (#983): opened on the chip at `pos`, it follows
-  // the chip while the text changes; when the chip is gone, it closes.
-  openDateChip.current = (pos: number) => {
-    const node = editor?.state.doc.nodeAt(pos);
-    const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
-    if (!value) return;
-    dateChipPos.current = pos;
-    setDateChip({ pos, value });
-  };
   const dateChipOpen = !!dateChip;
-  useEffect(() => {
-    if (!editor || !dateChipOpen) return;
+  useSubscription(() => {
+    if (!editor || !dateChipOpen) return () => {};
     // Mapped from its left side: changing the chip (setNodeMarkup) replaces
     // the node, which counts as deleted from the right side and would close
     // the dialog after every change. A chip that is really gone leaves
@@ -3590,7 +3719,7 @@ export default function DocumentEditor({
   };
   // A pasted block link: "Page › start of the block" as a page link. The
   // server answers only with what this person may read.
-  pasteBlockLink.current = async (target: BlockTarget) => {
+  const pasteLink = async (target: BlockTarget) => {
     if (!editor) return;
     const href = blockLinkHref(target);
     const { from, to, empty } = editor.state.selection;
@@ -3623,6 +3752,16 @@ export default function DocumentEditor({
     }
     editor.chain().focus().insertContentAt(at, pageChipContent(href, label)).run();
   };
+  useImperativeHandle(editorInput, () => ({
+    aiVisible: aiWrite !== "hidden",
+    requestAi,
+    handleDropped,
+    insertClip,
+    pasteLink,
+    slashMatches,
+    pickSlashCommand,
+    backInSlashMenu,
+  }));
   return (
     <div
       ref={embedded ? undefined : outline.anchorRef}
@@ -3753,7 +3892,7 @@ export default function DocumentEditor({
                 bold: () => (
                   <button
                     title={t("Fett", "Bold")}
-                    className={editor?.isActive("bold") ? "active" : ""}
+                    className={activeFormats?.bold ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleBold().run()}
                   >
                     <TextB />
@@ -3902,7 +4041,7 @@ export default function DocumentEditor({
                 superscript: () => (
                   <button
                     title={t("Hochgestellt", "Superscript")}
-                    className={editor?.isActive("superscript") ? "active" : ""}
+                    className={activeFormats?.superscript ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleSuperscript().run()}
                   >
                     <TextSuperscript />
@@ -3911,7 +4050,7 @@ export default function DocumentEditor({
                 subscript: () => (
                   <button
                     title={t("Tiefgestellt", "Subscript")}
-                    className={editor?.isActive("subscript") ? "active" : ""}
+                    className={activeFormats?.subscript ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleSubscript().run()}
                   >
                     <TextSubscript />
@@ -3920,8 +4059,8 @@ export default function DocumentEditor({
                 spoiler: () => (
                   <button
                     title={t("Verdecken (Spoiler)", "Hide (spoiler)") + (keyHints.keys("Mod+Alt+H") && ` · ${keyHints.keys("Mod+Alt+H")}`)}
-                    aria-pressed={!!editor?.isActive("spoiler")}
-                    className={editor?.isActive("spoiler") ? "active" : ""}
+                    aria-pressed={!!activeFormats?.spoiler}
+                    className={activeFormats?.spoiler ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleMark("spoiler").run()}
                   >
                     <EyeSlash />
@@ -3932,8 +4071,8 @@ export default function DocumentEditor({
                 cloze: () => (
                   <button
                     title={t("Lücke (Lernkarte)", "Cloze (flashcard)") + (keyHints.keys("Mod+Alt+G") && ` · ${keyHints.keys("Mod+Alt+G")}`)}
-                    aria-pressed={!!editor?.isActive("cloze")}
-                    className={editor?.isActive("cloze") ? "active" : ""}
+                    aria-pressed={!!activeFormats?.cloze}
+                    className={activeFormats?.cloze ? "active" : ""}
                     onClick={() => (editor?.isActive("cloze") ? editor.chain().focus().unsetCloze().run() : editor?.chain().focus().setCloze().run())}
                   >
                     <Cards />
@@ -3979,7 +4118,7 @@ export default function DocumentEditor({
                 bulletList: () => (
                   <button
                     title={t("Aufzählung", "Bulleted list")}
-                    className={editor?.isActive("bulletList") ? "active" : ""}
+                    className={activeFormats?.bulletList ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleBulletList().run()}
                   >
                     <ListBullets />
@@ -3988,7 +4127,7 @@ export default function DocumentEditor({
                 orderedList: () => (
                   <button
                     title={t("Nummerierte Liste", "Numbered list")}
-                    className={editor?.isActive("orderedList") ? "active" : ""}
+                    className={activeFormats?.orderedList ? "active" : ""}
                     onClick={() => editor?.chain().focus().toggleOrderedList().run()}
                   >
                     <ListNumbers />
@@ -4069,11 +4208,11 @@ export default function DocumentEditor({
                 isToolbarBlock(item)
                   ? !!commandOf(item)
                   : item === "imageTools"
-                  ? !!imageSelected
+                  ? !!activeFormats?.image
                   : item === "mediaWidth"
                     ? !!editor && selectedMediaWidth !== null
                     : item === "taskDue"
-                      ? !!editor?.isActive("taskItem")
+                      ? !!activeFormats?.taskItem
                       : item === "cloze"
                         ? !hiddenModules.includes("flashcards")
                         : item === "comment"
@@ -4084,17 +4223,17 @@ export default function DocumentEditor({
               const grouped: Record<GroupableButton, Omit<ToolbarGroupEntry, "key">> = {
                 undo: { label: t("Rückgängig", "Undo"), icon: <ArrowUUpLeft />, run: () => chain()?.undo().run() },
                 redo: { label: t("Wiederholen", "Redo"), icon: <ArrowUUpRight />, run: () => chain()?.redo().run() },
-                bold: { label: t("Fett", "Bold"), icon: <TextB />, run: () => chain()?.toggleBold().run(), active: !!editor?.isActive("bold") },
-                italic: { label: t("Kursiv", "Italic"), icon: <TextItalic />, run: () => chain()?.toggleItalic().run(), active: !!editor?.isActive("italic") },
-                underline: { label: t("Unterstrichen", "Underline"), icon: <TextUnderline />, run: () => chain()?.toggleUnderline().run(), active: !!editor?.isActive("underline") },
-                strike: { label: t("Durchgestrichen", "Strikethrough"), icon: <TextStrikethrough />, run: () => chain()?.toggleStrike().run(), active: !!editor?.isActive("strike") },
+                bold: { label: t("Fett", "Bold"), icon: <TextB />, run: () => chain()?.toggleBold().run(), active: !!activeFormats?.bold },
+                italic: { label: t("Kursiv", "Italic"), icon: <TextItalic />, run: () => chain()?.toggleItalic().run(), active: !!activeFormats?.italic },
+                underline: { label: t("Unterstrichen", "Underline"), icon: <TextUnderline />, run: () => chain()?.toggleUnderline().run(), active: !!activeFormats?.underline },
+                strike: { label: t("Durchgestrichen", "Strikethrough"), icon: <TextStrikethrough />, run: () => chain()?.toggleStrike().run(), active: !!activeFormats?.strike },
                 code: { label: t("Inline-Code", "Inline code"), icon: <CodeSimple />, run: () => chain()?.toggleCode().run(), active: inlineCode === "on", disabled: inlineCode === "block" },
-                highlight: { label: t("Markieren", "Highlight"), icon: <Highlighter />, run: () => chain()?.toggleHighlight().run(), active: !!editor?.isActive("highlight") },
+                highlight: { label: t("Markieren", "Highlight"), icon: <Highlighter />, run: () => chain()?.toggleHighlight().run(), active: !!activeFormats?.highlight },
                 comment: { label: t("Kommentieren", "Comment"), icon: <ChatCircle />, run: () => editor?.view.dom.dispatchEvent(new CustomEvent("comment-create")) },
-                superscript: { label: t("Hochgestellt", "Superscript"), icon: <TextSuperscript />, run: () => chain()?.toggleSuperscript().run(), active: !!editor?.isActive("superscript") },
-                subscript: { label: t("Tiefgestellt", "Subscript"), icon: <TextSubscript />, run: () => chain()?.toggleSubscript().run(), active: !!editor?.isActive("subscript") },
-                spoiler: { label: t("Verdecken (Spoiler)", "Hide (spoiler)"), icon: <EyeSlash />, run: () => chain()?.toggleMark("spoiler").run(), active: !!editor?.isActive("spoiler") },
-                cloze: { label: t("Lücke (Lernkarte)", "Cloze (flashcard)"), icon: <Cards />, run: () => (editor?.isActive("cloze") ? chain()?.unsetCloze().run() : chain()?.setCloze().run()), active: !!editor?.isActive("cloze") },
+                superscript: { label: t("Hochgestellt", "Superscript"), icon: <TextSuperscript />, run: () => chain()?.toggleSuperscript().run(), active: !!activeFormats?.superscript },
+                subscript: { label: t("Tiefgestellt", "Subscript"), icon: <TextSubscript />, run: () => chain()?.toggleSubscript().run(), active: !!activeFormats?.subscript },
+                spoiler: { label: t("Verdecken (Spoiler)", "Hide (spoiler)"), icon: <EyeSlash />, run: () => chain()?.toggleMark("spoiler").run(), active: !!activeFormats?.spoiler },
+                cloze: { label: t("Lücke (Lernkarte)", "Cloze (flashcard)"), icon: <Cards />, run: () => (editor?.isActive("cloze") ? chain()?.unsetCloze().run() : chain()?.setCloze().run()), active: !!activeFormats?.cloze },
                 suggest: { label: t("Vorschlagen", "Suggest"), icon: <PencilLine />, run: () => setSuggesting(!suggesting), active: suggesting },
                 authors: { label: t("Autoren anzeigen", "Show authors"), icon: <UsersThree />, run: () => setAuthorsOn(!authorsOn), active: authorsOn },
                 link: {
@@ -4104,9 +4243,9 @@ export default function DocumentEditor({
                     openLinkDialog();
                   },
                 },
-                bulletList: { label: t("Aufzählung", "Bulleted list"), icon: <ListBullets />, run: () => chain()?.toggleBulletList().run(), active: !!editor?.isActive("bulletList") },
-                orderedList: { label: t("Nummerierte Liste", "Numbered list"), icon: <ListNumbers />, run: () => chain()?.toggleOrderedList().run(), active: !!editor?.isActive("orderedList") },
-                taskList: { label: t("Aufgabenliste", "Task list"), icon: <CheckSquare />, run: () => chain()?.toggleTaskList().run(), active: !!editor?.isActive("taskList") },
+                bulletList: { label: t("Aufzählung", "Bulleted list"), icon: <ListBullets />, run: () => chain()?.toggleBulletList().run(), active: !!activeFormats?.bulletList },
+                orderedList: { label: t("Nummerierte Liste", "Numbered list"), icon: <ListNumbers />, run: () => chain()?.toggleOrderedList().run(), active: !!activeFormats?.orderedList },
+                taskList: { label: t("Aufgabenliste", "Task list"), icon: <CheckSquare />, run: () => chain()?.toggleTaskList().run(), active: !!activeFormats?.taskList },
                 blockUp: { label: t("Block nach oben", "Move block up"), icon: <span aria-hidden>↑</span>, run: () => moveBlock(-1) },
                 blockDown: { label: t("Block nach unten", "Move block down"), icon: <span aria-hidden>↓</span>, run: () => moveBlock(1) },
                 indent: { label: t("Einrücken", "Indent"), icon: <TextIndent />, run: () => shiftText(false), disabled: !shiftable?.includes("i") },
@@ -4167,7 +4306,6 @@ export default function DocumentEditor({
         )}
         {(() => {
           if (!editor || embedded) return null;
-          const groups = suggestionGroups(editor.state.doc);
           if (!groups.length) return null;
           const ids = new Set(groups.map((g) => g.id));
           const apply = (accept: boolean, test: (a: { id: string; kind: string }) => boolean) =>
@@ -4272,7 +4410,7 @@ export default function DocumentEditor({
             editor={editor}
             headings={headings}
             onClose={outline.close}
-            onCopyLink={(pos) => runAction(copyBlockLink.current(pos))}
+            onCopyLink={bindings.copyLink}
             popover={outline.narrow ? { button: outline.button } : undefined}
           />
         )}
@@ -4306,7 +4444,7 @@ export default function DocumentEditor({
               // image that has them.
               onOcclusion={(pos) => editOcclusion(pos)}
               occlusionOffered={(pos) => !!rowId || !!editor.state.doc.nodeAt(pos)?.attrs.occlusion}
-              onCopyLink={(pos) => runAction(copyBlockLink.current(pos))}
+              onCopyLink={bindings.copyLink}
               comments={commentsShown}
             />
           )}
@@ -4322,8 +4460,8 @@ export default function DocumentEditor({
           ) : (
             <DocumentBlockControls
               editor={editor}
-              onCopyLink={(pos) => runAction(copyBlockLink.current(pos))}
-              onTurnIntoPage={editable && canCreatePages && !rowId ? (positions) => turnIntoPage.current(positions) : undefined}
+              onCopyLink={bindings.copyLink}
+              onTurnIntoPage={editable && canCreatePages && !rowId ? convertBlocksToPage : undefined}
               onSheetToTable={
                 editable && canCreatePages && !rowId && !draft
                   ? (pos) => {
@@ -4337,7 +4475,7 @@ export default function DocumentEditor({
                   ? (from, to) => {
                       if (!editor || editor.isDestroyed) return;
                       editor.chain().focus().setTextSelection({ from, to }).run();
-                      openAi.current();
+                      requestAi();
                     }
                   : undefined
               }
@@ -4402,7 +4540,7 @@ export default function DocumentEditor({
           search={slash.mode === "button" ? slash.query : undefined}
           focusSearch={!slash.touch}
           parent={slashParent}
-          onBack={() => slashBack.current()}
+          onBack={backInSlashMenu}
           onSearch={(query) => {
             setSlash({ ...slash, query, sub: null });
             setSlashActive(0);
@@ -4417,20 +4555,20 @@ export default function DocumentEditor({
                 );
             } else if ((event.key === "Enter" || event.key === "Tab") && count) {
               event.preventDefault();
-              slashPick.current(slashActive);
+              pickSlashCommand(slashActive);
             } else if (event.key === "ArrowRight" && !slash.sub && slashMatches[slashActive]?.children) {
               event.preventDefault();
-              slashPick.current(slashActive);
+              pickSlashCommand(slashActive);
             } else if (event.key === "ArrowLeft" && slash.sub) {
               event.preventDefault();
-              slashBack.current();
+              backInSlashMenu();
             } else if (event.key === "Escape") {
               event.preventDefault();
               setSlash(null);
               editor?.commands.focus();
             }
           }}
-          onPick={(index) => slashPick.current(index)}
+          onPick={pickSlashCommand}
           onHover={setSlashActive}
           onClose={() => setSlash(null)}
           container={
@@ -4440,7 +4578,14 @@ export default function DocumentEditor({
       )}
       <EmojiSuggest suggest={emojiSuggest} />
       <TaskDateSuggest suggest={taskDateSuggest} />
-      {editable && <TagSuggest suggest={tagSuggest} tags={mentionTagChoices} createTags={createTags} create={createMentionTag} />}
+      {editable && tagSuggest.trigger && (
+        <TagSuggest
+          suggest={tagSuggest}
+          tags={tagsForPage(allMentionTags, host?.space_id)}
+          createTags={createTags}
+          create={createMentionTag}
+        />
+      )}
       {!embedded && (
         <TextMenu
           editor={editor}
@@ -4448,7 +4593,7 @@ export default function DocumentEditor({
           editable={editable}
           ai={aiWrite}
           aiHint={aiBlockedHint}
-          onAi={() => openAi.current()}
+          onAi={() => requestAi()}
           cards={aiCards}
           comments={commentsShown}
           onCards={(text) => openFlashcardsAi({ pageId, rowId: rowId || null, text })}
@@ -4487,7 +4632,7 @@ export default function DocumentEditor({
             const fileId = url && /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
             if (!fileId) return;
             const failed = () => onError(t("Upload konnte nicht verarbeitet werden.", "The upload could not be processed."));
-            import("@/modules/files/ui/clip-client")
+            loadClipClient()
               .then(({ registerClip }) => registerClip(fileId, clip.seconds, clip.source))
               .then((registered) => { if (!registered) failed(); })
               .catch(failed);
@@ -4534,7 +4679,7 @@ export default function DocumentEditor({
       {citeOpen && (
         <CitationDialog
           open
-          workspaceId={pages.find((p) => p.id === pageId)?.workspace_id || ""}
+          workspaceId={host?.workspace_id || ""}
           onClose={() => setCiteOpen(false)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -4573,7 +4718,6 @@ export default function DocumentEditor({
           <button
             className="button primary"
             onClick={async () => {
-              const host = pages.find((p) => p.id === pageId);
               if (!host) return;
               try {
                 const created = await api<{ id: string }>("/api/command", {
@@ -4654,7 +4798,7 @@ export default function DocumentEditor({
                 disabled={linking}
                 onClick={async () => {
                   setLinking(true);
-                  try {
+                  const link = async () => {
                     const data = await api<{
                       database: { views: import("@/modules/shared/types").View[]; fields: import("@/modules/shared/types").Field[] };
                     }>(`/api/pages/${source.id}`);
@@ -4700,11 +4844,8 @@ export default function DocumentEditor({
                       .run();
                     await sync();
                     setLinkedPicker(false);
-                  } catch (error) {
-                    actionFailed(error);
-                  } finally {
-                    setLinking(false);
-                  }
+                  };
+                  await link().catch((error) => actionFailed(error)).finally(() => setLinking(false));
                 }}
               >
                 <span className="transfer-target-name display-grid min-w-[0]">
@@ -4824,7 +4965,7 @@ export default function DocumentEditor({
         }}
         pages={pages}
         members={members}
-        workspaceId={pages.find((p) => p.id === pageId)?.workspace_id}
+        workspaceId={host?.workspace_id}
         excludePageId={pageId}
         excludeRowId={rowId}
         files
@@ -5022,10 +5163,10 @@ function ownHeadingReferences(
 function useBlockReferences(workspaceId: string, query: string, pageId: string) {
   const [hits, setHits] = useState<BlockSearchHit[]>([]);
   const term = query.trim();
-  useEffect(() => {
+  useSubscription(() => {
     if (!workspaceId || [...term].length < 2) {
       setHits([]);
-      return;
+      return () => {};
     }
     let active = true;
     const timer = setTimeout(() => {

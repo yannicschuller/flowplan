@@ -4,7 +4,8 @@
 // (modules/files/ui/image-placeholder.ts). A cropped or turned cover (#804: the
 // view in the address's fragment, modules/files/image-view.ts) fills the box the
 // same way, cut and turned in the browser.
-import { useEffect, useRef, type ReactNode } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useRef, type ReactNode } from "react";
 import { useImagePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { isPlainView, splitViewSource, viewQuery, type ImageView } from "@/modules/files/image-view";
 import { showView } from "@/modules/files/image-view-dom";
@@ -17,14 +18,14 @@ export function CoverView({ src, view, position, alt = "", lazy = false }: { src
     box = useRef<HTMLSpanElement>(null),
     img = useRef<HTMLImageElement>(null);
   const query = viewQuery(view);
-  useEffect(() => {
-    if (!box.current || !img.current) return;
+  useSubscription(() => {
+    if (!box.current || !img.current) return () => {};
     return showView(box.current, img.current, view);
     // The view by its text: a new object with the same view changes nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, query]);
   const y = coverY(position);
-  useEffect(() => {
+  useLayoutSync(() => {
     outer.current?.style.setProperty("--fp-cover-y", String(y));
   }, [y]);
   return (

@@ -3,7 +3,8 @@
 // caught (modules/ui/ui/view-fallback.tsx) shows this instead of an empty
 // page (#47). Without a connection "Try again" only renders anew – there
 // is no server to ask; online it fetches the page again as well.
-import { useEffect, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useState } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
@@ -12,7 +13,7 @@ import { forgetTabLayouts } from "@/modules/shared/tab-store";
 export default function AppError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {
   const t = useT();
   const [offline, setOffline] = useState(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     console.error(error);
     // A script of the page that is gone from the server: the page may be of
     // an older build (modules/platform/stale-copy.ts loads the live one then, #61). Any
@@ -21,7 +22,7 @@ export default function AppError({ error, retry, reset }: { error: unknown; retr
     const chunk = (error as { name?: unknown } | null)?.name === "ChunkLoadError";
     window.dispatchEvent(new Event(chunk ? STALE_CHUNK_EVENT : CHECK_EVENT));
   }, [error]);
-  useEffect(() => {
+  useSubscription(() => {
     const update = () => setOffline(!navigator.onLine);
     update();
     const back = () => {

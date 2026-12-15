@@ -48,6 +48,9 @@ export function TaskStatusHint() {
 }
 
 export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | null; target: TaskStatusTarget | null; onClose: () => void }) {
+  // safeCollisionPadding() reads the device's safe areas, which change when
+  // the screen turns: each opening measures them again.
+  "use no memo";
   const t = useT();
   if (!editor || !target) return null;
   const node = editor.state.doc.nodeAt(target.pos);

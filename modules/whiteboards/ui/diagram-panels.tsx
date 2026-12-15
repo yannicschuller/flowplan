@@ -9,7 +9,7 @@
 import { errorMessage } from "@/modules/platform/error-message";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { ARRANGE_ANCHOR, ARRANGE_MENU } from "./arrange-styles";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useMenuKeys } from "@/modules/ui/ui/menu-keys";
 import { FlowArrow, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";

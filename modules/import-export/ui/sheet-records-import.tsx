@@ -85,10 +85,9 @@ export function SheetPicker({
               await onChoose(chosen);
             } catch (error) {
               reportActionError(error);
-            } finally {
-              submitting.current = false;
-              setBusy(false);
             }
+            submitting.current = false;
+            setBusy(false);
           }}
         >
           {sheets.length > 1 && (
@@ -118,6 +117,8 @@ export function SheetPicker({
   );
 }
 
+const liveValue = <T,>(ref: { current: T | null }) => ref.current;
+
 export default function SheetRecordsImport({
   pageId,
   file,
@@ -134,15 +135,15 @@ export default function SheetRecordsImport({
 }) {
   const t = useT();
   const [first, setFirst] = useState<SheetPreview | null>(null);
-  const importRows = useLiveRef(onRows);
+  const importRowsRef = useLiveRef(onRows);
   const load = useCallback(async (signal: AbortSignal) => {
-    const rows = importRows.current;
+    const rows = liveValue(importRowsRef);
     const preview = await readSheet(pageId, file, 0, signal);
     if (signal.aborted || preview.sheets.length > 1) return preview;
     // One sheet: nothing to ask.
     await rows?.(records(preview));
     return null;
-  }, [pageId, file, importRows]);
+  }, [pageId, file, importRowsRef]);
   useAbortableTask(load, {
     onSuccess: (preview) => {
       if (preview) setFirst(preview);
@@ -224,9 +225,9 @@ export function SheetDatabaseUpload({
       reportActionError(cause);
     }
   };
-  const activeUpload = useLiveRef({ file, place, created, onDone });
+  const activeUploadRef = useLiveRef({ file, place, created, onDone });
   const upload = useCallback(async (signal: AbortSignal, index: number) => {
-    const item = activeUpload.current;
+    const item = liveValue(activeUploadRef);
     if (!item) return;
     if (!item.file) {
       item.onDone();
@@ -236,9 +237,9 @@ export function SheetDatabaseUpload({
     const answer = await pending.current.request;
     if (signal.aborted) return;
     if (answer.sheets) return answer.sheets;
-    await activeUpload.current?.created(answer);
+    await liveValue(activeUploadRef)?.created(answer);
     return null;
-  }, [activeUpload]);
+  }, [activeUploadRef]);
   useAbortableTask(upload, {
     reload: index,
     onSuccess: (names) => {

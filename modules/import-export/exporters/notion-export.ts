@@ -132,7 +132,8 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
         signal: AbortSignal.timeout(120_000),
       });
       if (!response.ok) {
-        const code = uploadError.safeParse(await response.json().catch(() => null)).data?.code;
+        const [body] = await Promise.allSettled([response.json()]);
+        const code = body.status === "fulfilled" ? uploadError.safeParse(body.value).data?.code : undefined;
         throw new Error(`upload failed: ${response.status}${code ? ` ${code}` : ""}`);
       }
     }

@@ -12,7 +12,7 @@ import { handwritingText } from "@/modules/study/study-handwriting";
 // columns (due, interval, lapses and, chosen under "Spalten", stability,
 // difficulty, reviews, tags) sort the list by a click on their heading.
 // The chosen columns stay on this device.
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
@@ -139,7 +139,7 @@ export default function StudyCardList({
     return { ...answer, cards: answer.cards.map((c) => ({ ...c, front: handwritingText(c.front, label), back: handwritingText(c.back, label) })) };
   });
   const error = actionError || loadError?.message;
-  const query = useMemo(() => parseCardQuery(search), [search]);
+  const query = parseCardQuery(search);
   const visible = useMemo(() => {
     const found = (listing?.cards ?? []).filter((c) => {
       if (!matchesCardQuery(c, query)) return false;
@@ -208,9 +208,8 @@ export default function StudyCardList({
       await refetch();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const undo = async () => {
     if (!last?.id || busy) return;
@@ -230,9 +229,8 @@ export default function StudyCardList({
       await refetch();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const toggle = (c: ListedCard) =>
     setSelected((s) => {

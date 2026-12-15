@@ -23,6 +23,14 @@ function pickType() {
   ) || "";
 }
 
+function stopThen(rec: MediaRecorder | null, after: () => void) {
+  try {
+    if (rec?.state === "recording") rec.stop();
+  } finally {
+    after();
+  }
+}
+
 export function VoiceRecorder({
   open,
   transcription,
@@ -76,19 +84,15 @@ export function VoiceRecorder({
       // recording the user discarded by closing (#759).
       const rec = recorder.current;
       recorder.current = null;
-      try {
-        if (rec?.state === "recording") rec.stop();
-      } finally {
-        stopAll();
-      }
+      stopThen(rec, stopAll);
     };
   }, [open, stopAll]);
-  const preview = useCallback((audio: HTMLAudioElement | null) => {
+  const preview = (audio: HTMLAudioElement | null) => {
     if (!audio || !file) return;
     const url = URL.createObjectURL(file);
     audio.src = url;
     return () => URL.revokeObjectURL(url);
-  }, [file]);
+  };
   if (!open && (state !== "idle" || seconds || file || error)) {
     setState("idle");
     setSeconds(0);
@@ -106,19 +110,28 @@ export function VoiceRecorder({
     if (!type || !navigator.mediaDevices?.getUserMedia)
       return setError(t("Dieser Browser kann nicht aufnehmen.", "This browser cannot record."));
     active.requesting = true;
-    try {
-      const input = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (session.current !== active) return input.getTracks().forEach((track) => track.stop());
-      stream.current = input;
-    } catch {
-      if (session.current !== active) return;
-      return setError(t("Kein Zugriff auf das Mikrofon. Erlaube es in den Browser-Einstellungen.", "No access to the microphone. Allow it in the browser settings."));
-    } finally {
+    const acquire = async () => {
+      try {
+        const input = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (session.current !== active) {
+          input.getTracks().forEach((track) => track.stop());
+          return null;
+        }
+        stream.current = input;
+        return input;
+      } catch {
+        if (session.current !== active) return null;
+        setError(t("Kein Zugriff auf das Mikrofon. Erlaube es in den Browser-Einstellungen.", "No access to the microphone. Allow it in the browser settings."));
+        return null;
+      }
+    };
+    const input = await acquire().finally(() => {
       active.requesting = false;
-    }
+    });
+    if (!input) return;
     const chunks: Blob[] = [];
     // Speech at 32 kbit/s: two hours stay below 30 MB.
-    const rec = new MediaRecorder(stream.current, { mimeType: type, audioBitsPerSecond: 32_000 });
+    const rec = new MediaRecorder(input, { mimeType: type, audioBitsPerSecond: 32_000 });
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
       if (recorder.current !== rec) return; // cancelled by closing the dialog
@@ -137,7 +150,8 @@ export function VoiceRecorder({
     let elapsed = 0;
     timer.current = setInterval(() => {
       if (recorder.current !== rec || rec.state !== "recording") return;
-      setSeconds(++elapsed);
+      elapsed += 1;
+      setSeconds(elapsed);
       if (maxRef.current !== null && elapsed >= maxRef.current) rec.stop();
     }, 1000);
   };

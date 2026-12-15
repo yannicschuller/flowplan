@@ -814,15 +814,15 @@ export default function DatabaseTimeline<SchemaResult, ScheduleResult, ViewResul
   // Scheduling a record without a valid period by pointer (#869). The
   // gestures read the grid as it is when the pointer moves (the window
   // grows and the zoom changes while scrolling).
-  const placeGrid = useLiveRef({ period, ranged: !!end });
+  const placeGridRef = useLiveRef({ period, ranged: !!end });
   // The day under the pointer in a line's lane – none over the title
   // column (it covers the lanes scrolled below it) or beside the timeline.
   function laneAt(x: number, y: number, only?: string) {
     const root = grid.current,
       view = root?.parentElement?.getBoundingClientRect();
     if (!root || !view || x < view.left || x > view.right || y < view.top || y > view.bottom) return null;
-    if (!placeGrid.current) return null;
-    const { period, ranged } = placeGrid.current;
+    if (!placeGridRef.current) return null;
+    const { period, ranged } = placeGridRef.current;
     for (const entry of root.querySelectorAll<HTMLElement>(":scope > .timeline-entry[data-line-id]")) {
       const line = entry.dataset.lineId!;
       if (only && line !== only) continue;

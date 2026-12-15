@@ -325,11 +325,10 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
         await onView({ calendar: next });
       } catch (e) {
         setError(e instanceof Error ? serverMessage(e.message) : databaseError(e));
-      } finally {
-        pending.current = false;
-        setBusy(false);
-        setLocal(undefined);
       }
+      pending.current = false;
+      setBusy(false);
+      setLocal(undefined);
     }
   }
   async function apply(
@@ -355,10 +354,9 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
       if (close) setDraft(null);
     } catch (e) {
       setError(e instanceof Error ? serverMessage(e.message) : databaseError(e));
-    } finally {
-      pending.current = false;
-      setBusy(false);
     }
+    pending.current = false;
+    setBusy(false);
   }
   function edit(row: Row) {
     setError("");

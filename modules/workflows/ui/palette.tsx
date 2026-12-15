@@ -3,7 +3,7 @@
 // and the node types – dragged onto the canvas or clicked (appended behind
 // the selected node and connected). The same list serves as the command
 // list of "A" (append) and of "+" on a connection.
-import { useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useId, useRef, useState, useMemo } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { NODE_CATEGORIES, isTrigger } from "@/modules/workflows/catalog";
 import { CATEGORY_TEXT, PALETTE, useStableT } from "./model";

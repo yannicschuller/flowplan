@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { linkedDatabaseAccess } from "../modules/databases/embed-access";
 import { onEditableChange } from "../modules/editor-kit/ui/editor-editable";
-import type { Editor } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
 
 test("reading mode locks a linked database on a page one may edit", () => {
   const base = { role: "editor", locked: false, hostRole: "editor", hostLocked: false };
@@ -30,23 +31,34 @@ test("reading mode locks a linked database on a page one may edit", () => {
 });
 
 test("node views hear when the editor turns read-only", () => {
-  const handlers = new Set<() => void>();
-  const editor = {
-    isEditable: true,
-    isDestroyed: false,
-    on: (_: string, fn: () => void) => handlers.add(fn),
-    off: (_: string, fn: () => void) => handlers.delete(fn),
+  class ReadingEditor extends Editor {
+    override get isDestroyed() {
+      return false;
+    }
+  }
+  const editor = new ReadingEditor({ element: null, extensions: [StarterKit], content: { type: "doc", content: [{ type: "paragraph" }] } });
+  const handlers = new Set<object>();
+  const on = editor.on.bind(editor);
+  const off = editor.off.bind(editor);
+  editor.on = (event, fn) => {
+    if (event === "update") handlers.add(fn);
+    return on(event, fn);
+  };
+  editor.off = (event, fn) => {
+    if (event === "update" && fn) handlers.delete(fn);
+    return off(event, fn);
   };
   const heard: boolean[] = [];
-  const stop = onEditableChange(editor as unknown as Editor, (editable) => heard.push(editable));
-  const emit = () => handlers.forEach((fn) => fn());
+  const stop = onEditableChange(editor, (editable) => heard.push(editable));
+  const emit = () => editor.emit("update", { editor, transaction: editor.state.tr, appendedTransactions: [] });
   emit(); // an ordinary text change
-  editor.isEditable = false;
+  editor.setEditable(false, false);
   emit();
   emit();
-  editor.isEditable = true;
+  editor.setEditable(true, false);
   emit();
   assert.deepEqual(heard, [false, true]);
   stop();
   assert.equal(handlers.size, 0);
+  editor.destroy();
 });

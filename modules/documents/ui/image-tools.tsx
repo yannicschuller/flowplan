@@ -127,13 +127,14 @@ export function ImageTools({
   onOcclusion?: (pos: number) => void;
   occlusionOffered?: (pos: number) => boolean;
 }) {
+  // Render reads the live editor state and the image's box: every redraw
+  // (scroll, resize, transaction) must run it again, not take a cached one.
+  "use no memo";
   const t = useT();
-  const layer = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const [hovered, setHovered] = useState<Shown | null>(null);
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
   const [cropping, setCropping] = useState<{ pos: number; src: string; view: ImageView } | null>(null);
-  // Whether the bar shown is narrow (crop and rotate then live in "…").
-  const narrowMenu = useRef(false);
   const startCrop = (pos: number) => {
     const current = editor.state.doc.nodeAt(pos);
     if (current?.type.name === "image" && current.attrs.src) setCropping({ pos, src: String(current.attrs.src), view: viewOf(current.attrs) });
@@ -155,7 +156,7 @@ export function ImageTools({
       const target = moved;
       moved = null;
       // Keep the opener mounted while the pointer moves over the viewer.
-      if (!target || editor.isDestroyed || layer.current?.contains(target) || target.closest?.(".image-viewer")) return;
+      if (!target || editor.isDestroyed || layer?.contains(target) || target.closest?.(".image-viewer")) return;
       const image = target.closest?.("[data-resize-container], img") ? imageAtDom(editor, target) : null;
       setHovered((prev) => (image ? (prev?.pos === image.pos && prev.src === image.src ? prev : image) : null));
     };
@@ -164,7 +165,7 @@ export function ImageTools({
     const onDown = (event: PointerEvent) => {
       if (event.pointerType !== "touch" || editor.isDestroyed) return;
       const target = event.target as Element | null;
-      if (!target || layer.current?.contains(target) || target.closest?.(".block-menu-sheet, .image-viewer")) return;
+      if (!target || layer?.contains(target) || target.closest?.(".block-menu-sheet, .image-viewer")) return;
       const image = target.closest?.("[data-resize-container], img") ? imageAtDom(editor, target) : null;
       setHovered(image);
     };
@@ -187,7 +188,7 @@ export function ImageTools({
       window.removeEventListener("resize", later);
       editor.off("transaction", later);
     };
-  }, [editor]);
+  }, [editor, layer]);
 
   // The image pointed at, else the selected one (a tap on a phone, the
   // keyboard), else the one whose menu is open.
@@ -204,7 +205,7 @@ export function ImageTools({
   const element = shown ? imageElement(editor, shown.pos) : null;
   // Only with an image to place: read while rendering, the layer's box
   // forces the layout of the whole document (#604).
-  const origin = element ? layer.current?.getBoundingClientRect() : undefined;
+  const origin = element ? layer?.getBoundingClientRect() : undefined;
   const box = element && origin ? element.getBoundingClientRect() : null;
 
   const keep = (event: React.MouseEvent | React.PointerEvent) => event.preventDefault();
@@ -233,7 +234,7 @@ export function ImageTools({
     "separator",
     // Narrow images (phones) keep their bar on the picture: crop and rotate
     // move in here (#804).
-    ...(narrowMenu.current
+    ...(narrow
       ? ([
           { icon: <Crop />, label: t("Zuschneiden", "Crop"), run: () => startCrop(pos) },
           { heading: t("Drehen", "Rotate") },
@@ -296,9 +297,8 @@ export function ImageTools({
   // gap (36 + 2 px in .image-tools) before spelling out “Markieren”.
   const extraTouchButton = comments && expandable && window.matchMedia("(pointer: coarse)").matches;
   const labelMin = MARKUP_LABEL_MIN + (extraTouchButton ? 38 : 0);
-  narrowMenu.current = narrow;
   return (
-    <div ref={layer} className="image-tools-layer">
+    <div ref={setLayer} className="image-tools-layer">
       {shown && box && origin && box.width > 60 && (
         <div
           className="image-tools"

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Identity } from "../modules/shared/types";
+import type { Bootstrap, Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-today-fav-"));
 const { one, all, run, id, db, SCHEMA_VERSION } = await import("../modules/platform/db");
@@ -97,7 +97,11 @@ test("a trashed or purged journal and lost access take the Heute favourite away"
 test("the optimistic overlay adds and removes the Heute favourite at once", () => {
   const pageId = "00000000-0000-4000-8000-000000000001";
   const on = commandOverlay({ action: "favorite.today", pageId, value: true }, { userId: "u", userName: "U" })!;
-  const base = { favorites: [] } as never as Parameters<NonNullable<typeof on.boot>>[0];
+  const workspace: Bootstrap["workspace"] = { id: "w", name: "Team", icon: "", role: "owner" };
+  const base: Bootstrap = {
+    user: { id: "u", name: "U", email: "u@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false },
+    workspace, workspaces: [workspace], members: [], spaces: [], pages: [], favorites: [], notifications: [],
+  };
   const added = on.boot!(base);
   assert.deepEqual(added.todayFavorites, [pageId]);
   assert.deepEqual(added.favorites, []);

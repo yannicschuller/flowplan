@@ -270,7 +270,6 @@ export function FocusSession({
   const [zone] = useState(localZone);
   const [started] = useState(() => Date.now());
   const [clockNow, setClockNow] = useState(started);
-  const startTimer = () => (timer.current = { spent: 0, since: document.visibilityState === "visible" ? performance.now() : null });
   const show = useCallback((card: StudyCard | undefined, waiting = false) => {
     setClockNow(Date.now());
     if (!card) {
@@ -280,13 +279,12 @@ export function FocusSession({
     }
     setShown({ card, reviewId: crypto.randomUUID(), revealed: false, hint: false, typed: "", result: null, picked: null, suggested: null });
     setPhase("card");
-    startTimer();
+    timer.current = { spent: 0, since: document.visibilityState === "visible" ? performance.now() : null };
   }, []);
   // The next batch: learning cards due soon first, then reviews and new
   // cards within today's limits. `ahead`: learning cards due later today
   // too ("Früher zeigen").
-  const load = useCallback(
-    async (ahead = false, signal?: AbortSignal) => {
+  const load = useCallback(async (ahead = false, signal?: AbortSignal) => {
       const batch = await backend.load(ahead);
       if (signal?.aborted) return;
       if (!batch.configured) {
@@ -296,9 +294,7 @@ export function FocusSession({
       setDeck(batch);
       setQueue(batch.cards.slice(1));
       show(batch.cards[0], !!batch.nextDue);
-    },
-    [backend, onClose, show],
-  );
+    }, [backend, onClose, show]);
   // Waiting for a learning card: on time (20 minutes ahead, as the queue
   // takes them), the next batch comes by itself.
   const loadBatch = useEffectEvent(load);
@@ -311,21 +307,21 @@ export function FocusSession({
       clearTimeout(due);
     };
   }, [phase, deck?.nextDue]);
-  const currentLoad = useLiveRef(load);
+  const currentLoadRef = useLiveRef(load);
   const firstBatch = useCallback(async (signal: AbortSignal) => {
     try {
-      await currentLoad.current?.(false, signal);
+      await currentLoadRef.current?.(false, signal);
     } catch (error) {
       throw error instanceof Error ? error : new Error(String(error));
     }
-  }, [currentLoad]);
+  }, [currentLoadRef]);
   useAbortableTask(firstBatch, {
     onError: (error) => {
       setError(error.message);
       setPhase("done");
     },
   });
-  const focusSession = useCallback((node: HTMLDivElement | null) => {
+  const focusSession = (node: HTMLDivElement | null) => {
     if (!node) return;
     root.current = node;
     node.focus();
@@ -334,12 +330,12 @@ export function FocusSession({
       stopSpeaking();
       onFinish?.();
     };
-  }, [onFinish]);
+  };
   useSubscription(() => {
     const visibility = () => {
       const now = performance.now();
       const state = timer.current;
-      if (document.visibilityState === "visible") state.since ??= now;
+      if (document.visibilityState === "visible") state.since = state.since ?? now;
       else if (state.since !== null) {
         state.spent += now - state.since;
         state.since = null;
@@ -406,8 +402,7 @@ export function FocusSession({
     // A card of a part of the deck with weights of its own (#344): its intervals.
     return preview(card.memory, clockNow, card.weights ? { ...params, weights: card.weights } : params, clock, fsrsCardId(card.rowId, card.sub));
   }, [card, params, practice, clockNow, clock]);
-  const rate = useCallback(
-    async (rating: StudyRating) => {
+  const rate = useCallback(async (rating: StudyRating) => {
       if (!shown?.revealed || busy.current || !deck) return;
       busy.current = true;
       const state = timer.current;
@@ -437,16 +432,12 @@ export function FocusSession({
         } else await load();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        busy.current = false;
       }
-    },
-    [backend, shown, deck, queue, show, load, t],
-  );
+      busy.current = false;
+    }, [backend, shown, deck, queue, show, load, t]);
   // A card action (#811) on the card shown: logged for undo like a rating;
   // a card that leaves the session makes way for the next one.
-  const actOnCard = useCallback(
-    async (request: CardOpRequest) => {
+  const actOnCard = useCallback(async (request: CardOpRequest) => {
       const actions = backend.actions;
       if (!shown || busy.current || !actions) return;
       if (actions.offline()) {
@@ -454,47 +445,48 @@ export function FocusSession({
         return;
       }
       busy.current = true;
-      try {
-        const answer = await actions.run(shown.card, request);
-        if (answer.deck) {
-          const next = answer.deck;
-          setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
+      const run = async () => {
+        try {
+          const answer = await actions.run(shown.card, request);
+          if (answer.deck) {
+            const next = answer.deck;
+            setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
+          }
+          setError("");
+          const flag = flagOf(request.flag);
+          const flagName = flag && t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en);
+          const said = {
+            bury: t("Karte bis morgen zurückgestellt.", "Card buried until tomorrow."),
+            unbury: t("Karte zurückgeholt.", "Card unburied."),
+            suspend: t("Karte ausgesetzt.", "Card suspended."),
+            unsuspend: t("Karte wieder aufgenommen.", "Card unsuspended."),
+            flag: flagName ? t(`Markiert: ${flagName}.`, `Flagged: ${flagName}.`) : t("Markierung entfernt.", "Flag removed."),
+            reset: t("Karte zurückgesetzt – sie ist wieder neu.", "Card reset – it is new again."),
+            due: t("Fälligkeit festgelegt.", "Due date set."),
+          } satisfies Record<CardOp, string>;
+          setAnnounce(said[request.op]);
+          const { id } = answer;
+          if (!id) return;
+          const entry: FocusDone = { reviewId: id, card: shown.card, rating: 3, wasNew: false, durationMs: 0, action: { id, op: request.op } };
+          setHistory((h) => [...h, entry].slice(-UNDO_DEPTH));
+          if (request.op === "flag") {
+            setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
+            return;
+          }
+          if (LEAVES.has(request.op)) {
+            if (queue.length) {
+              show(queue[0]);
+              setQueue(queue.slice(1));
+            } else await load();
+          }
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
         }
-        setError("");
-        const flag = flagOf(request.flag);
-        const flagName = flag && t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en);
-        const said = {
-          bury: t("Karte bis morgen zurückgestellt.", "Card buried until tomorrow."),
-          unbury: t("Karte zurückgeholt.", "Card unburied."),
-          suspend: t("Karte ausgesetzt.", "Card suspended."),
-          unsuspend: t("Karte wieder aufgenommen.", "Card unsuspended."),
-          flag: flagName ? t(`Markiert: ${flagName}.`, `Flagged: ${flagName}.`) : t("Markierung entfernt.", "Flag removed."),
-          reset: t("Karte zurückgesetzt – sie ist wieder neu.", "Card reset – it is new again."),
-          due: t("Fälligkeit festgelegt.", "Due date set."),
-        } satisfies Record<CardOp, string>;
-        setAnnounce(said[request.op]);
-        const { id } = answer;
-        if (!id) return;
-        const entry: FocusDone = { reviewId: id, card: shown.card, rating: 3, wasNew: false, durationMs: 0, action: { id, op: request.op } };
-        setHistory((h) => [...h, entry].slice(-UNDO_DEPTH));
-        if (request.op === "flag") {
-          setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
-          return;
-        }
-        if (LEAVES.has(request.op)) {
-          if (queue.length) {
-            show(queue[0]);
-            setQueue(queue.slice(1));
-          } else await load();
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
+      };
+      await run().finally(() => {
         busy.current = false;
-      }
-    },
-    [backend, shown, queue, show, load, t],
-  );
+      });
+    }, [backend, shown, queue, show, load, t]);
   const undo = useCallback(async () => {
     const last = history.at(-1);
     if (!last || busy.current) return;
@@ -517,9 +509,8 @@ export function FocusSession({
         setAnnounce(t("Letzte Aktion rückgängig gemacht.", "Last action undone."));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        busy.current = false;
       }
+      busy.current = false;
       return;
     }
     try {
@@ -538,9 +529,8 @@ export function FocusSession({
       setAnnounce(t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      busy.current = false;
     }
+    busy.current = false;
   }, [backend, history, shown, phase, show, t]);
   // Keys win over the app's shortcuts while the session is open.
   const actions = backend.actions;

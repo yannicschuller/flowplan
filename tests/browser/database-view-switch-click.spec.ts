@@ -99,6 +99,6 @@ for (const motion of ["full", "reduced"] as const)
       await expect.poll(done).toBe(true);
       expect(errors).toEqual([]);
     } finally {
-      await command({ action: "page.delete", pageId: db.id }).catch(() => {});
+      await Promise.allSettled([command({ action: "page.delete", pageId: db.id })]);
     }
   });

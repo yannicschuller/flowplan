@@ -8,7 +8,7 @@
 // messages are encrypted and decrypted here with the space key.
 import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { Fragment, useCallback, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useId, useRef, useState, useMemo } from "react";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -66,6 +66,9 @@ function chatRefreshFailed(cause: unknown) {
 }
 
 let pendingCounter = 0;
+function nextPending() {
+  return ++pendingCounter;
+}
 
 type ConversationProps = { ctx: ChatContext; channelId: string; messageId: string | null; pane: boolean; onBack: (() => void) | null };
 type Target = { seq: number | null; thread: string | null; id: string | null };
@@ -102,7 +105,8 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
   const conv = useConversation(channelId, messageId && !link.target ? -1 : target.seq);
   const { list: chatList } = useChatList(ctx.workspaceId, me);
   const channel = conv.channel ?? chatList?.channels.find((item) => item.id === channelId) ?? chatList?.direct.find((item) => item.id === channelId) ?? null;
-  const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
+  const wordChannels = useMemo(() => (channel ? [channel] : []), [channel]);
+  const words = useChatWords(wordChannels);
   const [settings, setSettings] = useState(false);
   const [makeOf, setMakeOf] = useState<{ m: ChatMessage; kind: "task" | "page" } | null>(null);
   const [remind, setRemind] = useState<ChatMessage | null>(null);
@@ -120,7 +124,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
     if (open && !signal.aborted) await decryptChats(spaceId, channelId, conv.messages);
   }, [encrypted, spaceId, e2ee.unlocked, channelId, conv.messages]);
   useAbortableTask(decrypt, { reload: e2ee.revision, onError: chatRefreshFailed });
-  const textOf = useCallback((m: ChatMessage): string | null => (m.cipher ? (decryptedChat(m.id, m.cipher) ?? null) : m.text), []);
+  const textOf = (m: ChatMessage): string | null => (m.cipher ? (decryptedChat(m.id, m.cipher) ?? null) : m.text);
 
   // People and pages the texts may name.
   const people = useMemo(() => {
@@ -129,11 +133,8 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
     for (const p of channel?.members ?? []) map.set(p.id, p.name);
     return map;
   }, [ctx.members, channel?.members]);
-  const pageMap = useMemo(() => new Map(ctx.pages.map((p) => [p.id, { title: p.title }])), [ctx.pages]);
-  const mentionable = useMemo(
-    () => (channel?.kind === "direct" || channel?.private ? (channel.members ?? []) : ctx.members.filter((p) => !p.guest)).filter((p) => p.id !== me),
-    [channel, ctx.members, me],
-  );
+  const pageMap = new Map(ctx.pages.map((p) => [p.id, { title: p.title }]));
+  const mentionable = (channel?.kind === "direct" || channel?.private ? (channel.members ?? []) : ctx.members.filter((p) => !p.guest)).filter((p) => p.id !== me);
   // Who is online, away or in a call (#951, modules/chat/ui/presence.tsx).
   const presence = usePresence(ctx.workspaceId, { viewer: me });
   const presenceWords = usePresenceWords();
@@ -142,7 +143,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
   const call = useConversationCall(channel ? channel.kind : null, channelId);
   const [announce, setAnnounce] = useState(false);
   const announceId = useId();
-  const closeAnnounce = useCallback(() => setAnnounce(false), []);
+  const closeAnnounce = () => setAnnounce(false);
 
   // The "Neu" line: fixed when the conversation opens.
   const [newSince, setNewSince] = useState<string | null | undefined>(undefined);
@@ -181,7 +182,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
   }, [conv.messages, conv.loaded, channelId, target, newSince]);
   // Older pages while the top is near.
   const { hasOlder, loadOlder, loaded } = conv;
-  const first = useLiveRef(conv.messages[0]?.id);
+  const firstRef = useLiveRef(conv.messages[0]?.id);
   useSubscription(() => {
     const el = top.current;
     const box = list.current;
@@ -192,7 +193,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
       observer = new IntersectionObserver(
         ([entry]) => {
           if (!active || !entry.isIntersecting || anchor.current) return;
-          const position = { height: box.scrollHeight, top: box.scrollTop, first: first.current ?? undefined };
+          const position = { height: box.scrollHeight, top: box.scrollTop, first: firstRef.current ?? undefined };
           anchor.current = position;
           loadOlder().finally(() => {
             if (active) frame = requestAnimationFrame(() => {
@@ -210,7 +211,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
       if (frame !== undefined) cancelAnimationFrame(frame);
       anchor.current = null;
     };
-  }, [hasOlder, loadOlder, loaded, first]);
+  }, [hasOlder, loadOlder, loaded, firstRef]);
 
   // Read marks: the newest message while the end is in view and the tab shown.
   const readSent = useRef(0);
@@ -262,7 +263,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
       : {
           id,
           channelId,
-          seq: PENDING_SEQ + ++pendingCounter,
+          seq: PENDING_SEQ + nextPending(),
           author: { id: me, name: ctx.me.name },
           text,
           cipher: null,

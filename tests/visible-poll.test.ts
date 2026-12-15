@@ -6,17 +6,23 @@ import { visiblePoll } from "../modules/app-shell/visible-poll";
 // A hidden tab does not poll (#383); the skipped refresh follows when it is
 // shown again, offline nothing is asked.
 function fakeDocument() {
-  const listeners = new Set<() => void>();
-  return {
-    visibilityState: "visible" as DocumentVisibilityState,
-    addEventListener: (type: string, fn: () => void) => type === "visibilitychange" && listeners.add(fn),
-    removeEventListener: (type: string, fn: () => void) => type === "visibilitychange" && listeners.delete(fn),
+  class VisibilityTarget extends EventTarget {
+    visibilityState: DocumentVisibilityState = "visible";
+    readonly listeners = new Set<EventListenerOrEventListenerObject>();
+    override addEventListener(type: string, fn: EventListenerOrEventListenerObject | null) {
+      if (type === "visibilitychange" && fn) this.listeners.add(fn);
+      super.addEventListener(type, fn);
+    }
+    override removeEventListener(type: string, fn: EventListenerOrEventListenerObject | null) {
+      if (type === "visibilitychange" && fn) this.listeners.delete(fn);
+      super.removeEventListener(type, fn);
+    }
     set(state: DocumentVisibilityState) {
       this.visibilityState = state;
-      for (const fn of listeners) fn();
-    },
-    listeners,
-  };
+      this.dispatchEvent(new Event("visibilitychange"));
+    }
+  }
+  return new VisibilityTarget();
 }
 
 test("polls while visible, pauses while hidden and catches up when shown", () => {
@@ -25,7 +31,7 @@ test("polls while visible, pauses while hidden and catches up when shown", () =>
     const doc = fakeDocument();
     let online = true,
       runs = 0;
-    const stop = visiblePoll(() => runs++, 10_000, doc as unknown as Document, () => online);
+    const stop = visiblePoll(() => runs++, 10_000, doc, () => online);
     mock.timers.tick(10_000);
     assert.equal(runs, 1);
     // Hidden: the ticks pass without a request.

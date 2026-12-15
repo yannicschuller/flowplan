@@ -3,7 +3,7 @@
 // modules/app-shell/tab-title.ts): set while it is shown, the page's own title (the one
 // of app/layout.tsx) again for null and when leaving the workspace.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 
 export function DocumentTitle({ title }: { title: string | null }) {
   const original = useRef<string | null>(null);
@@ -13,11 +13,11 @@ export function DocumentTitle({ title }: { title: string | null }) {
       if (original.current !== null) document.title = original.current;
     };
   }, []);
-  useEffect(() => {
+  useSubscription(() => {
     const fallback = original.current;
     if (!title) {
       if (fallback !== null) document.title = fallback;
-      return;
+      return () => {};
     }
     document.title = title;
     // Streamed route metadata can restore the initial title after hydration.

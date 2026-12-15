@@ -4,7 +4,7 @@
 // backups; space owners can push their space into a Git repository; the
 // instance-wide Git export (EXPORT_GIT_*) is deprecated.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { FileText, MagnifyingGlass } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -88,10 +88,9 @@ export function MarkdownExportSettings({
       setChoices(result.pages);
     } catch (cause) {
       onError(actionMessage(cause));
-    } finally {
-      pending.current = false;
-      setBusy(false);
     }
+    pending.current = false;
+    setBusy(false);
   };
   const shown = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase(LOCALE_TAG);
@@ -179,10 +178,9 @@ export function MarkdownExportSettings({
                 setChoices(null);
               } catch (error) {
                 onError(actionMessage(error));
-              } finally {
-                pending.current = false;
-                setBusy(false);
               }
+              pending.current = false;
+              setBusy(false);
             }}
           >
             <span className="admin-search inline-flex items-center gap-fixed-8 p-[0_theme(--spacing-fixed-10)] [background:var(--bg)] text-muted-foreground">

@@ -50,8 +50,8 @@ try {
     })
     for (let i = 0; i < 150; i++) {
       if (c.exitCode != null) throw new Error("Server exit")
-      const res = await fetch(origin + "/api/health").catch(() => null)
-      if (res?.ok) return
+      const [probe] = await Promise.allSettled([fetch(origin + "/api/health")])
+      if (probe.status === "fulfilled" && probe.value.ok) return
       await sleep(250)
     }
     throw new Error("Health timeout")

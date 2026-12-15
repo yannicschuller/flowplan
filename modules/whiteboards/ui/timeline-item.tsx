@@ -50,16 +50,21 @@ function useBoundRecords(pageId: string | undefined) {
     let alive = true;
     let issued = 0, applied = 0;
     const load = async () => {
-      const request = ++issued;
-      try {
+      issued += 1;
+      const request = issued;
+      const read = async () => {
         // Loading ahead does not count as visiting the database.
         const page = await api<{ role?: string; database?: { fields: Field[] }; rows?: Row[]; readOnlyFields?: string[] }>(`/api/pages/${pageId}`, undefined, {
           "X-Flowplan-Prefetch": "1",
         });
+        if (!page.database) throw new Error("not a database");
+        return { page, database: page.database };
+      };
+      try {
+        const { page, database } = await read();
         if (!alive || request < applied) return;
         applied = request;
-        if (!page.database) throw new Error("not a database");
-        const data = { fields: page.database.fields, rows: page.rows || [], readOnly: new Set(page.readOnlyFields || []), canEdit: page.role !== "viewer" && page.role !== "commenter" };
+        const data = { fields: database.fields, rows: page.rows || [], readOnly: new Set(page.readOnlyFields || []), canEdit: page.role !== "viewer" && page.role !== "commenter" };
         setResult({ pageId, data, error: "" });
       } catch (e) {
         if (!alive || request < applied) return;
@@ -96,17 +101,17 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
   const t = useT();
   const board = useBoard();
   const colors = useBoardColors();
-  const stored = useMemo(() => parseTimeline(item.timeline), [item.timeline]);
+  const stored = parseTimeline(item.timeline);
   const source = stored?.source;
   const bound = useBoundRecords(board && source ? source.pageId : undefined);
   const live = useMemo(() => {
     if (!stored || !source || !bound.data) return null;
     return boundTimeline(source, bound.data.fields, bound.data.rows, t("Ohne", "None"));
   }, [stored, source, bound.data, t]);
-  const data = useMemo<TimelineData | null>(() => {
+  const data: TimelineData | null = (() => {
     if (!stored || !source) return stored;
     return { ...stored, lanes: live?.valid ? live.lanes : [], bars: live?.valid ? live.bars : [] };
-  }, [stored, source, live]);
+  })();
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const today = todayKey();
@@ -116,10 +121,7 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
     const moved = d && (d.days || d.lane !== undefined) ? changeBar(data, d.bar, { operation: d.operation, days: d.days, lane: d.lane }) : data;
     return timelineLayout(item, moved, { today: data.today === false ? undefined : today, locale: LOCALE_TAG, weekLabel: t("KW", "W") });
   }, [data, drag, item, today, t]);
-  const background = useMemo(
-    () => (shown ? colors.markup(timelineBackground(item, shown, item.text || ""), [], colors.fill("#ffffff")) : ""),
-    [shown, item, colors],
-  );
+  const background = shown ? colors.markup(timelineBackground(item, shown, item.text || ""), [], colors.fill("#ffffff")) : "";
   if (!data || !shown)
     return (
       <g transform={transform}>
@@ -176,10 +178,9 @@ export function TimelineItemView({ item, transform }: { item: WhiteboardItem; tr
       await api("/api/command", { action: "row.update", pageId: source.pageId, rowId: row.id, version: row.version, cells });
     } catch (error) {
       board.onError(errorMessage(error) ?? "");
-    } finally {
-      bound.reload();
-      setDrag(null);
     }
+    bound.reload();
+    setDrag(null);
   };
   return (
     <g transform={transform} className={`wb-timeline${editable ? " editable" : ""}`}>

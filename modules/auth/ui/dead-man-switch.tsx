@@ -60,16 +60,19 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
     | ({ action: "deadman.save" | "deadman.preview" } & ReturnType<typeof body>);
   const act = async <Result,>(input: Command) => {
     setBusy(true);
-    try {
-      const result = await api<Result>("/api/command", input);
-      await load().catch((cause) => onError(accountMessage(cause)));
-      return result ?? true;
-    } catch (e) {
-      onError(accountMessage(e));
-      return null;
-    } finally {
+    const work = async () => {
+      try {
+        const result = await api<Result>("/api/command", input);
+        await load().catch((cause) => onError(accountMessage(cause)));
+        return result ?? true;
+      } catch (e) {
+        onError(accountMessage(e));
+        return null;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   if (!data)
     return (

@@ -86,9 +86,8 @@ export function MediaTargetDialog({
       );
     } catch (e) {
       setError(serverMessage((e as Error).message) || t("Das hat nicht geklappt.", "That didn't work."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   return (
     <Modal sheet

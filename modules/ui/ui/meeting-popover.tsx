@@ -7,7 +7,8 @@
 // elsewhere closes it as well. On phones it is a bottom sheet. Also the
 // editor of a record's property (modules/databases/ui/record-property-value.tsx,
 // #519).
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSubscription, useLayoutSync } from "./effects";
+import { useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "./ui";
 import { usePhone } from "@/modules/ui/ui/use-phone";
@@ -40,10 +41,9 @@ export function AnchoredPopover({
     const box = anchor.getBoundingClientRect();
     return { left: Math.max(8, box.left), top: box.bottom + 4 };
   });
-  const close = useRef(onClose);
-  close.current = onClose;
+  const closeFromListener = useEffectEvent(onClose);
 
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (phone) return;
     const position = () => {
       const el = panel.current;
@@ -70,22 +70,22 @@ export function AnchoredPopover({
     };
   }, [phone, anchor]);
 
-  useEffect(() => {
-    if (phone) return;
+  useSubscription(() => {
+    if (phone) return () => {};
     const away = (e: Event) => {
       const target = e.target as Node;
       if (panel.current?.contains(target) || anchor?.contains(target)) return;
       // The list of a select or search inside the panel goes to the
       // dialog or the window, outside the panel.
       if (target instanceof Element && target.closest(".fp-select-list, [data-radix-popper-content-wrapper]")) return;
-      close.current("away");
+      closeFromListener("away");
     };
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [phone, anchor]);
 
   const escape = () => {
-    close.current("escape");
+    onClose("escape");
     (focusBack ?? anchor)?.focus({ preventScroll: true });
   };
   if (phone)

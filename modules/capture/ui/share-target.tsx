@@ -45,9 +45,8 @@ export function ShareTarget({ title, text, url }: { title: string; text: string;
     } catch (e) {
       setError(e instanceof Error ? e.message : friendlyError(e));
       setWithArticle(false);
-    } finally {
-      setClipping(false);
     }
+    setClipping(false);
   }
   const load = useCallback((signal: AbortSignal) => {
     const query = requested ? `?workspace=${requested}` : "";

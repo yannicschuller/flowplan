@@ -57,12 +57,13 @@ export function MyTaskAssignDialog({
   const save = async (people: string[]) => {
     if (busy || !data) return;
     setBusy(true);
-    try {
+    const work = async () => {
       const names = people.map((id) => data.people.find((p) => p.id === id)?.name ?? "").filter(Boolean);
       if (await onSave(people, names, data.self)) onClose();
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const single = items.length === 1;
   const loading = (

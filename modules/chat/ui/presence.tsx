@@ -121,7 +121,13 @@ export function usePresence(workspaceId: string | null, { fresh = false, viewer 
       stop?.();
     };
   }, [workspaceId, fresh, viewer]);
-  useSyncExternalStore(subscribe, snapshot, () => 0);
+  const seen = useSyncExternalStore(subscribe, snapshot, () => 0);
+  return peopleOf(workspaceId, viewer, seen);
+}
+// `seen` (the store's revision) is an argument so the React Compiler re-reads
+// the mutable `entries` map whenever the store changed, not only when the
+// workspace or viewer did.
+function peopleOf(workspaceId: string | null, viewer: string | undefined, _seen: number) {
   const entry = workspaceId ? entries.get(workspaceId) : undefined;
   if (viewer && entry?.viewer && viewer !== entry.viewer) return NONE;
   return entry?.people ?? NONE;

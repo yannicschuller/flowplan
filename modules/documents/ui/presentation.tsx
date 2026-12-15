@@ -8,8 +8,8 @@
 // one landscape page each through the usual print path.
 import { enterFullscreen, leaveFullscreen } from "@/modules/shared/fullscreen";
 import { prefersReducedMotion } from "@/modules/ui/motion";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Sun, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ReadOnlyDocument } from "./read-only-document";
@@ -49,8 +49,8 @@ export function buildDeck(html: string, title: string): Deck {
 export function FittedSlide({ html, animate }: { html: string; animate: boolean }) {
   const stage = useRef<HTMLDivElement>(null),
     slide = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useLayoutEffect(() => {
+  const [fitted, setFitted] = useState({ html, scale: 1 });
+  useLayoutSync(() => {
     const outer = stage.current,
       inner = slide.current;
     if (!outer || !inner) return;
@@ -58,7 +58,8 @@ export function FittedSlide({ html, animate }: { html: string; animate: boolean 
       const width = inner.offsetWidth,
         height = inner.offsetHeight;
       if (!width || !height) return;
-      setScale(Math.min(1.6, (outer.clientWidth * 0.94) / width, (outer.clientHeight * 0.92) / height));
+      const scale = Math.min(1.6, (outer.clientWidth * 0.94) / width, (outer.clientHeight * 0.92) / height);
+      setFitted((previous) => previous.html === html && previous.scale === scale ? previous : { html, scale });
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -71,7 +72,7 @@ export function FittedSlide({ html, animate }: { html: string; animate: boolean 
       <div
         className={`presentation-slide absolute top-[50%] left-[50%] w-fixed-960 [transform-origin:center_center]${animate ? " animate" : ""}`}
         ref={slide}
-        style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+        style={{ transform: `translate(-50%, -50%) scale(${fitted.html === html ? fitted.scale : 1})` }}
       >
         <ReadOnlyDocument html={html} className="presentation-document" />
       </div>
@@ -79,9 +80,14 @@ export function FittedSlide({ html, animate }: { html: string; animate: boolean 
   );
 }
 
+// `slide` is only an input: the compiler caches by it, so each slide re-reads the motion setting.
+function reducedMotionAt(_slide: number) {
+  return prefersReducedMotion();
+}
+
 export function Presentation({ html, title, onClose }: { html: string; title: string; onClose: () => void }) {
   const t = useT();
-  const deck = useMemo(() => buildDeck(html, title), [html, title]);
+  const deck = buildDeck(html, title);
   const count = deck.slides.length;
   const [index, setIndex] = useState(0),
     [dark, setDark] = useState(() => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark"),
@@ -93,22 +99,18 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     printRoot = useRef<HTMLDivElement>(null),
     channel = useRef<BroadcastChannel | null>(null),
     deckId = useRef(""),
-    startedAt = useRef(Date.now()),
-    indexRef = useRef(0),
-    closeRef = useRef(onClose);
-  indexRef.current = index;
-  closeRef.current = onClose;
-  const go = useCallback(
-    (to: number) => setIndex(Math.max(0, Math.min(count - 1, to))),
-    [count],
-  );
+    startedAt = useRef(Date.now());
+  const go = (to: number) => setIndex(Math.max(0, Math.min(count - 1, to)));
+  const currentSlide = useEffectEvent(() => index);
+  const goFromEvent = useEffectEvent(go);
+  const closePresentation = useEffectEvent(onClose);
   // Full screen while the browser allows it; leaving it ends the presentation.
   useSubscription(() => {
     const el = root.current;
     let entered = false;
     const change = () => {
       if (document.fullscreenElement) entered = true;
-      else if (entered) closeRef.current();
+      else if (entered) closePresentation();
     };
     document.addEventListener("fullscreenchange", change);
     enterFullscreen(el);
@@ -119,7 +121,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     };
   }, []);
   // The look of the slides: the page's colours change along, and come back.
-  useEffect(() => {
+  useLayoutSync(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     syncThemeColor();
   }, [dark]);
@@ -128,7 +130,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
   useSubscription(() => {
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const at = indexRef.current;
+      const at = currentSlide();
       const step: Record<string, number> = {
         ArrowRight: at + 1,
         ArrowDown: at + 1,
@@ -145,7 +147,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeRef.current();
+        closePresentation();
         return;
       }
       if (!(e.key in step)) return;
@@ -153,13 +155,13 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
       if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
       e.preventDefault();
       e.stopPropagation();
-      go(step[e.key]);
+      goFromEvent(step[e.key]);
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [count, go]);
+  }, [count]);
   // The presenter view: answers its hello with the slides, follows its steps.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (typeof BroadcastChannel === "undefined") return;
     deckId.current = crypto.randomUUID();
     const bc = new BroadcastChannel(presenterChannel(deckId.current));
@@ -168,8 +170,8 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
       const message = event.data;
       if (message?.type === "hello") {
         setPresenter(true);
-        bc.postMessage({ type: "deck", deck, index: indexRef.current, startedAt: startedAt.current } satisfies PresenterMessage);
-      } else if (message?.type === "go" && Number.isInteger(message.index)) go(message.index);
+        bc.postMessage({ type: "deck", deck, index: currentSlide(), startedAt: startedAt.current } satisfies PresenterMessage);
+      } else if (message?.type === "go" && Number.isInteger(message.index)) goFromEvent(message.index);
       else if (message?.type === "end") setPresenter(false);
     };
     return () => {
@@ -177,30 +179,36 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
       bc.close();
       channel.current = null;
     };
-  }, [deck, go]);
-  useEffect(() => {
+  }, [deck]);
+  useLayoutSync(() => {
     channel.current?.postMessage({ type: "index", index } satisfies PresenterMessage);
   }, [index]);
-  useEffect(() => {
-    if (idle) return;
-    const timer = setTimeout(() => setIdle(true), 2500);
+  useSubscription(() => {
+    if (idle) return () => {};
+    const timer = setTimeout(() => {
+      if (currentSlide() === index) setIdle(true);
+    }, 2500);
     return () => clearTimeout(timer);
   }, [idle, index]);
   // Printing: all slides once, then the print path with the copy.
-  useEffect(() => {
-    if (!printing) return;
+  useSubscription(() => {
+    if (!printing) return () => {};
+    let reset: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       if (printRoot.current) printPage(printRoot.current);
-      setTimeout(() => setPrinting(false), 1500);
+      reset = setTimeout(() => setPrinting(false), 1500);
     }, 900);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(reset);
+    };
   }, [printing]);
   const openPresenter = () => {
     const url = `/presenter?deck=${encodeURIComponent(deckId.current)}`;
     const view = window.open(url, "flowplan-presenter", "popup,width=1100,height=720");
     if (!view) location.assign(url);
   };
-  const reducedMotion = prefersReducedMotion();
+  const reducedMotion = reducedMotionAt(index);
   const slide = deck.slides[index];
   const interactive = (target: EventTarget | null) =>
     !!(target as HTMLElement | null)?.closest?.("a, button, input, textarea, select, summary, video, audio, iframe, details, .presentation-controls");

@@ -7,7 +7,8 @@
 // Escape, leaving the highlight and the card, or scrolling close it.
 // Placed like the popover (modules/document-model/comment-popover-layout.ts, --popover-left /
 // --popover-top). Loaded with the first preview.
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useRef } from "react";
 import { Check } from "@phosphor-icons/react";
 import type { InlineThread } from "@/modules/document-model/inline-comment-types";
 import { commentColorOf } from "@/modules/document-model/comment-colors";
@@ -31,7 +32,7 @@ export default function CommentPreview({
 }) {
   const t = useT();
   const root = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = root.current;
     if (!el) return;
     const p = placeCommentPopover({
@@ -44,7 +45,7 @@ export default function CommentPreview({
     el.dataset.side = p.side;
     placeFixed(el, p.left, p.top);
     el.toggleAttribute("data-placed", true);
-  }, [anchor, thread.id]);
+  }, [anchor]);
   const first = thread.messages[0];
   const replies = Math.max(0, thread.messageCount - 1);
   const text = first && !first.deleted ? shortComment(first.body) : t("Kommentar gelöscht", "Comment deleted");

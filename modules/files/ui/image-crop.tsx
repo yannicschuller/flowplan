@@ -8,7 +8,7 @@
 // Nothing is drawn into the file: the result is a view (modules/files/image-view.ts).
 import "@/modules/files/ui/image-crop.css";
 import { useDebouncedValue } from "@/modules/ui/ui/browser-effects";
-import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowClockwise, ArrowCounterClockwise, FlipHorizontal, FlipVertical } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -58,9 +58,9 @@ export function ImageCropDialog({
   const ratioValue = (name: Ratio) => (name === "free" ? null : name === "original" ? aspect : name === "1:1" ? 1 : name === "4:3" ? 4 / 3 : 16 / 9);
 
   // The whole picture, turned and mirrored.
-  const showImage = useCallback((img: HTMLImageElement | null) => {
+  const showImage = (img: HTMLImageElement | null) => {
     if (img?.parentElement) return showView(img.parentElement, img, turn);
-  }, [turn]);
+  };
   // The size in the picture's pixels, announced once it rests.
   const pixels = oriented ? `${Math.round(rect.w * oriented.width)} × ${Math.round(rect.h * oriented.height)}` : "";
   const said = useDebouncedValue(pixels, 300);

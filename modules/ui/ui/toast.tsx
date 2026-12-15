@@ -15,7 +15,8 @@
 //   inert while presenting or switching workspaces, and the toast stays
 //   readable and clickable above the presentation and the viewers
 //   (--z-toast); into the element shown full screen while there is one.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ArrowCounterClockwise, Check, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -88,26 +89,26 @@ export function Toaster() {
   const keyHints = useKeyboardHints();
   const toast = useSyncExternalStore(subscribe, currentToast, () => null);
   const ref = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(false);
+  const [pausedId, setPausedId] = useState<Shown["id"] | null>(null);
+  const paused = pausedId === toast?.id;
   // Where it is rendered: <body>, or the element shown full screen (the
   // presentation) – the top layer covers everything outside it.
   const [host, setHost] = useState<Element | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const place = () => setHost(document.fullscreenElement ?? document.body);
     place();
     document.addEventListener("fullscreenchange", place);
     return () => document.removeEventListener("fullscreenchange", place);
   }, []);
   // The timer: restarts for each toast, waits while paused.
-  useEffect(() => {
-    if (!toast || paused) return;
+  useSubscription(() => {
+    if (!toast || paused) return () => {};
     const timer = setTimeout(() => dismissToast(toast.id), toast.duration ?? (toast.tone === "error" ? 8000 : 5000));
     return () => clearTimeout(timer);
   }, [toast, paused]);
-  useEffect(() => setPaused(false), [toast?.id]);
   // Mod+Z while an undo offer is visible.
-  useEffect(() => {
-    if (toast?.tone !== "undo" || !toast.action) return;
+  useSubscription(() => {
+    if (toast?.tone !== "undo" || !toast.action) return () => {};
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || !eventMatches(e, UNDO_COMBO, keyHints.mac)) return;
       const focus = document.activeElement;
@@ -132,11 +133,11 @@ export function Toaster() {
       ref={ref}
       key={toast.id}
       className={`toast toast-${toast.tone}${toast.tone === "error" ? " toast-error" : ""}`}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
+      onPointerEnter={() => setPausedId(toast.id)}
+      onPointerLeave={() => setPausedId(null)}
+      onFocus={() => setPausedId(toast.id)}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
+        if (!e.currentTarget.contains(e.relatedTarget)) setPausedId(null);
       }}
     >
       {toast.tone === "error" ? (

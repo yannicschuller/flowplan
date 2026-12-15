@@ -12,7 +12,8 @@
 // document, closing at once, which presses outside count, and Radix's notion
 // of "using the keyboard".
 
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 
 export type EscapeLayer = (event: KeyboardEvent) => void;
 
@@ -41,8 +42,8 @@ export function useEscapeLayer(open: boolean, handler: EscapeLayer): void {
   useLayoutEffect(() => {
     latest.current = handler;
   });
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     return pushEscapeLayer((event) => latest.current(event));
   }, [open]);
 }
@@ -60,7 +61,7 @@ export function keepKeysGoing(event: { preventBaseUIHandler?: () => void }) {
 // another one never finds the old one still there (offline-keep.spec.ts).
 export function useUnmountOnClose(open: boolean): RefObject<{ unmount: () => void } | null> {
   const actions = useRef<{ unmount: () => void } | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!open) actions.current?.unmount();
   }, [open]);
   return actions;
@@ -96,7 +97,7 @@ export function radixUsingKeyboard(): boolean {
 // phone did not close it (document-blocks.spec.ts).
 export function useOutsidePressArmed(open: boolean): () => boolean {
   const opened = useRef({ at: 0, armed: false });
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!open) return;
     opened.current = { at: performance.now(), armed: false };
     const timer = setTimeout(() => (opened.current.armed = true));

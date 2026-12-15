@@ -9,7 +9,7 @@
 // Each group folds by its heading (#744, modules/settings/settings-nav-groups.ts): the
 // choice is remembered on the device; the group of the open section can't
 // be folded (its toggle is disabled) and search results never fold.
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
 import { searchSettings, settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
@@ -107,7 +107,7 @@ export function SettingsNav({
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const results = useMemo(() => (searchOn && query.trim() ? searchSettings(searchable, query, tx) : null), [searchOn, query, searchable, tx]);
+  const results = useMemo(() => searchOn && query.trim() ? searchSettings(searchable, query, tx) : null, [searchOn, query, searchable, tx]);
   const nav = useRef<HTMLDivElement>(null);
   const activeArea = current?.area;
   const activeId = current?.id;

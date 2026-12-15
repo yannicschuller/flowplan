@@ -300,7 +300,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain]);
+  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, t]);
   return (
     <div
       ref={ref}

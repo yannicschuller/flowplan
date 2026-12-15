@@ -66,7 +66,9 @@ async function load(job: Job) {
   if (!response.ok) return;
   const length = Number(response.headers.get("content-length") || 0);
   if (length > MAX_BYTES) {
-    void response.body?.cancel().catch(() => {});
+    response.body?.cancel().catch((error) => {
+      if (!signal.aborted && error?.name !== "AbortError") console.debug("Prefetch cancellation failed");
+    });
     return;
   }
   const text = await response.text();
@@ -85,13 +87,12 @@ function pump() {
   while (active < MAX_ACTIVE && queue.length) {
     const job = queue.shift()!;
     active++;
-    const run = load(job)
-      .catch(() => undefined)
-      .finally(() => {
-        active--;
-        if (inflight.get(job.key) === run) inflight.delete(job.key);
-        pump();
-      });
+    const run = Promise.allSettled([load(job)]).then(([result]) => {
+      active--;
+      if (inflight.get(job.key) === run) inflight.delete(job.key);
+      pump();
+      return result.status === "fulfilled" ? result.value : undefined;
+    });
     inflight.set(job.key, run);
   }
 }

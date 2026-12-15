@@ -18,7 +18,7 @@ import { findBoardLink, hostPreview, remotePictures, type FoundLink } from "./li
 import { boardEmbed, embedForUrl, linkPreviewSchema, webUrl, type PlayerEmbed } from "@/modules/whiteboards/whiteboard-embeds";
 import { embedFromUrl } from "@/modules/document-model/embed-providers";
 import { keptLinks, soleUrl, tablePageLinks, type LinkPreview } from "@/modules/whiteboards/whiteboard-tables";
-import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
+import type { Point, WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import type { BoardApi } from "@/modules/whiteboards/ui/board-api";
 import { askBeforeOpening } from "@/modules/ui/external-links";
 
@@ -47,18 +47,19 @@ export function useBoardLinks(
   api: Pick<BoardApi, "pageId" | "editable" | "guest" | "items" | "itemsMap" | "change" | "setProps" | "addItem" | "setSelection" | "center" | "svg" | "view">,
   addEmbed: (embed: PlayerEmbed, url: string) => void,
 ) {
-  const ref = useLiveRef(api);
+  const liveRef = useLiveRef(api);
   const [playing, setPlaying] = useState<string | null>(null);
   const store = useCallback((id: string, props: Partial<WhiteboardItem>) => {
-    const board = ref.current;
+    const board = liveRef.current;
     board?.itemsMap.doc?.transact(() => board.setProps(id, props), PREVIEW);
-  }, [ref]);
+  }, [liveRef]);
 
   // A link card for a page: placed at once with the host as its title, the
   // preview filled in when the server has one. An address the server finds
   // a player for (oEmbed of the allowlist) becomes that player.
-  const addLink = (raw: string, at = ref.current?.center()) => {
-    const board = ref.current;
+  const addLink = (raw: string, pos?: Point) => {
+    const at = pos === undefined ? liveRef.current?.center() : pos;
+    const board = liveRef.current;
     if (!board || !at) return false;
     const url = webUrl(raw);
     if (!url) return false;
@@ -74,8 +75,8 @@ export function useBoardLinks(
     if (!url.startsWith("https:") || board.guest) return true;
     const { itemsMap, pageId } = board;
     lookup(pageId, url).then((link) => {
-      if (ref.current?.itemsMap !== itemsMap || !ref.current.editable || ref.current.guest) return;
-      const item = ref.current.itemsMap.get(id);
+      if (liveRef.current?.itemsMap !== itemsMap || !liveRef.current.editable || liveRef.current.guest) return;
+      const item = liveRef.current.itemsMap.get(id);
       if (!item || !link || item.get("url") !== url) return;
       if (link.kind === "player")
         store(id, { src: link.src, text: link.provider, preview: kept(link)!, h: Math.round((w * 300) / 480) });
@@ -89,7 +90,7 @@ export function useBoardLinks(
   };
   // Pasting a lone address (whiteboard.tsx onPaste).
   const pasteLink = (text: string) => {
-    if (!ref.current?.editable) return false;
+    if (!liveRef.current?.editable) return false;
     const url = soleUrl(text);
     if (!url) return false;
     const embed = embedForUrl(url);
@@ -114,11 +115,11 @@ export function useBoardLinks(
   const editable = api.editable && !guest;
   useSubscription(() => {
     const timer = editable ? setTimeout(() => {
-      const board = ref.current;
+      const board = liveRef.current;
       if (!board || !board.editable || board.guest || board.items !== items) return;
       const { pageId, itemsMap } = board;
       const now = (id: string): Pick<WhiteboardItem, "cells" | "links" | "url" | "preview" | "src"> | undefined => {
-        if (ref.current?.itemsMap !== itemsMap || !ref.current.editable || ref.current.guest) return;
+        if (liveRef.current?.itemsMap !== itemsMap || !liveRef.current.editable || liveRef.current.guest) return;
         return itemsMap.get(id)?.toJSON();
       };
       for (const item of items) {
@@ -160,7 +161,7 @@ export function useBoardLinks(
       }
     }, 1200) : undefined;
     return () => clearTimeout(timer);
-  }, [items, editable, ref, store]);
+  }, [items, editable, liveRef, store]);
 
   return {
     addLink,

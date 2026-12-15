@@ -768,7 +768,7 @@ export function PhoneTools({
  * long-press menu (Android) and a right-click open the same.
  */
 export function useLongPress(onPress: (id: string, at: { x: number; y: number }) => void) {
-  const press = useLiveRef(onPress);
+  const pressRef = useLiveRef(onPress);
   const state = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const swallow = useRef(false);
   const stop = () => {
@@ -780,7 +780,7 @@ export function useLongPress(onPress: (id: string, at: { x: number; y: number })
     stop();
     swallow.current = true;
     nativeHaptic("light");
-    press.current?.(id, at);
+    pressRef.current?.(id, at);
   };
   return {
     bind: (id: string) => ({
@@ -1254,7 +1254,7 @@ export function PhoneRecordMenu({
  * code); a gesture that started up or down stays a scroll.
  */
 export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void) | null, onNext: (() => void) | null) {
-  const handlers = useLiveRef({ onPrevious, onNext });
+  const handlersRef = useLiveRef({ onPrevious, onNext });
   useSubscription(() => {
     if (!root) return () => {};
     let start: { x: number; y: number; time: number; axis: "x" | "y" | null; id: number } | null = null;
@@ -1288,7 +1288,7 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
       // Text being selected is not a swipe.
       if (String(window.getSelection?.() || "").length) return;
       const outcome = swipeOutcome(dx, root.clientWidth || 360, velocity);
-      const go = outcome === "primary" ? handlers.current?.onPrevious : outcome === "reveal" ? handlers.current?.onNext : null;
+      const go = outcome === "primary" ? handlersRef.current?.onPrevious : outcome === "reveal" ? handlersRef.current?.onNext : null;
       if (!go) return;
       nativeHaptic("light");
       go();
@@ -1304,5 +1304,5 @@ export function useRecordSwipe(root: HTMLElement | null, onPrevious: (() => void
       root.removeEventListener("pointerup", up);
       root.removeEventListener("pointercancel", cancel);
     };
-  }, [root, handlers]);
+  }, [root, handlersRef]);
 }

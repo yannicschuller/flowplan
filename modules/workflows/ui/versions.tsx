@@ -5,7 +5,7 @@
 // changed with their settings before and after) and can become the draft –
 // never the active version directly.
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode, useMemo } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { WorkflowErrorHandler } from "./workflow-error-handler";
 import { api } from "@/modules/ui/ui/ui";
@@ -51,7 +51,7 @@ export function VersionsView({
   canRestore: boolean;
   onRestored: () => void;
   onError: WorkflowErrorHandler;
-  renderGraph: (graph: WorkflowGraph, marks: Map<string, "added" | "changed">) => ReactNode;
+  renderGraph: (graph: WorkflowGraph) => ReactNode;
 }) {
   const t = useStableT();
   const [open, setOpen] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function VersionsView({
       throw error;
     }
   }, !!open);
-  const entries = useMemo<Entry[]>(() => {
+  const entries: Entry[] = useMemo<Entry[]>(() => {
     if (!data) return [];
     const v: Entry[] = data.versions.map((x) => ({
       id: x.id,
@@ -86,8 +86,7 @@ export function VersionsView({
     const d: Entry[] = data.drafts.map((x) => ({ id: x.id, kind: "draft", at: Date.parse(x.createdAt.includes("T") ? x.createdAt : `${x.createdAt.replace(" ", "T")}Z`), who: x.createdBy?.name || "", title: t("Entwurfsstand", "Draft state") }));
     return [...v, ...d].sort((a, b) => b.at - a.at);
   }, [data, activeId, t]);
-  const diff = useMemo(() => (graph && current ? graphDiff(graph, current) : null), [graph, current]);
-  const marks = useMemo(() => new Map<string, "added" | "changed">(), []);
+  const diff = graph && current ? graphDiff(graph, current) : null;
   if (!data) return <p className="muted">{t("Versionen werden geladen …", "Loading versions …")}</p>;
   return (
     <section className="mt-2.5 display-grid grid-cols-[minmax(13.75rem,18.75rem)_minmax(0,1fr)] gap-3.5 wf-tablet:grid-cols-[minmax(0,1fr)]" aria-label={t("Versionen", "Versions")}>
@@ -125,15 +124,14 @@ export function VersionsView({
                       onRestored();
                     } catch (e) {
                       onError(e);
-                    } finally {
-                      setBusy(false);
                     }
+                    setBusy(false);
                   }}
                 >
                   <ArrowCounterClockwise /> {t("Als Entwurf wiederherstellen", "Restore as the draft")}
                 </button>
               )}
-              <div className="wf-version-graph">{renderGraph(graph, marks)}</div>
+              <div className="wf-version-graph">{renderGraph(graph)}</div>
             </>
           )}
         </div>

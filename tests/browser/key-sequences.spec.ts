@@ -13,7 +13,7 @@ test("G, then T / I / H go to My tasks, the inbox and home; not while typing", a
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.goto(`${origin}/#home`);
   await expect(page.locator("aside.sidebar")).toBeVisible();
-  await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await Promise.allSettled([page.locator("body").click({ position: { x: 5, y: 5 } })]);
 
   await page.keyboard.press("g");
   await expect(page.locator(".toast").getByText("G …")).toBeVisible();

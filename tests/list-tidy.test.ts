@@ -55,9 +55,11 @@ test("the first item, a filled item and an item with subtasks keep the usual Bac
   s = state(bullet("Eins", "", "Drei"));
   s = s.apply(s.tr.setSelection(TextSelection.create(s.doc, 11)));
   assert.equal(s.selection.$from.parent.content.size, 0);
-  let next: EditorState | null = null;
-  deleteEmptyItemBackward(s, (tr) => (next = s.apply(tr)));
-  assert.equal((next as unknown as EditorState).doc.firstChild?.childCount, 2);
+  const dispatched: EditorState[] = [];
+  deleteEmptyItemBackward(s, (tr) => dispatched.push(s.apply(tr)));
+  const next = dispatched.at(-1);
+  assert.ok(next);
+  assert.equal(next.doc.firstChild?.childCount, 2);
 });
 
 test("task and bullet lists that end up side by side become one list; ordered lists stay apart", () => {

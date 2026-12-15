@@ -7,7 +7,7 @@
 // switch). API keys are only ever sent, never shown:
 // the server answers with "stored · ends in …abcd" at most (modules/ai).
 import { aiError } from "./ai-error";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -325,10 +325,10 @@ function FetchModels({
     [error, setError] = useState("");
   const list = useRef<HTMLDivElement>(null),
     field = useRef<HTMLInputElement>(null);
-  const shown = useMemo(() => {
+  const shown = (() => {
     const q = query.trim().toLowerCase();
     return (models || []).filter((m) => m.toLowerCase().includes(q));
-  }, [models, query]);
+  })();
   const listId = `${idPrefix}-model-list`;
   async function load() {
     setBusy(true);
@@ -341,9 +341,8 @@ function FetchModels({
     } catch (e) {
       setOpen(false);
       setError(t("Modelle konnten nicht abgerufen werden: ", "Could not fetch the models: ") + aiError(e, apiKey));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   const pick = (model: string) => {
     onPick(model);
@@ -461,9 +460,8 @@ function TestButton({ url, disabled, onError }: { url: string; disabled: boolean
             setResult(await api<TestResult>(url, {}));
           } catch (e) {
             onError(aiError(e));
-          } finally {
-            setBusy(false);
           }
+          setBusy(false);
         }}
       >
         {busy ? t("Wird getestet …", "Testing …") : t("Verbindung testen", "Test connection")}
@@ -500,36 +498,38 @@ function OllamaModels({ onPick, onError }: { onPick: (model: string) => void; on
   async function pull() {
     setBusy(true);
     setProgress({ status: t("Startet …", "Starting …") });
-    try {
-      const response = await fetch("/api/ai/admin/pull", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: name.trim() }) });
-      if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(serverMessage(data.error || "Herunterladen fehlgeschlagen."));
-      }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        const parts = buffer.split("\n");
-        if (!done) buffer = parts.pop() || "";
-        for (const part of parts) {
-          if (!part.trim()) continue;
-          const data = JSON.parse(part);
-          if (data.error) throw new Error(serverMessage(data.error));
-          setProgress(data);
+    const download = async () => {
+        const response = await fetch("/api/ai/admin/pull", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: name.trim() }) });
+        if (!response.ok || !response.body) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(serverMessage(data.error || "Herunterladen fehlgeschlagen."));
         }
-        if (done) break;
-      }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          buffer += decoder.decode(value, { stream: !done });
+          const parts = buffer.split("\n");
+          if (!done) buffer = parts.pop() || "";
+          for (const part of parts) {
+            if (!part.trim()) continue;
+            const data = JSON.parse(part);
+            if (data.error) throw new Error(serverMessage(data.error));
+            setProgress(data);
+          }
+          if (done) break;
+        }
       setName("");
       await load();
+    };
+    try {
+      await download();
     } catch (e) {
       setProgress(null);
       onError(aiError(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   const share = progress?.total ? Math.round(((progress.completed || 0) / progress.total) * 100) : null;
   return (
@@ -663,20 +663,23 @@ export function AdminAi({ onError, onChange, part = "provider" }: { onError: (me
         e.preventDefault();
         if (!dirty || busy) return;
         setBusy(true);
-        try {
-          // Rows without a model name are left out.
-          const settings = { ...draft, prices: (draft.prices || []).filter((p) => p.model.trim()) };
-          await api("/api/command", { action: "admin.ai", settings, ...keyChange });
-          setKeyChange((current) => current === keyChange ? {} : current);
-          if (!await reload(keyChange.apiKey)) return;
-          setDraft((current) => current === edits ? null : current);
-          setFormKey((k) => k + 1);
-          await onChange?.();
-        } catch (err) {
-          onError(aiError(err, keyChange.apiKey));
-        } finally {
+        const work = async () => {
+          try {
+            // Rows without a model name are left out.
+            const settings = { ...draft, prices: (draft.prices || []).filter((p) => p.model.trim()) };
+            await api("/api/command", { action: "admin.ai", settings, ...keyChange });
+            setKeyChange((current) => current === keyChange ? {} : current);
+            if (!await reload(keyChange.apiKey)) return;
+            setDraft((current) => current === edits ? null : current);
+            setFormKey((k) => k + 1);
+            await onChange?.();
+          } catch (err) {
+            onError(aiError(err, keyChange.apiKey));
+          }
+        };
+        await work().finally(() => {
           setBusy(false);
-        }
+        });
       }}
     >
       {retry}
@@ -919,9 +922,8 @@ export function AiUserSwitch({ userId, name, allowed, onChange }: { userId: stri
             await onChange();
           } catch (error) {
             setError(aiError(error));
-          } finally {
-            setBusy(false);
           }
+          setBusy(false);
         }}
       />
       {error && <span role="alert">{error}</span>}
@@ -1229,7 +1231,7 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
   const [target, setTarget] = useState(""),
     [mode, setMode] = useState<"include" | "exclude">("exclude");
   // The workspace, its spaces and their pages as an indented list.
-  const options = useMemo(() => {
+  const options = (() => {
     const pages = boot.pages.filter((p) => !p.deleted_at && !p.journal_date);
     const children = new Map<string, typeof pages>();
     for (const p of pages) {
@@ -1249,7 +1251,7 @@ function AiAccessRules({ boot, view, command, saving }: { boot: Bootstrap; view:
       walk(`space:${s.id}`, 1);
     }
     return out;
-  }, [boot.pages, boot.spaces, boot.workspace, t]);
+  })();
   return (
     <SettingGroup
       id="ai-access"
@@ -1345,9 +1347,8 @@ function TargetAiBlock({ targetId, kind, onError }: BlockProps) {
                 setInfo({ ...info, ...(await api<typeof info>("/api/command", { action: "ai.block", targetId, kind, blocked: e.target.checked })) });
               } catch (err) {
                 onError(aiError(err));
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           />
           <span>

@@ -265,7 +265,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
     await expect(row).toHaveCount(0);
   } finally {
     release();
-    await page.unrouteAll({ behavior: "wait" }).catch(() => {});
+    await Promise.allSettled([page.unrouteAll({ behavior: "wait" })]);
   }
 });
 

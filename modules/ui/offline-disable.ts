@@ -42,7 +42,7 @@ export async function disableOffline() {
   // The app's files are of no use without the copy: their room is freed.
   // So are the shipped draw.io's (#454, modules/drawio/drawio-offline.ts).
   for (const name of await copies.names()) if (isStaticCache(name) || isDrawioCache(name)) await copies.remove(name);
-  await unregisterPeriodicSync().catch(() => undefined);
+  await Promise.allSettled([unregisterPeriodicSync()]);
   await notifyWorker();
   window.dispatchEvent(new Event(OFFLINE_CHANGED));
 }

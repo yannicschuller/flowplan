@@ -171,12 +171,10 @@ export const defaultSizes: Record<HomeWidgetKind, WidgetSize> = {
 };
 
 const widgetId = z.string().regex(/^[a-z0-9-]{1,40}$/i);
-export const widgetSchema = z.discriminatedUnion(
-  "kind",
-  homeWidgetKinds.map((kind) =>
-    z.object({ id: widgetId, kind: z.literal(kind), size: z.enum(widgetSizes), config: widgetConfigs[kind] }),
-  ) as unknown as [z.ZodObject<{ kind: z.ZodLiteral<HomeWidgetKind> }>],
-);
+const widgetOption = (kind: HomeWidgetKind) =>
+  z.object({ id: widgetId, kind: z.literal(kind), size: z.enum(widgetSizes), config: widgetConfigs[kind] });
+const [firstKind, ...otherKinds] = homeWidgetKinds;
+export const widgetSchema = z.discriminatedUnion("kind", [widgetOption(firstKind), ...otherKinds.map(widgetOption)]);
 export type HomeWidget = { [K in HomeWidgetKind]: { id: string; kind: K; size: WidgetSize; config: WidgetConfig<K> } }[HomeWidgetKind];
 
 // Header: nothing, a colour, a gradient or an image the person may see

@@ -15,8 +15,11 @@ type Scan = { keys: Map<string, string>; fileKeys: Map<string, Set<string>>; mod
 let scanned: { scan: Scan; parts: Parts } | null = null;
 const generated = () => {
   if (!scanned) {
-    const scan = scanSources(root) as unknown as Scan;
-    scanned = { scan, parts: catalogParts(scan) as unknown as Parts };
+    const scan: Scan = scanSources(root);
+    const parts = catalogParts(scan);
+    const routes: string[][] = parts.routes;
+    assert.ok(routes.every((route): route is [string, string] => route.length === 2));
+    scanned = { scan, parts: { ...parts, routes } };
   }
   return scanned;
 };

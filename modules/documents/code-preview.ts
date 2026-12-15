@@ -114,7 +114,7 @@ async function measureHtml(html: string, width: number) {
   shadow.append(body);
   document.body.append(host);
   try {
-    await Promise.all([...body.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)));
+    await Promise.allSettled([...body.querySelectorAll("img")].map((img) => img.decode()));
     // Its margins, and a little room for fonts the frame lays out wider.
     return Math.ceil(body.getBoundingClientRect().height + 16 + 8);
   } finally {
@@ -142,11 +142,13 @@ function htmlPreview(element: HTMLElement, text: string, done: (error: string | 
     const width = frame.clientWidth || element.clientWidth;
     if (!width || Math.abs(width - lastWidth) < 8) return;
     lastWidth = width;
-    void measureHtml(text, width).then(
+    measureHtml(text, width).then(
       (height) => {
         if (!cancelled) frame.style.height = `${Math.min(MAX_FRAME, Math.max(MIN_FRAME, height))}px`;
       },
-      () => undefined,
+      () => {
+        if (!cancelled) console.debug("HTML preview measurement failed");
+      },
     );
   };
   const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
@@ -183,7 +185,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
   const isCancelled = () => cancelled;
   element.dataset.previewState = "loading";
   element.dataset.previewKind = kind;
-  const done = (error: string | null) => {
+  const setPreviewResult = (error: string | null) => {
     if (cancelled) return;
     element.dataset.previewState = error ? "error" : "ready";
     if (error) {
@@ -195,7 +197,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
     }
     onResult?.(error);
   };
-  const fail = (error: unknown) => done(error instanceof Error && error.message ? error.message : tr("Die Vorschau konnte nicht erstellt werden.", "The preview could not be created."));
+  const fail = (error: unknown) => setPreviewResult(error instanceof Error && error.message ? error.message : tr("Die Vorschau konnte nicht erstellt werden.", "The preview could not be created."));
   if (!text.trim()) {
     element.dataset.previewState = "empty";
     const empty = document.createElement("p");
@@ -206,7 +208,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
     return () => void (cancelled = true);
   }
   if (text.length > MAX_PREVIEW_LENGTH) {
-    done(tr("Zu lang für eine Vorschau.", "Too long for a preview."));
+    setPreviewResult(tr("Zu lang für eine Vorschau.", "Too long for a preview."));
     return () => void (cancelled = true);
   }
   const loading = document.createElement("p");
@@ -215,12 +217,12 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
   element.replaceChildren(loading);
   switch (kind) {
     case "html":
-      stop = htmlPreview(element, text, done);
+      stop = htmlPreview(element, text, setPreviewResult);
       break;
     case "svg": {
       const result = svgImage(text);
-      if ("error" in result) done(result.error);
-      else picture(element, result.url, tr("SVG-Vorschau", "SVG preview"), done, isCancelled);
+      if ("error" in result) setPreviewResult(result.error);
+      else picture(element, result.url, tr("SVG-Vorschau", "SVG preview"), setPreviewResult, isCancelled);
       break;
     }
     case "mermaid":
@@ -233,7 +235,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
           void renderDiagram(text, theme).then((url) => {
             if (cancelled || run !== drawn) return;
             element.dataset.diagramTheme = theme;
-            picture(element, url, tr("Mermaid-Diagramm", "Mermaid diagram"), done, isCancelled);
+            picture(element, url, tr("Mermaid-Diagramm", "Mermaid diagram"), setPreviewResult, isCancelled);
           }, fail);
         };
         draw(pageDiagramTheme());
@@ -251,7 +253,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
               element,
               `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
               tr("Typst-Vorschau", "Typst preview"),
-              done,
+              setPreviewResult,
               isCancelled,
               (Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1]) || 0) * (4 / 3),
             ),
@@ -261,7 +263,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
     case "latex": {
       const formulas = latexFormulas(text);
       if (!formulas) {
-        done(tr("Die Vorschau zeigt Formeln (KaTeX), keine ganzen LaTeX-Dokumente.", "The preview shows formulas (KaTeX), not whole LaTeX documents."));
+        setPreviewResult(tr("Die Vorschau zeigt Formeln (KaTeX), keine ganzen LaTeX-Dokumente.", "The preview shows formulas (KaTeX), not whole LaTeX documents."));
         break;
       }
       void loadMath().then(({ renderMath }) => {
@@ -271,7 +273,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
         // KaTeX's own HTML (trust off); errors show in red in place.
         box.innerHTML = formulas.map((formula) => `<div class="code-preview-formula">${renderMath(formula, false)}</div>`).join("");
         element.replaceChildren(box);
-        done(null);
+        setPreviewResult(null);
       }, fail);
       break;
     }
@@ -293,7 +295,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
           image.referrerPolicy = "no-referrer";
         }
         element.replaceChildren(box);
-        done(null);
+        setPreviewResult(null);
       }, fail);
       break;
   }

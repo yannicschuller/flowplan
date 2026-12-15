@@ -30,8 +30,7 @@ export function UnlinkedMentions({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState("");
   const current = useDocumentScope(JSON.stringify([pageId, rowId]));
-  const load = useCallback(
-    async (first = false) => {
+  const load = useCallback(async (first = false) => {
       const own = () =>
         api<{ mentions: Mention[] }>(rowId ? `/api/pages/${pageId}/rows/${rowId}/unlinked` : `/api/pages/${pageId}/unlinked`);
       try {
@@ -41,9 +40,7 @@ export function UnlinkedMentions({
       } catch {
         if (current()) setMentions([]);
       }
-    },
-    [pageId, rowId, current],
-  );
+    }, [pageId, rowId, current]);
   useEffect(() => {
     setBusy("");
     setMentions([]);
@@ -74,22 +71,25 @@ export function UnlinkedMentions({
                   disabled={!!busy}
                   onClick={async () => {
                     setBusy(mention.rowId || mention.id);
-                    try {
-                      await api("/api/command", {
-                        action: "mention.link",
-                        pageId: mention.id,
-                        rowId: mention.rowId,
-                        targetId: pageId,
-                        targetRowId: rowId,
-                      });
-                      if (!current()) return;
-                      await load();
-                      if (current()) onLinked();
-                    } catch (e) {
-                      if (current()) onError(documentError(e));
-                    } finally {
+                    const work = async () => {
+                      try {
+                        await api("/api/command", {
+                          action: "mention.link",
+                          pageId: mention.id,
+                          rowId: mention.rowId,
+                          targetId: pageId,
+                          targetRowId: rowId,
+                        });
+                        if (!current()) return;
+                        await load();
+                        if (current()) onLinked();
+                      } catch (e) {
+                        if (current()) onError(documentError(e));
+                      }
+                    };
+                    await work().finally(() => {
                       if (current()) setBusy("");
-                    }
+                    });
                   }}
                 >
                   <LinkSimple size={14} /> {t("Verlinken", "Link||action")}

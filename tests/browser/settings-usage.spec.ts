@@ -172,8 +172,8 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect(page.locator(".limits-notice[data-kind='storage']")).toContainText("Dein Speicher ist voll (10 von 10 MB).", { timeout: 20_000 });
     expect(errors).toEqual([]);
   } finally {
-    await command(adminPage, { action: "admin.aiQuotas", rules: [] }).catch(() => {});
-    await command(adminPage, { action: "admin.settings", settings: { moreLimitsUrl: previousMore } }).catch(() => {});
+    await Promise.allSettled([command(adminPage, { action: "admin.aiQuotas", rules: [] })]);
+    await Promise.allSettled([command(adminPage, { action: "admin.settings", settings: { moreLimitsUrl: previousMore } })]);
     db.prepare("DELETE FROM ai_quota_usage WHERE user_id=?").run(uid);
     db.prepare("DELETE FROM group_limits WHERE target=?").run(`dir:${group}`);
     db.prepare("DELETE FROM scim_groups WHERE id=?").run(scimGroup);

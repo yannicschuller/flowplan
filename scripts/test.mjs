@@ -56,7 +56,7 @@ if (missing.length) {
 }
 const tests = named.length ? named : allTests();
 
-const TSX = ["--import", "tsx", "--import", "./tests/helpers/cleanup.mjs"];
+const TSX = ["--import", "tsx", "--import", "./scripts/react-compiler-hooks.mjs", "--import", "./tests/helpers/cleanup.mjs"];
 // Stack traces and test locations name the sources, not the chunks.
 const BUNDLE = ["--enable-source-maps", "--import", `./${BUNDLE_DIR}/preload.mjs`, "--import", `./${BUNDLE_DIR}/tests/helpers/cleanup.mjs`];
 

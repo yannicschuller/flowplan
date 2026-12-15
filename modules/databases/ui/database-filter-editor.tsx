@@ -406,7 +406,7 @@ export default function DatabaseFilterEditor<SaveResult>({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const remote = JSON.stringify(effectiveFilterGroup(view));
-  const saved = useMemo<FilterGroup>(() => JSON.parse(remote), [remote]);
+  const saved: FilterGroup = useMemo<FilterGroup>(() => JSON.parse(remote), [remote]);
   const draft = edit?.draft ?? saved;
   const baseVersion = edit?.version ?? version;
   const stale = version !== baseVersion;
@@ -419,19 +419,15 @@ export default function DatabaseFilterEditor<SaveResult>({
   const zones = useTimeZones();
   // "Relation = this record" counts for the record the view sits in (#649).
   const thisRecord = useThisRecord();
-  const preview = useMemo(
-    () =>
-      queryRows(
-        rows,
-        fields,
-        resolveThisRecord({ ...view, filters: [], filterGroup: draft }, fields, thisRecord),
-        "",
-        related,
-        relatedSchemas,
-        new Date(filterNow),
-      ).length,
-    [rows, fields, view, draft, related, relatedSchemas, filterNow, thisRecord],
-  );
+  const preview = queryRows(
+    rows,
+    fields,
+    resolveThisRecord({ ...view, filters: [], filterGroup: draft }, fields, thisRecord),
+    "",
+    related,
+    relatedSchemas,
+    new Date(filterNow),
+  ).length;
   function update(
     path: number[],
     replace: (node: FilterNode) => FilterNode | null,
@@ -652,9 +648,8 @@ export default function DatabaseFilterEditor<SaveResult>({
                   );
               } catch (e) {
                 setError(databaseError(e));
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {busy ? t("Wird gespeichert …", "Saving …") : t("Anwenden", "Apply")}

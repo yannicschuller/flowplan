@@ -90,51 +90,54 @@ export function useSharedLive({
     }
     // The guest's cursor waiting to go out rides along with a save (#418).
     let ride: Ride | null = null;
-    try {
-      if (send) ride = takeRide(clientId);
-      const response = await fetch(`/api/share/${token}`, {
-        method: "POST",
-        signal,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "live",
-          pageId,
-          rowId,
-          pgen: pgen.current || undefined,
-          ...(!!d && { vector: to64(Y.encodeStateVector(d)) }),
-          ...(send && { update: to64(Y.encodeStateAsUpdate(d!)) }),
-          ...(!!ride && { presence: ride.presence }),
-        }),
+    const transfer = async () => {
+        if (send) ride = takeRide(clientId);
+        const response = await fetch(`/api/share/${token}`, {
+          method: "POST",
+          signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "live",
+            pageId,
+            rowId,
+            pgen: pgen.current || undefined,
+            ...(!!d && { vector: to64(Y.encodeStateVector(d)) }),
+            ...(send && { update: to64(Y.encodeStateAsUpdate(d!)) }),
+            ...(!!ride && { presence: ride.presence }),
+          }),
+        });
+        const result = await response.json();
+        if (signal.aborted) return;
+        ride?.done((response.ok && result.peers) || null);
+        ride = null;
+        checkShareResponse(response, result);
+        if (!result?.pgen || !result.update || !result.version) throw new Error();
+        if (pgen.current && (result.reset || result.pgen !== pgen.current)) {
+          blocked.current = true;
+          setResetRequired(true);
+          throw new ApiError("Entwurf konnte nicht gespeichert werden.", 409);
+        }
+        if (result.reset || !pgen.current || !d) {
+          // A new projection (first load or restored version) replaces the doc.
+          const next = new Y.Doc();
+          Y.applyUpdate(next, from64(result.update), "remote");
+          pgen.current = result.pgen;
+          attach(next);
+        } else Y.applyUpdate(d, from64(result.update), "remote");
+        versionRef.current?.(result.version);
+        refused.current = false;
+        failure.current = "";
+        setError("");
+        setState(dirty.current ? "saving" : "saved");
+    };
+    await transfer()
+      .catch((e) => {
+        if (!signal.aborted && send) dirty.current = true;
+        throw e;
+      })
+      .finally(() => {
+        ride?.done(null);
       });
-      const result = await response.json();
-      if (signal.aborted) return;
-      ride?.done((response.ok && result.peers) || null);
-      ride = null;
-      checkShareResponse(response, result);
-      if (!result?.pgen || !result.update || !result.version) throw new Error();
-      if (pgen.current && (result.reset || result.pgen !== pgen.current)) {
-        blocked.current = true;
-        setResetRequired(true);
-        throw new ApiError("Entwurf konnte nicht gespeichert werden.", 409);
-      }
-      if (result.reset || !pgen.current || !d) {
-        // A new projection (first load or restored version) replaces the doc.
-        const next = new Y.Doc();
-        Y.applyUpdate(next, from64(result.update), "remote");
-        pgen.current = result.pgen;
-        attach(next);
-      } else Y.applyUpdate(d, from64(result.update), "remote");
-      versionRef.current?.(result.version);
-      refused.current = false;
-      failure.current = "";
-      setError("");
-      setState(dirty.current ? "saving" : "saved");
-    } catch (e) {
-      if (!signal.aborted && send) dirty.current = true;
-      throw e;
-    } finally {
-      ride?.done(null);
-    }
   }, [token, pageId, rowId, attach, clientId, versionRef]);
   const run = useCallback(() => {
     const signal = session.current?.signal;
@@ -224,7 +227,10 @@ export function useSharedLive({
       else if (failure.current && !dirty.current) await run();
       for (let i = 0; i < 5 && !blocked.current && dirty.current && !signal.aborted; i++) await run();
       if (signal.aborted) return false;
-      if (dirty.current || failure.current || !current.current) throw new Error();
+      if (dirty.current || failure.current || !current.current) {
+        failed(new Error());
+        return false;
+      }
       return true;
     } catch (cause) {
       if (!signal.aborted) failed(cause);

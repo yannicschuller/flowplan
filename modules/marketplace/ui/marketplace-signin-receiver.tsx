@@ -8,13 +8,15 @@ import { useCallback, useState, type ComponentType } from "react";
 import { IMPORT_HASH } from "@/modules/shared/marketplace-handover";
 import type { MarketplaceClientConfig } from "@/modules/shared/marketplace-client-config";
 
+const loadMarketplace = () => import("@/modules/editor-kit/ui/marketplace");
+
 type Receiver = ComponentType<{ config: MarketplaceClientConfig | null }>;
 
 export function MarketplaceSignInReceiver({ config }: { config: MarketplaceClientConfig | null }) {
   const [Receiver, setReceiver] = useState<Receiver | null>(null);
   const load = useCallback(() => {
     if (!config || !location.hash.startsWith(IMPORT_HASH)) return Promise.resolve(null);
-    return import("@/modules/editor-kit/ui/marketplace");
+    return loadMarketplace();
   }, [config]);
   useAbortableTask(load, {
     onSuccess: (module) => {

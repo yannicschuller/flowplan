@@ -12,7 +12,7 @@
 //    notebook, bookmark, paper, export as PDF, delete (undo from the notice),
 //  - the menu of each sheet, and the tab "Inhalt" (notebook-outline.tsx).
 // Pure helpers: modules/notebooks/notebook-organize-model.ts.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState, useMemo } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import {
@@ -99,28 +99,24 @@ export function NotebookOverview({
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
-  const order = useMemo(() => sheets.map((s) => s.id), [sheets]);
+  const order = sheets.map((s) => s.id);
   const indexOf = useMemo(() => new Map(order.map((sid, i) => [sid, i])), [order]);
 
   // ---- Filter and search ----
   const [onlyBookmarks, setOnlyBookmarks] = useState(false);
   const [query, setQuery] = useState("");
-  const shown = useMemo(() => (onlyBookmarks ? sheets.filter((s) => s.bookmark) : sheets), [sheets, onlyBookmarks]);
-  const texts = useMemo(
-    () =>
-      sheets.map((s) => ({
-        id: s.id,
-        text: [
-          s.title || "",
-          ...(doc.pages[s.id] || []).flatMap((item) => (item.type === "text" ? [item.text] : [])),
-          recognized[s.id] || "",
-          ...(s.links || []).map((l) => l.label || ""),
-        ].join("\n"),
-      })),
-    [sheets, doc, recognized],
-  );
+  const shown = (onlyBookmarks ? sheets.filter((s) => s.bookmark) : sheets);
+  const texts = sheets.map((s) => ({
+    id: s.id,
+    text: [
+      s.title || "",
+      ...(doc.pages[s.id] || []).flatMap((item) => (item.type === "text" ? [item.text] : [])),
+      recognized[s.id] || "",
+      ...(s.links || []).map((l) => l.label || ""),
+    ].join("\n"),
+  }));
   const matches = useMemo(() => new Set(searchSheets(texts, query)), [texts, query]);
-  const matchList = useMemo(() => shown.filter((s) => matches.has(s.id)).map((s) => s.id), [shown, matches]);
+  const matchList = shown.filter((s) => matches.has(s.id)).map((s) => s.id);
   const [matchAt, setMatchAt] = useState(0);
 
   // ---- Selection ----

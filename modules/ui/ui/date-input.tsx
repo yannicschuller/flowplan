@@ -1,8 +1,9 @@
 "use client";
+import { useLayoutSync } from "./effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "./select";
 import { DatePart } from "./date-part";
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useEffect, useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import {
@@ -51,7 +52,7 @@ export default function DateInput({
     timeInput = useRef<HTMLInputElement>(null),
     changed = useRef(false),
     last = useRef(value);
-  useEffect(() => {
+  useLayoutSync(() => {
     // Keep unsaved/invalid drafts during the regular background refresh.
     if (value !== last.current) {
       last.current = value;
@@ -62,7 +63,7 @@ export default function DateInput({
       changed.current = false;
     }
   }, [value, zone]);
-  useEffect(() => {
+  useLayoutSync(() => {
     input.current?.setCustomValidity(error);
   }, [error]);
   // The draft in two parts: the day ("2026-10-25") and, with a time, the
@@ -119,18 +120,17 @@ export default function DateInput({
   // with no request at all. A draft that
   // cannot be read is not saved; a dropped edit (Escape) is ignored by the
   // popover.
-  const pending = useRef<() => void>(() => {});
-  pending.current = () => {
+  const savePending = useEffectEvent(() => {
     if (commit !== "blur" || !changed.current) return;
     changed.current = false;
     try {
       const next = dateToSave(draftDateValue(draft, timed, choice, value, zone), value);
-      if (next !== null) void Promise.resolve(onChange(next)).catch(() => {});
+      if (next !== null) Promise.resolve(onChange(next)).catch(() => console.warn("Date save failed on close"));
     } catch {
       // Unreadable: nothing to save.
     }
-  };
-  useEffect(() => () => pending.current(), []);
+  });
+  useEffect(() => () => savePending(), []);
   // "Datum entfernen": saves "" at once. A pending draft is dropped, so the
   // blur that follows cannot bring the old date back. The time goes with
   // the date: the field is all-day again (#314).

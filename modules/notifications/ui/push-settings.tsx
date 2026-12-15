@@ -38,8 +38,8 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState("");
   const session = useQuerySession();
-  const mounted = useLiveRef(true);
-  const active = () => mounted.current && !session?.signal.aborted;
+  const mountedRef = useLiveRef(true);
+  const active = () => mountedRef.current && !session?.signal.aborted;
   const changing = useRef(false);
   const load = useCallback(async (signal: AbortSignal) => {
     const ios =
@@ -98,10 +98,9 @@ export default function PushSettings({ group = false }: { group?: boolean }) {
       await action();
     } catch {
       if (active()) setFailure(friendlyError(null));
-    } finally {
-      changing.current = false;
-      setBusy(false);
     }
+    changing.current = false;
+    setBusy(false);
   };
   const toggleDesktop = () => change(async () => {
     if (desktop && desktop !== "old" && desktop.notifications)

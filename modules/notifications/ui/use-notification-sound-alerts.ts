@@ -47,7 +47,7 @@ export function useNotificationSoundAlerts(
   live: boolean,
   check: RefObject<() => void>,
 ) {
-  const initial = useLiveRef(notifications);
+  const initialRef = useLiveRef(notifications);
   const runCheck = useRef<() => void>(() => {});
   useImperativeHandle(check, () => () => { runCheck.current(); }, []);
   const seen = useRef<Set<string> | null>(null);
@@ -84,7 +84,7 @@ export function useNotificationSoundAlerts(
       }
     };
     // What the page showed when it opened is not new.
-    const ids = initial.current?.map((n) => n.id) ?? [];
+    const ids = initialRef.current?.map((n) => n.id) ?? [];
     seen.current = new Set(ids);
     writeKnown(rememberKnown(readKnown(), ids));
     let running = false,
@@ -137,7 +137,7 @@ export function useNotificationSoundAlerts(
       stopped = true;
       runCheck.current = () => {};
     };
-  }, [userId, initial]);
+  }, [userId, initialRef]);
 
   // Without the live signal: an unread notification the timed refresh
   // brought that this tab has not had before.

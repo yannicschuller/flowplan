@@ -1,7 +1,8 @@
 "use client";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { tr } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { MermaidBlock } from "@/modules/document-model/mermaid-node";
 import { mountDiagram } from "@/modules/editor-kit/mermaid-render";
@@ -81,7 +82,7 @@ export function DiagramEditorDialog({
   // The diagram as it was when the dialog opened (modules/editor-kit/node-target.ts).
   const [opened] = useState(() => (editor ? openedNode(editor.state, target) : null));
   const preview = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useSubscription(() => {
     setValidated(null);
     let cancel = () => {};
     const timer = setTimeout(() => {

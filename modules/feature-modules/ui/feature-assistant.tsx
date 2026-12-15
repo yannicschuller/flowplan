@@ -225,7 +225,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
   const [answers, setAnswers] = useState<Answers>(() => preset?.config.answers ?? {});
   // The questions asked with the answers so far: those about chat, calls
   // and guests are skipped for "Allein" (and their answers don't count).
-  const forMode = useMemo<readonly Question[]>(() => QUESTIONS.filter((q) => mode === "instance" || q.audience === "everyone"), [mode]);
+  const forMode: readonly Question[] = QUESTIONS.filter((q) => mode === "instance" || q.audience === "everyone");
   const questions = useMemo(() => askedQuestions(forMode, answers), [forMode, answers]);
   // 0 … questions.length - 1: a question; questions.length: the proposal.
   // A setup link starts at its proposal; nothing is applied before
@@ -279,32 +279,29 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
   }, []);
 
   // The proposal from the answers – and the AI's blocks over it.
-  const showProposal = useCallback(
-    (aiBlocks?: AiBlock[], given: Answers = answers) => {
-      const proposal = proposeFeatures(given);
-      const base = proposalOff(proposal);
-      const notes = notesOf(t, proposal);
-      let nextOff = base;
-      if (aiBlocks?.length) {
-        nextOff = mergeAiBlocks(base, aiBlocks);
-        const named = new Set(aiBlocks.map((b) => b.id));
-        for (const b of aiBlocks) notes[b.id] = [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausblenden", "Hide")), ai: true }];
-        // Blocks that came on because an AI choice needs them.
-        for (const m of base)
-          if (!nextOff.includes(m) && !named.has(m)) {
-            const by = aiBlocks.find((b) => b.on && requirementsOf(b.id).includes(m));
-            if (by) notes[m] = [{ text: reasonText(t, m, { kind: "needed", by: by.id }), ai: true }];
-          }
-      }
-      setProposed({ off: nextOff, notes, settings: proposal.settings, ai: !!aiBlocks?.length });
-      setOff(nextOff);
-      setConfirmed([]);
-      setApplied(false);
-      setError("");
-      setIndex(askedQuestions(forMode, given).length);
-    },
-    [answers, forMode, t],
-  );
+  const showProposal = (aiBlocks?: AiBlock[], given: Answers = answers) => {
+    const proposal = proposeFeatures(given);
+    const base = proposalOff(proposal);
+    const notes = notesOf(t, proposal);
+    let nextOff = base;
+    if (aiBlocks?.length) {
+      nextOff = mergeAiBlocks(base, aiBlocks);
+      const named = new Set(aiBlocks.map((b) => b.id));
+      for (const b of aiBlocks) notes[b.id] = [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausblenden", "Hide")), ai: true }];
+      // Blocks that came on because an AI choice needs them.
+      for (const m of base)
+        if (!nextOff.includes(m) && !named.has(m)) {
+          const by = aiBlocks.find((b) => b.on && requirementsOf(b.id).includes(m));
+          if (by) notes[m] = [{ text: reasonText(t, m, { kind: "needed", by: by.id }), ai: true }];
+        }
+    }
+    setProposed({ off: nextOff, notes, settings: proposal.settings, ai: !!aiBlocks?.length });
+    setOff(nextOff);
+    setConfirmed([]);
+    setApplied(false);
+    setError("");
+    setIndex(askedQuestions(forMode, given).length);
+  };
   // Answers known already (the goal of the introduction, the admin step's
   // answers): taken where none was given; `toProposal` opens the proposal.
   const seed = (given: Answers, toProposal = false) => {
@@ -327,9 +324,8 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       if (!controller.signal.aborted) showProposal(blocks);
     } catch (e) {
       if (!controller.signal.aborted) setAiError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
-    } finally {
-      if (requests.current === session && session.active === controller) setAiBusy(false);
     }
+    if (requests.current === session && session.active === controller) setAiBusy(false);
   };
 
   // The levels as the cards show them.
@@ -361,14 +357,18 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       warn("person", change.newlyHidden);
       if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausblenden", "Hide")))) return false;
       setBusy(true);
-      try {
-        await saveFeatureModules(mutate, change.hidden);
-      } catch (e) {
-        setError(errorMessage(e) ?? "");
-        return false;
-      } finally {
+      const work = async () => {
+        try {
+          await saveFeatureModules(mutate, change.hidden);
+        } catch (e) {
+          setError(errorMessage(e) ?? "");
+          return false;
+        }
+        return true;
+      };
+      if (!(await work().finally(() => {
         setBusy(false);
-      }
+      }))) return false;
     } else {
       if (!instance) return false;
       const input = { chosenOff: off, target, modulesOff: instance.modulesOff, modulesDefault: instance.modulesDefault };
@@ -388,17 +388,21 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausschalten", "Switch off")))) return false;
       const settings = { ...change, ...confirmedSettings(checklist, confirmed) };
       setBusy(true);
-      try {
-        const saved = await mutate({ action: "admin.settings", settings });
-        if ("modulesOff" in change) setFeatureModulesOff(change.modulesOff);
-        else setFeatureModulesStandard(change.modulesDefault);
-        setInstance(instanceStateOf(z.util.isObject(saved) && "modulesOff" in saved ? saved : { ...instance, ...settings }));
-      } catch (e) {
-        setError(errorMessage(e) ?? "");
-        return false;
-      } finally {
+      const work = async () => {
+        try {
+          const saved = await mutate({ action: "admin.settings", settings });
+          if ("modulesOff" in change) setFeatureModulesOff(change.modulesOff);
+          else setFeatureModulesStandard(change.modulesDefault);
+          setInstance(instanceStateOf(z.util.isObject(saved) && "modulesOff" in saved ? saved : { ...instance, ...settings }));
+        } catch (e) {
+          setError(errorMessage(e) ?? "");
+          return false;
+        }
+        return true;
+      };
+      if (!(await work().finally(() => {
         setBusy(false);
-      }
+      }))) return false;
     }
     setApplied(true);
     onApplied?.();

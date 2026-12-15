@@ -63,7 +63,7 @@ const shots = {
   async phone(page) {
     await open(page, ids.db);
     await sleep(2000);
-    await page.getByText("Board", { exact: true }).first().click().catch(() => {});
+    await Promise.allSettled([page.getByText("Board", { exact: true }).first().click()]);
     await sleep(2500);
   },
   async "phone-wiki"(page) {
@@ -118,7 +118,7 @@ for (const [name, run] of Object.entries(shots)) {
         if (attempt === 3) throw e;
         console.log(name, scheme, "retry", e.message.split("\n")[0]);
       } finally {
-        await page.close().catch(() => {});
+        await Promise.allSettled([page.close()]);
       }
     }
     await ctx.close();

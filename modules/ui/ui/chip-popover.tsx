@@ -1,9 +1,8 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { cn } from "@/modules/ui/cn";
 import {
-  useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -56,13 +55,13 @@ export function ChipPopover({
     setOwnOpen(next);
     onOpenChange?.(next);
   };
-  const chip = useRef<HTMLButtonElement>(null),
-    panel = useRef<HTMLDivElement>(null),
+  const [chip, setChip] = useState<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLDivElement>(null),
     wrap = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(0);
   const id = useId();
   // Opening: the focus moves into the panel.
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!open) return;
     const el = panel.current;
     if (!el) return;
@@ -72,10 +71,10 @@ export function ChipPopover({
   // A focused control that goes away (a reset button that is no longer
   // needed) leaves the focus on the page; it returns to the panel, so
   // Escape and Tab keep working.
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     const el = panel.current;
-    if (!el) return;
+    if (!el) return () => {};
     const observer = new MutationObserver(() => {
       const active = document.activeElement;
       if (!active || active === document.body) el.focus({ preventScroll: true });
@@ -85,8 +84,8 @@ export function ChipPopover({
   }, [open]);
   // A click outside closes the panel (lists of a select inside it count as
   // inside: they are rendered into the dialog).
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     const away = (e: Event) => {
       const target = e.target as Node;
       if (wrap.current?.contains(target)) return;
@@ -100,7 +99,7 @@ export function ChipPopover({
   // and no taller than the room below the chip (set as a CSS variable, the
   // limit is in app/globals.css). Measured from the anchor and the panel's
   // layout width, which the opening animation (a scale) does not disturb.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!open) {
       setShift(0);
       return;
@@ -134,7 +133,7 @@ export function ChipPopover({
   return (
     <div ref={wrap} className={`chip-popover-anchor ${cn("relative inline-flex", className)}`}>
       <button
-        ref={chip}
+        ref={setChip}
         type="button"
         className={`toolbar-chip${active ? " active" : ""}${open ? " open" : ""}`}
         aria-expanded={open}
@@ -163,14 +162,14 @@ export function ChipPopover({
             e.preventDefault();
             e.stopPropagation();
             setOpen(false);
-            chip.current?.focus();
+            chip?.focus();
           }}
         >
           <div className="chip-popover-body">
             {typeof children === "function"
               ? children(() => {
                   setOpen(false);
-                  chip.current?.focus({ preventScroll: true });
+                  chip?.focus({ preventScroll: true });
                 })
               : children}
           </div>

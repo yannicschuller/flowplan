@@ -10,7 +10,7 @@
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState, useMemo } from "react";
 import { Archive, ArrowCounterClockwise, CalendarCheck, CalendarX, ClockCounterClockwise, SealCheck, UserCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -86,27 +86,27 @@ export default function ContentManager({
 
   const scope = useDocumentScope(JSON.stringify([workspaceId, spaceId, filter, months]));
   const request = useRef(0);
-  const load = useCallback(
-    async (offset: number) => {
+  const load = useCallback(async (offset: number) => {
       const mine = ++request.current;
       setLoading(true);
       setError("");
-      try {
-        const params = new URLSearchParams({ workspace: workspaceId, filter, months: String(months), offset: String(offset) });
-        if (spaceId) params.set("space", spaceId);
-        const answer = await api<Answer>(`/api/content?${params}`);
-        if (mine !== request.current) return;
-        setItems((list) => (offset ? [...list, ...answer.items] : answer.items));
-        setTotal(answer.total);
-        setNext(answer.next);
-      } catch (e) {
-        if (mine === request.current) setError(documentError(e));
-      } finally {
+      const work = async () => {
+        try {
+          const params = new URLSearchParams({ workspace: workspaceId, filter, months: String(months), offset: String(offset) });
+          if (spaceId) params.set("space", spaceId);
+          const answer = await api<Answer>(`/api/content?${params}`);
+          if (mine !== request.current) return;
+          setItems((list) => (offset ? [...list, ...answer.items] : answer.items));
+          setTotal(answer.total);
+          setNext(answer.next);
+        } catch (e) {
+          if (mine === request.current) setError(documentError(e));
+        }
+      };
+      await work().finally(() => {
         if (mine === request.current) setLoading(false);
-      }
-    },
-    [workspaceId, spaceId, filter, months],
-  );
+      });
+    }, [workspaceId, spaceId, filter, months]);
   useSubscription(() => {
     setSelected(new Set());
     setItems([]);
@@ -128,31 +128,35 @@ export default function ContentManager({
       return copy;
     });
   const pagesLabel = (n: number) => (n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`));
-  const bulk = async (operation: "archive" | "unarchive" | "owner" | "review", extra: Record<string, unknown> = {}, ids = [...selected]) => {
-    if (!ids.length) return;
+  const bulk = async (operation: "archive" | "unarchive" | "owner" | "review", extra: Record<string, unknown> = {}, ids?: string[]) => {
+    const target = ids || [...selected];
+    if (!target.length) return;
     setBusy(true);
     setStatus("");
-    try {
-      const result = (await act({ action: "pages.bulk", workspaceId, operation, pageIds: ids, ...extra })) as { count?: number; skipped?: number } | null;
-      if (!scope() || !result) return;
-      const count = result.count ?? 0,
-        skipped = result.skipped ?? 0;
-      const done =
-        operation === "archive"
-          ? t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`)
-          : operation === "unarchive"
-            ? t(`${pagesLabel(count)} wiederhergestellt.`, `${pagesLabel(count)} restored.`)
-            : operation === "owner"
-              ? t(`Besitzer für ${pagesLabel(count)} festgelegt.`, `Owner set for ${pagesLabel(count)}.`)
-              : t(`Prüfdatum für ${pagesLabel(count)} festgelegt.`, `Review date set for ${pagesLabel(count)}.`);
-      setStatus(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
-      setSelected(new Set());
-      await load(0);
-    } catch (error) {
-      if (scope()) setError(documentError(error));
-    } finally {
+    const work = async () => {
+      try {
+        const result = (await act({ action: "pages.bulk", workspaceId, operation, pageIds: target, ...extra })) as { count?: number; skipped?: number } | null;
+        if (!scope() || !result) return;
+        const count = result.count ?? 0,
+          skipped = result.skipped ?? 0;
+        const done =
+          operation === "archive"
+            ? t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`)
+            : operation === "unarchive"
+              ? t(`${pagesLabel(count)} wiederhergestellt.`, `${pagesLabel(count)} restored.`)
+              : operation === "owner"
+                ? t(`Besitzer für ${pagesLabel(count)} festgelegt.`, `Owner set for ${pagesLabel(count)}.`)
+                : t(`Prüfdatum für ${pagesLabel(count)} festgelegt.`, `Review date set for ${pagesLabel(count)}.`);
+        setStatus(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
+        setSelected(new Set());
+        await load(0);
+      } catch (error) {
+        if (scope()) setError(documentError(error));
+      }
+    };
+    await work().finally(() => {
       if (scope()) setBusy(false);
-    }
+    });
   };
 
   const filters: (SettingsSectionItem<Filter> & { hint: string })[] = [

@@ -7,7 +7,8 @@
 // Returns whether signals arrive (then the timed refresh is a safety net).
 // `notified` hears of every change of the notifications at once, hidden
 // or not (the sound for new ones, modules/notifications/ui/use-notification-sound-alerts.ts).
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useSubscription } from "./effects";
+import { useEffectEvent, useState, type RefObject } from "react";
 import { followWorkspace, type LiveEvent } from "./workspace-live";
 
 // The timed refresh with the live signal, and without it (as before).
@@ -64,10 +65,9 @@ export function useWorkspaceSignals(
   enabled = true,
 ) {
   const [live, setLive] = useState(false);
-  const refreshRef = useRef(refresh);
-  refreshRef.current = refresh;
-  useEffect(() => {
-    if (!enabled) return;
+  const refreshWanted = useEffectEvent(refresh);
+  useSubscription(() => {
+    if (!enabled) return () => {};
     // What waits: for the timer below, or for the tab to be shown.
     let pending: Wanted | null = null,
       timer: number | null = null,
@@ -91,12 +91,8 @@ export function useWorkspaceSignals(
       if (boot) last.boot = now;
       if (page) last.page = now;
       if (pending) schedule(nextAllowed(pending, last) - now);
-      void refreshRef
-        .current(wanted)
-        .catch(() => {})
-        .finally(() => {
-          running = false;
-        });
+      const finish = () => { running = false; };
+      refreshWanted(wanted).then(finish, finish);
     };
     const want = (wanted: Wanted) => {
       pending = pending ? { boot: pending.boot || wanted.boot, page: pending.page || wanted.page } : wanted;

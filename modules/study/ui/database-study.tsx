@@ -16,7 +16,7 @@
 // forgotten cards, reviewing ahead, previewing, cramming
 // (modules/study/ui/custom-study.tsx).
 import { clockOptions } from "@/modules/ui/clock";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useQueryClient } from "@tanstack/react-query";
@@ -164,11 +164,11 @@ export default function DatabaseStudy<Result>({
     window.addEventListener("flowplan:study-changed", changed);
     return () => window.removeEventListener("flowplan:study-changed", changed);
   }, [refetch, page.id]);
-  const openSession = useCallback((node: HTMLDivElement | null) => {
+  const openSession = (node: HTMLDivElement | null) => {
     if (!node || !startSession || !overview) return;
     if (overview.configured && overview.total > 0) setSession(true);
     onSessionStarted?.();
-  }, [startSession, overview, onSessionStarted]);
+  };
   const more = async (b: { new?: number; review?: number }) => {
     try {
       await setOverview(await api<StudyOverview>("/api/command", { action: "study.prefs", pageId: page.id, zone: localZone(), more: b }));
@@ -499,7 +499,7 @@ function StudySetup({ onClose, database, rows, onSave }: { onClose: () => void; 
   const same = sideValue(draft.front) === sideValue(draft.back);
   // The preview counts cards of properties; document sides are counted by
   // the server (the documents are not loaded here).
-  const preview = useMemo(() => {
+  const preview = (() => {
     if (!("field" in draft.front && "field" in draft.back)) return null;
     try {
       const settings = studySettingsSchema.parse(draft);
@@ -509,7 +509,7 @@ function StudySetup({ onClose, database, rows, onSave }: { onClose: () => void; 
     } catch {
       return null;
     }
-  }, [draft, rows, database.fields]);
+  })();
   const number = (value: string, min: number, max: number, fallback: number) => {
     const n = Math.round(Number(value));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
@@ -559,11 +559,12 @@ function StudySetup({ onClose, database, rows, onSave }: { onClose: () => void; 
         e.preventDefault();
         if (same || !optionsValid) return;
         setBusy(true);
-        try {
+        const save = async () => {
           await onSave(studySettingsSchema.parse(draft));
-        } finally {
+        };
+        await save().finally(() => {
           setBusy(false);
-        }
+        });
       }}
       footer={
         <SettingsFooter

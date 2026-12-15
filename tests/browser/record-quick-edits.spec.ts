@@ -122,11 +122,13 @@ async function slowServer(page: Page, pageId: string) {
 function reloadedAfter(page: Page, pageId: string, marker: string) {
   return page
     .waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes(`"${marker}"`), { timeout: 15000 })
-    .then(() =>
-      page
-        .waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${pageId}` && r.request().method() === "GET", { timeout: 3000 })
-        .catch(() => null),
-    );
+    .then(async () => {
+      try {
+        return await page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${pageId}` && r.request().method() === "GET", { timeout: 3000 });
+      } catch {
+        return null;
+      }
+    });
 }
 
 async function rowsOf(page: Page, pageId: string) {

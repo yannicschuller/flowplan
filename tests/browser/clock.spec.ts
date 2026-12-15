@@ -16,7 +16,7 @@ async function command<Input extends { action: string }>(page: Page, data: Input
 async function open(page: Page, hash: string) {
   await page.goto(`/#${hash}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 const H24 = /^\d{2}:\d{2}$/;
 

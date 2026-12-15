@@ -2,7 +2,7 @@
 import type { Hosts } from "@/modules/ui/host-slots";
 import { databaseError, useDatabaseAction, useLatestRequest } from "./database-action";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
@@ -121,7 +121,7 @@ function TransferDialogBody({
   });
   // Sorted by space, then title; twins named apart (#520).
   const entries = useDatabaseEntries(targets || NONE);
-  const icons = useMemo(() => new Map((targets || []).map((x) => [x.id, x.icon])), [targets]);
+  const icons = new Map((targets || []).map((x) => [x.id, x.icon]));
   const needle = query.trim().toLowerCase();
   const shown = entries.filter((x) => `${x.label} ${x.space}`.toLowerCase().includes(needle));
   const n = rowIds.length;

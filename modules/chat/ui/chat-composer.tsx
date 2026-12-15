@@ -9,7 +9,7 @@
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
@@ -29,6 +29,7 @@ const BOX = "rounded-control border border-border bg-surface focus-within:border
 
 const MediaPickerDialog = dynamic(() => import("@/modules/files/ui/media-picker"), { ssr: false });
 const ClipRecorder = dynamic(() => import("@/modules/files/ui/clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
+const loadClipClient = () => import("@/modules/files/ui/clip-client");
 
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
 type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
@@ -79,14 +80,14 @@ export function useComposerDraft(initial?: Draft, draftKey?: string) {
   const field = useRef<HTMLTextAreaElement>(null);
   const composing = useRef(false);
   const pending = useRef<{ prefix: string; latest: Draft; before?: number; deferred?: () => void } | null>(null);
-  const onCompositionEnd = useCallback(() => {
+  const onCompositionEnd = () => {
     composing.current = false;
     pending.current?.deferred?.();
-  }, []);
-  const bindField = useCallback((node: HTMLTextAreaElement | null) => {
+  };
+  const bindField = (node: HTMLTextAreaElement | null) => {
     field.current = node;
     if (!node) onCompositionEnd();
-  }, [onCompositionEnd]);
+  };
   useLayoutSync(() => {
     if (field.current && draftKey) drafts.set(draftKey, draft);
   }, [draftKey, draft]);
@@ -198,6 +199,9 @@ function DraftComposer({
   clips,
   place = "conversation",
 }: ComposerProps) {
+  // The "Senden am" field's earliest time reads the clock; the compiler would
+  // cache it on `later` and let it fall behind while the composer stays open.
+  "use no memo";
   const t = useT();
   const { draft, field, inputProps, composing, setCaret, edit, beginSend, clearSent, endSend } = useComposerDraft(initial, draftKey);
   const { text, refs } = draft;
@@ -217,7 +221,7 @@ function DraftComposer({
     if (autoFocus) field.current?.focus();
   }, [autoFocus, field]);
 
-  const options = useMemo<Option[]>(() => {
+  const options: Option[] = (() => {
     if (!trigger) return [];
     if (trigger.kind === "@") {
       const found: Option[] = matchPeople(people, trigger.query).map((p) => {
@@ -239,7 +243,7 @@ function DraftComposer({
       .filter((p) => (p.title || "").toLocaleLowerCase().includes(q))
       .slice(0, 8)
       .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={p.icon} /> }));
-  }, [trigger, people, pages, channelMention, presence, t]);
+  })();
   const open = !!trigger && options.length > 0;
 
   const look = (value: string, caret: number) => {
@@ -276,7 +280,7 @@ function DraftComposer({
     const body = toTokens(text.trim(), refsIn(text, refs));
     if ((!body && !files.length && !allowEmpty) || busy || disabled || !beginSend()) return;
     setBusy(true);
-    try {
+    const work = async () => {
       onTyping?.(false);
       const at = later ? new Date(later).getTime() : NaN;
       if (later !== null && schedule && !(at > Date.now())) return;
@@ -287,11 +291,12 @@ function DraftComposer({
         });
         setFiles([]);
       }
-    } finally {
+    };
+    await work().finally(() => {
       endSend();
       setBusy(false);
       if (!composing.current) field.current?.focus();
-    }
+    });
   };
   const fromDevice = async (list: FileList | null) => {
     if (!list || !upload) return;
@@ -303,9 +308,8 @@ function DraftComposer({
       }
     } catch (e) {
       reportError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <div
@@ -500,7 +504,7 @@ function DraftComposer({
           onUse={async (clip) => {
             try {
               const picked = await upload(clip.file);
-              const { registerClip } = await import("@/modules/files/ui/clip-client");
+              const { registerClip } = await loadClipClient();
               if (await registerClip(picked.id, clip.seconds, clip.source)) setClipIds((ids) => new Set([...ids, picked.id]));
               setFiles((f) => [...f, picked].slice(0, CHAT_LIMITS.attachments));
               setRecording(false);

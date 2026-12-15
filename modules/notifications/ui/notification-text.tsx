@@ -5,13 +5,14 @@
 // click card of link-preview.tsx), others plain "@Name"; formulas show
 // their LaTeX until KaTeX is loaded (modules/ui/math-render-lazy.ts) and are set
 // then.
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { Fragment, useRef, type ReactNode } from "react";
 import { parseNotify } from "@/modules/notifications/notify-text";
 import { renderMathInto } from "@/modules/ui/math-render-lazy";
 
 function Formula({ expression }: { expression: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (ref.current) renderMathInto(ref.current, expression, true);
   }, [expression]);
   // KaTeX scales superscripts to 70% of 1.21em. The phone's 18px role keeps them above 14px.

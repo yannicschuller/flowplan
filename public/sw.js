@@ -446,7 +446,8 @@ async function storeApp(assets, shell, owner) {
   };
   let needed = 0;
   for (const file of missing) if (!(await reused(file.path))) needed += file.size;
-  const estimate = await self.navigator.storage?.estimate?.().catch(() => null);
+  const [storage] = await Promise.allSettled([self.navigator.storage?.estimate?.()]);
+  const estimate = storage.status === "fulfilled" ? storage.value : null;
   if (!offlineAssets.fitsQuota(needed, estimate)) return { ...app, space: true };
   const list = [...missing];
   await Promise.all(Array.from({ length: 4 }, async () => {
@@ -563,10 +564,11 @@ async function backgroundRefresh() {
   // Keep the previous root until every file of the new build is ready.
   let staged;
   if (assets?.files?.length && (newBuild || pages.fetch.length || pages.drop.length)) {
-    const response = await fetch("/", {
+    const [root] = await Promise.allSettled([fetch("/", {
       cache: "no-store", credentials: "same-origin", headers: { "x-flowplan-offline": "1" },
       redirect: "error", signal: AbortSignal.timeout(30000),
-    }).catch(() => null);
+    })]);
+    const response = root.status === "fulfilled" ? root.value : null;
     const html = response?.ok && response.headers.get("X-Flowplan-No-Copy") !== "1" ? await response.text() : "";
     if (html.includes(SIGNED_OUT)) throw new Error("signed-out");
     const build = response?.headers.get("X-Flowplan-Build");
@@ -640,7 +642,9 @@ self.addEventListener("periodicsync", (event) => {
         visible[0].postMessage({ type: "flowplan-offline-refresh" });
         return;
       }
-      const run = () => backgroundRefresh().catch(() => undefined);
+      const run = async () => {
+        await Promise.allSettled([backgroundRefresh()]);
+      };
       if (self.navigator.locks)
         await self.navigator.locks.request("flowplan-offline-refresh", { ifAvailable: true }, (lock) => (lock ? run() : undefined));
       else await run();

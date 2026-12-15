@@ -1,7 +1,7 @@
 import { diagramSourceError } from "@/modules/document-model/mermaid-source";
 import { diagramToolbar } from "./diagram-tools";
 let sequence = 0;
-let queue = Promise.resolve();
+let queue: Promise<unknown> = Promise.resolve();
 const cache = new Map<string, Promise<string>>();
 // Diagrams follow the page's light or dark colours (#241): in dark mode
 // Mermaid's dark theme on the dark card, not a white box. Downloads (SVG,
@@ -72,10 +72,7 @@ export function renderDiagram(source: string, theme: DiagramTheme = pageDiagramT
       container.remove();
     }
   });
-  queue = result.then(
-    () => undefined,
-    () => undefined,
-  );
+  queue = Promise.allSettled([result]);
   cache.set(key, result);
   if (cache.size > 30) cache.delete(cache.keys().next().value!);
   return result;

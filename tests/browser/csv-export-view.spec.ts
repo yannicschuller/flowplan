@@ -55,7 +55,7 @@ test("CSV of the current view has its columns and readable names, and imports ba
 
   await page.goto(`/#page=${db}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   await expect(page.getByText("A. Muster").first()).toBeVisible();
   await page.getByRole("button", { name: "Exportieren", exact: true }).click();
   const [download] = await Promise.all([

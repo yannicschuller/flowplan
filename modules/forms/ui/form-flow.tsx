@@ -6,7 +6,7 @@ import { errorMessage } from "@/modules/platform/error-message";
 // draft to continue later (form-draft.tsx). Also the parts surveys share:
 // the thank-you screen (placeholders, redirect), the page flow and the
 // buttons under a page.
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { DraftControls, type Draft } from "./form-draft";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
@@ -167,11 +167,11 @@ export function FlowNav({
   );
 }
 
-function useFormPages(fields: Field[], config: FormConfig, values: Row["cells"], internal: boolean) {
-  const items = useMemo(() => formItems(fields, config, internal), [fields, config, internal]);
+function formPages(fields: Field[], config: FormConfig, values: Row["cells"], internal: boolean) {
+  const items = formItems(fields, config, internal);
   const logic = evaluateLogic(formLogicItems(items), values);
   const pages = logicPages(items, logic).map((p) => ({ key: p.brk?.id ?? "", title: p.brk?.kind === "page" ? p.brk.title : "", items: p.shown }));
-  return { items, logic, pages };
+  return { logic, pages };
 }
 
 export function FormFlow({
@@ -209,7 +209,7 @@ export function FormFlow({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { logic, pages } = useFormPages(fields, config, values, internal);
+  const { logic, pages } = formPages(fields, config, values, internal);
   const invalid = useFocusFirstError();
   const { at, last, progress, go } = usePageFlow(pages, initial?.page);
   const page = pages[at];

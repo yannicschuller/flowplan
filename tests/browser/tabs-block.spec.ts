@@ -26,7 +26,7 @@ async function setup(page: Page, title: string) {
 // The welcome of a new account, if it shows.
 async function dismissWelcome(page: Page) {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 
 fixedToolbarTest("tabs: insert, add, rename, type, switch, delete with undo", async ({ page }, info) => {

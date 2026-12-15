@@ -164,7 +164,7 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     await expect(page.locator(".comments-panel")).toContainText("Alter Seitenkommentar");
     await expect(page.locator(".comments-panel")).toContainText("Von Lea");
   } finally {
-    await setOff([]).catch(() => undefined);
+    await Promise.allSettled([setOff([])]);
     await adminContext.close();
     await ownerContext.close();
   }

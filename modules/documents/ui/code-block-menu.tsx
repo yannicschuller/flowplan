@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DotsThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -36,14 +37,22 @@ export function CodeBlockMenu({
   const button = useRef<HTMLButtonElement>(null),
     panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top: number; left: number; up: boolean } | null>(null);
+  const [place, setPlace] = useState<{ top: number; left: number; up: boolean; host: HTMLElement } | null>(null);
   const start = startLine(attrs.startLine);
   // Highlighted lines as shown (from the start number), stored from 1.
   const shown = formatLineRanges(parseLineRanges(attrs.highlightLines || ""), start - 1);
   const [lines, setLines] = useState(shown);
   const [first, setFirst] = useState(String(start));
-  useEffect(() => setLines(shown), [shown]);
-  useEffect(() => setFirst(String(start)), [start]);
+  const [shownFor, setShownFor] = useState(shown);
+  if (shownFor !== shown) {
+    setShownFor(shown);
+    setLines(shown);
+  }
+  const [startFor, setStartFor] = useState(start);
+  if (startFor !== start) {
+    setStartFor(start);
+    setFirst(String(start));
+  }
 
   const position = () => {
     const rect = button.current?.getBoundingClientRect();
@@ -53,6 +62,7 @@ export function CodeBlockMenu({
     const below = window.innerHeight - rect.bottom;
     const up = below < 340 && rect.top > below;
     setPlace({
+      host: layerHost(button.current),
       top: up ? rect.top - 4 : rect.bottom + 4,
       left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)),
       up,
@@ -62,8 +72,8 @@ export function CodeBlockMenu({
     setOpen(false);
     if (focus) button.current?.focus({ preventScroll: true });
   };
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     panel.current?.querySelector<HTMLElement>("input, select, button")?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
       if (!panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close(false);
@@ -185,7 +195,7 @@ export function CodeBlockMenu({
             </label>
           </div>,
           // In a record's dialog the panel stays in the dialog (#232).
-          layerHost(button.current),
+          place.host,
         )}
     </>
   );

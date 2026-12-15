@@ -39,7 +39,7 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
   await page.goto(`/#page=${workflow}`);
   expect(await page.evaluate(() => (document.body.scrollIntoView({ block: "nearest" }) as unknown) instanceof Promise)).toBe(true);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Leer beginnen" }).click();
   const add = page.getByRole("dialog", { name: "Knoten hinzufügen" });

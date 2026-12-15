@@ -39,8 +39,9 @@ async function pair(html: string, withPlugin: boolean) {
     Y.applyUpdate(doc, state, "remote");
     const element = win.document.createElement("div");
     win.document.body.appendChild(element);
+    assert.ok(element instanceof HTMLElement);
     const editor = new Editor({
-      element: element as unknown as HTMLElement,
+      element,
       extensions: [...documentExtensions, Collaboration.configure({ document: doc }), ...(withPlugin ? [RemoteSelection] : [])],
     });
     editors.push(editor);

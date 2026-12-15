@@ -8,7 +8,7 @@
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { Row } from "@/modules/shared/record-types";
 import { errorText } from "@/modules/platform/error-message";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowsClockwise, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
@@ -133,11 +133,11 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
   const frame = frameId ? board.byId.get(frameId) : undefined;
   const saved = frameGraphSpec(frame);
   // A selected record card is the obvious start.
-  const selectedCard = useMemo(() => {
+  const selectedCard = (() => {
     const ids = [...board.selection];
     const item = ids.length === 1 ? board.byId.get(ids[0]) : undefined;
     return item?.type === "card" && item.pageId && item.rowId ? { pageId: item.pageId, rowId: item.rowId } : null;
-  }, [board.selection, board.byId]);
+  })();
   const [start, setStart] = useState<{ pageId: string; rowId: string } | null>(saved ? { pageId: saved.pageId, rowId: saved.rowId } : selectedCard);
   const [database, setDatabase] = useState<{ id: string; title: string; rows: { id: string; title: string }[] | null } | null>(null);
   const [query, setQuery] = useState("");
@@ -213,9 +213,8 @@ export function RelationGraphDialog({ board, frameId, onClose }: { board: BoardA
       onClose();
     } catch (e) {
       setError(errorText(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const levels = Array.from({ length: RELATION_GRAPH_MAX_DEPTH + 1 }, (_, i) => i);
 

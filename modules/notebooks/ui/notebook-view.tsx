@@ -93,6 +93,8 @@ import { SheetLinks } from "./sheet-links";
 import { SheetTapes } from "./sheet-tapes";
 import { LinkDialog, TitleDialog, TransferDialog, TrashDialog } from "./notebook-dialogs";
 // "Lernkarten aus Klebeband" (#814): loaded when opened.
+const loadNotebookPdf = () => import("@/modules/notebooks/ink/notebook-pdf");
+const loadTapeCards = () => import("./tape-cards");
 const TapeCardsDialog = dynamic(() => import("./tape-cards").then((m) => m.TapeCardsDialog), { ssr: false });
 import { NotebookPresentation } from "./notebook-presentation";
 import { useNotebookLive } from "./use-notebook-live";
@@ -183,8 +185,8 @@ function NotebookSession({
   const canEdit = !switchAccount && editable && notebook.canEdit;
   // What only members have.
   const member = !guest;
-  const active = useLiveRef({ canEdit, onError });
-  const fileUrl = useMemo(() => (guest ? (file: string) => shareFileUrl(guest, file) : fileSrc), [guest]);
+  const activeRef = useLiveRef({ canEdit, onError });
+  const fileUrl = (guest ? (file: string) => shareFileUrl(guest, file) : fileSrc);
   const guestUrls = useMemo(
     () =>
       guest
@@ -202,12 +204,12 @@ function NotebookSession({
   const [savedOutline, setOutline] = useState<OutlineEntry[]>(notebook.outline || []);
   type Preview = { sheets?: (list: NotebookSheet[]) => NotebookSheet[]; outline?: OutlineEntry[] };
   const [previews, setPreviews] = useState<Preview[]>([]);
-  const sheets = useMemo(() => previews.reduce((list, edit) => edit.sheets?.(list) ?? list, savedSheets), [previews, savedSheets]);
+  const sheets = previews.reduce((list, edit) => edit.sheets?.(list) ?? list, savedSheets);
   const outline = previews.findLast((edit) => edit.outline)?.outline ?? savedOutline;
   // PDFs kept whole beside the sheets (#392), opened in the side panel.
   const [attachments, setAttachments] = useState<NotebookAttachment[]>(notebook.attachments || []);
   // Recognised handwriting as loaded (search in the overview).
-  const recognized = useMemo(() => Object.fromEntries(notebook.sheets.flatMap((s) => (s.recognized ? [[s.id, s.recognized]] : []))), [notebook.sheets]);
+  const recognized = Object.fromEntries(notebook.sheets.flatMap((s) => (s.recognized ? [[s.id, s.recognized]] : [])));
   const [initial] = useState(() => {
     const doc = emptyInk();
     for (const sheet of notebook.sheets) {
@@ -221,19 +223,18 @@ function NotebookSession({
   const sizes = useMemo(() => new Map(sheets.map((s) => [s.id, sheetSize(effectivePaper(paper, s.paper), s.background)])), [sheets, paper]);
   const sizesRef = useLiveRef(sizes);
   const [notice, setNotice] = useState<{ text: string; error?: boolean; action?: { label: string; run: () => void } } | null>(null);
-  const sync = useSurfaceSync({
-    pageId,
-    editor,
-    canEdit,
-    urls: guestUrls,
-    sizeOf: (surface) => sizesRef.current?.get(surface) || null,
-    onConflict: (by) =>
-      setNotice({
-        text: by
-          ? t(`${by} hat auf diesem Blatt gleichzeitig geschrieben; beides ist erhalten.`, `${by} wrote on this sheet at the same time; both are kept.`)
-          : t("Jemand hat auf diesem Blatt gleichzeitig geschrieben; beides ist erhalten.", "Someone wrote on this sheet at the same time; both are kept."),
-      }),
-  });
+  const surfaceSize = useCallback((surface: string) => sizesRef.current?.get(surface) || null, [sizesRef]);
+  const reportConflict = useCallback((by: string | null) =>
+    setNotice({
+      text: by
+        ? t(`${by} hat auf diesem Blatt gleichzeitig geschrieben; beides ist erhalten.`, `${by} wrote on this sheet at the same time; both are kept.`)
+        : t("Jemand hat auf diesem Blatt gleichzeitig geschrieben; beides ist erhalten.", "Someone wrote on this sheet at the same time; both are kept."),
+    }), [t]);
+  const syncOptions = useMemo(
+    () => ({ pageId, editor, canEdit, urls: guestUrls, sizeOf: surfaceSize, onConflict: reportConflict }),
+    [canEdit, editor, guestUrls, pageId, surfaceSize, reportConflict],
+  );
+  const sync = useSurfaceSync(syncOptions);
   const { prime, adopt: adoptInk, suspendInk, resumeInk } = sync;
   const loaded = useRef<NotebookPayload | null>(null);
   // The page opened from its kept copy (modules/shared/swr-cache.ts) gets the fresh
@@ -267,14 +268,14 @@ function NotebookSession({
   const [current, setCurrent] = useState(sheets[0]?.id || "");
   const currentRef = useLiveRef(current);
   const sheetsRef = useLiveRef(sheets);
-  const onScroll = useCallback(() => {
+  const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
     const list = [...el.querySelectorAll<HTMLElement>(".notebook-sheet")];
     const middle = el.scrollTop + el.clientHeight / 3;
     const found = list.findLast((s) => s.offsetTop <= middle) || list[0];
     if (found?.dataset.sheet) setCurrent(found.dataset.sheet);
-  }, []);
+  };
   // `y`: a place on the sheet in points (a heading of the contents).
   const show = useCallback((sheetId: string, focus = false, y = 0) => {
     const el = scroller.current?.querySelector<HTMLElement>(`.notebook-sheet[data-sheet="${sheetId}"]`);
@@ -297,7 +298,7 @@ function NotebookSession({
   }, [sheets, showNew, show]);
   // Buttons and keys go in steps; two fingers and trackpads zoom freely,
   // anchored where they pinch, and two fingers pan (use-pinch-zoom.ts).
-  const zoomStep = useCallback((direction: 1 | -1) => setZoom((z) => stepZoom(z, direction, ZOOMS.step, ZOOMS)), []);
+  const zoomStep = (direction: 1 | -1) => setZoom((z) => stepZoom(z, direction, ZOOMS.step, ZOOMS));
   const sheetsBox = useRef<HTMLDivElement>(null);
   usePinchZoom({ scroller, content: sheetsBox, sheetSelector: ".notebook-sheet", zoom, setZoom, limits: ZOOMS });
 
@@ -322,37 +323,34 @@ function NotebookSession({
 
   // ---- Commands ----
   const [busy, setBusy] = useState("");
-  const apply = useCallback(
-    (answer: CommandAnswer) => {
-      setPaper(answer.paper);
-      setSheets(answer.sheets);
-      if (answer.outline) setOutline(answer.outline);
-      if (answer.attachments) setAttachments(answer.attachments);
-      for (const sid of answer.created || []) {
-        const ink = answer.ink?.[sid];
-        const items = ink ? parseInk(ink.doc).pages[sid] || [] : [];
-        if (items.length) editor.applyRemote(sid, items);
-        sync.prime(sid, ink?.version ?? 0, items);
-      }
-    },
-    [editor, sync],
-  );
+  const apply = useCallback((answer: CommandAnswer) => {
+    setPaper(answer.paper);
+    setSheets(answer.sheets);
+    if (answer.outline) setOutline(answer.outline);
+    if (answer.attachments) setAttachments(answer.attachments);
+    for (const sid of answer.created || []) {
+      const ink = answer.ink?.[sid];
+      const items = ink ? parseInk(ink.doc).pages[sid] || [] : [];
+      if (items.length) editor.applyRemote(sid, items);
+      sync.prime(sid, ink?.version ?? 0, items);
+    }
+  }, [editor, sync]);
   const reportFailure = useCallback((cause: Error) => {
-    if (cause?.name !== "AbortError") active.current?.onError(cause?.message || t("Anfrage fehlgeschlagen", "Request failed"));
-  }, [active, t]);
+    if (cause?.name !== "AbortError") activeRef.current?.onError(cause?.message || t("Anfrage fehlgeschlagen", "Request failed"));
+  }, [activeRef, t]);
   const flushInk = useCallback(async () => {
     try {
-      if (await sync.flush()) return !!active.current?.canEdit;
-      active.current?.onError(t("Nicht gespeichert", "Not saved"));
+      if (await sync.flush()) return !!activeRef.current?.canEdit;
+      activeRef.current?.onError(t("Nicht gespeichert", "Not saved"));
     } catch (cause) {
       reportFailure(cause instanceof Error ? cause : new Error());
     }
     return false;
-  }, [sync, active, reportFailure, t]);
-  const run = useCallback(
-    async <Command extends { action: string },>(body: Command, preview?: Preview) => {
-      if (!active.current?.canEdit) return null;
-      if (preview) setPreviews((pending) => [...pending, preview]);
+  }, [sync, activeRef, reportFailure, t]);
+  const run = useCallback(async <Command extends { action: string },>(body: Command, preview?: Preview) => {
+    if (!activeRef.current?.canEdit) return null;
+    if (preview) setPreviews((pending) => [...pending, preview]);
+    const work = async () => {
       try {
         // Guests: the sheet commands of the link (modules/publishing/share-canvas.ts).
         const { action, ...rest } = body;
@@ -361,26 +359,23 @@ function NotebookSession({
             ? await api<CommandAnswer>(shareNotebookUrl(guest), { pageId, op: action.replace(/^notebook\./, ""), ...rest })
             : null
           : await api<CommandAnswer>("/api/command", { pageId, ...body });
-        if (!answer || !active.current) return null;
+        if (!answer || !activeRef.current) return null;
         apply(answer);
         return answer;
       } catch (e) {
         reportFailure(e instanceof Error ? e : new Error());
         return null;
-      } finally {
-        if (preview) setPreviews((pending) => pending.filter((edit) => edit !== preview));
       }
-    },
-    [active, apply, reportFailure, pageId, guest],
-  );
-  const addSheet = useCallback(
-    async (after: string | null, place: Place = { after }) => {
-      const answer = await run({ action: "notebook.sheet.add", ...place });
-      const created = answer?.created?.[0];
-      if (created) setShowNew(created);
-    },
-    [run],
-  );
+    };
+    return await work().finally(() => {
+      if (preview) setPreviews((pending) => pending.filter((edit) => edit !== preview));
+    });
+  }, [activeRef, apply, reportFailure, pageId, guest]);
+  const addSheet = async (after: string | null, place: Place = { after }) => {
+    const answer = await run({ action: "notebook.sheet.add", ...place });
+    const created = answer?.created?.[0];
+    if (created) setShowNew(created);
+  };
   const duplicate = async (sheetId: string) => {
     // The copy is made from what is saved.
     if (!(await flushInk())) return;
@@ -390,15 +385,12 @@ function NotebookSession({
   };
   // Deleting goes into the notebook's trash: the notice undoes it, "Gelöschte
   // Blätter …" restores later (modules/notebooks/notebook-organize.ts).
-  const restore = useCallback(
-    async (trashIds: string[]) => {
-      const answer = await run({ action: "notebook.trash.restore", trashIds });
-      const first = answer?.created?.[0];
-      if (first) setShowNew(first);
-      return !!answer;
-    },
-    [run],
-  );
+  const restore = useCallback(async (trashIds: string[]) => {
+    const answer = await run({ action: "notebook.trash.restore", trashIds });
+    const first = answer?.created?.[0];
+    if (first) setShowNew(first);
+    return !!answer;
+  }, [run]);
   const remove = async (ids: string[]) => {
     if (!ids.length) return;
     if (!(await flushInk())) return;
@@ -484,7 +476,7 @@ function NotebookSession({
         mode,
         ...(place === "start" ? { at: "start" } : { after: null }),
       });
-      if (!active.current) return;
+      if (!activeRef.current) return;
       if (mode === "move")
         for (const sid of ids) {
           sync.forget(sid);
@@ -571,14 +563,11 @@ function NotebookSession({
     const target = pdfPageSheet(sheets, file, place.page);
     if (target) show(target, true, place.y || 0);
   };
-  const sheetName = useCallback(
-    (sid: string) => {
-      const i = sheets.findIndex((s) => s.id === sid);
-      const sheet = sheets[i];
-      return sheet?.title || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`);
-    },
-    [sheets, t],
-  );
+  const sheetName = (sid: string) => {
+    const i = sheets.findIndex((s) => s.id === sid);
+    const sheet = sheets[i];
+    return sheet?.title || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`);
+  };
   const [trashOpen, setTrashOpen] = useState(false);
   // The lasso's "Als Überschrift ins Inhaltsverzeichnis" (selected text).
   const outlineFromSelection = (sheetId: string, title: string, y: number) => {
@@ -632,84 +621,89 @@ function NotebookSession({
     if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return onError(t("Bitte ein PDF wählen.", "Please choose a PDF."));
     if (needsConnection()) return;
     setBusy(t("PDF wird hochgeladen …", "Uploading PDF …"));
-    try {
+    const attach = async () => {
       const uploaded = await uploadToPage(pageId, file);
       if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
       const answer = await run({ action: "notebook.attach", fileId: uploaded.id });
       if (answer) openPdfPanel(fileUrl(uploaded.id), file.name);
+    };
+    try {
+      await attach();
     } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
-    } finally {
-      setBusy("");
+      if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
     }
+    setBusy("");
   };
-  const importPdf = useCallback(
-    async (file: File, place: Place = { after: currentRef.current || null }) => {
-      // Full notebooks take no more sheets: said before anything is uploaded.
-      const list = sheetsRef.current;
-      if (!list || guest || !active.current?.canEdit) return;
-      const fresh = list.length === 1 && !list[0].background && !editor.docRef.current.pages[list[0].id]?.length;
-      const room = Math.min(MAX_IMPORT_PAGES, MAX_SHEETS - list.length + (fresh ? 1 : 0));
-      if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-        onError(t("Bitte ein PDF wählen.", "Please choose a PDF."));
-        return;
+  const importPdf = useCallback(async (file: File, placeArg?: Place) => {
+    const place: Place = placeArg === undefined ? { after: currentRef.current || null } : placeArg;
+    // Full notebooks take no more sheets: said before anything is uploaded.
+    const list = sheetsRef.current;
+    if (!list || guest || !activeRef.current?.canEdit) return;
+    const fresh = list.length === 1 && !list[0].background && !editor.docRef.current.pages[list[0].id]?.length;
+    const room = Math.min(MAX_IMPORT_PAGES, MAX_SHEETS - list.length + (fresh ? 1 : 0));
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+      onError(t("Bitte ein PDF wählen.", "Please choose a PDF."));
+      return;
+    }
+    if (room <= 0) {
+      onError(t(`Ein Notizbuch hat höchstens ${MAX_SHEETS} Blätter.`, `A notebook has at most ${MAX_SHEETS} sheets.`));
+      return;
+    }
+    if (needsConnection()) return;
+    setBusy(t("PDF wird hochgeladen …", "Uploading PDF …"));
+    const flow = async () => {
+      if (!(await flushInk())) return;
+      const form = new FormData();
+      form.append("pageId", pageId);
+      form.append("file", file);
+      const response = await postUpload(form, { headers: idempotencyHeaders() });
+      const uploaded = await response.json();
+      if (!activeRef.current?.canEdit) return;
+      if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
+      if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
+      const doc = await loadPdf(uploaded.url);
+      const count = Math.min(doc.numPages, room);
+      const pages: PageSize[] = [];
+      for (let i = 1; i <= count; i++) {
+        if (!activeRef.current?.canEdit) return;
+        if (i === 1 || i % 10 === 0) setBusy(t(`Seiten werden gelesen … ${i} von ${count}`, `Reading pages … ${i} of ${count}`));
+        const viewport = (await doc.getPage(i)).getViewport({ scale: 1 });
+        pages.push({ width: viewport.width, height: viewport.height });
       }
-      if (room <= 0) {
-        onError(t(`Ein Notizbuch hat höchstens ${MAX_SHEETS} Blätter.`, `A notebook has at most ${MAX_SHEETS} sheets.`));
-        return;
-      }
-      if (needsConnection()) return;
-      setBusy(t("PDF wird hochgeladen …", "Uploading PDF …"));
-      try {
-        if (!(await flushInk())) return;
-        const form = new FormData();
-        form.append("pageId", pageId);
-        form.append("file", file);
-        const response = await postUpload(form, { headers: idempotencyHeaders() });
-        const uploaded = await response.json();
-        if (!active.current?.canEdit) return;
-        if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
-        if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));
-        const doc = await loadPdf(uploaded.url);
-        const count = Math.min(doc.numPages, room);
-        const pages: PageSize[] = [];
-        for (let i = 1; i <= count; i++) {
-          if (!active.current?.canEdit) return;
-          if (i === 1 || i % 10 === 0) setBusy(t(`Seiten werden gelesen … ${i} von ${count}`, `Reading pages … ${i} of ${count}`));
-          const viewport = (await doc.getPage(i)).getViewport({ scale: 1 });
-          pages.push({ width: viewport.width, height: viewport.height });
-        }
-        // The PDF's outline joins the notebook's contents (#813).
-        const outline = (await pdfOutline(doc).catch((cause) => {
-          if (cause?.name === "AbortError") throw cause;
-          active.current?.onError(t("Das Inhaltsverzeichnis konnte nicht gelesen werden.", "The table of contents could not be read."));
-          return [];
-        })).filter((item) => item.page <= count);
-        setBusy(t("Blätter werden angelegt …", "Adding sheets …"));
-        const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(!!outline.length && { outline }) });
-        if (answer && doc.numPages > count)
-          setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
-        const first = answer?.created?.[0];
-        if (first) setShowNew(first);
-      } catch (e) {
-        if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
-      } finally {
-        setBusy("");
-      }
-    },
-    [active, currentRef, editor, guest, onError, pageId, run, sheetsRef, flushInk, t],
-  );
+      // The PDF's outline joins the notebook's contents (#813).
+      const outline = (await pdfOutline(doc).catch((cause) => {
+        if (cause?.name === "AbortError") throw cause;
+        activeRef.current?.onError(t("Das Inhaltsverzeichnis konnte nicht gelesen werden.", "The table of contents could not be read."));
+        return [];
+      })).filter((item) => item.page <= count);
+      setBusy(t("Blätter werden angelegt …", "Adding sheets …"));
+      const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(!!outline.length && { outline }) });
+      if (answer && doc.numPages > count)
+        setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
+      const first = answer?.created?.[0];
+      if (first) setShowNew(first);
+    };
+    try {
+      await flow();
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
+    }
+    setBusy("");
+  }, [activeRef, currentRef, editor, flushInk, guest, onError, pageId, run, sheetsRef, t]);
+  const sheetSizeOf = useCallback((sheetId: string) => sizesRef.current?.get(sheetId), [sizesRef]);
+  const currentSheet = useCallback(() => currentRef.current ?? "", [currentRef]);
+  const importDroppedPdf = useCallback((file: File) => { importPdf(file).catch(reportFailure); }, [importPdf, reportFailure]);
   // Pictures and stickers: insert menu, paste, drop (notebook-insert.tsx);
   // a PDF among dropped files is imported as sheets.
   const insert = useNotebookInsert({
     pageId,
     editor,
-    sizeOf: (sheetId) => sizesRef.current?.get(sheetId),
-    current: () => currentRef.current ?? "",
+    sizeOf: sheetSizeOf,
+    current: currentSheet,
     canEdit,
     onError,
     onBusy: setBusy,
-    onPdf: (file) => { importPdf(file).catch(reportFailure); },
+    onPdf: importDroppedPdf,
     onClip: canEdit && !guest ? (clip, sheetId, at) => { insertClip(clip, sheetId, at).catch(reportFailure); } : undefined,
     refuse: guest ? t("Hochladen ist für Gäste nicht möglich.", "Uploading is not available to guests.") : undefined,
   });
@@ -724,29 +718,34 @@ function NotebookSession({
   // the sheet, its caption leading back to the PDF page.
   const insertRef = useLiveRef(insert);
   const insertClip = useCallback(
-    async (clip: PdfClip, sheetId = currentRef.current, at: { x: number; y: number } | null = null) => {
-      if (!sheetId || guest || !active.current?.canEdit) return false;
+    async (clip: PdfClip, sheetIdArg?: string | null, atArg?: { x: number; y: number } | null) => {
+      const sheetId = sheetIdArg === undefined ? currentRef.current : sheetIdArg;
+      const at = atArg === undefined ? null : atArg;
+      if (!sheetId || guest || !activeRef.current?.canEdit) return false;
       setBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
-      try {
-        const uploaded = await uploadToPage(pageId, new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
-        const pdf = pdfFileId(clip.src);
-        if (!insertRef.current || !active.current?.canEdit || !sizesRef.current?.has(sheetId)) return false;
-        insertRef.current.place(
-          sheetId,
-          { file: uploaded.id, ...(!!pdf && { source: { file: pdf, page: clip.page, title: clip.title } }) },
-          clip.points,
-          at,
-          0.8,
-        );
-        return true;
-      } catch (e) {
-        if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(e instanceof Error && e.message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
-        return false;
-      } finally {
+      const work = async () => {
+        try {
+          const uploaded = await uploadToPage(pageId, new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
+          const pdf = pdfFileId(clip.src);
+          if (!insertRef.current || !activeRef.current?.canEdit || !sizesRef.current?.has(sheetId)) return false;
+          insertRef.current.place(
+            sheetId,
+            { file: uploaded.id, ...(!!pdf && { source: { file: pdf, page: clip.page, title: clip.title } }) },
+            clip.points,
+            at,
+            0.8,
+          );
+          return true;
+        } catch (e) {
+          if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
+          return false;
+        }
+      };
+      return await work().finally(() => {
         setBusy("");
-      }
+      });
     },
-    [active, currentRef, guest, insertRef, pageId, sizesRef, t],
+    [activeRef, currentRef, guest, insertRef, pageId, sizesRef, t],
   );
   const placeOf = (choice: string): Place => (choice === "start" ? { at: "start" } : choice.startsWith("after:") ? { after: choice.slice(6) } : { after: null });
   // "Einfügen" in the PDF side panel lands here while this notebook was
@@ -763,20 +762,20 @@ function NotebookSession({
     };
   }, [canEdit, guest, insertClip, pageId]);
   // "New notebook from PDF".
-  const pdfImporter = useLiveRef(importPdf);
+  const pdfImporterRef = useLiveRef(importPdf);
   const importPending = useCallback(async () => {
     if (!canEdit || guest) return;
     const file = takeNotebookImport(pageId);
-    if (file) await pdfImporter.current?.(file);
-  }, [canEdit, guest, pdfImporter, pageId]);
+    if (file) await pdfImporterRef.current?.(file);
+  }, [canEdit, guest, pageId, pdfImporterRef]);
   useAbortableTask(importPending, { onError: reportFailure });
   // All sheets, or those chosen in the overview.
   const exportPdf = async (only?: string[]) => {
     setBusy(t("PDF wird erstellt …", "Creating PDF …"));
-    try {
+    const flow = async () => {
       if (canEdit) await sync.flush();
-      const { notebookPdf, notebookPdfSheets } = await import("@/modules/notebooks/ink/notebook-pdf");
-      if (!active.current) return;
+      const { notebookPdf, notebookPdfSheets } = await loadNotebookPdf();
+      if (!activeRef.current) return;
       const doc = editor.docRef.current;
       const bytes = await notebookPdf(
         notebookPdfSheets(
@@ -789,13 +788,15 @@ function NotebookSession({
         },
         { title, loadImage: browserImageLoader((file) => `/api/files/${file}`) },
       );
-      if (!active.current) return;
+      if (!activeRef.current) return;
       downloadBlob(`${fileName(title)}.pdf`, new Blob([bytes.slice()], { type: "application/pdf" }));
+    };
+    try {
+      await flow();
     } catch (e) {
-      if (!(e instanceof Error && e.name === "AbortError")) active.current?.onError(t("Das PDF konnte nicht erstellt werden.", "The PDF could not be created."));
-    } finally {
-      setBusy("");
+      if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(t("Das PDF konnte nicht erstellt werden.", "The PDF could not be created."));
     }
+    setBusy("");
   };
 
   // ---- Convert to text ----
@@ -803,13 +804,14 @@ function NotebookSession({
     const size = sizesRef.current?.get(sheetId);
     if (!size) return;
     setBusy(t("Handschrift wird erkannt …", "Recognising handwriting …"));
-    try {
+    const work = async () => {
       const result = await convertSelection(editor, size);
       if (result === "empty") setNotice({ text: t("In der Auswahl wurde kein Text erkannt.", "No text was recognised in the selection.") });
       if (result === "failed") setNotice({ text: t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised."), error: true });
-    } finally {
+    };
+    await work().finally(() => {
       setBusy("");
-    }
+    });
   };
 
   // ---- Page overview, presenting, following ----
@@ -870,16 +872,12 @@ function NotebookSession({
   });
 
   // ---- Rendering ----
-  const layouts = useMemo(
-    () =>
-      new Map(
+  const layouts = new Map(
         sheets.map((s) => {
           const own = effectivePaper(paper, s.paper);
           return [s.id, { paper: own, layout: s.background ? null : paperLayout(own) }];
         }),
-      ),
-    [sheets, paper],
-  );
+      );
   const status =
     sync.status === "saving"
       ? t("Wird gespeichert …", "Saving …")
@@ -911,7 +909,9 @@ function NotebookSession({
     setMenu(null);
   }, true);
 
-  const sheetMenu = (sheet: NotebookSheet, index: number, close: () => void = () => setMenu(null)) => (
+  const sheetMenu = (sheet: NotebookSheet, index: number, closeArg?: () => void) => {
+    const close = closeArg === undefined ? () => setMenu(null) : closeArg;
+    return (
     <div ref={placeStartMenu} className="ink-menu notebook-menu" role="menu" aria-label={t(`Blatt ${index + 1}`, `Sheet ${index + 1}`)}>
       {member && (<>
       <button type="button" role="menuitem" onClick={() => { close(); bookmark([sheet.id], !sheet.bookmark).catch(reportFailure); }}>
@@ -961,7 +961,8 @@ function NotebookSession({
         <Trash size={16} /> {t("Löschen", "Delete")}
       </button>
     </div>
-  );
+    );
+  };
 
   if (switchAccount) return null;
   return (
@@ -1555,7 +1556,7 @@ function NotebookSession({
             tapes={sheet.tapes}
             size={size}
             picture={async () =>
-              (await import("./tape-cards")).sheetPicture(
+              (await loadTapeCards()).sheetPicture(
                 { size, layout: look?.layout ?? null, background: sheet.background, items: editor.doc.pages[sheet.id] || [], dark: !sheet.background && look?.paper.color === "dark" },
                 fileUrl,
               )

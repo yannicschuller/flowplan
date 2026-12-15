@@ -226,7 +226,7 @@ async function withForeignObjects(make: () => Promise<void>) {
 }
 const foreignDump = join(keep, "fremd.dump");
 after(async () => {
-  if (onPostgres) await run(`DROP SCHEMA IF EXISTS ${marker} CASCADE`).catch(() => {});
+  if (onPostgres) await Promise.allSettled([run(`DROP SCHEMA IF EXISTS ${marker} CASCADE`)]);
 });
 
 test("a dump with objects Flowplan does not make is refused before it is staged, and by the restore itself", { skip }, async () => {

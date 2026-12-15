@@ -19,8 +19,9 @@
 // (`{ dismiss }`, e.g. "Weiter importieren"); when the action itself is
 // called "Abbrechen", the safe button says "Zurück" – never two buttons
 // with the same name (#1088).
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { Dialog } from "@base-ui/react/dialog";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { keepKeysGoing, useOutsidePressArmed, useUnmountOnClose } from "@/modules/ui/ui/escape-layers";
 
@@ -131,10 +132,10 @@ export function ConfirmHost() {
   // The prompt's text, started anew for every question.
   const [draft, setDraft] = useState({ id: 0, value: "" });
   const value = question && draft.id === question.id ? draft.value : (question?.value ?? "");
-  useEffect(() => {
-    hosts++;
+  useSubscription(() => {
+    hosts += 1;
     return () => {
-      hosts--;
+      hosts -= 1;
       if (!hosts) settle(false);
     };
   }, []);
@@ -143,21 +144,21 @@ export function ConfirmHost() {
   const outsidePressCounts = useOutsidePressArmed(!!question);
   // Base UI's initialFocus / finalFocus, doing what Radix's
   // onOpenAutoFocus / onCloseAutoFocus did here.
-  const initialFocus = useCallback(() => {
+  const initialFocus = () => {
     // A prompt: the field, its text selected; a question: the safe choice.
     if (field.current) {
       field.current.focus({ preventScroll: true });
       field.current.select();
     } else cancel.current?.focus({ preventScroll: true });
     return false;
-  }, []);
-  const finalFocus = useCallback(() => {
+  };
+  const finalFocus = () => {
     if (current) return false;
     const target = returnTo;
     returnTo = null;
     if (target?.isConnected) target.focus({ preventScroll: true });
     return false;
-  }, []);
+  };
   return (
     // A click beside it (Escape is taken by escape() above): cancelled once
     // the event is over – closed at once, a dialog below would take the

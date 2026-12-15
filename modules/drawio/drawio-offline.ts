@@ -30,7 +30,7 @@ export async function warmDrawio(config: DrawioConfig | null, lang: string | und
     for (const file of [...files.filter((f): f is string => typeof f === "string"), drawioLanguageFile(lang)]) {
       if (await caches.match(`${base}${file}`, { cacheName })) continue;
       // Answered and kept by public/sw.js.
-      await fetch(`${base}${file}`, { credentials: "same-origin" }).catch(() => undefined);
+      await Promise.allSettled([fetch(`${base}${file}`, { credentials: "same-origin" })]);
     }
   } catch {}
 }

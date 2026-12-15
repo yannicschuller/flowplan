@@ -34,7 +34,7 @@ export function InlineCellEditor({
 }) {
   const box = useRef<HTMLSpanElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const latestClose = useLiveRef(onClose);
+  const latestCloseRef = useLiveRef(onClose);
   useSubscription(() => {
     const el = box.current;
     // A field marked data-no-autofocus (an option search on a touch screen,
@@ -75,7 +75,7 @@ export function InlineCellEditor({
           const active = document.activeElement;
           if (!box.current || box.current.contains(active)) return;
           if (active && active !== document.body && !outside(active)) return;
-          latestClose.current?.();
+          latestCloseRef.current?.();
         }, 120);
       }}
     >

@@ -252,7 +252,7 @@ test("a PDF attached to a notebook: the strip, the panel beside the sheets, a re
   await expect(panel.locator(".pdf-page-wrap .ink-layer")).toHaveCount(2, { timeout: 15_000 });
   await expect.poll(() => panel.locator("canvas.pdf-page").first().evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(200);
   // The notebook was worked in last: "Einfügen" goes onto its sheet.
-  await page.locator(".notebook-sheet").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await Promise.allSettled([page.locator(".notebook-sheet").first().click({ position: { x: 5, y: 5 } })]);
   await panel.getByRole("button", { name: "Bereich" }).click();
   const page1 = (await panel.locator('.pdf-page-wrap[data-page="1"]').boundingBox())!;
   await drag(page, { x: page1.x + 20, y: page1.y + 20 }, { x: page1.x + page1.width - 40, y: page1.y + 160 });

@@ -264,7 +264,7 @@ test("create and edit searchable space icons, persist color, and duplicate saved
   } finally {
     test.setTimeout(90_000);
     release();
-    await page.unrouteAll({ behavior: "wait" }).catch(() => {});
+    await Promise.allSettled([page.unrouteAll({ behavior: "wait" })]);
     await f.cleanup(ids);
   }
 });

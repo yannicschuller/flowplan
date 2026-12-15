@@ -26,6 +26,7 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
     [workspace, setWorkspace] = useState(""),
     [space, setSpace] = useState(""),
     [request, setRequest] = useState({ workspaceId: "" }),
+    [attempt, setAttempt] = useState(0),
     [error, setError] = useState("");
   const load = useCallback(async (signal: AbortSignal) => {
     if (!open || appHref) return;
@@ -53,6 +54,7 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
     setSpace(destination?.id ?? "");
   }, [open, appHref, request]);
   useAbortableTask(load, {
+    reload: attempt,
     onStart: () => {
       if (open && !appHref) setError("");
     },
@@ -98,7 +100,11 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
                 spaceId: space,
               });
               if (signal.aborted) return;
-              if (!result?.id) throw new Error();
+              if (!result?.id) {
+                setError(publishingError(new Error(), token));
+                finish(signal);
+                return;
+              }
               location.href = `/#page=${result.id}`;
             } catch (err) {
               if (!signal.aborted) setError(publishingError(err, token));
@@ -150,7 +156,7 @@ function CopyForm({ token, appHref, autoOpen }: { token: string; appHref?: strin
         <p role="alert" className="error">
           {error}
           {(!boot || loading) && (
-            <button className="button" onClick={() => setRequest({ workspaceId: requested })}>{t("Erneut versuchen", "Try again")}</button>
+            <button className="button" onClick={() => setAttempt(attempt + 1)}>{t("Erneut versuchen", "Try again")}</button>
           )}
         </p>
       )}

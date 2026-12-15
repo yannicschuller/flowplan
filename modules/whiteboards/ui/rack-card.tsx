@@ -20,6 +20,11 @@ const OPEN_DELAY = 550,
   PRESS_SLOP = 10;
 // When the card opens and closes. `blocked`: not now (a gesture, another
 // tool, a menu or dialog, presenting) – checked again when a delay ends.
+function clearTimer(timers: { current: { open: number; close: number; press: number } }, key: "open" | "close" | "press") {
+  clearTimeout(timers.current[key]);
+  timers.current[key] = 0;
+}
+
 export function useDeviceCard(blocked: boolean) {
   const [card, setCard] = useState<CardState>(null);
   const state = useRef<{
@@ -46,10 +51,6 @@ export function useDeviceCard(blocked: boolean) {
     const s = state.current;
     return () => [s.open, s.close, s.press].forEach((n) => clearTimeout(n));
   }, []);
-  const clear = (key: "open" | "close" | "press") => {
-    clearTimeout(state.current[key]);
-    state.current[key] = 0;
-  };
   const show = useCallback((id: string, via: NonNullable<CardState>["via"]) => {
     if (via !== "key" && state.current.blocked) return;
     setCard({ id, via });
@@ -59,9 +60,9 @@ export function useDeviceCard(blocked: boolean) {
       open: show,
       // Closes the card; the device under the pointer waits until it is left.
       dismiss: (suppress?: string) => {
-        clear("open");
-        clear("close");
-        clear("press");
+        clearTimer(state, "open");
+        clearTimer(state, "close");
+        clearTimer(state, "press");
         state.current.suppressed = suppress ?? state.current.card?.id ?? null;
         setCard(null);
       },
@@ -70,17 +71,17 @@ export function useDeviceCard(blocked: boolean) {
         const s = state.current;
         if (id !== s.suppressed) s.suppressed = null;
         if (!id || s.blocked || id === s.suppressed) {
-          clear("open");
+          clearTimer(state, "open");
           if (s.card?.via === "hover" && !s.close) s.close = window.setTimeout(() => ((s.close = 0), setCard((c) => (c?.via === "hover" ? null : c))), CLOSE_DELAY);
           return;
         }
-        clear("close");
-        if (s.card?.id === id) return clear("open");
+        clearTimer(state, "close");
+        if (s.card?.id === id) return clearTimer(state, "open");
         if (s.open) return;
         s.open = window.setTimeout(() => ((s.open = 0), show(id, "hover")), s.card ? SWITCH_DELAY : OPEN_DELAY);
       },
       // The pointer is over the card itself: it stays.
-      keep: () => clear("close"),
+      keep: () => clearTimer(state, "close"),
       leave: () => {
         const s = state.current;
         if (s.card?.via === "hover") s.close = window.setTimeout(() => ((s.close = 0), setCard((c) => (c?.via === "hover" ? null : c))), CLOSE_DELAY);
@@ -88,7 +89,7 @@ export function useDeviceCard(blocked: boolean) {
       // A finger rests on a device: the card after a long press.
       press: (e: { pointerType: string; pointerId: number; clientX: number; clientY: number }, id: string) => {
         if (e.pointerType !== "touch") return;
-        clear("press");
+        clearTimer(state, "press");
         state.current.pressAt = { x: e.clientX, y: e.clientY, pointer: e.pointerId };
         state.current.press = window.setTimeout(() => {
           state.current.press = 0;
@@ -99,12 +100,12 @@ export function useDeviceCard(blocked: boolean) {
       pressMove: (e: { pointerId: number; clientX: number; clientY: number }) => {
         const at = state.current.pressAt;
         if (at && at.pointer === e.pointerId && Math.hypot(e.clientX - at.x, e.clientY - at.y) > PRESS_SLOP) {
-          clear("press");
+          clearTimer(state, "press");
           state.current.pressAt = null;
         }
       },
       pressEnd: () => {
-        clear("press");
+        clearTimer(state, "press");
         state.current.pressAt = null;
       },
     }),
@@ -181,7 +182,7 @@ export function DeviceCard({
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
-  const device = useMemo(() => deviceOf(item), [item]);
+  const device = deviceOf(item);
   const { left, top, right, bottom } = box;
   useLayoutSync(() => {
     const el = ref.current;

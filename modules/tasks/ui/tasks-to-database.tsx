@@ -9,7 +9,7 @@
 // workspace's `act`, so the toast offers "Rückgängig" (modules/app-shell/undo.ts).
 // Loaded on demand.
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useState, useMemo } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -60,10 +60,7 @@ export default function TasksToDatabase<Result>({
   const [mode, setMode] = useState<DocumentMode>("link");
   const [busy, setBusy] = useState(false);
   const spaceId = useId();
-  const loadPlan = useCallback(
-    (signal: AbortSignal) => api<Plan>(`/api/pages/${pageId}/tasks-to-database`, undefined, {}, signal),
-    [pageId],
-  );
+  const loadPlan = useCallback((signal: AbortSignal) => api<Plan>(`/api/pages/${pageId}/tasks-to-database`, undefined, {}, signal), [pageId]);
   useAbortableTask(loadPlan, {
     onSuccess: (p) => {
       setPlan(p);
@@ -82,7 +79,7 @@ export default function TasksToDatabase<Result>({
     const found = taskFields(fields, r.database?.settings, target);
     const problem = r.page.kind !== "database" ? t("Das ist keine Datenbank.", "This is not a database.") : r.page.locked ? t("Diese Datenbank ist gesperrt.", "This database is locked.") : undefined;
     return { id: target, fields, found, problem };
-  }, [target, t]);
+  }, [t, target]);
   useAbortableTask(loadFields, {
     onSuccess: (result) => {
       if (!result || result.id !== target) return;
@@ -101,7 +98,7 @@ export default function TasksToDatabase<Result>({
   });
   // Sorted by space, then title; twins named apart (#520).
   const entries = useDatabaseEntries(plan?.databases || NONE);
-  const icons = useMemo(() => new Map((plan?.databases || []).map((d) => [d.id, d.icon])), [plan]);
+  const icons = new Map((plan?.databases || []).map((d) => [d.id, d.icon]));
   const shown = useMemo(() => entries.filter((d) => `${d.label} ${d.space}`.toLowerCase().includes(query.trim().toLowerCase())), [entries, query]);
   const current = schema?.id === target ? schema : null;
   const fields = current?.fields || [];
@@ -134,7 +131,7 @@ export default function TasksToDatabase<Result>({
             e.preventDefault();
             if (!ready || !mapping) return;
             setBusy(true);
-            try {
+            const work = async () => {
               const result = await act({
                 action: "page.tasksToDatabase",
                 pageId,
@@ -145,9 +142,10 @@ export default function TasksToDatabase<Result>({
                 document: mode,
               });
               if (result) onDone(target);
-            } finally {
+            };
+            await work().finally(() => {
               setBusy(false);
-            }
+            });
           }}
         >
           {plan.databases.length > 6 && (

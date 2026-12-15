@@ -14,14 +14,14 @@
 //
 // The instance never contacts the marketplace: everything goes through
 // this browser.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { DownloadSimple, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { templateCategoryLabels, templateCategoryIds } from "@/modules/platform/template-categories";
 import {
   MAX_PACKAGE_BYTES,
@@ -228,6 +228,20 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     URL.revokeObjectURL(picture.url);
     setPictures(pictures.filter((x) => x !== picture));
   }
+  const showDraft = useEffectEvent((d: Draft) => {
+    setDraft(d);
+    const name = d.title || source.title || (d.kind === "appearance" ? t("Erscheinungsbild", "Appearance") : d.kind === "link-rules" ? t("Automatische Links", "Automatic links") : "");
+    // The page's title goes into the field of the interface language
+    // (English for every language but German); the other one stays to fill in.
+    const prefill = publishTitles(locale, name);
+    setTitleDe(prefill.de);
+    setTitleEn(prefill.en);
+    const s = defaultSummary(d.kind, name);
+    setSummaryDe(s.de.slice(0, PACKAGE_LIMITS.summary));
+    setSummaryEn(s.en.slice(0, PACKAGE_LIMITS.summary));
+    setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
+  });
+  const showDraftError = useEffectEvent((e: unknown) => setLoadError(editorFailure(e, t("Das hat nicht geklappt.", "That didn't work."))));
   useEffect(() => {
     let live = true;
     const query = new URLSearchParams({ kind: source.kind, workspace: source.workspaceId, ...(!!source.id && { id: source.id }) });
@@ -238,23 +252,12 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
       })
       .then((d) => {
         if (!live) return;
-        setDraft(d);
-        const name = d.title || source.title || (d.kind === "appearance" ? t("Erscheinungsbild", "Appearance") : d.kind === "link-rules" ? t("Automatische Links", "Automatic links") : "");
-        // The page's title goes into the field of the interface language
-        // (English for every language but German); the other one stays to fill in.
-        const prefill = publishTitles(locale, name);
-        setTitleDe(prefill.de);
-        setTitleEn(prefill.en);
-        const s = defaultSummary(d.kind, name);
-        setSummaryDe(s.de.slice(0, PACKAGE_LIMITS.summary));
-        setSummaryEn(s.en.slice(0, PACKAGE_LIMITS.summary));
-        setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
+        showDraft(d);
       })
-      .catch((e) => live && setLoadError(editorFailure(e, t("Das hat nicht geklappt.", "That didn't work."))));
+      .catch((e) => live && showDraftError(e));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.kind, source.workspaceId, source.id]);
 
   function addPictures(files: FileList | null) {
@@ -680,14 +683,16 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   }, [boot, config, guest]);
 
   // #marketplace-import: ready to the opener, the template from it.
-  useEffect(() => {
-    if (!config || !isImportHash(location.hash)) return;
+  const latestReceiver = useEffectEvent(() => ({ config, signedIn, t }));
+  useSubscription(() => {
+    const { config, signedIn, t } = latestReceiver();
+    if (!config || origin === null || !isImportHash(location.hash)) return () => {};
     const opener: Window | null = window.opener;
-    if (!opener) return;
+    if (!opener) return () => {};
     let done = false;
     let active = true;
     const onMessage = (event: MessageEvent) => {
-      if (done || !trustedSource(event, config.origin, opener)) return;
+      if (done || !trustedSource(event, origin, opener)) return;
       const message = parseTemplateMessage(event.data);
       if (!message) return;
       done = true;
@@ -716,9 +721,12 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
     // Said a few times: the marketplace may still be getting ready.
     let tries = 0;
     const say = () => {
-      if (done || tries++ > 5) return;
+      if (done) return;
+      const before = tries;
+      tries += 1;
+      if (before > 5) return;
       try {
-        opener.postMessage(instanceReady(config.version), config.origin);
+        opener.postMessage(instanceReady(config.version), origin);
       } catch (error) {
         if (tries > 5) setRejected(editorFailure(error));
       }
@@ -730,7 +738,6 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
       window.removeEventListener("message", onMessage);
       window.clearInterval(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [origin]);
 
   // Signed in: a template that waited for it.
@@ -747,8 +754,8 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   }, [config, signedIn]);
 
   // A file from "Vorlage aus Datei importieren".
-  useEffect(() => {
-    if (!config) return;
+  useSubscription(() => {
+    if (!config) return () => {};
     let active = true;
     const onFile = (event: Event) => {
       const file = (event as CustomEvent<File>).detail;
@@ -853,7 +860,6 @@ function ImportDialog({
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
   const ws = boot.workspace;
@@ -864,12 +870,16 @@ function ImportDialog({
   const spaces = boot.spaces.filter((s) => !s.deleted_at);
   const needsSpace = kind === "workflow";
   const spaceChoice = kind === "document" || kind === "database" || kind === "workflow";
-  useEffect(() => {
+  // A new workspace or kind of package: the space and parent are chosen anew
+  // (also on the first render, as an effect would), while rendering.
+  const targetKey = `${ws.id}:${needsSpace}`;
+  const [targetSeen, setTargetSeen] = useState<string | null>(null);
+  if (targetSeen !== targetKey) {
+    setTargetSeen(targetKey);
     if (needsSpace && !spaces.some((s) => s.id === spaceId)) setSpaceId(spaces[0]?.id ?? "");
     if (!needsSpace && spaceId && !spaces.some((s) => s.id === spaceId)) setSpaceId("");
     setParentId("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ws.id, needsSpace]);
+  }
   const parents = boot.pages.filter((p) => p.space_id === spaceId && !p.deleted_at && MARKETPLACE_TARGET_PAGE_KINDS.has(p.kind));
 
   function run(action: () => Promise<void> | void) {

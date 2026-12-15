@@ -10,7 +10,7 @@
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -77,8 +77,8 @@ export function MarkdownSourceView({
     return () => { ticket.current++; };
   }, [load]);
   // Changes of others arrive in the (hidden) editor meanwhile.
-  useEffect(() => {
-    if (!source) return;
+  useSubscription(() => {
+    if (!source) return () => {};
     const update = () => setChanged(editor.getHTML() !== source.html);
     editor.on("update", update);
     return () => {
@@ -96,35 +96,38 @@ export function MarkdownSourceView({
     const mine = ++ticket.current;
     const before = editor.getHTML();
     setBusy(true);
-    try {
-      const request = {
-        action: "document.markdown.apply",
-        pageId,
-        markdown: text,
-        blocks: source.blocks.map((block) => block.html),
-      };
-      if (!confirmed) {
-        const check = await api<{ missing: number[] }>("/api/command", { ...request, check: true });
-        if (mine !== ticket.current) return;
-        if (check.missing.length) {
-          setMissing(check.missing.map((index) => source.blocks[index]?.label || "?"));
-          return;
+    const work = async () => {
+      try {
+        const request = {
+          action: "document.markdown.apply",
+          pageId,
+          markdown: text,
+          blocks: source.blocks.map((block) => block.html),
+        };
+        if (!confirmed) {
+          const check = await api<{ missing: number[] }>("/api/command", { ...request, check: true });
+          if (mine !== ticket.current) return;
+          if (check.missing.length) {
+            setMissing(check.missing.map((index) => source.blocks[index]?.label || "?"));
+            return;
+          }
         }
+        // What is open goes to the server first, so the version holds it.
+        await flushOpenDocuments();
+        if (mine !== ticket.current || editor.isDestroyed) return;
+        if (editor.getHTML() !== before) return setChanged(true);
+        const result = await api<{ html: string }>("/api/command", request);
+        if (mine !== ticket.current || editor.isDestroyed) return;
+        if (editor.getHTML() !== before) return setChanged(true);
+        editor.chain().setContent(result.html, { emitUpdate: true }).run();
+        onClose();
+      } catch (error) {
+        if (mine === ticket.current) onError(documentError(error, text, source.html));
       }
-      // What is open goes to the server first, so the version holds it.
-      await flushOpenDocuments();
-      if (mine !== ticket.current || editor.isDestroyed) return;
-      if (editor.getHTML() !== before) return setChanged(true);
-      const result = await api<{ html: string }>("/api/command", request);
-      if (mine !== ticket.current || editor.isDestroyed) return;
-      if (editor.getHTML() !== before) return setChanged(true);
-      editor.chain().setContent(result.html, { emitUpdate: true }).run();
-      onClose();
-    } catch (error) {
-      if (mine === ticket.current) onError(documentError(error, text, source.html));
-    } finally {
+    };
+    await work().finally(() => {
       if (mine === ticket.current) setBusy(false);
-    }
+    });
   }
   const lines = text.split("\n").length;
   const readOnly = !editable || !source;

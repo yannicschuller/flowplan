@@ -19,6 +19,7 @@
 // In a task's line (#997, peopleFirst): the people come first, the person
 // writing first among them – picking one gives the task to them (#998,
 // modules/screens/ui/editor.tsx).
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
@@ -186,7 +187,7 @@ export function MentionPicker({
   useEffect(() => {
     if (gone) setActive(null);
   }, [gone]);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (open) document.getElementById(optionId(index))?.scrollIntoView({ block: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, index]);
@@ -329,10 +330,10 @@ export function MentionPicker({
 function useRecordReferences(workspaceId: string | undefined, query: string, exclude?: string) {
   const [hits, setHits] = useState<RecordHit[]>([]);
   const term = query.trim();
-  useEffect(() => {
+  useSubscription(() => {
     if (!workspaceId || !term) {
       setHits([]);
-      return;
+      return () => {};
     }
     let active = true;
     const timer = setTimeout(() => {
@@ -364,10 +365,10 @@ function useRecordReferences(workspaceId: string | undefined, query: string, exc
 function useFileReferences(workspaceId: string | undefined, query: string) {
   const [hits, setHits] = useState<FileHit[]>([]);
   const term = query.trim();
-  useEffect(() => {
+  useSubscription(() => {
     if (!workspaceId || !term) {
       setHits([]);
-      return;
+      return () => {};
     }
     let active = true;
     const timer = setTimeout(() => {

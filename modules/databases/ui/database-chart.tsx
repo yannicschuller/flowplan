@@ -4,7 +4,7 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
-import { useId, useMemo, useState } from "react";
+import { useId, useState, useMemo } from "react";
 import Papa from "papaparse";
 import { DownloadSimple, SlidersHorizontal } from "@phosphor-icons/react";
 import {
@@ -656,7 +656,7 @@ function ChartSettings<SaveResult>({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const remote = JSON.stringify(initial);
-  const saved = useMemo<ChartConfig>(() => JSON.parse(remote), [remote]);
+  const saved: ChartConfig = useMemo<ChartConfig>(() => JSON.parse(remote), [remote]);
   const draft = edit?.draft ?? saved;
   const baseVersion = edit?.version ?? version;
   const stale = version !== baseVersion;
@@ -690,9 +690,8 @@ function ChartSettings<SaveResult>({
             );
         } catch {
           setError(t("Speichern fehlgeschlagen.", "Saving failed."));
-        } finally {
-          setBusy(false);
         }
+        setBusy(false);
       }}
     >
       <fieldset className="schema-settings sd-fieldset chart-settings gap-fixed-16" disabled={busy || !editable}>
@@ -1128,24 +1127,17 @@ export default function DatabaseChart<SaveResult>({
     invalid = chartConfigError(config, fields),
     colors = paletteOf(config);
   const flow = config.kind === "flow";
-  const flowData = useMemo(
-    () => (flow ? chartFlows(rows, fields, config, related, members) : null),
-    [flow, rows, fields, config, related, members],
-  );
+  const flowData = flow ? chartFlows(rows, fields, config, related, members) : null;
   // A flow diagram's value table lists its flows ("Source → Target").
-  const points = useMemo(
-    () =>
-      flowData
-        ? flowData.flows.map((f) => ({
-            key: JSON.stringify([f.source, f.target]),
-            label: `${f.source} → ${f.target}`,
-            value: f.value,
-            rows: f.rows,
-            numericCount: f.rows.length,
-          }))
-        : chartPoints(rows, fields, config, related, members),
-    [flowData, rows, fields, config, related, members],
-  );
+  const points = useMemo(() => flowData
+    ? flowData.flows.map((f) => ({
+        key: JSON.stringify([f.source, f.target]),
+        label: `${f.source} → ${f.target}`,
+        value: f.value,
+        rows: f.rows,
+        numericCount: f.rows.length,
+      }))
+    : chartPoints(rows, fields, config, related, members), [flowData, rows, fields, config, related, members]);
   const { series, values } = useMemo(
     () =>
       flow

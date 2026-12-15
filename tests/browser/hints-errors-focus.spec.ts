@@ -317,7 +317,7 @@ test("presentation: the controls clear the bottom safe area; the overview lists 
   await page.keyboard.press("Escape");
   await expect(controls).toHaveCount(0);
 
-  await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await Promise.allSettled([page.locator("body").click({ position: { x: 5, y: 5 } })]);
   await page.keyboard.press("ControlOrMeta+/");
   const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
   await expect(dialog).toBeVisible();

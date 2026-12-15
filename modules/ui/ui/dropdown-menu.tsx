@@ -26,6 +26,7 @@
 //   layer opened last only (modules/ui/ui/escape-layers.ts).
 // data-highlighted, data-disabled, data-side, data-align, roles and aria-*
 // come from Base UI as they are.
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { Menu } from "@base-ui/react/menu";
 import {
   Children,
@@ -34,8 +35,6 @@ import {
   isValidElement,
   useCallback,
   useContext,
-  useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
@@ -67,18 +66,13 @@ const NO_COLLISION_AVOIDANCE = { side: "none", align: "none" } as const;
 // ---------------------------------------------------------------------------
 // Shared helpers.
 
-function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
-  return (node) => {
-    for (const ref of refs) {
+function useMergedRef<T>(forwardedRef: Ref<T> | undefined, localRef: Ref<T>, triggerRef?: Ref<T>): RefCallback<T> {
+  return useCallback((node: T | null) => {
+    for (const ref of [forwardedRef, localRef, triggerRef]) {
       if (typeof ref === "function") ref(node);
       else if (ref) ref.current = node;
     }
-  };
-}
-
-function useMergedRef<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useCallback(mergeRefs(...refs), refs);
+  }, [forwardedRef, localRef, triggerRef]);
 }
 
 // The element `asChild` stands for, or undefined.
@@ -106,7 +100,7 @@ function outsideEvent<E extends Event>(originalEvent: E | undefined) {
 // (else a menu inside a dialog lets clicks through to the dialog).
 function usePositionerZIndex(popup: MutableRefObject<HTMLDivElement | null>) {
   const [zIndex, setZIndex] = useState<string>();
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = popup.current;
     if (!el) return;
     const z = getComputedStyle(el).zIndex;
@@ -147,9 +141,9 @@ interface RootContextValue {
   open: boolean;
   modal: boolean;
   close: () => void;
-  content: MutableRefObject<ContentHandlers>;
+  setContentHandlers: (handlers: ContentHandlers) => void;
   // A press outside a menu with modal={false} closed it: no focus back on the trigger.
-  outside: MutableRefObject<boolean>;
+  consumeOutsidePress: () => boolean;
   trigger: MutableRefObject<HTMLElement | null>;
   setLoop: (loop: boolean) => void;
 }
@@ -181,10 +175,8 @@ export function Root({ children, open: openProp, defaultOpen = false, onOpenChan
   const outside = useRef(false);
   const trigger = useRef<HTMLElement | null>(null);
   const outsidePressCounts = useOutsidePressArmed(open);
-  const latest = useRef({ openProp, onOpenChange, modal });
-  latest.current = { openProp, onOpenChange, modal };
 
-  const change = useCallback((next: boolean, details: MenuChangeDetails) => {
+  const change = (next: boolean, details: MenuChangeDetails) => {
     if (!next) {
       // Escape is the layer's (useEscapeLayer in Content).
       if (details.reason === "escape-key") {
@@ -209,21 +201,29 @@ export function Root({ children, open: openProp, defaultOpen = false, onOpenChan
           handlers.onInteractOutside?.(event);
           if (event.defaultPrevented) return details.cancel();
         }
-        if (!latest.current.modal) outside.current = true;
+        if (!modal) outside.current = true;
       }
     } else outside.current = false;
-    if (latest.current.openProp === undefined) setOwn(next);
-    latest.current.onOpenChange?.(next);
-  }, []);
+    if (openProp === undefined) setOwn(next);
+    onOpenChange?.(next);
+  };
   // Radix closes by asking for it (onOpenChange(false)); Base UI's own
   // imperative close did not close every controlled menu (the space menu,
   // offline-keep.spec.ts), and a controlled menu is the caller's to close.
   const unmount = useUnmountOnClose(open);
-  const close = useCallback(() => {
-    if (latest.current.openProp === undefined) setOwn(false);
-    latest.current.onOpenChange?.(false);
-  }, []);
-  const ctx = useMemo<RootContextValue>(() => ({ open, modal, close, content, outside, trigger, setLoop }), [open, modal, close]);
+  const close = () => {
+    if (openProp === undefined) setOwn(false);
+    onOpenChange?.(false);
+  };
+  const setContentHandlers = (handlers: ContentHandlers) => {
+    content.current = handlers;
+  };
+  const consumeOutsidePress = () => {
+    const pressed = outside.current;
+    outside.current = false;
+    return pressed;
+  };
+  const ctx: RootContextValue = { open, modal, close, setContentHandlers, consumeOutsidePress, trigger, setLoop };
   return (
     <RootContext.Provider value={ctx}>
       <Menu.Root open={open} onOpenChange={change} modal={modal} loopFocus={loop} actionsRef={unmount as Menu.Root.Props["actionsRef"]}>
@@ -247,7 +247,7 @@ export const Trigger = forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(f
   // child shows it only once it is in the document.
   const [native, setNative] = useState(!child || child.type === "button");
   const element = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const isButton = element.current?.tagName === "BUTTON";
     if (element.current && isButton !== native) setNative(isButton);
   }, [native]);
@@ -325,37 +325,35 @@ export interface DropdownMenuContentProps extends DivProps, PositionProps, Conte
 // cancelable event; not cancelled → the trigger takes the focus, except
 // after a press outside a menu with modal={false}.
 function useFinalFocus(root: RootContextValue, onCloseAutoFocus: ((event: Event) => void) | undefined) {
-  const latest = useRef({ open: root.open, onCloseAutoFocus });
-  latest.current = { open: root.open, onCloseAutoFocus };
+  const { open, consumeOutsidePress, trigger } = root;
   // Set while the content goes away with the menu still open (a Root
   // rendered only while shown); Radix called onCloseAutoFocus then too.
   const unmounting = useRef(false);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     // Strict Mode runs this effect twice; the first cleanup is no unmount.
     unmounting.current = false;
     return () => {
       unmounting.current = true;
     };
   }, []);
-  return useCallback(() => {
+  return useCallback((): false => {
     // Base UI may ask while the menu stays open (a re-run of its focus effect).
-    if (latest.current.open && !unmounting.current) return false;
+    if (open && !unmounting.current) return false;
     const event = new CustomEvent("focusScope.autoFocusOnUnmount", { bubbles: false, cancelable: true });
-    latest.current.onCloseAutoFocus?.(event);
-    const outside = root.outside.current;
-    root.outside.current = false;
+    onCloseAutoFocus?.(event);
+    const outside = consumeOutsidePress();
     if (event.defaultPrevented || outside) return false;
     // Radix focuses the trigger as the menu goes. Here it waits for the
     // focus effects of this commit: a dialog that an item opened has taken
     // the focus by then (Radix's dialog pulled it back from the trigger with
     // its focus trap; Base UI's does not), and keeps it.
-    const trigger = root.trigger.current;
+    const target = trigger.current;
     queueMicrotask(() => {
       const active = document.activeElement;
-      if (!active || active === document.body || !active.isConnected) trigger?.focus();
+      if (!active || active === document.body || !active.isConnected) target?.focus();
     });
     return false;
-  }, [root.outside, root.trigger]);
+  }, [open, onCloseAutoFocus, consumeOutsidePress, trigger]);
 }
 
 export const Content = forwardRef<HTMLDivElement, DropdownMenuContentProps>(function Content(
@@ -383,11 +381,15 @@ export const Content = forwardRef<HTMLDivElement, DropdownMenuContentProps>(func
   ref,
 ) {
   const root = useRoot("Content");
-  const { setLoop, close } = root;
-  useLayoutEffect(() => setLoop(loop), [loop, setLoop]);
-  useLayoutEffect(() => {
-    root.content.current = { onEscapeKeyDown, onPointerDownOutside, onFocusOutside, onInteractOutside };
-  });
+  const { setLoop, close, setContentHandlers } = root;
+  const appliedLoop = useRef<boolean | undefined>(undefined);
+  useLayoutSync(() => {
+    setContentHandlers({ onEscapeKeyDown, onPointerDownOutside, onFocusOutside, onInteractOutside });
+    if (appliedLoop.current !== loop) {
+      appliedLoop.current = loop;
+      setLoop(loop);
+    }
+  }, [setContentHandlers, loop, setLoop, onEscapeKeyDown, onPointerDownOutside, onFocusOutside, onInteractOutside]);
   useEscapeLayer(root.open, (event) => {
     onEscapeKeyDown?.(event);
     if (event.defaultPrevented) return;
@@ -540,9 +542,8 @@ export interface DropdownMenuRadioGroupProps extends Omit<DivProps, "defaultValu
 }
 
 export const RadioGroup = forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps>(function RadioGroup({ value, onValueChange, children, ...props }, ref) {
-  const ctx = useMemo(() => ({ value, onValueChange }), [value, onValueChange]);
   return (
-    <RadioContext.Provider value={ctx}>
+    <RadioContext.Provider value={{ value, onValueChange }}>
       <Menu.RadioGroup ref={ref} value={value ?? null} {...props}>
         {children}
       </Menu.RadioGroup>
@@ -640,21 +641,18 @@ export interface DropdownMenuSubProps {
 export function Sub({ children, open: openProp, defaultOpen = false, onOpenChange }: DropdownMenuSubProps) {
   const [own, setOwn] = useState(defaultOpen);
   const open = openProp ?? own;
-  const latest = useRef({ openProp, onOpenChange });
-  latest.current = { openProp, onOpenChange };
-  const change = useCallback((next: boolean, details: Menu.SubmenuRoot.ChangeEventDetails) => {
+  const change = (next: boolean, details: Menu.SubmenuRoot.ChangeEventDetails) => {
     if (!next && details.reason === "escape-key") {
       details.cancel();
       details.allowPropagation();
       return;
     }
-    if (latest.current.openProp === undefined) setOwn(next);
-    latest.current.onOpenChange?.(next);
-  }, []);
+    if (openProp === undefined) setOwn(next);
+    onOpenChange?.(next);
+  };
   const unmount = useUnmountOnClose(open);
-  const ctx = useMemo(() => ({ open }), [open]);
   return (
-    <SubContext.Provider value={ctx}>
+    <SubContext.Provider value={{ open }}>
       <Menu.SubmenuRoot open={open} onOpenChange={change} loopFocus={false} actionsRef={unmount as Menu.SubmenuRoot.Props["actionsRef"]}>
         {children}
       </Menu.SubmenuRoot>

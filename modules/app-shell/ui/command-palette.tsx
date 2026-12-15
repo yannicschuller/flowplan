@@ -6,9 +6,10 @@
 // (#610). The workspace opens it through a handle (`open`, `close`, `hide`)
 // and hands in what the palette shows and does: the commands of the moment
 // as a function of the query, and what choosing a hit or command means.
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   BookmarkSimple,
   CalendarX,
@@ -152,7 +153,6 @@ export function CommandPalette(props: CommandPaletteProps) {
   // closes (the search button, a tree item or the editor).
   const restoreFocus = useRef<(() => void) | undefined>(undefined),
     openRef = useRef(false);
-  openRef.current = open;
   useImperativeHandle(
     handle,
     () => ({
@@ -163,11 +163,13 @@ export function CommandPalette(props: CommandPaletteProps) {
             if (from instanceof HTMLElement && from.isConnected) from.focus();
           });
         }
+        const opening = !openRef.current;
         openRef.current = true;
         if (options.split !== undefined) setSplit(options.split);
         if (options.tab !== undefined) setTab(options.tab);
         if (options.query !== undefined) setQuery(options.query);
         setOpen(true);
+        if (opening) onOpened?.();
       },
       close: () => {
         openRef.current = false;
@@ -182,18 +184,13 @@ export function CommandPalette(props: CommandPaletteProps) {
       },
       isOpen: () => openRef.current,
     }),
-    [],
+    [onOpened],
   );
-  useEffect(() => {
+  useLayoutSync(() => {
     try {
-      setNoDays(localStorage.getItem("flowplan:search-no-days") === "1");
+      setNoDays(window.localStorage.getItem("flowplan:search-no-days") === "1");
     } catch {}
   }, []);
-  const onOpenedRef = useRef(onOpened);
-  onOpenedRef.current = onOpened;
-  useEffect(() => {
-    if (open) onOpenedRef.current?.();
-  }, [open]);
   const close = () => {
     openRef.current = false;
     setOpen(false);
@@ -303,7 +300,7 @@ function PaletteBody({
   const commandsOnly = query.startsWith(">");
   const typed = !!query.trim();
   const searchingText = typed && !commandsOnly;
-  const zone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
+  const [zone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const commentsHidden = useHiddenModules().includes("comments");
   const { data: decks = [] } = usePanelQuery(
     ["palette-decks", workspaceId, zone],
@@ -358,17 +355,15 @@ function PaletteBody({
   const [filters, setFilters] = useState(true);
   // The tags the search offers (#328): the chosen space's and the
   // workspace's, or all with the space's name as a hint (#136).
-  const tagChoices = useMemo(() => (space ? contextOf(taxonomy?.tags ?? [], space) : (taxonomy?.tags ?? [])), [taxonomy, space]);
+  const tags = taxonomy?.tags ?? [];
+  const tagChoices = space ? contextOf(tags, space) : tags;
   const spaceById = indexById(spaces);
   const tagHint = (tag: { spaceId?: string | null }) => (!space && tag.spaceId ? spaceById.get(tag.spaceId)?.name : undefined);
   // Typing `#` in the search input suggests tags; not in command mode.
   const hashTags = useTagSuggest({ value: query, onChange: setQuery, tags: tagChoices, disabled: query.startsWith(">"), hint: tagHint });
   // `#tag` and `name:value` in the search (modules/document-model/page-properties.ts), shown
   // as chips under the input.
-  const searchTokens = useMemo(
-    () => parseSearchTokens(query.startsWith(">") ? "" : query, { tags: taxonomy?.tags ?? [], properties: taxonomy?.properties ?? [] }),
-    [query, taxonomy],
-  );
+  const searchTokens = parseSearchTokens(commandsOnly ? "" : query, { tags, properties: taxonomy?.properties ?? [] });
   // Commands ("> …" or matching words).
   const commandQuery = normalizeCommand(query.replace(/^>\s*/, ""));
   const shownActions =
@@ -425,7 +420,7 @@ function PaletteBody({
   const list = useRef<HTMLDivElement>(null),
     scrolled = useRef(false);
   const activeId = activeItem?.id;
-  useEffect(() => {
+  useLayoutSync(() => {
     const box = list.current;
     if (!box || !activeId || (activeIndex === 0 && !scrolled.current)) return;
     const row = document.getElementById(`palette-${activeId}`);
@@ -450,16 +445,16 @@ function PaletteBody({
     item.kind === "command" || item.kind === "chat"
       ? {}
       : { "data-prefetch-page": item.result.id, ...(!!item.result.rowId && { "data-prefetch-row": item.result.rowId }) };
-  useEffect(() => {
-    if (!activeItem || activeItem.kind === "command" || activeItem.kind === "chat") return;
+  const prefetchActive = useEffectEvent((itemId: string | undefined) => {
+    if (!itemId || !activeItem || activeItem.kind === "command" || activeItem.kind === "chat") return () => {};
     const timer = setTimeout(() => {
       const target = { id: activeItem.result.id, row: activeItem.result.rowId };
       if (target.row) prefetchRecord(target.id, target.row);
       else prefetchPage(target.id);
     }, INTENT_DELAY);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeItem?.id]);
+  });
+  useSubscription(() => prefetchActive(activeItem?.id), [activeItem?.id]);
   // A PDF among the files found: also into the side panel (#392).
   const pdfHit = (p: SearchResult) => (p.kind === "file" && p.fileId && isPdfName(p.title) ? `/api/files/${p.fileId}` : null);
   const option = (item: PaletteItem, index: number, content: ReactNode) => (

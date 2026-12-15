@@ -4,8 +4,8 @@
 // here at once and saved a moment later (command sidebar.state, only the
 // changes). A copy stays on the device, so a cached bootstrap (switching
 // workspaces) does not show an older state first.
-import { useSubscription } from "@/modules/ui/ui/effects";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { api } from "@/modules/ui/ui/ui";
 import { readCollapsedSpaces } from "@/modules/workspaces/space-moves";
 import { LEGACY_COLLECTIONS_FOLD_KEY } from "@/modules/search/ui/collections-nav";
@@ -44,7 +44,6 @@ function legacyCollectionsFolded() {
 export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
   const [keys, setKeys] = useState<ReadonlySet<string>>(() => new Set(server?.keys || []));
   const keysRef = useRef(keys);
-  keysRef.current = keys;
   const pending = useRef<{ workspaceId: string; changes: Record<string, boolean> } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // When this tab last changed or received the state.
@@ -60,12 +59,15 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
     const body = { action: "sidebar.state", workspaceId: batch.workspaceId, changes: batch.changes };
     if (keepalive) {
       // Leaving the page: the request outlives it.
-      void fetch("/api/command", {
+      fetch("/api/command", {
         method: "POST",
         keepalive: true,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      }).catch(() => {});
+      }).catch((error) => {
+        if (error instanceof TypeError || error?.name === "AbortError") return;
+        console.warn("Sidebar state keepalive failed");
+      });
       return;
     }
     void api<{ keys: string[]; updatedAt: number }>("/api/command", body)
@@ -82,33 +84,29 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
       });
   }, []);
 
-  const change = useCallback(
-    (all: Record<string, boolean>) => {
-      // Only what differs from now.
-      const changes = Object.fromEntries(Object.entries(all).filter(([key, on]) => keysRef.current.has(key) !== on));
-      if (!Object.keys(changes).length) return;
-      const wid = workspaceRef.current;
-      const next = new Set(applySidebarChanges([...keysRef.current], changes));
-      keysRef.current = next;
-      setKeys(next);
-      const now = Date.now();
-      known.current = now;
-      writeCache(wid, [...next], now);
-      if (pending.current && pending.current.workspaceId !== wid) flush();
-      pending.current = { workspaceId: wid, changes: { ...pending.current?.changes, ...changes } };
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => flush(), SAVE_DELAY);
-    },
-    [flush],
-  );
+  const change = useCallback((all: Record<string, boolean>) => {
+    // Only what differs from now.
+    const changes = Object.fromEntries(Object.entries(all).filter(([key, on]) => keysRef.current.has(key) !== on));
+    if (!Object.keys(changes).length) return;
+    const wid = workspaceRef.current;
+    const next = new Set(applySidebarChanges([...keysRef.current], changes));
+    keysRef.current = next;
+    setKeys(next);
+    const now = Date.now();
+    known.current = now;
+    writeCache(wid, [...next], now);
+    if (pending.current && pending.current.workspaceId !== wid) flush();
+    pending.current = { workspaceId: wid, changes: { ...pending.current?.changes, ...changes } };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => flush(), SAVE_DELAY);
+  }, [flush]);
 
   // Another workspace (or the first render): the newer of the account's
   // state and this device's copy; with neither, what this device folded
   // before the state moved into the account.
-  useEffect(() => {
-    if (workspaceRef.current !== workspaceId) flush();
-    workspaceRef.current = workspaceId;
-    const chosen = newerSidebar(server, readCache(workspaceId));
+  const flushPending = useEffectEvent(() => flush());
+  const syncWorkspace = useEffectEvent((id: string) => {
+    const chosen = newerSidebar(server, readCache(id));
     if (chosen) {
       known.current = chosen.updatedAt;
       const next = new Set(chosen.keys);
@@ -121,19 +119,27 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
     const legacy = legacyFoldChanges(readCollapsedSpaces(), legacyCollectionsFolded());
     // (Spaces of other workspaces in that list drop out on the server.)
     change(legacy);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useLayoutSync(() => {
+    if (workspaceRef.current !== workspaceId) flushPending();
+    workspaceRef.current = workspaceId;
+    syncWorkspace(workspaceId);
   }, [workspaceId]);
 
   // A fresh bootstrap with a newer state (another device folded something):
   // taken over unless this tab has unsaved changes.
-  useEffect(() => {
-    if (!server || pending.current || server.updatedAt <= known.current) return;
-    known.current = server.updatedAt;
-    writeCache(workspaceId, server.keys, server.updatedAt);
+  const takeServer = useEffectEvent((updatedAt: number) => {
+    if (!server) return;
+    known.current = updatedAt;
+    writeCache(workspaceId, server.keys, updatedAt);
     const next = new Set(server.keys);
     keysRef.current = next;
     setKeys(next);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useLayoutSync(() => {
+    const updatedAt = server?.updatedAt;
+    if (pending.current || updatedAt === undefined || updatedAt <= known.current) return;
+    takeServer(updatedAt);
   }, [server?.updatedAt]);
 
   useSubscription(() => {

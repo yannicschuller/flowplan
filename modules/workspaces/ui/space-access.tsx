@@ -32,23 +32,26 @@ function SpaceGrants({ spaceId, spaceName, visibility, onError }: SpaceAccessPro
     [busy, setBusy] = useState(false),
     [adding, setAdding] = useState(""),
     [addRole, setAddRole] = useState<Role>("viewer");
-  const currentSpace = useLiveRef(spaceId);
+  const currentSpaceRef = useLiveRef(spaceId);
   const load = useCallback((signal?: AbortSignal) =>
     api<SpaceAccessInfo>("/api/command", { action: "space.access", spaceId }, {}, signal), [spaceId]);
   useAbortableTask(load, { onSuccess: setInfo, onError: (error) => onError(error.message) });
   const set = async (target: { groupId?: string; userId?: string }, role: Role | "remove") => {
     setBusy(true);
-    try {
-      await api("/api/command", { action: "grant.set", resourceId: spaceId, ...target, role });
-      if (currentSpace.current !== spaceId) return false;
-      setInfo(await load());
-      return true;
-    } catch (e) {
-      if (currentSpace.current === spaceId) onError(errorText(e));
-      return false;
-    } finally {
+    const work = async () => {
+      try {
+        await api("/api/command", { action: "grant.set", resourceId: spaceId, ...target, role });
+        if (currentSpaceRef.current !== spaceId) return false;
+        setInfo(await load());
+        return true;
+      } catch (e) {
+        if (currentSpaceRef.current === spaceId) onError(errorText(e));
+        return false;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const heading = (
     <h3 className="space-access-title m-[0_0_theme(--spacing-fixed-4)] [font-size:var(--text-base)] [font-weight:600]" id={`space-access-${spaceId}`}>

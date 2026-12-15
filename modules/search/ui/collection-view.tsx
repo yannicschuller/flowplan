@@ -146,7 +146,7 @@ export function CollectionView({
         case "type":
           return typeName(i.type, t);
         case "space":
-          return spaceName(i.spaceId).toLocaleLowerCase();
+          return (boot.spaces.find((s) => s.id === i.spaceId)?.name ?? "").toLocaleLowerCase();
         case "tags":
           return i.tags.map((id) => tags.get(id)?.name ?? "").join(" ").toLocaleLowerCase();
         case "creator":
@@ -157,8 +157,7 @@ export function CollectionView({
     };
     list.sort((a, b) => key(a).localeCompare(key(b), LOCALE_TAG) * (sort.desc ? -1 : 1));
     return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, sort, tags]);
+  }, [results, sort, tags, boot.spaces, t]);
   const switchView = (next: "list" | "table") => {
     setView(next);
     try {

@@ -25,7 +25,7 @@ async function openRecord(page: Page, html: string) {
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Kundengespräch" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   const dialog = page.locator(".modal.record-dialog");
   const editor = dialog.locator(".ProseMirror");
   await expect(editor).toBeVisible();

@@ -40,8 +40,9 @@ const call = async (origin: string, cookie: string, path: string, body?: unknown
     headers: { cookie, origin, "accept-language": "de", ...(body !== undefined && { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  const [decoded] = await Promise.allSettled([response.json()]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { status: response.status, data: (await response.json().catch(() => null)) as any };
+  return { status: response.status, data: (decoded.status === "fulfilled" ? decoded.value : null) as any };
 };
 async function until<T>(fn: () => Promise<T>, ok: (value: T) => boolean, ms = 120_000) {
   const end = Date.now() + ms;

@@ -7,9 +7,10 @@
 // (modules/document-model/library.ts opensAsOverview). Everything comes from the pages the
 // person may see (the bootstrap's); the search is the workspace's, limited
 // to the space. Loaded when a library opens.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useState, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -39,6 +40,9 @@ import type { Page, Space } from "@/modules/shared/types";
 type Hit = { id: string; rowId?: string; title: string; pageTitle?: string; icon: string; kind: string; snippet: string };
 type T = ReturnType<typeof useT>;
 
+const goToHash = (hash: string) => {
+  location.hash = hash;
+};
 const pageHref = (id: string) => pageLocationHash({ pageId: id });
 // A book's or chapter's own text in the editor.
 const editHref = (id: string) => pageLocationHash({ pageId: id, edit: true });
@@ -92,18 +96,21 @@ export default function LibraryView({
   const books = useMemo(() => libraryBooks(pages, space.id), [pages, space.id]);
   const book = bookId ? books.find((b) => b.page.id === bookId) : undefined;
   const chapter = book && chapterId ? book.chapters.find((c) => c.page.id === chapterId) : undefined;
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState({ bookId, chapterId, query: "" });
+  const { query } = search;
+  const setQuery = (query: string) => setSearch({ bookId, chapterId, query });
   const [create, setCreate] = useState<LibraryCreate | null>(null);
   // A new book or chapter shows the search no more.
-  useEffect(() => setQuery(""), [bookId, chapterId]);
+  if (search.bookId !== bookId || search.chapterId !== chapterId) setSearch({ bookId, chapterId, query: "" });
   // Created: a book or chapter shows its overview, a page opens to write.
   const created = async (parentId: string | null, title: string) => {
     const kind = create?.kind;
     const id = await onCreate(parentId, title);
     if (!id) return null;
     setCreate(null);
-    location.hash =
-      kind === "book" ? libraryHash(space.id, id) : kind === "chapter" && book ? libraryHash(space.id, book.page.id, id) : pageLocationHash({ pageId: id }).slice(1);
+    goToHash(
+      kind === "book" ? libraryHash(space.id, id) : kind === "chapter" && book ? libraryHash(space.id, book.page.id, id) : pageLocationHash({ pageId: id }).slice(1),
+    );
     return id;
   };
   const newPageIn = (c: LibraryChapter<Page>): LibraryCreate => ({ kind: "page", parentId: c.page.id, place: untitled(t, c.page.title) });
@@ -364,9 +371,8 @@ function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageI
       if (result !== null && result !== false) setDraft(null);
     } catch (error) {
       documentFailed(error);
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
   if (draft !== null)
     return (
@@ -655,7 +661,7 @@ function SearchResults({ workspaceId, spaceId, query }: { workspaceId: string; s
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  useSubscription(() => {
     const controller = new AbortController();
     setHits(null);
     setFailed(false);

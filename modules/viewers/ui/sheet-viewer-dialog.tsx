@@ -17,7 +17,7 @@
 // does not say so).
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useDeferredValue, useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
@@ -99,15 +99,15 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   });
 
   const data = state.status === "ready" ? state.data : null;
-  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const rows = data?.rows ?? [];
   const columns = data?.columns ?? 0;
   const first = header && rows.length > 1 ? 1 : 0;
   // The rows shown, as indices into `rows`: filtered, then sorted.
-  const order = useMemo(() => {
+  const order = (() => {
     const kept = filterRows(rows, deferred, first);
     return sort ? sortRows(rows, kept, sort.column, sort.descending) : kept;
-  }, [rows, deferred, first, sort]);
-  const colWidths = useMemo(() => widths(rows, columns), [rows, columns]);
+  })();
+  const colWidths = widths(rows, columns);
 
   // The rows in view: from the scroll position, the body's offset (the
   // sticky header rows above it) and the stage's height.

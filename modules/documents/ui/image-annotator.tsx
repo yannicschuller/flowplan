@@ -20,9 +20,11 @@
 // Delete removes, Esc lets go, a double-click or double-tap edits a text in
 // its own colour and size. Tab goes from marking to marking. Each change is
 // one undo step.
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, useDocumentScope } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowArcLeft,
   ArrowArcRight,
@@ -198,6 +200,7 @@ function ImageForm({
   const currentImage = useDocumentScope(base);
   const canvas = useRef<HTMLCanvasElement>(null);
   const image = useRef<HTMLImageElement | null>(null);
+  const [unit, setUnit] = useState(1);
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false),
     // The markings and their undo history (modules/documents/image-markup-edit.ts).
@@ -231,10 +234,10 @@ function ImageForm({
     setTypingState(next);
   };
   const layoutRef = useRef(layout);
-  const apply = useCallback((next: FrameView) => {
+  const apply = (next: FrameView) => {
     viewRef.current = next;
     setView(next);
-  }, []);
+  };
   // Fingers on the stage (canvas pixels) and the gesture they make.
   const touches = useRef(new Map<number, XY>());
   const gesture = useRef<Gesture | null>(null);
@@ -256,30 +259,35 @@ function ImageForm({
   const markButtons = useRef(new Map<number, HTMLButtonElement>());
   const keysHint = useId();
   // Text is measured as the canvas draws it.
-  const measureContext = useRef<CanvasRenderingContext2D | null>(null);
-  const measure = useCallback<Measure>((text, size) => {
-    measureContext.current ??= document.createElement("canvas").getContext("2d");
-    const ctx = measureContext.current;
-    if (!ctx) return estimateWidth(text, size);
-    ctx.font = TEXT_FONT(size);
-    return ctx.measureText(text).width;
-  }, []);
+  const [measure, setMeasure] = useState<Measure>(() => estimateWidth);
 
-  useEffect(() => {
+  useSubscription(() => {
     const img = new window.Image();
     img.onload = () => {
       image.current = img;
+      setUnit(Math.max(1, Math.min(img.naturalWidth, img.naturalHeight) / 500));
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (ctx) {
+        const measureText: Measure = (text, size) => {
+          ctx.font = TEXT_FONT(size);
+          return ctx.measureText(text).width;
+        };
+        setMeasure(() => measureText);
+      }
       setReady(true);
     };
     img.onerror = () => setFailed(true);
     img.src = base;
+    return () => {
+      img.onload = null;
+      img.onerror = null;
+    };
   }, [base]);
 
   // The canvas shows the photo as large as the dialog allows (the frame);
   // zoomed, it shows a part of it.
-  const unit = image.current ? Math.max(1, Math.min(image.current.naturalWidth, image.current.naturalHeight) / 500) : 1;
-  useEffect(() => {
-    if (!ready) return;
+  useSubscription(() => {
+    if (!ready) return () => {};
     const measureFrame = () => {
       const img = image.current;
       if (!img) return;
@@ -301,10 +309,10 @@ function ImageForm({
     measureFrame();
     window.addEventListener("resize", measureFrame);
     return () => window.removeEventListener("resize", measureFrame);
-  }, [ready, apply]);
+  }, [ready]);
   // The text being edited again is shown in its field, not on the canvas.
   const editing = typing?.index ?? null;
-  useEffect(() => {
+  useLayoutSync(() => {
     const el = canvas.current,
       img = image.current;
     if (!ready || !el || !img || !layout.width) return;
@@ -732,9 +740,9 @@ function ImageForm({
     changeSelected((mark) => resizedShape(mark, shapeBounds(mark, unit, measure), by.dx, by.dy, unit), true);
   }
   // Zooming with the wheel, a trackpad and Safari's gesture events.
-  useEffect(() => {
+  useSubscription(() => {
     const box = stage.current;
-    if (!ready || !box) return;
+    if (!ready || !box) return () => {};
     const at = (event: { clientX: number; clientY: number }) => {
       const rect = canvas.current?.getBoundingClientRect();
       return rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: 0, y: 0 };
@@ -817,47 +825,43 @@ function ImageForm({
     setSelected(null);
     setHistory((h) => recordChange(h, []));
   }
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (typingRef.current) return;
-      if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === "z") {
+  useWindowListener("keydown", (event) => {
+    if (typingRef.current) return;
+    if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target as Element | null;
+    // + / − / 0: zoom in, out and fit (not while typing in a field).
+    if (target?.closest?.("input, textarea, [contenteditable=true]")) return;
+    // The selected marking: the arrow keys move it, Delete removes it
+    // (not while a tool button or the dialog's buttons have the focus).
+    if (current !== null && !target?.closest?.(".annotator-tools, .modal-actions")) {
+      const by = arrow(event);
+      if (by) {
         event.preventDefault();
-        if (event.shiftKey) redo();
-        else undo();
+        changeSelected((mark) => movedShape(mark, by.dx, by.dy), true);
         return;
       }
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as Element | null;
-      // + / − / 0: zoom in, out and fit (not while typing in a field).
-      if (target?.closest?.("input, textarea, [contenteditable=true]")) return;
-      // The selected marking: the arrow keys move it, Delete removes it
-      // (not while a tool button or the dialog's buttons have the focus).
-      if (current !== null && !target?.closest?.(".annotator-tools, .modal-actions")) {
-        const by = arrow(event);
-        if (by) {
-          event.preventDefault();
-          changeSelected((mark) => movedShape(mark, by.dx, by.dy), true);
-          return;
-        }
-        if (event.key === "Delete" || event.key === "Backspace") {
-          event.preventDefault();
-          const index = current;
-          const focusHere = !!target?.closest?.(".annotator-canvas");
-          removeSelected();
-          // From a marking or a handle: the focus stays among the markings.
-          if (focusHere)
-            setTimeout(() => (markButtons.current.get(index) ?? markButtons.current.get(index - 1))?.focus({ preventScroll: true }), 0);
-          return;
-        }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        const index = current;
+        const focusHere = !!target?.closest?.(".annotator-canvas");
+        removeSelected();
+        // From a marking or a handle: the focus stays among the markings.
+        if (focusHere)
+          setTimeout(() => (markButtons.current.get(index) ?? markButtons.current.get(index - 1))?.focus({ preventScroll: true }), 0);
+        return;
       }
-      if (event.key === "+" || event.key === "=") zoomBy(1);
-      else if (event.key === "-" || event.key === "−") zoomBy(-1);
-      else if (event.key === "0") fitView();
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    }
+    if (event.key === "+" || event.key === "=") zoomBy(1);
+    else if (event.key === "-" || event.key === "−") zoomBy(-1);
+    else if (event.key === "0") fitView();
+    else return;
+    event.preventDefault();
   });
   // Esc lets go of the text being typed, then of the selected marking; only
   // then it closes the dialog.
@@ -881,31 +885,34 @@ function ImageForm({
     if (!img) return;
     setBusy(true);
     setError("");
-    try {
-      const out = document.createElement("canvas");
-      out.width = img.naturalWidth;
-      out.height = img.naturalHeight;
-      const ctx = out.getContext("2d")!;
-      ctx.drawImage(img, 0, 0);
-      drawMarks(ctx, marks, unit);
-      // Photos stay JPEG (small), everything else PNG (sharp edges).
-      const type = /\.(jpe?g|webp|heic)(\?|$)/i.test(base) ? "image/jpeg" : "image/png";
-      const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, type, 0.9));
-      if (!blob) {
-        setError(t("Das Bild konnte nicht gespeichert werden.", "The image could not be saved."));
-        return;
+    const work = async () => {
+      try {
+        const out = document.createElement("canvas");
+        out.width = img.naturalWidth;
+        out.height = img.naturalHeight;
+        const ctx = out.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        drawMarks(ctx, marks, unit);
+        // Photos stay JPEG (small), everything else PNG (sharp edges).
+        const type = /\.(jpe?g|webp|heic)(\?|$)/i.test(base) ? "image/jpeg" : "image/png";
+        const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, type, 0.9));
+        if (!blob) {
+          setError(t("Das Bild konnte nicht gespeichert werden.", "The image could not be saved."));
+          return;
+        }
+        if (!currentImage()) return;
+        await onSave({ blob, shapes: marks.length ? JSON.stringify(marks) : "", original: base });
+        if (currentImage()) onClose();
+      } catch (e) {
+        if (!currentImage()) return;
+        const changed = t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again.");
+        const refused = t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved.");
+        setError(e instanceof Error && (e.message === changed || e.message === refused) ? e.message : documentError(e, src, base));
       }
-      if (!currentImage()) return;
-      await onSave({ blob, shapes: marks.length ? JSON.stringify(marks) : "", original: base });
-      if (currentImage()) onClose();
-    } catch (e) {
-      if (!currentImage()) return;
-      const changed = t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again.");
-      const refused = t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved.");
-      setError(e instanceof Error && (e.message === changed || e.message === refused) ? e.message : documentError(e, src, base));
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
 
   // A single key in a title, where keyboard hints are shown.
@@ -1003,6 +1010,36 @@ function ImageForm({
         </button>
       </>
     );
+  }
+  const markControls: React.ReactNode[] = [];
+  if (layout.width > 0) {
+    for (const [i, mark] of marks.entries()) {
+      if (i === editing) continue;
+      markControls.push(
+        <Fragment key={i}>
+          <button
+            type="button"
+            ref={(el) => {
+              if (el) markButtons.current.set(i, el);
+              else markButtons.current.delete(i);
+            }}
+            className="annotator-mark absolute p-[0] pointer-events-none"
+            aria-label={t(`${kindName(mark)} (Markierung ${i + 1} von ${marks.length})`, `${kindName(mark)} (marking ${i + 1} of ${marks.length})`)}
+            aria-pressed={current === i}
+            aria-describedby={keysHint}
+            style={within(boxOnScreen(view, layout.fit, shapeBounds(mark, unit, measure)))}
+            onFocus={() => {
+              if (current !== i) setSelected(i);
+            }}
+            onClick={() => {
+              setSelected(i);
+              if (mark.type === "text") editText(i);
+            }}
+          />
+          {current === i && frame(i)}
+        </Fragment>
+      );
+    }
   }
   return (
     <Modal open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
@@ -1119,33 +1156,7 @@ function ImageForm({
               {/* Each marking: a button over it for the keyboard (Tab goes
                   from one to the next, focus selects it); the pointer picks
                   markings on the canvas. */}
-              {layout.width > 0 &&
-                marks.map((mark, i) =>
-                  i === editing ? null : (
-                    <Fragment key={i}>
-                      <button
-                        type="button"
-                        ref={(el) => {
-                          if (el) markButtons.current.set(i, el);
-                          else markButtons.current.delete(i);
-                        }}
-                        className="annotator-mark absolute p-[0] pointer-events-none"
-                        aria-label={t(`${kindName(mark)} (Markierung ${i + 1} von ${marks.length})`, `${kindName(mark)} (marking ${i + 1} of ${marks.length})`)}
-                        aria-pressed={current === i}
-                        aria-describedby={keysHint}
-                        style={within(boxOnScreen(view, layout.fit, shapeBounds(mark, unit, measure)))}
-                        onFocus={() => {
-                          if (current !== i) setSelected(i);
-                        }}
-                        onClick={() => {
-                          setSelected(i);
-                          if (mark.type === "text") editText(i);
-                        }}
-                      />
-                      {current === i && frame(i)}
-                    </Fragment>
-                  ),
-                )}
+              {markControls}
               {typing && (
                 <input
                   autoFocus

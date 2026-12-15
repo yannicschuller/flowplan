@@ -44,7 +44,7 @@ export function useNotebookInsert({
   onClip?: (clip: PdfClip, sheetId: string, at: XY | null) => void;
 }) {
   const t = useT();
-  const active = useLiveRef({ pageId, canEdit, refuse, onBusy, onError });
+  const activeRef = useLiveRef({ pageId, canEdit, refuse, onBusy, onError });
   // The middle of what is visible of a sheet, in its page units.
   const visibleCentre = useCallback((sheetId: string): XY | null => {
     const layer = document.querySelector<HTMLElement>(`.notebook-sheet[data-sheet="${CSS.escape(sheetId)}"] .ink-layer`);
@@ -59,52 +59,51 @@ export function useNotebookInsert({
     return clientToPage((left + right) / 2, (top + bottom) / 2, rect, size);
   }, [sizeOf]);
 
-  const place = useCallback(
-    (sheetId: string, item: Omit<InkImage, "x" | "y" | "w" | "h" | "id" | "type">, natural: { width: number; height: number }, at?: XY | null, max = 0.6) => {
-      const size = sizeOf(sheetId);
-      if (!size) return;
-      const box = placeImage(natural, size, { at: at ?? visibleCentre(sheetId), max });
-      const image: InkImage = { id: inkId(), type: "image", ...box, ...item };
-      editor.change(sheetId, (list) => [...list, image]);
-      editor.pick({ page: sheetId, id: image.id });
-    },
-    [editor, sizeOf, visibleCentre],
-  );
+  const place = useCallback((sheetId: string, item: Omit<InkImage, "x" | "y" | "w" | "h" | "id" | "type">, natural: { width: number; height: number }, at?: XY | null, max = 0.6) => {
+    const size = sizeOf(sheetId);
+    if (!size) return;
+    const box = placeImage(natural, size, { at: at ?? visibleCentre(sheetId), max });
+    const image: InkImage = { id: inkId(), type: "image", ...box, ...item };
+    editor.change(sheetId, (list) => [...list, image]);
+    editor.pick({ page: sheetId, id: image.id });
+  }, [editor, sizeOf, visibleCentre]);
 
   // Files from the picker, the camera, the clipboard or a drop.
-  const insertFiles = useCallback(
-    async (files: File[], sheetId = current(), at?: XY | null) => {
-      const available = () => active.current?.pageId === pageId && active.current.canEdit && !active.current.refuse;
-      if (!canEdit || !sheetId || active.current?.pageId !== pageId) return;
-      if (refuse) return onError(refuse);
-      const pdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
-      if (pdf && onPdf) onPdf(pdf);
-      const pictures = files.filter(isPicture);
-      if (!pictures.length && !pdf) onError(t("Bitte ein Bild wählen (PNG, JPEG, WebP, GIF, HEIC).", "Please choose a picture (PNG, JPEG, WebP, GIF, HEIC)."));
-      let offset = 0;
-      for (const file of pictures.slice(0, 20)) {
-        if (!available()) return;
-        onBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
-        try {
-          const ready = await preparePicture(file);
-          if (!available()) return;
-          const uploaded = await uploadToPage(pageId, ready.file);
-          if (!available()) return;
-          if (!uploaded.mime.startsWith("image/")) throw new Error(t("Dieses Bild kann K-Note nicht anzeigen.", "K-Note cannot show this picture."));
-          const width = ready.width || uploaded.placeholder?.w || 400,
-            height = ready.height || uploaded.placeholder?.h || 300;
-          const spot = at ? { x: at.x + offset, y: at.y + offset } : null;
-          place(sheetId, { file: uploaded.id }, { width: width * PX, height: height * PX }, spot);
-          offset += 18;
-        } catch (e) {
-          if (available()) active.current?.onError(errorMessage(e) || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
-        } finally {
-          if (active.current?.pageId === pageId) active.current.onBusy("");
-        }
+  const insertFiles = useCallback(async (files: File[], sheetId = current(), at?: XY | null) => {
+    const available = () => activeRef.current?.pageId === pageId && activeRef.current.canEdit && !activeRef.current.refuse;
+    if (!canEdit || !sheetId || activeRef.current?.pageId !== pageId) return;
+    if (refuse) return onError(refuse);
+    const pdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    if (pdf && onPdf) onPdf(pdf);
+    const pictures = files.filter(isPicture);
+    if (!pictures.length && !pdf) onError(t("Bitte ein Bild wählen (PNG, JPEG, WebP, GIF, HEIC).", "Please choose a picture (PNG, JPEG, WebP, GIF, HEIC)."));
+    let offset = 0;
+    for (const file of pictures.slice(0, 20)) {
+      if (!available()) return;
+      onBusy(t("Bild wird hochgeladen …", "Uploading picture …"));
+      const upload = async () => {
+        const ready = await preparePicture(file);
+        if (!available()) return false;
+        const uploaded = await uploadToPage(pageId, ready.file);
+        if (!available()) return false;
+        if (!uploaded.mime.startsWith("image/")) throw new Error(t("Dieses Bild kann K-Note nicht anzeigen.", "K-Note cannot show this picture."));
+        const width = ready.width || uploaded.placeholder?.w || 400,
+          height = ready.height || uploaded.placeholder?.h || 300;
+        const spot = at ? { x: at.x + offset, y: at.y + offset } : null;
+        place(sheetId, { file: uploaded.id }, { width: width * PX, height: height * PX }, spot);
+        return true;
+      };
+      let stopped = false;
+      try {
+        stopped = !(await upload());
+        if (!stopped) offset += 18;
+      } catch (e) {
+        if (available()) activeRef.current?.onError(errorMessage(e) || t("Das Bild konnte nicht hochgeladen werden.", "The picture could not be uploaded."));
       }
-    },
-    [active, canEdit, current, onBusy, onError, onPdf, pageId, place, refuse, t],
-  );
+      if (activeRef.current?.pageId === pageId) activeRef.current.onBusy("");
+      if (stopped) return;
+    }
+  }, [activeRef, canEdit, current, onBusy, onError, onPdf, pageId, place, refuse, t]);
 
   // ⌘V with a picture on the clipboard (copied ink goes first, see useInkShortcuts).
   useEventListener(canEdit ? globalThis.window : null, "paste", (event) => {
@@ -144,15 +143,12 @@ export function useNotebookInsert({
       }
     : {};
 
-  const insertPicture = useCallback(
-    (picture: NotebookPicture, natural?: { width: number; height: number }) => {
-      const sheetId = current();
-      const w = picture.width || natural?.width || 400,
-        h = picture.height || natural?.height || 300;
-      place(sheetId, { file: picture.id }, { width: w * PX, height: h * PX });
-    },
-    [current, place],
-  );
+  const insertPicture = useCallback((picture: NotebookPicture, natural?: { width: number; height: number }) => {
+    const sheetId = current();
+    const w = picture.width || natural?.width || 400,
+      h = picture.height || natural?.height || 300;
+    place(sheetId, { file: picture.id }, { width: w * PX, height: h * PX });
+  }, [current, place]);
   return { insertFiles, insertPicture, place, dropProps, visibleCentre };
 }
 

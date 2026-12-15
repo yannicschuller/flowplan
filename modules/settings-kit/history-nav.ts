@@ -162,15 +162,9 @@ export function recentList(recent: readonly string[], steps: Steps, size = RECEN
 // ---------------------------------------------------------------------------
 // In the page.
 
-type NavigationEntry = { key: string; url: string | null; index: number };
-type NavigationLike = EventTarget & {
-  currentEntry: NavigationEntry | null;
-  entries: () => NavigationEntry[];
-  traverseTo: (key: string) => { committed: Promise<unknown>; finished: Promise<unknown> };
-};
-const navigationApi = (): NavigationLike | null => {
+const navigationApi = (): Navigation | null => {
   if (typeof window === "undefined") return null;
-  const nav = (window as unknown as { navigation?: NavigationLike }).navigation;
+  const nav = window.navigation;
   return nav && typeof nav.entries === "function" && typeof nav.traverseTo === "function" ? nav : null;
 };
 
@@ -297,9 +291,19 @@ export function goToStep(step: Step) {
     try {
       const result = nav.traverseTo(step.key);
       // An interrupted traversal (another one started) is no error.
-      result.committed.catch(() => {});
-      result.finished.catch(() => {});
-      return;
+      let reported = false;
+      const interrupted = (error: Error) => {
+        if (reported || error?.name === "AbortError") return;
+        reported = true;
+        console.debug("History traversal failed");
+      };
+      if (result.committed) {
+        result.committed.catch(interrupted);
+        if (result.finished) {
+          result.finished.catch(interrupted);
+          return;
+        }
+      }
     } catch {}
   }
   if (trail) trail = { ...trail, expect: trail.index + step.delta };

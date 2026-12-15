@@ -162,7 +162,7 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
   const [stale, setStale] = useState(false);
   const [tests, setTests] = useState<Record<string, string>>({});
   const [secrets, setSecrets] = useState<CreatedWebhook[]>([]);
-  const activeView = useLiveRef(view ?? "");
+  const activeViewRef = useLiveRef(view ?? "");
   const [previousView, setPreviousView] = useState(view);
   if (previousView !== view) {
     setPreviousView(view);
@@ -210,12 +210,13 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
     if (pending.current !== "idle") return;
     pending.current = "running";
     setBusy(true);
-    try {
+    const work = async () => {
       await action();
-    } finally {
+    };
+    await work().finally(() => {
       pending.current = "idle";
       setBusy(false);
-    }
+    });
   };
   const sendTest = (hook: Hook) => run(async () => {
     setTests((s) => ({ ...s, [hook.id]: t("Wird gesendet …", "Sending …") }));
@@ -260,8 +261,8 @@ function WorkspaceWebhooks({ workspaceId, pages, onError, view }: WebhookProps) 
         retry={retry}
         checkAccess={checkAccess}
         onDone={(current, created) => {
-          if (activeView.current === null || pending.current === "denied") return;
-          if (!activeView.current || current || (view !== "new" && activeView.current === view)) setHooks(null);
+          if (activeViewRef.current === null || pending.current === "denied") return;
+          if (!activeViewRef.current || current || (view !== "new" && activeViewRef.current === view)) setHooks(null);
           else if (view !== "new") setStale(true);
           if (created) setSecrets((previous) => [...previous, created]);
           if (current) location.hash = webhookHash();
@@ -381,7 +382,7 @@ function WebhookEditor({
     [templateEvent, setTemplateEvent] = useState<NoticeEvent>("row.created"),
     [copyFailed, setCopyFailed] = useState(false),
     [error, setError] = useState("");
-  const mounted = useLiveRef(true);
+  const mountedRef = useLiveRef(true);
   const editor = useRef<HTMLTextAreaElement | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const chat = draft.format !== "json";
@@ -463,10 +464,10 @@ function WebhookEditor({
           id: hook.id,
           ...(draft.dropCredentials ? { credentials: null } : Object.keys(credentials).length ? { credentials } : {}),
         });
-        onDone(!!mounted.current);
+        onDone(!!mountedRef.current);
       } else {
         const r = await api<CreatedWebhook>("/api/webhooks", { ...body, ...(Object.keys(credentials).length > 0 && { credentials }) });
-        onDone(!!mounted.current, r);
+        onDone(!!mountedRef.current, r);
       }
     } catch (error) {
       if (error instanceof ApiError) checkAccess(error);
@@ -476,9 +477,9 @@ function WebhookEditor({
   const remove = () => run(async () => {
     setError("");
     try {
-      if (!hook || !(await confirmDanger(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."), t("Löschen", "Delete"))) || !mounted.current) return;
+      if (!hook || !(await confirmDanger(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."), t("Löschen", "Delete"))) || !mountedRef.current) return;
       await api("/api/command", { action: "webhook.delete", workspaceId, id: hook.id });
-      onDone(!!mounted.current);
+      onDone(!!mountedRef.current);
     } catch (error) {
       if (error instanceof ApiError) checkAccess(error);
       setError(friendlyError(null));

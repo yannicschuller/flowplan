@@ -4,7 +4,7 @@
 // button or typing "{{" opens the picker of the workflow editor with the
 // database's properties and the built-ins the rule fills in
 // (modules/workflows/automation-placeholders.ts); a pick goes in at the cursor.
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState, useMemo } from "react";
 import { BracketsCurly } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { PickerList, type PickerItem } from "./placeholder-picker";

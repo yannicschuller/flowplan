@@ -37,7 +37,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { upgradePageChips } from "@/modules/document-model/page-chip-upgrade";
 import { htmlState } from "@/modules/document-model/document-server";
 import { requirePage, pageRole } from "@/modules/workspaces/permissions";
-import type { Identity, Page, Row } from "@/modules/shared/types";
+import type { Identity, Page } from "@/modules/shared/types";
 import { richCommentSchema } from "@/modules/document-model/comment-content";
 import { commentPresenter } from "@/modules/document-model/comment-extras";
 import { listDateReminders } from "@/modules/databases/date-reminders";
@@ -56,7 +56,14 @@ import { registerPageDataReader, type PageRowsOptions } from "@/modules/platform
 // threshold none at all, the view loads them in windows (modules/api/row-window.ts).
 // Without it, every visible record in the API's shape.
 export type { PageRowsOptions };
-export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } & PageRowsOptions = {}) {
+type PageOptions = { presence?: boolean; renew?: boolean } & PageRowsOptions;
+type PageAnswer = Awaited<ReturnType<typeof assemblePageData>>;
+export function pageData(user: Identity, pid: string, options?: PageOptions & { rows?: undefined }): Promise<Exclude<PageAnswer, { rowsCursor: string }>>;
+export function pageData(user: Identity, pid: string, options?: PageOptions): Promise<PageAnswer>;
+export function pageData(user: Identity, pid: string, options: PageOptions = {}) {
+  return assemblePageData(user, pid, options);
+}
+async function assemblePageData(user: Identity, pid: string, options: PageOptions) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
   // encrypted pages.
@@ -154,9 +161,9 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     // `content` stays: saving a record document keeps the text there as
     // well, and API callers (and the browser specs) read it. The app's
     // records are slim, a delta or a window (modules/databases/row-delta.ts).
-    // (Typed as the API's answer: the app's answer only goes out as JSON.)
-    const records = options.rows
-      ? ((await appRows(user, p, role, { rows: options.rows, rowsSince: options.rowsSince, ownRows, hidden }, () => rows(pid))) as unknown as { rows: Awaited<ReturnType<typeof presentRows<Row>>> })
+    // Until the client expands them, slim rows are wire data. Only expose their metadata to server callers, never a full Row[].
+    const records: Omit<Awaited<ReturnType<typeof appRows>>, "rows"> | { rows: Awaited<ReturnType<typeof presentRows>> } = options.rows
+      ? await appRows(user, p, role, { rows: options.rows, rowsSince: options.rowsSince, ownRows, hidden }, () => rows(pid))
       : { rows: await presentRows(user, p, await rows(pid)) };
     return {
       page: p,

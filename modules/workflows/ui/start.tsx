@@ -9,7 +9,7 @@ import { z } from "zod";
 import { errorText } from "@/modules/platform/error-message";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { isConfigText } from "@/modules/workflows/node-schema";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState, useMemo } from "react";
 import {
   Broadcast,
   CalendarCheck,
@@ -57,8 +57,11 @@ export function StartScreen(props: Props) {
   const [importing, setImporting] = useState<{ data: unknown; title: string | null; unresolved: Unresolved[]; mapped: Record<string, string> } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const readFile = async (f: File) => {
+    if (f.size > 2_000_000) {
+      props.onError(new Error(t("Die Datei ist zu groß.", "The file is too large.")));
+      return;
+    }
     try {
-      if (f.size > 2_000_000) throw new Error(t("Die Datei ist zu groß.", "The file is too large."));
       const data = JSON.parse(await f.text());
       const preview = await api<{ unresolved: Unresolved[]; mapped: Record<string, string>; title: string | null }>("/api/command", { action: "workflow.import", pageId: props.pageId, data, preview: true });
       setImporting({ data, title: preview.title, unresolved: preview.unresolved, mapped: preview.mapped });
@@ -201,7 +204,7 @@ function GapAssistant({
   const [busy, setBusy] = useState(false);
   // The databases chosen (or fixed by an import) and their properties.
   const dbOf = (g: Gap) => (g.of?.startsWith("db:") ? g.of.slice(3) : gapDatabase(gaps, g, answers));
-  const dbs = useMemo(() => [...new Set(gaps.map((g) => (g.kind === "database" ? String(answers[g.id] || "") : g.of ? dbOf(g) : "")).filter(Boolean))].sort(), [gaps, answers]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dbs = [...new Set(gaps.map((g) => (g.kind === "database" ? String(answers[g.id] || "") : g.of ? dbOf(g) : "")).filter(Boolean))].sort();
   const { fields } = useDatabases(dbs);
   const missing = optional ? [] : missingGaps(gaps, answers);
   const set = (id: string, v: GapEdit) => setAnswers((a) => ({ ...a, [id]: v }));
@@ -225,11 +228,12 @@ function GapAssistant({
             title={missing.length ? t(`Noch offen: ${missing.map((m) => m.label).join(", ")}`, `Still open: ${missing.map((m) => m.label).join(", ")}`) : undefined}
             onClick={async () => {
               setBusy(true);
-              try {
+              const work = async () => {
                 await onDone(answers, fields);
-              } finally {
+              };
+              await work().finally(() => {
                 setBusy(false);
-              }
+              });
             }}
           >
             {t("Als Entwurf anlegen", "Create the draft")}
@@ -337,7 +341,7 @@ function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: 
     gap.kind === "chatHook"
       ? (res?.chatHooks || []).map((h) => [h.id, h.host])
       : (res?.addresses || []).map((a) => [a.id, a.label || t("Ohne Namen", "Unnamed")]);
-  const choice = useLiveRef({ pageId, workspaceId: ws.workspaceId, value, onChange });
+  const choiceRef = useLiveRef({ pageId, workspaceId: ws.workspaceId, value, onChange });
   return (
     <Labeled id={id} label={label}>
       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
@@ -362,17 +366,20 @@ function ResourceGap({ gap, id, label, value, pageId, ws, onChange, t }: { gap: 
             onClick={async () => {
               setBusy(true);
               setError("");
-              try {
-                const address = await api<{ id: string }>("/api/command", { action: "inbound.save", workspaceId: ws.workspaceId, pageId, label: t("Workflow", "Workflow"), senders: [sender.trim()] });
-                const current = choice.current;
-                if (!current || current.pageId !== pageId || current.workspaceId !== ws.workspaceId) return;
-                reload();
-                if (!current.value) current.onChange(address.id);
-              } catch (e) {
-                setError(errorText(e));
-              } finally {
+              const work = async () => {
+                try {
+                  const address = await api<{ id: string }>("/api/command", { action: "inbound.save", workspaceId: ws.workspaceId, pageId, label: t("Workflow", "Workflow"), senders: [sender.trim()] });
+                  const current = choiceRef.current;
+                  if (!current || current.pageId !== pageId || current.workspaceId !== ws.workspaceId) return;
+                  reload();
+                  if (!current.value) current.onChange(address.id);
+                } catch (e) {
+                  setError(errorText(e));
+                }
+              };
+              await work().finally(() => {
                 setBusy(false);
-              }
+              });
             }}
           >
             {t("Adresse anlegen", "Create an address")}
@@ -401,7 +408,7 @@ export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onEr
     setWasOpen(open);
     if (open) setResult(null);
   }
-  const issues = useMemo(() => (result ? checkGraph(result.graph).map((i) => ({ ...i, message: issueMessage(i, locale) })) : []), [result, locale]);
+  const issues = useMemo(() => result ? checkGraph(result.graph).map((i) => ({ ...i, message: issueMessage(i, locale) })) : [], [result, locale]);
   const labels = new Map((result?.graph.nodes || []).map((n) => [n.id, n.label]));
   const gapNodes = new Set((result?.gaps || []).map((g) => g.nodeId));
   return (
@@ -463,9 +470,8 @@ export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onEr
                 setResult(await api<AiResult>("/api/ai/workflow/draft", { pageId, prompt: prompt.trim(), locale: aiLocale(locale) }));
               } catch (e) {
                 onError(e);
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             <Sparkle aria-hidden /> {busy ? t("Entwirft …", "Drafting …") : result ? t("Neu entwerfen", "Draft again") : t("Entwerfen", "Draft")}

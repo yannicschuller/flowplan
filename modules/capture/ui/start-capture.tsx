@@ -4,7 +4,7 @@
 // the workspace, which modules/app-shell/ui/start-gate.tsx decides on the
 // device and loads in the background. Saving offline waits in the offline
 // queue (modules/offline/ui/offline-queue.tsx), which the workspace sends later.
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Check } from "@phosphor-icons/react";
 import { nativeRefresh } from "@/modules/ui/native-app";
 import { AiProvider } from "@/modules/ui/ui/ai-context";
@@ -36,15 +36,15 @@ export function StartCapture(props: StartCaptureProps) {
   return <AccountCapture key={props.initial.user.id} {...props} />;
 }
 
+const onSynced = async () => undefined;
+
 function AccountCapture({ initial, onApp }: StartCaptureProps) {
   const t = useT();
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
   const [round, setRound] = useState(0);
   const [saved, setSaved] = useState<null | { offline: boolean }>(null);
   const [message, setMessage] = useState("");
-  const notify = useCallback((text: string) => setMessage(text), []);
-  const onSynced = useCallback(async () => undefined, []);
-  const queue = useOfflineQueue({ userId: initial.user.id, onSynced, notify });
+  const queue = useOfflineQueue({ userId: initial.user.id, onSynced, notify: setMessage });
   const mutate = async (b: CaptureCommand) => {
     if (isQueueable(b) && !navigator.onLine) return queue.enqueue(b, []);
     try {

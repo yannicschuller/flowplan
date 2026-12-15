@@ -53,7 +53,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
   const [hint] = useState(() => !hinted);
   const [mounted, setMounted] = useState(false);
   const press = useRef<{ at: number; palm: boolean } | null>(null);
-  const done = useLiveRef(onDone);
+  const doneRef = useLiveRef(onDone);
 
   // The hole follows the block: scrolling inside it, its height, the
   // toolbar wrapping, menus opening, the window turning.
@@ -185,7 +185,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
     const pointer = (event: PointerEvent) => {
       if (root.classList.contains("is-away")) return;
       cancel(event);
-      if (event.pointerType === "mouse" && event.button === 0) done.current?.();
+      if (event.pointerType === "mouse" && event.button === 0) doneRef.current?.();
     };
     const types = ["touchstart", "touchmove", "touchend", "mousedown", "click", "dblclick", "contextmenu", "wheel", "gesturestart", "dragstart"];
     for (const panel of panels) {
@@ -202,7 +202,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
         for (const type of types) panel.removeEventListener(type, cancel);
       }
     };
-  }, [mounted, done]);
+  }, [mounted, doneRef]);
 
   if (!mounted) return null;
   return createPortal(

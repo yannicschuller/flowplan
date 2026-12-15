@@ -53,7 +53,9 @@ test("requestFullscreen reports a grant only once the browser granted it (#730)"
   assert.equal(await requestFullscreen(null), false);
   // The webkit-prefixed call where the standard one is missing.
   let webkit = 0;
-  const old = { isConnected: true, webkitRequestFullscreen: () => { webkit++; return Promise.resolve(); } } as unknown as Element;
+  const old = element(() => assert.fail("standard fullscreen is unavailable"));
+  assert.ok(Reflect.deleteProperty(old, "requestFullscreen"));
+  Object.assign(old, { webkitRequestFullscreen: () => { webkit++; return Promise.resolve(); } });
   assert.equal(await requestFullscreen(old), true);
   assert.equal(webkit, 1);
 });

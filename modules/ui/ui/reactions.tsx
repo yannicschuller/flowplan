@@ -1,8 +1,9 @@
 "use client";
 // Emoji reactions under a comment (or on a block): existing reactions as
 // buttons, and a small picker with frequent emojis.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Smiley } from "@phosphor-icons/react";
 import type { Reaction } from "@/modules/shared/types";
 
@@ -25,8 +26,8 @@ export function Reactions({
   const button = useRef<HTMLButtonElement | null>(null);
   // As the Disclosure in ai-ask.tsx: a pointer down anywhere else closes the
   // picker (#752).
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     const away = (e: PointerEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };

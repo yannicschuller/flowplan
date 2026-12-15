@@ -10,11 +10,19 @@ import { adminSummaryFor } from "@/modules/admin/admin-summary";
 import { updateStatus } from "@/modules/admin/update-check";
 import { warmPushChecks } from "@/modules/notifications/push-status";
 
+async function optionalUpdateStatus() {
+  try {
+    return await updateStatus();
+  } catch {
+    return null;
+  }
+}
+
 export const GET = withRequestLocale(async () => {
   try {
     const user = requireOpsAdmin(await requireUser());
     // The push relay's live check (cached a minute) for its tile.
-    const [update] = await Promise.all([updateStatus().catch(() => null), warmPushChecks()]);
+    const [update] = await Promise.all([optionalUpdateStatus(), warmPushChecks()]);
     return Response.json(await adminSummaryFor(user, Date.now(), update), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     if (!(e instanceof HttpError)) console.error(e);

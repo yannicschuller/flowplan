@@ -60,7 +60,9 @@ const browserEnv = (): Env<ReturnType<typeof setTimeout>> => ({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       keepalive: true,
-    }).catch(() => {});
+    }).catch((error) => {
+      if (navigator.onLine && error?.name !== "AbortError") console.debug("Sign-in report unavailable");
+    });
   },
 });
 

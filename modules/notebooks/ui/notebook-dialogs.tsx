@@ -134,7 +134,7 @@ export function TransferDialog({
     setPrevious(permission);
     if (open) setMode(canMove ? "move" : "copy");
   }
-  const writable = useMemo(() => (peers || []).filter((p) => p.writable), [peers]);
+  const writable = (peers || []).filter((p) => p.writable);
   return (
     <Modal sheet open={open} onClose={onClose} title={t(count === 1 ? "Blatt in anderes Notizbuch" : `${count} Blätter in anderes Notizbuch`, count === 1 ? "Sheet to another notebook" : `${count} sheets to another notebook`)} className="notebook-transfer-dialog">
       <div className="notebook-paper-form display-grid gap-fixed-14">

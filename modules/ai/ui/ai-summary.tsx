@@ -13,7 +13,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowClockwise, CheckSquare, Copy, Info, Sparkle, Stop, X } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { streamAiFrom } from "@/modules/ai/client";
@@ -139,8 +139,8 @@ function AiSummaryBody({ target }: { target: AiSummaryTarget }) {
     run();
     return () => controller.current?.abort();
   }, [run]);
-  const preview = useMemo(() => aiMarkdownToHtml(answer), [answer]);
-  const tasks = useMemo(() => (phase === "done" ? parseSummary(answer).tasks : []), [answer, phase]);
+  const preview = aiMarkdownToHtml(answer);
+  const tasks = phase === "done" ? parseSummary(answer).tasks : [];
   const insertable = phase === "done" && !!answer.trim() && target.kind !== "database" && aiCanInsert(target.pageId, target.rowId);
   const insert = (markdown: string, place: "top" | "caret") => {
     if (aiInsertInto(target.pageId, target.rowId, markdown, place)) setStatus(t("Eingefügt.", "Inserted."));

@@ -57,7 +57,7 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
   const [reload, setReload] = useState(0);
   const [failed, setFailed] = useState(false);
   const pending = useRef(false);
-  const liveError = useLiveRef(onError);
+  const liveErrorRef = useLiveRef(onError);
   const targets = pages.filter((p) => p.workspace_id === workspaceId && !p.deleted_at && !p.synced && !p.journal_date && (p.kind === "document" || p.kind === "database" || p.kind === "workflow"));
   const canCreate = !!data && targets.some((p) => p.id === pageId) && !!senders.trim();
   const load = useCallback((signal: AbortSignal) =>
@@ -82,12 +82,12 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
     setReload((n) => n + 1);
   }
   async function act(body: InboundAction) {
-    if (!liveError.current || pending.current || !data) return;
+    if (!liveErrorRef.current || pending.current || !data) return;
     pending.current = true;
     setBusy(true);
     try {
       await api("/api/command", { workspaceId, ...body });
-      if (!liveError.current) return;
+      if (!liveErrorRef.current) return;
       if (body.action === "inbound.save") {
         setLabel("");
         setSenders("");
@@ -98,17 +98,17 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
     } catch (error) {
       pending.current = false;
       setBusy(false);
-      liveError.current?.(friendlyError(error));
+      liveErrorRef.current?.(friendlyError(error));
     }
   }
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      liveError.current?.(friendlyError(null));
+      liveErrorRef.current?.(friendlyError(null));
     }
   }
-  const unexpectedError = () => liveError.current?.(friendlyError(null));
+  const unexpectedError = () => liveErrorRef.current?.(friendlyError(null));
   const form = (
     <form
       method="post"

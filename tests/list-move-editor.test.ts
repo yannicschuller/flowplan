@@ -35,8 +35,9 @@ async function editorOf(html: string) {
   Y.applyUpdate(doc, htmlState(html));
   const element = win.document.createElement("div");
   win.document.body.appendChild(element);
+  assert.ok(element instanceof HTMLElement);
   return new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [...documentExtensions, BlockIds, Collaboration.configure({ document: doc })],
   });
 }

@@ -17,6 +17,7 @@
 // narrow screens. Loaded on demand with the first split view or page in
 // the middle; the share's hook and the drop zones at the edges stay in the
 // shell (modules/app-shell/ui/split-edge.tsx).
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { cn } from "@/modules/ui/cn";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
@@ -24,7 +25,7 @@ import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { usePageIconPref } from "@/modules/documents/page-icon-pref-client";
-import { api, ApiError, PageSkeleton, reportError } from "@/modules/ui/ui/ui";
+import { api, ApiError, isTransient, PageSkeleton, reportError } from "@/modules/ui/ui/ui";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import { ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { useOpenMode } from "@/modules/document-model/page-mode-client";
@@ -158,6 +159,38 @@ export function SplitDivider({
   );
 }
 
+function reportPaneError(error: unknown) {
+  reportError(error);
+}
+
+function backgroundReloadFailed(cause: unknown) {
+  if (cause instanceof ApiError || isTransient(cause) || (cause instanceof Error && cause.name === "AbortError")) return;
+  console.warn("Split pane refresh failed");
+}
+
+function kept(id: string, workspaceId: string) {
+  const value = appCache().get<PaneData>(pageKey(id))?.value;
+  return value && value.page.workspace_id === workspaceId ? value : null;
+}
+
+function paneRequests(initial: {
+  pageId: string;
+  data: PaneData | null;
+  cachePolicy: (data: PaneData) => CachePolicy;
+  onChanged: () => void;
+}) {
+  let current = initial;
+  return {
+    commit(next: typeof initial) { current = next; },
+    pageId: () => current.pageId,
+    shown: (id: string) => current.data?.page.id === id,
+    keep(id: string, next: PaneData) {
+      appCache().set(pageKey(id), next, { version: next.page.updated_at, policy: current.cachePolicy(next) });
+    },
+    changed: () => current.onChanged(),
+  };
+}
+
 export function SplitPane({
   pageId,
   userId,
@@ -223,33 +256,27 @@ export function SplitPane({
   const t = useT();
   // The page's kept copy (modules/shared/swr-cache.ts): the one the main frame keeps
   // too, so a page open there shows here at once, also without a server.
-  const kept = (id: string) => {
-    const value = appCache().get<PaneData>(pageKey(id))?.value;
-    return value && value.page.workspace_id === workspaceId ? value : null;
-  };
-  const [data, setData] = useState<PaneData | null>(() => kept(pageId)),
+  const [data, setData] = useState<PaneData | null>(() => kept(pageId, workspaceId)),
     [failed, setFailed] = useState(false),
     [iconPicker, setIconPicker] = useState(false),
     [coverPicker, setCoverPicker] = useState(false),
     [, setStatus] = useState("Gespeichert");
-  const current = useRef(pageId);
-  current.current = pageId;
-  const shown = useRef(data);
-  shown.current = data;
-  const policy = useRef(cachePolicy);
-  policy.current = cachePolicy;
+  const pane = useRef(paneRequests({ pageId, data, cachePolicy, onChanged }));
+  useLayoutSync(() => {
+    pane.current.commit({ pageId, data, cachePolicy, onChanged });
+  }, [pageId, data, cachePolicy, onChanged]);
   const reload = useCallback(async () => {
-    const id = current.current;
+    const id = pane.current.pageId();
     try {
       const next = await api<PaneData>(`/api/pages/${id}`);
-      if (current.current === id) {
+      if (pane.current.pageId() === id) {
         setData(next);
         setFailed(false);
         // The kept copy for the next visit, in either frame.
-        appCache().set(pageKey(id), next, { version: next.page.updated_at, policy: policy.current(next) });
+        pane.current.keep(id, next);
       }
     } catch (error) {
-      if (current.current !== id) return;
+      if (pane.current.pageId() !== id) return;
       // Gone or no longer allowed: the kept copy goes too.
       if (error instanceof ApiError && [403, 404, 423].includes(error.status)) {
         appCache().delete(pageKey(id));
@@ -258,61 +285,51 @@ export function SplitPane({
       }
       // Otherwise (offline, the server restarting) the copy shown stays,
       // as in the main frame (#332); without one the page is not available.
-      else if (shown.current?.page.id !== id) setFailed(true);
+      else if (!pane.current.shown(id)) setFailed(true);
       throw error;
     }
   }, []);
   useEffect(() => {
-    const copy = kept(pageId);
+    const copy = kept(pageId, workspaceId);
     setData(copy);
     setFailed(false);
     // With a kept copy showing, the failed fetch says nothing: the offline
     // icon in the top bar does (as in the main frame).
     reload().catch((error) => reportError(error, { background: !!copy }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- kept() reads the cache once per page
-  }, [pageId, reload]);
+  }, [pageId, workspaceId, reload]);
   // Databases and dashboards follow changes made elsewhere (documents sync live).
-  useEffect(() => {
-    if (!data || data.page.kind === "document") return;
+  useSubscription(() => {
+    if (!data || data.page.kind === "document") return () => {};
     const timer = setInterval(() => {
-      if (navigator.onLine && document.visibilityState === "visible") void reload().catch(() => {});
+      if (navigator.onLine && document.visibilityState === "visible") reload().catch(backgroundReloadFailed);
     }, 10000);
     return () => clearInterval(timer);
   }, [data, reload]);
   // Behind a protection or a journal PIN: closed as soon as the unlock
   // ends, as in the main frame.
   useUnlockWatch(data, reload);
-  useEffect(() => {
-    if (!reloadRef) return;
+  useSubscription(() => {
+    if (!reloadRef) return () => {};
     reloadRef.current = reload;
     return () => {
       if (reloadRef.current === reload) reloadRef.current = null;
     };
   }, [reload, reloadRef]);
-  const changed = useRef(onChanged);
-  changed.current = onChanged;
-  const mutate = useCallback(
-    async (body: Record<string, unknown>) => {
-      const result = await api("/api/command", body);
-      await reload();
-      changed.current();
-      return result;
-    },
-    [reload],
-  );
-  const onError = useCallback((error: unknown) => void reportError(error), []);
+  const mutate = async (body: Record<string, unknown>) => {
+    const result = await api("/api/command", body);
+    await reload();
+    pane.current.changed();
+    return result;
+  };
   // For the page's head (title, tags, properties): a refusal shows as a toast.
-  const act = useCallback(
-    async (body: Record<string, unknown>) => {
-      try {
-        return await mutate(body);
-      } catch (error) {
-        reportError(error);
-        return null;
-      }
-    },
-    [mutate],
-  );
+  const act = async (body: Record<string, unknown>) => {
+    try {
+      return await mutate(body);
+    } catch (error) {
+      reportError(error);
+      return null;
+    }
+  };
   const iconPlace = usePageIconPref();
   const page = data?.page || pages.find((p) => p.id === pageId);
   // Read-only while its kind is switched off for the instance (#386).
@@ -373,8 +390,8 @@ export function SplitPane({
         onOpenRelated={openHere}
         onOpenMention={openHere}
         onOpenBacklink={(p) => openHere(p.id, p.rowId)}
-        onLinked={() => void reload().then(() => changed.current(), () => {})}
-        onError={onError}
+        onLinked={() => { reload().then(() => pane.current.changed(), backgroundReloadFailed); }}
+        onError={reportPaneError}
       />
       <SubPages
         page={data.page}
@@ -409,7 +426,7 @@ export function SplitPane({
           editable={editable}
           ai={ai}
           mutate={mutate}
-          onError={onError}
+          onError={reportPaneError}
           headTitle={
             compactHead ? (
               <CompactPageTitle
@@ -436,7 +453,7 @@ export function SplitPane({
         members={members}
         workspaceId={data.page.workspace_id}
         onReload={reload}
-        onError={onError}
+        onError={reportPaneError}
         onOpenPage={onOpenPage}
         userId={userId}
         userName={userName}
@@ -454,11 +471,11 @@ export function SplitPane({
         members={members}
         pages={pages}
         onRefresh={reload}
-        onError={onError}
+        onError={reportPaneError}
       />
     );
   else if (data.page.kind === "notebook" && data.notebook)
-    body = <NotebookView key={data.page.id} pageId={data.page.id} userId={userId} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={onError} />;
+    body = <NotebookView key={data.page.id} pageId={data.page.id} userId={userId} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={reportPaneError} />;
   // An end-to-end encrypted document is decrypted only in the main view
   // (modules/screens/ui/encrypted-page.tsx): here the fallback below (#885).
   else if (data.page.kind === "document" && !data.locked && !data.journal && !data.encrypted)
@@ -475,7 +492,7 @@ export function SplitPane({
         html={data.html}
         editable={editable}
         onStatus={setStatus}
-        onError={onError}
+        onError={reportPaneError}
         onHtml={ignoreHtml}
         transcription={transcription}
       />

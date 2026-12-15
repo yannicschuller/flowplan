@@ -8,7 +8,7 @@
 //   server, the learning state stays as it is (modules/study/study-custom.ts).
 // The session's queue lives here (sessionRate): Again (and in practice
 // Hard) brings a card back after a few others. Needs a connection.
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api } from "@/modules/ui/ui/ui";
@@ -132,9 +132,10 @@ function countsOf(queue: StudyCard[]) {
 export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { pageId: string; viewId?: string; title: string; choice: CustomStudyChoice; onClose: () => void }) {
   const t = useT();
   const [zone] = useState(localZone);
+  const [chosen] = useState(choice);
   const session = useRef<{ base: CustomAnswer | null; queue: SessionQueue<StudyCard>; before: SessionQueue<StudyCard>[]; reschedule: boolean }>({ base: null, queue: sessionStart([]), before: [], reschedule: false });
   const [practice, setPractice] = useState(!reschedules(choice.mode, choice.reschedule));
-  const backend = useMemo<FocusBackend>(() => {
+  const backend: FocusBackend = (() => {
     const view = (): Ready => {
       const s = session.current;
       // One card at a time: the session's queue decides what comes next.
@@ -149,11 +150,11 @@ export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { p
           const answer = await api<CustomAnswer>("/api/command", {
             action: "study.custom",
             pageId,
-            mode: choice.mode,
-            ...((choice.mode === "forgotten" || choice.mode === "ahead") && { days: choice.days }),
-            limit: choice.limit,
-            ...(choice.mode === "cram" && { query: choice.query }),
-            reschedule: choice.reschedule,
+            mode: chosen.mode,
+            ...((chosen.mode === "forgotten" || chosen.mode === "ahead") && { days: chosen.days }),
+            limit: chosen.limit,
+            ...(chosen.mode === "cram" && { query: chosen.query }),
+            reschedule: chosen.reschedule,
             zone,
             ...view0,
           });
@@ -192,9 +193,7 @@ export function CustomStudyFocus({ pageId, viewId, title, choice, onClose }: { p
         return { deck: view(), card: last.card };
       },
     };
-    // The choice is fixed for the session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, viewId, zone, practice]);
+  })();
   const names = {
     forgotten: t("Vergessene Karten", "Forgotten cards"),
     ahead: t("Vorausschauend", "Reviewing ahead"),

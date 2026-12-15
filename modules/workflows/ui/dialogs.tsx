@@ -2,7 +2,7 @@
 // The dialogs of the editor: activating (check and summary, §9.1/§10.2),
 // starting a test or dry run with its data (§10.3), connecting a node by
 // keyboard ("C") and appending one ("A", "+" on a connection).
-import { useId, useMemo, useState } from "react";
+import { useId, useState, useMemo } from "react";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { Lightning, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
@@ -83,7 +83,7 @@ export function ActivateDialog({
   const noteId = useId();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const draft = useMemo(() => open ? JSON.stringify(graph) : null, [open, graph]);
+  const draft = open ? JSON.stringify(graph) : null;
   const [check, setCheck] = useState({ pageId, draft, attempt: 0 });
   const [rejection, setRejection] = useState<{ attempt: number; issues: Issue[] } | null>(null);
   if (check.pageId !== pageId || check.draft !== draft) {
@@ -203,9 +203,8 @@ export function ActivateDialog({
                 else setRejection({ attempt: check.attempt, issues: r.issues });
               } catch (e) {
                 onError(e);
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {t("Aktivieren", "Activate")}
@@ -309,9 +308,8 @@ function TestRunForm({ open, mode, pageId, graph, ws, databases, flush, onClose,
       else setIssues(r.issues);
     } catch (e) {
       onError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <Modal sheet open={open} onClose={onClose} title={mode === "test" ? t("Testlauf", "Test run") : t("Probelauf", "Dry run")}>
@@ -531,7 +529,7 @@ export function SettingsDialog({ open, graph, editable, onChange, onClose }: { o
   const zone = graph.settings?.timeZone || "UTC";
   const browser = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   // The browser's zone and UTC first, the workflow's own always listed.
-  const zones = useMemo(() => [...new Set([browser, "UTC", zone, ...Intl.supportedValuesOf("timeZone")])], [browser, zone]);
+  const zones = [...new Set([browser, "UTC", zone, ...Intl.supportedValuesOf("timeZone")])];
   return (
     <Modal open={open} onClose={onClose} title={t("Einstellungen des Workflows", "Workflow settings")} sheet>
       <div className={DIALOG}>
@@ -640,9 +638,8 @@ export function PauseDialog({ open, pageId, onClose, onDone, onError }: { open: 
                 onDone();
               } catch (e) {
                 onError(e);
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {cancel ? t("Pausieren und abbrechen", "Pause and cancel") : t("Pausieren", "Pause")}

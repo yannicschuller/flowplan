@@ -29,15 +29,12 @@ function ProtectionForm({ spaceId, onError }: { spaceId: string; onError: (messa
     [busy, setBusy] = useState(false),
     [note, setNote] = useState("");
   const request = useRef(0);
-  const load = useCallback(
-    () => {
+  const load = useCallback(() => {
       const mine = ++request.current;
       return api<Status>("/api/command", { action: "protection.status", spaceId })
         .then((value) => { if (active() && mine === request.current) setStatus(value); })
         .catch((e) => { if (active() && mine === request.current) onError(documentError(e)); });
-    },
-    [spaceId, onError, active],
-  );
+    }, [spaceId, onError, active]);
   useEffect(() => { load().catch(documentFailed); }, [load]);
   if (!status?.manage) return null;
   const save = async (remove: boolean) => {
@@ -60,24 +57,27 @@ function ProtectionForm({ spaceId, onError }: { spaceId: string; onError: (messa
     if (!active()) return;
     setBusy(true);
     setNote("");
-    try {
-      await api("/api/command", {
-        action: "protection.set",
-        spaceId,
-        password: remove ? null : next,
-        ...(status.set && { current }),
-      });
-      if (!active()) return;
-      setNote(remove ? t("Schutzpasswort entfernt.", "Protection password removed.") : status.set ? t("Schutzpasswort geändert.", "Protection password changed.") : t("Schutzpasswort festgelegt.", "Protection password set."));
-      setCurrent("");
-      setNext("");
-      setRepeat("");
-      await load();
-    } catch (e) {
-      if (active()) onError(documentError(e, current, next, repeat));
-    } finally {
+    const work = async () => {
+      try {
+        await api("/api/command", {
+          action: "protection.set",
+          spaceId,
+          password: remove ? null : next,
+          ...(status.set && { current }),
+        });
+        if (!active()) return;
+        setNote(remove ? t("Schutzpasswort entfernt.", "Protection password removed.") : status.set ? t("Schutzpasswort geändert.", "Protection password changed.") : t("Schutzpasswort festgelegt.", "Protection password set."));
+        setCurrent("");
+        setNext("");
+        setRepeat("");
+        await load();
+      } catch (e) {
+        if (active()) onError(documentError(e, current, next, repeat));
+      }
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   // Enter saves this part, not the whole dialog.
   const enter = (event: KeyboardEvent<HTMLInputElement>) => {

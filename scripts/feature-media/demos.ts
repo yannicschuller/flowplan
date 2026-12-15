@@ -222,13 +222,13 @@ async function otherBrowser(page: Page, ctx: DemoContext, who: Colleague | null,
   const other = await context.newPage();
   await other.clock.setFixedTime(FIXED_TIME);
   await other.goto(`${ctx.origin}${path}`);
-  await other.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await Promise.allSettled([other.waitForLoadState("networkidle", { timeout: 5000 })]);
   return { context, page: other };
 }
 async function closeColleagues() {
   for (const o of [...opened]) {
     opened.delete(o);
-    await o.dispose().catch(() => {});
+    await Promise.allSettled([o.dispose()]);
   }
 }
 
@@ -255,9 +255,11 @@ async function cancelMeetings(ctx: DemoContext) {
   const from = FIXED_TIME.getTime() - 7 * 86_400_000;
   const list = await (await ctx.api.get(`/api/scheduling/meetings?workspace=${ctx.ids.workspaceId}&from=${from}&to=${from + 60 * 86_400_000}`)).json();
   for (const m of list.meetings ?? []) {
-    const detail = await (await ctx.api.get(`/api/scheduling/meeting?id=${m.id}`)).json().catch(() => null);
-    if (detail?.pageId) await ctx.command({ action: "page.delete", pageId: detail.pageId }).catch(() => {});
-    await ctx.command({ action: "scheduling.cancel", meetingId: m.id }).catch(() => {});
+    const response = await ctx.api.get(`/api/scheduling/meeting?id=${m.id}`);
+    const [result] = await Promise.allSettled([response.json()]);
+    const detail = result.status === "fulfilled" ? result.value : null;
+    if (detail?.pageId) await Promise.allSettled([ctx.command({ action: "page.delete", pageId: detail.pageId })]);
+    await Promise.allSettled([ctx.command({ action: "scheduling.cancel", meetingId: m.id })]);
   }
 }
 
@@ -298,7 +300,7 @@ export const DEMOS: Demo[] = [
     shows: "A notebook sheet: handwriting with the pen on lined paper.",
     prepare: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "notebook", title: ctx.tx("Vorlesung Biologie", "Biology lecture") });
-      await ctx.command({ action: "notebook.paper", pageId: id, paper: { template: "lined-college", size: "a4", orientation: "portrait", color: "light" }, all: true }).catch(() => {});
+      await Promise.allSettled([ctx.command({ action: "notebook.paper", pageId: id, paper: { template: "lined-college", size: "a4", orientation: "portrait", color: "light" }, all: true })]);
       await ctx.open(`#page=${id}`);
       await loaded(page);
       await page.locator(".ink-layer, canvas").first().waitFor({ timeout: 20_000 });
@@ -727,7 +729,7 @@ export const DEMOS: Demo[] = [
       await ctx.still();
     },
     after: async (ctx) => {
-      if (ctx.state.channel) await ctx.command({ action: "chat.channel.delete", channelId: ctx.state.channel }).catch(() => {});
+      if (ctx.state.channel) await Promise.allSettled([ctx.command({ action: "chat.channel.delete", channelId: ctx.state.channel })]);
       await closeColleagues();
     },
   },
@@ -1072,7 +1074,7 @@ export const DEMOS: Demo[] = [
         headers: { origin: ctx.origin, "Idempotency-Key": crypto.randomUUID() },
         multipart: { kind: "document", workspaceId: ctx.ids.workspaceId, id: template.id, meta: JSON.stringify(meta) },
       });
-      await ctx.command({ action: "template.delete", id: template.id, templateId: template.id }).catch(() => {});
+      await Promise.allSettled([ctx.command({ action: "template.delete", id: template.id, templateId: template.id })]);
       if (!response.ok()) throw new Error(`package: ${response.status()} ${await response.text()}`);
       ctx.state.package = Buffer.from(await response.body());
       await ctx.open("#settings/data");

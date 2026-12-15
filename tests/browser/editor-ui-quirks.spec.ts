@@ -136,7 +136,7 @@ test("task boxes in reading mode cannot be ticked and show a focus ring", async 
   await toggleReadingMode(page, "Lesemodus");
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toHaveAttribute("contenteditable", "false");
   const box = editor.getByRole("checkbox");
-  await box.hover().catch(() => {});
+  await Promise.allSettled([box.hover()]);
   await expect(box).toHaveAttribute("title", "Im Lesemodus nicht änderbar");
   await expect(box).toHaveAttribute("aria-disabled", "true");
   await expect(box).toHaveCSS("cursor", "default");

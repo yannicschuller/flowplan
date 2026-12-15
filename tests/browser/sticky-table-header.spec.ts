@@ -69,7 +69,7 @@ async function measure(page: Page, root: string) {
   // down and back on the way up: once they are in place – the header
   // follows them on the slide's end.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate(() => Promise.all([...document.querySelectorAll(".phone-tools")].flatMap((bar) => bar.getAnimations().map((a) => a.finished.catch(() => null)))));
+  await page.evaluate(() => Promise.allSettled([...document.querySelectorAll(".phone-tools")].flatMap((bar) => bar.getAnimations().map((a) => a.finished))));
   // Two frames: the scroll event, then the frame that moves the header.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return page.evaluate((root) => {

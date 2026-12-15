@@ -61,7 +61,7 @@ export function MediaDuplicates({
     const data = await response.json();
     if (!response.ok) throw new Error(serverMessage(data.error));
     return data;
-  }, [workspaceId, kind, query]);
+  }, [kind, query, workspaceId]);
   useAbortableTask(load, {
     delay: 200,
     reload,
@@ -77,16 +77,17 @@ export function MediaDuplicates({
   const kept = (group: DuplicateGroup) => keep[group.key] || group.keepId || group.files[0].id;
   async function merge(group: DuplicateGroup) {
     setBusy(true);
-    try {
+    const work = async () => {
       const done = await act({ action: "files.merge", fileIds: group.files.map((f) => f.id), keepId: kept(group) });
       if (done) {
         setConfirm(null);
         onMerged(done === true ? group.files.length - 1 : done.merged ?? group.files.length - 1);
         setReload((n) => n + 1);
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   const blockerText = (blocker: MergeBlocker, unreadable: number) =>
     blocker.reason === "locked"

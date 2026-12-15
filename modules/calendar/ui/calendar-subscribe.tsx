@@ -43,8 +43,7 @@ function Subscription({ pageId, viewId }: { pageId: string; viewId: string }) {
   const [caldav, setCaldav] = useState<boolean>();
   const linkField = useRef<HTMLInputElement>(null);
   const readFeed = useCallback((signal: AbortSignal) =>
-    api<{ active: boolean; caldav?: boolean }>(`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`, undefined, {}, signal),
-  [pageId, viewId]);
+    api<{ active: boolean; caldav?: boolean }>(`/api/calendar-feed?page=${pageId}&view=${encodeURIComponent(viewId)}`, undefined, {}, signal), [pageId, viewId]);
   useAbortableTask(readFeed, {
     onSuccess: (r) => {
       setActive((current) => current ?? r.active);
@@ -61,9 +60,8 @@ function Subscription({ pageId, viewId }: { pageId: string; viewId: string }) {
       setActive(action === "calendar.feed");
     } catch (e) {
       setMessage(calendarError(e instanceof Error ? e : undefined));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <div className="display-grid gap-3.5">
@@ -136,9 +134,8 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       onChange(action === "calendar.caldav");
     } catch (e) {
       setError(calendarError(e instanceof Error ? e : undefined));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   // A configuration profile with this calendar (modules/calendar/ui/caldav-profile.tsx).
   const profile = async () => {
@@ -149,9 +146,8 @@ function CalDavSync({ pageId, viewId, active, onChange }: { pageId: string; view
       onChange(true);
     } catch (e) {
       setError(calendarError(e instanceof Error ? e : undefined));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const field = (label: string, value: string) => (
     <label className="display-grid gap-1 text-[0.8125rem] font-semibold">

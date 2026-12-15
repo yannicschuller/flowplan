@@ -8,7 +8,7 @@
 // (and the issue's address, if pasted) for the weekly digest.
 import { useAdminAction } from "./parts";
 import { detailSubhead } from "./monitoring-subhead";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowSquareOut, Copy } from "@phosphor-icons/react";
 import { githubIssue, publicReportText, type PublicErrorReport } from "@/modules/platform/error-report";
 import { issuePreviewStack } from "./monitoring-disclosure";
@@ -22,7 +22,7 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
   const [copyFailed, setCopyFailed] = useState(false);
   const [copying, setCopying] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const copyButton = useCallback(() => () => clearTimeout(timer.current), []);
+  const copyButton = () => () => clearTimeout(timer.current);
   const copy = async () => {
     clearTimeout(timer.current);
     setCopied(false);
@@ -34,9 +34,8 @@ export function ErrorIssueDialog({ report, onClose }: { report: PublicErrorRepor
       timer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopyFailed(true);
-    } finally {
-      setCopying(false);
     }
+    setCopying(false);
   };
   const fields: [string, string][] = [
     [t("Was ist passiert?", "What happened?"), issue.fields.what],

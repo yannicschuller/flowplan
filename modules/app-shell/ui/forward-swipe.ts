@@ -37,7 +37,7 @@ function env() {
 }
 
 export function useForwardSwipe(drawerOpen: boolean) {
-  const open = useLiveRef(drawerOpen);
+  const openRef = useLiveRef(drawerOpen);
   useEffect(() => {
     if (!nativeApp()) return;
     // The app learns whether the right edge goes forward (once per change).
@@ -101,7 +101,7 @@ export function useForwardSwipe(drawerOpen: boolean) {
       if (dragging) up();
       start = null;
       dragging = false;
-      if (e.touches.length !== 1 || open.current) return;
+      if (e.touches.length !== 1 || openRef.current) return;
       const touch = e.touches[0];
       if (!atRightEdge(touch.clientX, window.innerWidth)) return;
       if (!forwardSwipeOn(env())) return;
@@ -179,5 +179,5 @@ export function useForwardSwipe(drawerOpen: boolean) {
       chevron?.remove();
       chevron = null;
     };
-  }, [open]);
+  }, [openRef]);
 }

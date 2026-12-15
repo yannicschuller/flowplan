@@ -87,9 +87,8 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
     } catch (e) {
       setAlways(!allow);
       setProblem(errorMessage(e) || t("Konnte nicht gespeichert werden.", "Could not be saved."));
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
   };
 
   // Keys, focus in and back to the opener, the page held (#727).

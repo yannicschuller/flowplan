@@ -35,7 +35,7 @@ export function PdfBackground({ src, page, width, eager = false }: { src: string
     // Drawn aside and copied over when done: after a zoom the page shown
     // before stays (stretched) until the sharp one is there, no blank flash.
     const aside = document.createElement("canvas");
-    try {
+    const render = async () => {
       const doc = await loadPdf(src);
       if (signal.aborted) return;
       await renderPage(doc, page, aside, width);
@@ -44,9 +44,10 @@ export function PdfBackground({ src, page, width, eager = false }: { src: string
       el.width = aside.width;
       el.height = aside.height;
       el.getContext("2d")?.drawImage(aside, 0, 0);
-    } finally {
+    };
+    await render().finally(() => {
       aside.width = aside.height = 0;
-    }
+    });
   }, [src, page, width, visible]);
   useAbortableTask(draw, { onError: () => setFailed(true) });
   return <canvas ref={canvas} className={`notebook-pdf${failed ? " is-failed" : ""}`} aria-hidden="true" />;

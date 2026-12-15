@@ -23,7 +23,7 @@ import {
   TreeStructure,
   UploadSimple,
 } from "@phosphor-icons/react";
-import { useContext, useId, useMemo, useRef, useState } from "react";
+import { useContext, useId, useRef, useState, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePanelKey, usePanelQuery, useQuerySession, waitForInput, WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -254,19 +254,20 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
   const file = useRef<HTMLInputElement>(null);
   const sync = async () => {
     setBusy(true);
-    try {
+    const work = async () => {
       const r = await api<{ result: SyncResult; status: Status }>("/api/contacts", { action: "ldap.sync", pageId });
       await refreshStatus(r.status);
       if (r.result.ok) showToast({ text: t("Abgleich fertig", "Sync finished"), detail: syncSummary(r.result, t), tone: "info" });
       else onError(syncSummary(r.result, t));
       await onChanged();
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const importFile = async (chosen: File) => {
     setBusy(true);
-    try {
+    const work = async () => {
       if (chosen.size > MAX_VCARD_BYTES) throw new Error(t("Die Datei ist zu groß (höchstens 5 MB).", "The file is too large (at most 5 MB)."));
       const r = await api<{ created: number; updated: number; skipped: number }>("/api/contacts", { action: "vcard.import", pageId, text: await chosen.text() });
       showToast({
@@ -275,10 +276,11 @@ function PageContactsMenu({ pageId, title, editable, selected, onChanged, onErro
         tone: "info",
       });
       await onChanged();
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
       if (file.current) file.current.value = "";
-    }
+    });
   };
   // Only people of the organisation reach the directory: the menu says why
   // the import is not offered to everybody else.
@@ -497,7 +499,7 @@ function LdapImportDialog({
   const submit = async () => {
     setBusy(true);
     setSubmitError("");
-    try {
+    const work = async () => {
       const custom = Object.fromEntries(
         Object.entries(mapping).map(([key, value]) => [key, value.split(/[\s,]+/).map((v) => v.trim()).filter(Boolean)]),
       );
@@ -516,9 +518,10 @@ function LdapImportDialog({
       });
       await onImported(r.status);
       onClose();
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const unsubscribe = async (dn: string) => {
     const r = await api<{ status: Status }>("/api/contacts", { action: "ldap.unsubscribe", pageId, unit: dn });
@@ -670,29 +673,31 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
   const run = async (action: "carddav.create" | "carddav.revoke") => {
     setBusy(true);
     setError("");
-    try {
+    const work = async () => {
       const r = await api<{ server: string; addressBook: string; username: string; password: string }>("/api/contacts", { action, pageId });
       setAccess(action === "carddav.create" ? r : null);
       await onChange(action === "carddav.create");
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const profile = async () => {
     setBusy(true);
     setError("");
-    try {
+    const work = async () => {
       const { url } = await api<{ url: string }>("/api/contacts", { action: "carddav.profile", pageId });
       const app = nativeApp();
       if (app?.openInBrowser) app.openInBrowser(url);
       else if (canInstallProfile()) location.assign(url);
       else setLink(url);
       await onChange(true);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
-  const qr = useMemo(() => {
+  const qr = (() => {
     if (!link) return null;
     try {
       const modules = qrModules(link);
@@ -700,7 +705,7 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
     } catch {
       return null;
     }
-  }, [link]);
+  })();
   const copy = async (value: string) => {
     setError("");
     await navigator.clipboard.writeText(value);

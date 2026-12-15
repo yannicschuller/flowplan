@@ -6,7 +6,8 @@
 // back the places visited in this tab, the most recent first and the
 // current one marked (#647) – back or forward through the history where it
 // can, otherwise as a new step. Disabled where there is nothing to go to.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -185,21 +186,20 @@ export function HistoryButtons({
   const t = useT();
   const steps = useHistorySteps();
   const recent = useRecentPlaces();
-  const places = useMemo(() => recentList(recent, steps), [recent, steps]);
+  const places = recentList(recent, steps);
   // The title of the place, for the lists later on (a record's title is only
   // known while it is open; pages of another workspace after a switch).
-  const describeRef = useRef(describe);
-  describeRef.current = describe;
-  useEffect(() => {
-    const here = steps.current;
-    if (!here) return;
+  const describePlace = useEffectEvent(describe);
+  const here = steps.current;
+  useSubscription(() => {
+    if (!here) return () => {};
     const keep = () => {
-      const look = describeRef.current(here);
+      const look = describePlace(here);
       if (look.remember) rememberTitle(here, look.remember);
     };
     const timers = [400, 2000].map((ms) => window.setTimeout(keep, ms));
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [steps.current]);
+  }, [here]);
   return (
     <span className="history-nav" role="group" aria-label={t("Verlauf", "History")}>
       <HistoryButton direction="back" steps={steps.back} places={places} hint={backHint} describe={describe} />

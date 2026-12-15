@@ -156,30 +156,38 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
   const directoryAct = async (key: string, body: { action: "ldap.test" } | { action: "scim.token.create"; name: string }) => {
     setBusy(key);
     setError("");
-    try {
-      const result = await api<DirectoryOverview & { token?: string }>(DIRECTORY, body);
-      setDirectory({ scim: result.scim, ldap: result.ldap, contacts: result.contacts, proxy: result.proxy });
-      return result;
-    } catch (e) {
-      setError(errorMessage(e) ?? "");
-      return null;
-    } finally {
+    const work = async () => {
+      try {
+        const result = await api<DirectoryOverview & { token?: string }>(DIRECTORY, body);
+        setDirectory({ scim: result.scim, ldap: result.ldap, contacts: result.contacts, proxy: result.proxy });
+        return result;
+      } catch (e) {
+        setError(errorMessage(e) ?? "");
+        return null;
+      }
+    };
+    return await work().finally(() => {
       setBusy("");
-    }
+    });
   };
   const finish = async () => {
     if (busy) return;
     setFailure(null);
     if (mapping.ssoGroup.trim() && mapping.workspaceId) {
       setBusy("finish");
-      try {
-        await api("/api/command", { action: "admin.ssoMapping.add", workspaceId: mapping.workspaceId, ssoGroup: mapping.ssoGroup.trim(), role: mapping.role, groupId: null });
-      } catch (e) {
-        setFailure(errorMessage(e) ?? "");
-        return;
-      } finally {
+      const work = async () => {
+        try {
+          await api("/api/command", { action: "admin.ssoMapping.add", workspaceId: mapping.workspaceId, ssoGroup: mapping.ssoGroup.trim(), role: mapping.role, groupId: null });
+          return true;
+        } catch (e) {
+          setFailure(errorMessage(e) ?? "");
+          return false;
+        }
+      };
+      const added = await work().finally(() => {
         setBusy("");
-      }
+      });
+      if (!added) return;
       ensure();
     }
     showToast({ text: t("Die Einrichtung ist abgeschlossen.", "The setup is complete.") });
@@ -224,11 +232,9 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
           onLdapTest={() => directoryAct("ldap", { action: "ldap.test" })}
           onReload={async () => {
             setBusy("reload");
-            try {
-              await Promise.all([load(), loadDirectory()]);
-            } finally {
+            await Promise.all([load(), loadDirectory()]).finally(() => {
               setBusy("");
-            }
+            });
           }}
         />
       ),

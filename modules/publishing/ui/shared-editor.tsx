@@ -1,7 +1,7 @@
 "use client";
 import { publishingError } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import {
@@ -382,9 +382,9 @@ export default function SharedEditor({
       {icon}
     </button>
   );
-  const syncEditable = useCallback((root: HTMLDivElement | null) => {
+  const syncEditable = (root: HTMLDivElement | null) => {
     if (root && editor && !editor.isDestroyed) editor.setEditable(!disabled);
-  }, [editor, disabled]);
+  };
   return (
     <div className="shared-rich-editor" ref={syncEditable}>
       <div

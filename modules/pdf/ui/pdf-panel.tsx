@@ -250,25 +250,28 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
     onError: () => setError(true),
   });
   // The page asked for (a link to it), else where it was.
-  const activeRequest = useLiveRef(request);
+  const activeRequestRef = useLiveRef(request);
   useSubscription(() => {
     const target = doc && Math.min(doc.numPages, page || places.get(src)?.page || 1);
     let tries = 0;
     let frame: number | undefined;
     const go = () => {
-      if (target === null || activeRequest.current !== request) return;
-      if (!scrollToPage(scroller.current, target) && ++tries < 20) frame = requestAnimationFrame(go);
+      if (target === null || activeRequestRef.current !== request) return;
+      if (!scrollToPage(scroller.current, target)) {
+        tries += 1;
+        if (tries < 20) frame = requestAnimationFrame(go);
+      }
     };
     if (target !== null && (target >= 2 || page)) frame = requestAnimationFrame(go);
     return () => { if (frame !== undefined) cancelAnimationFrame(frame); };
-  }, [doc, page, request, src, activeRequest]);
+  }, [doc, page, request, src, activeRequestRef]);
   // Pages fit the panel's width (it changes when the panel is dragged).
   useResizeMeasure(scroller, (el) => setFitWidth(Math.max(200, Math.min(1400, el.clientWidth - 24))));
-  const onScroll = useCallback(() => {
+  const onScroll = () => {
     const next = currentPageOf(scroller.current);
     places.set(src, { page: next, zoom: places.get(src)?.zoom ?? 1 });
     setCurrent(next);
-  }, [src]);
+  };
   const zoomTo = (next: number) => {
     places.set(src, { page: places.get(src)?.page ?? 1, zoom: next });
     setZoom(next);
@@ -312,9 +315,8 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
       }
     } catch (e) {
       setNotice({ text: errorMessage(e) || t("Der Bereich konnte nicht eingefügt werden.", "The region could not be inserted."), error: true });
-    } finally {
-      setInserting(false);
     }
+    setInserting(false);
   }
   // Escape drops the region first (the panel stays).
   useEventListener(region ? globalThis.document : null, "keydown", (event) => {

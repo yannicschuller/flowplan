@@ -11,7 +11,7 @@
 //   Einstellungsdatei  the instance settings file (#447)
 // The version strip, the HTTPS note and a newer release stay above the tabs.
 import { formatDateTime } from "@/modules/ui/clock";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { LockSimpleOpen } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -34,11 +34,11 @@ import { SettingsTabs } from "../settings-tabs";
 
 function DisplayTimeZone({ stored }: { stored: string | null }) {
   const t = useT();
-  const options = useMemo(() => {
+  const options = (() => {
     const zones = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
     if (stored) zones.add(stored);
     return Array.from(zones, (value) => ({ value, label: value.replaceAll("_", " ") }));
-  }, [stored]);
+  })();
   return (
     <InstanceSelect
       field="displayTimeZone"

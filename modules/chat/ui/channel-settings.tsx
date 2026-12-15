@@ -12,7 +12,7 @@
 // heading; the name, topic and description save together.
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, useMemo } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { Archive, Bell, ClockCounterClockwise, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -84,9 +84,7 @@ export function ChannelSettingsDialog({
   const words = useChatWords(useMemo(() => [channel], [channel]));
   const title = conversationTitle(channel, ctx.me.id, words);
   const isChannel = channel.kind === "channel";
-  const sections = useMemo<readonly SettingsSectionItem<SettingsSection>[]>(
-    () =>
-      (
+  const sections = (
         [
           isChannel && { id: "general", label: t("Allgemein", "General"), icon: GearSix },
           { id: "members", label: t("Mitglieder", "Members"), icon: UsersThree },
@@ -94,35 +92,30 @@ export function ChannelSettingsDialog({
           { id: "notify", label: t("Benachrichtigungen", "Notifications"), icon: Bell },
           { id: "history", label: t("Verlauf", "History"), icon: ClockCounterClockwise },
         ] satisfies (false | SettingsSectionItem<SettingsSection>)[]
-      ).filter((section) => section !== false),
-    [isChannel, t],
-  );
+      ).filter((section) => section !== false);
   const [section, setSection] = useState<SettingsSection>(firstSection && sections.some((s) => s.id === firstSection) ? firstSection : sections[0].id);
 
   // The conversation as the server sees it now, after a change.
-  const refresh = useCallback(async () => {
+  const refresh = async () => {
     const fresh = await api<ChannelSummary>(`/api/chat/channel?id=${channel.id}`);
     setChannel(fresh);
     onChanged();
     return fresh;
-  }, [channel.id, onChanged]);
+  };
   // A command that saves at once: "Speichert …", then "Gespeichert".
-  const save = useCallback(
-    async (body: SettingsCommand) => {
-      const result = await run(async () => {
-        try {
-          const answer = await api<SettingsAnswer>("/api/command", body);
-          await refresh();
-          return answer;
-        } catch (cause) {
-          throw new Error(friendlyError(settingsFailure(cause)));
-        }
-      });
-      if (result === undefined) return null;
-      return result;
-    },
-    [run, refresh],
-  );
+  const save = async (body: SettingsCommand) => {
+    const result = await run(async () => {
+      try {
+        const answer = await api<SettingsAnswer>("/api/command", body);
+        await refresh();
+        return answer;
+      } catch (cause) {
+        throw new Error(friendlyError(settingsFailure(cause)));
+      }
+    });
+    if (result === undefined) return null;
+    return result;
+  };
   const update = (fields: ChannelFields) => save({ action: "chat.channel.update", channelId: channel.id, ...fields });
 
   return (
@@ -210,7 +203,7 @@ function GeneralSection({
   const submit = async () => {
     if (!dirty || (!channel.general && !name.trim())) return;
     setBusy(true);
-    try {
+    const work = async () => {
       const fields: ChannelFields = {};
       if (!channel.general && name.trim() !== title)
         Object.assign(fields, encrypted && channel.spaceId ? { nameCipher: await encryptChat(channel.spaceId, channel.id, NAME_PART, name.trim()) } : { name: name.trim() });
@@ -219,9 +212,10 @@ function GeneralSection({
         if (description.trim() !== (channel.description ?? "")) fields.description = description.trim() || null;
       }
       await update(fields);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const changeIcon = async (icon: string | null) => {
     if (await update({ icon })) setPicking(false);
@@ -491,7 +485,8 @@ function MembersSection({
   const [adding, setAdding] = useState<string[]>([]);
   const lifetime = useRef<AbortSignal | null>(null);
   const latest = useRef(0);
-  const load = useCallback(async (signal = lifetime.current) => {
+  const load = useCallback(async (given?: AbortSignal | null) => {
+    const signal = given === undefined ? lifetime.current : given;
     if (!signal || signal.aborted) return;
     lifetime.current = signal;
     const request = ++latest.current;
@@ -503,7 +498,7 @@ function MembersSection({
   useAbortableTask(load, { onError: reportSettingsFailure });
   const isChannel = channel.kind === "channel";
   const membersEditable = isChannel && channel.private;
-  const candidates = useMemo(() => ctx.members.filter((m) => !m.guest && !(people ?? []).some((p) => p.id === m.id)), [ctx.members, people]);
+  const candidates = ctx.members.filter((m) => !m.guest && !(people ?? []).some((p) => p.id === m.id));
   const act = async (body: MemberCommand) => {
     const result = await save(body);
     if (result) await load().catch(reportSettingsFailure);

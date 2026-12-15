@@ -10,7 +10,7 @@ import { LOCALE_TAG, WEEK_START, tr } from "@/modules/i18n/locale-tag";
 import { isCellNumber } from "@/modules/database-model/empty-value";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState, useMemo } from "react";
 import {
   ArrowRight,
   CalendarBlank,
@@ -184,7 +184,7 @@ function JournalPage({
   const today = localDay();
   const current = days.find((d) => d.journal_date === today);
   // Opening the journal makes sure today's page exists.
-  const roll = useLiveRef(async () => onRoll(pageId, today));
+  const rollRef = useLiveRef(async () => onRoll(pageId, today));
   const rolled = useRef<{ key: string; request: ReturnType<typeof onRoll> } | null>(null);
   // Today's page was deleted: say so instead of waiting for it.
   const [trashed, setTrashed] = useState<string | null>(null);
@@ -200,9 +200,9 @@ function JournalPage({
   const [attempt, setAttempt] = useState(0);
   const failures = useRef(0);
   const loadToday = useCallback(async (signal: AbortSignal, attempt: number) => {
-    if (!editable || current || !roll.current) return;
+    if (!editable || current || !rollRef.current) return;
     const key = `${today}:${attempt}`;
-    if (rolled.current?.key !== key) rolled.current = { key, request: roll.current() };
+    if (rolled.current?.key !== key) rolled.current = { key, request: rollRef.current() };
     try {
       const result = await rolled.current.request;
       if (signal.aborted) return;
@@ -228,7 +228,7 @@ function JournalPage({
       window.addEventListener("online", again);
       if (failure.retryIn !== null) timer = window.setTimeout(again, failure.retryIn);
     }
-  }, [editable, current, today, roll]);
+  }, [editable, current, today, rollRef]);
   useAbortableTask(loadToday, { reload: attempt, onError: (error) => onError(journalError(error)) });
   const todayId = current?.id || (!trashed && draft) || null;
   const offlineToday = !todayId && unrolled && !!onToday;
@@ -248,12 +248,12 @@ function JournalPage({
     }
   };
   const [review, setReview] = useState(false);
-  const reveal = useCallback((node: HTMLDivElement | null) => {
+  const reveal = (node: HTMLDivElement | null) => {
     if (!node || !revealDays) return;
     node.scrollIntoView({ block: "start" });
     node.focus({ preventScroll: true });
     onRevealed?.();
-  }, [revealDays, onRevealed]);
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const trackers = settings?.trackers || [];
   const mood = trackers.find((t) => t.kind === "mood");
@@ -264,12 +264,8 @@ function JournalPage({
     months.set(key, [...(months.get(key) || []), day]);
   }
   // Days that count for the streak: something written or tracked.
-  const written = useMemo(
-    () =>
-      days.filter(
-        (d) => (d.words || 0) > 0 || Object.keys(d.values || {}).length > 0 || d.image,
-      ),
-    [days],
+  const written = days.filter(
+    (d) => (d.words || 0) > 0 || Object.keys(d.values || {}).length > 0 || d.image,
   );
   const writtenDates = useMemo(() => new Set(written.map((d) => d.journal_date)), [written]);
   const streak = currentStreak(writtenDates, today);
@@ -384,9 +380,8 @@ function JournalPage({
                 setTrashed(null);
               } catch (e) {
                 onError(journalError(e));
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {t("Neu anlegen", "Create again")}
@@ -403,9 +398,8 @@ function JournalPage({
                 await onChanged();
               } catch (e) {
                 onError(journalError(e));
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             {t("Aus dem Papierkorb holen", "Restore from trash")}

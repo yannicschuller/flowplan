@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useId, useRef, useState, type KeyboardEvent, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -35,7 +36,7 @@ export function CodeLanguagePicker({
     [query, setQuery] = useState(""),
     [active, setActive] = useState(0),
     [recents, setRecents] = useState<string[]>([]),
-    [place, setPlace] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+    [place, setPlace] = useState<{ top: number; left: number; width: number; up: boolean; host: HTMLElement } | null>(null);
   const current = canonicalLanguage(value) || "plaintext";
   const imported = !isKnownLanguage(value);
   const all = useMemo(() => codeLanguages(), []);
@@ -58,7 +59,8 @@ export function CodeLanguagePicker({
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
     const below = window.innerHeight - rect.bottom;
     const up = below < 320 && rect.top > below;
-    setPlace({ top: up ? rect.top - 4 : rect.bottom + 4, left, width, up });
+    const host = button.current?.closest<HTMLElement>("[role=dialog]") || document.body;
+    setPlace({ host, top: up ? rect.top - 4 : rect.bottom + 4, left, width, up });
   };
   const show = () => {
     if (disabled) return;
@@ -78,22 +80,24 @@ export function CodeLanguagePicker({
     if (language.id !== current || imported) onChange(language.id);
   };
 
-  // The current language is the active one when the list opens.
-  useLayoutEffect(() => {
-    if (!open) return;
+  const syncActive = useEffectEvent((search: string) => {
     const index = flat.findIndex((l) => l.id === current);
-    setActive(query.trim() ? 0 : Math.max(0, index));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setActive(search.trim() ? 0 : Math.max(0, index));
+  });
+  const optionIdNow = useEffectEvent((option: number) => optionId(option));
+  // The current language is the active one when the list opens.
+  useLayoutSync(() => {
+    if (!open || !list.current) return;
+    syncActive(query);
   }, [open, query]);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (open) input.current?.focus({ preventScroll: true });
   }, [open]);
-  useEffect(() => {
-    if (open) list.current?.querySelector(`#${CSS.escape(optionId(active))}`)?.scrollIntoView({ block: "nearest" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutSync(() => {
+    if (open) list.current?.querySelector(`#${CSS.escape(optionIdNow(active))}`)?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     const outside = (e: PointerEvent) => {
       if (!panel.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) close(false);
     };
@@ -186,7 +190,8 @@ export function CodeLanguagePicker({
                     </div>
                   )}
                   {section.items.map((language) => {
-                    const i = ++index;
+                    index += 1;
+                    const i = index;
                     const selected = language.id === current && !imported;
                     return (
                       <div
@@ -211,7 +216,7 @@ export function CodeLanguagePicker({
           </div>,
           // Inside a dialog (a record) the list stays in it: the dialog's
           // focus trap would otherwise take the focus from the search.
-          button.current?.closest<HTMLElement>("[role=dialog]") || document.body,
+          place.host,
         )}
     </>
   );

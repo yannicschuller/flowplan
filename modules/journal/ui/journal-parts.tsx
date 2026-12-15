@@ -212,9 +212,8 @@ export function JournalSettingsDialog({
       setSaved(list.filter((item) => !item.deleted_at && item.kind === "document" && (item.shared || !item.space_id || item.space_id === spaceId)));
     } catch (e) {
       onError(journalError(e));
-    } finally {
-      setSavedLoading(false);
     }
+    setSavedLoading(false);
   };
   const options = current.options || { place: true, events: true };
   // "Termine aus" (#830): the databases with a date one may read, loaded
@@ -262,23 +261,26 @@ export function JournalSettingsDialog({
     options?: Partial<JournalSettings["options"]>;
   }, done?: string) => {
     setBusy(true);
-    let committed = false;
-    try {
-      const next = await api<JournalSettings>("/api/command", { action: "journal.settings", pageId, ...body });
-      committed = true;
-      setCurrent(next);
-      // The draft takes the saved trackers as the server wrote them (its
-      // order of keys too), so "Nicht gespeichert" goes away.
-      if (body.trackers) setTrackers((draft) => (draft === trackers ? next.trackers : draft));
-      await onChanged();
-      if (done) showNotice(done);
-      return true;
-    } catch (e) {
-      onError(journalError(e, ics.trim()));
-      return committed;
-    } finally {
+    const progress = { committed: false };
+    const work = async () => {
+      try {
+        const next = await api<JournalSettings>("/api/command", { action: "journal.settings", pageId, ...body });
+        progress.committed = true;
+        setCurrent(next);
+        // The draft takes the saved trackers as the server wrote them (its
+        // order of keys too), so "Nicht gespeichert" goes away.
+        if (body.trackers) setTrackers((draft) => (draft === trackers ? next.trackers : draft));
+        await onChanged();
+        if (done) showNotice(done);
+        return true;
+      } catch (e) {
+        onError(journalError(e, ics.trim()));
+        return progress.committed;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   // Switches move at once; a failed save puts them back.
   const setOption = async (key: "place" | "events" | "completed" | "keepCompleted", value: boolean) => {
@@ -390,9 +392,8 @@ export function JournalSettingsDialog({
       );
     } catch (e) {
       onError(journalError(e, oldPin, pin, pinAgain));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const idFor = (name: string) =>
     (name
@@ -1055,24 +1056,27 @@ export function JournalReview({
   // offers the page that is there (or, on purpose, a fresh one).
   const summarize = async (again = false) => {
     setCreating(true);
-    try {
-      const result = await api<{ id: string; existing: boolean }>("/api/command", {
-        action: "journal.summary",
-        pageId,
-        month: range.from.slice(0, 7),
-        ...(again && { again: true }),
-      });
-      if (result.existing) {
-        setLoaded((l) => (l && l.signal === loaded?.signal ? { ...l, review: { ...l.review, summaryId: result.id } } : l));
-        return;
+    const work = async () => {
+      try {
+        const result = await api<{ id: string; existing: boolean }>("/api/command", {
+          action: "journal.summary",
+          pageId,
+          month: range.from.slice(0, 7),
+          ...(again && { again: true }),
+        });
+        if (result.existing) {
+          setLoaded((l) => (l && l.signal === loaded?.signal ? { ...l, review: { ...l.review, summaryId: result.id } } : l));
+          return;
+        }
+        await onChanged?.();
+        if (loaded && !loaded.signal.aborted) onOpen(result.id);
+      } catch (e) {
+        onError(journalError(e));
       }
-      await onChanged?.();
-      if (loaded && !loaded.signal.aborted) onOpen(result.id);
-    } catch (e) {
-      onError(journalError(e));
-    } finally {
+    };
+    await work().finally(() => {
       setCreating(false);
-    }
+    });
   };
   const loadReview = useCallback(async (signal: AbortSignal) => {
     const review = await readJournal<Review>(`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`, signal);

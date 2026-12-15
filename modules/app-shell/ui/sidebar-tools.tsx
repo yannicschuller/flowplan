@@ -271,7 +271,7 @@ export function SidebarMore({ tools, after }: { tools: SidebarTool[]; after?: (c
   const [open, setOpen] = useState(false);
   // A chosen tool takes the focus where it leads (another dialog, a screen
   // after the drawer closed).
-  const chosen = useRef(false);
+  const [chosen, setChosen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const title = t("Mehr", "More");
   return (
@@ -283,7 +283,7 @@ export function SidebarMore({ tools, after }: { tools: SidebarTool[]; after?: (c
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
-          chosen.current = false;
+          setChosen(false);
           setOpen(true);
         }}
       >
@@ -300,7 +300,7 @@ export function SidebarMore({ tools, after }: { tools: SidebarTool[]; after?: (c
           // Otherwise back to "Mehr" – also after a tap, which on iOS does
           // not focus the button it opened from.
           event.preventDefault();
-          if (!chosen.current) trigger.current?.focus();
+          if (!chosen) trigger.current?.focus();
         }}
       >
         <ul className="sidebar-more-list">
@@ -311,7 +311,7 @@ export function SidebarMore({ tools, after }: { tools: SidebarTool[]; after?: (c
                 aria-current={selected ? "page" : undefined}
                 className={selected ? "selected" : undefined}
                 onClick={() => {
-                  chosen.current = true;
+                  setChosen(true);
                   setOpen(false);
                   onSelect();
                 }}
@@ -323,7 +323,7 @@ export function SidebarMore({ tools, after }: { tools: SidebarTool[]; after?: (c
           ))}
         </ul>
         {after?.(() => {
-          chosen.current = true;
+          setChosen(true);
           setOpen(false);
         })}
       </Modal>

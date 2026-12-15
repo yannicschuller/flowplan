@@ -6,7 +6,7 @@
 import { aiError } from "./ai-error";
 import { displayDateTime } from "@/modules/shared/display-date";
 import type { AiCellValue } from "@/modules/ai/database-fields";
-import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowClockwise, Sparkle, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -231,9 +231,8 @@ export function AiFillAll({ pageId, field, onQueued, onError }: { pageId: string
           onQueued(r.queued);
         } catch (e) {
           onError(aiError(e));
-        } finally {
-          setBusy(false);
         }
+        setBusy(false);
       }}
     >
       <Sparkle size={14} /> {t("Für alle ausfüllen", "Fill in for all")}
@@ -288,9 +287,8 @@ export function AiCellControl({
               onDone();
             } catch (e) {
               onError(aiError(e));
-            } finally {
-              setBusy(false);
             }
+            setBusy(false);
           }}
         >
           <ArrowClockwise size={13} className={busy ? "spin" : undefined} /> {busy ? t("Wird berechnet …", "Computing …") : t("Neu berechnen", "Recompute")}
@@ -339,9 +337,8 @@ export function AiFillDialog({
               onClose();
             } catch (err) {
               onError(aiError(err));
-            } finally {
-              setBusy(false);
             }
+            setBusy(false);
           }}
         >
           <label>
@@ -425,24 +422,27 @@ export function AiDatabaseCreator({
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
-  const attach = useCallback((element: HTMLDivElement | null) => {
+  const attach = (element: HTMLDivElement | null) => {
     if (element) return () => controller.current?.abort();
-  }, []);
+  };
   const propose = async () => {
     const current = new AbortController();
     controller.current?.abort();
     controller.current = current;
     setBusy(true);
-    try {
-      const r = await api<{ proposal: DatabaseProposal }>("/api/ai/database/propose", { workspaceId, description }, {}, current.signal);
-      if (current.signal.aborted) return;
-      onProposal(r.proposal);
-      if (r.proposal.title) onTitle(r.proposal.title);
-    } catch (e) {
-      if (!current.signal.aborted) onError(aiError(e));
-    } finally {
+    const work = async () => {
+      try {
+        const r = await api<{ proposal: DatabaseProposal }>("/api/ai/database/propose", { workspaceId, description }, {}, current.signal);
+        if (current.signal.aborted) return;
+        onProposal(r.proposal);
+        if (r.proposal.title) onTitle(r.proposal.title);
+      } catch (e) {
+        if (!current.signal.aborted) onError(aiError(e));
+      }
+    };
+    await work().finally(() => {
       if (controller.current === current) setBusy(false);
-    }
+    });
   };
   const update = (next: DatabaseProposal) => onProposal(next);
   return (

@@ -6,7 +6,7 @@
 // downloads it, elsewhere a QR code carries it to the phone.
 import { calendarError } from "./calendar-error";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { DeviceMobile, DownloadSimple } from "@phosphor-icons/react";
 import { nativeApp } from "@/modules/ui/native-app";
 import { qrModules, qrPath } from "@/modules/shared/qr";
@@ -49,7 +49,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
     },
     onError: (e) => onError(calendarError(e)),
   });
-  const qr = useMemo(() => {
+  const qr = (() => {
     if (!link) return null;
     try {
       const modules = qrModules(link);
@@ -57,7 +57,7 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
     } catch {
       return null;
     }
-  }, [link]);
+  })();
   if (!calendars) return null;
   const app = nativeApp();
   const create = async () => {
@@ -67,9 +67,8 @@ export function CalDavProfile({ onError }: { onError: (message: string) => void 
       setLink((await installProfile(calendars.filter((c) => chosen.has(key(c))).map(({ pageId, viewId }) => ({ pageId, viewId })))) || "");
     } catch (e) {
       onError(calendarError(e instanceof Error ? e : undefined));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const toggle = (calendar: Calendar, on: boolean) =>
     setChosen((current) => {

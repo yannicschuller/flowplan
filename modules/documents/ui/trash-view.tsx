@@ -2,6 +2,7 @@
 // The trash (#123): spaces, pages, records and files (#164) with "Wiederherstellen" and
 // "Endgültig löschen", "Papierkorb leeren" for everything this person may
 // delete, and how long things stay (Administration → Aufbewahrung, modules/documents/trash.ts).
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentFailed, useDocumentScope } from "./document-action";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
@@ -106,23 +107,25 @@ function WorkspaceTrash({
   }
   async function confirmEmpty() {
     setBusy(true);
-    try {
+    const work = async () => {
       if (await act({ action: "trash.empty", workspaceId: boot.workspace.id })) {
         setEmptying(null);
         setRowsVersion((v) => v + 1);
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   async function confirmPurge() {
     if (!purging) return;
     setBusy(true);
-    try {
+    const work = async () => {
       if (await act({ action: "page.purge", pageId: purging.id })) setPurging(null);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   const parts = (s: Summary) =>
     [
@@ -296,12 +299,20 @@ function RowTrash({
 }) {
   const t = useT();
   const [entries, setEntries] = useState<RowEntry[] | null>(null);
-  const load = useCallback(() => {
-    api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`)
-      .then(setEntries)
-      .catch(() => setEntries([]));
+  const load = useCallback((signal?: AbortSignal) => {
+    api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`, undefined, {}, signal)
+      .then((result) => {
+        if (!signal?.aborted) setEntries(result);
+      })
+      .catch(() => {
+        if (!signal?.aborted) setEntries([]);
+      });
   }, [workspaceId]);
-  useEffect(load, [load]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
   useEffect(() => {
     if (entries) onCount(entries.length);
   }, [entries, onCount]);
@@ -381,26 +392,35 @@ function FileTrash({
   const [entries, setEntries] = useState<FileEntry[] | null>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
-  const load = useCallback(() => {
-    api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`)
-      .then(setEntries)
-      .catch(() => setEntries([]));
+  const load = useCallback((signal?: AbortSignal) => {
+    api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal)
+      .then((result) => {
+        if (!signal?.aborted) setEntries(result);
+      })
+      .catch(() => {
+        if (!signal?.aborted) setEntries([]);
+      });
   }, [workspaceId]);
-  useEffect(load, [load]);
+  useSubscription(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
   useEffect(() => {
     if (entries) onCount(entries.length);
   }, [entries, onCount]);
   async function confirmPurge() {
     if (!purging) return;
     setBusy(true);
-    try {
+    const work = async () => {
       if (await act({ action: "file.purge", fileId: purging.id })) {
         setPurging(null);
         load();
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   if (!entries?.length) return null;
   return (

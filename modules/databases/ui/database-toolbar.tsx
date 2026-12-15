@@ -3,7 +3,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { reportDatabaseError } from "./database-action";
 import { useThisRecord } from "./this-record-context";
 import { resolveThisRecord } from "@/modules/database-model/this-record";
-import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
 import {
   Columns,
   Funnel,
@@ -269,19 +269,15 @@ export function FilterChipBody<Result>({
   );
   // "Relation = this record" counts for the record the view sits in (#649).
   const thisRecord = useThisRecord();
-  const preview = useMemo(
-    () =>
-      queryRows(
-        rows,
-        fields,
-        resolveThisRecord({ ...view, filters: [], filterGroup: draft }, fields, thisRecord),
-        "",
-        related,
-        relatedSchemas,
-        new Date(filterNow),
-      ).length,
-    [rows, fields, view, draft, related, relatedSchemas, filterNow, thisRecord],
-  );
+  const preview = queryRows(
+    rows,
+    fields,
+    resolveThisRecord({ ...view, filters: [], filterGroup: draft }, fields, thisRecord),
+    "",
+    related,
+    relatedSchemas,
+    new Date(filterNow),
+  ).length;
   const conditions = draft.rules.filter(
     (rule): rule is Filter & { kind: "condition" } => rule.kind === "condition",
   );

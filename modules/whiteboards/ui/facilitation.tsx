@@ -7,7 +7,7 @@
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { errorText } from "@/modules/platform/error-message";
-import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Y from "yjs";
 import { Cards, EyeSlash, Eye, MagnetStraight, SpeakerHigh, SpeakerSlash, X, ArrowUUpLeft, Crosshair } from "@phosphor-icons/react";
@@ -105,6 +105,21 @@ export type FacilitationOptions = {
   setPanel: Dispatch<SetStateAction<ToolPanel | null>>;
 };
 
+function useCardFields(cardDb: string, loadedDb: string | undefined) {
+  return useCallback(async (signal: AbortSignal) => {
+    if (!cardDb || loadedDb === cardDb) return null;
+    const data = await api<{ database?: { fields: CardField[] } }>(`/api/pages/${cardDb}`, undefined, {}, signal);
+    return (data.database?.fields || []).slice(1).filter((f) => ["number", "select", "text"].includes(f.type));
+  }, [cardDb, loadedDb]);
+}
+
+// `version` is only an input: it changes when the player reports a change, so the
+// compiler re-reads the settings instead of caching them for the whole session.
+function musicNow(_version: number) {
+  const music = timerMusic();
+  return { music, settings: music.getSettings() };
+}
+
 export function useFacilitation(o: FacilitationOptions) {
   const t = useT();
   const { pageId, doc, itemsMap, editable } = o;
@@ -113,42 +128,39 @@ export function useFacilitation(o: FacilitationOptions) {
   const { panel, setPanel } = o;
   const [said, setSaid] = useState("");
   const [notice, setNotice] = useState<{ id: string; text: string; back?: Rect } | null>(null);
-  const opts = useLiveRef(o);
-  const say = useCallback((text: string) => {
+  const optsRef = useLiveRef(o);
+  const say = (text: string) => {
     // A new text each time, so screen readers repeat the same words too.
     setSaid("");
     requestAnimationFrame(() => setSaid(text));
-  }, []);
+  };
 
   // ---- state from the server ----
   const seen = useRef<{ gathers: Set<string>; reveals: Set<string>; first: boolean }>({ gathers: new Set(), reveals: new Set(), first: true });
-  const jumpTo = useCallback((rect: Rect) => {
-    if (!opts.current) return;
-    const { width, height } = opts.current.viewport();
+  const jumpTo = (rect: Rect) => {
+    if (!optsRef.current) return;
+    const { width, height } = optsRef.current.viewport();
     const zoom = Math.max(0.1, Math.min(4, Math.min(width / rect.w, height / rect.h)));
-    opts.current.moveTo({ zoom, x: rect.x + rect.w / 2 - width / 2 / zoom, y: rect.y + rect.h / 2 - height / 2 / zoom });
-  }, [opts]);
-  const gathered = useCallback(
-    (g: Gather) => {
-      if (seen.current.gathers.has(g.id)) return;
-      seen.current.gathers.add(g.id);
-      if (!opts.current || g.by === opts.current.userId) return;
-      const back = opts.current.visibleRect();
-      const frame = g.frame ? opts.current.byId.get(g.frame) : undefined;
-      jumpTo(frame ? { x: frame.x - 40, y: frame.y - 60, w: frame.w + 80, h: frame.h + 100 } : g.view);
-      const text = t(`${g.name} hat alle hierher geholt`, `${g.name} brought everyone here`);
-      setNotice({ id: g.id, text, back });
-      say(text);
-    },
-    [jumpTo, say, t, opts],
-  );
+    optsRef.current.moveTo({ zoom, x: rect.x + rect.w / 2 - width / 2 / zoom, y: rect.y + rect.h / 2 - height / 2 / zoom });
+  };
+  const gathered = (g: Gather) => {
+    if (seen.current.gathers.has(g.id)) return;
+    seen.current.gathers.add(g.id);
+    if (!optsRef.current || g.by === optsRef.current.userId) return;
+    const back = optsRef.current.visibleRect();
+    const frame = g.frame ? optsRef.current.byId.get(g.frame) : undefined;
+    jumpTo(frame ? { x: frame.x - 40, y: frame.y - 60, w: frame.w + 80, h: frame.h + 100 } : g.view);
+    const text = t(`${g.name} hat alle hierher geholt`, `${g.name} brought everyone here`);
+    setNotice({ id: g.id, text, back });
+    say(text);
+  };
   const reads = useRef({ issued: 0, applied: 0 });
-  const load = useCallback(async () => {
-    if (!opts.current || opts.current.off) return;
+  const load = async () => {
+    if (!optsRef.current || optsRef.current.off) return;
     const request = ++reads.current.issued;
     try {
       const next = await api<FacilitationState>(url);
-      if (request <= reads.current.applied || opts.current?.pageId !== pageId || opts.current.off) return;
+      if (request <= reads.current.applied || optsRef.current?.pageId !== pageId || optsRef.current.off) return;
       reads.current.applied = request;
       const s = seen.current;
       if (s.first) {
@@ -171,7 +183,7 @@ export function useFacilitation(o: FacilitationOptions) {
         return next;
       });
     } catch {}
-  }, [url, pageId, gathered, say, t, opts]);
+  };
   // The latest of these, for effects that must not restart with them.
   const loadRef = useLiveRef(load);
   const gatheredRef = useLiveRef(gathered);
@@ -209,19 +221,16 @@ export function useFacilitation(o: FacilitationOptions) {
     const timer = notice ? setTimeout(() => setNotice(null), 12000) : undefined;
     return () => clearTimeout(timer);
   }, [notice]);
-  const post = useCallback(
-    async <T,>(body: WorkshopCommand) => {
-      try {
-        const result = await api<T>(url, body);
-        loadRef.current?.().catch(reportError);
-        return result;
-      } catch (e) {
-        opts.current?.onError(errorText(e));
-        return null;
-      }
-    },
-    [url, loadRef, opts],
-  );
+  const post = useCallback(async <T,>(body: WorkshopCommand) => {
+    try {
+      const result = await api<T>(url, body);
+      loadRef.current?.().catch(reportError);
+      return result;
+    } catch (e) {
+      optsRef.current?.onError(errorText(e));
+      return null;
+    }
+  }, [url, loadRef, optsRef]);
 
   // ---- private mode ----
   const session = state?.private || null;
@@ -233,12 +242,12 @@ export function useFacilitation(o: FacilitationOptions) {
       return syncPrivate(
         doc, itemsMap, sessionId, frameId, url,
         () => loadRef.current?.().catch(reportError),
-        (message) => opts.current?.onError(message),
+        (message) => optsRef.current?.onError(message),
       );
     }
     setPrivateRouting(doc, { client: null });
     return () => setPrivateRouting(doc, { client: null });
-  }, [sessionId, frameId, editable, doc, itemsMap, url, loadRef, opts]);
+  }, [sessionId, frameId, editable, doc, itemsMap, url, loadRef, optsRef]);
   const privateIds = session && editable ? privateItemIds(doc, itemsMap) : [];
   const reveal = () => {
     if (!session) return;
@@ -257,14 +266,14 @@ export function useFacilitation(o: FacilitationOptions) {
       : item.type === "card"
         ? o.rowCards.get(item.rowId || "")?.title || t("Datensatz", "Record||database noun")
         : item.text?.trim() || t("Zettel ohne Text", "Note without text");
-  const targets = useMemo(() => {
+  const targets = (() => {
     const chosen = o.items.filter((i) => o.selection.has(i.id));
     if (chosen.length === 1 && chosen[0].type === "frame") {
       const frame = chosen[0];
       return o.items.filter((i) => estimable(i) && within(frame, center(i))).sort(readingOrder);
     }
     return chosen.filter(estimable).sort(readingOrder);
-  }, [o.items, o.selection]);
+  })();
   const [deckKind, setDeckKind] = useState<DeckKind>("fibonacci");
   const [customDeck, setCustomDeck] = useState("1, 2, 4, 8, 16");
   const startEstimation = () => {
@@ -283,11 +292,7 @@ export function useFacilitation(o: FacilitationOptions) {
   const [selectedField, setField] = useState("");
   const cardDb = current?.type === "card" && current.rowId ? current.pageId || "" : "";
   const field = fields?.db === cardDb && fields.list.some((f) => f.id === selectedField) ? selectedField : "";
-  const loadFields = useCallback(async (signal: AbortSignal) => {
-    if (!cardDb || fields?.db === cardDb) return null;
-    const data = await api<{ database?: { fields: CardField[] } }>(`/api/pages/${cardDb}`, undefined, {}, signal);
-    return (data.database?.fields || []).slice(1).filter((f) => ["number", "select", "text"].includes(f.type));
-  }, [cardDb, fields?.db]);
+  const loadFields = useCardFields(cardDb, fields?.db);
   useAbortableTask(loadFields, {
     onSuccess: (list) => {
       if (!list) return;
@@ -332,11 +337,11 @@ export function useFacilitation(o: FacilitationOptions) {
 
   // ---- timer music ----
   const track = isMusicTrack(o.meta.music?.track) ? o.meta.music!.track : null;
-  const [, rerender] = useState(0);
+  const [musicVersion, rerender] = useState(0);
   const playback = useCallback(async () => {
     if (!track || !o.timerRunning) return timerMusic().stop();
     await timerMusic().play(track);
-  }, [track, o.timerRunning]);
+  }, [o.timerRunning, track]);
   useSubscription(() => {
     const music = timerMusic();
     const unsubscribe = music.subscribe(() => rerender((n) => n + 1));
@@ -347,8 +352,7 @@ export function useFacilitation(o: FacilitationOptions) {
   }, []);
   useAbortableTask(playback, { onError: () => console.warn("Whiteboard timer audio unavailable") });
   const [musicOpen, setMusicOpen] = useState(false);
-  const music = timerMusic();
-  const settings = music.getSettings();
+  const { music, settings } = musicNow(musicVersion);
 
   // ---- what the board shows ----
   const frameItem = frameId ? o.byId.get(frameId) : undefined;

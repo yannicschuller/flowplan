@@ -71,12 +71,14 @@ function dom() {
     HTMLTableRowElement: window.HTMLTableRowElement,
     HTMLTableCellElement: window.HTMLTableCellElement,
   });
-  const handle = window.document.createElement("button");
-  const card = window.document.createElement("div");
+  const handle = document.createElement("button");
+  const card = document.createElement("div");
   card.appendChild(handle);
-  window.document.body.appendChild(card);
+  document.body.appendChild(card);
+  assert.ok(handle instanceof HTMLElement);
+  assert.ok(card instanceof HTMLElement);
   let hits = 0;
-  window.document.elementFromPoint = () => {
+  document.elementFromPoint = () => {
     hits++;
     return card;
   };
@@ -102,14 +104,14 @@ test("startPointerDrag: onMove and the copy's transform at most once per frame, 
     const moves: DragPoint[] = [];
     let dropped: DragPoint | null = null;
     startPointerDrag(
-      { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle as unknown as EventTarget },
-      { preview: d.card as unknown as HTMLElement, onMove: (p) => moves.push(p), onDrop: (p) => (dropped = p) },
+      { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle },
+      { preview: d.card, onMove: (p) => moves.push(p), onDrop: (p) => (dropped = p) },
     );
     // Past the threshold: the drag starts and hears of its first point.
     d.pointer("pointermove", 110, 100);
     assert.equal(moves.length, 1);
-    const preview = d.window.document.querySelector<typeof d.card>(".pointer-drag-preview");
-    assert.ok(preview, "a copy follows the pointer");
+    const preview = document.querySelector(".pointer-drag-preview");
+    assert.ok(preview instanceof HTMLElement, "a copy follows the pointer");
     const placed = preview.style.transform;
     // A burst of events within one frame: nothing measured, nothing told.
     const hitsBefore = d.hits();
@@ -141,7 +143,7 @@ test("startPointerDrag: the release flushes the waiting frame before onDrop", ()
   try {
     const log: string[] = [];
     startPointerDrag(
-      { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle as unknown as EventTarget },
+      { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle },
       {
         onMove: (p) => log.push(`move ${p.x},${p.y}`),
         onDrop: (p) => log.push(`drop ${p.x},${p.y}`),
@@ -167,7 +169,7 @@ test("startPointerDrag: Escape drops the waiting frame and cancels", () => {
   try {
     const log: string[] = [];
     startPointerDrag(
-      { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle as unknown as EventTarget },
+      { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle },
       { onMove: () => log.push("move"), onDrop: () => log.push("drop"), onCancel: () => log.push("cancel") },
     );
     d.pointer("pointermove", 110, 100);

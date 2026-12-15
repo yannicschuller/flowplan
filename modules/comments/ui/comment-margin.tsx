@@ -16,7 +16,8 @@
 // wrapper, in the room its padding keeps free on the right (app/comment-
 // margin.css); measured again when the text, its images, the cards or the
 // window change size.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import { CaretUp } from "@phosphor-icons/react";
 import type { InlineThread } from "@/modules/document-model/inline-comment-types";
@@ -67,16 +68,14 @@ export default function CommentMargin({
   const root = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
   const [placedDraft, setPlacedDraft] = useState<string | null>(null);
-  const live = useRef({ active, draft, onActivate });
-  live.current = { active, draft, onActivate };
+  const deactivate = useEffectEvent(() => onActivate(null));
   const ids = [...threads.map((thread) => thread.id), ...(draft ? [draft.id] : [])];
   const key = ids.join(",");
 
-  const place = useRef(() => {});
-  place.current = () => {
+  const place = useEffectEvent((target = editor, draftId = draft?.id, activeId = active) => {
     const margin = root.current;
-    if (!margin || editor.isDestroyed) return;
-    const dom = editor.view.dom,
+    if (!margin || target.isDestroyed) return;
+    const dom = target.view.dom,
       base = dom.getBoundingClientRect().top,
       offset = base - margin.getBoundingClientRect().top;
     const items: MarginItem[] = [];
@@ -92,7 +91,7 @@ export default function CommentMargin({
       cards.set(id, card);
       items.push({ id, anchor: top - base, height: card.offsetHeight });
     }
-    const focus = live.current.draft?.id || live.current.active;
+    const focus = draftId || activeId;
     const placements = layoutMarginCards(items, { gap: GAP, active: focus, top: 0 });
     for (const p of placements) {
       const card = cards.get(p.id)!;
@@ -104,22 +103,22 @@ export default function CommentMargin({
         card.toggleAttribute("data-placed", true);
         // The composer focuses on mount. A hidden card cannot take focus
         // while the editor is still adding the new passage's highlight.
-        if (p.id === live.current.draft?.id) setPlacedDraft(p.id);
+        if (p.id === draftId) setPlacedDraft(p.id);
       }
     }
     // The cards below the document's end keep the room they need.
     margin.style.setProperty("--margin-extent", `${Math.max(0, Math.ceil(marginExtent(items, placements) + offset))}px`);
-  };
-  const schedule = useRef(() => {
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => place.current());
   });
-
-  useLayoutEffect(() => {
-    place.current();
-  }, [key, active]);
-  useEffect(() => {
-    const again = schedule.current;
+  useLayoutSync(() => {
+    if (key) place(editor, draft?.id, active);
+    else root.current?.style.removeProperty("--margin-extent");
+  }, [key, editor, draft?.id, active]);
+  useSubscription(() => {
+    if (!key) return () => {};
+    const again = () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => place());
+    };
     const dom = editor.view.dom;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);
     observer?.observe(dom);
@@ -145,12 +144,12 @@ export default function CommentMargin({
   // Clicking elsewhere in the page, or Escape in a card, closes the active
   // card again (a highlight opens its own; dialogs such as the emoji picker
   // belong to the card).
-  useEffect(() => {
-    if (!active) return;
+  useSubscription(() => {
+    if (!active) return () => {};
     const down = (event: PointerEvent) => {
       const target = event.target as Element | null;
       if (!target?.closest || !root.current || !outsideCard(root.current, target)) return;
-      live.current.onActivate(null);
+      deactivate();
     };
     // Escape with the focus in the card or nowhere (a sent reply's button
     // is disabled and gives the focus up).
@@ -159,7 +158,7 @@ export default function CommentMargin({
       const focus = document.activeElement;
       if (focus && focus !== document.body && !root.current?.contains(focus)) return;
       event.preventDefault();
-      live.current.onActivate(null);
+      deactivate();
     };
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("keydown", key);
@@ -169,8 +168,8 @@ export default function CommentMargin({
     };
   }, [active]);
 
-  useEffect(() => {
-    if (!reveal) return;
+  useSubscription(() => {
+    if (!reveal) return () => {};
     const go = requestAnimationFrame(() => {
       const mark = editor.view.dom.querySelector<HTMLElement>(commentMarkSelector(reveal.id));
       mark?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });

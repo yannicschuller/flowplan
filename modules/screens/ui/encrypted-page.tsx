@@ -6,7 +6,7 @@
 // editor's plugins and the document schema, which sit above auth; only the
 // shell (workspace-app.tsx) shows it.
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { LockKey } from "@phosphor-icons/react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -41,8 +41,9 @@ export function EncryptedPage({
   const state = useE2ee();
   const [dialog, setDialog] = useState<"setup" | "unlock" | null>(null);
   const [space, setSpace] = useState<"loading" | "missing" | "open">("loading");
+  const reportError = useEffectEvent(onError);
   useEffect(() => {
-    void loadIdentity(userId).catch((e) => onError((e as Error).message));
+    void loadIdentity(userId).catch((e) => reportError((e as Error).message));
   }, [userId]);
   useEffect(() => {
     if (!state.unlocked) return setSpace("loading");
@@ -52,7 +53,7 @@ export function EncryptedPage({
       .catch((e) => {
         if (!alive) return;
         setSpace("missing");
-        onError((e as Error).message);
+        reportError((e as Error).message);
       });
     return () => {
       alive = false;

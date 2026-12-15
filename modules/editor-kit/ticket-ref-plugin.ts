@@ -117,12 +117,14 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
         view: (view) => {
           let alive = true;
           if (pageId)
-            void ticketPrefixes(pageId)
+            ticketPrefixes(pageId)
               .then((list) => {
                 if (alive && list.length && !view.isDestroyed)
                   view.dispatch(view.state.tr.setMeta(key, { prefixes: new Set(list.map((p) => p.prefix)) }));
               })
-              .catch(() => {});
+              .catch(() => {
+                if (alive && !view.isDestroyed) console.warn("Ticket prefixes could not be applied");
+              });
           return { destroy: () => void (alive = false) };
         },
       }),

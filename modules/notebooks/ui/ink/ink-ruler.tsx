@@ -9,7 +9,7 @@
 // Moving repaints from a ref once per frame; the store (modules/notebooks/ui/ink/
 // ink-stores.ts) changes once at the end.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { forwardRef, useMemo, useRef } from "react";
+import { forwardRef, useRef, useMemo } from "react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";
 import { withShape } from "@/modules/notebooks/ink/geometry";
@@ -136,8 +136,8 @@ export function InkRuler({ size, scale, state, items }: { page: string; size: Pa
   const ticks = useMemo(() => rulerTicks(length, state.unit, scale), [length, state.unit, scale]);
   const otherTicks = useMemo(() => rulerTicks(length, other, scale), [length, other, scale]);
   const halfTicks = useMemo(() => rulerTicks(length / 2, state.unit, scale), [length, state.unit, scale]);
-  const segments = useMemo(() => (state.mode === "protractor" ? straightSegments(items) : []), [items, state.mode]);
-  const rays = useMemo(() => (state.mode === "protractor" && placed ? raysThrough(segments, state, px(9)) : []), [segments, state, placed, scale]); // eslint-disable-line react-hooks/exhaustive-deps
+  const segments = useMemo(() => state.mode === "protractor" ? straightSegments(items) : [], [items, state.mode]);
+  const rays = state.mode === "protractor" && placed ? raysThrough(segments, state, px(9)) : [];
   if (!placed) return <svg ref={svg} className="ink-ruler-layer" viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true" />;
 
   const transformOf = (s: RulerState) => `translate(${s.x} ${s.y}) rotate(${s.angle})`;

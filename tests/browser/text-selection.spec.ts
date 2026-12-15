@@ -35,7 +35,7 @@ test("the tab bar's labels cannot be selected, the editor's text can", async ({ 
   await page.keyboard.type("Kopierbarer Inhalt");
   await expect(editor.locator("p", { hasText: "Kopierbarer Inhalt" })).toBeVisible();
   // Out of the editor, so the tab bar is back (it hides for the keyboard).
-  await page.locator(".topbar").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await Promise.allSettled([page.locator(".topbar").first().click({ position: { x: 5, y: 5 } })]);
   await page.evaluate(() => {
     const active: (Element & { blur?(): void }) | null = document.activeElement;
     if (active === null) return;

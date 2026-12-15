@@ -6,7 +6,8 @@
 // batches (GET /api/files/placeholders), kept for the tab and dropped on
 // sign-out. Images that are not uploads of this instance (links, encrypted
 // files shown from blob: URLs) stay as they were.
-import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useState, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from "react";
 import { thumbHashFromBase64, thumbHashToDataURL } from "@/modules/ui/thumbhash";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -106,13 +107,15 @@ function subscribe(key: string, listener: () => void) {
 export function usePlaceholder(src: string | null | undefined) {
   const key = placeholderKey(src);
   const entry = useSyncExternalStore(
-    useCallback((listener: () => void) => (key ? subscribe(key, listener) : () => {}), [key]),
+    useCallback((listener: () => void) => {
+      if (!key) return () => {};
+      const stop = subscribe(key, listener);
+      if (!known.has(key)) requestPlaceholders([key]);
+      return stop;
+    }, [key]),
     () => (key ? known.get(key) : null),
     () => null,
   );
-  useEffect(() => {
-    if (key && !known.has(key)) requestPlaceholders([key]);
-  }, [key]);
   return entry;
 }
 
@@ -141,8 +144,8 @@ export function useImagePlaceholder(
     },
     [set],
   );
-  useEffect(() => {
-    if (phase !== "loaded") return;
+  useSubscription(() => {
+    if (phase !== "loaded") return () => {};
     const timer = setTimeout(() => set("settled"), prefersReducedMotion() ? 0 : FADE_MS + 60);
     return () => clearTimeout(timer);
   }, [phase, set]);

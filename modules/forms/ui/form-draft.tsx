@@ -37,26 +37,23 @@ export function useFormDraft(token: string, enabled: boolean) {
       setState({ loaded: true, draft: null, unreadable: true });
     },
   });
-  const save = useCallback(
-    async (values: Row["cells"], page: number) => {
-      setStatus("saving");
-      // Files stay in the browser; they are chosen again on sending.
-      const cells = Object.fromEntries(Object.entries(values).filter(([, v]) => !holdsFiles(v)));
-      const body = JSON.stringify({ cells, page });
-      let response: Response | null;
-      try {
-        response = await fetch(formApiPath(token), { method: "PUT", headers: { "content-type": "application/json" }, body });
-      } catch {
-        response = null;
-      }
-      setStatus(response?.ok ? "saved" : "failed");
-      if (!response?.ok) {
-        const data = await response?.json().catch(() => ({}));
-        throw new Error(serverMessage(data?.error) || t("Entwurf konnte nicht gespeichert werden.", "The draft could not be saved."));
-      }
-    },
-    [token, t],
-  );
+  const save = useCallback(async (values: Row["cells"], page: number) => {
+    setStatus("saving");
+    // Files stay in the browser; they are chosen again on sending.
+    const cells = Object.fromEntries(Object.entries(values).filter(([, v]) => !holdsFiles(v)));
+    const body = JSON.stringify({ cells, page });
+    let response: Response | null;
+    try {
+      response = await fetch(formApiPath(token), { method: "PUT", headers: { "content-type": "application/json" }, body });
+    } catch {
+      response = null;
+    }
+    setStatus(response?.ok ? "saved" : "failed");
+    if (!response?.ok) {
+      const data = await response?.json().catch(() => ({}));
+      throw new Error(serverMessage(data?.error) || t("Entwurf konnte nicht gespeichert werden.", "The draft could not be saved."));
+    }
+  }, [token, t]);
   return { loaded: state.loaded, draft: state.draft, controls: enabled && !state.unreadable ? { status, save } : undefined };
 }
 

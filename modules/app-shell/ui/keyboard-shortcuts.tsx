@@ -6,7 +6,8 @@
 // person (command shortcuts.save) and applied by modules/ui/keymap.ts. Shortcuts of
 // the page tree, the editor, presentations and the split view are fixed and
 // listed for reference.
-import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
+import { useTimeout, useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwise, MagnifyingGlass, PencilSimple, Warning, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -24,7 +25,6 @@ import {
   formatChord,
   formatCombo,
   isDigitAction,
-  isMacPlatform,
   needsModifier,
   SEQUENCE_TIMEOUT_MS,
   resolveKeymap,
@@ -375,9 +375,8 @@ export function KeyboardShortcuts({
   onSave?: (change: ShortcutChange) => Promise<void>;
 }) {
   const t = useT();
-  const [mac, setMac] = useState(false),
-    // The action whose new combination is being recorded.
-    [recording, setRecording] = useState<AnyShortcut | null>(null),
+  // The action whose new combination is being recorded.
+  const [recording, setRecording] = useState<AnyShortcut | null>(null),
     // The first key of a sequence being recorded ("G", then T, #967).
     [firstStep, setFirstStep] = useState<string | null>(null),
     // Why a key pressed while recording a digit chord does not count.
@@ -388,7 +387,7 @@ export function KeyboardShortcuts({
     [announce, setAnnounce] = useState(""),
     [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => setMac(isMacPlatform()), []);
+  const { mac } = useKeyboardHints();
   useEffect(() => {
     setFirstStep(null);
     setRefused(false);
@@ -435,12 +434,9 @@ export function KeyboardShortcuts({
     if (others.length) setPending({ action, combo, others });
     else assign(action, combo);
   };
-  useEffect(() => {
-    if (!recording || !firstStep) return;
-    const timer = setTimeout(() => take(recording, firstStep), SEQUENCE_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recording, firstStep]);
+  useTimeout(() => {
+    if (recording && firstStep) take(recording, firstStep);
+  }, recording && firstStep ? SEQUENCE_TIMEOUT_MS : null);
   const key = (e: KeyboardEvent) => {
     if (e.isComposing) return;
     e.preventDefault();

@@ -7,7 +7,7 @@
 // #settings/instance/<section> one of the instance; the old #admin/… lead
 // there (modules/settings-kit/settings-sections.ts). docs/settings-architecture.md
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useRef } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
@@ -102,7 +102,7 @@ function AdminRefresh({ onSummary }: { onSummary: () => void }) {
 function SettingsScreen(props: UserSettingsProps) {
   const { boot } = props;
   const t = useT();
-  const tx = useCallback((text: Text) => t(text.de, text.en), [t]);
+  const tx = (text: Text) => t(text.de, text.en);
   const admin = !!boot.user.isAdmin;
   // The settings level (#294, modules/settings-kit/settings-level.ts): what the sidebar shows.
   const level = useSettingsLevel();
@@ -127,13 +127,13 @@ function SettingsScreen(props: UserSettingsProps) {
     if (refused) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
   }, [refused]);
   const userSummaries: Record<string, TileSummary> = userTiles(boot, props.theme, t, quota, LOCALE_TAG);
-  const adminSummaries = useMemo<Record<string, TileSummary>>(() => (summary ? adminTiles(summary, t) : {}), [summary, t]);
-  const summaryOf = useCallback((s: SectionDef) => (s.area === "admin" ? adminSummaries[s.id] : userSummaries[s.id]), [adminSummaries, userSummaries]);
-  const listed = useMemo(() => {
+  const adminSummaries: Record<string, TileSummary> = summary ? adminTiles(summary, t) : {};
+  const summaryOf = (s: SectionDef) => (s.area === "admin" ? adminSummaries[s.id] : userSummaries[s.id]);
+  const listed = (() => {
     const own = USER.filter((s) => sectionVisible(s, level));
     return admin ? [...own, ...ADMIN] : own;
-  }, [admin, level]);
-  const searchable = useMemo(() => (admin ? [...USER, ...ADMIN] : USER), [admin]);
+  })();
+  const searchable = admin ? [...USER, ...ADMIN] : USER;
   const groups: GroupMeta[] = admin ? [...USER_GROUPS, ...ADMIN_GROUPS] : USER_GROUPS;
   const groupName = (g: GroupMeta) => (g.id === "workspace" && g.area === "settings" ? t(`Arbeitsbereich „${boot.workspace.name}“`, `Workspace “${boot.workspace.name}”`) : tx(g.title));
   const root = useRef<HTMLDivElement>(null);

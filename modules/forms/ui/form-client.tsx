@@ -1,7 +1,7 @@
 "use client";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
 import { idempotencyHeaders, newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import { classifyError, describeError } from "@/modules/shared/error-kinds";
@@ -53,10 +53,7 @@ export default function FormClient({
   const redirect = ticket === "unavailable" ? undefined : formRedirect(config);
   const initial = draft.draft ?? (prefill && Object.keys(prefill).length ? { cells: prefill, page: 0 } : null);
   // Earlier answers (#374): only members-only forms that record who answered.
-  const suggest = useMemo(
-    () => (formSuggestionsAllowed({ internal, anonymous }) && Object.keys(config.suggestions || {}).length ? formSuggestSource(token) : undefined),
-    [internal, anonymous, config.suggestions, token],
-  );
+  const suggest = (formSuggestionsAllowed({ internal, anonymous }) && Object.keys(config.suggestions || {}).length ? formSuggestSource(token) : undefined);
   // Anonymous public forms (#847): a proof-of-work solved in the
   // background and a honeypot field go with each answer.
   const guarded = protectedForm({ anonymous, internal });
@@ -77,7 +74,7 @@ export default function FormClient({
     }
     const headers = idempotencyHeaders(pending.current!.key);
     type Reply = { ok: boolean; ticket?: string; mailed?: boolean; error?: string };
-    try {
+    const attempt = async () => {
       let result: Reply | null;
       if (files.length) {
         const body = new FormData();
@@ -99,6 +96,9 @@ export default function FormClient({
       spam.done(proof);
       if (result.ticket) setTicket({ url: ticketPath(result.ticket), mailed: !!result.mailed });
       else if (config.portal) setTicket("unavailable");
+    };
+    try {
+      await attempt();
     } catch (error) {
       const classified = classifyError(error);
       if (classified.kind !== "offline") throw error;

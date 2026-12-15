@@ -16,7 +16,12 @@ import type { EditorView } from "@tiptap/pm/view";
 
 // Where ProseMirror's gap cursor may stand: between blocks whose facing
 // edges hold no text (a static method, public though not in its types).
-const gapValid = ($pos: ResolvedPos) => (GapCursor as unknown as { valid: (p: ResolvedPos) => boolean }).valid($pos);
+declare module "prosemirror-gapcursor" {
+  namespace GapCursor {
+    function valid($pos: ResolvedPos): boolean;
+  }
+}
+const gapValid = ($pos: ResolvedPos) => GapCursor.valid($pos);
 
 // An empty paragraph at `pos`, the caret in it – where a gap cursor may
 // stand (between blocks that hold no text at their edge) and a paragraph

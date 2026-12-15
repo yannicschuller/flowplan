@@ -2,7 +2,7 @@
 // Administration → Aktivitätsprotokoll: the latest changes, filtered by
 // person, kind and text, as a table (a list on phones), and the export of any
 // period as CSV or JSON.
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import { DownloadSimple, ListChecks, MagnifyingGlass } from "@phosphor-icons/react";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useT } from "@/modules/i18n/ui/i18n";

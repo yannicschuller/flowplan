@@ -125,14 +125,11 @@ export function useFormProof(token: string, enabled: boolean) {
   }, [enabled, fetchOne]);
 
   // A stored answer used its challenge up.
-  const done = useCallback(
-    (used: FormProof | null) => {
-      if (!used) return;
-      solved.current = solved.current.filter((s) => s.challenge !== used.challenge);
-      if (enabled) fetchOne().catch(console.error);
-    },
-    [enabled, fetchOne],
-  );
+  const done = useCallback((used: FormProof | null) => {
+    if (!used) return;
+    solved.current = solved.current.filter((s) => s.challenge !== used.challenge);
+    if (enabled) fetchOne().catch(console.error);
+  }, [enabled, fetchOne]);
   return { proof, done };
 }
 

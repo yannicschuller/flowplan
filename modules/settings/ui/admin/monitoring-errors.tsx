@@ -25,7 +25,7 @@ import { isOneOf } from "@/modules/shared/is-one-of";
 import { detailSubhead } from "./monitoring-subhead";
 import { monitoringCardBody } from "./monitoring-card-body";
 import { monitoringRange } from "./monitoring-toolbar";
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import { ArrowClockwise, ArrowSquareOut, CheckCircle, Copy, GithubLogo, MagnifyingGlass, Trash, X } from "@phosphor-icons/react";
 import type { ErrorDetails, UpstreamFailures } from "@/modules/platform/error-details";
 import { frameText, githubSearchUrl, issueReport, publicReport, type BuildVersion, type ErrorGroupView, type ErrorOccurrence, type UpstreamFailureView } from "@/modules/platform/error-report";
@@ -89,18 +89,23 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
   const [sort, setSort] = useState<"last" | "count">("last");
   const [busy, setBusy] = useState(false);
   const clear = async () => {
-    try {
-      if (!(await confirmDanger(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."), t("Löschen", "Delete")))) return;
-      setBusy(true);
-      await setData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.clear" }));
-      onSlot(null);
-    } catch (error) {
-      onError(describeError({ kind: classifyError(error).kind }, t).title);
-    } finally {
+    const work = async () => {
+      try {
+        if (!(await confirmDanger(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."), t("Löschen", "Delete")))) return;
+        setBusy(true);
+        await setData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.clear" }));
+        onSlot(null);
+      } catch (error) {
+        onError(describeError({ kind: classifyError(error).kind }, t).title);
+      }
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
-  const now = Date.now();
+  // "Ago" is counted from when the data arrived: a read the compiler can key
+  // on (a bare Date.now() is cached once and outlives every reload).
+  const now = query.dataUpdatedAt;
   const groups = useMemo(() => {
     if (!data) return [];
     const list = data.groups.map((g) => ({ g, n: slot ? inSlot(g, data.step, slot) : g.inRange }));
@@ -248,13 +253,16 @@ function ErrorGroup({
   type ErrorAction = { action: "errors.mute"; weeks: number } | { action: "errors.reported"; reported: boolean; issueUrl?: string };
   const mark = async (body: ErrorAction) => {
     setBusy(true);
-    try {
-      await onData(await api<ErrorDetails>("/api/admin/monitoring", { ...body, signature: g.signature }));
-    } catch (error) {
-      throw new Error(describeError({ kind: classifyError(error).kind }, t).title);
-    } finally {
+    const work = async () => {
+      try {
+        await onData(await api<ErrorDetails>("/api/admin/monitoring", { ...body, signature: g.signature }));
+      } catch (error) {
+        throw new Error(describeError({ kind: classifyError(error).kind }, t).title);
+      }
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const act = (body: ErrorAction) => mark(body).catch((error: Error) => onError(error.message));
   const reported = !!g.mark?.reportedAt;
@@ -430,7 +438,9 @@ export function UpstreamFailuresCard({ range, refreshKey }: { range: Range; refr
   const { refetch: load } = query;
   const data = query.isError ? undefined : query.data;
   const failed = query.isError ? describeError({ kind: classifyError(query.error).kind }, t).title : "";
-  const now = Date.now();
+  // "Ago" is counted from when the data arrived: a read the compiler can key
+  // on (a bare Date.now() is cached once and outlives every reload).
+  const now = query.dataUpdatedAt;
   return (
     <section className="setting-group mon-card" id="upstream" aria-labelledby="upstream-title">
       <header>

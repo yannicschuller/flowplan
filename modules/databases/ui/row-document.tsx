@@ -3,7 +3,7 @@ import { databaseError, reportBackgroundError, useDatabaseAction, useLatestReque
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useStatusLabel, useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
-import { useState, useCallback, useEffectEvent, useMemo, useRef } from "react";
+import { useState, useCallback, useEffectEvent, useRef } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
@@ -30,6 +30,8 @@ type RowDocumentData = {
 // kept on this device. The server creates it blank with the same
 // generation when the record is sent, so the editor goes on unchanged.
 const offlineDocument = (rowId: string): RowDocumentData => ({ html: "", state: "", generation: offlineRowGeneration(rowId), snapshots: [] });
+const onHtml = () => {};
+
 export default function RowDocument({
   pageId,
   rowId,
@@ -143,21 +145,24 @@ export default function RowDocument({
     };
     const load = async (background = false) => {
       if (stopped || (background && loading)) return;
-      loading++;
+      loading += 1;
       const current = start();
-      try {
-        await refresh(() => !stopped && current(), first);
-        if (stopped || !current()) return;
-        first = false;
-        setUnavailable(false);
-      } catch (error) {
-        if (stopped || !current() || (error instanceof ApiError && lost(error))) return;
-        if (background) return;
-        if (!navigator.onLine || error instanceof TypeError) setUnavailable(true);
-        else loadFailed(error);
-      } finally {
-        loading--;
-      }
+      const work = async () => {
+        try {
+          await refresh(() => !stopped && current(), first);
+          if (stopped || !current()) return;
+          first = false;
+          setUnavailable(false);
+        } catch (error) {
+          if (stopped || !current() || (error instanceof ApiError && lost(error))) return;
+          if (background) return;
+          if (!navigator.onLine || error instanceof TypeError) setUnavailable(true);
+          else loadFailed(error);
+        }
+      };
+      await work().finally(() => {
+        loading -= 1;
+      });
     };
     // A hidden tab does not ask (#383).
     const timer = setInterval(() => {
@@ -175,24 +180,19 @@ export default function RowDocument({
     };
   }, [refresh, gone, pending, pageId, rowId, creating, start]);
   // The editor of a record made offline: it saves once the record exists.
-  const draft = useMemo(
-    () =>
-      madeOffline
-        ? {
-            ensure: async () => {
-              if (isPendingRow(pageId, rowId)) {
-                sendPendingNow();
-                throw new TypeError("Offline record not created yet");
-              }
-              return true;
-            },
+  const draft = madeOffline
+    ? {
+        ensure: async () => {
+          if (isPendingRow(pageId, rowId)) {
+            sendPendingNow();
+            throw new TypeError("Offline record not created yet");
           }
-        : undefined,
-    [madeOffline, pageId, rowId],
-  );
+          return true;
+        },
+      }
+    : undefined;
   // Versions and templates are the server's: once the record is there.
   const notYet = pending || creating ? t("Geht, sobald der Eintrag synchronisiert ist.", "Available once the record is synced.") : undefined;
-  const onHtml = useCallback(() => {}, []);
   const section = useRef<HTMLElement>(null);
   const { busy, run } = useDatabaseAction(onError);
   function act(action: string, extra: { snapshotId?: string; name?: string; replaceId?: string } = {}) {

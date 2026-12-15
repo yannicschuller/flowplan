@@ -5,7 +5,7 @@
 // guests. The editor's code loads only then, and only for these pages.
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useHydrated } from "@tanstack/react-router";
-import { useCallback, useMemo, useState } from "react";
+import { useState } from "react";
 import { publishingError, usePublishingAction } from "./publishing-action";
 import { PencilSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -42,7 +42,7 @@ export function SharedCanvas(props: CanvasProps) {
 function Canvas({ token, pageId, kind, title, pages, children }: CanvasProps) {
   const t = useT();
   const hydrated = useHydrated();
-  const guest = useMemo<ShareGuest>(() => ({ token, clientId: crypto.randomUUID() }), [token]);
+  const guest: ShareGuest = { token, clientId: crypto.randomUUID() };
   const [board, setBoard] = useState<Board | null>(null);
   const [notebook, setNotebook] = useState<NotebookPayload | null>(null);
   const { busy, begin, finish } = usePublishingAction(pageId);
@@ -56,12 +56,11 @@ function Canvas({ token, pageId, kind, title, pages, children }: CanvasProps) {
       else setNotebook(await api<NotebookPayload>(`${shareNotebookUrl(guest)}?pageId=${pageId}`, undefined, {}, signal));
     } catch (e) {
       if (!signal.aborted) setError(publishingError(e, token));
-    } finally {
-      finish(signal);
     }
+    finish(signal);
   };
   const editing = !!board || !!notebook;
-  const onError = useCallback((message: string) => setError(serverMessage(message)), []);
+  const onError = (message: string) => setError(serverMessage(message));
   return (
     <section className={`shared-canvas${editing ? " is-editing" : ""}`}>
       {!editing && (

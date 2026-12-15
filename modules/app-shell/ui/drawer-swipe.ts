@@ -14,7 +14,7 @@
 // little further in, where back never begins.
 import { useSubscription } from "@/modules/ui/ui/effects";
 import "@/modules/app-shell/ui/drawer-swipe.css";
-import { useRef } from "react";
+import { useEffectEvent } from "react";
 import { canScrollBack, sidewaysBoxes } from "@/modules/app-shell/sideways-scroll";
 import { OPEN_EDGE, drawerSwipeApplies, openFrom } from "@/modules/ui/edge-swipe";
 import { edgeSwipePref, onEdgeSwipePref, reportEdgeSwipe } from "@/modules/ui/edge-swipe-pref";
@@ -33,8 +33,8 @@ export function useDrawerSwipe(
   open: boolean,
   setOpen: (open: boolean) => void,
 ) {
-  const state = useRef({ open, setOpen });
-  state.current = { open, setOpen };
+  const drawerOpen = useEffectEvent(() => open);
+  const settleDrawer = useEffectEvent(setOpen);
   useSubscription(() => {
     const phone = window.matchMedia(PHONE_MEDIA);
     const ios =
@@ -113,7 +113,7 @@ export function useDrawerSwipe(
       const touch = e.touches[0];
       const target = e.target as Element | null;
       if (target?.closest(IGNORE)) return;
-      const { open } = state.current;
+      const open = drawerOpen();
       if (!open && !applies()) return;
       if (open) {
         // Closing: on the sidebar or the dimmed page.
@@ -221,7 +221,7 @@ export function useDrawerSwipe(
         scrim.classList.add("drawer-settling");
         scrim.style.opacity = next ? "1" : "0";
       }
-      state.current.setOpen(next);
+      settleDrawer(next);
       window.clearTimeout(settling);
       settling = window.setTimeout(() => {
         release();

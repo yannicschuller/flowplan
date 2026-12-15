@@ -43,7 +43,7 @@ async function signIn(page: Page) {
 }
 const dismissWelcome = async (page: Page) => {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 };
 
 // The card's block menu: on phones the handle of the block with the caret
@@ -56,7 +56,9 @@ async function cardMenu(page: Page, name: string) {
     await page.keyboard.press("Home");
     // Up past an embedded table below the card, if there is one.
     const active = page.locator(".document-block-handle.active");
-    for (let i = 0; i < 3 && (await active.getAttribute("aria-label", { timeout: 1000 }).catch(() => null)) !== `Blockaktionen: Medium · ${name}`; i++) {
+    for (let i = 0; i < 3; i++) {
+      const [current] = await Promise.allSettled([active.getAttribute("aria-label", { timeout: 1000 })]);
+      if (current.status === "fulfilled" && current.value === `Blockaktionen: Medium · ${name}`) break;
       await page.keyboard.press("ArrowUp");
       await page.waitForTimeout(150);
     }

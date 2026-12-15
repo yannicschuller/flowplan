@@ -99,7 +99,7 @@ function workspaceChunks() {
 }
 
 export default defineConfig({
-  plugins: [clientTransforms(), tanstackStart(), react()],
+  plugins: [clientTransforms(), tanstackStart(), react({ compiler: true })],
   resolve: { alias: { "@": root.slice(0, -1) }, dedupe: ["react", "react-dom", "yjs"] },
   define: Object.fromEntries(Object.entries(env).map(([key, value]) => ["process.env." + key, JSON.stringify(value)])),
   optimizeDeps: { exclude: ["ssh2", "cpu-features", "sharp", "pg", "tesseract.js"] },

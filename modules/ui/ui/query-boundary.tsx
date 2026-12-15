@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { useSubscription } from "@/modules/ui/ui/effects"
+import { createContext, useContext, useRef, useState, type ReactNode } from "react"
 import { QueryClient, QueryClientContext, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { onAppCacheClear as subscribeToAppCacheClear } from "@/modules/shared/swr-cache"
 import { useLocale } from "@/modules/i18n/ui/i18n"
@@ -29,7 +30,7 @@ function AccountQueries({ accountId, children }: Props) {
   const [controller] = useState(() => new AbortController())
   const [session, setSession] = useState<QuerySession | null>(() => (accountId ? { accountId, signal: controller.signal } : null))
   const mounted = useRef(false)
-  useEffect(() => {
+  useSubscription(() => {
     mounted.current = true
     const stop = subscribeToAppCacheClear(() => {
       controller.abort()

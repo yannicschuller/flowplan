@@ -314,10 +314,10 @@ export function MyTasks({
   // The records' filter: the shared choices plus the record-only ones;
   // `tasks` leaves out databases without a status or checkbox (#314). The
   // day is added when asking (a saved view keeps neither).
-  const recordFilter = useMemo(() => {
+  const recordFilter = (() => {
     const { today: _today, ...filter } = recordsFilter({ person, range, done }, "", { databases: database ? [database] : [], query });
     return filter;
-  }, [person, range, done, database, query]);
+  })();
   // The workspace chips of "Alle Arbeitsbereiche" that still exist.
   const chosenShown = useMemo(() => chosen.filter((id) => workspaces.some((w) => w.id === id)), [chosen, workspaces]);
   // As text: a new bootstrap (after every change) does not load the list again.
@@ -419,11 +419,11 @@ export function MyTasks({
   const selectAnchor = useRef<string | null>(null);
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchMove, setBatchMove] = useState(false);
-  const clearSelection = useCallback(() => {
+  const clearSelection = () => {
     setSelected(new Set());
     setSelecting(false);
     selectAnchor.current = null;
-  }, []);
+  };
   const startSelecting = (key: string) => {
     setSelecting(true);
     setSelected((current) => new Set(current).add(key));
@@ -462,7 +462,7 @@ export function MyTasks({
     const shift = el.getBoundingClientRect().top - was.top;
     if (Math.abs(shift) >= 1) scrollerOf(el).scrollBy({ top: shift, behavior: "instant" });
   }, [dragging]);
-  const onTarget = useCallback((target: TaskTarget) => setPersonal((p) => ({ ...p, target })), [setPersonal]);
+  const onTarget = (target: TaskTarget) => setPersonal((p) => ({ ...p, target }));
   // A new task: the filters must let it through, then the list loads again.
   const added = async (result: AddResult) => {
     if (result.target === "database") {
@@ -483,16 +483,19 @@ export function MyTasks({
   const chooseUnassigned = async (on: boolean) => {
     setUnassignedBusy(true);
     setUnassigned(on);
-    try {
-      await api("/api/command", { action: "tasks.unassigned", unassigned: on });
-      await reloadTasks();
-      onChanged();
-    } catch (e) {
-      setUnassigned(!on);
-      onError(e instanceof Error ? e.message : String(e));
-    } finally {
+    const work = async () => {
+      try {
+        await api("/api/command", { action: "tasks.unassigned", unassigned: on });
+        await reloadTasks();
+        onChanged();
+      } catch (e) {
+        setUnassigned(!on);
+        onError(e instanceof Error ? e.message : String(e));
+      }
+    };
+    await work().finally(() => {
       setUnassignedBusy(false);
-    }
+    });
   };
   // "Eigenschaften" (#820): the properties a database's records show here,
   // kept per person on the server; the records load again with their values.
@@ -505,15 +508,18 @@ export function MyTasks({
         r?.properties ? { ...r, properties: r.properties.map((d) => (d.databaseId === databaseId ? { ...d, shown: fields, custom: true } : d)) } : r,
       );
     setPropsBusy(true);
-    try {
-      await api("/api/command", { action: "tasks.properties", databaseId, fields });
-      await reloadRecords();
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
-      await reloadRecords();
-    } finally {
+    const work = async () => {
+      try {
+        await api("/api/command", { action: "tasks.properties", databaseId, fields });
+        await reloadRecords();
+      } catch (e) {
+        onError(e instanceof Error ? e.message : String(e));
+        await reloadRecords();
+      }
+    };
+    await work().finally(() => {
       setPropsBusy(false);
-    }
+    });
   };
   const propertyChoices = records?.properties || [];
   // The properties shown per database, in their order.
@@ -686,44 +692,47 @@ export function MyTasks({
   const runBatch = async (op: BatchOp, items: { entry: Entry; due?: string | null }[], targetTitle = "") => {
     if (!items.length || batchBusy) return false;
     setBatchBusy(true);
-    try {
-      const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
-        action: "tasks.batch",
-        items: items.map((x) => batchItem(x.entry, x.due)),
-        op: op.kind === "done" ? { kind: "done", today: today() } : op,
-      });
-      clearSelection();
-      setBatchMove(false);
-      await reloadBoth().catch(reportError);
-      const n = r.done;
-      const what =
-        op.kind === "due"
-          ? t(`Fälligkeit von ${n} Aufgaben geändert`, `Due date of ${n} tasks changed`)
-          : op.kind === "done"
-            ? t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
-            : op.kind === "delete"
-              ? t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
-              : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
-      const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
-      if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
-      // #1026: "Erledigt" of a selection is one tick-off for ⌘Z / Ctrl+Z.
-      else if (op.kind === "done") undo.remember("", items.map((x) => x.entry.key), r.undo, what + skipped);
-      else
-        showUndo(what + skipped, async () => {
-          try {
-            await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
-          } catch (e) {
-            onError(e instanceof Error ? e.message : String(e));
-          }
-          await reloadBoth().catch(reportError);
+    const work = async () => {
+      try {
+        const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
+          action: "tasks.batch",
+          items: items.map((x) => batchItem(x.entry, x.due)),
+          op: op.kind === "done" ? { kind: "done", today: today() } : op,
         });
-      return n > 0;
-    } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
-      return false;
-    } finally {
+        clearSelection();
+        setBatchMove(false);
+        await reloadBoth().catch(reportError);
+        const n = r.done;
+        const what =
+          op.kind === "due"
+            ? t(`Fälligkeit von ${n} Aufgaben geändert`, `Due date of ${n} tasks changed`)
+            : op.kind === "done"
+              ? t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
+              : op.kind === "delete"
+                ? t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
+                : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
+        const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
+        if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
+        // #1026: "Erledigt" of a selection is one tick-off for ⌘Z / Ctrl+Z.
+        else if (op.kind === "done") undo.remember("", items.map((x) => x.entry.key), r.undo, what + skipped);
+        else
+          showUndo(what + skipped, async () => {
+            try {
+              await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
+            } catch (e) {
+              onError(e instanceof Error ? e.message : String(e));
+            }
+            await reloadBoth().catch(reportError);
+          });
+        return n > 0;
+      } catch (e) {
+        onError(e instanceof Error ? e.message : String(e));
+        return false;
+      }
+    };
+    return await work().finally(() => {
       setBatchBusy(false);
-    }
+    });
   };
   // "Zuweisen …" (#1089): one command for the task of a menu or the whole
   // selection (tasks.batch op `assign`), one "Rückgängig". Tasks given away

@@ -22,7 +22,7 @@ export async function openApp(page: Page, hash = "") {
 }
 export async function settle(page: Page) {
   // Documents keep a live connection open, so "idle" may never come.
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: 5000 })]);
   await page.evaluate(() => document.fonts.ready);
   // Two frames, so layout after the last data has been painted.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));

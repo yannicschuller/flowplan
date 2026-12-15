@@ -11,7 +11,7 @@
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { RemovedTask } from "@/modules/tasks/doc-task-remove";
 import "@/modules/files/ui/media-reuse.css";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/database-model/ui/move-target-picker";
@@ -64,15 +64,12 @@ export function MyTaskMoveDialog({
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const loadTargets = useCallback(
-    (signal: AbortSignal) => api<{ targets: MoveTarget[] }>("/api/command", {
+  const loadTargets = useCallback((signal: AbortSignal) => api<{ targets: MoveTarget[] }>("/api/command", {
       action: "task.moveTargets",
       workspaceId,
       exclude: source?.kind === "task" && !source.rowId ? source.pageId : undefined,
       ...journalDay(),
-    }, {}, signal),
-    [workspaceId, source],
-  );
+    }, {}, signal), [source, workspaceId]);
   useAbortableTask(loadTargets, {
     onSuccess: (r) => {
       // The journal hidden by the person: no "Heute (Journal)".
@@ -82,7 +79,7 @@ export function MyTaskMoveDialog({
     },
     onError: (error) => setError(serverMessage(error.message)),
   });
-  const options = useMemo(() => targets || [], [targets]);
+  const options = targets || [];
   const chosen = options.find((o) => o.value === value && !o.disabled);
   async function submit(choice = value) {
     const target = parseTargetValue(choice);
@@ -91,19 +88,22 @@ export function MyTaskMoveDialog({
     const journal = target.kind === "journal";
     setBusy(true);
     setError("");
-    try {
-      if (onChoose || !source) {
-        if (await onChoose?.(target.id, destination.label, journal)) rememberMoveTarget(workspaceId, choice);
-        return;
+    const work = async () => {
+      try {
+        if (onChoose || !source) {
+          if (await onChoose?.(target.id, destination.label, journal)) rememberMoveTarget(workspaceId, choice);
+          return;
+        }
+        const result = await api<TaskMoveResult>("/api/command", { action: "task.move", source, targetId: target.id, ...(journal && journalDay()) });
+        rememberMoveTarget(workspaceId, choice);
+        onDone(result);
+      } catch (e) {
+        setError(serverMessage(e instanceof Error ? e.message : String(e)) || t("Das hat nicht geklappt.", "That didn't work."));
       }
-      const result = await api<TaskMoveResult>("/api/command", { action: "task.move", source, targetId: target.id, ...(journal && journalDay()) });
-      rememberMoveTarget(workspaceId, choice);
-      onDone(result);
-    } catch (e) {
-      setError(serverMessage(e instanceof Error ? e.message : String(e)) || t("Das hat nicht geklappt.", "That didn't work."));
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   return (
     <Modal sheet

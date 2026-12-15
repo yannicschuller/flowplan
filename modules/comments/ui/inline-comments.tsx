@@ -1,10 +1,11 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { commentReady, plainCommentContent } from "@/modules/document-model/comment-content";
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import type { Editor } from "@tiptap/core";
 import type { Transaction } from "@tiptap/pm/state";
@@ -88,6 +89,13 @@ function useMarginRoom(editor: Editor | null) {
       if (child instanceof HTMLElement && !child.contains(dom)) width -= child.offsetWidth;
     return width >= COMMENT_MARGIN_MIN_ROOM;
   }, () => false);
+}
+
+// Where an anchor sits in the editor's text now. `revision` only keys the
+// React Compiler's cache: the editor state is read behind this call.
+function passageRange(editor: Editor | null, anchor: CommentAnchor, generation: string, _revision: number) {
+  const binding = editor && editorCommentBinding(editor);
+  return binding ? commentRange(binding, anchor, generation) : null;
 }
 
 function unchangedText(a: Pick<ThreadReply, "body" | "content">, b: Pick<ThreadReply, "body" | "content">) {
@@ -205,7 +213,7 @@ function DocumentComments({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [hint, setHint] = useState(false),
-    [, setRevision] = useState(0);
+    [revision, setRevision] = useState(0);
   // Text comments in the margin (#387): the person's setting and the room.
   const marginPref = useCommentMargin();
   const room = useMarginRoom(editor);
@@ -218,7 +226,7 @@ function DocumentComments({
   // The hover preview (#450): the thread and the hovered highlight's box.
   const [preview, setPreview] = useState<{ id: string; box: Box } | null>(null);
   const loadError = t("Kommentare konnten nicht geladen werden.", "Comments could not be loaded.");
-  useEffect(() => {
+  useSubscription(() => {
     const subscription = watchActiveThread(
       pageId, rowId, active, loadError,
       (data) => {
@@ -239,8 +247,8 @@ function DocumentComments({
   // The passages: in the margin the active one (or the new comment's
   // passage) is highlighted more strongly while its card is open; in the
   // panel while the panel shows its thread.
-  useEffect(() => {
-    if (!editor) return;
+  useLayoutSync(() => {
+    if (!editor || draft !== latestDraft.current) return;
     if ((marginMode || popoverMode) && draft) {
       const pending: InlineThread = {
         id: draft.threadId, anchor: draft.anchor, resolved: 0, color: draft.color || null,
@@ -250,7 +258,7 @@ function DocumentComments({
       setCommentHighlights(editor, [...threads, pending], draft.threadId);
     } else setCommentHighlights(editor, threads, marginMode || open || (popoverMode && floating) ? active : null);
   }, [editor, threads, active, open, marginMode, popoverMode, floating, draft, pageId, rowId, userId]);
-  useEffect(() => {
+  useSubscription(() => {
     const readLink = () => {
       const threadId = linkedThreadId(pageId, rowId);
       if (threadId) {
@@ -273,9 +281,10 @@ function DocumentComments({
     window.addEventListener("hashchange", readLink);
     return () => window.removeEventListener("hashchange", readLink);
   }, [pageId, rowId]);
+  // `revision` counts the editor's transactions: a passage moves or goes with
+  // the text, and the compiler caches what is derived from it by this count.
   function range(t: { anchor: CommentAnchor }) {
-    const binding = editor && editorCommentBinding(editor);
-    return binding ? commentRange(binding, t.anchor, generation) : null;
+    return passageRange(editor, t.anchor, generation, revision);
   }
   // A thread that can open at its passage: open, its passage still there.
   function popoverable(id: string) {
@@ -312,10 +321,10 @@ function DocumentComments({
   const draftInPanel = !!draft && !marginDraft && !popoverDraft;
   if (draftInPanel && !open) setOpen(true);
   const marginShown = marginThreads.length > 0 || !!marginDraft;
-  const reportMargin = useCallback(() => {
+  const reportMargin = () => {
     onMargin?.(marginShown);
     if (marginShown) return () => onMargin?.(false);
-  }, [marginShown, onMargin]);
+  };
 
   if (pendingLink) {
     if (pendingLink !== active) setPendingLink(null);
@@ -337,7 +346,7 @@ function DocumentComments({
     const mark = editor.view.dom.querySelector<HTMLElement>(commentMarkSelector(id));
     mark?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!scrollTarget) return;
     if (scrollTarget.kind === "popover") {
       scrollToMark(scrollTarget.id);
@@ -349,14 +358,6 @@ function DocumentComments({
         panel.current.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
     }
   }, [scrollTarget]);
-  // The X and the panel button close the whole panel: list, thread and
-  // new comment (its text stays as a draft, modules/comments/comment-drafts.ts).
-  function close() {
-    setOpen(false);
-    setDraft(null);
-    closeFloating();
-    setHint(false);
-  }
   // The popover's thread closes (#450): back to the text; a link to the
   // thread leaves the address as the panel's X does.
   function closeFloating() {
@@ -369,6 +370,14 @@ function DocumentComments({
       // Back to the entry the thread was opened from, or in place (modules/settings-kit/history-nav.ts).
       leaveTo(pageLocationHash({ pageId, rowId }), "replace");
     }
+  }
+  // The X and the panel button close the whole panel: list, thread and
+  // new comment (its text stays as a draft, modules/comments/comment-drafts.ts).
+  function close() {
+    setOpen(false);
+    setDraft(null);
+    closeFloating();
+    setHint(false);
   }
   // A new comment on the selection; `blockFallback` (shortcut, toolbar and
   // text menu) takes the current block when nothing is selected, the
@@ -484,8 +493,8 @@ function DocumentComments({
       if (!previewOver.current) setPreview(null);
     }, delay);
   }, []);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
+  useSubscription(() => {
+    if (!editor || editor.isDestroyed) return () => {};
     const dom = editor.view.dom;
     const commentMark = (target: EventTarget | null) =>
       target instanceof Element ? target.closest<HTMLElement>("[data-comment-thread]") : null;
@@ -546,23 +555,26 @@ function DocumentComments({
   const act: ComponentProps<typeof InlineCommentThread>["act"] = async (action, data) => {
     setBusy(true);
     setError("");
-    try {
-      await api("/api/command", {
-        action,
-        pageId,
-        rowId,
-        threadId: active,
-        ...data,
-      });
-      await feed.current?.refresh();
-      return true;
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      feed.current?.request();
-      return false;
-    } finally {
+    const work = async () => {
+      try {
+        await api("/api/command", {
+          action,
+          pageId,
+          rowId,
+          threadId: active,
+          ...data,
+        });
+        await feed.current?.refresh();
+        return true;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        feed.current?.request();
+        return false;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   // From the panel's list: a thread with a card in the margin opens there.
   function navigate(id: string) {
@@ -588,36 +600,39 @@ function DocumentComments({
     if (!draft || busy || !commentReady(body, bodyContent)) return;
     setBusy(true);
     setError("");
-    try {
-      await flushOpenDocuments();
-      if (
-        await act("thread.create", {
-          ...draft,
-          color: draft.color ?? null,
-          body,
-          content: bodyContent,
-        })
-      ) {
-        if (!feed.current) return;
-        const current = latestDrafts.current;
-        const selected = latestDraft.current;
-        // Passages share the unsent text, but only the submitted passage should open.
-        const unchanged = unchangedText(current, drafts);
-        if (unchanged) saveDrafts({ ...current, body: "", content: null });
-        if (selected?.threadId !== draft.threadId) return;
-        if (!unchanged) {
-          setDraft({ ...selected, threadId: crypto.randomUUID(), messageId: crypto.randomUUID() });
-          return;
+    const work = async () => {
+      try {
+        await flushOpenDocuments();
+        if (
+          await act("thread.create", {
+            ...draft,
+            color: draft.color ?? null,
+            body,
+            content: bodyContent,
+          })
+        ) {
+          if (!feed.current) return;
+          const current = latestDrafts.current;
+          const selected = latestDraft.current;
+          // Passages share the unsent text, but only the submitted passage should open.
+          const unchanged = unchangedText(current, drafts);
+          if (unchanged) saveDrafts({ ...current, body: "", content: null });
+          if (selected?.threadId !== draft.threadId) return;
+          if (!unchanged) {
+            setDraft({ ...selected, threadId: crypto.randomUUID(), messageId: crypto.randomUUID() });
+            return;
+          }
+          setActive(draft.threadId);
+          setFloating(popoverDraft);
+          setDraft(null);
         }
-        setActive(draft.threadId);
-        setFloating(popoverDraft);
-        setDraft(null);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   const loadingThread = <p role="status">{t("Thread wird geladen …", "Loading thread …")}</p>;
   const errorLine = error && (

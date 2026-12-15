@@ -14,6 +14,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { reactCompiled } from "./react-compiler.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BUNDLE_DIR = ".test-bundle";
@@ -53,10 +54,12 @@ const sourceLocation = {
   name: "source-location",
   setup(b) {
     b.onLoad({ filter: /\.(c|m)?(j|t)sx?$/ }, (args) => {
-      const text = readFileSync(args.path, "utf8");
+      const source = readFileSync(args.path, "utf8");
+      const compiled = reactCompiled(args.path, source);
+      const text = compiled ?? source;
       const meta = /\bimport\.meta\.(url|dirname|filename)\b/.test(text);
       const cjs = /\b__(dirname|filename)\b/.test(text) && !/\b(const|let|var)\s+__(dirname|filename)\b/.test(text);
-      if (!meta && !cjs) return undefined;
+      if (!meta && !cjs) return compiled === undefined ? undefined : { contents: text, loader: "js" };
       const file = JSON.stringify(args.path);
       const dir = JSON.stringify(dirname(args.path));
       const head =
@@ -70,7 +73,7 @@ const sourceLocation = {
         : text;
       // On the first line, so the line numbers stay the source's.
       const hashbang = body.startsWith("#!") ? body.slice(0, body.indexOf("\n") + 1) : "";
-      return { contents: hashbang + head + body.slice(hashbang.length), loader: args.path.match(/\.(?:c|m)?((?:j|t)sx?)$/)[1] };
+      return { contents: hashbang + head + body.slice(hashbang.length), loader: compiled === undefined ? args.path.match(/\.(?:c|m)?((?:j|t)sx?)$/)[1] : "js" };
     });
   },
 };

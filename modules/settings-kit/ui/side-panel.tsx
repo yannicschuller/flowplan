@@ -7,8 +7,8 @@
 // dragged at the left edge and kept per device; on phones it is a bottom
 // sheet that is swiped down to close. Escape and × close it, focus goes
 // back to where it came from. Loaded with its first opening.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -31,7 +31,7 @@ import {
 
 function useViewportWidth() {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : document.documentElement.clientWidth || window.innerWidth));
-  useEffect(() => {
+  useSubscription(() => {
     const update = () => setWidth(document.documentElement.clientWidth || window.innerWidth);
     update();
     window.addEventListener("resize", update);
@@ -92,52 +92,51 @@ export function SidePanel({
     setWanted(value);
     writeSidePanelWidth(kind, value);
   };
-  const close = useRef(onClose);
-  close.current = onClose;
+  const closePanel = useEffectEvent(onClose);
   // The shell's column: claimed while open, the panel before closes.
   const docked = !inline && !!root && !sheet;
-  useLayoutEffect(() => {
-    if (inline || !root) return;
-    claimDock({ owner, kind, width, docked, onEvict: () => close.current() });
+  const claim = useEffectEvent(() => {
+    claimDock({ owner, kind, width, docked, onEvict: () => closePanel() });
+  });
+  useLayoutSync(() => {
+    if (inline || !root || root !== document.getElementById(SIDE_DOCK_ROOT)) return;
+    claim();
     return () => releaseDock(owner);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, inline, root]);
-  useLayoutEffect(() => {
-    if (!inline && root) updateDock(owner, { width, docked });
+  useLayoutSync(() => {
+    if (!inline && root && root === document.getElementById(SIDE_DOCK_ROOT)) updateDock(owner, { width, docked });
   }, [owner, inline, root, width, docked]);
   // Beside a published page: the page keeps the room for it.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!inline) return;
     const style = document.documentElement.style;
     style.setProperty("--side-panel-inline-width", `${width}px`);
-    return () => void style.removeProperty("--side-panel-inline-width");
+    return () => {
+      style.removeProperty("--side-panel-inline-width");
+    };
   }, [inline, width]);
 
-  const panel = useRef<HTMLElement | null>(null);
   const [panelElement, setPanelElement] = useState<HTMLElement | null>(null);
-  const panelRef = useCallback((node: HTMLElement | null) => {
-    panel.current = node;
-    setPanelElement(node);
-  }, []);
+  const currentPanel = useEffectEvent(() => panelElement);
   // Focus: into the panel when it opens, back where it came from when it
   // closes (if it was inside the panel or nowhere).
   const returnTo = useRef<HTMLElement | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const active = document.activeElement as HTMLElement | null;
     if (active && active !== document.body) returnTo.current = active;
     return () => {
       const now = document.activeElement;
       const back = returnTo.current;
-      if (now && now !== document.body && now.isConnected && !panel.current?.contains(now)) return;
+      if (now && now !== document.body && now.isConnected && !currentPanel()?.contains(now)) return;
       if (back?.isConnected && back.getClientRects().length) back.focus({ preventScroll: true });
       else document.getElementById("main-content")?.focus({ preventScroll: true });
     };
   }, []);
-  useEffect(() => {
-    if (!autoFocus || !placed) return;
-    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>(".side-panel-heading")?.focus({ preventScroll: true }));
+  const wantsAutoFocus = useEffectEvent(() => autoFocus);
+  useSubscription(() => {
+    if (!wantsAutoFocus() || !placed) return () => {};
+    const frame = requestAnimationFrame(() => currentPanel()?.querySelector<HTMLElement>(".side-panel-heading")?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placed]);
   // Escape closes – in the panel unless something in it took the key; from
   // the page beside it unless a field, a dialog or a menu has it.
@@ -149,10 +148,10 @@ export function SidePanel({
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || blocked) return;
-      const inside = !!panel.current?.contains(event.target as Node);
+      const inside = !!currentPanel()?.contains(event.target as Node);
       if (!inside && editableTarget(event.target)) return;
       event.preventDefault();
-      close.current();
+      closePanel();
     };
     document.addEventListener("keydown", capture, true);
     document.addEventListener("keydown", key);
@@ -162,13 +161,13 @@ export function SidePanel({
     };
   }, []);
   // Phones: swiped down or "back" closes the sheet.
-  useSheetDrag(panelElement, sheet && placed, { onDismiss: () => close.current(), media: SIDE_SHEET_MEDIA });
-  useEffect(() => (sheet ? addBackCloser(() => close.current()) : undefined), [sheet]);
+  useSheetDrag(panelElement, sheet && placed, { onDismiss: onClose, media: SIDE_SHEET_MEDIA });
+  useSubscription(() => (sheet ? addBackCloser(() => closePanel()) : () => {}), [sheet]);
 
   if (!placed || (!inline && !root)) return null;
   const body = (
     <aside
-      ref={panelRef}
+      ref={setPanelElement}
       className={`side-panel side-panel-${kind}${inline ? " side-panel-inline" : ""}${sheet ? " is-sheet" : ""} ${className}`.trim()}
       aria-labelledby={headingId}
       data-side-panel={kind}
@@ -195,7 +194,7 @@ export function SidePanel({
         </h2>
         <span className="side-panel-actions">
           {actions}
-          <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen (Esc)", "Close (Esc)")} onClick={() => close.current()}>
+          <button type="button" className="icon-button side-panel-close" aria-label={t("Seitenfenster schließen", "Close side panel")} title={t("Schließen (Esc)", "Close (Esc)")} onClick={() => onClose()}>
             <X size={18} />
           </button>
         </span>

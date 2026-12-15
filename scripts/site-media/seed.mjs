@@ -76,7 +76,7 @@ for (const [name, full] of [["Jonas", "Jonas Weber"], ["Lena", "Lena Brandt"], [
   await post(p, "auth/register", { name: full, email, password: PASSWORD });
   const b = await get(p, "bootstrap");
   people[name] = b.user.id;
-  await cmd(page, { action: "admin.confirmEmail", userId: b.user.id }).catch(() => {});
+  await Promise.allSettled([cmd(page, { action: "admin.confirmEmail", userId: b.user.id })]);
   await c.close();
   const c2 = await context(browser);
   const p2 = await c2.newPage();

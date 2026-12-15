@@ -10,7 +10,7 @@
 // (modules/settings-kit/app-back.ts): `onDismiss` is the dialog's own close.
 // The gesture itself (modules/ui/ui/sheet-gesture.ts) loads when a sheet first
 // opens, not with every page that has dialogs.
-import { useEffect, useRef } from "react";
+import { useEffectEvent, useEffect } from "react";
 import type { SheetDragOptions } from "./sheet-drag-shared";
 
 export type { SheetDragOptions } from "./sheet-drag-shared";
@@ -18,17 +18,18 @@ export { SHEET_HANDLE } from "./sheet-drag-shared";
 
 // Attaches the gesture while `element` is there and `enabled`.
 export function useSheetDrag(element: HTMLElement | null, enabled: boolean, options: SheetDragOptions) {
-  const latest = useRef(options);
-  latest.current = options;
+  const dragOptions = useEffectEvent(() => options);
   useEffect(() => {
     if (!element || !enabled) return;
     let detach: (() => void) | null = null,
       gone = false;
-    void import("./sheet-gesture").then(
+    import("./sheet-gesture").then(
       ({ attachSheetDrag }) => {
-        if (!gone) detach = attachSheetDrag(element, () => latest.current);
+        if (!gone) detach = attachSheetDrag(element, () => dragOptions());
       },
-      () => {},
+      () => {
+        if (!gone && navigator.onLine) console.debug("Sheet gestures unavailable");
+      },
     );
     return () => {
       gone = true;

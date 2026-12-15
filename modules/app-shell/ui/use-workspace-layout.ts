@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useRef, useState } from "react";
 import { writeAskPinned, writeAskWidth } from "@/modules/ai/ask-panel";
 import { readOverlayWidth, writeOverlayWidth } from "@/modules/ui/edge-swipe";
 import { SIDEBAR_WIDTH_KEY, deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/modules/app-shell/layout-cookie";
@@ -15,8 +17,7 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
   // window (phones have the drawer) – is kept: `collapsedChoice`.
   const [desktopCollapsed, setDesktopCollapsed] = useState(layout?.collapsed ?? false);
   const [collapsedChoice, setCollapsedChoice] = useState(layout?.collapsed ?? false);
-  const desktopCollapsedRef = useRef(desktopCollapsed);
-  desktopCollapsedRef.current = desktopCollapsed;
+  const desktopCollapsedRef = useLiveRef(desktopCollapsed);
   const chooseCollapsed = (collapsed: boolean) => {
     setDesktopCollapsed(collapsed);
     if (matchMedia(TABLET_UP_MEDIA).matches) setCollapsedChoice(collapsed);
@@ -28,7 +29,7 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
   // show the sidebar once the window gets wider again (#510).
   const toggleCollapsed = () => {
     if (isPhoneLayout()) setMobile((open) => !open);
-    else chooseCollapsed(!desktopCollapsedRef.current);
+    else if (desktopCollapsedRef.current !== null) chooseCollapsed(!desktopCollapsedRef.current);
   };
   // The sidebar's width on wide screens, dragged at its right edge (null:
   // the default from the stylesheet), the width of the "KI fragen" panel the
@@ -46,7 +47,7 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
   const [docList, setDocList] = useState(layout?.doclist ?? false);
   const [docListWidth, setDocListWidth] = useState<number | null>(layout?.doclistWidth ?? null);
   const layoutRead = useRef(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!layoutRead.current) {
       layoutRead.current = true;
       // The page was rendered with a layout other than the device's own:
@@ -87,7 +88,7 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
   // overlay is closed at first paint.
   const [overlayWidth, setOverlayWidth] = useState<number | null>(null);
   const overlayRead = useRef(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!overlayRead.current) {
       overlayRead.current = true;
       setOverlayWidth(readOverlayWidth(localStorage));

@@ -61,7 +61,7 @@ try {
   await client.query("COMMIT");
   console.log(result.applied ? `Schema ${schemaName}: ${result.from || "(new)"} → ${result.to}` : `Schema ${schemaName}: ${result.from} is current (this version: ${schema.sqliteVersion})`);
 } catch (error) {
-  await client.query("ROLLBACK").catch(() => {});
+  await Promise.allSettled([client.query("ROLLBACK")]);
   console.error("Schema update failed:", error);
   process.exitCode = 1;
 } finally {

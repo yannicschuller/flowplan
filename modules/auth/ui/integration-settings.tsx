@@ -255,9 +255,8 @@ export function IntegrationSettings({ onError }: { onError: (message: string) =>
               await load();
             } catch (error) {
               onError(accountMessage(error));
-            } finally {
-              setBusy(false);
             }
+            setBusy(false);
           }}
         >
           <label>

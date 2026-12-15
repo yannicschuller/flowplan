@@ -8,7 +8,7 @@
 // checkbox (duplicates of the deck and yes/no questions start unticked),
 // editable in place, "Neu erzeugen" for different ones, tags for all – and
 // only "Hinzufügen" creates records, checked again on the server.
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { ArrowsClockwise, PencilSimple, Sparkle, Warning } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -107,12 +107,12 @@ export function StudyAiCards({
   // range settles.
   // Pages within the document and at most MAX_RANGE of them (the fields
   // keep what is typed).
-  const pages = useMemo((): Range | null => {
+  const pages = ((): Range | null => {
     if (!range) return null;
     const last = pageCount || 100_000;
     const from = Math.max(1, Math.min(last, Math.round(range.from) || 1));
     return { from, to: Math.max(from, Math.min(last, from + MAX_RANGE - 1, Math.round(range.to) || from)) };
-  }, [range, pageCount]);
+  })();
   const rangeKey = pdf && pages ? `${fileId}:${pages.from}-${pages.to}` : "";
   const rangeText = usePanelQuery(["study-ai-pages", rangeKey], async (signal) => {
     if (!pages) return "";
@@ -120,14 +120,14 @@ export function StudyAiCards({
     return (await pdfPagesText(fileSrc, pages.from, pages.to)).text;
   }, open && !!rangeKey);
   const pagesText = rangeText.data ?? (rangeText.error ? "" : null);
-  const source = useMemo((): FlashcardSourceInput | null => {
+  const source = ((): FlashcardSourceInput | null => {
     if (kind === "page" && start.pageId) return { kind, pageId: start.pageId, rowId: start.rowId || null };
     if (kind === "selection" && start.pageId && start.text) return { kind, pageId: start.pageId, rowId: start.rowId || null, text: start.text };
     if (kind === "file" && fileId && rangeKey && pages) return pagesText?.trim() ? { kind, fileId, text: pagesText, pages } : null;
     if (kind === "file" && fileId) return { kind, fileId };
     if (kind === "text" && text.trim()) return { kind, text };
     return null;
-  }, [kind, start.pageId, start.rowId, start.text, fileId, text, rangeKey, pages, pagesText]);
+  })();
   const request = (extra: { estimate?: true; avoid?: string[] }) => ({
     workspaceId,
     source,
@@ -157,9 +157,8 @@ export function StudyAiCards({
       setEditing(null);
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      if (abort.current === controller) setBusy(null);
     }
+    if (abort.current === controller) setBusy(null);
   };
   const add = async () => {
     const picked = cards.filter((c) => c.picked && c.front.trim());
@@ -183,9 +182,8 @@ export function StudyAiCards({
       window.dispatchEvent(new CustomEvent("flowplan:study-changed", { detail: done.deckId }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(null);
     }
+    setBusy(null);
   };
   const close = () => {
     abort.current?.abort();

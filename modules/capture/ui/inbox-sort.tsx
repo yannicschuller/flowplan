@@ -10,7 +10,7 @@
 // only ticked and with ✓ are they applied (the old text stays a version).
 // Keys: Enter ✓, → skip, Del delete, E change destination, Esc close.
 // Rules ("Wenn Titel enthält … → Ziel") are edited under "Regeln".
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import {
@@ -115,8 +115,8 @@ function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
   }
 
   const item: SortItem | undefined = items[index];
-  const destinations = useMemo(() => queue?.destinations || [], [queue]);
-  const byValue = useMemo(() => new Map(destinations.map((d) => [d.value, d])), [destinations]);
+  const destinations = queue?.destinations || [];
+  const byValue = new Map(destinations.map((d) => [d.value, d]));
   const usable = (value: string | null | undefined) => {
     const target = value && byValue.get(value);
     return !!target && !target.disabled;
@@ -231,10 +231,9 @@ function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
       advance(true);
     } catch (error) {
       reportError(error);
-    } finally {
-      pending.current = false;
-      setBusy(false);
     }
+    pending.current = false;
+    setBusy(false);
   }
   async function remove() {
     if (!item || pending.current || loading) return;
@@ -249,10 +248,9 @@ function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
       advance(true);
     } catch (error) {
       reportError(error);
-    } finally {
-      pending.current = false;
-      setBusy(false);
     }
+    pending.current = false;
+    setBusy(false);
   }
   function skip() {
     if (!item) return;
@@ -271,10 +269,9 @@ function InboxRound({ pageId, onClose, onChanged }: InboxProps) {
       refresh();
     } catch (error) {
       reportError(error);
-    } finally {
-      pending.current = false;
-      setBusy(false);
     }
+    pending.current = false;
+    setBusy(false);
   }
   function openPicker() {
     if (!item) return;
@@ -597,10 +594,9 @@ function SortRules({
       onClose();
     } catch (error) {
       reportError(error);
-    } finally {
-      pending.current = false;
-      onSaving(false);
     }
+    pending.current = false;
+    onSaving(false);
   }
   const fields: { value: RuleField; label: string }[] = [
     { value: "any", label: t("Titel oder Inhalt", "Title or content") },

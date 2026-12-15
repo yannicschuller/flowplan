@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretDown } from "@phosphor-icons/react";
@@ -72,7 +72,7 @@ export function TagSuggestList({
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [anchor]);
-  useEffect(() => {
+  useLayoutSync(() => {
     list.current?.querySelector(`#${CSS.escape(`${id}-${active}`)}`)?.scrollIntoView({ block: "nearest" });
   }, [id, active]);
   if (!place || (!tags.length && !empty)) return null;
@@ -141,7 +141,7 @@ export function SearchTagFilter({
   const [query, setQuery] = useState(""),
     [open, setOpen] = useState(false),
     [active, setActive] = useState(0);
-  const matches = useMemo(() => rankTags(tags, query), [tags, query]);
+  const matches = rankTags(tags, query);
   const current = Math.min(active, Math.max(0, matches.length - 1));
   const pick = (tag: PageTag | undefined) => {
     if (!tag) return;
@@ -254,7 +254,7 @@ export function useTagSuggest({
   const pendingCaret = useRef<number | null>(null);
   const fragment = !disabled && !composing && caret !== null ? tagFragmentAt(value, caret) : null;
   const typed = fragment?.query.trim() ?? "";
-  const matches = useMemo(() => (typed ? rankTags(tags, typed).slice(0, 8) : []), [tags, typed]);
+  const matches = useMemo(() => typed ? rankTags(tags, typed).slice(0, 8) : [], [tags, typed]);
   const open = !!fragment && matches.length > 0 && dismissed !== fragment.start;
   const current = Math.min(active, Math.max(0, matches.length - 1));
   // A dismissed list comes back with the next `#`.
@@ -262,9 +262,9 @@ export function useTagSuggest({
     if (!fragment && dismissed !== null) setDismissed(null);
   }, [fragment, dismissed]);
   // After an insertion: the caret behind the token.
-  useLayoutEffect(() => {
-    const at = pendingCaret.current;
-    if (at === null || !input.current) return;
+  useLayoutSync(() => {
+    if (pendingCaret.current === null || !input.current) return;
+    const at = Math.min(pendingCaret.current, value.length);
     pendingCaret.current = null;
     input.current.setSelectionRange(at, at);
     setCaret(at);

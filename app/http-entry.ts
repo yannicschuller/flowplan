@@ -129,7 +129,7 @@ function withDefaults(request: Request, response: Response) {
     headers.set("Cache-Control", "private, no-store")
   }
   if (request.method === "HEAD" && response.body) {
-    void response.body.cancel().catch(() => {})
+    void Promise.allSettled([response.body.cancel()])
     return new Response(null, response)
   }
   return response

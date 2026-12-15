@@ -7,7 +7,7 @@
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, useMemo } from "react";
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CalendarCheck } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Collapse } from "@/modules/ui/ui/motion";
@@ -157,7 +157,7 @@ export function JournalDayNav({
   onCreate?: (date: string) => void;
 }) {
   const t = useT();
-  const { previous, next } = useMemo(() => neighbourDays(days, date), [days, date]);
+  const { previous, next } = neighbourDays(days, date);
   const [picker, setPicker] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (

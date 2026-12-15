@@ -53,9 +53,9 @@ export function RecordPropertyValue({
   const open = !!panel;
   const button = useRef<HTMLButtonElement>(null);
   const [initiallyOpen] = useState(autoOpen);
-  const mount = useCallback((anchor: HTMLSpanElement | null) => {
+  const mount = (anchor: HTMLSpanElement | null) => {
     if (initiallyOpen && anchor && button.current) setPanel({ anchor, trigger: button.current });
-  }, [initiallyOpen]);
+  };
   // On phones the panel becomes a sheet
   // after its first render, with a new element.
   const [bodyEl, setBodyEl] = useState<HTMLDivElement | null>(null);

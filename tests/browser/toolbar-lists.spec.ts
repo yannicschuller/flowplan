@@ -159,6 +159,6 @@ fixedToolbarTest("one list button with a menu, indent and outdent next to it (#7
       await expect(editor.locator("ol > li", { hasText: "Danach" })).toHaveCount(1);
     }
   } finally {
-    await command({ action: "page.delete", pageId: doc.id }).catch(() => undefined);
+    await Promise.allSettled([command({ action: "page.delete", pageId: doc.id })]);
   }
 });

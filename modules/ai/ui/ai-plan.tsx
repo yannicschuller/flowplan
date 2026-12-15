@@ -9,7 +9,7 @@
 // Keyboard: ↑/↓ move between the steps, Space ticks, ⌘/Ctrl+Enter runs.
 // Loaded only when a plan is shown (modules/ai/ui/ai-ask.tsx).
 import { aiError } from "./ai-error";
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowCounterClockwise,
   ArrowRight,
@@ -93,7 +93,7 @@ export function AiPlanCard({
   const t = useT();
   const list = useRef<HTMLUListElement | null>(null);
   const [showRead, setShowRead] = useState(false);
-  const { selected, blockedBy } = useMemo(() => effectiveSelection(plan.steps, plan.chosen), [plan.steps, plan.chosen]);
+  const { selected, blockedBy } = effectiveSelection(plan.steps, plan.chosen);
   const results = new Map((plan.results || []).map((r) => [r.index, r]));
   const undone = new Map((plan.undone || []).map((r) => [r.index, r]));
   const editing = plan.phase === "preview";
@@ -131,9 +131,8 @@ export function AiPlanCard({
       onChange({ ...plan, phase: "done", results: await runAiPlan(workspaceId, steps), error: undefined });
     } catch (e) {
       onChange({ ...plan, phase: "preview", error: aiError(e) });
-    } finally {
-      pending.current = false;
     }
+    pending.current = false;
   };
   const undoAll = async () => {
     const undo = (plan.results || []).filter((r) => r.ok && r.undo).map((r) => ({ index: r.index, undo: r.undo! }));
@@ -144,9 +143,8 @@ export function AiPlanCard({
       onChange({ ...plan, phase: "undone", undone: await undoAiPlan(workspaceId, undo), error: undefined });
     } catch (e) {
       onChange({ ...plan, phase: "done", error: aiError(e) });
-    } finally {
-      pending.current = false;
     }
+    pending.current = false;
   };
   // ↑/↓ between the steps that can be ticked; ⌘/Ctrl+Enter runs.
   const keys = (e: KeyboardEvent<HTMLElement>) => {

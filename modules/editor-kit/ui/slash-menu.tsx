@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useId, useMemo, useRef, useState, type ComponentType } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/react";
 import type { SlashCommand, SlashGroup, SlashSection } from "@/modules/editor-kit/slash-commands";
@@ -75,24 +75,38 @@ export function SlashMenu({
 }) {
   const t = useT();
   const id = useId();
-  const anchor = measureAnchor?.() ?? givenAnchor;
   const box = useRef<HTMLDivElement>(null);
-  const groupLabel = slashGroupLabels(t);
-  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth }));
+  const layout = useMemo(() => ({
+    viewport,
+    host: container || document.body,
+    groupLabel: slashGroupLabels(t),
+    sections,
+    search,
+    parent,
+  }), [viewport, container, t, sections, search, parent]);
+  const { groupLabel } = layout;
+  const starts: number[] = [];
+  let count = 0;
+  for (const section of layout.sections) {
+    starts.push(count);
+    count += section.items.length;
+  }
   const activeId = count ? `${id}-option-${active}` : undefined;
   // The chosen entry stays visible while moving with the arrow keys.
-  useEffect(() => {
+  useLayoutSync(() => {
     box.current
       ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
       ?.scrollIntoView({ block: "nearest" });
   }, [active]);
+  const closeOutside = useEffectEvent(onClose);
   useSubscription(() => {
     const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) onClose();
+      if (!box.current?.contains(event.target as Node)) closeOutside();
     };
     document.addEventListener("pointerdown", outside, true);
     return () => document.removeEventListener("pointerdown", outside, true);
-  }, [onClose]);
+  }, []);
   // Placed inside the part of the screen the person sees (modules/ui/caret-popover.ts):
   // with the keyboard open that is the visual viewport above the docked
   // toolbar, below the status bar – placed against innerHeight, the menu lay
@@ -102,8 +116,7 @@ export function SlashMenu({
   // outside-click handling). Dialogs are no containing block for fixed
   // children (app/globals.css, .modal), so window coordinates hold there too;
   // should anything still shift the menu, it is measured and moved back.
-  const [place, setPlace] = useState<Placement | null>(null);
-  const [, setViewportTick] = useState(0);
+  const [place, setPlace] = useState<(Placement & { left: number }) | null>(null);
   // The keyboard coming up or iOS moving the visible area re-places it. iOS
   // reports the keyboard's size late – on a new, empty page the "/" can open
   // the menu while the keyboard is still coming up, and the final size often
@@ -117,9 +130,9 @@ export function SlashMenu({
   // away, as lists in iOS apps do, which leaves the list more room.
   const touching = useRef(false);
   const deferred = useRef(false);
-  useEffect(() => {
+  useSubscription(() => {
     const el = box.current;
-    if (!el) return;
+    if (!el) return () => {};
     let startY: number | null = null;
     const down = (event: TouchEvent) => {
       touching.current = true;
@@ -136,7 +149,7 @@ export function SlashMenu({
       touching.current = false;
       if (deferred.current) {
         deferred.current = false;
-        setViewportTick((n) => n + 1);
+        setViewport({ width: window.innerWidth });
       }
     };
     el.addEventListener("touchstart", down, { passive: true });
@@ -154,7 +167,7 @@ export function SlashMenu({
     const vv = window.visualViewport;
     const again = () => {
       if (touching.current) deferred.current = true;
-      else setViewportTick((n) => n + 1);
+      else setViewport({ width: window.innerWidth });
     };
     vv?.addEventListener("resize", again);
     vv?.addEventListener("scroll", again);
@@ -175,35 +188,33 @@ export function SlashMenu({
       for (const t of timers) clearTimeout(t);
     };
   }, []);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = box.current;
-    if (!el || touching.current) return;
+    if (!el || el.parentElement !== layout.host || touching.current) return;
     const list = el.querySelector<HTMLElement>(".slash-menu-list");
     // What the menu takes in full: its frame plus the whole list.
     const full = el.offsetHeight - (list?.clientHeight ?? 0) + (list?.scrollHeight ?? 0);
+    const anchor = measureAnchor?.() ?? givenAnchor;
+    const left = Math.max(8, Math.min(anchor.left, layout.viewport.width - 328));
     const next = placeAtCaret(anchor, full, popoverArea(el));
-    setPlace((prev) => (prev && prev.top === next.top && prev.maxHeight === next.maxHeight && prev.below === next.below ? prev : next));
-  });
-  // Where it really landed: a containing block (or a web view resolving
-  // fixed positions against another frame) would move it off the caret.
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || !place || touching.current) return;
+    if (!place || place.left !== left || place.top !== next.top || place.maxHeight !== next.maxHeight || place.below !== next.below)
+      setPlace({ ...next, left });
+    // A containing block or web view can move the menu off the caret.
+    if (!place) return;
     const shift = Math.round(el.getBoundingClientRect().top - place.top);
     // (The opening animation moves it a few pixels itself.)
     if (Math.abs(shift) > 12) el.style.top = `${place.top - shift}px`;
-  });
-  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - 328));
+  }, [layout, place, measureAnchor, givenAnchor]);
+  const left = place?.left ?? Math.max(8, Math.min(givenAnchor.left, viewport.width - 328));
   const style: React.CSSProperties = {
     left,
     maxWidth: `calc(100% - ${left + 8}px)`,
-    top: place?.top ?? anchor.bottom + 6,
+    top: place?.top ?? givenAnchor.bottom + 6,
     // Measured and placed before the first paint (the layout effects
     // above); not hidden meanwhile – its search field takes the focus.
     maxHeight: place?.maxHeight ?? 360,
   };
   const label = t("Block hinzufügen", "Add block");
-  let index = 0;
   return createPortal(
     <div
       ref={box}
@@ -232,7 +243,7 @@ export function SlashMenu({
           aria-autocomplete="list"
           aria-activedescendant={activeId}
           placeholder={t("Block suchen …", "Search block …")}
-          value={search}
+          value={layout.search}
           onChange={(event) => onSearch?.(event.target.value)}
           onKeyDown={onKey}
         />
@@ -253,11 +264,11 @@ export function SlashMenu({
         id={`${id}-list`}
         className="slash-menu-list block min-h-0 gap-px overflow-y-auto overscroll-contain px-1.5 pt-1 pb-1.5"
         role="listbox"
-        aria-label={parent ? parent.name : label}
+        aria-label={layout.parent ? layout.parent.name : label}
         aria-activedescendant={search === undefined ? activeId : undefined}
       >
         {count ? (
-          sections.map((section) => {
+          layout.sections.map((section, sectionIndex) => {
             const headingId = `${id}-group-${section.group}`;
             return (
               <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="[&+&]:mt-0.5 [&+&]:border-t [&+&]:border-t-border [&+&]:pt-0.5">
@@ -267,8 +278,8 @@ export function SlashMenu({
                     {groupLabel[section.group]}
                   </div>
                 )}
-                {section.items.map((item) => {
-                  const current = index++;
+                {section.items.map((item, itemIndex) => {
+                  const current = starts[sectionIndex] + itemIndex;
                   return (
                     <button
                       key={`${section.group}:${item.id}`}
@@ -303,6 +314,6 @@ export function SlashMenu({
         )}
       </div>
     </div>,
-    container || document.body,
+    layout.host,
   );
 }

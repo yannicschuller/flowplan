@@ -8,7 +8,7 @@
 // While a handle is dragged nothing re-renders: the shape and handles are
 // repainted from a ref once per frame; the change is one undo step at the end.
 import { swatchStyle } from "./panel-parts";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState, useMemo } from "react";
 import { ArrowRight, ArrowsLeftRight, CopySimple, LineSegment, PaintBucket, Scribble, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";

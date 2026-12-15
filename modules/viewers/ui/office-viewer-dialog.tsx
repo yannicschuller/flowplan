@@ -13,7 +13,7 @@
 // proxy.ts).
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { useCallback, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CaretLeft, CaretRight, DownloadSimple, FileDoc, FilePpt, ImageBroken, Info, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
@@ -62,7 +62,7 @@ function Picture({ src }: { src: string }) {
 }
 
 function Blocks({ blocks, src, slide }: { blocks: OfficeBlock[]; src: string; slide?: boolean }) {
-  const numbers = useMemo(() => listNumbers(blocks), [blocks]);
+  const numbers = listNumbers(blocks);
   return (
     <>
       {blocks.map((block, i) => {

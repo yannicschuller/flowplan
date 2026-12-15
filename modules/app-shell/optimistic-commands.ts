@@ -3,6 +3,7 @@
 // of the open page, used as layers by modules/app-shell/ui/workspace-app.tsx (see
 // modules/tasks/optimistic.ts). Only commands whose result is known in advance get
 // one; everything else waits for the server as before.
+import { util } from "zod";
 import { cellText } from "@/modules/shared/cell-text";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { databaseGroups, groupCellValue, groupingField, subgroupingField } from "@/modules/database-model/database-groups";
@@ -122,6 +123,14 @@ type RowMoveInput = {
 // A record dragged in a view: its group (board column) and place, as the
 // server's moveRow (modules/databases/row-order-server.ts) will store them.
 export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D {
+  return moveRowInView(data, move);
+}
+
+function hasMoveTarget(value: Command["group"]): value is { to: Command["group"] } {
+  return (util.isObject(value) || Array.isArray(value) || value instanceof Function) && "to" in value;
+}
+
+function moveRowInView<D extends PageLike>(data: D, move: Command): D {
   const database = data.database,
     rows = data.rows;
   if (!database || !rows) return data;
@@ -131,19 +140,23 @@ export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D
   const related = { ...data.related, [data.page.id]: rows };
   let cells = row.cells;
   let groupRowOrder = view.groupRowOrder;
-  if (move.group) {
+  const group = move.group;
+  if (group) {
+    if (!hasMoveTarget(group) || !("from" in group)) return data;
     const field = groupingField(database.fields, view);
     if (!field) return data;
     const groups = databaseGroups(rows, field, related);
-    const from = groups.find((g) => g.key === move.group!.from),
-      to = groups.find((g) => g.key === move.group!.to);
+    const from = groups.find((g) => g.key === group.from),
+      to = groups.find((g) => g.key === group.to);
     if (!from || !to) return data;
     if (from.key !== to.key) cells = { ...cells, [field.id]: groupCellValue(field, to.value, row.cells[field.id], from.key) };
-    const subfield = move.subgroup ? subgroupingField(database.fields, view, field) : undefined;
-    if (subfield && move.subgroup && move.subgroup.from !== move.subgroup.to) {
+    const subgroup = move.subgroup;
+    const subfield = subgroup ? subgroupingField(database.fields, view, field) : undefined;
+    if (subfield && hasMoveTarget(subgroup)) {
+      const source = "from" in subgroup ? subgroup.from : undefined;
       // Lanes run across all columns: the target cell may be empty (#445).
-      const target = databaseGroups(rows, subfield, related).find((g) => g.key === move.subgroup!.to);
-      if (target) cells = { ...cells, [subfield.id]: groupCellValue(subfield, target.value, row.cells[subfield.id], move.subgroup.from) };
+      const target = source !== subgroup.to && databaseGroups(rows, subfield, related).find((g) => g.key === subgroup.to);
+      if (target) cells = { ...cells, [subfield.id]: groupCellValue(subfield, target.value, row.cells[subfield.id], str(source)) };
     }
     if (view.type === "board" && !move.clearSorts) {
       const columns = groups.map((g) => ({ key: g.key, ids: orderedGroupRows(g.rows, view.groupRowOrder?.[g.key]).map((r) => r.id) }));
@@ -151,7 +164,7 @@ export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D
       for (const c of columns) if (!next[c.key] && c.ids.length) next[c.key] = c.ids;
       const ids = columns.find((c) => c.key === to.key)!.ids.filter((id) => id !== row.id);
       const at =
-        move.placement === "start" ? 0 : move.placement === "end" ? ids.length : ids.indexOf(move.targetId!) + (move.placement === "after" ? 1 : 0);
+        move.placement === "start" ? 0 : move.placement === "end" ? ids.length : ids.findIndex((id) => id === move.targetId) + (move.placement === "after" ? 1 : 0);
       ids.splice(Math.max(0, at), 0, row.id);
       next[to.key] = ids;
       if (from.key !== to.key && next[from.key]) {
@@ -164,7 +177,7 @@ export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D
   } else if (move.clearSorts) groupRowOrder = undefined;
   const order = orderedRowIds(rows, view).filter((id) => id !== row.id);
   const index =
-    move.placement === "start" ? 0 : move.placement === "end" ? order.length : order.indexOf(move.targetId!) + (move.placement === "after" ? 1 : 0);
+    move.placement === "start" ? 0 : move.placement === "end" ? order.length : order.findIndex((id) => id === move.targetId) + (move.placement === "after" ? 1 : 0);
   order.splice(Math.max(0, index), 0, row.id);
   const views: View[] = database.views.map((v) =>
     v.id === view.id ? { ...v, rowOrder: order, sorts: move.clearSorts ? [] : v.sorts, groupRowOrder } : v,
@@ -465,7 +478,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     }
     case "row.move":
       if (!pageId || typeof b.viewId !== "string" || typeof b.rowId !== "string") return null;
-      return { page: onPage((data) => applyRowMove(data, b as unknown as RowMoveInput)) };
+      return { page: onPage((data) => moveRowInView(data, b)) };
     case "database.update": {
       if (!pageId || !Array.isArray(b.fields) || !Array.isArray(b.views)) return null;
       // Relations to other databases change those too: left to the server.

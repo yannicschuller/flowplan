@@ -43,7 +43,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
   const connected = new Set(overview.targets.map((target) => target.service));
   const addable = overview.services.filter((service) => !connected.has(service));
 
-  const change = useLiveRef(onChange);
+  const changeRef = useLiveRef(onChange);
   const pending = useRef(false);
   if (form && (!overview.services.includes(form.service) || (form.mode === "bot" && !overview.bot) ||
     overview.targets.some((target) => target.service === form.service && target.blocked))) {
@@ -59,7 +59,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
     try {
       if (testing) {
         const answer = await api<{ ok: boolean; error?: string; overview: MessengerOverview }>("/api/messengers", body);
-        change.current?.(answer.overview);
+        changeRef.current?.(answer.overview);
         note(
           key,
           answer.ok
@@ -68,7 +68,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
         );
       } else {
         const next = await api<MessengerOverview>("/api/messengers", body);
-        change.current?.(next);
+        changeRef.current?.(next);
       }
     } catch {
       note(key, { tone: "error", text: friendlyError(null) });
@@ -271,7 +271,7 @@ function ConnectForm({
   const [fields, setFields] = useState<Fields>({ auth: "none" });
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const done = useLiveRef(onDone);
+  const doneRef = useLiveRef(onDone);
   const [saving, setSaving] = useState(false);
   const set = (key: string) => (e: { target: { value: string } }) => setFields((current) => ({ ...current, [key]: e.target.value }));
   const name = messengerNames[form.service];
@@ -287,7 +287,7 @@ function ConnectForm({
       for (const [key, value] of Object.entries(fields)) if (value.trim() || key === "password") body[key] = key === "password" ? value : value.trim();
       if (!body.password) delete body.password;
       const next = await api<MessengerOverview>("/api/messengers", { ...body, action: "connect", service: form.service });
-      done.current?.(next);
+      doneRef.current?.(next);
     } catch {
       setError(friendlyError(null));
     } finally {
@@ -443,7 +443,7 @@ function TelegramBotLink({ onLinked, onCancel }: { onLinked: (next: MessengerOve
   const linkedRef = useLiveRef(onLinked);
   const creating = useRef(false);
   const polling = useRef<TelegramLink | null>(null);
-  const current = useLiveRef(link);
+  const currentRef = useLiveRef(link);
   const create = async () => {
     if (creating.current) return;
     creating.current = true;
@@ -467,14 +467,14 @@ function TelegramBotLink({ onLinked, onCancel }: { onLinked: (next: MessengerOve
     polling.current = link;
     try {
       const next = await api<MessengerOverview>("/api/messengers");
-      if (current.current !== link || creating.current) return;
+      if (currentRef.current !== link || creating.current) return;
       setError("");
       // The form is only offered while no chat is bound to the bot.
       if (next.targets.some((target) => target.service === "telegram" && target.mode === "bot")) {
         linkedRef.current?.(next);
       }
     } catch {
-      if (current.current === link && !creating.current) setError(friendlyError(null));
+      if (currentRef.current === link && !creating.current) setError(friendlyError(null));
     } finally {
       if (polling.current === link) polling.current = null;
     }

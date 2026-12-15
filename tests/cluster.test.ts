@@ -146,7 +146,10 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
       // subscriber subscribes again.
       fake.dropConnections();
       let pong: unknown = null;
-      for (let i = 0; i < 100 && pong !== "PONG"; i++) pong = await client.command("PING").catch(() => null);
+      for (let i = 0; i < 100 && pong !== "PONG"; i++) {
+        const [reply] = await Promise.allSettled([client.command("PING")]);
+        pong = reply.status === "fulfilled" ? reply.value : null;
+      }
       assert.equal(pong, "PONG");
       received.length = 0;
       for (let i = 0; i < 100 && !received.length; i++) {
@@ -398,6 +401,6 @@ test("Redis away for a while: nothing fails, live updates between instances resu
     assert.ok(arrived, "live updates flow again");
   } finally {
     for (const i of [a, b]) i.child.kill("SIGKILL");
-    await redis.close().catch(() => {});
+    await Promise.allSettled([redis.close()]);
   }
 });

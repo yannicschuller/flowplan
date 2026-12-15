@@ -67,9 +67,8 @@ function SpaceGitForm({ spaceId, onError }: Props) {
       take(await work(), token);
     } catch (error) {
       onError(actionMessage(error, undefined, token, url));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const save = () =>
     act(() =>

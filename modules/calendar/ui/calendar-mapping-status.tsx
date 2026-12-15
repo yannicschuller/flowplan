@@ -10,6 +10,9 @@ export const syncedAt = (ms: number | null) =>
 // Where a sync stands (#964): paused while its database is in the trash or
 // its view is gone, the error of the last run with the next try, or fine.
 export function MappingStatus({ mapping: m }: { mapping: CalendarSyncMapping }) {
+  // "next try" is shown only while it lies ahead: a read of the clock, which
+  // the compiler would cache on `m.nextAt`.
+  "use no memo";
   const t = useT();
   const state = mappingState(m);
   if (state === "paused")

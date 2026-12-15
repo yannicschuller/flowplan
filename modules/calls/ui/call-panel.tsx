@@ -158,19 +158,19 @@ function routeAudio(el: HTMLAudioElement, sink?: string) {
 
 function Audio({ host, stream, sink }: { host: RefObject<HTMLDivElement | null>; stream: MediaStream; sink?: string }) {
   const player = useRef<HTMLAudioElement | null>(null);
-  const output = useLiveRef(sink);
+  const outputRef = useLiveRef(sink);
   useSubscription(() => {
     const el = document.createElement("audio");
     el.autoplay = true;
     host.current?.appendChild(el);
     player.current = el;
-    routeAudio(el, output.current ?? undefined);
+    routeAudio(el, outputRef.current ?? undefined);
     return () => {
       player.current = null;
       el.srcObject = null;
       el.remove();
     };
-  }, [host, output]);
+  }, [host, outputRef]);
   useLayoutSync(() => {
     if (player.current) routeAudio(player.current, sink);
   }, [sink]);
@@ -379,10 +379,15 @@ function DeviceChoiceGate({ view, session }: { view: SessionView; session: CallS
 
 // A notice of the session over the controls (they never move): a device that
 // would not start stays until closed, any other notice goes after 8 s.
+// `tick` is only an input so the compiler re-reads the clock when the timer fires.
+function noticeExpired(notice: Notice, sticky: boolean, _tick: number) {
+  return !sticky && Date.now() - notice.at >= 8000;
+}
+
 function CallNotice({ notice }: { notice: Notice | null }) {
   const t = useT();
   const [closed, setClosed] = useState(0);
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   const sticky = !!notice?.text.startsWith("media:") || notice?.text === "effect:unavailable";
   useSubscription(() => {
     if (!notice || sticky) return () => {};
@@ -391,7 +396,7 @@ function CallNotice({ notice }: { notice: Notice | null }) {
     const timer = window.setTimeout(() => setTick((n) => n + 1), left);
     return () => window.clearTimeout(timer);
   }, [notice, sticky]);
-  if (!notice || notice.at <= closed || (!sticky && Date.now() - notice.at >= 8000)) return null;
+  if (!notice || notice.at <= closed || noticeExpired(notice, sticky, tick)) return null;
   return (
     <div className={NOTICE} role="alert">
       <p className="m-0 min-w-0 flex-1 wrap-anywhere">{noticeText(t, notice.text)}</p>
@@ -620,9 +625,9 @@ function Floating({ view }: { view: SessionView }) {
 // "Geräte und Einstellungen" (from "Mehr"), below the stage.
 function Settings({ view, session, onClose }: { view: SessionView; session: CallSession; onClose: () => void }) {
   const t = useT();
-  const box = useCallback((node: HTMLElement | null) => {
+  const box = (node: HTMLElement | null) => {
     node?.scrollIntoView?.({ block: "nearest" });
-  }, []);
+  };
   const of = (kind: Device["kind"]) => view.devices.filter((d) => d.kind === kind);
   const choose = (kind: Device["kind"], label: string, list: Device[]) =>
     list.length > 0 && (

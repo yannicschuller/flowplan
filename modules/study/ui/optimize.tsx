@@ -164,9 +164,8 @@ export default function StudyOptimize({
       onApplied(overview, notice);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const apply = () =>
     result &&

@@ -4,7 +4,7 @@
 // (./occlusion-editor.tsx). A module of its own, so the editor (loaded on
 // demand) does not pull in the other card parts.
 import { cn } from "@/modules/ui/cn";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { OcclusionCard } from "@/modules/study/study-content";
 import type { OcclusionMask, OcclusionText } from "@/modules/document-model/study-occlusion";
@@ -48,9 +48,9 @@ export function OcclusionImage({ occlusion, reveal, zoom }: { occlusion: Occlusi
   // is 1000 units high: browsers draw tiny font sizes badly).
   const [ratio, setRatio] = useState<number | null>(null);
   // A picture from the cache may be there before React listens for "load".
-  const measure = useCallback((image: HTMLImageElement | null) => {
+  const measure = (image: HTMLImageElement | null) => {
     if (image) setRatio(image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : null);
-  }, []);
+  };
   useOcclusionZoom(frame, content, zoom);
   const texts = occlusion.texts || [];
   return (

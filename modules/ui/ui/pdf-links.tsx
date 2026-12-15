@@ -7,7 +7,8 @@
 // link jumps (`onPlace`); an external one asks first ("Link öffnen:
 // example.com?") and opens in a new tab without the opener or referrer.
 // Loaded with the viewer, the side panel and the notebook view.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useNearOnce } from "./observer-effects";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
@@ -101,7 +102,7 @@ export function PdfPageLinks({
       alive = false;
     };
   }, [doc, page]);
-  const close = useCallback(() => setAsking(null), []);
+  const close = () => setAsking(null);
   const shown = links.filter((link) => !isPlace(link.target) || !reachable || reachable(link.target.page));
   if (!shown.length) return null;
   return (
@@ -145,20 +146,15 @@ export function PdfPageLinks({
 export function SheetPdfLinks({ src, ...props }: { src: string } & Omit<Parameters<typeof PdfPageLinks>[0], "doc">) {
   const anchor = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PdfDocument | null>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = anchor.current;
-    if (!el || near) return;
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setNear(true), { rootMargin: "600px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [near]);
+  const near = useNearOnce(anchor, { rootMargin: "600px 0px", fallback: "skip", entries: "first" });
   useEffect(() => {
     if (!near) return;
     let alive = true;
     loadPdf(src)
       .then((d) => alive && setDoc(d))
-      .catch(() => {});
+      .catch(() => {
+        if (alive && navigator.onLine) console.debug("PDF links unavailable");
+      });
     return () => {
       alive = false;
     };

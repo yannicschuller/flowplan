@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useRef, useState } from "react";
 import { pageOpen as pageOpenPref } from "@/modules/database-model/page-open-pref-client";
 import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "@/modules/database-model/page-open-pref";
 import { locationKey } from "@/modules/settings-kit/app-back";
@@ -20,17 +21,18 @@ export function useCenterPage({
 }) {
   const [centerId, setCenterId] = useState<string | null>(null);
   const centerRestored = useRef(false);
-  useEffect(() => {
+  useSubscription(() => {
     if (!centerRestored.current) {
       centerRestored.current = true;
       const kept = centerPageOf(location.search);
-      if (kept) return setCenterId(kept);
+      if (kept) {
+        setCenterId(kept);
+        return () => {};
+      }
     }
     const want = withCenterPage(location.href, centerId);
     if (want !== location.pathname + location.search + location.hash) window.history.replaceState(window.history.state, "", want);
-  }, [centerId]);
-  useEffect(() => {
-    if (!centerId) return;
+    if (!centerId) return () => {};
     const under = locationKey(location.hash);
     const changed = () => {
       const key = locationKey(location.hash);

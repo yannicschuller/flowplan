@@ -10,7 +10,7 @@
 // finger writes and the card does not move under it (touch-action: none,
 // touches taken while drawing). Pointer events stay inside: writing never
 // reveals, swipes or rates the card.
-import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { Eraser, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -36,7 +36,7 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
   const { setTool, setStyle } = editor;
   // One unit is one CSS pixel of the sheet as it is now.
   const [size, setSize] = useState<PageSize | null>(null);
-  const measureSheet = useCallback((el: HTMLDivElement | null) => {
+  const measureSheet = (el: HTMLDivElement | null) => {
     root.current = el;
     if (!el) return;
     const measure = () => {
@@ -48,7 +48,7 @@ export default function Scratchpad({ onClose }: { onClose: () => void }) {
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  };
   const initializePen = useEffectEvent((color: string | null) => {
     setTool("pen");
     if (color) setStyle({ color });

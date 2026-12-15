@@ -9,7 +9,7 @@
 // Where boxes differ, a control shows "—" (mixed) and applies to all of
 // them. Every control is one undo step; a slider or number run is one too
 // (the `merge` key of `onChange`).
-import { useCallback, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, Minus, Plus, TextAlignCenter, TextAlignLeft, TextAlignRight, TextB, TextItalic, TextUnderline } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/modules/shared/ink/fonts";
@@ -330,7 +330,7 @@ export function TextStyleBar({
 // The bar over the text box being typed (text tool), kept inside the page:
 // above the box, else below it. `anchor` is the text field.
 export function FloatingTextBar({
-  anchor,
+  anchor: anchorRef,
   barRef,
   label,
   children,
@@ -346,10 +346,10 @@ export function FloatingTextBar({
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const frame = useRef(0);
   // Its menus (size, face, …) open where they leave the text in view.
-  const avoid = useCallback(() => anchor.current?.getBoundingClientRect() ?? null, [anchor]);
+  const avoid = () => anchorRef.current?.getBoundingClientRect() ?? null;
   const attachBar = (el: HTMLDivElement | null) => {
     barRef.current = el;
-    const field = anchor.current;
+    const field = anchorRef.current;
     const layer = el?.parentElement;
     if (!el) return;
     if (!field || !layer) return () => { barRef.current = null; };

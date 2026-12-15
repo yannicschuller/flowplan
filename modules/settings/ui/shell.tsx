@@ -266,7 +266,10 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
       if (!destination.anchor) return;
       const target = document.getElementById(destination.anchor);
       if (target) target.scrollIntoView({ block: "start" });
-      else if (tries++ < 20) timer = setTimeout(find, 150);
+      else if (tries < 20) {
+        tries += 1;
+        timer = setTimeout(find, 150);
+      }
     };
     let timer = destination.anchor ? setTimeout(find, 0) : undefined;
     return () => clearTimeout(timer);

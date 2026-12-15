@@ -3,7 +3,7 @@
 // window of its own: the current slide, the next one, the speaker notes and
 // the time. Everything arrives over the BroadcastChannel of the presentation
 // in the other window (same origin only); steps taken here go back to it.
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, Timer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -17,13 +17,10 @@ export function PresenterView({ deckId }: { deckId: string }) {
     [ended, setEnded] = useState(false),
     [startedAt, setStartedAt] = useState(0),
     [now, setNow] = useState(0);
-  const channel = useRef<BroadcastChannel | null>(null),
-    indexRef = useRef(0),
-    countRef = useRef(0);
-  indexRef.current = index;
-  countRef.current = deck?.slides.length || 0;
-  useEffect(() => {
-    if (!deckId || typeof BroadcastChannel === "undefined") return;
+  const channel = useRef<BroadcastChannel | null>(null);
+  const count = deck?.slides.length || 0;
+  useSubscription(() => {
+    if (!deckId || typeof BroadcastChannel === "undefined") return () => {};
     const bc = new BroadcastChannel(presenterChannel(deckId));
     channel.current = bc;
     bc.onmessage = (event: MessageEvent<PresenterMessage>) => {
@@ -45,37 +42,36 @@ export function PresenterView({ deckId }: { deckId: string }) {
       channel.current = null;
     };
   }, [deckId]);
-  useEffect(() => {
+  useSubscription(() => {
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
   const go = (to: number) => {
-    const next = Math.max(0, Math.min(countRef.current - 1, to));
+    const next = Math.max(0, Math.min(count - 1, to));
     setIndex(next);
     channel.current?.postMessage({ type: "go", index: next } satisfies PresenterMessage);
   };
-  const goRef = useRef(go);
-  goRef.current = go;
-  useSubscription(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const at = indexRef.current;
-      const step: Record<string, number> = {
-        ArrowRight: at + 1,
-        ArrowDown: at + 1,
-        PageDown: at + 1,
-        " ": e.shiftKey ? at - 1 : at + 1,
-        ArrowLeft: at - 1,
-        ArrowUp: at - 1,
-        PageUp: at - 1,
-        Home: 0,
-        End: countRef.current - 1,
-      };
-      if (!(e.key in step) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
-      e.preventDefault();
-      goRef.current(step[e.key]);
+  const navigate = useEffectEvent((e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const at = index;
+    const step: Record<string, number> = {
+      ArrowRight: at + 1,
+      ArrowDown: at + 1,
+      PageDown: at + 1,
+      " ": e.shiftKey ? at - 1 : at + 1,
+      ArrowLeft: at - 1,
+      ArrowUp: at - 1,
+      PageUp: at - 1,
+      Home: 0,
+      End: count - 1,
     };
+    if (!(e.key in step) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
+    e.preventDefault();
+    go(step[e.key]);
+  });
+  useSubscription(() => {
+    const key = (e: KeyboardEvent) => navigate(e);
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);

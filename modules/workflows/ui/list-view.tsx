@@ -4,7 +4,7 @@
 // they start from. Arrow keys move between the nodes, Enter opens the
 // settings, Delete removes, A appends behind, C connects. Read-only on
 // phones (and for people who may not edit).
-import { useMemo, useRef, type KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent, useMemo } from "react";
 import { ArrowElbowDownRight, WarningCircle, Warning } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
 import type { WorkflowGraph } from "@/modules/workflows/graph";

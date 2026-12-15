@@ -2,7 +2,7 @@
 // Replaces the root layout when it fails itself (#47): its own document,
 // without the app's styles and language provider, so the text follows the
 // browser's language and the look stays plain.
-import { useEffect } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, pickLocale, translate, type Locale } from "@/modules/i18n/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
 
@@ -27,7 +27,7 @@ const texts = (locale: Locale) => (locale === "ja" ? (_de: string, en: string) =
 export default function GlobalError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {
   const t = texts(browserLocale());
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-  useEffect(() => {
+  useLayoutSync(() => {
     console.error(error);
     // Perhaps a page of an older build (modules/platform/stale-copy.ts, #61, #182): it
     // loads the live one once when the server runs a newer build.

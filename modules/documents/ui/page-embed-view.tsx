@@ -14,9 +14,9 @@
 // deeper ones as a link; a page embedding itself (directly or through
 // others) shows a note. On published pages and share links the content
 // comes through the link (only pages the link shares, modules/publishing/publication.ts).
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed } from "./document-action";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useEffectEvent, useEffect, useRef, useState, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowSquareOut, ArrowsClockwise, GearSix, LockSimple } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
@@ -144,36 +144,42 @@ export default function PageEmbedView({
 }) {
   const t = useT();
   const pageId = embedPageId(source);
-  const inside = useMemo(() => chain ?? (hostId ? [hostId] : []), [chain, hostId]);
-  const innerChain = useMemo(() => [...inside, pageId], [inside, pageId]);
-  const blocked: "self" | "deep" | "none" | null = !pageId ? "none" : inside.includes(pageId) ? "self" : depth > EMBED_MAX_DEPTH ? "deep" : null;
+  const recursive = chain ? chain.includes(pageId) : hostId === pageId;
+  const innerChain = [...(chain ?? (hostId ? [hostId] : [])), pageId];
+  const blocked: "self" | "deep" | "none" | null = !pageId ? "none" : recursive ? "self" : depth > EMBED_MAX_DEPTH ? "deep" : null;
   const [open, setOpen] = useState(startOpen && editable && !!pages);
   const [result, setResult] = useState<PageEmbedResult | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
-  const load = useCallback(async () => {
-    if (blocked) return;
+  const load = async (id: string, block: string, section: string, token?: string) => {
     const mine = ++request.current;
     setLoading(true);
-    try {
-      const next = await fetchEmbed(pageId, blockId, heading, shareToken);
-      if (mine !== request.current) return;
-      setResult(next);
-      setError("");
-    } catch (e) {
-      if (mine === request.current) setError(documentError(e));
-    } finally {
+    const work = async () => {
+      try {
+        const next = await fetchEmbed(id, block, section, token);
+        if (mine !== request.current) return;
+        setResult(next);
+        setError("");
+      } catch (e) {
+        if (mine === request.current) setError(documentError(e));
+      }
+    };
+    await work().finally(() => {
       if (mine === request.current) setLoading(false);
-    }
-  }, [blocked, pageId, blockId, heading, shareToken]);
+    });
+  };
+  const reload = () => {
+    if (!blocked) load(pageId, blockId, heading, shareToken).catch(documentFailed);
+  };
+  const reloadFromSignal = useEffectEvent(reload);
   useSubscription(() => {
     setResult(null);
     setError("");
     setLoading(false);
-    load().catch(documentFailed);
+    if (!blocked) load(pageId, blockId, heading, shareToken).catch(documentFailed);
     return () => { request.current++; };
-  }, [load]);
+  }, [blocked, pageId, blockId, heading, shareToken]);
   // The section found by its heading's text: its block id is kept from now
   // on (a renamed heading stays embedded).
   const found = result?.section?.id || "";
@@ -181,10 +187,8 @@ export default function PageEmbedView({
     if (editable && onChange && found && !blockId && result?.state === "ok") onChange({ blockId: found });
   }, [editable, onChange, found, blockId, result?.state]);
   // The source changed: the workspace's live signal, or saved in this window.
-  const loadRef = useRef(load);
-  loadRef.current = load;
-  useEffect(() => {
-    if (blocked || shareToken) return;
+  useSubscription(() => {
+    if (blocked || shareToken) return () => {};
     let timer: number | null = null,
       last = 0;
     const changed = (event: Event) => {
@@ -197,7 +201,7 @@ export default function PageEmbedView({
         timer = null;
         if (document.visibilityState === "hidden") return;
         last = Date.now();
-        loadRef.current().catch(documentFailed);
+        reloadFromSignal();
       }, wait);
     };
     window.addEventListener("flowplan:workspace-changed", changed);
@@ -231,7 +235,7 @@ export default function PageEmbedView({
           </span>
         )}
         {shown && (
-          <button type="button" className="icon-button page-embed-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={load}>
+          <button type="button" className="icon-button page-embed-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={reload}>
             <ArrowsClockwise size={15} />
           </button>
         )}
@@ -315,7 +319,7 @@ function EmbedPicker({
   const [outline, setOutline] = useState<EmbedHeading[] | null>(null);
   const [section, setSection] = useState(blockId);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!pageId) input.current?.focus({ preventScroll: true });
   }, [pageId]);
   useEffect(() => {

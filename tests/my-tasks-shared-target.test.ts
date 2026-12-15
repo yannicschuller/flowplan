@@ -28,7 +28,7 @@ const styles = registerHooks({
     return url.endsWith(".css") ? { shortCircuit: true, format: "module", source: "" } : next(url, context);
   },
 });
-const { act, createElement: h, useCallback, useState } = await import("react");
+const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { notifyManager } = await import("@tanstack/react-query");
 const { QueryBoundary } = await import("../modules/ui/ui/query-boundary");
@@ -56,10 +56,10 @@ function picker(id: string) {
   const uid = (name: string) => `${id}-${name}`;
   function Widget({ workspaceId }: { workspaceId: string }) {
     const [target, setTarget] = useState<TaskTarget>({ kind: "page" });
-    const onTarget = useCallback((next: TaskTarget) => {
+    const onTarget = (next: TaskTarget) => {
       writes.push(next);
       setTarget(next);
-    }, []);
+    };
     return h("section", { id }, h(MyTasksAdd, {
       workspaceId, compact: true, personal: { pageId: "notes", canAdd: true, target }, entries: [],
       uid, onTarget, onError, onShow() {}, async onAdded() {},

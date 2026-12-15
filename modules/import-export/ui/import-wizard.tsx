@@ -30,7 +30,7 @@
 // this component's state until the import has started and are never shown
 // again or logged. A failure says what was done and what not. No inline
 // styles (strict CSP): app/import-wizard.css.
-import { useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   BookOpen,
   Books,
@@ -230,7 +230,7 @@ export function ImportWizard<Result, Refresh>({
   onSlack: () => void;
 }) {
   const t = useT();
-  const texts = useMemo(() => sourceTexts(t), [t]);
+  const texts = sourceTexts(t);
   const [step, setStep] = useState(preset ? 1 : 0);
   const [source, setSource] = useState<ImportSourceId | null>(preset ?? null);
   const [query, setQuery] = useState("");
@@ -276,7 +276,8 @@ export function ImportWizard<Result, Refresh>({
   const discardUpload = (id: string) => {
     sendImport(new URLSearchParams({ upload: id, discard: "1" }), null, () => {}).catch((cause) => reportError(actionMessage(cause), { background: true }));
   };
-  const discard = (kept = upload.current) => {
+  const discard = (given?: KeptUpload) => {
+    const kept = given ?? upload.current;
     if (kept.id) discardUpload(kept.id);
     kept.id = undefined;
   };
@@ -333,32 +334,38 @@ export function ImportWizard<Result, Refresh>({
     const mine = ++generation.current;
     setPreview(null);
     setProblem("");
-    try {
-      const file = await bundle(list, id);
-      if (mine !== generation.current) return;
-      const tooLarge = importTooLargeText(t, file, importLimit);
-      if (tooLarge) return setProblem(tooLarge);
-      const kept = again ? upload.current.id : undefined;
-      if (!again) discard();
-      const query = sourceQuery({ workspaceId: workspace.id, spaceId: space, source: id, name: file.name, options: opts, dryRun: true, upload: kept });
-      setChecking(kept ? { phase: "work", share: null } : { phase: "upload", share: 0 });
-      const { job } = jobReply.parse(await sendImport(query, kept ? null : file, (share) => mine === generation.current && setChecking(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share })).catch(importClientFailure));
-      const found: Partial<Preview> = await waitForJob(job, (share, jobStep) => mine === generation.current && setChecking({ phase: "work", share, step: jobStep })).catch(importClientFailure);
-      if (!Array.isArray(found?.warnings)) throw new Error();
-      if (mine !== generation.current) {
-        if (found.upload && found.upload !== upload.current.id) discardUpload(found.upload);
-        return;
-      }
-      upload.current.id = found.upload;
-      setPreview({ ...found, warnings: found.warnings });
-    } catch (error) {
+    const failed = (error: unknown) => {
       if (mine !== generation.current) return;
       // A failed preview drops the kept upload on the server.
       upload.current.id = undefined;
       setProblem(importMessage(error, importLimit));
-    } finally {
+    };
+    const work = async () => {
+      try {
+        const file = await bundle(list, id);
+        if (mine !== generation.current) return;
+        const tooLarge = importTooLargeText(t, file, importLimit);
+        if (tooLarge) return setProblem(tooLarge);
+        const kept = again ? upload.current.id : undefined;
+        if (!again) discard();
+        const query = sourceQuery({ workspaceId: workspace.id, spaceId: space, source: id, name: file.name, options: opts, dryRun: true, upload: kept });
+        setChecking(kept ? { phase: "work", share: null } : { phase: "upload", share: 0 });
+        const { job } = jobReply.parse(await sendImport(query, kept ? null : file, (share) => mine === generation.current && setChecking(share >= 1 ? { phase: "work", share: null } : { phase: "upload", share })).catch(importClientFailure));
+        const found: Partial<Preview> = await waitForJob(job, (share, jobStep) => mine === generation.current && setChecking({ phase: "work", share, step: jobStep })).catch(importClientFailure);
+        if (!Array.isArray(found?.warnings)) return failed(new Error());
+        if (mine !== generation.current) {
+          if (found.upload && found.upload !== upload.current.id) discardUpload(found.upload);
+          return;
+        }
+        upload.current.id = found.upload;
+        setPreview({ ...found, warnings: found.warnings });
+      } catch (error) {
+        failed(error);
+      }
+    };
+    await work().finally(() => {
       if (mine === generation.current) setChecking(null);
-    }
+    });
   };
 
   // What the chosen files hold, by route.
@@ -457,43 +464,52 @@ export function ImportWizard<Result, Refresh>({
     const mine = ++generation.current;
     setConnecting(true);
     setProblem("");
-    try {
-      if (source === "notion") {
-        const found = (await post("notion", { action: "list" })).items || [];
-        if (mine !== generation.current) return;
-        setItems(found);
-        setChosen(new Set(found.map((i) => i.id)));
-      } else {
-        const found = await post("bookstack", { action: "list" });
-        if (mine !== generation.current) return;
-        const shelfList = found.shelves || [];
-        setListing({ shelves: shelfList, books: found.books || [] });
-        setShelves(new Set(shelfList.map((s) => s.id)));
-        setBooks(new Set([...shelfList.flatMap((s) => s.books.map((b) => b.id)), ...(found.books || []).map((b) => b.id)]));
-        setBsPreview(null);
+    const work = async () => {
+      try {
+        if (source === "notion") {
+          const found = (await post("notion", { action: "list" })).items || [];
+          if (mine !== generation.current) return;
+          setItems(found);
+          setChosen(new Set(found.map((i) => i.id)));
+        } else {
+          const found = await post("bookstack", { action: "list" });
+          if (mine !== generation.current) return;
+          const shelfList = found.shelves || [];
+          setListing({ shelves: shelfList, books: found.books || [] });
+          setShelves(new Set(shelfList.map((s) => s.id)));
+          setBooks(new Set([...shelfList.flatMap((s) => s.books.map((b) => b.id)), ...(found.books || []).map((b) => b.id)]));
+          setBsPreview(null);
+        }
+        setStep(2);
+      } catch (error) {
+        if (mine === generation.current) setProblem(failureText(error));
       }
-      setStep(2);
-    } catch (error) {
-      if (mine === generation.current) setProblem(failureText(error));
-    } finally {
+    };
+    await work().finally(() => {
       if (mine === generation.current) setConnecting(false);
-    }
+    });
   };
   const checkBookStack = async () => {
     const mine = ++generation.current;
     setProblem("");
     setChecking({ phase: "work", share: null });
-    try {
-      const { job } = await post("bookstack", { action: "preview", shelves: [...shelves], books: [...books] });
-      if (!job || mine !== generation.current) return;
-      const result: Partial<BookStackPreview> = await waitForJob(job, (share) => mine === generation.current && setChecking({ phase: "work", share })).catch(importClientFailure);
-      if (!Array.isArray(result?.warnings)) throw new Error();
-      if (mine === generation.current) setBsPreview({ ...result, warnings: result.warnings });
-    } catch (error) {
-      if (mine === generation.current) setProblem(failureText(error));
-    } finally {
+    const work = async () => {
+      try {
+        const { job } = await post("bookstack", { action: "preview", shelves: [...shelves], books: [...books] });
+        if (!job || mine !== generation.current) return;
+        const result: Partial<BookStackPreview> = await waitForJob(job, (share) => mine === generation.current && setChecking({ phase: "work", share })).catch(importClientFailure);
+        if (!Array.isArray(result?.warnings)) {
+          if (mine === generation.current) setProblem(failureText(new Error()));
+          return;
+        }
+        if (mine === generation.current) setBsPreview({ ...result, warnings: result.warnings });
+      } catch (error) {
+        if (mine === generation.current) setProblem(failureText(error));
+      }
+    };
+    await work().finally(() => {
       if (mine === generation.current) setChecking(null);
-    }
+    });
   };
 
   /* ---------- Ready to import? ---------- */
@@ -694,10 +710,9 @@ export function ImportWizard<Result, Refresh>({
       // ("Noch einmal prüfen" in step 3).
       if (route === "source") setPreview(null);
       refresh().catch(reportActionError);
-    } finally {
-      running.current = false;
-      setProgress(null);
     }
+    running.current = false;
+    setProgress(null);
   };
   const again = () => {
     resetFound();

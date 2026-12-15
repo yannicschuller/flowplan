@@ -18,7 +18,7 @@
 // table's cells), never over the block after the table.
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
-import { useCallback, useLayoutEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useLayoutEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { CellSelection, mergeCells, splitCell } from "@tiptap/pm/tables";
@@ -142,7 +142,7 @@ export function TableControls({
   convert?: { run: () => void; busy: boolean };
 }) {
   const t = useT();
-  const layer = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const [hovered, setHovered] = useState<Target | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -175,7 +175,7 @@ export function TableControls({
     if (event.pointerType === "touch" || dragRef.current || editor.isDestroyed) return;
     const view = editor.view;
     const target = event.target as Element | null;
-    if (target && layer.current?.contains(target)) return;
+    if (target && layer?.contains(target)) return;
     const cell = target?.closest?.("td, th");
     if (cell && view.dom.contains(cell)) {
       let pos: number;
@@ -200,8 +200,8 @@ export function TableControls({
     }
     // Near the table (on its handles' edges, its bars): it stays.
     setHovered((prev) => {
-      if (!prev || !layer.current) return prev;
-      const origin = layer.current.getBoundingClientRect();
+      if (!prev || !layer) return prev;
+      const origin = layer.getBoundingClientRect();
       const grid = measure(editor, prev.tablePos, origin);
       if (!grid) return null;
       const x = event.clientX - origin.left,
@@ -228,21 +228,19 @@ export function TableControls({
     };
   }, [editor]);
   // Gone with its table.
+  const doc = editor.state.doc;
   useLayoutEffect(() => {
-    if (hovered && !tableAt(editor.state.doc, hovered.tablePos)) setHovered(null);
-    if (menu && !tableAt(editor.state.doc, menu.tablePos)) setMenu(null);
-  });
+    if (hovered && !tableAt(doc, hovered.tablePos)) setHovered(null);
+    if (menu && !tableAt(doc, menu.tablePos)) setMenu(null);
+  }, [doc, hovered, menu]);
 
   // A command on the current state; the editor keeps (or gets back) the focus.
-  const run = useCallback(
-    (command: Command, focus = true) => {
-      if (!editor.isEditable) return false;
-      const ok = command(editor.state, editor.view.dispatch, editor.view);
-      if (focus) editor.view.focus();
-      return ok;
-    },
-    [editor],
-  );
+  const run = (command: Command, focus = true) => {
+    if (!editor.isEditable) return false;
+    const ok = command(editor.state, editor.view.dispatch, editor.view);
+    if (focus) editor.view.focus();
+    return ok;
+  };
 
   const focused = editor.isFocused || !!menu;
   const target: Target | null =
@@ -252,7 +250,7 @@ export function TableControls({
   // Measured only when there is something to place: read while rendering,
   // the layer's box forces the style and layout of the whole document –
   // on every transaction, and while a page opens (#604).
-  const origin = target || selection instanceof CellSelection ? layer.current?.getBoundingClientRect() : undefined;
+  const origin = target || selection instanceof CellSelection ? layer?.getBoundingClientRect() : undefined;
   const grid = target && origin ? measure(editor, target.tablePos, origin) : null;
   let outline: (Box & { cells?: Rect; tablePos: number }) | null = null;
   if (selection instanceof CellSelection && origin) {
@@ -301,14 +299,14 @@ export function TableControls({
   };
   const moveHandle = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const current = dragRef.current;
-    if (!current || current.pointer !== event.pointerId || !layer.current) return;
+    if (!current || current.pointer !== event.pointerId || !layer) return;
     const active = current.active || Math.hypot(event.clientX - current.x, event.clientY - current.y) > 4;
     if (!active) return;
     if (!current.active) {
       setMenu(null);
       run(selectLine(current.tablePos, current.kind, current.from), false);
     }
-    const origin = layer.current.getBoundingClientRect();
+    const origin = layer.getBoundingClientRect();
     const own = measure(editor, current.tablePos, origin);
     if (!own) return;
     // The nearest edge between rows (or columns) to the pointer.
@@ -374,25 +372,6 @@ export function TableControls({
       ...BLOCK_COLOR_NAMES.map((name) => entry(`${name}-background`, true)),
     ];
   };
-  const tableItems = (tablePos: number): BlockMenuItem[] => {
-    const items: BlockMenuItem[] = [
-      {
-        icon: <TextAa />,
-        label: t("Beschriftung", "Caption"),
-        keywords: "caption beschriftung title titel",
-        run: () => { captionToEdit.current = tablePos; },
-      },
-    ];
-    if (convert)
-      items.push({
-        icon: <Database />,
-        label: t("In Datenbank umwandeln", "Convert to database"),
-        keywords: "database datenbank convert umwandeln",
-        disabled: convert.busy,
-        run: () => convert.run(),
-      });
-    return items;
-  };
   const views = (): Record<string, BlockMenuView> => {
     if (!menu) return {};
     const table = tableAt(editor.state.doc, menu.tablePos);
@@ -446,7 +425,21 @@ export function TableControls({
         ? { icon: <Rows />, label: t("Kopfzeile", "Header row"), keywords: "header row kopfzeile überschrift", checked: headers.row, stay: true, run: () => run(toggleHeaderLine(tablePos, "row"), false) }
         : { icon: <Columns />, label: t("Kopfspalte", "Header column"), keywords: "header column kopfspalte", checked: headers.column, stay: true, run: () => run(toggleHeaderLine(tablePos, "column"), false) },
       "separator",
-      ...tableItems(tablePos),
+      {
+        icon: <TextAa />,
+        label: t("Beschriftung", "Caption"),
+        keywords: "caption beschriftung title titel",
+        run: () => { captionToEdit.current = tablePos; },
+      },
+      ...(convert
+        ? [{
+            icon: <Database />,
+            label: t("In Datenbank umwandeln", "Convert to database"),
+            keywords: "database datenbank convert umwandeln",
+            disabled: convert.busy,
+            run: () => convert.run(),
+          }]
+        : []),
     ];
     return {
       main: { title: row ? t("Zeile", "Row") : t("Spalte", "Column"), items },
@@ -584,7 +577,7 @@ export function TableControls({
     );
   }
   return (
-    <div ref={layer} className={`table-controls${drag?.active ? " dragging" : ""}`}>
+    <div ref={setLayer} className={`table-controls${drag?.active ? " dragging" : ""}`}>
       {outline && <div className="table-selection-outline pointer-events-none" style={{ left: outline.left, top: outline.top, width: outline.right - outline.left, height: outline.bottom - outline.top }} aria-hidden />}
       {bars}
       {handles}

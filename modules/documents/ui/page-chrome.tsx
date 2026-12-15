@@ -7,6 +7,7 @@
 // sub-pages. What only the main frame has (the page menu in the top bar,
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useEffect, useState, type ReactNode } from "react";
@@ -116,8 +117,8 @@ export function PageHeader({
     setSuggest(false);
     setDismissed(titleHintDismissed(page.id));
   }, [page.id]);
-  useEffect(() => {
-    if (!titles) return;
+  useSubscription(() => {
+    if (!titles) return () => {};
     const open = (e: Event) => (e as CustomEvent<string>).detail === page.id && setSuggest(true);
     window.addEventListener("flowplan:suggest-title", open);
     return () => window.removeEventListener("flowplan:suggest-title", open);

@@ -379,7 +379,7 @@ async function withHomeLayout(ctx: SceneContext, widgets: object[], show: () => 
       await ctx.command({ action: "home.reset", workspaceId: ctx.ids.workspaceId });
     }
   });
-  homeLayoutTurn = turn.catch(() => {});
+  homeLayoutTurn = Promise.allSettled([turn]);
   await turn;
 }
 
@@ -567,7 +567,7 @@ const pages: Scene[] = [
     steps: async (page, ctx) => {
       const [id] = await seedMeetings(ctx);
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls", "guestlinks"] });
-      await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" }).catch(() => {});
+      await Promise.allSettled([ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" })]);
       await page.route("**/api/scheduling/meeting?*", async (route) => {
         const answer = await route.fetch();
         const m = await answer.json();
@@ -1290,8 +1290,8 @@ const editorScenes: Scene[] = [
     title: "Tag suggestions after #",
     covers: ["modules/documents/ui/tag-mention-suggest.tsx"],
     steps: async (page, ctx) => {
-      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Launch", color: "teal", icon: "icon:Rocket" }).catch(() => undefined);
-      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Landing page", color: "purple" }).catch(() => undefined);
+      await Promise.allSettled([ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Launch", color: "teal", icon: "icon:Rocket" })]);
+      await Promise.allSettled([ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Landing page", color: "purple" })]);
       const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
       const launch = listing.tags.find((x) => x.name === "Launch")!;
       await editorWith(page, ctx, `<p>Plan for the <span data-tag="${launch.id}" class="tag-mention">#Launch</span> week.</p><p>Bravo</p>`);
@@ -1308,7 +1308,7 @@ const editorScenes: Scene[] = [
     covers: ["modules/documents/ui/tag-look-dialog.tsx"],
     steps: async (page, ctx) => {
       const name = "Launch";
-      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name, color: "teal", icon: "icon:Rocket" }).catch(() => undefined);
+      await Promise.allSettled([ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name, color: "teal", icon: "icon:Rocket" })]);
       const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
       const tag = listing.tags.find((x) => x.name === name)!;
       await ctx.open(`#tags/${tag.id}`);
@@ -2581,7 +2581,7 @@ const dialogScenes: Scene[] = [
         ["Website", "url"],
       ];
       for (const [name, type, options] of properties)
-        await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, name, type, ...(!!options && { options }) }).catch(() => undefined);
+        await Promise.allSettled([ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, name, type, ...(!!options && { options }) })]);
       const source = await ctx.fixture({ title: "Kickoff {{Client}}", html: "<h1>Kickoff with {{Client}}</h1><p>Deal size {{Deal size}}, stage {{Stage}}.</p>" });
       await ctx.command({
         action: "page.properties",

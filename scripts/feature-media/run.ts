@@ -87,9 +87,9 @@ const LANGUAGE: Record<MediaLocale, { locale: string; accept: string; env: Recor
 };
 
 async function settlePage(page: Page, idle = 2500) {
-  await page.waitForLoadState("networkidle", { timeout: idle }).catch(() => {});
-  await page.evaluate(() => document.fonts.ready).catch(() => {});
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+  await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: idle })]);
+  await Promise.allSettled([page.evaluate(() => document.fonts.ready)]);
+  await Promise.allSettled([page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))]);
 }
 
 async function main() {
@@ -128,7 +128,7 @@ async function main() {
           if (!response.ok()) throw new Error(`${data.action}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
           return response.json();
         };
-        await command({ action: "profile.settingsLevel", level: "expert" }).catch(() => {});
+        await Promise.allSettled([command({ action: "profile.settingsLevel", level: "expert" })]);
         const boot = await (await api.get("/api/bootstrap")).json();
         const ids: DemoIds = { userId: boot.user.id, ...base };
         const storage = await api.storageState();
@@ -153,8 +153,8 @@ async function main() {
           }
         await api.dispose();
       } finally {
-        await browser?.close().catch(() => {});
-        await server.stop().catch(() => {});
+        await Promise.allSettled([browser?.close()]);
+        await Promise.allSettled([server.stop()]);
       }
     }
   } finally {
@@ -279,12 +279,12 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
     return { seconds: video.seconds, video: video.size, still: still.size };
   } catch (error) {
     // What was on screen, for --keep-frames.
-    if (o.keepFrames) await context.pages()[0]?.screenshot({ path: join(dir, "failed.png") }).catch(() => {});
+    if (o.keepFrames) await Promise.allSettled([context.pages()[0]?.screenshot({ path: join(dir, "failed.png") })]);
     throw error;
   } finally {
     if (demoCtx && demo.after) await demo.after(demoCtx).catch((e) => console.warn(`  after: ${String((e as Error)?.message || e).split("\n")[0]}`));
-    await context.close().catch(() => {});
-    for (const id of created) await o.command({ action: "page.delete", pageId: id }).catch(() => {});
+    await Promise.allSettled([context.close()]);
+    for (const id of created) await Promise.allSettled([o.command({ action: "page.delete", pageId: id })]);
     if (!o.keepFrames) rmSync(dir, { recursive: true, force: true });
   }
 }

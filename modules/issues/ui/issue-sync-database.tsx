@@ -114,9 +114,8 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
       applyStatus(await request());
     } catch (error) {
       setMessage(errorMessage(error) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const fields = database.fields;
   const choose = (types: string[], value: string, set: (id: string) => void, extra?: { value: string; label: string }) => (

@@ -10,7 +10,7 @@
 //                      a badge for missed calls not yet seen on this device.
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { displayDateTime, displayTime } from "@/modules/shared/display-date";
-import { useCallback, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { ArrowDownLeft, ArrowUpRight, PhoneDisconnect, PhoneSlash, PhoneCall, Phone } from "@phosphor-icons/react";
 import type { AttendanceView, CallLogEntry } from "@/modules/calls/history";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -114,14 +114,14 @@ export function CallLog({ workspaceId, channelId, onOpen }: { workspaceId: strin
   );
   const entries = query.data?.entries;
   const error = query.error && errorView(classifyError(query.error).kind).title;
-  const markSeen = useCallback((node: HTMLElement | null) => {
+  const markSeen = (node: HTMLElement | null) => {
     if (!node || !entries) return;
     try {
       localStorage.setItem(SEEN_KEY, String(Date.now()));
     } catch {
       console.warn("Call log read time could not be saved");
     }
-  }, [entries]);
+  };
   if (error) return <p className={hint("warn")}>{error}</p>;
   if (!entries) return <p className={hint("subtle")}>{t("Lädt …", "Loading …")}</p>;
   if (!entries.length) return <p ref={markSeen} className={hint("subtle")}>{t("Noch keine Anrufe.", "No calls yet.")}</p>;

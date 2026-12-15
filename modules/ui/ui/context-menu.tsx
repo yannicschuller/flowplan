@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useSubscription } from "./effects";
+import { useEffectEvent, useRef, type ReactNode } from "react";
 import { safeInsets } from "./safe-area";
 
 // `checked`: one of a choice (a colour), as a radio item. `hint`: a quieter
@@ -10,10 +11,9 @@ export type ContextMenuItem = { icon: ReactNode; label: string; run: () => void;
 // scrolling or a click elsewhere close it.
 export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: ContextMenuItem[]; onClose: () => void }) {
   const menu = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const shut = () => close.current();
+  const closeFromListener = useEffectEvent(onClose);
+  useSubscription(() => {
+    const shut = () => closeFromListener();
     // Scrolling closes the menu – not the layout settling right after opening.
     const opened = Date.now();
     const scrolled = () => Date.now() - opened > 300 && shut();

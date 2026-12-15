@@ -99,12 +99,11 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       setMessage(done);
     } catch (e) {
       setMessage(calendarError(e instanceof Error ? e : undefined));
-    } finally {
-      // Also after a failed run: its error is part of the status now.
-      setActing(false);
-      setRefreshing(true);
-      load();
     }
+    // Also after a failed run: its error is part of the status now.
+    setActing(false);
+    setRefreshing(true);
+    load();
   };
   if (!status) return <p className="muted">{message || t("Lädt …", "Loading …")}</p>;
   const { dated, here, mapping, taken } = syncDialogState({ status, pageId, fields, views, viewId, connectionId, calendarId });

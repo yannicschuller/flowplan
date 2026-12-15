@@ -43,7 +43,7 @@ async function shots(page: Page, name: string) {
 }
 const dismissWelcome = async (page: Page) => {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 };
 
 test("a PDF at full width: its pages with paging, compact and back", async ({ page }, info) => {

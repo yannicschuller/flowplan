@@ -3,7 +3,7 @@
 // full screen, and follows the click links of its elements (with hints
 // where one can click, back, restart and Esc). Links are set in the style
 // bar ("Bei Klick → …"); a small badge on the board shows them.
-import { useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState, useMemo } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { ArrowCounterClockwise, ArrowLeft, CursorClick, X } from "@phosphor-icons/react";
@@ -40,16 +40,16 @@ export function PrototypePlayer({
 }) {
   const t = useT();
   const colors = useBoardColors();
-  const frames = useMemo(() => prototypeFrames(items), [items]);
+  const frames = prototypeFrames(items);
   const frameIds = useMemo(() => new Set(frames.map((f) => f.id)), [frames]);
   const first = start && frameIds.has(start) ? start : frames[0]?.id;
   const [history, setHistory] = useState<string[]>(first ? [first] : []);
   const [hint, setHint] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const current = frames.find((f) => f.id === history[history.length - 1]) || frames[0];
-  const map = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
-  const content = useMemo(() => (current ? frameContents(current, items).sort((a, b) => (a.z || 0) - (b.z || 0)) : []), [current, items]);
-  const spots = useMemo(() => (current ? hotspots(current, items) : []), [current, items]);
+  const map = new Map(items.map((i) => [i.id, i]));
+  const content = useMemo(() => current ? frameContents(current, items).sort((a, b) => (a.z || 0) - (b.z || 0)) : [], [current, items]);
+  const spots = useMemo(() => current ? hotspots(current, items) : [], [current, items]);
   const hideHint = useEffectEvent((shownAt: string[]) => {
     if (shownAt === history) setHint(false);
   });

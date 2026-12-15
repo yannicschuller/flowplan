@@ -222,7 +222,7 @@ export function MediaLibrary({
     const request = ++requested.current;
     setLoading(true);
     setError("");
-    try {
+    const fetchPage = async () => {
       const response = await fetch(
         `/api/media?${new URLSearchParams({
           workspace: workspaceId,
@@ -246,11 +246,13 @@ export function MediaLibrary({
       setUnused(data.unused || 0);
       setUnusedDeletable(data.unusedDeletable || 0);
       setDuplicates(data.duplicates || 0);
+    };
+    try {
+      await fetchPage();
     } catch (e) {
       if (!signal.aborted && request === requested.current && e instanceof Error && e.name !== "AbortError") setError(e.message);
-    } finally {
-      if (!signal.aborted && request === requested.current) setLoading(false);
     }
+    if (!signal.aborted && request === requested.current) setLoading(false);
   }, [workspaceId, kind, usage, query]);
   const firstPage = useCallback((signal: AbortSignal) => {
     active.current = signal;
@@ -284,28 +286,30 @@ export function MediaLibrary({
   async function trash(ids: string[]) {
     if (!ids.length || busy) return;
     setBusy(true);
-    try {
+    const work = async () => {
       const result = await act({ action: "file.delete", fileIds: ids });
       if (result) {
         moved(result.files ?? ids.length);
         setReload((n) => n + 1);
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   async function trashUnused() {
     setBusy(true);
-    try {
+    const work = async () => {
       const result = await act({ action: "files.deleteUnused", workspaceId, kind, query });
       if (result) {
         setConfirmUnused(false);
         moved(result.files ?? 0);
         setReload((n) => n + 1);
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   const selectable = items.filter((i) => i.canDelete);
   return (

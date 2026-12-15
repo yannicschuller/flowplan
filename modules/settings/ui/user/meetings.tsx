@@ -5,7 +5,7 @@
 // glossary the speech recognition gets (names, acronyms) and the languages
 // the meetings are held in (#778).
 // Members read, owners change.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
@@ -31,7 +31,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
   const [daysDraft, setDaysDraft] = useState<string | null>(null);
   const locale = useLocale();
   // A language's name in the interface language, next to its own name.
-  const languageName = useMemo(() => {
+  const languageName = (() => {
     let names: Intl.DisplayNames | null = null;
     try {
       names = new Intl.DisplayNames([locale], { type: "language" });
@@ -42,7 +42,7 @@ function MeetingSettingsForm({ workspaceId }: { workspaceId: string }) {
       const name = names?.of(code === "zh" ? "zh-Hans" : code) || "";
       return name && name !== code ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : "";
     };
-  }, [locale]);
+  })();
   if (read.isError && !settings) {
     return (
       <p role="alert">

@@ -116,7 +116,7 @@ fixedToolbarTest("the shipped draw.io edits a diagram on Flowplan's origin, also
   // The app's own files, as the offline copy stores them (modules/offline/ui/offline.ts storeApp).
   await page.evaluate(async () => {
     const assets = (await (await fetch("/api/offline/assets")).json()) as { files: { path: string }[] };
-    for (const file of assets.files) await fetch(file.path).catch(() => undefined);
+    for (const file of assets.files) await Promise.allSettled([fetch(file.path)]);
   });
 
   // Without a connection (aborting cuts the service worker's own requests

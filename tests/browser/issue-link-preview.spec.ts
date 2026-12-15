@@ -97,7 +97,7 @@ test("issue links show their state at the link and a card on hover", async ({ pa
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
-      await card.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished.catch(() => {}))));
+      await card.evaluate((node) => Promise.allSettled(node.getAnimations().map((a) => a.finished)));
       const box = (await card.boundingBox())!;
       await page.screenshot({ path: `${shots}/issue-card-${scheme}.png`, clip: { x: Math.max(0, box.x - 160), y: Math.max(0, box.y - 70), width: box.width + 320, height: box.height + 110 } });
     }

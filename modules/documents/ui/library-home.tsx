@@ -7,7 +7,8 @@
 // person may see (the bootstrap's, modules/document-model/library.ts); no permissions of its
 // own: "Wer sieht dieses Regal?" leads to the space's access, a book's to
 // its page sharing. Loaded when the library opens.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, useMemo } from "react";
 import { BookOpen, Books, CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";
@@ -56,7 +57,7 @@ export default function LibraryHome({
   onManageShelf: (space: Space) => void;
 }) {
   const t = useT();
-  const { personal, shared } = useMemo(() => libraryShelves(spaces, pages, userId), [spaces, pages, userId]);
+  const { personal, shared } = libraryShelves(spaces, pages, userId);
   const shelfIds = useMemo(() => [...personal, ...shared].map((s) => s.space.id), [personal, shared]);
   const [query, setQuery] = useState("");
   const books = [...personal, ...shared].reduce((n, s) => n + s.books.length, 0);
@@ -199,10 +200,7 @@ function ContinueReading({ pages, shelfIds, visits, workspaceId, clock }: { page
   const t = useT();
   const locale = useLocale();
   const id = useId();
-  const local = useMemo<Reading[]>(
-    () => readingNow(pages, shelfIds, visits).map((r) => ({ spaceId: r.spaceId, book: r.book, page: r.page, position: r.position, total: r.total, seenAt: r.seenAt })),
-    [pages, shelfIds, visits],
-  );
+  const local: Reading[] = readingNow(pages, shelfIds, visits).map((r) => ({ spaceId: r.spaceId, book: r.book, page: r.page, position: r.position, total: r.total, seenAt: r.seenAt }));
   const [remote, setRemote] = useState<Reading[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -347,7 +345,7 @@ function GroupedResults({ workspaceId, query }: { workspaceId: string; query: st
   const [closed, setClosed] = useState<ReadonlySet<Group>>(new Set());
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
+  useSubscription(() => {
     const controller = new AbortController();
     setFound(null);
     setFailed(false);

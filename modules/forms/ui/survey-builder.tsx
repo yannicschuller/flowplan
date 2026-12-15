@@ -132,7 +132,7 @@ export function SurveyBuilder({
   const t = useT();
   const de = useLocale();
   const config = form?.config;
-  const initial = useMemo(() => surveyFromForm(fields, config ?? formConfigSchema.parse({}), de), [fields, config, de]);
+  const [initial] = useState(() => surveyFromForm(fields, config ?? formConfigSchema.parse({}), de));
   const [survey, setSurvey] = useState<Survey>({ ...initial.survey, enabled: true });
   const [texts, setTexts] = useState<Texts>(initial.texts);
   const [formTexts, setFormTexts] = useState({
@@ -250,20 +250,20 @@ export function SurveyBuilder({
     });
   };
   const latestSave = useEffectEvent(save);
-  const liveRevision = useLiveRef(revision);
+  const liveRevisionRef = useLiveRef(revision);
   useSubscription(() => {
     const ready = editable && dirty && status !== "saving" && !problem && failedRevision.current !== revision;
     const timer = ready ? setTimeout(() => {
-      if (liveRevision.current === revision) latestSave().catch(console.error);
+      if (liveRevisionRef.current === revision) latestSave().catch(console.error);
     }, 900) : undefined;
     return () => {
       clearTimeout(timer);
       // Closing the builder right after typing still saves.
-      if (liveRevision.current === null && dirty && !problem) latestSave().catch(console.error);
+      if (liveRevisionRef.current === null && dirty && !problem) latestSave().catch(console.error);
     };
-  }, [revision, liveRevision, dirty, status, problem, editable]);
+  }, [revision, liveRevisionRef, dirty, status, problem, editable]);
   // Fields for the preview: saved ones plus drafts of new questions.
-  const previewFields: Field[] = useMemo(() => {
+  const previewFields: Field[] = (() => {
     const list = [...fields];
     for (const q of items.filter(isQuestion)) {
       const text = texts[q.id];
@@ -277,7 +277,7 @@ export function SurveyBuilder({
       else set(q.field, text?.title || "", text?.options);
     }
     return list;
-  }, [fields, items, texts]);
+  })();
   const previewSurvey = { ...survey, items: items.map((i) => (isQuestion(i) ? { ...i, title: texts[i.id]?.title || "" } : i)) };
   // A public survey on the address for public pages (#819, modules/publishing/public-pages.ts).
   const link = form?.token ? formLink(form.token, share.public) : "";

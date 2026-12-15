@@ -55,7 +55,7 @@ async function fixture(page: Page) {
 // place, a row's cell is where it is measured (not under the header).
 async function settled(page: Page) {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.evaluate(() => Promise.all([...document.querySelectorAll(".phone-tools")].flatMap((bar) => bar.getAnimations().map((a) => a.finished.catch(() => null)))));
+  await page.evaluate(() => Promise.allSettled([...document.querySelectorAll(".phone-tools")].flatMap((bar) => bar.getAnimations().map((a) => a.finished))));
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 

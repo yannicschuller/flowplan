@@ -10,7 +10,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { errorText } from "@/modules/platform/error-message";
 import type { NewItem, BoardApi } from "@/modules/whiteboards/ui/board-api";
 export type { BoardApi } from "@/modules/whiteboards/ui/board-api";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode, useMemo } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Y from "yjs";
 import {
@@ -100,15 +100,27 @@ function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>) {
   return list;
 }
 
+// `version` is only an input: it changes when the canvas is resized, so the
+// compiler re-measures instead of caching the box on the element.
+function canvasBox(canvas: SVGSVGElement | null | undefined, _version: number) {
+  return canvas?.getBoundingClientRect();
+}
+
+class LiveBoard {
+  constructor(
+    private readonly live: { current: BoardApi | null },
+    private readonly fallback: BoardApi,
+  ) {}
+  get current() {
+    return this.live.current ?? this.fallback;
+  }
+}
+
 export function useBoardExtras(api: BoardApi) {
   const t = useT();
   const { items, byId, selection, editable, presenting, slides, framesOpen, setFramesOpen } = api;
-  const ref = useLiveRef(api);
-  const board = {
-    get current() {
-      return ref.current ?? api;
-    },
-  };
+  const liveRef = useLiveRef(api);
+  const board = new LiveBoard(liveRef, api);
   const [entered, setEntered] = useState<string | null>(null),
     [minimap, setMinimap] = useState(() => stored("flowplan-board-minimap")),
     [searchOpen, setSearchOpen] = useState(false),
@@ -127,8 +139,8 @@ export function useBoardExtras(api: BoardApi) {
 
   // ---- flying to elements, element links ----
   const flyTo = useCallback((item: WhiteboardItem) => {
-    if (!ref.current) return;
-    const { container, moveCamera, fitToContent, byId: map } = ref.current;
+    if (!liveRef.current) return;
+    const { container, moveCamera, fitToContent, byId: map } = liveRef.current;
     if (item.type === "frame") {
       const rect = container.current?.getBoundingClientRect();
       if (!rect) return;
@@ -143,37 +155,34 @@ export function useBoardExtras(api: BoardApi) {
       if (rect) moveCamera({ zoom, x: box.x + box.w / 2 - rect.width / zoom / 2, y: box.y + box.h / 2 - rect.height / zoom / 2 });
       else fitToContent([item]);
     }
-  }, [ref]);
+  }, [liveRef]);
   const jump = useCallback(
     (itemId: string) => {
-      if (!ref.current) return;
-      const { folding } = ref.current;
-      const item = ref.current.byId.get(itemId) ?? folding.stored(itemId);
+      if (!liveRef.current) return;
+      const { folding } = liveRef.current;
+      const item = liveRef.current.byId.get(itemId) ?? folding.stored(itemId);
       if (!item) {
-        ref.current.onError(t("Dieses Element gibt es auf dem Board nicht mehr.", "This element is no longer on the board."));
+        liveRef.current.onError(t("Dieses Element gibt es auf dem Board nicht mehr.", "This element is no longer on the board."));
         return;
       }
       // An element in a collapsed frame: the frame opens (#455).
       flyTo(folding.reveal(itemId) ? (folding.stored(itemId) ?? item) : item);
-      ref.current.setSelection(new Set(selectionUnit(item, ref.current.items, null)));
+      liveRef.current.setSelection(new Set(selectionUnit(item, liveRef.current.items, null)));
     },
-    [flyTo, t, ref],
+    [flyTo, t, liveRef],
   );
   useSubscription(() => {
     const timer = flashed ? setTimeout(() => setFlashed(null), 2400) : undefined;
     return () => clearTimeout(timer);
   }, [flashed]);
-  const copyLink = useCallback(
-    (itemId: string) => {
-      if (!ref.current) return;
-      const link = elementLink(location.origin, ref.current.pageId, itemId);
-      navigator.clipboard
-        ?.writeText(link)
-        .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
-        .catch(() => showToast({ text: link }));
-    },
-    [t, ref],
-  );
+  const copyLink = (itemId: string) => {
+    if (!liveRef.current) return;
+    const link = elementLink(location.origin, liveRef.current.pageId, itemId);
+    navigator.clipboard
+      ?.writeText(link)
+      .then(() => showToast({ text: t("Link kopiert", "Link copied") }))
+      .catch(() => showToast({ text: link }));
+  };
 
   // ---- pointer on links and buttons inside elements ----
   function onPointerDownCapture(e: React.PointerEvent): boolean {
@@ -305,8 +314,8 @@ export function useBoardExtras(api: BoardApi) {
   );
   // Collapsed frames are searched too; a hit in one opens it (#455).
   const allItems = api.folding.all;
-  const matches = useMemo(() => (searchOpen ? searchBoard(allItems, query, ctx) : []), [searchOpen, allItems, query, ctx]);
-  const current = matches.length ? matches[Math.min(hit, matches.length - 1)] : undefined;
+  const matches = useMemo(() => searchOpen ? searchBoard(allItems, query, ctx) : [], [searchOpen, allItems, query, ctx]);
+  const currentId = matches[Math.min(hit, matches.length - 1)]?.id;
   const lastFlown = useRef("");
   // #page=<board>&item=<element>: open zoomed to the element, also when the
   // hash changes on the open board. The element part then leaves the
@@ -315,7 +324,7 @@ export function useBoardExtras(api: BoardApi) {
   useSubscription(() => {
     const go = () => {
       const target = parsePageLocation(location.hash);
-      if (!target?.itemId || target.pageId !== ref.current?.pageId) return;
+      if (!target?.itemId || target.pageId !== liveRef.current?.pageId) return;
       const id = target.itemId;
       history.replaceState(null, "", `${location.pathname}${location.search}#page=${target.pageId}`);
       requestAnimationFrame(() => {
@@ -327,34 +336,31 @@ export function useBoardExtras(api: BoardApi) {
       linked.current = jump;
       go();
     }
-    if (current && ref.current && lastFlown.current !== `${query}:${current.id}`) {
-      lastFlown.current = `${query}:${current.id}`;
-      const { folding } = ref.current;
-      const item = folding.reveal(current.id) ? folding.stored(current.id) : (ref.current.byId.get(current.id) ?? folding.stored(current.id));
+    if (currentId && liveRef.current && lastFlown.current !== `${query}:${currentId}`) {
+      lastFlown.current = `${query}:${currentId}`;
+      const { folding } = liveRef.current;
+      const item = folding.reveal(currentId) ? folding.stored(currentId) : (liveRef.current.byId.get(currentId) ?? folding.stored(currentId));
       if (item) flyTo(item);
     }
     window.addEventListener("hashchange", go);
     return () => window.removeEventListener("hashchange", go);
-  }, [jump, ref, current, query, flyTo]);
+  }, [jump, liveRef, currentId, query, flyTo]);
   const step = (delta: number) => {
     if (!matches.length) return;
     lastFlown.current = "";
     setHit((h) => (Math.min(h, matches.length - 1) + delta + matches.length) % matches.length);
   };
-  const tags = useMemo(() => boardTags(items), [items]);
+  const tags = boardTags(items);
   const closeSearch = () => {
     setSearchOpen(false);
     setTag("");
     lastFlown.current = "";
-    requestAnimationFrame(() => ref.current?.container.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => liveRef.current?.container.current?.focus({ preventScroll: true }));
   };
 
   // ---- presentation ----
   const currentSlide = presenting !== null ? slides[presenting] : undefined;
-  const stage = useMemo(
-    () => (currentSlide ? frameMembers(currentSlide, items, (end) => connectorPoint(end, byId)) : null),
-    [currentSlide, items, byId],
-  );
+  const stage = currentSlide ? frameMembers(currentSlide, items, (end) => connectorPoint(end, byId)) : null;
   const openPresenter = useBoardPresenter({
     active: presenting !== null,
     index: presenting ?? 0,
@@ -498,7 +504,8 @@ export function useBoardExtras(api: BoardApi) {
   const [pdfPick, setPdfPick] = useState<{ file: File; at: Point } | null>(null);
   // Web addresses: link cards, previews in table cells, players (#455).
   const links = useBoardLinks(api, addEmbed);
-  const addPdf = async (file: File, at = api.center()) => {
+  const addPdf = async (file: File, pos?: Point) => {
+    const at = pos === undefined ? api.center() : pos;
     if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
       api.onError(t("Das ist keine PDF-Datei.", "This is not a PDF file."));
       return;
@@ -594,7 +601,7 @@ export function useBoardExtras(api: BoardApi) {
           const item = byId.get(m.id);
           const box = item ? contentBounds([item], byId) : null;
           if (!box) return null;
-          const active = m.id === current?.id;
+          const active = m.id === currentId;
           return (
             <rect
               key={`hit-${m.id}`}
@@ -639,8 +646,17 @@ export function useBoardExtras(api: BoardApi) {
     </>
   );
 
+  // The minimap's frame follows the canvas size, also when the window or a panel resizes it.
+  const [canvasVersion, setCanvasVersion] = useState(0);
+  const canvas = api.svg.current;
+  useSubscription(() => {
+    if (!canvas || globalThis.ResizeObserver === undefined) return () => {};
+    const observer = new ResizeObserver(() => setCanvasVersion((n) => n + 1));
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [canvas]);
   const viewport = (() => {
-    const rect = api.svg.current?.getBoundingClientRect();
+    const rect = canvasBox(canvas, canvasVersion);
     return { x: api.view.x, y: api.view.y, w: (rect?.width || 800) / z, h: (rect?.height || 600) / z };
   })();
   const sequence = frameSequence(items);

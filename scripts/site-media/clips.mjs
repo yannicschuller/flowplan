@@ -195,7 +195,7 @@ const MIA = {
     await drag("Press kit", /^Planned/);
     await drag("Migration dry run", /^In progress/);
     // Until the "… moved" notices of the setup are gone.
-    await page.getByText(/ moved$|verschoben$/).first().waitFor({ state: "hidden", timeout: 20_000 }).catch(() => {});
+    await Promise.allSettled([page.getByText(/ moved$|verschoben$/).first().waitFor({ state: "hidden", timeout: 20_000 })]);
     await sleep(500);
     const act = async () => {
       await sleep(600);
@@ -375,7 +375,7 @@ for (const c of NAMES) {
     await act.after?.();
   } catch (e) {
     console.error(c.name, e.message.split("\n")[0]);
-    await page.screenshot({ path: join(DIR, "raw", `${c.name}-failed.png`) }).catch(() => {});
+    await Promise.allSettled([page.screenshot({ path: join(DIR, "raw", `${c.name}-failed.png`) })]);
   }
   await ctx.close();
 }

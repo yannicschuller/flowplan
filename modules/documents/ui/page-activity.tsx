@@ -62,6 +62,8 @@ export function FollowButton({
 const READERS_SHOWN = 20;
 
 export function ReadersButton({ readers }: { readers: Reader[] }) {
+  // "ago" reads the clock; the compiler would cache it on `readers`.
+  "use no memo";
   const t = useT();
   const locale = useLocale();
   const others = readers.filter((r) => !r.self);
@@ -110,6 +112,8 @@ export function SinceVisitBanner({
   since: SinceVisit;
   onDismiss: () => void;
 }) {
+  // "ago" reads the clock; the compiler would cache it on `since`.
+  "use no memo";
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);

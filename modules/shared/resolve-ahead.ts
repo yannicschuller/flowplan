@@ -33,8 +33,12 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
         }
         answers.set(key, null);
         // Awaited below; noted here so that a failure waiting its turn is not "unhandled".
-        result.catch(() => {});
-        pending.push(async () => void answers.set(key, await result));
+        const settled = Promise.allSettled([result]);
+        pending.push(async () => {
+          const [answer] = await settled;
+          if (answer.status === "rejected") throw answer.reason;
+          answers.set(key, answer.value);
+        });
         return null;
       };
     }
@@ -48,7 +52,9 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
       output = undefined as T;
     }
     if (!pending.length) return output;
-    if (output instanceof Promise) output.catch(() => {});
+    if (output instanceof Promise) output.catch((error) => {
+      if (!(error instanceof TypeError)) console.debug("Provisional render failed");
+    });
     for (const resolve of pending) await resolve();
     if (round >= rounds) return render(sync as C);
   }

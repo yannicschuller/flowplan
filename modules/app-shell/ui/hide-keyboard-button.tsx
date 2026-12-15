@@ -7,9 +7,10 @@
 // the dialogs; placed from the top like the docked toolbar (app/globals.css,
 // .hide-keyboard-fab – iOS 26 places bottom: against the height from before
 // the keyboard).
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { CaretDown, Keyboard } from "@phosphor-icons/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { typing, useSoftKeyboard } from "./mobile-tab-bar";
@@ -56,10 +57,10 @@ export function HideKeyboardButton() {
   };
   useEventListener(fab, "pointerdown", hold);
   useEventListener(fab, "mousedown", hold);
-  useEffect(() => {
+  useSubscription(() => {
     if (!keyboardOpen) {
       setShown(false);
-      return;
+      return () => {};
     }
     // Checked again after focus and viewport changes, once React has drawn
     // (or removed) a toolbar's button.
@@ -92,8 +93,8 @@ export function HideKeyboardButton() {
   // button is. A dialog well above it keeps its own height (design review:
   // the footnote dialog had a large empty strip at its end).
   const visible = keyboardOpen && shown;
-  useEffect(() => {
-    if (!visible || !fab) return;
+  useSubscription(() => {
+    if (!visible || !fab) return () => {};
     const root = document.documentElement;
     let frame = 0;
     const check = () => {

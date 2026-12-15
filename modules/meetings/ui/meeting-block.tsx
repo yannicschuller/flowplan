@@ -16,7 +16,7 @@
 // (a failure: process again); "continue recording" lives in the menu.
 import { useMeetingSettings, useMeetingTextField } from "./meeting-settings-query";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useCallback, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, Fragment } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore, Fragment } from "react";
 import { createPortal } from "react-dom";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import {
@@ -215,7 +215,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const [gear, setGear] = useState<HTMLButtonElement | null>(null);
   const [plus, setPlus] = useState<HTMLButtonElement | null>(null);
   const [calendar, setCalendar] = useState<HTMLButtonElement | null>(null);
-  const system = useMemo(() => systemAudioSupport(), []);
+  const system = systemAudioSupport();
   const unlocked = useTranscriptUnlocked(meetingId);
   const language: MeetingLanguage | null = isOneOf(MEETING_LANGUAGES, String(node.attrs.language)) ? node.attrs.language : null;
   // The language menu offers the workspace's meeting languages (#778; all
@@ -227,7 +227,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const position = () => (z.util.getParsedType(getPos) === "function" ? getPos() : undefined);
 
   // A block without id (old paste) or a copy of another block: its own id.
-  const renew = useCallback(() => updateAttributes({ meetingId: crypto.randomUUID() }), [updateAttributes]);
+  const renew = () => updateAttributes({ meetingId: crypto.randomUUID() });
   const repairId = !validMeetingId(meetingId) && canEdit ? renew : null;
   useSubscription(() => {
     if (!validMeetingId(meetingId)) repairId?.();
@@ -260,8 +260,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   }, [status, load]);
   // ---- Citation chips: hover and click (they are document content) ----
   const segmentElement = useCallback((sid: string) => root.current?.querySelector<HTMLElement>(`[data-meeting-part="transcript"] [data-segment="${CSS.escape(sid)}"]`) || null, []);
-  const openSegment = useCallback(
-    (sid: string) => {
+  const openSegment = useCallback((sid: string) => {
       setTab("transcript");
       requestAnimationFrame(() => {
         const el = segmentElement(sid);
@@ -289,9 +288,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           });
         }
       });
-    },
-    [status, segmentElement, setTab, setShowHidden],
-  );
+    }, [status, segmentElement, setTab, setShowHidden]);
   useSubscription(() => {
     const el = root.current;
     const chip = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLElement>("sup[data-meeting-cite]") : null;
@@ -472,10 +469,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       await load();
     } catch (error) {
       handle(error instanceof Error ? error : undefined);
-    } finally {
-      setUpload(null);
-      if (files.current) files.current.value = "";
     }
+    setUpload(null);
+    if (files.current) files.current.value = "";
   };
   const playConsent = () => {
     if (globalThis.speechSynthesis === undefined) return;
@@ -576,9 +572,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       setAnswer({ text, sids });
     } catch (error) {
       handle(error instanceof Error ? error : undefined);
-    } finally {
-      setAsking(false);
     }
+    setAsking(false);
   };
   const answerParts = (text: string, sids: string[]) =>
     text.split(/(\[S\d+\])/g).map((part, i) => {
@@ -776,7 +771,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
 
   // ---- Transcript: find and replace ----
   const glossary = glossaryOf(settings);
-  const matchCount = useMemo(() => (findOpen && find.trim() ? transcriptMatches(node, 0, find).length : 0), [findOpen, find, node]);
+  const matchCount = findOpen && find.trim() ? transcriptMatches(node, 0, find).length : 0;
   const replaceAll = () => {
     const pos = position();
     if (pos === undefined || !find.trim()) return;

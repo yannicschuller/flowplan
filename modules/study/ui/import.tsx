@@ -104,18 +104,22 @@ export function StudyImport<Result>({
     setError("");
     try {
       let done = 0;
+      let stopped = false;
       for (let i = 0; i < plan.records.length; i += IMPORT_BATCH) {
         const result = await act({ action: "rows.import", rows: plan.records.slice(i, i + IMPORT_BATCH), timeZone: browserZone() });
-        if (!result) throw new Error(t("Der Import wurde abgebrochen.", "The import was stopped."));
+        if (!result) {
+          stopped = true;
+          break;
+        }
         done += Math.min(IMPORT_BATCH, plan.records.length - i);
         setProgress(done);
       }
-      onDone(done);
+      if (stopped) setError(t("Der Import wurde abgebrochen.", "The import was stopped."));
+      else onDone(done);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const preview = plan.records.slice(0, 5);
   const cell = (cells: ImportRows["rows"][number], id: string | null) => {

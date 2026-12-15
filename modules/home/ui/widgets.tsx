@@ -9,7 +9,7 @@ import { oneDayPerJournal } from "@/modules/shared/journal-nav";
 import { useDocumentListener, useInterval } from "@/modules/ui/ui/browser-effects";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { createContext, createElement, useCallback, lazy, Suspense, useContext, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useCallback, createContext, createElement, lazy, Suspense, useContext, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { isNumber } from "@tiptap/core";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { widgetTaskFilters } from "@/modules/tasks/home-task-filters";
@@ -1350,10 +1350,10 @@ function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (targ
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TimeTarget[] | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
-  const focusInput = useCallback((node: HTMLInputElement | null) => {
+  const focusInput = (node: HTMLInputElement | null) => {
     input.current = node;
     node?.focus();
-  }, []);
+  };
   const list = useRef<HTMLUListElement>(null);
   const workspaceId = env.boot.workspace.id;
   const q = query.trim();

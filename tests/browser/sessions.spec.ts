@@ -3,10 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 // The welcome dialog of a fresh instance covers the page.
 async function skipIntro(page: Page) {
   const skip = page.getByRole("button", { name: "Überspringen" });
-  await skip.waitFor({ state: "visible", timeout: 15_000 }).then(
-    () => skip.click(),
-    () => {},
-  );
+  if (await skip.waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false)) await skip.click();
 }
 
 // Issue #30: "Stay signed in on this device" (only with SESSION_REMEMBER=true

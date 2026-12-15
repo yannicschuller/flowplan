@@ -172,7 +172,10 @@ const fields: Field[] = [
   { id: "amount", name: "Betrag", type: "number" },
   { id: "tags", name: "Tags", type: "multi_select" },
 ] as Field[];
-const row = (id: string, cells: Record<string, unknown>) => ({ id, cells: { title: id, ...cells } }) as unknown as Row;
+const row = (id: string, cells: Row["cells"]): Row => ({
+  id, page_id: "chart", cells: { title: id, ...cells }, position: 0, version: 1,
+  created_at: "", updated_at: "", created_by: "u", updated_by: "u",
+});
 
 test("database chart: records flow from source to target", () => {
   const config = { ...defaultChart(fields), kind: "flow" as const, xField: "from", targetField: "to", aggregate: "sum" as const, yField: "amount", unit: "€" };

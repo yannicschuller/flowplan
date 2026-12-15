@@ -4,7 +4,7 @@ import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { checkShareResponse, publishingError, usePublishingAction } from "./publishing-action";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { z } from "zod";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useSharedLive } from "./shared-live";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CellInput, FieldLabel, type CellFile } from "@/modules/databases/ui/cell-input";
@@ -107,7 +107,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
     [uploaded, setUploaded] = useState<CellFile[]>([]);
   // The surrounding document and record fields are rendered on the server.
   // Keep the save acknowledgement for just the reload of this history entry.
-  const restoreSave = useCallback((root: HTMLElement | null) => {
+  const restoreSave = (root: HTMLElement | null) => {
     section.current = root;
     if (!root) return;
     const { shareSaved, ...state } = history.state ?? {};
@@ -132,10 +132,10 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
     } catch {
       // Unavailable or invalid session data must not block the saved page.
     }
-  }, [draftScope, t, nameInput, bodyInput, newTitleInput, setName, setBody, setNewTitle]);
+  };
   // Content is edited live together with members and other guests.
   const versionRef = useRef(data.version);
-  const related = useMemo(() => Object.fromEntries(
+  const related = Object.fromEntries(
     Object.entries(data.related ?? {}).map(([page_id, choices]) => [
       page_id,
       choices.map(({ id, cells }, position): Row => ({
@@ -143,7 +143,7 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
         created_at: "", updated_at: "", created_by: "", updated_by: "",
       })),
     ]),
-  ), [data.related]);
+  );
   const live = useSharedLive({
     token,
     pageId: data.pageId,
@@ -168,7 +168,10 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
       });
       const result = await response.json();
       checkShareResponse(response, result);
-      if (!result?.url) throw new Error();
+      if (!result?.url) {
+        setError(publishingError(new Error(), token));
+        return null;
+      }
       const uploadedFile: CellFile = result;
       setUploaded((list) => [...list, uploadedFile]);
       return uploadedFile;
@@ -182,60 +185,72 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
     if (!signal) return null;
     setError("");
     setStatus("");
-    try {
-      const response = await fetch(`/api/share/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...payload,
-          pageId: data.pageId,
-          rowId: data.rowId,
-        }),
-      });
-      const result = await response.json();
-      checkShareResponse(response, result);
-      if (signal.aborted) return null;
-      if (result?.pageId !== data.pageId || result.rowId !== data.rowId || !Array.isArray(result.comments)) throw new Error();
-      versionRef.current = result.version;
-      setData(result);
-      return result;
-    } catch (e) {
-      setError(publishingError(e, token));
-      return null;
-    } finally {
+    const work = async () => {
+      try {
+        const response = await fetch(`/api/share/${token}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...payload,
+            pageId: data.pageId,
+            rowId: data.rowId,
+          }),
+        });
+        const result = await response.json();
+        checkShareResponse(response, result);
+        if (signal.aborted) return null;
+        if (result?.pageId !== data.pageId || result.rowId !== data.rowId || !Array.isArray(result.comments)) {
+          setError(publishingError(new Error(), token));
+          return null;
+        }
+        versionRef.current = result.version;
+        setData(result);
+        return result;
+      } catch (e) {
+        setError(publishingError(e, token));
+        return null;
+      }
+    };
+    return await work().finally(() => {
       finish(signal);
-    }
+    });
   }
   async function startEdit() {
     const signal = begin();
     if (!signal) return null;
     setError("");
     setStatus("");
-    try {
-      const query = new URLSearchParams({
-        pageId: data.pageId,
-        ...(!!data.rowId && { rowId: data.rowId }),
-      });
-      const response = await fetch(`/api/share/${token}?${query}`, {
-        cache: "no-store", signal,
-      });
-      const result = await response.json();
-      checkShareResponse(response, result);
-      if (signal.aborted) return null;
-      if (result?.pageId !== data.pageId || result.rowId !== data.rowId || !Array.isArray(result.comments)) throw new Error();
-      versionRef.current = result.version;
-      setData(result);
-      setClientId(crypto.randomUUID());
-      setUploaded([]);
-      setTitle(result.title);
-      setHtml(result.html);
-      setCells(result.cells);
-      setEditing(result.role === "editor" && !result.locked);
-    } catch (e) {
-      setError(publishingError(e, token));
-    } finally {
+    const work = async () => {
+      try {
+        const query = new URLSearchParams({
+          pageId: data.pageId,
+          ...(!!data.rowId && { rowId: data.rowId }),
+        });
+        const response = await fetch(`/api/share/${token}?${query}`, {
+          cache: "no-store", signal,
+        });
+        const result = await response.json();
+        checkShareResponse(response, result);
+        if (signal.aborted) return null;
+        if (result?.pageId !== data.pageId || result.rowId !== data.rowId || !Array.isArray(result.comments)) {
+          setError(publishingError(new Error(), token));
+          return;
+        }
+        versionRef.current = result.version;
+        setData(result);
+        setClientId(crypto.randomUUID());
+        setUploaded([]);
+        setTitle(result.title);
+        setHtml(result.html);
+        setCells(result.cells);
+        setEditing(result.role === "editor" && !result.locked);
+      } catch (e) {
+        setError(publishingError(e, token));
+      }
+    };
+    return await work().finally(() => {
       finish(signal);
-    }
+    });
   }
   return (
     <section className="shared-interactions" ref={restoreSave}>
@@ -329,11 +344,10 @@ function GuestForm({ draftScope, token, initial, guestComments = true }: GuestFo
                   const signal = begin();
                   if (!signal) return;
                   setError("");
-                  try {
-                    if (!(await live.flush()) || signal.aborted) return;
-                  } finally {
+                  const stop = await (async () => !(await live.flush()) || signal.aborted)().finally(() => {
                     finish(signal);
-                  }
+                  });
+                  if (stop) return;
                 }
                 const changedCells = Object.fromEntries(
                   data.fields

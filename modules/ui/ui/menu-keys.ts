@@ -5,6 +5,7 @@
 // out in rows) move between the entries, Home and End to the first and
 // last, Escape closes it and gives the focus back to its button (#770).
 // Keys it handles don't reach the shortcuts around it (the whiteboard's).
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { nextMenuIndex, type MenuOrientation } from "@/modules/ui/menu-keys";
 
@@ -45,22 +46,22 @@ export function useMenuKeys<T extends HTMLElement = HTMLElement>({
   useEffect(() => {
     live.current = { close, trigger };
   });
-  useEffect(() => {
+  useLayoutSync(() => {
     if (open && autoFocus) focusMenu(menu.current);
   }, [open, autoFocus]);
   // Closed by choosing an entry: the focus went with the entry, so it goes
   // back to the button (not where something else took it, such as the
   // board after a press on it).
   const wasOpen = useRef(open);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (wasOpen.current && !open) {
       const active = document.activeElement;
-      if (!active || active === document.body) live.current.trigger.current?.focus({ preventScroll: true });
+      if (!active || active === document.body) trigger.current?.focus({ preventScroll: true });
     }
     wasOpen.current = open;
-  }, [open]);
-  useEffect(() => {
-    if (!open || !dismissOnOutside) return;
+  }, [open, trigger]);
+  useSubscription(() => {
+    if (!open || !dismissOnOutside) return () => {};
     // Capture: the whiteboard's bars stop pointerdown from bubbling.
     const away = (event: PointerEvent) => {
       const target = event.target as Node | null;

@@ -10,7 +10,7 @@ import type { Locale } from "@/modules/i18n/i18n";
 import { usePanelKey, usePanelQuery, useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { useDebouncedValue, useInterval } from "@/modules/ui/ui/browser-effects";
 import { displayDateTime } from "@/modules/shared/display-date";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode, useMemo } from "react";
 import { ArrowClockwise, ArrowLeft, Check, Clock, MagnifyingGlass, MinusCircle, X } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
 import type { WorkflowErrorHandler } from "./workflow-error-handler";
@@ -214,9 +214,8 @@ export function RunView({
                 setAgain((n) => n + 1);
               } catch (e) {
                 onError(e);
-              } finally {
-                setBusy(false);
               }
+              setBusy(false);
             }}
           >
             <ArrowClockwise /> {t(`Wiederholen ab „${labels.get(run.failedNodeId) || "…"}“`, `Retry from “${labels.get(run.failedNodeId) || "…"}”`)}

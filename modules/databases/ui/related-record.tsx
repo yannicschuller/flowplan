@@ -37,7 +37,7 @@ type Open = RelatedTarget & { token: string };
 export function useRelatedRecord() {
   const [target, setTarget] = useState<Open | null>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const current = useLiveRef(target);
+  const currentRef = useLiveRef(target);
   useSubscription(() => {
     // Back (or forward) away from the overlay's entry closes it; a link
     // inside the record (backlinks, mentions) leads elsewhere and closes it.
@@ -57,12 +57,12 @@ export function useRelatedRecord() {
     opener.current = from || null;
     const token = Math.random().toString(36).slice(2);
     // Another record from inside the overlay takes its entry.
-    const previous = current.current;
+    const previous = currentRef.current;
     pushRelatedEntry(history, token, !!previous && onRelatedEntry(history, previous.token));
     setTarget({ ...next, token });
-  }, [current]);
+  }, [currentRef]);
   const close = useCallback(() => {
-    const open = current.current;
+    const open = currentRef.current;
     if (!open) return;
     setTarget(null);
     if (onRelatedEntry(history, open.token)) history.back();
@@ -70,16 +70,16 @@ export function useRelatedRecord() {
     requestAnimationFrame(() => {
       if (back?.isConnected) back.focus();
     });
-  }, [current]);
+  }, [currentRef]);
   // full: as a page of its own ("Als Seite öffnen", #231).
   const openInDatabase = useCallback((full?: boolean) => {
-    const open = current.current;
+    const open = currentRef.current;
     if (!open) return;
     setTarget(null);
     // In place of the overlay's entry: Back from the database returns to
     // the view the record was opened from.
     leaveTo(pageLocationHash({ pageId: open.pageId, rowId: open.rowId, full: full === true }), onRelatedEntry(history, open.token) ? "replace" : "push");
-  }, [current]);
+  }, [currentRef]);
   return { target, open, close, openInDatabase };
 }
 
@@ -153,16 +153,13 @@ function RelatedRecordBody({
     if (parent.current.rowId === target.rowId) parent.current.onChanged = onChanged;
     else parent.current = { rowId: target.rowId, onChanged };
   }, [target.rowId, onChanged]);
-  const mutate = useCallback<DatabaseViewProps["mutate"]>(
-    async (body) => {
-      const origin = parent.current;
-      const result = await api("/api/command", body);
-      await reload().catch(reportBackgroundError);
-      origin.onChanged().catch(reportBackgroundError);
-      return result;
-    },
-    [reload],
-  );
+  const mutate: DatabaseViewProps["mutate"] = async (body) => {
+    const origin = parent.current;
+    const result = await api("/api/command", body);
+    await reload().catch(reportBackgroundError);
+    origin.onChanged().catch(reportBackgroundError);
+    return result;
+  };
   const usable = !!data?.database && !data.locked && data.rows.some((r) => r.id === target.rowId);
   if (data && usable)
     return (

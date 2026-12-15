@@ -4,7 +4,7 @@
 // embed mode in a dialog. Saving there asks draw.io for the picture
 // (xmlsvg export), cleans it (modules/document-model/drawio-svg.ts) and writes diagram and
 // picture into the block in one step – undo takes it back.
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -156,14 +156,15 @@ export function DrawioEditorDialog({
   // The diagram as it was when the dialog opened (modules/editor-kit/node-target.ts).
   const [opened] = useState(() => (editor ? openedNode(editor.state, target) : null));
   const modified = useRef(false);
-  const close = useRef(onClose);
-  close.current = onClose;
+  const closeFromListener = useEffectEvent(onClose);
 
   useEffect(() => {
     if (!config) return;
     // The picture's cleaning is loaded while draw.io opens, not on saving –
     // a connection lost meanwhile does not stop the save.
-    void import("@/modules/document-model/drawio-svg").catch(() => undefined);
+    import("@/modules/document-model/drawio-svg").catch(() => {
+      if (navigator.onLine) console.debug("Diagram cleaner preload failed");
+    });
     const origin = config.origin;
     let saving: string | null = null;
     // A fast Escape or backdrop click can beat the iframe's asynchronous
@@ -208,7 +209,7 @@ export function DrawioEditorDialog({
         editor.chain().focus().insertContent({ type: "drawioBlock", attrs: { xml, svg } }).run();
       }
       modified.current = false;
-      close.current();
+      closeFromListener();
     };
     const listener = (event: MessageEvent) => {
       if (event.origin !== origin || !frame.current || event.source !== frame.current.contentWindow) return;
@@ -242,7 +243,7 @@ export function DrawioEditorDialog({
           return;
         case "exit":
           modified.current = false;
-          close.current();
+          closeFromListener();
           return;
       }
     };

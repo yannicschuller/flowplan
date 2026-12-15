@@ -3,12 +3,14 @@
 // or import BibTeX / CSL-JSON (e.g. a Zotero export) – then cite it.
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Books, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { textLocale } from "@/modules/i18n/i18n";
 import { bibtexPlaceholder, inlineCitation, normalizeDoi, referenceText, type CslItem } from "@/modules/document-model/citations";
+
+const NO_ITEMS: CslItem[] = [];
 
 export function CitationDialog(props: Parameters<typeof CitationForm>[0]) {
   return <CitationForm key={props.workspaceId} {...props} />;
@@ -48,7 +50,7 @@ function CitationForm({
       throw error;
     }
   }, open);
-  const items = bibliography.data?.items ?? [];
+  const items = bibliography.data?.items ?? NO_ITEMS;
   const loaded = bibliography.isSuccess;
   useEffect(() => {
     if (!open) return;
@@ -58,7 +60,7 @@ function CitationForm({
     setStatus("");
   }, [open, workspaceId]);
   const doi = normalizeDoi(query);
-  const shown = useMemo(() => {
+  const shown = (() => {
     const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     return items
       .filter((item) => {
@@ -68,7 +70,7 @@ function CitationForm({
         return words.every((w) => haystack.includes(w));
       })
       .slice(0, 100);
-  }, [items, query]);
+  })();
   function choose(item: CslItem) {
     onInsert(item, locator.trim());
     onClose();
@@ -81,35 +83,37 @@ function CitationForm({
       if (active()) choose(data.item);
     } catch (e) {
       if (active()) onError(documentError(e, doi));
-    } finally {
-      if (active()) setBusy(false);
     }
+    if (active()) setBusy(false);
   }
   async function importText(source: string | File) {
     if (busy) return;
     let text = "";
     setBusy(true);
     setStatus("");
-    try {
-      text = source instanceof File ? await source.text() : source;
-      if (!active()) return;
-      const result = await api<{ added: number; updated: number }>("/api/command", {
-        action: "citation.import",
-        workspaceId,
-        text,
-      });
-      if (!active()) return;
-      setStatus(t(`${result.added} neu, ${result.updated} aktualisiert.`, `${result.added} new, ${result.updated} updated.`));
-      if (source === bibtex || !bibtex) {
-        setBibtex("");
-        setImporting(false);
+    const work = async () => {
+      try {
+        text = source instanceof File ? await source.text() : source;
+        if (!active()) return;
+        const result = await api<{ added: number; updated: number }>("/api/command", {
+          action: "citation.import",
+          workspaceId,
+          text,
+        });
+        if (!active()) return;
+        setStatus(t(`${result.added} neu, ${result.updated} aktualisiert.`, `${result.added} new, ${result.updated} updated.`));
+        if (source === bibtex || !bibtex) {
+          setBibtex("");
+          setImporting(false);
+        }
+        setRevision((n) => n + 1);
+      } catch (e) {
+        if (active()) onError(documentError(e, text));
       }
-      setRevision((n) => n + 1);
-    } catch (e) {
-      if (active()) onError(documentError(e, text));
-    } finally {
+    };
+    await work().finally(() => {
       if (active()) setBusy(false);
-    }
+    });
   }
   // An empty bibliography: said once, with the way forward.
   const empty = loaded && !items.length && !doi;

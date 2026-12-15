@@ -68,7 +68,7 @@ export function SlackImportRow() {
   const [spaceId, setSpaceId] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [people, setPeople] = useState<Record<string, string>>({});
-  const alive = useLiveRef(true);
+  const aliveRef = useLiveRef(true);
   if (!owner || !chatOn) return null;
   const workspaceId = boot.workspace.id;
   const members = boot.members.filter((m) => !m.guest);
@@ -76,20 +76,20 @@ export function SlackImportRow() {
   const busy = step.kind === "upload" || step.kind === "running";
 
   const fail = (cause: unknown) => {
-    if (alive.current) setStep({ kind: "error", text: cause instanceof ApiError && cause.status === 0 ? t("Die Verbindung ist abgebrochen.", "The connection was lost.") : settingsError(cause) });
+    if (aliveRef.current) setStep({ kind: "error", text: cause instanceof ApiError && cause.status === 0 ? t("Die Verbindung ist abgebrochen.", "The connection was lost.") : settingsError(cause) });
   };
   const choose = async (file: File) => {
     if (needsConnection()) return;
     setStep({ kind: "upload", share: 0 });
-    const { upload, ...preview } = await sendZip(workspaceId, file, (share) => alive.current && setStep({ kind: "upload", share }));
-    if (!alive.current) return;
+    const { upload, ...preview } = await sendZip(workspaceId, file, (share) => aliveRef.current && setStep({ kind: "upload", share }));
+    if (!aliveRef.current) return;
     setChosen(new Set(preview.conversations.map((c) => c.id)));
     setPeople(Object.fromEntries(preview.users.map((u) => [u.id, u.match ?? NONE])));
     setStep({ kind: "preview", upload, preview });
   };
   const discard = (upload: string) => {
     api("/api/import/slack", { action: "discard", upload }).catch((cause) => {
-      if (alive.current) onError(settingsError(cause));
+      if (aliveRef.current) onError(settingsError(cause));
     });
     setStep({ kind: "idle" });
   };
@@ -106,7 +106,7 @@ export function SlackImportRow() {
     });
     for (;;) {
       await new Promise((done) => setTimeout(done, 1000));
-      if (!alive.current) return;
+      if (!aliveRef.current) return;
       const state = await api<{ status: string; progress?: number | null; result?: SlackImportSummary; code?: number; error?: string }>(`/api/import/source/job?id=${job}`);
       if (state.status === "running") setStep({ kind: "running", share: state.progress ?? null });
       else if (state.status === "done" && state.result) {

@@ -4,7 +4,8 @@
 // chosen, its name below. ←/→ move, Enter or Tab insert, a click or tap
 // inserts; on phones the row scrolls sideways. Loaded with the emoji data
 // the first time a ":" trigger shows.
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useEffect, useId, useRef, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { loadEmojiEntries, type EmojiEntry } from "@/modules/ui/emoji-data";
@@ -27,61 +28,74 @@ export default function EmojiSuggestMenu({
   const locale = useLocale();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const [entries, setEntries] = useState<EmojiEntry[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void loadEmojiEntries(locale)
-      .then((list) => alive && setEntries(list))
-      .catch(() => alive && setEntries([]));
-    return () => {
-      alive = false;
-    };
-  }, [locale]);
   // Read once per opening: the recently used emojis and the picker's tone.
   const [recents, setRecents] = useState(readEmojiRecents);
   const [tone] = useState(readEmojiTone);
-  const items = useMemo(() => (entries ? rankEmojis(entries, trigger.query, { recents, tone }) : []), [entries, trigger.query, recents, tone]);
+  const [entries, setEntries] = useState<EmojiEntry[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const loaded = (list: EmojiEntry[]) => {
+      if (!alive) return;
+      setEntries(list);
+      // Keep shortcode completion available after the row closes.
+      controller.setShortcodes(
+        (query) => exactEmoji(list, query, tone),
+        (emoji) => {
+          const entry = list.find((e) => e.emoji === emoji);
+          if (entry) setRecents(rememberEmoji(entry));
+        },
+      );
+    };
+    loadEmojiEntries(locale).then(loaded).catch(() => loaded([]));
+    return () => {
+      alive = false;
+    };
+  }, [locale, controller, tone]);
+  const items = useMemo(() => entries ? rankEmojis(entries, trigger.query, { recents, tone }) : [], [entries, trigger.query, recents, tone]);
   const [active, setActive] = useState(0);
-  useEffect(() => setActive(0), [trigger.query]);
-  const chosen = Math.min(active, Math.max(0, items.length - 1));
+  const [activeQuery, setActiveQuery] = useState(trigger.query);
+  if (activeQuery !== trigger.query) {
+    setActiveQuery(trigger.query);
+    setActive(0);
+  }
+  const count = items.length;
+  const chosen = Math.min(active, Math.max(0, count - 1));
+  const selected = items[chosen];
   const nameOf = (entry: EmojiEntry) => (locale === "de" ? entry.label : entry.labelEn);
-  const pick = (index: number) => {
-    const entry = items[index];
-    if (entry) controller.insert(entry.emoji);
-  };
   // What the editor's keys reach (the extension takes ←/→, Enter, Tab and
   // Escape only while the row shows emojis).
-  controller.row = {
-    count: items.length,
-    move: (step) => items.length && setActive((i) => (Math.min(i, items.length - 1) + step + items.length) % items.length),
-    pick: () => pick(chosen),
-  };
-  useEffect(
-    () => () => {
-      controller.row = null;
-    },
-    [controller],
-  );
-  // The closing colon (":smile:") and the recently used emojis need the
-  // data: kept on the controller once it is loaded, also after the row closes.
-  useEffect(() => {
-    if (!entries) return;
-    controller.exact = (query) => exactEmoji(entries, query, tone);
-    controller.remember = (emoji) => {
-      const entry = entries.find((e) => e.emoji === emoji);
-      if (entry) setRecents(rememberEmoji(entry));
-    };
-  }, [controller, entries, tone]);
+  useLayoutSync(() => {
+    if (!box.current || !selected) return;
+    return controller.registerRow({
+      count,
+      move: (step) => setActive((i) => (Math.min(i, count - 1) + step + count) % count),
+      pick: () => controller.insert(selected.emoji),
+    });
+  }, [controller, count, selected]);
   // The chosen emoji stays visible while moving with the arrow keys.
-  useEffect(() => {
+  useLayoutSync(() => {
     box.current?.querySelector<HTMLElement>(`[data-index="${chosen}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [chosen]);
   // Next to the colon, inside the part of the screen the person sees (as
   // the "/" menu, modules/ui/caret-popover.ts); placed through the element's style
   // object, no style attribute (strict CSP).
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const again = () => setTick((n) => n + 1);
+  const placeMenu = useEffectEvent((range = trigger) => {
+    const el = box.current,
+      view = controller.view;
+    if (!el || el.parentElement !== (container || document.body) || !view || view.isDestroyed) return;
+    if (!selected) return;
+    let caret: { left: number; top: number; bottom: number };
+    try {
+      caret = view.coordsAtPos(Math.min(range.from, view.state.doc.content.size));
+    } catch {
+      return;
+    }
+    const place = placeAtCaret(caret, el.offsetHeight, popoverArea(el), { max: 120 });
+    el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${place.top}px`;
+  });
+  useSubscription(() => {
+    const again = () => placeMenu();
     const vv = window.visualViewport;
     vv?.addEventListener("resize", again);
     vv?.addEventListener("scroll", again);
@@ -95,22 +109,10 @@ export default function EmojiSuggestMenu({
       window.removeEventListener("scroll", scrolled, true);
     };
   }, []);
-  useLayoutEffect(() => {
-    const el = box.current,
-      view = controller.view;
-    if (!el || !view || view.isDestroyed) return;
-    let caret: { left: number; top: number; bottom: number };
-    try {
-      caret = view.coordsAtPos(Math.min(trigger.from, view.state.doc.content.size));
-    } catch {
-      return;
-    }
-    const place = placeAtCaret(caret, el.offsetHeight, popoverArea(el), { max: 120 });
-    el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
-    el.style.top = `${place.top}px`;
-  });
-  if (!items.length) return null;
-  const selected = items[chosen];
+  useLayoutSync(() => {
+    if (selected && box.current?.parentElement === (container || document.body)) placeMenu(trigger);
+  }, [selected, container, trigger]);
+  if (!selected) return null;
   return createPortal(
     <div
       ref={box}
@@ -137,7 +139,7 @@ export default function EmojiSuggestMenu({
             aria-label={`${entry.emoji} ${nameOf(entry)}`}
             title={entry.shortcodes[0] ? `${nameOf(entry)} :${entry.shortcodes[0]}:` : nameOf(entry)}
             onMouseMove={() => index !== chosen && setActive(index)}
-            onClick={() => pick(index)}
+            onClick={() => controller.insert(entry.emoji)}
           >
             {entry.emoji}
           </button>

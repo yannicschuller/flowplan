@@ -4,7 +4,7 @@
 // person's own (Darstellung & Sprache, #796) – the same swatches, "Eigene
 // Farbe" with the colour picker, the note when the accent had to be fitted
 // for contrast, and the four background tints.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, useMemo } from "react";
 import { Check, Info, Palette } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ColorPicker } from "@/modules/notebooks/ui/ink/color-picker";
@@ -38,7 +38,7 @@ export function AccentPicker({
 }) {
   const t = useT();
   const [customOpen, setCustomOpen] = useState(false);
-  const palettes = useMemo(() => (value ? { light: derivePalette(value, "light", background), dark: derivePalette(value, "dark", background) } : null), [value, background]);
+  const palettes = useMemo(() => value ? { light: derivePalette(value, "light", background), dark: derivePalette(value, "dark", background) } : null, [value, background]);
   const own = !!value && !SWATCHES.includes(value);
   return (
     <div className="look-accent display-grid gap-fixed-12">

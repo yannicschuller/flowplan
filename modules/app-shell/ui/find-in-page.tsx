@@ -6,7 +6,7 @@
 // document (and the editor's DOM) stays untouched; without it the current
 // match is only scrolled to. The text follows changes while the bar is open.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { CaretDown, CaretUp, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { isFolded, unfoldElement } from "@/modules/ui/heading-folds";
@@ -107,37 +107,37 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
   const [query, setQuery] = useState("");
   const [ranges, setRanges] = useState<Range[]>([]);
   const [current, setCurrent] = useState(0);
-  const queryRef = useRef(query);
-  queryRef.current = query;
-
-  const search = useCallback((keepPosition: boolean) => {
-    const found = findRanges(findRoot(), queryRef.current.trim());
+  const search = useEffectEvent((keepPosition: boolean, text = query) => {
+    const found = findRanges(findRoot(), text.trim());
     setRanges(found);
     setCurrent((c) => (keepPosition && c < found.length ? c : 0));
     return found;
-  }, []);
+  });
+  const focusInput = useEffectEvent((request: number) => {
+    if (!open || request !== focusKey) return;
+    input.current?.focus();
+    input.current?.select();
+  });
 
   // Opening (and ⌘F again): the selected text, if short, becomes the query.
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     const selected = window.getSelection()?.toString().trim() || "";
     if (selected && selected.length <= 100 && !selected.includes("\n")) setQuery(selected);
-    requestAnimationFrame(() => {
-      input.current?.focus();
-      input.current?.select();
-    });
+    const frame = requestAnimationFrame(() => focusInput(focusKey));
+    return () => cancelAnimationFrame(frame);
   }, [open, focusKey]);
 
   // A new query searches afresh (briefly debounced while typing).
-  useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => scrollTo(search(false)[0]), 120);
+  useSubscription(() => {
+    if (!open) return () => {};
+    const timer = window.setTimeout(() => scrollTo(search(false, query)[0]), 120);
     return () => window.clearTimeout(timer);
-  }, [open, query, search]);
+  }, [open, query]);
 
   // The page changes underneath (typing, loading, another page): search again.
-  useEffect(() => {
-    if (!open) return;
+  useSubscription(() => {
+    if (!open) return () => {};
     let timer = 0;
     const observer = new MutationObserver((records) => {
       if (records.every((r) => (r.target as Element).closest?.(".find-bar"))) return;
@@ -149,15 +149,15 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
       observer.disconnect();
       window.clearTimeout(timer);
     };
-  }, [open, search]);
+  }, [open]);
 
-  useEffect(() => (open ? trackTopbar() : undefined), [open]);
+  useSubscription(() => (open ? trackTopbar() : () => {}), [open]);
 
-  useEffect(() => {
+  useSubscription(() => {
     if (open) paint(ranges, current);
     else clearPaint();
+    return clearPaint;
   }, [open, ranges, current]);
-  useSubscription(() => clearPaint, []);
 
   if (!open) return null;
   const step = (by: number) => {

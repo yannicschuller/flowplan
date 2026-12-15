@@ -192,7 +192,7 @@ const board = await create("Atlas brainstorm", "whiteboard", "🧠");
   await cmd(page, { action: "whiteboard.sync", pageId: board, generation, update: Buffer.from(Y.encodeStateAsUpdate(ydoc)).toString("base64") });
 }
 
-await cmd(page, { action: "notification.read" }).catch(() => {});
+await Promise.allSettled([cmd(page, { action: "notification.read" })]);
 // hero.mjs edits the kickoff page; it restores this version first.
 const { id: kickoffSnapshot } = await cmd(page, { action: "page.snapshot", pageId: kickoff });
 writeFileSync(join(DIR, "ids.json"), JSON.stringify({ db, kickoff, kickoffSnapshot, wiki, notes, board, people, wid, sid }, null, 1));

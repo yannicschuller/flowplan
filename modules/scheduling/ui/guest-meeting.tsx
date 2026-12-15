@@ -153,9 +153,8 @@ function GuestRoom({ token }: { token: string }) {
       setState("waiting");
     } catch (e) {
       setError(e instanceof Error ? e.message : null);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   if (!landing)

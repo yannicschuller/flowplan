@@ -181,11 +181,11 @@ function shortError(error: unknown) {
 // "idle" may never come: at most a moment), the web fonts are there and
 // layout has been painted.
 async function settlePage(page: Page, idle = 2500) {
-  if (idle) await page.waitForLoadState("networkidle", { timeout: idle }).catch(() => {});
-  await page.evaluate(() => document.fonts.ready).catch(() => {});
-  await page
-    .evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
-    .catch(() => {});
+  if (idle) await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: idle })]);
+  await Promise.allSettled([page.evaluate(() => document.fonts.ready)]);
+  await Promise.allSettled([
+    page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))),
+  ]);
 }
 
 async function main() {
@@ -217,8 +217,8 @@ async function main() {
   }
   let browser: Browser | null = null;
   const stopAll = async () => {
-    await browser?.close().catch(() => {});
-    await server?.stop().catch(() => {});
+    await Promise.allSettled([browser?.close()]);
+    await Promise.allSettled([server?.stop()]);
   };
   if (!options.serve) process.once("SIGINT", () => void stopAll().then(() => process.exit(130)));
   try {
@@ -305,7 +305,10 @@ async function main() {
       });
       result.context = context;
       // Started only after the job was given up: nobody closes it otherwise.
-      if (result.givenUp) return void (await context.close().catch(() => {}));
+      if (result.givenUp) {
+        await Promise.allSettled([context.close()]);
+        return;
+      }
       context.setDefaultTimeout(10_000);
       const page = await context.newPage();
       page.on("pageerror", (e) => result.pageErrors.push(e.message.split("\n")[0]));
@@ -364,7 +367,7 @@ async function main() {
         result.error ??= shortError(e);
       }
       // Closing also stops what a timed-out scene still had running.
-      if (result.context) await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
+      if (result.context) await Promise.allSettled([withDeadline(result.context.close(), 10_000, "close")]);
       const shot: Shot = {
         scene: scene.id,
         group: scene.group,

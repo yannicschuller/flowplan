@@ -10,7 +10,7 @@
 // Follow mode (use-notebook-live.ts): while someone presents, the others
 // who have the notebook open get "Folgen" – the same view, showing the
 // presenter's sheet and pointer live. Readers follow too.
-import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -61,8 +61,7 @@ function usePointerInk(sheetId: string | undefined, announceSheet?: (id: string)
     animate();
     return () => cancelAnimationFrame(frame.current);
   }, [animate, sheetId]);
-  const point = useCallback(
-    (p: LivePoint | null) => {
+  const point = useCallback((p: LivePoint | null) => {
       const now = Date.now();
       const open = strokes.current.find((s) => s.ended === null);
       if (p?.laser) laser.current = [...laser.current, { x: p.x, y: p.y, t: now }].slice(-60);
@@ -75,9 +74,7 @@ function usePointerInk(sheetId: string | undefined, announceSheet?: (id: string)
         strokes.current = [...strokes.current, { points: [{ x: p.x, y: p.y, t: now }], ended: null }];
       }
       animate();
-    },
-    [animate],
-  );
+    }, [animate]);
   return { ...visible, point };
 }
 
@@ -201,13 +198,10 @@ export function NotebookPresentation({
   useSubscription(() => subscribeFullscreen(root.current, closeFullscreen), []);
 
   // ---- Moving through the sheets ----
-  const go = useCallback(
-    (step: number | "first" | "last") => {
-      if (follow) return;
-      setIndex((i) => (step === "first" ? 0 : step === "last" ? sheets.length - 1 : Math.max(0, Math.min(sheets.length - 1, i + step))));
-    },
-    [follow, sheets.length],
-  );
+  const go = (step: number | "first" | "last") => {
+    if (follow) return;
+    setIndex((i) => (step === "first" ? 0 : step === "last" ? sheets.length - 1 : Math.max(0, Math.min(sheets.length - 1, i + step))));
+  };
   // ---- Controls that hide while nothing happens ----
   const [awake, setAwake] = useState(true);
   const sleep = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -315,10 +309,10 @@ export function NotebookPresentation({
     if (!follow && tool === "laser" && !gesture.current) emit(null);
   };
 
-  const sheetName = useMemo(() => {
+  const sheetName = (() => {
     const names = new Map(sheets.map((s, i) => [s.id, s.title || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`)]));
     return (sid: string) => names.get(sid) || t("Blatt", "Sheet");
-  }, [sheets, t]);
+  })();
   const followLink = (target: NotebookLinkTarget) => {
     if ("sheet" in target) {
       const i = sheets.findIndex((s) => s.id === target.sheet);

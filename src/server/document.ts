@@ -21,7 +21,7 @@ export async function loadDocument() {
     build: runningBuild(),
     publicPages: publicPagesOrigin(),
     origin: siteUrl(),
-    signedIn: !!(await currentUser().catch(() => null)),
+    signedIn: await currentUser().then(Boolean, () => false),
     title: t("K-Note — Dein Raum für Ideen", "K-Note — Room for your ideas"),
     description: t(
       "K-Note: Dokumente, Datenbanken, Whiteboards und Journal in einem Arbeitsbereich. Open Source, ohne Tracking.",

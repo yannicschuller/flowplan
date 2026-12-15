@@ -236,7 +236,7 @@ async function handlePOST(
     return Response.json(ticket ? { ok: true, ticket: ticket.token, mailed: ticket.mailed } : { ok: true });
   } catch (e) {
     // Counted after the transaction rolled back, so the count stays.
-    if (e instanceof BlockedAnswer && blockedFor) await recordBlocked(blockedFor, e.reason).catch(() => {});
+    if (e instanceof BlockedAnswer && blockedFor) await Promise.allSettled([recordBlocked(blockedFor, e.reason)]);
     return Response.json(
       {
         error:

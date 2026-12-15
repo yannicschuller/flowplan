@@ -85,7 +85,6 @@ export function useTimelineFrame({
   // The scroller as state too, so the listeners attach once it is there.
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState<number>();
-  const [, setTick] = useState(0);
   const [extra, setExtra] = useState<DayRange | null>(null);
   // The visible lanes: width and the title column left of them.
   const [lane, setLane] = useState({ width: 800, label: 200 });
@@ -229,7 +228,8 @@ export function useTimelineFrame({
     return () => window.clearTimeout(zoomTimer.current);
   }, []);
   // Zooms to `to` keeping the day at `px` (default: the middle) in place.
-  function zoomTo(to: number, px = live.current.lane.width / 2, persist = true) {
+  function zoomTo(to: number, px?: number, persist = true) {
+    if (px === undefined) px = live.current.lane.width / 2;
     const from = live.current.dayWidth,
       next = clampDayWidth(to);
     // Before the last zoom is laid out its anchor tells where the days are.
@@ -246,11 +246,17 @@ export function useTimelineFrame({
       // Without the grid nothing grows the window while scrolling: the
       // days shown from `d` on must fit in it.
       shown = scrollRef.current ? 0 : Math.ceil(l.lane.width / l.dayWidth);
-    if (d < l.start || d + shown >= l.end)
+    if (d < l.start || d + shown >= l.end) {
+      // The window grows first: the next layout pass places the day.
       setExtra((x) => extendWindow({ start: Math.min(x?.start ?? d, d) - 7, end: Math.max(x?.end ?? d, d + shown) + 60 }, null));
-    anchor.current = { day: d, px };
-    // Re-render even when nothing else changes.
-    setTick((n) => n + 1);
+      anchor.current = { day: d, px };
+      return;
+    }
+    // Inside the window: placed now, nothing has to render first.
+    anchor.current = null;
+    setScrollLeft(scrollFor(l.start, d, px, l.dayWidth));
+    l.leftDay = dayAt(l.start, scrollLeftNow(), 0, l.dayWidth);
+    notify();
   }
   const wheelZoom = useEffectEvent(zoomTo);
   const savePinch = useEffectEvent(save);
@@ -831,7 +837,7 @@ export function useOutline({
   onFrame: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => (storageId ? readCollapsed(storage(), storageId) : new Set()));
-  const current = useLiveRef(collapsed);
+  const currentRef = useLiveRef(collapsed);
   const entering = useRef<{ target: Set<string>; ids: string[] } | null>(null);
   const busyUntil = useRef(0);
   const frameRef = useLiveRef(onFrame);
@@ -850,7 +856,7 @@ export function useOutline({
   };
   function change(next: Set<string>) {
     const root = grid.current;
-    const before = lines(current.current ?? collapsed),
+    const before = lines(currentRef.current ?? collapsed),
       after = lines(next);
     const was = new Set(before),
       will = new Set(after);
@@ -872,7 +878,9 @@ export function useOutline({
     let left = leaving.length,
       finished = false;
     const done = () => {
-      if (finished || --left > 0) return;
+      if (finished) return;
+      left -= 1;
+      if (left > 0) return;
       finished = true;
       commit(next);
       // Rows still there afterwards (another change came between) come back.
@@ -925,7 +933,7 @@ export function useOutline({
   return {
     collapsed,
     toggle: (id: string) => {
-      const next = new Set(current.current ?? collapsed);
+      const next = new Set(currentRef.current ?? collapsed);
       if (!next.delete(id)) next.add(id);
       change(next);
     },

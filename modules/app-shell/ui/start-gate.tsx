@@ -8,9 +8,10 @@
 // is not needed for it and loads in the background –, anything else (a deep
 // link, a larger screen) the workspace as always. In the shell, not in
 // capture: it loads the workspace.
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useEventListener, useTimeout } from "@/modules/ui/ui/browser-effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useEffect, useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { startDecision } from "@/modules/shared/start-screen";
 import { StartCapture } from "@/modules/capture/ui/start-capture";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -42,25 +43,27 @@ export function StartGate(props: WorkspaceProps) {
   const [mode, setMode] = useState<"pending" | "capture" | "app">("pending");
   // "Animationen" for the splash while the workspace loads; the workspace
   // then keeps it (./workspace-app.tsx).
-  useEffect(() => setMotionPrefLocal(props.initial.motion), [props.initial.motion]);
-  useEffect(() => {
+  const decided = useRef(false);
+  useLayoutSync(() => {
+    setMotionPrefLocal(props.initial.motion);
+    // A later preference update applies to the splash without restarting navigation.
+    if (decided.current) return;
+    decided.current = true;
     let navigation: string | undefined;
     try {
-      navigation = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
+      navigation = (window.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type;
     } catch {}
     setMode(
       startDecision({
         setting: props.initial.startScreen ?? "home",
-        pathname: location.pathname,
-        search: location.search,
-        hash: location.hash,
-        shortSide: Math.min(screen.width, screen.height),
+        pathname: window.location.pathname,
+        search: window.location.search,
+        hash: window.location.hash,
+        shortSide: Math.min(window.screen.width, window.screen.height),
         navigation,
       }),
     );
-    // Only the first decision counts (a fresh start).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [props.initial.motion, props.initial.startScreen]);
   const capturing = mode === "capture";
   // A place handed over while the capture shows (the app opens a
   // notification or a quick action in the loaded page): the workspace.
@@ -68,7 +71,11 @@ export function StartGate(props: WorkspaceProps) {
     if (location.hash && location.hash !== "#") setMode("app");
   });
   // The workspace's files in the background, so "Zur App" is quick.
-  useTimeout(() => void loadWorkspace().catch(() => undefined), capturing ? 1500 : null);
+  useTimeout(() => {
+    loadWorkspace().catch(() => {
+      if (navigator.onLine) console.debug("Workspace preload failed");
+    });
+  }, capturing ? 1500 : null);
   if (mode === "app") return <WorkspaceApp {...props} />;
   if (mode === "pending") return <StartSplash motion={props.initial.motion} />;
   return <StartCapture initial={props.initial} onApp={() => setMode("app")} />;

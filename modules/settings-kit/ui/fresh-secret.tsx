@@ -15,7 +15,7 @@ export function FreshSecret({ label, value }: { label: string; value: string }) 
         {label} {t("– nur jetzt sichtbar:", "– visible only now:")}
       </strong>
       <code>{value}</code>
-      <button className="button" onClick={() => void navigator.clipboard.writeText(value).catch(() => {})}>
+      <button className="button" onClick={() => void Promise.allSettled([navigator.clipboard.writeText(value)])}>
         <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
       </button>
     </div>

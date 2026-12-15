@@ -6,7 +6,7 @@
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { UsersThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
@@ -66,9 +66,8 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
       ctx.navigate(chatHash(id));
     } catch (e) {
       reportError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <Modal open onClose={onClose} title={t("Neuer Kanal", "New channel")} sheet>
@@ -137,14 +136,14 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
   const [busy, setBusy] = useState(false);
   const { list } = useChatList(ctx.workspaceId, ctx.me.id);
   // A conversation with exactly these people already: opened, not started.
-  const existing = useMemo(() => {
+  const existing = (() => {
     if (!people.length) return undefined;
     const wanted = new Set(people);
     return list?.direct.find((c) => {
       const others = (c.members ?? []).filter((m) => m.id !== ctx.me.id);
       return others.length === wanted.size && others.every((m) => wanted.has(m.id));
     });
-  }, [list, people, ctx.me.id]);
+  })();
   const open = async () => {
     if (!people.length) return;
     setBusy(true);
@@ -155,9 +154,8 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
       ctx.navigate(chatHash(id));
     } catch (e) {
       reportError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <Modal open onClose={onClose} title={t("Neue Direktnachricht", "New direct message")} sheet>
@@ -218,9 +216,8 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
       });
     } catch (e) {
       reportError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const options = kind === "task" ? databases.map((d) => ({ id: d.id, name: d.title || t("Ohne Titel", "Untitled") })) : spaces;
   return (
@@ -251,7 +248,7 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
 // "Später erinnern": a notification about the message at a chosen time.
 export function RemindDialog({ message, onClose }: { message: ChatMessage; onClose: () => void }) {
   const t = useT();
-  const choices = useMemo(() => {
+  const choices = (() => {
     const now = new Date();
     const at = (d: Date) => d.getTime();
     const inHours = (h: number) => at(new Date(now.getTime() + h * 3_600_000));
@@ -267,7 +264,7 @@ export function RemindDialog({ message, onClose }: { message: ChatMessage; onClo
       { label: t("Morgen um 9 Uhr", "Tomorrow at 9:00"), at: at(tomorrow) },
       { label: t("Nächsten Montag um 9 Uhr", "Next Monday at 9:00"), at: at(monday) },
     ];
-  }, [t]);
+  })();
   const [busy, setBusy] = useState(false);
   const remind = async (at: number) => {
     setBusy(true);
@@ -277,9 +274,8 @@ export function RemindDialog({ message, onClose }: { message: ChatMessage; onClo
       showToast({ text: t(`Erinnerung am ${displayDateTime(new Date(at))}.`, `Reminder on ${displayDateTime(new Date(at))}.`) });
     } catch (e) {
       reportError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <Modal open onClose={onClose} title={t("Später erinnern", "Remind me later")} sheet>
@@ -395,9 +391,8 @@ function WorkspaceStatus({ workspaceId, onClose }: StatusProps) {
       onClose();
     } catch (e) {
       reportError(e);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   const endChoices = [
     { value: "never", label: t("Nicht löschen", "Don't clear") },

@@ -9,7 +9,8 @@
 //   - The state icon at a link is drawn by the editor (IssueLinkStates in
 //     issue-links.tsx) and by read-only documents
 //     (decorateIssueStates) from what the store knows; it never asks.
-import { useEffect, useRef } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useRef } from "react";
 import { issueLinkShape } from "@/modules/shared/issue-link-url";
 import { MAX_PREVIEW_URLS, type IssuePreviewResult, type IssueState } from "@/modules/shared/issue-types";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -190,7 +191,7 @@ export function decorateIssueStates(root: HTMLElement, label: (state: IssueState
 // Colours from the provider, as custom properties (no style attributes).
 function LabelChip({ name, color }: { name: string; color: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     const element = ref.current;
     if (!element) return;
     if (color) element.style.setProperty("--issue-label", color);
@@ -205,7 +206,7 @@ function LabelChip({ name, color }: { name: string; color: string }) {
 const initials = (name: string) => name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?";
 function AuthorMark({ name }: { name: string }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     let hue = 0;
     for (const ch of name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
     ref.current?.style.setProperty("--issue-author-hue", String(hue));

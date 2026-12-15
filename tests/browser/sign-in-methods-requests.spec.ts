@@ -14,10 +14,7 @@ test("the account settings ask for the sign-in methods once, not in a loop", asy
   });
   await page.goto("/#settings/account");
   const skip = page.getByRole("button", { name: "Überspringen" });
-  await skip.waitFor({ state: "visible", timeout: 15_000 }).then(
-    () => skip.click(),
-    () => {},
-  );
+  if (await skip.waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false)) await skip.click();
   await expect(page.locator("#sign-in-methods")).toBeVisible();
   await page.waitForTimeout(3000);
   expect(calls).toBeGreaterThan(0);

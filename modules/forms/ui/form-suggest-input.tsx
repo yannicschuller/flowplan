@@ -11,7 +11,7 @@ import { cn } from "@/modules/ui/cn";
 // fixed list), Enter takes one, Escape closes, a tap picks. Without it the browser's own form history may offer
 // what was typed on this device before: the field keeps a stable name per
 // question and autocomplete on – nothing is stored by Flowplan.
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { matchSuggestionList, mergeSuggestions, SUGGESTION_BROWSE, SUGGESTION_MIN_CHARS } from "@/modules/database-model/form-suggestion-list";
 import type { Field } from "@/modules/shared/types";
@@ -86,11 +86,11 @@ export function FormSuggestInput({
     };
   }, [suggest, field.id, query, focused]);
   const combobox = !!suggest || !!options?.length;
-  const items = useMemo(() => {
+  const items = (() => {
     if (!query && !browse) return [];
     const limit = query ? undefined : SUGGESTION_BROWSE;
     return mergeSuggestions(matchSuggestionList(options, query, limit), query.length >= SUGGESTION_MIN_CHARS ? earlier : [], limit);
-  }, [options, query, browse, earlier]);
+  })();
   const expanded = combobox && open && focused && items.length > 0;
   const current = active < items.length ? active : -1;
   const pick = (choice: string | undefined) => {

@@ -77,7 +77,11 @@ async function request(name, path, { method = "GET", body, cookie, token, json =
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(TIMEOUT),
     });
-    const data = json ? await response.json().catch(() => null) : await response.arrayBuffer();
+    let data;
+    if (json) {
+      const [bodyResult] = await Promise.allSettled([response.json()]);
+      data = bodyResult.status === "fulfilled" ? bodyResult.value : null;
+    } else data = await response.arrayBuffer();
     const ms = performance.now() - start;
     if (response.status === 304) {
       record(`${name}.304`, ms);

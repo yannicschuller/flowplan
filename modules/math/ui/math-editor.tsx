@@ -127,6 +127,7 @@ const SNIPPETS: [de: string, en: string, latex: string, shown: string][] = [
 ];
 // Up to this width the editor is the dialog (a sheet on phones), wider an
 // anchored popover at the formula.
+const loadMathSolve = () => import("@/modules/math/math-solve");
 const NARROW = `(max-width: ${COMMENT_SHEET_MAX_WIDTH}px)`;
 // Where the editor's caret goes when the formula closes: before or after
 // it, or nowhere in particular (a click elsewhere puts it there itself).
@@ -264,7 +265,7 @@ export function MathEditorDialog({
   // Results of the formula (fractions, binomial formulas, equations).
   const [calc, setCalc] = useState<MathAction[]>([]);
   const calculate = useCallback(async (signal: AbortSignal) => {
-    const { latexToExpression, mathActions } = await import("@/modules/math/math-solve");
+    const { latexToExpression, mathActions } = await loadMathSolve();
     if (signal.aborted) return [];
     const written = latexToExpression(expression.replace(/=\s*$/, ""));
     return written ? mathActions(written, locale).slice(0, 4) : [];

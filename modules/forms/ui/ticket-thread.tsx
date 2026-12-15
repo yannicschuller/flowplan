@@ -34,7 +34,7 @@ export default function TicketThread({
     [copied, setCopied] = useState(false);
   const load = useCallback(() => api<Thread>(`/api/ticket-thread?page=${pageId}&row=${rowId}`), [pageId, rowId]);
   // The first load comes with the record view's other parts.
-  const initial = useCallback(() => recordPart(pageId, rowId, "ticketThread", load), [pageId, rowId, load]);
+  const initial = useCallback(() => recordPart(pageId, rowId, "ticketThread", load), [load, pageId, rowId]);
   useAbortableTask(initial, { onSuccess: setThread, onError: () => setThread(null) });
   // Customer replies show up while the record is open.
   useSubscription(() => {
@@ -106,9 +106,8 @@ export default function TicketThread({
               setBody("");
             } catch (error) {
               onError(errorMessage(error) ?? "");
-            } finally {
-              setBusy(false);
             }
+            setBusy(false);
           }}
         >
           <textarea

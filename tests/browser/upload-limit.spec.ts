@@ -45,6 +45,6 @@ test("a file above the upload limit is refused at once, with the limit and where
     const after = await (await page.request.get("/api/bootstrap")).json();
     expect((after.pages as { title: string }[]).some((p) => p.title === "Folien")).toBe(false);
   } finally {
-    await settings(saved ? JSON.parse(saved) : 10).catch(() => {});
+    await Promise.allSettled([settings(saved ? JSON.parse(saved) : 10)]);
   }
 });

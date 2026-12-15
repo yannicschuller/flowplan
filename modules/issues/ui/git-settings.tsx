@@ -37,10 +37,7 @@ function PageGitSettings<Result>({ pageId, hasIds, editable, act }: GitSettingsP
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
   const [refused, setRefused] = useState(false);
-  const request = useCallback(
-    (signal?: AbortSignal) => api<Config>(`/api/git-config?page=${pageId}`, undefined, {}, signal),
-    [pageId],
-  );
+  const request = useCallback((signal?: AbortSignal) => api<Config>(`/api/git-config?page=${pageId}`, undefined, {}, signal), [pageId]);
   useAbortableTask(request, { onSuccess: setConfig, onError: () => setConfig(null) });
   const load = () => request().then(setConfig).catch(() => setConfig(null));
   const url = config ? `${location.origin}/api/git/${config.token}` : "";
@@ -83,11 +80,12 @@ function PageGitSettings<Result>({ pageId, hasIds, editable, act }: GitSettingsP
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              try {
+              const work = async () => {
                 if (await act({ action: "git.setup" })) await load();
-              } finally {
+              };
+              await work().finally(() => {
                 setBusy(false);
-              }
+              });
             }}
           >
             <GitBranch /> {t("Git-Anbindung einrichten", "Set up Git connection")}
@@ -153,11 +151,12 @@ function PageGitSettings<Result>({ pageId, hasIds, editable, act }: GitSettingsP
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
-                  try {
+                  const work = async () => {
                     if (await act({ action: "git.setup" })) await load();
-                  } finally {
+                  };
+                  await work().finally(() => {
                     setBusy(false);
-                  }
+                  });
                 }}
               >
                 {t("Neue Adresse und neues Secret", "New address and secret")}
@@ -167,11 +166,12 @@ function PageGitSettings<Result>({ pageId, hasIds, editable, act }: GitSettingsP
                 disabled={busy}
                 onClick={async () => {
                   setBusy(true);
-                  try {
+                  const work = async () => {
                     if (await act({ action: "git.disable" })) setConfig(null);
-                  } finally {
+                  };
+                  await work().finally(() => {
                     setBusy(false);
-                  }
+                  });
                 }}
               >
                 {t("Ausschalten", "Switch off")}
@@ -213,14 +213,15 @@ function BackLinkSettings<Result>({
         : t("Gitea / Forgejo: Zugangstoken mit „write:issue“ (und „read:repository“ für private Repositories).", "Gitea / Forgejo: access token with “write:issue” (and “read:repository” for private repositories).");
   const run = async (body: TokenChange) => {
     setBusy(true);
-    try {
+    const work = async () => {
       if (await act({ action: "git.token", ...body })) {
         setDraft(null);
         await reload();
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const forgejo = draft?.provider === "forgejo";
   return (

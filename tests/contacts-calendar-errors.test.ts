@@ -69,6 +69,7 @@ const { ContactCard, ContactsMenu } = await import("../modules/contacts/ui/conta
 const { defaultScheduler, notifyManager } = await import("@tanstack/react-query");
 const { QueryBoundary } = await import("../modules/ui/ui/query-boundary");
 const { CalendarWizard } = await import("../modules/calendar/ui/calendar-wizard");
+const { MappingStatus } = await import("../modules/calendar/ui/calendar-mapping-status");
 hooks.deregister();
 
 async function mount(t: TestContext, component: React.ReactNode) {
@@ -261,4 +262,20 @@ test("a failed iCal check unlocks the wizard and saves only after a successful r
   await act(async () => connect.click());
   assert.deepEqual(requests.slice(-3), ["/api/calendar-sync/ics-test", "/api/calendar-sync/ics-test", "/api/command"]);
   assert.match(document.body.textContent, /The events \(3\) appear/);
+});
+
+test("a sync's next try disappears once its time has passed, though the mapping did not change", async (t) => {
+  const realNow = Date.now;
+  t.after(() => { Date.now = realNow; });
+  const nextAt = 1_800_000_600_000;
+  const mapping = (failures: number) => ({
+    id: "m", connectionId: "c", pageId: "p", pageTitle: "Plan", pageDeleted: false, viewId: "v", viewName: "View", viewMissing: false,
+    calendarId: "cal", calendarName: "Work", lastSyncAt: 1, lastError: "Server answered 500.", failures, nextAt, events: 0, unsynced: {},
+  });
+  Date.now = () => nextAt - 60_000;
+  const render = await mount(t, h(MappingStatus, { mapping: mapping(1) }));
+  assert.match(document.body.textContent, /next try/);
+  Date.now = () => nextAt + 60_000;
+  await render(h(MappingStatus, { mapping: { ...mapping(1) } }));
+  assert.doesNotMatch(document.body.textContent, /next try/);
 });

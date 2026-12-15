@@ -129,7 +129,7 @@ export function useRowWindow({
       let first: Answer | null = null;
       for (let offset = 0; offset < keep; offset += WINDOW_MAX) {
         const answer = await api<Answer>(windowUrl(pageId, { view: want.viewId, query: want.query, offset, limit: Math.min(WINDOW_MAX, keep - offset) }));
-        first ??= answer;
+        first = first ?? answer;
         rows.push(...answer.rows);
         if (offset + answer.rows.length >= answer.total || answer.rows.length === 0) break;
       }
@@ -171,9 +171,8 @@ export function useRowWindow({
       });
     } catch {
       setFailed(true);
-    } finally {
-      more.current = false;
     }
+    more.current = false;
   }, [active, pageId, role, infoRef, loadedRef, onRowsRef]);
   // "Select all": the ids and versions of every record of the view.
   const selectAll = useCallback(async () => {

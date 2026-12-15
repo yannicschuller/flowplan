@@ -1,7 +1,8 @@
 "use client";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEditorEditable } from "@/modules/editor-kit/ui/editor-editable";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
 import {
   NodeViewWrapper,
   NodeViewContent,
@@ -111,11 +112,11 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   // last keystroke.
   const preview = useRef<HTMLDivElement>(null);
   const drawn = useRef(false);
-  useEffect(() => {
+  useSubscription(() => {
     const element = preview.current;
     if (!kind || view === "code" || !element) {
       drawn.current = false;
-      return;
+      return () => {};
     }
     let cancel = () => {};
     const timer = setTimeout(() => (cancel = mountCodePreview(element, kind, text)), drawn.current ? 400 : 0);
@@ -130,14 +131,15 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   // the end.
   const wrapper = useRef<HTMLDivElement>(null);
   const [atEnd, setAtEnd] = useState(false);
-  useLayoutEffect(() => {
+  const collapsedText = collapsed ? text : null;
+  useLayoutSync(() => {
     const pre = wrapper.current?.querySelector("pre");
-    if (!pre || !collapsed) return;
+    if (!pre || collapsedText === null) return;
     const check = () => setAtEnd(pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4);
     check();
     pre.addEventListener("scroll", check, { passive: true });
     return () => pre.removeEventListener("scroll", check);
-  }, [collapsed, text]);
+  }, [collapsedText]);
 
   const digits = String(first + Math.max(0, lines - 1)).length;
   return (

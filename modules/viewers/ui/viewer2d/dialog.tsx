@@ -8,7 +8,7 @@
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState, useMemo } from "react";
 import { ArrowsIn, Blueprint, DownloadSimple, MagnifyingGlassMinus, MagnifyingGlassPlus, Moon, Ruler, Stack, Sun, Trash, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
@@ -99,7 +99,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
     setMeasuring(next);
     view()?.setMeasuring(next);
   };
-  const counts = useMemo(() => (scene ? layerCounts(scene) : []), [scene]);
+  const counts = scene ? layerCounts(scene) : [];
   const size = useMemo((): [number, number] | null => {
     const box = scene ? shownBounds(scene, visible) : null;
     return box ? [box[2] - box[0], box[3] - box[1]] : null;

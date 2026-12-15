@@ -11,7 +11,7 @@
 // (app/layout.tsx), so German and English pages carry none of them.
 export type Catalog = Record<string, string>;
 // One registry per process or page, whichever bundle reads it.
-const store = globalThis as unknown as { flowplanCatalogs?: Record<string, Catalog>; flowplanCatalogMissing?: (locale: string) => void };
+const store: typeof globalThis & { flowplanCatalogs?: Record<string, Catalog>; flowplanCatalogMissing?: (locale: string) => void } = globalThis;
 const catalogs = (store.flowplanCatalogs ??= {});
 
 export function registerCatalog(locale: string, catalog: Catalog) {

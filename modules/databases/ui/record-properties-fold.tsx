@@ -20,6 +20,13 @@ import type { RecordPropertiesChoice } from "@/modules/document-model/page-view-
 // Choices made in this tab, per database and kind of device, ahead of
 // database data that may still be cached from before.
 const sessionChoices = new Map<string, boolean>();
+const choiceListeners = new Set<() => void>();
+const subscribeChoices = (listener: () => void) => {
+  choiceListeners.add(listener);
+  return () => {
+    choiceListeners.delete(listener);
+  };
+};
 let saveChoice: Promise<unknown> = Promise.resolve();
 
 export function useRecordDevice(): RecordDevice {
@@ -64,7 +71,9 @@ export function RecordPropertiesFold({
 }) {
   const t = useT();
   const bodyId = useId();
-  const stored = sessionChoices.get(`${databaseId}:${device}`) ?? choice?.[device] ?? null;
+  // The snapshot is the value itself: the compiler caches a plain read of the map.
+  const session = useSyncExternalStore(subscribeChoices, () => sessionChoices.get(`${databaseId}:${device}`), () => undefined);
+  const stored = session ?? choice?.[device] ?? null;
   // Decided once when a record opens; `moved` only after a toggle (opening
   // never animates); `choice`: the stored choice it was decided from – a
   // fresh one (the kept copy of the data may be older) decides again unless
@@ -87,6 +96,7 @@ export function RecordPropertiesFold({
   const toggle = () => {
     const next = !collapsed;
     sessionChoices.set(`${databaseId}:${device}`, next);
+    choiceListeners.forEach((l) => l());
     focusAfter.current = next ? "summary" : "toggle";
     setFold({ rowId, device, collapsed: next, moved: true, choice: next });
     // The kept copy of the database opens records the same way next time.

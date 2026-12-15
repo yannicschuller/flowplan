@@ -8,7 +8,10 @@ type Maybe = Promise<void> | void | undefined;
 const settle = (run: () => Maybe) => {
   try {
     const result = run();
-    if (result && typeof result.catch === "function") result.catch(() => {});
+    if (result && typeof result.catch === "function") result.catch((error) => {
+      if (error instanceof TypeError || error?.name === "NotAllowedError" || error?.name === "AbortError") return;
+      console.debug("Fullscreen change failed");
+    });
   } catch {}
 };
 export function enterFullscreen(el: Element | null | undefined) {

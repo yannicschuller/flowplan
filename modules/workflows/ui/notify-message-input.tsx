@@ -8,7 +8,7 @@
 // members. Shown and typed in the display form (names in the reader's
 // language), stored with ids (fromDisplay). Until the editor is there – or
 // if it cannot load – the plain template field takes its place.
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useRef, useState, useMemo } from "react";
 import { errorText } from "@/modules/platform/error-message";
 import { At, BracketsCurly } from "@phosphor-icons/react";
 import { useLocale } from "@/modules/i18n/ui/i18n";
@@ -46,8 +46,8 @@ export function NotifyMessageInput({
   const t = useStableT();
   const locale = useLocale();
   const id = useId();
-  const ctx = useMemo(() => (picker ? displayContext(picker.graph, locale, picker.ws) : null), [picker, locale]);
-  const shown = useMemo(() => (ctx && template ? showText(value, ctx) : value), [value, ctx, template]);
+  const ctx = picker ? displayContext(picker.graph, locale, picker.ws) : null;
+  const shown = useMemo(() => ctx && template ? showText(value, ctx) : value, [value, ctx, template]);
   const { Editor, failed } = useNotifyEditor();
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);

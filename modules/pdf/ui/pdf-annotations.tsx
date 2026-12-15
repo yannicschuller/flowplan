@@ -40,6 +40,7 @@ export type PageInk = {
   convert?: (size: PageSize) => void;
 };
 
+const loadPdfExport = () => import("@/modules/notebooks/ink/pdf-export");
 const aspectOf = (size: PageSize | null | undefined) => (size ? `${size.width} / ${size.height}` : undefined);
 
 // Page 1's size (PDF points), once the document is there: the pages not
@@ -90,16 +91,17 @@ export function ViewerPage({
     // Drawn aside and copied over when done: after a zoom the page shown
     // before stays (stretched) until the sharp one is there, no blank flash.
     const aside = document.createElement("canvas");
-    try {
+    const render = async () => {
       await renderPage(doc, number, aside, width);
       const el = canvas.current;
       if (signal.aborted || !el || !aside.width) return;
       el.width = aside.width;
       el.height = aside.height;
       el.getContext("2d")?.drawImage(aside, 0, 0);
-    } finally {
+    };
+    await render().finally(() => {
       aside.width = aside.height = 0;
-    }
+    });
   }, [doc, number, width, visible]);
   useAbortableTask(draw, { onError: () => console.warn("PDF page rendering failed") });
   // The page size (for the ink) once the page comes near: large PDFs do
@@ -209,35 +211,38 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     const snapshot = editor.docRef.current;
     busy.current = true;
     setSaving(true);
-    try {
-      const result = await api<{ version: number; conflict: { by: string | null; at: number; version: number } | null }>(inkUrl, {
-        base: current.version,
-        doc: snapshot,
-      });
-      inkRef.current = { ...current, version: result.version };
-      setInk((now) => (now ? { ...now, version: result.version } : now));
-      editor.markSaved(snapshot);
-      // PDFs on whiteboards show the new ink (#455, modules/whiteboards/ui/pdf-board-page.tsx).
-      window.dispatchEvent(new CustomEvent(PDF_INK_EVENT, { detail: { src } }));
-      recognizeSaved(snapshot, result.version).catch(() => console.warn("PDF handwriting recognition failed"));
-      setVersions(null);
-      if (result.conflict) {
-        const by = result.conflict.by || t("Jemand", "Someone");
-        setNotice({
-          text: t(
-            `${by} hat die Anmerkungen inzwischen ebenfalls geändert. Deine Fassung ist gespeichert; die andere findest du unter „Versionen“.`,
-            `${by} changed the annotations in the meantime as well. Your version is saved; the other one is under “Versions”.`,
-          ),
+    const work = async () => {
+      try {
+        const result = await api<{ version: number; conflict: { by: string | null; at: number; version: number } | null }>(inkUrl, {
+          base: current.version,
+          doc: snapshot,
         });
-      } else setNotice(null);
-      return true;
-    } catch (e) {
-      setNotice({ text: errorMessage(e) || t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved."), error: true });
-      return false;
-    } finally {
+        inkRef.current = { ...current, version: result.version };
+        setInk((now) => (now ? { ...now, version: result.version } : now));
+        editor.markSaved(snapshot);
+        // PDFs on whiteboards show the new ink (#455, modules/whiteboards/ui/pdf-board-page.tsx).
+        window.dispatchEvent(new CustomEvent(PDF_INK_EVENT, { detail: { src } }));
+        recognizeSaved(snapshot, result.version).catch(() => console.warn("PDF handwriting recognition failed"));
+        setVersions(null);
+        if (result.conflict) {
+          const by = result.conflict.by || t("Jemand", "Someone");
+          setNotice({
+            text: t(
+              `${by} hat die Anmerkungen inzwischen ebenfalls geändert. Deine Fassung ist gespeichert; die andere findest du unter „Versionen“.`,
+              `${by} changed the annotations in the meantime as well. Your version is saved; the other one is under “Versions”.`,
+            ),
+          });
+        } else setNotice(null);
+        return true;
+      } catch (e) {
+        setNotice({ text: errorMessage(e) || t("Die Anmerkungen konnten nicht gespeichert werden.", "The annotations could not be saved."), error: true });
+        return false;
+      }
+    };
+    return await work().finally(() => {
       busy.current = false;
       setSaving(false);
-    }
+    });
   }
   async function convert(size: PageSize) {
     const result = await convertSelection(editor, size);
@@ -266,13 +271,16 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   // The PDF with the ink drawn into it (vectors, original pages).
   async function downloadAnnotated() {
     setExporting(true);
-    try {
+    const flow = async () => {
       const response = await fetch(src, { credentials: "same-origin" });
       if (!response.ok) throw new Error(String(response.status));
-      const { flattenInk } = await import("@/modules/notebooks/ink/pdf-export");
+      const { flattenInk } = await loadPdfExport();
       const bytes = await flattenInk(new Uint8Array(await response.arrayBuffer()), editor.docRef.current);
       const base = (title || "document.pdf").replace(/\.pdf$/i, "");
       downloadBlob(`${base} (${t("mit Anmerkungen", "annotated")}).pdf`, new Blob([bytes.slice()], { type: "application/pdf" }));
+    };
+    try {
+      await flow();
     } catch (e) {
       setNotice({
         text:
@@ -281,11 +289,10 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
             : t("Das PDF mit Anmerkungen konnte nicht erstellt werden.", "The PDF with annotations could not be created."),
         error: true,
       });
-    } finally {
-      setExporting(false);
     }
+    setExporting(false);
   }
-  const onSize = useCallback((page: string, size: PageSize) => { sizes.current.set(page, size); }, []);
+  const onSize = (page: string, size: PageSize) => { sizes.current.set(page, size); };
   const pageInk: PageInk = {
     editor,
     editing: annotating,

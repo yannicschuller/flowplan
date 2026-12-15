@@ -10,7 +10,7 @@
 // Placing it is one undo step of the ink, saved like every other change.
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { z } from "zod";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ClipboardText, Sparkle, TextAa, TextColumns } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -78,7 +78,7 @@ export function AiConvertDialog({
     }
   };
 
-  const box = useMemo(() => unionBox(pens.map(itemBounds)), [pens]);
+  const box = unionBox(pens.map(itemBounds));
   // A text box with the text tool's style at (x, y).
   const textItem = (text: string, at: { x: number; y: number }): InkText => {
     const style = editor.textStyle;

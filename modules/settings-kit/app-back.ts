@@ -144,6 +144,7 @@ type Navigation = {
   backProgress: (phase: BackPhase, progress?: number, edge?: BackEdge) => boolean;
 };
 type BackApp = { backState?: (canGoBack: boolean) => void };
+type BackWindow = Window & { FlowplanApp?: BackApp; FlowplanNavigation?: Navigation };
 
 // Installs window.FlowplanNavigation (once per page); returns the uninstall.
 export function installAppBack(): () => void {
@@ -189,7 +190,8 @@ export function installAppBack(): () => void {
     frame = 0;
   const report = () => {
     frame = 0;
-    const app = (window as unknown as { FlowplanApp?: BackApp }).FlowplanApp;
+    const current: BackWindow = window;
+    const app = current.FlowplanApp;
     if (!app?.backState) return;
     const value = canGoBack();
     if (value === last) return;
@@ -225,7 +227,8 @@ export function installAppBack(): () => void {
   const forward = () => goForward();
   const canGoForward = () => historySteps().forward.length > 0;
   const navigation: Navigation = { back, canGoBack, forward, canGoForward, backProgress };
-  (window as unknown as { FlowplanNavigation?: Navigation }).FlowplanNavigation = navigation;
+  const host: BackWindow = window;
+  host.FlowplanNavigation = navigation;
   changed();
   return () => {
     window.removeEventListener("hashchange", onHash);
@@ -233,7 +236,7 @@ export function installAppBack(): () => void {
     states.disconnect();
     if (frame) cancelAnimationFrame(frame);
     changed = () => {};
-    const w = window as unknown as { FlowplanNavigation?: Navigation };
+    const w: BackWindow = window;
     if (w.FlowplanNavigation === navigation) delete w.FlowplanNavigation;
   };
 }

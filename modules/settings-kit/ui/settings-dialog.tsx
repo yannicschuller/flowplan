@@ -41,7 +41,8 @@
 //     Speichern (children): at a group's foot or as the dialog's `footer`;
 //     render it only while something changed, or always for a form that
 //     saves as a whole.
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { CaretRight, type Icon } from "@phosphor-icons/react";
 import { Modal } from "@/modules/ui/ui/ui";
 import { SaveState, type SaveStatus } from "@/modules/ui/ui/form-primitives";
@@ -86,7 +87,8 @@ export function SettingsDialog<K extends string>({
   const tabs = useRef<HTMLDivElement>(null);
   const layout = !!sections?.length;
   // A section starts at its top.
-  useEffect(() => {
+  useLayoutSync(() => {
+    if (section === undefined) return;
     const scroller = tabs.current?.closest(".modal");
     if (scroller) scroller.scrollTop = 0;
   }, [section]);

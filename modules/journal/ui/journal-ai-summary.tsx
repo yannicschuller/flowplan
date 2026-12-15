@@ -7,7 +7,7 @@
 // (modules/journal/journal-summary.ts saveAiSummary); asked again, the page there is
 // offered: open it, or replace its content.
 import { journalError } from "./journal-error";
-import { useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowSquareOut, ArrowsClockwise, Copy, FloppyDisk, Info, Sparkle, Stop, Trash } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
@@ -110,32 +110,35 @@ export function JournalAiSummary({
     setPhase("running");
     run();
   };
-  const preview = useMemo(() => aiMarkdownToHtml(answer), [answer]);
+  const preview = aiMarkdownToHtml(answer);
   const save = async (replace = false) => {
     const previewController = controller.current;
     setSaving(true);
-    try {
-      const result = await api<{ id: string; existing: boolean; replaced?: boolean }>("/api/command", {
-        action: "journal.aiSummary",
-        pageId,
-        from,
-        to,
-        markdown: cleanAnswer(answer),
-        ...(replace && { replace: true }),
-      });
-      if (result.existing) {
-        // Saved meanwhile (another tab, another person): open or replace.
-        setKnown(result.id);
-        setPhase("exists");
-        return;
+    const work = async () => {
+      try {
+        const result = await api<{ id: string; existing: boolean; replaced?: boolean }>("/api/command", {
+          action: "journal.aiSummary",
+          pageId,
+          from,
+          to,
+          markdown: cleanAnswer(answer),
+          ...(replace && { replace: true }),
+        });
+        if (result.existing) {
+          // Saved meanwhile (another tab, another person): open or replace.
+          setKnown(result.id);
+          setPhase("exists");
+          return;
+        }
+        await onSaved(result.id);
+        if (controller.current === previewController) onOpen(result.id);
+      } catch (e) {
+        setStatus(journalError(e));
       }
-      await onSaved(result.id);
-      if (controller.current === previewController) onOpen(result.id);
-    } catch (e) {
-      setStatus(journalError(e));
-    } finally {
+    };
+    await work().finally(() => {
       setSaving(false);
-    }
+    });
   };
   const discard = () => {
     controller.current?.abort();

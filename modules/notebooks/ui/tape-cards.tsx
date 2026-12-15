@@ -121,10 +121,9 @@ export function TapeCardsDialog({
     [cardTitle, setCardTitle] = useState(`${title} – ${t(`Blatt ${sheetNumber}`, `Sheet ${sheetNumber}`)}`),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const active = useLiveRef(workspaceId);
+  const activeRef = useLiveRef(workspaceId);
   const loadDecks = useCallback((signal: AbortSignal) =>
-    api<{ decks: Deck[] }>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`, undefined, {}, signal),
-  [workspaceId]);
+    api<{ decks: Deck[] }>(`/api/study/due?${new URLSearchParams({ workspace: workspaceId, zone: localZone() })}`, undefined, {}, signal), [workspaceId]);
   useAbortableTask(loadDecks, {
     onSuccess: (answer) => {
       setDecks(answer.decks);
@@ -141,27 +140,30 @@ export function TapeCardsDialog({
           if (!deck || !masks.length || busy) return;
           setBusy(true);
           setError("");
-          try {
-            const file = new File([await picture()], `${cardTitle || "tape"}.png`.replace(/[\\/:*?"<>|]+/g, " "), { type: "image/png" });
-            if (active.current !== workspaceId) return;
-            const uploaded = await uploadToPage(deck, file);
-            if (active.current !== workspaceId) return;
-            const answer = await api<{ deckId: string; title: string; cards: number }>("/api/command", {
-              action: "study.occlusion.create",
-              pageId: deck,
-              fileId: uploaded.id,
-              masks,
-              mode,
-              title: cardTitle.trim(),
-              alt: cardTitle.trim(),
-              timeZone: localZone(),
-            });
-            if (active.current === workspaceId) onDone(answer);
-          } catch (e) {
-            if (active.current === workspaceId) setError(errorMessage(e) || t("Anfrage fehlgeschlagen", "Request failed"));
-          } finally {
+          const work = async () => {
+            try {
+              const file = new File([await picture()], `${cardTitle || "tape"}.png`.replace(/[\\/:*?"<>|]+/g, " "), { type: "image/png" });
+              if (activeRef.current !== workspaceId) return;
+              const uploaded = await uploadToPage(deck, file);
+              if (activeRef.current !== workspaceId) return;
+              const answer = await api<{ deckId: string; title: string; cards: number }>("/api/command", {
+                action: "study.occlusion.create",
+                pageId: deck,
+                fileId: uploaded.id,
+                masks,
+                mode,
+                title: cardTitle.trim(),
+                alt: cardTitle.trim(),
+                timeZone: localZone(),
+              });
+              if (activeRef.current === workspaceId) onDone(answer);
+            } catch (e) {
+              if (activeRef.current === workspaceId) setError(errorMessage(e) || t("Anfrage fehlgeschlagen", "Request failed"));
+            }
+          };
+          await work().finally(() => {
             setBusy(false);
-          }
+          });
         }}
       >
         <p className="muted">

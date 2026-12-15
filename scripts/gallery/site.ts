@@ -28,7 +28,11 @@ type Sharp = typeof import("sharp").default;
 let sharpModule: Sharp | null | undefined;
 async function loadSharp() {
   if (sharpModule === undefined) {
-    sharpModule = await import("sharp").then((m) => m.default).catch(() => null);
+    try {
+      sharpModule = (await import("sharp")).default;
+    } catch {
+      sharpModule = null;
+    }
     if (!sharpModule) console.warn("Note: sharp is not installed – no thumbnails, WebP or comparison.");
   }
   return sharpModule;

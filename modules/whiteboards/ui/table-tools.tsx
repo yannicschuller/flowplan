@@ -18,6 +18,9 @@ type Target = `row:${number}` | `col:${number}`;
 // The target per table, kept while the style bar comes and goes (it hides
 // during every pointer gesture, a click on a cell included).
 const targets = new Map<string, Target>();
+// A reader with the state it depends on as arguments, so the compiled
+// component rereads the map when a target was chosen or a cell edited.
+const targetOf = (id: string, _chosen: number, _row: number | undefined): Target => targets.get(id) || "row:0";
 let listening = false;
 function listen() {
   if (listening || !globalThis.document) return;
@@ -49,12 +52,12 @@ export function TableTools({
   const t = useT();
   const { cells, cols } = tableShape(item);
   const [open, setOpen] = useState(false);
-  const [, setChosen] = useState(0);
+  const [chosen, setChosen] = useState(0);
   listen();
   // The cell last edited or clicked picks the row (its column stays one
   // choice away).
   if (cell) targets.set(item.id, `row:${cell.r}`);
-  const target = targets.get(item.id) || "row:0";
+  const target = targetOf(item.id, chosen, cell?.r);
   const setTarget = (next: Target) => {
     targets.set(item.id, next);
     setChosen((n) => n + 1);

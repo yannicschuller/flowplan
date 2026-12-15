@@ -36,13 +36,13 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
   // Every setting on screen (settings levels, #294): the gallery's account
   // is new, so it would follow the instance default ("Normal") and hide the
   // Expert ones – such as setting up end-to-end encryption.
-  await command({ action: "profile.settingsLevel", level: "expert" }).catch(() => {});
+  await Promise.allSettled([command({ action: "profile.settingsLevel", level: "expert" })]);
   const create = async (kind: string, title: string, extra: Record<string, unknown> = {}) =>
     (await command({ action: "page.create", workspaceId, spaceId, kind, title, ...extra })).id as string;
 
   const whiteboardId = await create("whiteboard", "Q3 retro");
   const journalId = await create("journal", "Diary");
-  await command({ action: "journal.roll", workspaceId, pageId: journalId, date: GALLERY_DAY }).catch(() => {});
+  await Promise.allSettled([command({ action: "journal.roll", workspaceId, pageId: journalId, date: GALLERY_DAY })]);
   const notebookId = await create("notebook", "Sketches");
   const dashboardId = await create("dashboard", "Key figures");
   const sandboxId = await create("document", SANDBOX_TITLE);

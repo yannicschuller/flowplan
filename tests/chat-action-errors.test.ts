@@ -51,7 +51,7 @@ test("settings actions return immediately, preserve refusals and never report ra
 });
 
 test("joining refreshes the channel before members and never duplicates the inline failure on the final refresh", async () => {
-  const code = settingsCode + section(settings, "const refresh = useCallback(", "const update =")
+  const code = settingsCode + section(settings, "const refresh =", "const update =")
     + section(settings, "const join = async", "const reason =") + "\njoin";
   for (const refused of [true, false]) {
     const state = session();

@@ -15,8 +15,9 @@
 //
 // #1030: starting a timer – here or in the record (modules/timetracking/ui/record-time.tsx)
 // – shows "Timer gestartet: … · Rückgängig" (offerUndoStart).
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useInterval } from "@/modules/ui/ui/browser-effects";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Play, Stop } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "./ui";
@@ -61,18 +62,19 @@ const publish = (running: RunningTimer) => {
   known = running;
   for (const listener of listeners) listener(running);
 };
-const refresh = () =>
-  (pending ??= api<{ running: RunningTimer }>("/api/time-entries/running")
+const refresh = () => {
+  const clearPending = () => { pending = null; };
+  return (pending ??= api<{ running: RunningTimer }>("/api/time-entries/running")
     .then((r) => publish(r.running))
-    .catch(() => undefined)
-    .finally(() => (pending = null)));
+    .then(clearPending, clearPending));
+};
 
 // My running timer, while `enabled` (a view with the button); `reload`
 // changes when the view's data reloads.
 export function useRunningTimer(enabled: boolean, reload?: unknown) {
   const [running, setRunning] = useState<RunningTimer>(known);
-  useEffect(() => {
-    if (!enabled) return;
+  useSubscription(() => {
+    if (!enabled) return () => {};
     listeners.add(setRunning);
     setRunning(known);
     const onVisible = () => {
@@ -119,23 +121,19 @@ export function RowTimerButton({
   const t = useT();
   const [busy, setBusy] = useState(false);
   const here = !!running && running.pageId === pageId && running.rowId === rowId && running.fieldId === fieldId;
-  const send = useCallback(
-    async (action: "time.start" | "time.stop") => {
-      setBusy(true);
-      try {
-        const result = await api<{ running: number | null; entryId?: string }>("/api/command", { action, pageId, rowId, fieldId });
-        publish(action === "time.start" && result.running ? { pageId, rowId, fieldId, start: result.running } : null);
-        timerChanged();
-        onChanged?.();
-        if (action === "time.start") offerUndoStart(t, { pageId, entryId: result.entryId, title }, onChanged);
-      } catch (e) {
-        onError((e as Error).message);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [pageId, rowId, fieldId, title, t, onChanged, onError],
-  );
+  const send = async (action: "time.start" | "time.stop") => {
+    setBusy(true);
+    try {
+      const result = await api<{ running: number | null; entryId?: string }>("/api/command", { action, pageId, rowId, fieldId });
+      publish(action === "time.start" && result.running ? { pageId, rowId, fieldId, start: result.running } : null);
+      timerChanged();
+      onChanged?.();
+      if (action === "time.start") offerUndoStart(t, { pageId, entryId: result.entryId, title }, onChanged);
+    } catch (e) {
+      onError((e as Error).message);
+    }
+    setBusy(false);
+  };
   return here && running ? (
     <button
       type="button"

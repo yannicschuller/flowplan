@@ -1,7 +1,8 @@
 "use client";
 
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowUpRight, Check, Link } from "@phosphor-icons/react";
-import { createElement, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createElement, useState, type ReactNode } from "react";
 import { usePanelQuery, waitForInput } from "@/modules/ui/ui/query-boundary";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { SearchResult } from "@/modules/search/search-index";
@@ -83,10 +84,10 @@ export function PalettePreview({ result, onOpen }: { result: SearchResult; onOpe
     },
     !rowId && (kind === "document" || kind === "database") && prefetchAllowed(),
   );
-  const body = useMemo(() => info?.html && !info.locked && !info.encrypted ? staticContent(info.html) : null, [info]);
+  const body = info?.html && !info.locked && !info.encrypted ? staticContent(info.html) : null;
 
-  useEffect(() => {
-    if (!copy) return;
+  useSubscription(() => {
+    if (!copy) return () => {};
     const timer = window.setTimeout(() => setCopy(null), 2200);
     return () => clearTimeout(timer);
   }, [copy]);

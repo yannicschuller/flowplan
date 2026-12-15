@@ -4,7 +4,6 @@
 // tag ("nur Zettel mit Schlagwort X"), which dims everything else. The board
 // flies to the current match and outlines it (modules/whiteboards/ui/
 // board-extras.tsx draws the outline).
-import { useCallback } from "react";
 import { CaretDown, CaretUp, MagnifyingGlass, Tag, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
@@ -33,10 +32,10 @@ export function BoardSearch({
   onClose: () => void;
 }) {
   const t = useT();
-  const field = useCallback((input: HTMLInputElement | null) => {
+  const field = (input: HTMLInputElement | null) => {
     input?.focus();
     input?.select();
-  }, []);
+  };
   const current = matches[index];
   return (
     <div className="wb-search" role="search" aria-label={t("Auf dem Board suchen", "Search the board")} onPointerDown={(e) => e.stopPropagation()}>

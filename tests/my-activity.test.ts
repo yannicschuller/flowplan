@@ -164,16 +164,16 @@ test("the widget on the start page and its period, kept in its settings", async 
   const fresh = await account("mine-new");
   await run("INSERT INTO members VALUES(?,?,?)", wid, fresh.id, "editor");
   const ask = async (user: Identity, config: Record<string, unknown>) =>
-    (await withContentLocale("en", async () => await homeData(user, { workspaceId: wid, today: TODAY, zone: "Europe/Berlin", widgets: [{ id: "mine", kind: "myActivity", config }] }))).widgets[0] as unknown as {
-      ok: boolean;
-      data: { period: string; created: { total: number; previous: number }; edited: { total: number }; buckets: string[] };
-    };
+    (await withContentLocale("en", async () => await homeData(user, { workspaceId: wid, today: TODAY, zone: "Europe/Berlin", widgets: [{ id: "mine", kind: "myActivity", config }] }))).widgets[0];
   // A new account: zeros, which the widget shows as its empty state.
   const empty = await ask(fresh, {});
   assert.equal(empty.ok, true);
+  assert.ok("period" in empty.data && "created" in empty.data && "edited" in empty.data);
   assert.equal(empty.data.period, "week");
   assert.deepEqual([empty.data.created.total, empty.data.created.previous, empty.data.edited.total], [0, 0, 0]);
-  assert.equal((await ask(fresh, { period: "year" })).data.buckets.length, 12);
+  const year = await ask(fresh, { period: "year" });
+  assert.ok(year.ok && "buckets" in year.data);
+  assert.equal(year.data.buckets.length, 12);
   assert.equal((await ask(fresh, { period: "decade" })).ok, false);
 
   // The period chosen on the widget is saved with the layout, nothing else.

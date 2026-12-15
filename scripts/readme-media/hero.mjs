@@ -120,8 +120,8 @@ for (const [view, ready] of [["Board", ".board-column"], ["Calendar", null]]) {
   await mia.mouse.down();
   await mia.mouse.up();
   cut(1.3);
-  if (ready) await mia.locator(ready).first().waitFor().catch(() => {});
-  else await mia.locator(".board-column").first().waitFor({ state: "detached" }).catch(() => {});
+  if (ready) await Promise.allSettled([mia.locator(ready).first().waitFor()]);
+  else await Promise.allSettled([mia.locator(".board-column").first().waitFor({ state: "detached" })]);
   await sleep(1200);
   resume();
   await sleep(1300);

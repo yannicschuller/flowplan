@@ -16,8 +16,8 @@ import { ensureCatalog, SERVER_CATALOGS } from "./i18n-catalogs-server";
 import type { Catalog } from "./i18n-catalogs";
 import { PARTS_GLOBAL, type PartsConfig } from "./catalog-parts-client";
 
-type Manifest = { texts: string; routes: [string, string][]; head: Record<string, string[]>; lazy: Record<string, string[]>; files: Record<string, string[]> };
-const parts = manifest as unknown as Manifest;
+type Manifest = { texts: string; routes: string[][]; head: Record<string, string[]>; lazy: Record<string, string[]>; files: Record<string, string[]> };
+const parts: Manifest = manifest;
 export const HEAD_PARTS: readonly string[] = Object.keys(parts.head);
 export const LAZY_PARTS: readonly string[] = Object.keys(parts.lazy);
 const PART_NAME = /^[a-z0-9-]+$/;

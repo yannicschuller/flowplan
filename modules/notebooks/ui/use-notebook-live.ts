@@ -51,18 +51,21 @@ export function useNotebookLive(pageId: string, enabled = true) {
       poll = setInterval(async () => {
         if (reading || signal.aborted || document.visibilityState !== "visible") return;
         reading = true;
-        try {
-          const list = await api<Cursor[]>(url, undefined, {}, signal);
-          if (signal.aborted) return;
-          const ids = new Set(list.map((c) => c.userId));
-          for (const key of known.keys()) if (!ids.has(key)) known.delete(key);
-          list.forEach(take);
-          publish();
-        } catch {
-          if (!signal.aborted) console.warn("Notebook presenters could not be refreshed");
-        } finally {
+        const refresh = async () => {
+          try {
+            const list = await api<Cursor[]>(url, undefined, {}, signal);
+            if (signal.aborted) return;
+            const ids = new Set(list.map((c) => c.userId));
+            for (const key of known.keys()) if (!ids.has(key)) known.delete(key);
+            list.forEach(take);
+            publish();
+          } catch {
+            if (!signal.aborted) console.warn("Notebook presenters could not be refreshed");
+          }
+        };
+        await refresh().finally(() => {
           reading = false;
-        }
+        });
       }, 1500);
     };
     if (session.enabled && globalThis.EventSource) {
@@ -85,7 +88,8 @@ export function useNotebookLive(pageId: string, enabled = true) {
         else if (data.type === "leave" && data.userId && known.delete(data.userId)) publish();
       };
       source.onerror = () => {
-        if (++failures >= 3) {
+        failures += 1;
+        if (failures >= 3) {
           source?.close();
           startPolling();
         }

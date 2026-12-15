@@ -15,7 +15,8 @@
 // (typing filters, ↵ runs the first hit) and, with a mouse, opens its
 // levels as flyouts beside the entry instead of in place; on phones the
 // levels stay in place. Entries can show their keyboard shortcut.
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useSubscription, useLayoutSync } from "./effects";
+import { Fragment, useEffectEvent, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, Check, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -113,16 +114,15 @@ export function BlockMenu({
   const menu = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const hoverTimer = useRef(0);
-  const [place, setPlace] = useState<{ left: number; top: number; leftward?: boolean } | null>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
+  const [place, setPlace] = useState<{ view: string; left: number; top: number; leftward?: boolean } | null>(null);
+  const closeFromListener = useEffectEvent(onClose);
   const side = flyouts && !phone;
   const current = views[view] || views[initial];
   const back = view !== initial ? () => setView(initial) : null;
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
   // Desktop: beside the handle (or below the button), inside the window.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (phone) return;
     const position = () => {
       const el = menu.current;
@@ -135,7 +135,7 @@ export function BlockMenu({
         const left = Math.max(8 + safe.left, Math.min(box.right - width, window.innerWidth - width - 8 - safe.right));
         let top = box.bottom + 4;
         if (top + height > window.innerHeight - 8 - safe.bottom && box.top - height - 4 >= 8 + safe.top) top = box.top - height - 4;
-        setPlace({ left, top: Math.max(8 + safe.top, top) });
+        setPlace({ view, left, top: Math.max(8 + safe.top, top) });
         return;
       }
       const right = anchor.right + 6,
@@ -145,7 +145,7 @@ export function BlockMenu({
       const leftward = placement === "before" ? fitsLeft || !fitsRight : !fitsRight;
       const left = Math.max(8 + safe.left, leftward ? before : right);
       const top = Math.max(8 + safe.top, Math.min(anchor.top - 4, window.innerHeight - height - 8 - safe.bottom));
-      setPlace({ left, top, leftward });
+      setPlace({ view, left, top, leftward });
     };
     position();
     if (placement !== "below") return;
@@ -153,21 +153,23 @@ export function BlockMenu({
     return () => window.removeEventListener("scroll", position, true);
   }, [phone, anchor, view, placement, owner]);
 
+  const placedView = place?.view;
   // A new level takes the focus on its first entry.
   // (The sheet's portal is there one frame later.)
-  useEffect(() => {
+  useSubscription(() => {
+    if (!phone && placedView !== view) return () => {};
     const frame = requestAnimationFrame(() => {
       const rootEl = phone ? document.querySelector(".block-menu-sheet") : menu.current;
       rootEl?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [view, phone, place === null]);
+  }, [view, phone, placedView]);
 
-  useEffect(() => {
-    if (phone) return;
+  useSubscription(() => {
+    if (phone) return () => {};
     const away = (e: Event) =>
-      !root.current?.contains(e.target as Node) && !owner?.contains(e.target as Node) && close.current("away");
-    const resize = () => close.current("away");
+      !root.current?.contains(e.target as Node) && !owner?.contains(e.target as Node) && closeFromListener("away");
+    const resize = () => closeFromListener("away");
     document.addEventListener("pointerdown", away, true);
     window.addEventListener("resize", resize);
     return () => {
@@ -290,7 +292,7 @@ export function BlockMenu({
         row(item, `${key}-${index}`, level)
       ),
     );
-  const keys = (level: number, onBack: (() => void) | null) => (e: ReactKeyboardEvent<HTMLDivElement>) => {
+  const keys = (e: ReactKeyboardEvent<HTMLDivElement>, level: number, onBack: (() => void) | null) => {
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
     const i = all.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown") (e.preventDefault(), all[(i + 1) % all.length]?.focus());
@@ -311,7 +313,7 @@ export function BlockMenu({
     } else typeahead(e);
   };
   // Back from a flyout: to its entry in the level before.
-  const closeFlyout = (level: number) => () => {
+  const closeFlyout = (level: number) => {
     setOpen((stack) => stack.slice(0, level - 1));
     const entry = root.current?.querySelector<HTMLElement>(`[data-flyout-level="${level - 1}"] .block-menu-item.open`);
     entry?.focus({ preventScroll: true });
@@ -356,7 +358,7 @@ export function BlockMenu({
     </div>
   ) : null;
   const results = (
-    <div className="block-menu-items display-grid" onKeyDown={keys(0, null)}>
+    <div className="block-menu-items display-grid" onKeyDown={(e) => keys(e, 0, null)}>
       {found.length ? (
         found.map(({ item, context }, index) => row(item, `found-${index}`, 0, context))
       ) : (
@@ -369,7 +371,7 @@ export function BlockMenu({
   const list = searching ? (
     results
   ) : (
-    <div className="block-menu-items display-grid" onKeyDown={keys(0, back)}>
+    <div className="block-menu-items display-grid" onKeyDown={(e) => keys(e, 0, back)}>
       {items(current.items, view, 0)}
       {current.note && <p className="block-menu-note m-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)_theme(--spacing-fixed-4)] [font-size:var(--text-fixed-xs)] text-muted-foreground">{current.note}</p>}
     </div>
@@ -413,6 +415,21 @@ export function BlockMenu({
         {content}
       </Modal>
     );
+  const flyoutMenus: ReactNode[] = [];
+  if (side && !searching) {
+    for (const [index, flyout] of open.entries()) {
+      const level = views[flyout.view];
+      if (!level) continue;
+      flyoutMenus.push(
+        <Fragment key={`${index}-${flyout.view}`}>
+          <Flyout entry={flyout.entry} leftward={!!place?.leftward} level={index + 1} title={level.title} className={className} onKeyDown={(e) => keys(e, index + 1, () => closeFlyout(index + 1))}>
+            {items(level.items, flyout.view, index + 1)}
+            {level.note && <p className="block-menu-note m-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)_theme(--spacing-fixed-4)] [font-size:var(--text-fixed-xs)] text-muted-foreground">{level.note}</p>}
+          </Flyout>
+        </Fragment>
+      );
+    }
+  }
   return (
     <div ref={root} className="block-menu-root contents">
       <div
@@ -440,20 +457,7 @@ export function BlockMenu({
         {list}
         {content}
       </div>
-      {side &&
-        !searching &&
-        open.map((flyout, index) => {
-          const level = views[flyout.view];
-          if (!level) return null;
-          return (
-            <Fragment key={`${index}-${flyout.view}`}>
-              <Flyout entry={flyout.entry} leftward={!!place?.leftward} level={index + 1} title={level.title} className={className} onKeyDown={keys(index + 1, closeFlyout(index + 1))}>
-                {items(level.items, flyout.view, index + 1)}
-                {level.note && <p className="block-menu-note m-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)_theme(--spacing-fixed-4)] [font-size:var(--text-fixed-xs)] text-muted-foreground">{level.note}</p>}
-              </Flyout>
-            </Fragment>
-          );
-        })}
+      {flyoutMenus}
     </div>
   );
 }
@@ -480,7 +484,7 @@ function Flyout({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number; maxHeight?: number } | null>(null);
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = ref.current;
     if (!el) return;
     const safe = safeInsets();

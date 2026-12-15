@@ -26,7 +26,8 @@ const { Editor } = await import("@tiptap/core");
 function editorWith(html: string) {
   const element = win.document.createElement("div");
   win.document.body.appendChild(element);
-  return new Editor({ element: element as unknown as HTMLElement, extensions: documentExtensions, content: html });
+  assert.ok(element instanceof HTMLElement);
+  return new Editor({ element, extensions: documentExtensions, content: html });
 }
 // A key as the browser sends it; true when the editor took it (the browser
 // then does nothing with it, e.g. no focus move).

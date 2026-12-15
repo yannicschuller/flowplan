@@ -136,6 +136,7 @@ import { slot } from "@/modules/ui/host-slots";
 const SidePanel = slot("SidePanel");
 // A column header's menu (#796) loads when first opened.
 const ColumnHeaderMenu = lazy(() => import("@/modules/databases/ui/column-header-menu"));
+const loadColumnHeaderMenu = () => import("@/modules/databases/ui/column-header-menu");
 // The Excel import (#779) loads with the first workbook chosen.
 const SheetRecordsImport = lazy(() => import("@/modules/import-export/ui/sheet-records-import"));
 // Which column goes where (#779): loads with the first CSV or sheet.
@@ -540,8 +541,8 @@ function isFieldType(name: string): name is FieldType {
   return Object.hasOwn(fieldNames, name);
 }
 
-function useCurrentRow(rows: React.RefObject<Row[]>) {
-  return useCallback((id: string | null) => rows.current.find((row) => row.id === id), [rows]);
+function useCurrentRow(rowsRef: React.RefObject<Row[]>) {
+  return useCallback((id: string | null) => rowsRef.current.find((row) => row.id === id), [rowsRef]);
 }
 
 function commandError(error: Parameters<typeof reportError>[0]) {
@@ -678,13 +679,10 @@ function DatabaseViewBody({
   const stickyHead = useStickyTableHead();
   // Group headers and the footer stay in view while it scrolls sideways (#718).
   const scrollWidth = useTableScrollWidth();
-  const tableRef = useCallback(
-    (el: HTMLTableElement | null) => {
+  const tableRef = (el: HTMLTableElement | null) => {
       stickyHead(el);
       scrollWidth(el);
-    },
-    [stickyHead, scrollWidth],
-  );
+    };
   // "Mit KI zusammenfassen" for the view's records or one record.
   const aiSummarize = useAiAvailability("summarize", page.id);
   // "Titel mit KI vorschlagen" (#805): the record whose popover is open, and
@@ -704,12 +702,9 @@ function DatabaseViewBody({
   const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>();
   // The server sends this database's rows once (as rows); relations to
   // itself and rollups read them from here.
-  const related = useMemo(
-    () => ({ ...data.related, [page.id]: data.rows }),
-    [data.related, data.rows, page.id],
-  );
+  const related = useMemo(() => ({ ...data.related, [page.id]: data.rows }), [data.related, data.rows, page.id]);
   // The databases a relation can link, grouped by space (#520).
-  const linkableDatabases = useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]);
+  const linkableDatabases = pages.filter((p) => p.kind === "database" && !p.deleted_at);
   const linkableGroups = useDatabaseGroups(linkableDatabases, { pages });
   // A compact view's search field (#852): open from a request until it folds.
   const [foldedSearch, setFoldedSearch] = useState(0);
@@ -1213,7 +1208,7 @@ function DatabaseViewBody({
   // "Fit width to content" (#796): measured in the rows on screen, saved
   // like a drag.
   async function fitColumns(ids: string[]) {
-    const { measureColumn } = await import("@/modules/databases/ui/column-header-menu");
+    const { measureColumn } = await loadColumnHeaderMenu();
     const root = boardRef.current;
     if (!root) return;
     const widths = { ...view.columnWidths };
@@ -1364,23 +1359,20 @@ function DatabaseViewBody({
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
   // How the event settings' preview names people, related records and sprints (#844).
-  const eventLabels = useMemo(
-    () => ({
-      fields,
-      members,
-      sprints: data.database.settings?.sprints,
-      related: Object.fromEntries(
-        Object.entries(related).map(([pid, rows]) => {
-          const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
-          return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
-        }),
-      ),
-    }),
-    [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id],
-  );
+  const eventLabels = useMemo(() => ({
+    fields,
+    members,
+    sprints: data.database.settings?.sprints,
+    related: Object.fromEntries(
+      Object.entries(related).map(([pid, rows]) => {
+        const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
+        return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
+      }),
+    ),
+  }), [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id]);
   // (Outside a large database's window: loaded on its own.)
   const selected = data.rows.find((r) => r.id === rowId) ?? paging.extra ?? undefined;
-  const rowIdNow = useLiveRef(rowId);
+  const rowIdNowRef = useLiveRef(rowId);
   // Records whose creation the server has not answered yet (#608, createRow):
   // "template" while a record template fills them in there.
   const [creatingRows, setCreatingRows] = useState<Map<string, "blank" | "template">>(() => new Map());
@@ -1462,12 +1454,12 @@ function DatabaseViewBody({
     cellLabel(f, row.cells[f.id], { fields, members, related, sprints: data.database.settings?.sprints, files: data.files, t });
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
-  const reportRecord = useLiveRef(onRecordView);
+  const reportRecordRef = useLiveRef(onRecordView);
   const clearRecord = useEffectEvent(() => onRecordView?.(null));
   const selectedId = selected?.id, selectedIcon = selected?.icon;
   useLayoutSync(() => {
-    reportRecord.current?.(selectedId && !record ? { rowId: selectedId, title: recordTitle, icon: selectedIcon || "", full: pageRecord } : null);
-  }, [selectedId, selectedIcon, recordTitle, pageRecord, record, reportRecord]);
+    reportRecordRef.current?.(selectedId && !record ? { rowId: selectedId, title: recordTitle, icon: selectedIcon || "", full: pageRecord } : null);
+  }, [selectedId, selectedIcon, recordTitle, pageRecord, record, reportRecordRef]);
   useLayoutSync(() => {
     if (!boardRef.current) return;
     return () => clearRecord();
@@ -1982,19 +1974,16 @@ function DatabaseViewBody({
   const pressTab = useLongPress(openViewMenu);
   const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
   // The title first, then the view's order: the properties of the cards.
-  const phoneFields = useMemo(
-    () => (phoneCards ? phoneCardFields(view, [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)], hiddenFields, shown, data.database.settings) : []),
-    [phoneCards, view, fields, orderedFields, hiddenFields, shown, data.database.settings],
-  );
+  const phoneFields = useMemo(() => phoneCards ? phoneCardFields(view, [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)], hiddenFields, shown, data.database.settings) : [], [phoneCards, view, fields, orderedFields, hiddenFields, shown, data.database.settings]);
   const phoneFolds = usePhoneGroupFolds(page.id, view.id, data.feedFolds, collapsed);
   // A record opened from the cards fills the screen: "3 von 24", and a
   // swipe sideways (or the arrows) opens the one before or after it in the
   // view's order and filter.
   const [phoneRecordEl, setPhoneRecordEl] = useState<HTMLDivElement | null>(null);
-  const phoneRecordRef = useCallback((el: HTMLDivElement | null) => {
+  const phoneRecordRef = (el: HTMLDivElement | null) => {
     watchRecordWidth(el);
     setPhoneRecordEl(el);
-  }, []);
+  };
   const phoneRecord = phoneCards && !!selected && !record;
   const besideText = propertiesBeside(recordLayout.properties, { phone: phoneRecord || recordDevice === "phone", panel: docked || recordMode === "side" });
   const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
@@ -2365,23 +2354,25 @@ function DatabaseViewBody({
   const unschedule = recordMenu?.rowIds.length === 1 ? unscheduleCommand(recordMenu.rowIds[0]) : null;
   async function updateSchema(
     nextFields: Field[] = fields,
-    nextViews: View[] = data.database.views,
+    nextViews?: View[],
     relation?: {
       fieldId: string;
       enabled: boolean;
       name?: string;
       targetVersion?: number;
     },
-    version = data.database.version,
+    version?: number,
     optionRenames?: OptionRename[],
     extra?: RowCommand,
   ) {
+    if (nextViews === undefined) nextViews = data.database.views;
+    if (version === undefined) version = data.database.version;
     setSchemaBusy(true);
     // Sent: the views shown carry it at once (modules/app-shell/optimistic-commands.ts),
     // the server counts one version on when it takes it (a relation may
     // change more); a refused change leaves the version to the data.
     if (!relation) expectedVersion.current = Math.max(expectedVersion.current, version + 1);
-    try {
+    const work = async () => {
       const result = await act({
         action: "database.update",
         version,
@@ -2393,9 +2384,10 @@ function DatabaseViewBody({
       });
       if (!result) expectedVersion.current = 0;
       return result;
-    } finally {
+    };
+    return await work().finally(() => {
       setSchemaBusy(false);
-    }
+    });
   }
   const viewTabs = visibleViewTabs(views, view.id);
   function renameView(id: string, name: string) {
@@ -2504,17 +2496,18 @@ function DatabaseViewBody({
     orderPending.current = true;
     setOrderBusy(true);
     setDropHint(null);
-    try {
+    const work = async () => {
       const result = await sendMove({ action: "row.move", ...move, clearSorts });
       if (result) {
         setMoveDialog(null);
         setSortMove(null);
         setOrderStatus(t(`Reihenfolge in „${view.name}“ gespeichert.`, `Order in “${view.name}” saved.`));
       }
-    } finally {
+    };
+    await work().finally(() => {
       orderPending.current = false;
       setOrderBusy(false);
-    }
+    });
   }
   function moveTo(
     row: Row,
@@ -2540,8 +2533,9 @@ function DatabaseViewBody({
     row: Row,
     from: string | undefined,
     drop: RowDrop,
-    version = versionNow.current,
+    version?: number,
   ) {
+    if (version === undefined) version = versionNow.current;
     if (drop.targetId === row.id) return;
     const change =
       drop.groupKey !== undefined && from !== undefined
@@ -2609,7 +2603,7 @@ function DatabaseViewBody({
     const near = nearestIndex([...measured.values()], point.x, point.y, 24);
     return near >= 0 ? at(items[near]) : null;
   }
-  const busyNow = useLiveRef({ order: orderBusy, schema: schemaBusy });
+  const busyNowRef = useLiveRef({ order: orderBusy, schema: schemaBusy });
   const pageAt = (point: DragPoint) =>
     point.target?.closest<HTMLElement>("[data-record-drop-page]")?.dataset.recordDropPage ?? null;
   function dropOnPage(row: Row, targetPageId: string, copy: boolean) {
@@ -2654,7 +2648,7 @@ function DatabaseViewBody({
       decorate: (face) => addTimerCopy(item, face),
       source: item,
       onStart: () => {
-        if (busyNow.current?.order !== false) return false;
+        if (busyNowRef.current?.order !== false) return false;
         setKeyLift(null);
         rowDragging.current = true;
         boxes?.measure();
@@ -2821,7 +2815,7 @@ function DatabaseViewBody({
       touch: "hold",
       source: null,
       onStart: () => {
-        if (busyNow.current?.order !== false || cardDrag.current) return false;
+        if (busyNowRef.current?.order !== false || cardDrag.current) return false;
         setKeyLift(null);
         drag = startBoardCardDrag({
           board,
@@ -2916,7 +2910,8 @@ function DatabaseViewBody({
   function liftSizes(lift: Pick<KeyLift, "lists" | "rowId">) {
     return lift.lists.map((l) => l.ids.filter((id) => id !== lift.rowId).length + 1);
   }
-  function liftSlot(lift: KeyLift, at = lift.at) {
+  function liftSlot(lift: KeyLift, at?: KeyPosition) {
+    if (at === undefined) at = lift.at;
     const list = lift.lists[at.list];
     const others = list.ids.filter((id) => id !== lift.rowId);
     return { list, ...slotFor(others, at.index) };
@@ -3134,7 +3129,7 @@ function DatabaseViewBody({
     // message as a toast – shown in the dialog, it would go with it.
     if (!r) {
       setFreshRowId((fresh) => (fresh === id ? null : fresh));
-      if (rowIdNow.current === id) setRowId(null);
+      if (rowIdNowRef.current === id) setRowId(null);
       reportRefusal?.();
     }
     return r;
@@ -3780,7 +3775,7 @@ function DatabaseViewBody({
     ];
     const change = async (next: string) => {
       setReminderBusy(true);
-      try {
+      const work = async () => {
         await act({
           action: "reminder.set",
           rowId: row.id,
@@ -3788,9 +3783,10 @@ function DatabaseViewBody({
           offset: next === "" ? null : Number(next),
           timeZone: reminder?.timeZone || browserZone(),
         });
-      } finally {
+      };
+      await work().finally(() => {
         setReminderBusy(false);
-      }
+      });
     };
     return { reminder, value, options, hint, change, paused };
   }
@@ -3975,7 +3971,7 @@ function DatabaseViewBody({
       touch: e.currentTarget.classList.contains("group-drag") ? "hold" : "none",
       preview: column?.querySelector<HTMLElement>(":scope > header") || column,
       source: column,
-      onStart: () => busyNow.current?.schema === false,
+      onStart: () => busyNowRef.current?.schema === false,
       onMove: (point) => {
         const target = columnAt(point.x, point.y);
         setGroupDrop(target && target !== group.key ? target : null);
@@ -4954,13 +4950,13 @@ function DatabaseViewBody({
     );
   }
 
-  const formRelated = useMemo(() => {
+  const formRelated = (() => {
     if (view.type !== "form") return;
     return Object.fromEntries(Object.entries(related).map(([id, rows]) => [
       id,
       rows.map((row) => ({ id: row.id, icon: row.icon, cells: { title: cellText(row.cells.title) } })),
     ]));
-  }, [view.type, related]);
+  })();
   const tableAccessibility = {
     role: "grid",
     "aria-label": t(`${view.name} – Tabelle`, `${view.name} – table`),
@@ -9082,11 +9078,8 @@ function RelationBacklinks({
 }) {
   const t = useT();
   const [links, setLinks] = useState<Backlink[] | null>(null);
-  const loadLinks = useCallback(
-    (signal: AbortSignal) => recordPart(pageId, rowId, "backlinks", () =>
-      api<Backlink[]>(`/api/pages/${pageId}/rows/${rowId}/backlinks`, undefined, {}, signal)),
-    [pageId, rowId],
-  );
+  const loadLinks = useCallback((signal: AbortSignal) => recordPart(pageId, rowId, "backlinks", () =>
+      api<Backlink[]>(`/api/pages/${pageId}/rows/${rowId}/backlinks`, undefined, {}, signal)), [pageId, rowId]);
   useAbortableTask(loadLinks, { onSuccess: setLinks, onError: () => setLinks([]) });
   if (!links?.length) return null;
   return (

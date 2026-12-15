@@ -44,7 +44,7 @@ async function signIn(page: Page) {
 }
 const dismissWelcome = async (page: Page) => {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 };
 const openedPage = (page: Page) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("page");
 type Data = { page: { title: string; parent_id: string | null; space_id: string; kind: string }; database: { fields: { id: string; name: string; type: string }[] }; rows: { cells: Record<string, unknown> }[] };

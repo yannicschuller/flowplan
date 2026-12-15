@@ -31,7 +31,7 @@ export function useTicketPreview(pageId: string, source: { fieldId: string } | {
   const preview = useCallback(async (signal: AbortSignal) => {
     if (!request.source) return;
     return api<Numbers>("/api/command", { action: "ticket.numbers", pageId: request.pageId, ...request.source }, {}, signal);
-  }, [request]);
+  }, [request.pageId, request.source]);
   useAbortableTask(preview, {
     onStart: () => { if (request.source) setAnswer(null); },
     onSuccess: (numbers) => { if (numbers !== undefined) setAnswer(numbers); },

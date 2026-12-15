@@ -9,6 +9,10 @@
 import * as XLSX from "xlsx";
 import ZAHL from "xlsx/dist/xlsx.zahl";
 
+function numbersTemplate(value: string | { default: string }) {
+  return typeof value === "string" ? value : value.default;
+}
+
 export function numbersFile(sheets: { name: string; rows: unknown[][]; origin?: string }[]) {
   const book = XLSX.utils.book_new();
   for (const sheet of sheets) {
@@ -19,7 +23,7 @@ export function numbersFile(sheets: { name: string; rows: unknown[][]; origin?: 
   }
   // The template as an ES module (node, tsx) or through CommonJS interop
   // (Playwright's loader).
-  const template = typeof ZAHL === "string" ? ZAHL : (ZAHL as unknown as { default: string }).default;
+  const template = numbersTemplate(ZAHL);
   return XLSX.write(book, { type: "buffer", bookType: "numbers", numbers: template }) as Buffer;
 }
 

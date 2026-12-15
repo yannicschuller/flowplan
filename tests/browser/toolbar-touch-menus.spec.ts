@@ -96,7 +96,7 @@ test("a swipe that starts on a menu button scrolls the toolbar, a tap opens the 
       await expect(menus).toHaveCount(0);
     }
   } finally {
-    await command({ action: "page.delete", pageId: doc.id }).catch(() => undefined);
+    await Promise.allSettled([command({ action: "page.delete", pageId: doc.id })]);
   }
 });
 
@@ -133,6 +133,6 @@ fixedToolbarTest("a mouse and the keys open the toolbar menus as before (#784)",
       }
     }
   } finally {
-    await command({ action: "page.delete", pageId: doc.id }).catch(() => undefined);
+    await Promise.allSettled([command({ action: "page.delete", pageId: doc.id })]);
   }
 });

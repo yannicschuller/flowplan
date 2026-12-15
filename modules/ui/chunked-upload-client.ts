@@ -70,6 +70,13 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
     options.onStatus?.(response.status);
     return response;
   };
+  const probe = async (url: string) => {
+    try {
+      return await answer(url);
+    } catch {
+      return null;
+    }
+  };
   const progress = (loaded: number) => options.onProgress?.({ loaded, total });
 
   // The same file, started earlier on this device: continue it.
@@ -78,8 +85,9 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
   let received = 0;
   const earlier = safely(() => storage?.getItem(key) ?? null);
   if (earlier) {
-    const status = await answer(`/api/uploads/${encodeURIComponent(earlier)}`).catch(() => null);
-    const data = status?.ok ? ((await status.json().catch(() => null)) as { size?: number; received?: number; partSize?: number } | null) : null;
+    const status = await probe(`/api/uploads/${encodeURIComponent(earlier)}`);
+    const [metadata] = status?.ok ? await Promise.allSettled([status.json()]) : [];
+    const data = metadata?.status === "fulfilled" ? (metadata.value as { size?: number; received?: number; partSize?: number } | null) : null;
     if (data?.size === total && typeof data.received === "number" && data.partSize) {
       id = earlier;
       partSize = data.partSize;
@@ -104,7 +112,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
   // Cancelled: the server drops what it has.
   const cancelled = () => {
     forget();
-    void send(at, { method: "DELETE", cache: "no-store" }).catch(() => {});
+    send(at, { method: "DELETE", cache: "no-store" }).catch(() => console.debug("Upload cancellation cleanup failed"));
   };
   signal?.addEventListener("abort", cancelled, { once: true });
   try {
@@ -139,7 +147,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       }
       await wait(1000 * 2 ** (failures - 1));
       // Where the server is now (the part may have arrived after all).
-      const status = await answer(at).catch(() => null);
+      const status = await probe(at);
       if (status?.ok) received = ((await status.json()) as { received: number }).received;
       else if (status && status.status < 500) {
         forget();

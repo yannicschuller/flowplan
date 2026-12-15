@@ -53,6 +53,14 @@ function failure(e: unknown) {
 const admin = async () => requireOpsAdmin(await requireUser());
 const rangeOf = (raw: string | null): RequestRange => (REQUEST_RANGES.includes(raw as RequestRange) ? (raw as RequestRange) : "24h");
 
+async function optionalUpdateStatus() {
+  try {
+    return await updateStatus();
+  } catch {
+    return null;
+  }
+}
+
 export const GET = withRequestLocale(async (req: Request) => {
   try {
     const user = await admin();
@@ -81,12 +89,12 @@ export const GET = withRequestLocale(async (req: Request) => {
     if (MONITORING_VIEWS.includes(view as MonitoringView)) {
       const tab = view as MonitoringView;
       const [update] = await Promise.all([
-        tab === "overview" || tab === "security" ? updateStatus().catch(() => null) : null,
+        tab === "overview" || tab === "security" ? optionalUpdateStatus() : null,
         tab === "overview" ? warmPushChecks(1000) : null,
       ]);
       return Response.json(await monitoringViewFor(user, tab, Date.now(), range, update), noStore);
     }
-    const [update] = await Promise.all([updateStatus().catch(() => null), warmPushChecks(1000)]);
+    const [update] = await Promise.all([optionalUpdateStatus(), warmPushChecks(1000)]);
     return Response.json(await monitoringOverview(Date.now(), range, update), noStore);
   } catch (e) {
     return failure(e);

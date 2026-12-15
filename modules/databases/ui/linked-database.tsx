@@ -140,7 +140,7 @@ function LinkedDatabaseView({
     busy.current++;
     const currentRequest = start();
     setError("");
-    try {
+    const work = async () => {
       const current = context();
       const response = await api<{
         data: LinkedData;
@@ -159,9 +159,10 @@ function LinkedDatabaseView({
       current.receive(response.state);
       if (currentRequest()) setData(response.data);
       return response.result;
-    } finally {
+    };
+    return await work().finally(() => {
       busy.current--;
-    }
+    });
   }
   const current = context();
   const sourceLink = data ? `/#page=${data.page.id}` : undefined;

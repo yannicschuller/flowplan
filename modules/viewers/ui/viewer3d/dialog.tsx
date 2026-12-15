@@ -88,7 +88,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
   const [dimensions, setDimensions] = useState<{ axis: DimensionAxis; value: number }[] | null>(null);
   const [viewMenu, setViewMenu] = useState(false);
   const viewButton = useRef<HTMLButtonElement>(null);
-  const menu = useMenuKeys<HTMLDivElement>({ open: viewMenu, close: () => setViewMenu(false), trigger: viewButton });
+  const { ref: menuRef, onKeyDown: menuKeyDown } = useMenuKeys<HTMLDivElement>({ open: viewMenu, close: () => setViewMenu(false), trigger: viewButton });
   const cube = useRef<HTMLDivElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   const cad = isCadFormat(format);
@@ -358,11 +358,11 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
         {viewMenu && (
           // Below its button, in the stage (--viewer3d-menu-x).
           <div
-            ref={menu.ref}
+            ref={menuRef}
             className="absolute top-1.5 left-(--viewer3d-menu-x,0.5rem) z-3 flex flex-col min-w-50 p-1.25 border border-border rounded-md bg-background shadow-raised animate-fade-in-quick"
             role="menu"
             aria-label={t("Ansicht", "View||3D view")}
-            onKeyDown={menu.onKeyDown}
+            onKeyDown={menuKeyDown}
           >
             {MENU_VIEWS.map(([id, key]) => (
               <button

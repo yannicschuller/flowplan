@@ -5,7 +5,8 @@
 // the viewer); Escape and a click beside it cancel, the focus starts on
 // "Abbrechen" and stays inside, and returns where it was. The link opens
 // in a new tab without the opener or referrer.
-import { useEffect, useId, useRef } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import "@/modules/ui/ui/link-question.css";
@@ -18,7 +19,7 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
   const box = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     returnTo.current = document.activeElement as HTMLElement | null;
     cancel.current?.focus({ preventScroll: true });
     const key = (event: KeyboardEvent) => {

@@ -27,17 +27,14 @@ export function useImportState<S>(key: string, initial: S) {
   if (!values.has(key)) values.set(key, initial);
   const read = useCallback(() => values.get(key) as S, [key]);
   const value = useSyncExternalStore(subscribe, read, () => initial);
-  const set = useCallback(
-    (next: SetStateAction<S>) => {
-      const before = read();
-      const after = isUpdater(next) ? next(before) : next;
-      if (Object.is(before, after)) return;
-      values.set(key, after);
-      const pending = Array.from(listeners);
-      for (const listener of pending) listener();
-    },
-    [key, read],
-  );
+  const set = useCallback((next: SetStateAction<S>) => {
+    const before = read();
+    const after = isUpdater(next) ? next(before) : next;
+    if (Object.is(before, after)) return;
+    values.set(key, after);
+    const pending = Array.from(listeners);
+    for (const listener of pending) listener();
+  }, [key, read]);
   return [value, set] as const;
 }
 

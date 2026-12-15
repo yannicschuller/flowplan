@@ -6,7 +6,7 @@
 // opened (modules/notifications/ui/page-reminder-open.ts).
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
@@ -89,21 +89,17 @@ function ReminderForm({ target, onClose }: ReminderProps) {
       request?.abort();
     };
   }, [target.pageId, target.rowId]);
-  const quick = useMemo(
-    () =>
-      [
-        ["hour", t("In 1 Stunde", "In 1 hour")],
-        ["tomorrow", t("Morgen, 9:00", "Tomorrow, 9:00")],
-        ["monday", t("Nächsten Montag, 9:00", "Next Monday, 9:00")],
-      ] as const,
-    [t],
-  );
+  const quick = [
+    ["hour", t("In 1 Stunde", "In 1 hour")],
+    ["tomorrow", t("Morgen, 9:00", "Tomorrow, 9:00")],
+    ["monday", t("Nächsten Montag, 9:00", "Next Monday, 9:00")],
+  ] as const;
   const at = choice === "custom" ? (custom ? new Date(custom) : null) : reminderChoice(choice);
   const save = async () => {
     if (!at || Number.isNaN(at.getTime())) return setError(t("Bitte wähle Datum und Uhrzeit.", "Please choose a date and time."));
     setBusy(true);
     setError("");
-    try {
+    const work = async () => {
       await api("/api/command", {
         action: "pageReminder.set",
         ...(!!editing && { id: editing.id }),
@@ -115,20 +111,22 @@ function ReminderForm({ target, onClose }: ReminderProps) {
       });
       window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
       if (active.current) onClose();
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const remove = async (id: string) => {
     setBusy(true);
     setError("");
-    try {
+    const work = async () => {
       await api("/api/command", { action: "pageReminder.delete", id });
       window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
       setMine((current) => current?.filter((item) => item.id !== id) ?? null);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const others = (mine || []).filter((r) => r.id !== editing?.id);
   return (

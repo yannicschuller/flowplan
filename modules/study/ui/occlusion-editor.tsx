@@ -21,7 +21,7 @@
 //   drawn over the masks and listed: their wording can be changed or they
 //   can be removed; they are never asked.
 // Loaded on demand (modules/screens/ui/editor.tsx, lazyView).
-import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState, useMemo } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowArcLeft, ArrowArcRight, Circle, Cursor, ExcludeSquare, Eye, Info, Plus, Polygon, Square, Trash, UniteSquare } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -79,7 +79,7 @@ const DRAFT = "[fill-opacity:0.35] stroke-occlusion-asked-line [stroke-width:0.1
 export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: string; alt: string; value: string | null; onSave: (result: OcclusionEditResult) => void; onClose: () => void }) {
   const t = useT();
   const keyHints = useKeyboardHints();
-  const initial = useMemo(() => parseOcclusion(value), [value]);
+  const [initial] = useState(() => parseOcclusion(value));
   const [masks, setMasks] = useState<OcclusionMask[]>(initial?.masks || []),
     [mode, setMode] = useState<OcclusionMode>(initial?.mode || "hide-all"),
     [texts, setTexts] = useState<OcclusionText[]>(initial?.texts || []),
@@ -103,29 +103,29 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
   const pointerAt = useRef(0);
 
   // The picture's size on screen, for handles that stay the same size.
-  const observeImage = useCallback((el: HTMLImageElement | null) => {
+  const observeImage = (el: HTMLImageElement | null) => {
     if (!el || globalThis.ResizeObserver === undefined) return;
     const observer = new ResizeObserver(() => setShown(el.getBoundingClientRect().width));
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  };
   const W = size?.w || 1000,
     H = size?.h || 1000;
   const px = shown > 0 ? W / shown : 1; // image pixels per screen pixel
 
   const occlusion = useMemo(() => ({ v: 1 as const, mode, masks }), [mode, masks]);
   const targets = useMemo(() => occlusionTargets(occlusion), [occlusion]);
-  const number = useMemo(() => {
+  const number = (() => {
     const out = new Map<string, number>();
     targets.forEach((target, i) => target.masks.forEach((id) => out.set(id, i + 1)));
     return out;
-  }, [targets]);
+  })();
 
   // Every change goes through here (undo keeps up to 50 steps).
-  const remember = useCallback(() => {
+  const remember = () => {
     setPast((list) => [...list, { masks, mode }].slice(-50));
     setFuture([]);
-  }, [masks, mode]);
+  };
   const change = (next: OcclusionMask[], nextMode = mode) => {
     remember();
     setMasks(next.slice(0, MAX_MASKS));

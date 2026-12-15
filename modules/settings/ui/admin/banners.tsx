@@ -56,18 +56,21 @@ export function BannersSection() {
     pending.current = true;
     setBusy(true);
     setError("");
-    try {
-      if (confirm && !(await confirm())) return;
-      const answer = await api<{ banners: AdminBanner[] }>("/api/admin/operations", body);
-      setBanners(answer.banners);
-      return true;
-    } catch (e) {
-      setError(adminRequestError(e, t));
-      return false;
-    } finally {
+    const work = async () => {
+      try {
+        if (confirm && !(await confirm())) return;
+        const answer = await api<{ banners: AdminBanner[] }>("/api/admin/operations", body);
+        setBanners(answer.banners);
+        return true;
+      } catch (e) {
+        setError(adminRequestError(e, t));
+        return false;
+      }
+    };
+    return await work().finally(() => {
       pending.current = false;
       setBusy(false);
-    }
+    });
   };
   const list = useCallback(async (signal: AbortSignal) => {
     try {

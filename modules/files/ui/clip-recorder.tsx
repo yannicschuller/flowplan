@@ -6,7 +6,7 @@
 // it, a page inserts it as a clip block). WebM or MP4, whatever the
 // browser's MediaRecorder makes (modules/files/clip-media.ts).
 import "@/modules/files/ui/clips.css";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowCounterClockwise, Monitor, Record, Stop, VideoCamera } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { CLIP_AUDIO_BITS, CLIP_MAX_SECONDS, CLIP_VIDEO_BITS, clipBaseType, clipFileName, clipTime, compositeSize, pickClipType, pipRect, type ClipSource } from "@/modules/files/clip-media";
@@ -103,7 +103,7 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const live = useRef<Live | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
 
-  const release = useCallback(() => {
+  const release = () => {
     const rec = recorder.current;
     recorder.current = null;
     if (rec?.state === "recording") rec.stop();
@@ -115,10 +115,10 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
     if (session.draw !== null) window.clearInterval(session.draw);
     for (const s of session.streams) s.getTracks().forEach((track) => track.stop());
     session.audio?.close().catch(console.error);
-  }, []);
-  const attach = useCallback((node: HTMLDivElement | null) => {
+  };
+  const attach = (node: HTMLDivElement | null) => {
     if (node && open) return release;
-  }, [open, release]);
+  };
 
   const reset = () => {
     setStream(null);
@@ -129,15 +129,15 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   };
   if (!open && (phase !== "choose" || error)) reset();
 
-  const preview = useCallback((video: HTMLVideoElement | null) => {
+  const preview = (video: HTMLVideoElement | null) => {
     if (video) video.srcObject = stream;
-  }, [stream]);
-  const playback = useCallback((video: HTMLVideoElement | null) => {
+  };
+  const playback = (video: HTMLVideoElement | null) => {
     if (!video || !clip) return;
     const url = URL.createObjectURL(clip.file);
     video.src = url;
     return () => URL.revokeObjectURL(url);
-  }, [clip]);
+  };
 
   const stop = () => {
     if (recorder.current?.state === "recording") recorder.current.stop();
@@ -195,11 +195,12 @@ export function ClipRecorder({ open, onClose, onUse, useLabel }: { open: boolean
   const use = async () => {
     if (!clip || busy) return;
     setBusy(true);
-    try {
+    const work = async () => {
       await onUse(clip);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const sources: { value: ClipSource; label: string; icon: React.ReactNode }[] = [
     { value: "camera", label: t("Kamera", "Camera"), icon: <VideoCamera size={18} /> },

@@ -3,7 +3,7 @@ import { documentError } from "./document-action";
 import { pdfPageLink } from "@/modules/ui/pdf-clip";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -87,9 +87,9 @@ export function LinkPreview({
   // Read when a card opens, so a new member list (a refreshed bootstrap)
   // does not set the listeners up again: that dropped a card about to open
   // and kept its link as the current one, so hovering it showed nothing.
-  const membersRef = useRef(members);
-  membersRef.current = members;
-  useEffect(() => {
+  const findMember = useEffectEvent((id: string) => members.find((m) => m.id === id));
+  const missingBlockText = useEffectEvent(() => t("Dieser Block existiert nicht mehr.", "This block no longer exists."));
+  useSubscription(() => {
     const clear = () => {
       if (timer.current) clearTimeout(timer.current);
       current.current = null;
@@ -105,7 +105,7 @@ export function LinkPreview({
         const rect = target.getBoundingClientRect();
         const person = target.getAttribute("data-mention");
         if (person) {
-          const member = membersRef.current.find((m) => m.id === person);
+          const member = findMember(person);
           if (member)
             setCard({
               kind: "person",
@@ -159,7 +159,7 @@ export function LinkPreview({
             }
           }
           if (!block) return preview;
-          return { ...preview, excerpt: block.found ? block.text : t("Dieser Block existiert nicht mehr.", "This block no longer exists.") };
+          return { ...preview, excerpt: block.found ? block.text : missingBlockText() };
         };
         const cached = cache.current.get(location.pageId);
         if (cached) {

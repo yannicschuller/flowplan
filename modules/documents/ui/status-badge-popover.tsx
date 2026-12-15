@@ -2,7 +2,8 @@
 // The status badge's small popover (#807, modules/documents/ui/page-blocks-node.tsx):
 // its text and one of the option colours, or remove it. Loaded the first
 // time a badge is edited; it sits right below the badge (CSS only).
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, useState } from "react";
 import { Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
@@ -25,25 +26,20 @@ export default function StatusBadgePopover({
   const [value, setValue] = useState(text);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const latest = useRef({ value, color });
-  latest.current = { value, color };
-  useEffect(() => {
-    input.current?.focus();
-    input.current?.select();
-    const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) {
-        onChange({ text: statusText(latest.current.value), color: latest.current.color });
-        onClose();
-      }
-    };
-    document.addEventListener("pointerdown", outside, true);
-    return () => document.removeEventListener("pointerdown", outside, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const done = () => {
     onChange({ text: statusText(value), color });
     onClose();
   };
+  const commitOutside = useEffectEvent(done);
+  useSubscription(() => {
+    input.current?.focus();
+    input.current?.select();
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) commitOutside();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, []);
   return (
     <div
       ref={box}

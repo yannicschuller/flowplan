@@ -72,18 +72,21 @@ function useMembershipChange(refresh: (signal?: AbortSignal) => Promise<void>) {
   // A change, then this list and the administration's data (the person's limits).
   const change = async (body: MembershipChange, done: string) => {
     setBusy(true);
-    try {
-      await mutate(body);
-      showNotice(done);
-      await refreshGroups();
-      await load();
-      return true;
-    } catch (e) {
-      onError(adminRequestError(e, t));
-      return false;
-    } finally {
+    const work = async () => {
+      try {
+        await mutate(body);
+        showNotice(done);
+        await refreshGroups();
+        await load();
+        return true;
+      } catch (e) {
+        onError(adminRequestError(e, t));
+        return false;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   return { busy, change };
 }

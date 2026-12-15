@@ -2,7 +2,7 @@
 // What every section of the (user) settings needs: the bootstrap, saving,
 // errors and – for workspace owners – the workspace's invitations, groups,
 // grants and SSO mappings (/api/settings), loaded once for all sections.
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { useCallback, createContext, useContext, useState, type ReactNode } from "react";
 import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
@@ -119,25 +119,22 @@ function UserSettingsSession({ children, ...props }: ProviderProps) {
     return api<WorkspaceSettingsData>(`/api/settings?workspace=${boot.workspace.id}`, undefined, {}, signal);
   }, [owner, boot.workspace.id]);
   useAbortableTask(read, { onSuccess: setWorkspace, onError: (cause) => onError(settingsError(cause)) });
-  const currentRead = useLiveRef(read);
-  const reload = useCallback(async () => {
-    if (!owner || currentRead.current !== read) return;
+  const currentReadRef = useLiveRef(read);
+  const reload = async () => {
+    if (!owner || currentReadRef.current !== read) return;
     const data = await read();
-    if (currentRead.current === read) setWorkspace(data);
-  }, [owner, currentRead, read]);
-  const act = useCallback(
-    async (b: SettingsCommand) => {
-      try {
-        await mutate({ workspaceId: boot.workspace.id, ...b });
-        await reload();
-        return true;
-      } catch (e) {
-        onError(settingsError(e));
-        return false;
-      }
-    },
-    [mutate, boot.workspace.id, reload, onError],
-  );
+    if (currentReadRef.current === read) setWorkspace(data);
+  };
+  const act = async (b: SettingsCommand) => {
+    try {
+      await mutate({ workspaceId: boot.workspace.id, ...b });
+      await reload();
+      return true;
+    } catch (e) {
+      onError(settingsError(e));
+      return false;
+    }
+  };
   return <UserSettingsContext.Provider value={{ ...props, owner, workspace: owner ? workspace : null, reload, act }}>{children}</UserSettingsContext.Provider>;
 }
 

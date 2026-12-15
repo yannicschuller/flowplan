@@ -39,19 +39,23 @@ export async function startScreencast(page: Page, dir: string) {
   const cdp = await page.context().newCDPSession(page);
   const frames: Frame[] = [];
   let n = 0;
+  let ackFailed = false;
   cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
     const file = join(dir, `f${String(n++).padStart(5, "0")}.jpg`);
     writeFileSync(file, Buffer.from(data, "base64"));
     frames.push({ at: metadata.timestamp ?? Date.now() / 1000, file });
-    cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+    cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {
+      if (!ackFailed && !page.isClosed()) console.debug("Screencast frame acknowledgement failed");
+      ackFailed = true;
+    });
   });
   const started = Date.now() / 1000;
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: STILL.width, maxHeight: STILL.height, everyNthFrame: 1 });
   return {
     stop: async () => {
       const stopped = Date.now() / 1000;
-      await cdp.send("Page.stopScreencast").catch(() => {});
-      await cdp.detach().catch(() => {});
+      await Promise.allSettled([cdp.send("Page.stopScreencast")]);
+      await Promise.allSettled([cdp.detach()]);
       return { frames, started, stopped };
     },
   };

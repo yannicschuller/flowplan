@@ -92,7 +92,7 @@ export function saveToolbarLayout(next: ToolbarLayout, { save, reload, redo }: T
       }
     }
   });
-  queue = done.catch(() => undefined);
+  queue = Promise.allSettled([done]);
   return done
     .catch((e) => {
       // Reloaded: what is shown is the server's layout, not the old one.

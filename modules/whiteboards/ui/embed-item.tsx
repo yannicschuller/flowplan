@@ -18,9 +18,7 @@ import { LinkCardShape } from "./link-card";
 // this view, not for everyone on the board).
 const loaded = new Set<string>();
 const listeners = new Set<() => void>();
-let version = 0;
 const notify = () => {
-  version++;
   listeners.forEach((l) => l());
 };
 export function setEmbedLoaded(id: string, on: boolean) {
@@ -34,12 +32,11 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 function useLoaded(id: string) {
-  useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
-    () => version,
-    () => 0,
+    () => loaded.has(id),
+    () => false,
   );
-  return loaded.has(id);
 }
 // Pages of the PDFs shown on the board (for the page buttons).
 export { pdfPageCount } from "./pdf-board-page";

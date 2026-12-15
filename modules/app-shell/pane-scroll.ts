@@ -7,7 +7,8 @@
 // the top again. Positions are kept per history entry (currentEntryKey(),
 // the Navigation API's key; without it every place starts at the top) and
 // only for this tab while it is open.
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, type RefObject } from "react";
 import { currentEntryKey } from "@/modules/settings-kit/history-nav";
 
 type Kept = { place: string; top: number };
@@ -36,8 +37,7 @@ export function keepPosition(kept: Map<string, Kept>, key: string, place: string
 // every tab has its own (modules/app-shell/ui/frame-tabs.tsx), as switching tabs
 // replaces the browser's entry.
 export function usePaneScroll(pane: RefObject<HTMLElement | null>, place: string | null, entryKey?: () => string | null) {
-  const keyOf = useRef(entryKey);
-  keyOf.current = entryKey;
+  const tabEntry = useEffectEvent(() => entryKey?.());
   const kept = useRef(new Map<string, Kept>());
   // The place shown and the history entry it was shown in. A scroll event
   // can come in after the address has gone on to the next entry (scrolled,
@@ -49,9 +49,9 @@ export function usePaneScroll(pane: RefObject<HTMLElement | null>, place: string
   const restoring = useRef<(() => void) | null>(null);
 
   // The reader's position, for the current entry and place.
-  useEffect(() => {
+  useSubscription(() => {
     const el = pane.current;
-    if (!el) return;
+    if (!el) return () => {};
     const save = () => {
       if (restoring.current || shown.current === null) return;
       const key = shownIn.current;
@@ -61,14 +61,14 @@ export function usePaneScroll(pane: RefObject<HTMLElement | null>, place: string
     return () => el.removeEventListener("scroll", save);
   }, [pane]);
 
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = pane.current;
     shown.current = place;
-    shownIn.current = keyOf.current?.() ?? currentEntryKey();
+    shownIn.current = tabEntry() ?? currentEntryKey();
     restoring.current?.();
     if (!el) return;
     const target = place === null ? 0 : paneTarget(kept.current, shownIn.current, place);
-    el.scrollTop = 0;
+    el.scrollTo({ top: 0, behavior: "instant" });
     if (target <= 0) return;
     // The content may still be loading: the position as soon as the pane
     // is tall enough, until the reader scrolls or a moment has passed.
@@ -80,7 +80,7 @@ export function usePaneScroll(pane: RefObject<HTMLElement | null>, place: string
       if (restoring.current === stop) restoring.current = null;
     };
     const step = () => {
-      el.scrollTop = target;
+      el.scrollTo({ top: target, behavior: "instant" });
       if (el.scrollTop >= target - 1 || performance.now() - started > RESTORE_MS) stop();
       else frame = requestAnimationFrame(step);
     };
@@ -96,9 +96,9 @@ export function usePaneScroll(pane: RefObject<HTMLElement | null>, place: string
   // was kept under a key nothing asks for any more and back to it started
   // at the top.
   const keyed = !!entryKey;
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const before = shownIn.current;
-    const now = keyOf.current?.() ?? currentEntryKey();
+    const now = (keyed ? tabEntry() : null) ?? currentEntryKey();
     if (before === now) return;
     shownIn.current = now;
     const entry = before ? kept.current.get(before) : undefined;

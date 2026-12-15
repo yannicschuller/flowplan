@@ -383,7 +383,7 @@ export async function createWorld(root: string): Promise<World> {
   const account = async (role: Role): Promise<Actor> => {
     const uid = id();
     await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, `fuzz-${role}`, `fuzz-${role}@example.test`);
-    const user = { id: uid, name: `fuzz-${role}`, email: `fuzz-${role}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+    const user: Identity = { id: uid, name: `fuzz-${role}`, email: `fuzz-${role}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
     const { token } = await auth.createSession(uid, [], undefined, {}, new Headers());
     return { role, user, token };
   };
@@ -1036,7 +1036,7 @@ async function phoneOf(world: World, role: Role) {
   const { run, id } = modules!.db;
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, `fuzz-${role}-phone`, `fuzz-${role}-${uid.slice(0, 8)}@example.test`);
-  const user = { id: uid, name: `fuzz-${role}-phone`, email: `fuzz-${role}-${uid.slice(0, 8)}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  const user: Identity = { id: uid, name: `fuzz-${role}-phone`, email: `fuzz-${role}-${uid.slice(0, 8)}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const membership = role === "outsider" ? [world.wsB, "owner"] : [world.wsA, role === "guest" ? "viewer" : role];
   await run("INSERT INTO members VALUES(?,?,?)", membership[0], uid, membership[1]);
   if (role === "guest") {

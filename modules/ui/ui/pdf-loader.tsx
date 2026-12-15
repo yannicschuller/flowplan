@@ -182,7 +182,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
         // The size of the data pdf.js was given: known without a request.
         loaded.getDownloadInfo().then(
           (info) => alive && setBytes(info.length),
-          () => {},
+          () => alive && setBytes(null),
         );
       })
       .catch(() => alive && setFailed(true));

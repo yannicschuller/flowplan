@@ -258,7 +258,7 @@ function ColorSection({ editor }: { editor: InkEditor }) {
   const flyout = useRef<HTMLDivElement | null>(null);
   const [inline, setInline] = useState(false);
   // Beside the panel where there is room, otherwise in it.
-  const place = useCallback((el: HTMLDivElement | null) => {
+  const place = (el: HTMLDivElement | null) => {
     flyout.current = el;
     if (!el) return;
     const panel = el.closest<HTMLElement>(".ink-panel");
@@ -275,7 +275,7 @@ function ColorSection({ editor }: { editor: InkEditor }) {
     el.style.left = `${box.right + 10}px`;
     el.style.top = `${top}px`;
     el.style.setProperty("--arrow", `${Math.max(16, Math.min(height - 16, (at ? at.top + at.height / 2 : top + 110) - top))}px`);
-  }, []);
+  };
   const swatch = (c: string, label: string) => (
     <button
       key={c}
@@ -521,8 +521,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
   const panel = useRef<HTMLDivElement | null>(null);
   // Placed under its button (menu-placement.ts) and again whenever its
   // content changes size (a folded section opened, the eraser kind).
-  const ref = useCallback(
-    (el: HTMLDivElement | null) => {
+  const ref = (el: HTMLDivElement | null) => {
       panel.current = el;
       if (!el) return;
       placeMenu(el, align);
@@ -544,9 +543,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
         window.removeEventListener("resize", place);
         window.removeEventListener("scroll", place, true);
       };
-    },
-    [align],
-  );
+    };
   if (editingTool !== null && !editing) setEditingTool(null);
   const title = fromGear && !styled && !drawingFigures && tool !== "eraser" ? t("Stifteinstellungen", "Pen settings") : toolName(t, tool);
   return (

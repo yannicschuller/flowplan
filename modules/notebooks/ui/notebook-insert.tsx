@@ -29,7 +29,7 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
-  const activePage = useLiveRef(pageId);
+  const activePageRef = useLiveRef(pageId);
   useEventListener(open ? globalThis.document : null, "pointerdown", (event) => {
     if (!(event.target instanceof Node) || !anchor.current?.contains(event.target)) setOpen(false);
   }, true);
@@ -46,9 +46,9 @@ export function NotebookInsertMenu({ pageId, editor, insert, current, onError }:
     setOpen(false);
     try {
       const items = await notebookPictures(pageId);
-      if (activePage.current === pageId) setPictures(items);
+      if (activePageRef.current === pageId) setPictures(items);
     } catch (e) {
-      if (activePage.current === pageId) onError(errorMessage(e) || t("Anfrage fehlgeschlagen", "Request failed"));
+      if (activePageRef.current === pageId) onError(errorMessage(e) || t("Anfrage fehlgeschlagen", "Request failed"));
     }
   };
   const onFiles = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -122,7 +122,7 @@ const t0 = Date.now();
 const adminEmail = `loadtest-admin-${Date.now()}@example.test`;
 await call("/api/auth/register", { method: "POST", body: { name: "Loadtest Admin", email: adminEmail, password: "loadtest-passwort-lang-genug" }, cookie: "" });
 if (!adminCookie) throw new Error("No session cookie after sign-up – is this a fresh instance (first account becomes admin)?");
-await command({ action: "profile.onboarded" }).catch(() => {});
+await Promise.allSettled([command({ action: "profile.onboarded" })]);
 let boot = await call("/api/bootstrap");
 const workspaceId = boot.workspace.id;
 const spaceIds = [boot.spaces[0].id];

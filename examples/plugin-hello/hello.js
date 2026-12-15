@@ -35,7 +35,9 @@
     data = next;
     render();
     // Viewers and published pages are read-only: the request is refused.
-    request("setData", { data: next, text: text }).catch(function () {});
+    request("setData", { data: next, text: text }).catch(function () {
+      if (!readOnly) console.warn("Plugin save failed");
+    });
   }
   function el(tag, text, className) {
     var node = document.createElement(tag);
@@ -135,7 +137,9 @@
       send({ type: "ready" });
       request("getContext").then(function (context) {
         if (context.theme === "dark") document.body.classList.add("dark");
-      }).catch(function () {});
+      }).catch(function () {
+        console.debug("Plugin theme unavailable");
+      });
       return;
     }
     if (message.nonce !== nonce) return;

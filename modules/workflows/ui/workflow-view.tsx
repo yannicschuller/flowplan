@@ -9,7 +9,7 @@
 // version.
 import "@/modules/workflows/ui/workflow.css";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useState, type KeyboardEvent, type ReactNode, useMemo } from "react";
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
@@ -114,13 +114,13 @@ const parsed = (g: WorkflowGraph) => {
 export default function WorkflowView(props: WorkflowViewProps) {
   const { pageId, workspaceId, me, workflow } = props;
   const generation = workflow.draft?.generation;
-  const current = useLiveRef(props);
-  const canSave = useCallback(() => {
-    const next = current.current;
+  const currentRef = useLiveRef(props);
+  const canSave = () => {
+    const next = currentRef.current;
     if (!next) return true;
     if (next.me.id !== me.id || next.workspaceId !== workspaceId) return false;
     return next.pageId !== pageId || (next.editable && next.workflow.canEdit && next.workflow.draft?.generation === generation);
-  }, [current, pageId, workspaceId, me.id, generation]);
+  };
   return <WorkflowPage key={JSON.stringify([workspaceId, me.id, pageId, generation])} {...props} canSave={canSave} />;
 }
 
@@ -145,9 +145,13 @@ function WorkflowPage(props: WorkflowViewProps & { canSave: () => boolean }) {
   const canEditDraft = manage && props.editable && !!state.draft && !phone;
   const onError = props.onError;
   // The shell sends new arrays on every render: kept while their content is the same.
-  const wsKey = JSON.stringify([props.pages, props.spaces, props.members]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const ws = useMemo(() => ({ workspaceId: props.workspaceId, pages: props.pages, spaces: props.spaces, members: props.members }), [wsKey, props.workspaceId]);
+  const wsKey = JSON.stringify([props.workspaceId, props.pages, props.spaces, props.members]);
+  const [kept, setKept] = useState(() => ({ key: wsKey, ws: { workspaceId: props.workspaceId, pages: props.pages, spaces: props.spaces, members: props.members } }));
+  let ws = kept.ws;
+  if (kept.key !== wsKey) {
+    ws = { workspaceId: props.workspaceId, pages: props.pages, spaces: props.spaces, members: props.members };
+    setKept({ key: wsKey, ws });
+  }
   const shownGraph = state.draft?.graph || state.active?.graph || null;
   const status =
     state.status === "active"
@@ -316,7 +320,7 @@ function WorkflowPage(props: WorkflowViewProps & { canSave: () => boolean }) {
 // A graph to look at: the canvas (computers, tablets) or the list (phones).
 function ReadOnlyGraph({ graph, ws, statuses, selected, onSelect, list }: { graph: WorkflowGraph; ws: Omit<Workspace, "fields">; statuses: Map<string, NodeStatus>; selected: string | null; onSelect: (id: string | null) => void; list: boolean }) {
   const { fields } = useDatabases(databasesOf(graph));
-  const full = useMemo(() => ({ ...ws, fields }), [ws, fields]);
+  const full = { ...ws, fields };
   const noop = NOOP;
   if (list) return <ListView graph={graph} ws={full} issues={[]} statuses={statuses} selected={selected} editable={false} onSelect={onSelect} />;
   const canvas: CanvasProps = {
@@ -360,11 +364,11 @@ function Editor(props: EditorProps) {
   const locale = useLocale();
   const { workflow: state, pageId, onError } = props;
   const draftState = state.draft!;
-  const showError = useCallback((m: string) => onError(new Error(m)), [onError]);
+  const showError = (m: string) => onError(new Error(m));
   const draft = useWorkflowDraft({ pageId, state: draftState.state, generation: draftState.generation, editable: props.editable, canSave: props.canSave, onReload: props.onReload, onError: showError });
   const { graph, change } = draft;
   const { info: databases, fields } = useDatabases(databasesOf(graph));
-  const ws: Workspace = useMemo(() => ({ ...props.ws, fields }), [props.ws, fields]);
+  const ws: Workspace = { ...props.ws, fields };
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<"canvas" | "list">("canvas");
   const narrow = useMedia("(max-width: 1100px)");
@@ -383,7 +387,7 @@ function Editor(props: EditorProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const testRun = useRun(testRunId, onError);
   // The check: the structure at once, the references from the server.
-  const local = useMemo(() => checkGraph(parsed(graph)).map((i) => ({ ...i, message: issueMessage(i, locale) })), [graph, locale]);
+  const local = checkGraph(parsed(graph)).map((i) => ({ ...i, message: issueMessage(i, locale) }));
   const [server, setServer] = useState<Issue[]>(draftState.issues);
   const validate = useCallback(async (signal: AbortSignal) => {
     const result = await api<{ issues: Issue[] }>("/api/command", { action: "workflow.validate", pageId, graph }, {}, signal);
@@ -397,22 +401,22 @@ function Editor(props: EditorProps) {
   const errors = issues.filter((i) => i.level === "error").length,
     warnings = issues.length - errors;
 
-  const statuses = useMemo(() => (testRun ? stepStatuses(testRun.timeline, locale) : NO_STATUS), [testRun, locale]);
-  const values = useMemo(() => new Map((testRun?.timeline || []).map((s) => [s.nodeId, s.output])), [testRun]);
+  const statuses = testRun ? stepStatuses(testRun.timeline, locale) : NO_STATUS;
+  const values = new Map((testRun?.timeline || []).map((s) => [s.nodeId, s.output]));
   const selectedNode = graph.nodes.find((n) => n.id === selected) || null;
   const step = selectedNode && testRun ? [...testRun.timeline].reverse().find((s) => s.nodeId === selectedNode.id) || null : null;
-  const changed = useMemo(() => {
+  const changed = (() => {
     if (!state.active) return null;
     return graphFingerprint(parsed(graph)) === graphFingerprint(parsed(state.active.graph)) ? 0 : changes(graph, state.active.graph);
-  }, [graph, state.active]);
+  })();
   // The draft's changes since the active version, marked on the canvas.
-  const diff = useMemo(() => (showChanges && state.active ? graphDiff(parsed(state.active.graph), parsed(graph)) : null), [showChanges, state.active, graph]);
-  const marks = useMemo(() => {
+  const diff = useMemo(() => showChanges && state.active ? graphDiff(parsed(state.active.graph), parsed(graph)) : null, [showChanges, state.active, graph]);
+  const marks = (() => {
     const m = new Map<string, "added" | "changed">();
     for (const n of diff?.added || []) m.set(n.id, "added");
     for (const c of diff?.changed || []) m.set(c.node.id, "changed");
     return m;
-  }, [diff]);
+  })();
   const triggerDb = graph.nodes.filter((n) => isTrigger(n.type)).map((n) => n.config.database).find(isConfigText);
 
   /* ---------- Edits ---------- */

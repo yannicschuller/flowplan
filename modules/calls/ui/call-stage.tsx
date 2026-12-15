@@ -121,13 +121,13 @@ const STAGE = cn("call-stage m-0", "[.call-full_.call-frame.stage_&]:flex [.call
 const CAPTION = cn("mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground [.call-frame:fullscreen_&]:hidden");
 
 export function Video({ stream, mirrored = false, className = "" }: { stream: MediaStream; mirrored?: boolean; className?: string }) {
-  const ref = useCallback((el: HTMLVideoElement | null) => {
+  const ref = (el: HTMLVideoElement | null) => {
     if (!el) return;
     if (el.srcObject !== stream) el.srcObject = stream;
     el.play().catch(() => {
       if (el.isConnected && el.srcObject === stream) console.warn("Call video playback unavailable");
     });
-  }, [stream]);
+  };
   return <video ref={ref} className={cn(VIDEO, mirrored && "[transform:scaleX(-1)]", className)} autoPlay playsInline muted />;
 }
 
@@ -656,14 +656,11 @@ function Strokes({ pointers }: { pointers: PointerShown[] }) {
   );
 }
 function PointerDot({ pointer }: { pointer: PointerShown }) {
-  const ref = useCallback(
-    (el: HTMLSpanElement | null) => {
+  const ref = (el: HTMLSpanElement | null) => {
       if (!el) return;
       el.style.setProperty("--call-pointer-x", `${(pointer.x * 100).toFixed(2)}%`);
       el.style.setProperty("--call-pointer-y", `${(pointer.y * 100).toFixed(2)}%`);
-    },
-    [pointer.x, pointer.y],
-  );
+    };
   return (
     <span ref={ref} className="call-tints pointer-events-none absolute top-(--call-pointer-y,50%) left-(--call-pointer-x,50%) -mt-1.75 -ml-1.75 h-3.5 w-3.5 rounded-[50%] border-2 border-call-pointer shadow-call-pointer" data-avatar-tint={(pointer.name.charCodeAt(0) || 0) % 4}>
       <span className="absolute top-3.5 left-2.5 rounded-[0.25rem] bg-call-pointer px-1.5 py-px text-2xs whitespace-nowrap text-avatar-text">{pointer.name}</span>

@@ -160,14 +160,16 @@ export function transitionView(update: () => void, { kind }: { kind: ViewKind })
   // next change) rejects `ready` – "Transition was skipped" – which nobody
   // waits for: unhandled, the page reported it as an error. The skip is
   // intended; only `finished` matters here.
-  transition.ready?.catch(() => {});
-  const done = () => {
+  transition.ready?.catch((error) => {
+    if (error?.name !== "AbortError" && error?.name !== "InvalidStateError") console.debug("View transition could not start");
+  });
+  const clearActiveTransition = () => {
     if (state.active === transition) {
       state.active = null;
       delete root.dataset.viewTransition;
     }
   };
-  transition.finished.then(done, done);
+  transition.finished.then(clearActiveTransition, clearActiveTransition);
   return {
     flush: () => {
       if (state.pending === job) settlePending();

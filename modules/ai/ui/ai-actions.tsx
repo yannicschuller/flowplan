@@ -43,6 +43,10 @@ function linkHosts(markdown: string) {
 const ICONS = { create_page: FilePlus, create_tasks: ListChecks, append_text: TextAlignLeft, create_record: Table, update_record: PencilSimple } as const;
 const isTool = (tool: string): tool is keyof typeof ICONS => Object.hasOwn(ICONS, tool);
 
+function openHash(hash: string) {
+  location.hash = hash;
+}
+
 export function AiActionsPanel({
   workspaceId,
   request,
@@ -139,14 +143,13 @@ export function AiActionsPanel({
       if (!current.signal.aborted) setUndone((set) => new Set(set).add(result.index));
     } catch (e) {
       if (!current.signal.aborted) setError(aiError(e));
-    } finally {
-      if (!current.signal.aborted) setUndoing(null);
     }
+    if (!current.signal.aborted) setUndoing(null);
   };
   const close = () => (phase === "done" && onFinished ? onFinished() : onClose());
   const open = (pageId: string, rowId?: string) => {
     if (onOpen) onOpen(pageId, rowId);
-    else location.hash = pageLocationHash({ pageId, rowId });
+    else openHash(pageLocationHash({ pageId, rowId }));
     close();
   };
 

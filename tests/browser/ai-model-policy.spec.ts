@@ -152,7 +152,7 @@ test("an administrator gives one person Opus while the instance runs on Haiku", 
     const limits = page.locator("section[aria-labelledby='quota-limits-title']");
     await expect(limits.getByRole("combobox", { name: new RegExp(`^Modell für ${name}`) })).toHaveValue(`m:${OPUS}`, { timeout: 30_000 });
   } finally {
-    await command({ action: "admin.aiRule", scope: "user", target: uid, model: null, quota: null }).catch(() => {});
+    await Promise.allSettled([command({ action: "admin.aiRule", scope: "user", target: uid, model: null, quota: null })]);
     await context.close();
     db.close();
     await mock.close();

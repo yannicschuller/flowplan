@@ -9,7 +9,7 @@
 // button is one undo step. Kept inside the page surface's width.
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { swatchStyle } from "./panel-parts";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Copy,
   CopySimple,
@@ -95,13 +95,13 @@ export function InkSelectionBar({
   const onlyText = items.length === 1 && items[0].type === "text" ? items[0] : null;
 
   // Its menus open where they leave the selection in view.
-  const avoid = useCallback(() => {
+  const avoid = () => {
     const layer = bar.current?.parentElement;
     if (!layer) return null;
     const r = layer.getBoundingClientRect();
     const k = r.width / (size.width || 1);
     return { left: r.left + box.x * k, top: r.top + box.y * k, right: r.left + (box.x + box.w) * k, bottom: r.top + (box.y + box.h) * k };
-  }, [box.x, box.y, box.w, box.h, size.width]);
+  };
 
   // Above the box and its rotation handle, else below it; inside the page.
   const hasText = !!look;

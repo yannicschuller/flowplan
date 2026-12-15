@@ -28,7 +28,7 @@ import type { CommandRunner } from "@/modules/platform/command-runner";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { reportDatabaseError } from "./database-action";
-import { useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { useEffectEvent, useImperativeHandle, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Extension, Mark, Node, type JSONContent, InputRule } from "@tiptap/core";
@@ -44,6 +44,53 @@ import { isTextColorId, textColorList, type TextColorId } from "@/modules/shared
 import { useT } from "@/modules/i18n/ui/i18n";
 
 // A document of exactly one paragraph.
+type InlineKeySteps = {
+  liveRef: RefObject<{ multiline: boolean; onCancel?: () => void }>;
+  savedRef: RefObject<string>;
+  rawsRef: RefObject<string[]>;
+  finish: (editor: Editor, end: boolean) => void;
+  parse: (markdown: string) => { content: JSONContent; raws: string[] };
+};
+
+declare module "@tiptap/core" {
+  interface Storage {
+    inlineTextKeys: { steps: InlineKeySteps | null };
+  }
+}
+
+const giveInlineKeySteps = (editor: Editor, steps: InlineKeySteps) => {
+  editor.storage.inlineTextKeys.steps = steps;
+};
+
+const InlineTextKeys = Extension.create<unknown, { steps: InlineKeySteps | null }>({
+  name: "inlineTextKeys",
+  addStorage() {
+    return { steps: null };
+  },
+  addKeyboardShortcuts() {
+    return {
+      "Mod-Shift-x": () => this.editor.commands.toggleStrike(),
+      Enter: () => {
+        const steps = this.storage.steps;
+        if (!steps) return false;
+        if (steps.liveRef.current.multiline) return this.editor.commands.setHardBreak();
+        steps.finish(this.editor, true);
+        return true;
+      },
+      Escape: () => {
+        const steps = this.storage.steps;
+        if (!steps) return false;
+        const restored = steps.parse(steps.savedRef.current);
+        steps.rawsRef.current = restored.raws;
+        this.editor.commands.setContent(restored.content);
+        steps.liveRef.current.onCancel?.();
+        this.editor.commands.blur();
+        return true;
+      },
+    };
+  },
+});
+
 const SingleParagraph = Node.create({ name: "doc", topNode: true, content: "paragraph" });
 
 // A text colour of the palette by its name, shown with a class.
@@ -351,7 +398,7 @@ export default function RichTextEditor({
   // The open list of members: where "@…" starts, what is typed, the choice.
   const [mention, setMention] = useState<{ from: number; to: number; query: string } | null>(null);
   const [choice, setChoice] = useState(0);
-  const listId = useMemo(() => `rich-mentions-${Math.random().toString(36).slice(2, 9)}`, []);
+  const [listId] = useState(() => `rich-mentions-${Math.random().toString(36).slice(2, 9)}`);
   const colorNames = {
     gray: t("Grau", "Grey"),
     brown: t("Braun", "Brown"),
@@ -377,13 +424,13 @@ export default function RichTextEditor({
   const raws = useRef<string[]>(initial.raws);
   const editorRef = useRef<Editor | null>(null);
   const linkInput = useRef<HTMLInputElement>(null);
-  const people = useLiveRef(members);
+  const peopleRef = useLiveRef(members);
   const shownPeople = mention
     ? members
         .filter((m) => `${m.name} ${m.email || ""}`.toLowerCase().includes(mention.query.toLowerCase()))
         .slice(0, 8)
     : [];
-  const picker = useLiveRef({ mention, choice, shownPeople, onPlaceholder });
+  const pickerRef = useLiveRef({ mention, choice, shownPeople, onPlaceholder });
   const registerField = (element: HTMLDivElement | null) => {
     wrap.current = element;
     if (element) live.current = { onChange, onCancel, commit, multiline };
@@ -401,15 +448,15 @@ export default function RichTextEditor({
     if (!notify) return;
     const { $from, empty } = editor.state.selection;
     const before = empty ? $from.parent.textBetween(0, $from.parentOffset, "\n", "\uFFFC") : "";
-    const at = members.length || people.current?.length ? /(?:^|[\s([„“"'«])@([\p{L}\p{N} ._-]{0,40})$/u.exec(before) : null;
+    const at = members.length || peopleRef.current?.length ? /(?:^|[\s([„“"'«])@([\p{L}\p{N} ._-]{0,40})$/u.exec(before) : null;
     if (at) {
       setMention((m) => (m && m.query === at[1] ? m : { from: $from.pos - at[1].length - 1, to: $from.pos, query: at[1] }));
-      setChoice((c) => (picker.current?.mention?.query === at[1] ? c : 0));
+      setChoice((c) => (pickerRef.current?.mention?.query === at[1] ? c : 0));
     } else setMention(null);
-    if (typed && slots && before.endsWith("{{") && !before.endsWith("\\{{")) picker.current?.onPlaceholder?.();
+    if (typed && slots && before.endsWith("{{") && !before.endsWith("\\{{")) pickerRef.current?.onPlaceholder?.();
   };
   const pickPerson = (editor: Editor, person: MentionPerson) => {
-    const range = picker.current?.mention;
+    const range = pickerRef.current?.mention;
     if (!range) return;
     editor
       .chain()
@@ -507,27 +554,7 @@ export default function RichTextEditor({
       }),
       ...(form ? [InlineColor] : []),
       ...(notify ? [InlineMention, InlineMath, InlinePlaceholder.configure(chipLabel ? { label: chipLabel } : {})] : []),
-      Extension.create({
-        name: "inlineTextKeys",
-        addKeyboardShortcuts() {
-          return {
-            "Mod-Shift-x": () => this.editor.commands.toggleStrike(),
-            Enter: () => {
-              if (live.current.multiline) return this.editor.commands.setHardBreak();
-              finish(this.editor, true);
-              return true;
-            },
-            Escape: () => {
-              const restored = parse(saved.current);
-              raws.current = restored.raws;
-              this.editor.commands.setContent(restored.content);
-              live.current.onCancel?.();
-              this.editor.commands.blur();
-              return true;
-            },
-          };
-        },
-      }),
+      InlineTextKeys,
     ],
     editorProps: {
       attributes: {
@@ -564,7 +591,7 @@ export default function RichTextEditor({
       // quick search opens as everywhere.
       handleKeyDown: (_view, event) => {
         // The list of members: arrows, Enter or Tab, Escape.
-        const open = picker.current;
+        const open = pickerRef.current;
         if (open?.mention && !event.isComposing && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key)) {
           const current = editorRef.current;
           if (event.key === "Escape") {
@@ -587,6 +614,7 @@ export default function RichTextEditor({
         return true;
       },
     },
+    onBeforeCreate: ({ editor }) => giveInlineKeySteps(editor, { liveRef: live, savedRef: saved, rawsRef: raws, finish, parse }),
     onUpdate: ({ editor }) => {
       watchTyping(editor, true);
       if (live.current.commit === "change") {

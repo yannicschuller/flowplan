@@ -2,7 +2,7 @@
 // React parts of the motion helpers (modules/ui/motion.ts): content that opens and
 // closes with a height animation, items that leave with a short fade, and a
 // cross-fade between two states of a small label.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { DURATION, EASE_OUT, motionAllowed, prefersReducedMotion } from "@/modules/ui/motion";
 import { useLayoutSync } from "./effects";
 
@@ -49,8 +49,8 @@ export function Collapse({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const kept = useRef<ReactNode>(children);
-  if (open) kept.current = children;
+  const [kept, setKept] = useState<ReactNode>(children);
+  if (open && !Object.is(kept, children)) setKept(children);
   const [closing, setClosing] = useState(false);
   const [was, setWas] = useState(open);
   if (was !== open) {
@@ -72,7 +72,7 @@ export function Collapse({
   if (!open && !closing) return null;
   return (
     <div ref={ref} className={className}>
-      {open ? children : kept.current}
+      {open ? children : kept}
     </div>
   );
 }
@@ -83,29 +83,29 @@ export function Collapse({
  */
 export function useLeaving<T>(items: T[], key: (item: T) => string, ms: number = DURATION.base) {
   const [gone, setGone] = useState<{ item: T; index: number; at: number }[]>([]);
-  const previous = useRef(items);
+  const present = new Set(items.map(key));
+  const result: { item: T; leaving: boolean }[] = items.map((item) => ({ item, leaving: false }));
+  for (const g of [...gone].sort((a, b) => a.index - b.index))
+    if (!present.has(key(g.item)))
+      result.splice(Math.min(g.index, result.length), 0, { item: g.item, leaving: true });
   // The order last rendered (ghosts included) before `items` changed: a
   // leaving item keeps its place in it, also when several leave in a row.
   const keys = items.map(key).join("\n");
-  const rendered = useRef<string[]>([]),
-    lastKeys = useRef(keys),
-    order = useRef<string[]>([]);
-  if (lastKeys.current !== keys) {
-    lastKeys.current = keys;
-    order.current = rendered.current;
-  }
+  const previous = useRef({ items, keys, order: new Map<string, number>() });
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const before = previous.current;
-    previous.current = items;
-    if (prefersReducedMotion()) return;
+    const order = new Map<string, number>();
+    result.forEach(({ item }, index) => {
+      const id = key(item);
+      if (!order.has(id)) order.set(id, index);
+    });
+    previous.current = { items: keys === before.keys ? before.items : items, keys, order };
+    if (keys === before.keys || prefersReducedMotion()) return;
     const now = new Set(items.map(key));
     const at = Date.now();
-    const left = before
-      .map((item, index) => {
-        const place = order.current.indexOf(key(item));
-        return { item, index: place < 0 ? index : place, at };
-      })
+    const left = before.items
+      .map((item, index) => ({ item, index: before.order.get(key(item)) ?? index, at }))
       .filter(({ item }) => !now.has(key(item)));
     if (!left.length) return;
     const leaving = new Set(left.map((l) => key(l.item)));
@@ -117,18 +117,11 @@ export function useLeaving<T>(items: T[], key: (item: T) => string, ms: number =
       setGone((list) => list.filter((g) => Date.now() - g.at < ms));
     }, ms);
     timers.current.add(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys]);
-  useLayoutEffect(() => {
+  }, [items, key, keys, ms, result]);
+  useLayoutSync(() => {
     const pending = timers.current;
     return () => pending.forEach(clearTimeout);
   }, []);
-  const present = new Set(items.map(key));
-  const result: { item: T; leaving: boolean }[] = items.map((item) => ({ item, leaving: false }));
-  for (const g of [...gone].sort((a, b) => a.index - b.index))
-    if (!present.has(key(g.item)))
-      result.splice(Math.min(g.index, result.length), 0, { item: g.item, leaving: true });
-  rendered.current = result.map((r) => key(r.item));
   return result;
 }
 
@@ -141,10 +134,10 @@ export function CrossFade({ value, children, className, title }: { value: string
   if (shown[shown.length - 1].value !== value) {
     setShown([...(prefersReducedMotion() ? [] : shown.slice(-1)), { value, node: children }]);
   }
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (shown.length < 2) return;
-    const timer = setTimeout(() => setShown((list) => list.slice(-1)), DURATION.base);
-    return () => clearTimeout(timer);
+    const timer = window.setTimeout(() => setShown((list) => list.slice(-1)), DURATION.base);
+    return () => window.clearTimeout(timer);
   }, [shown]);
   const current = shown[shown.length - 1];
   return (

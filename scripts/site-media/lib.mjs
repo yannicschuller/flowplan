@@ -68,10 +68,10 @@ export async function context(browser, { who, lang = PEOPLE[who] || "en", dark =
 // Opens a hash route and waits until the page is drawn.
 export async function open(page, hash, wait = 2500) {
   await page.goto(`${APP}/${hash ? "#" + hash : ""}`, { timeout: 300_000 });
-  await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
-  await page
-    .waitForFunction(() => !/Seite wird geöffnet|Opening page/.test(document.body.innerText), null, { timeout: 300_000 })
-    .catch(() => {});
+  await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: 60_000 })]);
+  await Promise.allSettled([
+    page.waitForFunction(() => !/Seite wird geöffnet|Opening page/.test(document.body.innerText), null, { timeout: 300_000 }),
+  ]);
   await page.waitForTimeout(wait);
   for (const name of [/Willkommen bei Flowplan/i, /Welcome to Flowplan/i]) {
     if (await page.getByRole("dialog", { name }).count()) {
@@ -183,7 +183,7 @@ export async function record(page, name, act, { fps = 25 } = {}) {
     const file = join(dir, `${String(frames.length).padStart(5, "0")}.jpg`);
     writeFileSync(file, Buffer.from(data, "base64"));
     frames.push({ file, time: metadata.timestamp });
-    await cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+    await Promise.allSettled([cdp.send("Page.screencastFrameAck", { sessionId })]);
   });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 95, maxWidth: v.width, maxHeight: v.height, everyNthFrame: 1 });
   const started = Date.now();

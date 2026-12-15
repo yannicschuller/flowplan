@@ -83,13 +83,13 @@ function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onE
   const improveButton = useRef<HTMLButtonElement>(null);
   const { state: improving, reset: resetImprove } = improve;
   const saving = useRef<(() => boolean) | null>(null);
-  const live = useLiveRef(workspaceId);
+  const liveRef = useLiveRef(workspaceId);
   function close() {
     const sameAccount = saving.current;
     if (!sameAccount) return onClose();
     const warning = t("Das Schließen bricht den Speichervorgang nicht ab. Trotzdem schließen?", "Closing does not cancel the save. Close anyway?");
     confirmAsk(warning, t("Schließen", "Close"), { dismiss: t("Zurück", "Back") }).then((confirmed) => {
-      if (confirmed && live.current && saving.current === sameAccount && sameAccount()) onClose();
+      if (confirmed && liveRef.current && saving.current === sameAccount && sameAccount()) onClose();
     }).catch(onError);
   }
   const save = async () => {
@@ -101,7 +101,7 @@ function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onE
     try {
       const rowId = crypto.randomUUID();
       const result = await mutate({ action: "capture.record", pageId: database, rowId, title, text });
-      if (!live.current || !sameAccount()) return;
+      if (!liveRef.current || !sameAccount()) return;
       const offline = !!result && "offline" in result && result.offline === true;
       try {
         localStorage.setItem(`flowplan-capture:${workspaceId}`, database);
@@ -111,13 +111,13 @@ function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onE
       }
       if (makeDefault && !offline) {
         await rememberCaptureTarget(workspaceId, database, targets).catch((error) => {
-          if (live.current && sameAccount()) reportError(error, { toast: true });
+          if (liveRef.current && sameAccount()) reportError(error, { toast: true });
         });
       }
-      if (live.current && sameAccount()) onSaved(database, rowId, offline);
+      if (liveRef.current && sameAccount()) onSaved(database, rowId, offline);
     } catch (error) {
       if (!sameAccount()) return;
-      if (!live.current) throw new Error(`${t("Erfassen", "Capture")} – ${t("Speichern fehlgeschlagen", "Saving failed")}`);
+      if (!liveRef.current) throw new Error(`${t("Erfassen", "Capture")} – ${t("Speichern fehlgeschlagen", "Saving failed")}`);
       throw error instanceof Error ? error : new Error(friendlyError(error));
     } finally {
       saving.current = null;

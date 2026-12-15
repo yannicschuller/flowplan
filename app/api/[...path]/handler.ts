@@ -1550,9 +1550,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const left = () => {
         if (gone) return;
         gone = true;
-        void editorLeft(session, clientId)
+        editorLeft(session, clientId)
           .then((gone) => gone && publishCursor(gone.key, { id: gone.id, cursor: null }, clientId, true))
-          .catch(() => {});
+          .catch(() => console.warn("Editor presence cleanup failed"));
       };
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -1969,8 +1969,10 @@ async function handlePOST(
     if (path.length === 2 && path[0] === "home" && path[1] === "data")
       return Response.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // The open app reports that it is open and how long it has been idle.
-    if (path.length === 1 && path[0] === "activity")
-      return Response.json(await recordActivity(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });
+    if (path.length === 1 && path[0] === "activity") {
+      const [body] = await Promise.allSettled([req.json()]);
+      return Response.json(await recordActivity(user, body.status === "fulfilled" ? body.value : null), { headers: { "Cache-Control": "no-store" } });
+    }
     // The import check of a marketplace package (modules/marketplace/marketplace-check.ts):
     // reads it like the import and imports it in a transaction that is rolled
     // back. Tokens need the permission "Marketplace-Prüfung" – read tokens
@@ -2439,7 +2441,7 @@ async function handlePOST(
           },
         ).then(async (result) => {
           // An import ticks "Importieren" in "Erste Schritte" (modules/onboarding/getting-started.ts).
-          if (!dryRun) await noteGettingStarted(user.id, importWorkspace(), "import").catch(() => {});
+          if (!dryRun) await Promise.allSettled([noteGettingStarted(user.id, importWorkspace(), "import")]);
           return result;
         });
       // background=1 (the import page, #163): a large file takes longer than
@@ -2587,7 +2589,7 @@ async function handlePOST(
       const work = () =>
         (dryRun ? importBookStack(user, body.workspaceId, body.spaceId, input, { dryRun: true }) : importBookStack(user, body.workspaceId, body.spaceId, input)).then(async (result) => {
           // An import ticks "Importieren" in "Erste Schritte" (modules/onboarding/getting-started.ts).
-          if (!dryRun) await noteGettingStarted(user.id, body.workspaceId, "import").catch(() => {});
+          if (!dryRun) await Promise.allSettled([noteGettingStarted(user.id, body.workspaceId, "import")]);
           return result;
         });
       const { launchJob, runningJob } = await import("@/modules/platform/background-jobs");
@@ -2632,7 +2634,7 @@ async function handlePOST(
         await requirePlaintextSpace({ id: spaceId });
         const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }), "zip");
         // An import ticks "Importieren" in "Erste Schritte" (modules/onboarding/getting-started.ts).
-        await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
+        await Promise.allSettled([noteGettingStarted(user.id, workspaceId, "import")]);
         return Response.json(result);
       } finally {
         form.discard();

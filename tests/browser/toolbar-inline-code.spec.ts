@@ -78,6 +78,6 @@ fixedToolbarTest("inline code from the formatting toolbar", async ({ page }) => 
     await editor.locator("pre").click();
     await expect(button).toBeDisabled();
   } finally {
-    await command({ action: "page.delete", pageId: host.id }).catch(() => undefined);
+    await Promise.allSettled([command({ action: "page.delete", pageId: host.id })]);
   }
 });

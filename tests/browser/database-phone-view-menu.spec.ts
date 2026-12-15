@@ -104,7 +104,7 @@ test("a phone's view chips have the view's menu: rename, duplicate, delete the d
   ]);
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toHaveAttribute("aria-disabled", "true");
   // Measured once the sheet has slid in, each row scrolled into the sheet.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   for (const item of await items.all()) {
     await item.scrollIntoViewIfNeeded();
     const area = await hitArea(item);
@@ -117,7 +117,7 @@ test("a phone's view chips have the view's menu: rename, duplicate, delete the d
   await expect(rename.getByRole("textbox", { name: "Name der Ansicht" })).toHaveValue(table);
   await rename.getByRole("textbox", { name: "Name der Ansicht" }).fill("Offene Aufgaben");
   // The sheet can still be sliding in from below the viewport when the name is filled.
-  await rename.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
+  await rename.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((animation) => animation.finished)));
   for (const button of await rename.getByRole("button", { name: /^(Abbrechen|Speichern)$/ }).all()) {
     const area = await hitArea(button);
     expect(area.height).toBeGreaterThanOrEqual(44);

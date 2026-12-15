@@ -27,7 +27,7 @@ import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { aiError } from "./ai-error";
 import { AiQuotaNote } from "@/modules/admin/ui/ai-quota";
 import { AiModelRadios } from "@/modules/ui/ui/ai-model-choice";
-import { Fragment, lazy, Suspense, useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useCallback, useId, useRef, useState, type ReactNode, useMemo } from "react";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowClockwise, ArrowSquareOut, ArrowUp, CalendarCheck, CaretDown, ChatText, Check, Copy, FileText, Info, Lifebuoy, ListBullets, ListChecks, MagnifyingGlass, PencilLine, Plus, PushPin, PushPinSlash, Sparkle, Stop, Warning, X } from "@phosphor-icons/react";
@@ -352,7 +352,10 @@ function Conversation({
   const pageOffered = offeredFor({ scope, across, withPage });
 
   // `before`: the conversation to continue (a retry leaves out the failed turn).
-  async function send(text = question.trim(), before = messages, target: Target = { scope, across, withPage }) {
+  async function send(textArg?: string, beforeArg?: Message[], targetArg?: Target) {
+    const text = textArg === undefined ? question.trim() : textArg;
+    const before = beforeArg === undefined ? messages : beforeArg;
+    const target = targetArg === undefined ? { scope, across, withPage } : targetArg;
     if (!text || busy || controller.current) return;
     const going = offeredFor(target) && target.withPage ? currentPage : null;
     const page = going ? { id: going.id, title: going.title } : undefined;
@@ -371,67 +374,70 @@ function Conversation({
         return next;
       });
     };
-    try {
-      // An instruction gets a plan (#462): unless plans are off, the input is
-      // plainly a question, or the panel looks beyond this workspace.
-      const plans = !onlyAnswer && aiUsable(ai, "actions") && !target.across && target.scope !== "help";
-      if (plans && !plainQuestion(text)) {
-        update({ planning: true });
-        const outcome = await planAi({
-          workspaceId,
-          instruction: text,
-          history,
-          pageId: going?.id || null,
-          signal: abort.signal,
-          onEvent: (event) => {
-            if (!abort.signal.aborted && event.type === "reading") update({ reading: event.items });
-          },
-        });
-        abort.signal.throwIfAborted();
-        if (outcome.kind === "plan") {
-          const content = outcome.summary || (outcome.steps.length === 1 ? t("Plan mit 1 Schritt.", "Plan with 1 step.") : t(`Plan mit ${outcome.steps.length} Schritten.`, `Plan with ${outcome.steps.length} steps.`));
-          update({
-            streaming: false,
-            planning: false,
-            reading: undefined,
-            content,
-            plan: {
-              summary: outcome.summary,
-              steps: outcome.steps,
-              read: outcome.read,
-              tokens: outcome.tokens,
-              ...(!!outcome.stopped && { stopped: outcome.stopped }),
-              ...(outcome.quotaLow && { quotaLow: true }),
-              chosen: outcome.steps.filter((s) => s.ok).map((s) => s.index),
-              phase: "preview",
+    const work = async () => {
+      try {
+        // An instruction gets a plan (#462): unless plans are off, the input is
+        // plainly a question, or the panel looks beyond this workspace.
+        const plans = !onlyAnswer && aiUsable(ai, "actions") && !target.across && target.scope !== "help";
+        if (plans && !plainQuestion(text)) {
+          update({ planning: true });
+          const outcome = await planAi({
+            workspaceId,
+            instruction: text,
+            history,
+            pageId: going?.id || null,
+            signal: abort.signal,
+            onEvent: (event) => {
+              if (!abort.signal.aborted && event.type === "reading") update({ reading: event.items });
             },
           });
-          return;
+          abort.signal.throwIfAborted();
+          if (outcome.kind === "plan") {
+            const content = outcome.summary || (outcome.steps.length === 1 ? t("Plan mit 1 Schritt.", "Plan with 1 step.") : t(`Plan mit ${outcome.steps.length} Schritten.`, `Plan with ${outcome.steps.length} steps.`));
+            update({
+              streaming: false,
+              planning: false,
+              reading: undefined,
+              content,
+              plan: {
+                summary: outcome.summary,
+                steps: outcome.steps,
+                read: outcome.read,
+                tokens: outcome.tokens,
+                ...(!!outcome.stopped && { stopped: outcome.stopped }),
+                ...(outcome.quotaLow && { quotaLow: true }),
+                chosen: outcome.steps.filter((s) => s.ok).map((s) => s.index),
+                phase: "preview",
+              },
+            });
+            return;
+          }
+          // The AI found it is a question after all: answered as one.
+          update({ planning: false, reading: undefined });
         }
-        // The AI found it is a question after all: answered as one.
-        update({ planning: false, reading: undefined });
+        const result = await askAi({
+          workspaceId,
+          question: text,
+          history,
+          scope: scopeOf(target),
+          ...(!!page && { page: { pageId: page.id } }),
+          signal: abort.signal,
+          onSources: (sources) => !abort.signal.aborted && update({ sources }),
+          onText: (_piece, all) => !abort.signal.aborted && update({ content: all }),
+        });
+        abort.signal.throwIfAborted();
+        update({ content: result.text, sources: result.sources, streaming: false, ...(!!page && { page: { ...page, truncated: result.page === "truncated" } }) });
+      } catch (error) {
+        if (abort.signal.aborted || (error instanceof Error && error.name === "AbortError")) update({ streaming: false, planning: false, reading: undefined, content: t("Abgebrochen.", "Stopped."), error: true });
+        else update({ streaming: false, planning: false, reading: undefined, content: aiError(error), error: true });
       }
-      const result = await askAi({
-        workspaceId,
-        question: text,
-        history,
-        scope: scopeOf(target),
-        ...(!!page && { page: { pageId: page.id } }),
-        signal: abort.signal,
-        onSources: (sources) => !abort.signal.aborted && update({ sources }),
-        onText: (_piece, all) => !abort.signal.aborted && update({ content: all }),
-      });
-      abort.signal.throwIfAborted();
-      update({ content: result.text, sources: result.sources, streaming: false, ...(!!page && { page: { ...page, truncated: result.page === "truncated" } }) });
-    } catch (error) {
-      if (abort.signal.aborted || (error instanceof Error && error.name === "AbortError")) update({ streaming: false, planning: false, reading: undefined, content: t("Abgebrochen.", "Stopped."), error: true });
-      else update({ streaming: false, planning: false, reading: undefined, content: aiError(error), error: true });
-    } finally {
+    };
+    await work().finally(() => {
       if (controller.current === abort) {
         setBusy(false);
         controller.current = null;
       }
-    }
+    });
   }
   // The conversation up to answer `i` as suggested changes in its page.
   async function suggest(i: number) {
@@ -475,10 +481,7 @@ function Conversation({
 
   // Before the first question: a few that fit what is open and what the
   // person looked at last (no request, modules/ai/ask-suggestions.ts).
-  const recent = useMemo(
-    () => (messages.length ? [] : recentAskPages(pages, recentVisits, { exclude: currentPage?.id, readable: (id) => aiPageReadable(ai, id) })),
-    [messages.length, pages, recentVisits, currentPage?.id, ai],
-  );
+  const recent = useMemo(() => messages.length ? [] : recentAskPages(pages, recentVisits, { exclude: currentPage?.id, readable: (id) => aiPageReadable(ai, id) }), [messages.length, pages, recentVisits, currentPage?.id, ai]);
   const suggestions = messages.length
     ? []
     : askSuggestions({

@@ -12,9 +12,10 @@
 // bar starts collapsed when the page shows more than four properties
 // (modules/document-model/page-properties.ts isBarCollapsed), decided when the page opens so it
 // never folds away while one is filling it in.
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   CalendarBlank,
@@ -115,6 +116,9 @@ const sqlTime = (value: string | null) => formatDateValue(sqlTimestampToIso(valu
 // Choices made in this tab, ahead of page data that may still be cached
 // from before (switching pages back and forth, offline).
 const sessionChoices = new Map<string, boolean>();
+const goToHash = (hash: string) => {
+  location.hash = hash;
+};
 
 // Phones get fewer chips in the collapsed line.
 const NARROW = "(max-width: 600px)";
@@ -170,10 +174,7 @@ export function PagePropertyBar({
     moved: false,
   });
   // The page uses the workspace's tags and definitions and its space's (#136).
-  const taxonomy = useMemo(
-    () => (everything ? { ...everything, tags: contextOf(everything.tags, page.space_id), properties: contextOf(everything.properties, page.space_id) } : undefined),
-    [everything, page.space_id],
-  );
+  const taxonomy = useMemo(() => everything ? { ...everything, tags: contextOf(everything.tags, page.space_id), properties: contextOf(everything.properties, page.space_id) } : undefined, [everything, page.space_id]);
   const manageHere = !!everything?.manage || !!everything?.manageSpaces?.includes(page.space_id);
   const spaceName = spaces.find((sp) => sp.id === page.space_id)?.name;
   const summaryRef = useRef<HTMLButtonElement>(null);
@@ -184,8 +185,9 @@ export function PagePropertyBar({
     setAdded([]);
     setTagging(false);
   }, [page.id]);
-  useEffect(() => {
-    const target = focusAfter.current === "summary" ? summaryRef.current : focusAfter.current === "chevron" ? chevronRef.current : null;
+  useLayoutSync(() => {
+    const target = fold.collapsed ? summaryRef.current : chevronRef.current;
+    if (focusAfter.current !== (fold.collapsed ? "summary" : "chevron")) return;
     focusAfter.current = null;
     target?.focus();
   }, [fold.collapsed]);
@@ -215,7 +217,7 @@ export function PagePropertyBar({
   const removeTag = (tagId: string) => act({ action: "page.properties", pageId: page.id, removeTags: [tagId] });
   const setValue = (def: PagePropertyDef, value: unknown) => act({ action: "page.properties", pageId: page.id, values: { [def.id]: value } });
   const openTag = (tagId: string) => {
-    location.hash = `tags/${tagId}`;
+    goToHash(`tags/${tagId}`);
   };
   const empty = !tags.length && !shown.length;
   // Only a bar with something in it folds; an empty one is a single line.
@@ -646,9 +648,8 @@ export function PropertyDialog({
       }
     } catch (error) {
       documentFailed(error);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <Modal open sheet title={def ? t("Eigenschaft bearbeiten", "Edit property") : t("Neue Eigenschaft", "New property")} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus}>

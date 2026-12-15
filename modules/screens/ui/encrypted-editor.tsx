@@ -11,7 +11,7 @@
 // never leaves it.
 import { postUpload } from "@/modules/ui/upload-progress";
 import { ensureReadable, UnreadableFile } from "@/modules/ui/unreadable-file";
-import { useCallback, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useMemo, useRef, useState } from "react";
 import { useInterval } from "@/modules/ui/ui/browser-effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -143,6 +143,52 @@ function encryptedFileNode(spaceId: string, pageId: string) {
   });
 }
 
+// Block links work inside encrypted pages too (#88); the server cannot
+// show a preview of them, and only people with the key can give a block
+// its id.
+function encryptedSession(spaceId: string, pageId: string) {
+  let copy: ((pos: number) => void) | null = null;
+  return {
+    doc: new Y.Doc(),
+    liveId: crypto.randomUUID(),
+    fileNode: encryptedFileNode(spaceId, pageId),
+    async decrypt(purpose: e2ee.Purpose, version: number, data: string, t: ReturnType<typeof useT>) {
+      const key = spaceKey(spaceId, version) || (await openSpace(spaceId, true), spaceKey(spaceId, version));
+      if (!key) throw new AuthNotice(t("Dir fehlt der Schlüssel für diesen Inhalt.", "You do not have the key for this content."));
+      return e2ee.decryptContent(key, e2ee.fromBase64(data), e2ee.contentContext(purpose, pageId, version));
+    },
+    copyBlockLink: (pos: number) => copy?.(pos),
+    bindCopyLink(handler: (pos: number) => void) {
+      copy = handler;
+      return () => { copy = null; };
+    },
+  };
+}
+
+async function appendBatch(batch: Uint8Array[], spaceId: string, pageId: string, liveId: string, t: ReturnType<typeof useT>) {
+  const key = spaceKey(spaceId);
+  if (!key) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
+  const update = Y.mergeUpdates(batch);
+  const append = async (k: e2ee.SpaceKey) =>
+    api<{ seq: number }>("/api/command", {
+      action: "e2ee.append",
+      pageId,
+      version: k.version,
+      client: liveId,
+      data: e2ee.toBase64(await e2ee.encryptContent(k, update, e2ee.contentContext("update", pageId, k.version))),
+    });
+  try {
+    return await append(key);
+  } catch (error) {
+    // A new space key (someone left): fetch or make it, then once more.
+    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    await openSpace(spaceId, true);
+    const nextKey = spaceKey(spaceId);
+    if (!nextKey) throw error;
+    return append(nextKey);
+  }
+}
+
 export default function EncryptedEditor({
   pageId,
   spaceId,
@@ -162,13 +208,12 @@ export default function EncryptedEditor({
   // The callbacks change with every render of the page; the sync keeps
   // the latest without reconnecting.
   const report = useLiveRef({ onStatus, onError });
-  const status = useCallback((value: SaveStatus) => report.current?.onStatus(value), [report]);
-  const fail = useCallback((message: string) => report.current?.onError(message), [report]);
-  const { doc, liveId, fileNode } = useMemo(() => ({
-    doc: new Y.Doc(),
-    liveId: crypto.randomUUID(),
-    fileNode: encryptedFileNode(spaceId, pageId),
-  }), [spaceId, pageId]);
+  const status = (value: SaveStatus) => report.current?.onStatus(value);
+  const fail = (message: string) => report.current?.onError(message);
+  const { doc, liveId, fileNode, decrypt, copyBlockLink, bindCopyLink } = useMemo(
+    () => encryptedSession(spaceId, pageId),
+    [spaceId, pageId],
+  );
   // `complete`: every update up to this sequence number is applied here.
   const complete = useRef(0),
     pending = useRef<Uint8Array[]>([]),
@@ -179,10 +224,6 @@ export default function EncryptedEditor({
   const [loaded, setLoaded] = useState(false);
   const [uploading, setUploading] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
-  // Block links work inside encrypted pages too (#88); the server cannot
-  // show a preview of them, and only people with the key can give a block
-  // its id.
-  const copyBlockLink = useRef<(pos: number) => void>(null);
   const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
 
   const editor = useEditor(
@@ -206,7 +247,7 @@ export default function EncryptedEditor({
         HeadingFolds.configure({ pageId }),
         BlockIdAttribute,
         BlockIds,
-        HeadingLinks.configure({ copy: (pos) => copyBlockLink.current?.(pos) }),
+        HeadingLinks.configure({ copy: copyBlockLink }),
         Collaboration.configure({ document: doc }),
         RemoteSelection,
       ],
@@ -215,7 +256,7 @@ export default function EncryptedEditor({
           if ((event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && shortcutLetter(event) === "l") {
             event.preventDefault();
             const block = linkableBlockAt(view.state.doc, view.state.selection.from);
-            if (block) copyBlockLink.current?.(block.pos);
+            if (block) copyBlockLink(block.pos);
             return true;
           }
           return false;
@@ -224,7 +265,7 @@ export default function EncryptedEditor({
     },
     [doc, editable],
   );
-  const copyLink = useCallback((pos: number) => {
+  useSubscription(() => bindCopyLink((pos) => {
     if (!editor) return;
     const block = linkableBlocks(editor.state.doc).find((b) => b.pos === pos);
     if (!block) return;
@@ -233,16 +274,12 @@ export default function EncryptedEditor({
       id = newBlockId();
       editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "blockId", id).setMeta("addToHistory", false));
     }
-    if (!id) return fail(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
+    if (!id) return report.current?.onError(t("Dieser Block lässt sich nicht verlinken.", "This block cannot be linked."));
     navigator.clipboard
       ?.writeText(`${location.origin}${blockLinkHref({ pageId, blockId: id })}`)
       .then(() => showToast({ text: t("Link zum Block kopiert", "Link to block copied") }))
-      .catch(() => fail(t("Der Link konnte nicht kopiert werden.", "The link could not be copied.")));
-  }, [editor, fail, pageId, t]);
-  useSubscription(() => {
-    copyBlockLink.current = copyLink;
-    return () => { copyBlockLink.current = null; };
-  }, [copyLink]);
+      .catch(() => report.current?.onError(t("Der Link konnte nicht kopiert werden.", "The link could not be copied.")));
+  }), [bindCopyLink, editor, report, pageId, t]);
   // The writing assistant on the device only (never the server's: encrypted).
   const aiWrite = useAiAvailability("write", pageId, { device: true, encrypted: true });
   const [aiRequest, setAiRequest] = useState<AiWriterRequest | null>(null);
@@ -259,42 +296,12 @@ export default function EncryptedEditor({
     return () => unregister?.();
   }, [editor, pageId]);
 
-  const decrypt = useCallback(
-    async (purpose: e2ee.Purpose, version: number, data: string) => {
-      const key = spaceKey(spaceId, version) || (await openSpace(spaceId, true), spaceKey(spaceId, version));
-      if (!key) throw new AuthNotice(t("Dir fehlt der Schlüssel für diesen Inhalt.", "You do not have the key for this content."));
-      return e2ee.decryptContent(key, e2ee.fromBase64(data), e2ee.contentContext(purpose, pageId, version));
-    },
-    [spaceId, pageId, t],
-  );
-
   // Local changes: merged, encrypted, appended.
-  const saveBatch = useCallback(async () => {
+  const saveBatch = async () => {
     const batch = pending.current.splice(0);
     status("saving");
     try {
-      let key = spaceKey(spaceId);
-      if (!key) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
-      const update = Y.mergeUpdates(batch);
-      const append = async (k: e2ee.SpaceKey) =>
-        api<{ seq: number }>("/api/command", {
-          action: "e2ee.append",
-          pageId,
-          version: k.version,
-          client: liveId,
-          data: e2ee.toBase64(await e2ee.encryptContent(k, update, e2ee.contentContext("update", pageId, k.version))),
-        });
-      let result: { seq: number };
-      try {
-        result = await append(key);
-      } catch (error) {
-        // A new space key (someone left): fetch or make it, then once more.
-        if (!(error instanceof ApiError) || error.status !== 409) throw error;
-        await openSpace(spaceId, true);
-        key = spaceKey(spaceId);
-        if (!key) throw error;
-        result = await append(key);
-      }
+      const result = await appendBatch(batch, spaceId, pageId, liveId, t);
       if (result.seq === complete.current + 1) complete.current = result.seq;
       status(pending.current.length ? "unsaved" : "saved");
       return true;
@@ -304,9 +311,9 @@ export default function EncryptedEditor({
       fail(authMessage(error));
       return false;
     }
-  }, [pageId, spaceId, liveId, status, fail, t]);
+  };
 
-  const send = useCallback(function send(): Promise<boolean> {
+  const send = function sendBatch(): Promise<boolean> {
     if (sending.current) return sending.current;
     if (!pending.current.length || !ready.current) return Promise.resolve(false);
     clearTimeout(timer.current);
@@ -314,20 +321,20 @@ export default function EncryptedEditor({
       sending.current = null;
       if (pending.current.length) {
         clearTimeout(timer.current);
-        timer.current = setTimeout(authAction(send, fail), 2000);
+        timer.current = setTimeout(authAction(sendBatch, fail), 2000);
       }
     });
     return sending.current;
-  }, [saveBatch, fail]);
+  };
 
   // Locking (button or auto-lock) waits for unsaved changes to go out.
-  const flush = useCallback(async () => {
+  const flush = useEffectEvent(async () => {
     clearTimeout(timer.current);
     while (sending.current || pending.current.length) {
       if (!(await send())) break;
     }
-  }, [send]);
-  useSubscription(() => beforeLock(flush), [flush]);
+  });
+  useSubscription(() => beforeLock(() => flush()), []);
   const localChange = useEffectEvent((update: Uint8Array) => {
     if (!editable) return;
     pending.current.push(update);
@@ -351,24 +358,20 @@ export default function EncryptedEditor({
   }, [doc]);
 
   // The encrypted log since the last complete position.
-  const load = useCallback(async () => {
-    if (loading.current) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    loading.current = controller;
+  const load = async (canCompact: boolean, signal: AbortSignal) => {
     try {
       let log: Log;
       do {
         log = await api<Log>(`/api/e2ee/pages/${pageId}/log?after=${complete.current}`, undefined, {}, signal);
         if (signal.aborted) return;
         if (log.snapshot) {
-          const update = await decrypt("snapshot", log.snapshot.version, log.snapshot.data);
+          const update = await decrypt("snapshot", log.snapshot.version, log.snapshot.data, t);
           if (signal.aborted) return;
           Y.applyUpdate(doc, update, "remote");
           complete.current = Math.max(complete.current, log.snapshot.upto);
         }
         for (const entry of log.updates) {
-          const update = await decrypt("update", entry.version, entry.data);
+          const update = await decrypt("update", entry.version, entry.data, t);
           if (signal.aborted) return;
           Y.applyUpdate(doc, update, "remote");
           complete.current = Math.max(complete.current, entry.seq);
@@ -381,7 +384,7 @@ export default function EncryptedEditor({
         else status("saved");
       }
       // Many updates since the snapshot: store the encrypted full state.
-      if (!signal.aborted && editable && log.pending >= COMPACT_AFTER && !pending.current.length && !sending.current) {
+      if (!signal.aborted && canCompact && log.pending >= COMPACT_AFTER && !pending.current.length && !sending.current) {
         const key = spaceKey(spaceId);
         if (!key) return;
         const upto = complete.current;
@@ -397,18 +400,21 @@ export default function EncryptedEditor({
       if (signal.aborted) return;
       fail(authMessage(error));
       status("failed");
-    } finally {
-      if (loading.current === controller) loading.current = null;
     }
-  }, [doc, pageId, spaceId, editable, decrypt, status, fail, send, t]);
+  };
 
-  const refresh = useCallback(() => {
-    load().catch((error) => fail(authMessage(error)));
-  }, [load, fail]);
-  useInterval(refresh, 20_000);
+  const refresh = useEffectEvent((canCompact: boolean, reason?: "connect") => {
+    if (reason === "connect" && !ready.current) status("loading");
+    if (loading.current) return;
+    const controller = new AbortController();
+    loading.current = controller;
+    load(canCompact, controller.signal).finally(() => {
+      if (loading.current === controller) loading.current = null;
+    }).catch((error) => fail(authMessage(error)));
+  });
+  useInterval(() => refresh(editable), 20_000);
   useSubscription(() => {
-    if (!ready.current) status("loading");
-    refresh();
+    refresh(editable, "connect");
     let source: EventSource | null = null;
     if (globalThis.EventSource) {
       const params = new URLSearchParams({ page: pageId, generation: "e2ee", client: liveId });
@@ -420,20 +426,20 @@ export default function EncryptedEditor({
         } catch {
           return;
         }
-        if (message?.type === "ready") refresh();
+        if (message?.type === "ready") refresh(editable);
         else if (message?.type === "revoked") {
           source?.close();
           source = null;
         } else if (message?.type === "e2ee" && message.data && message.version && message.seq) {
           const { seq, version, data } = message;
-          decrypt("update", version, data)
+          decrypt("update", version, data, t)
             .then((update) => {
               if (!source) return;
               Y.applyUpdate(doc, update, "remote");
               if (seq === complete.current + 1) complete.current = seq;
-              else refresh();
+              else refresh(editable);
             })
-            .catch(() => { if (source) refresh(); });
+            .catch(() => { if (source) refresh(editable); });
         }
       };
     }
@@ -443,15 +449,14 @@ export default function EncryptedEditor({
       source?.close();
       source = null;
     };
-  }, [doc, pageId, liveId, refresh, decrypt, status]);
+  }, [doc, pageId, liveId, editable, decrypt, t]);
 
   const upload = authAction(async (file: File) => {
     const key = spaceKey(spaceId);
     if (!key || !editor) return;
     if (file.size > MAX_FILE_BYTES) return fail(t("Maximal 50 MB pro Datei.", "At most 50 MB per file."));
     if (needsConnection()) return;
-    setUploading(true);
-    try {
+    const attach = async () => {
       // A file that cannot be read (#799): named, not a raw browser error.
       await ensureReadable(file);
       const sealed = await e2ee.encryptFile(key, pageId, { name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) });
@@ -468,11 +473,13 @@ export default function EncryptedEditor({
         .focus()
         .insertContent({ type: "encryptedFile", attrs: { fileId: result.id, name: file.name, mime: file.type, size: file.size } })
         .run();
-    } catch (error) {
+    };
+    setUploading(true);
+    await attach().catch((error) => {
       fail(error instanceof UnreadableFile ? t("Datei nicht lesbar.", "Could not read the file.") : t("Hochladen fehlgeschlagen.", "Upload failed."));
-    } finally {
+    }).finally(() => {
       if (report.current) setUploading(false);
-    }
+    });
   }, fail);
 
   const state = useEditorState({
@@ -499,6 +506,7 @@ export default function EncryptedEditor({
     </button>
   );
   const chain = () => editor!.chain().focus();
+  const uploadLabel = uploading ? t("Wird verschlüsselt hochgeladen …", "Uploading encrypted …") : t("Datei oder Bild verschlüsselt hinzufügen", "Add an encrypted file or image");
   return (
     <div className="e2ee-document">
       <div className="e2ee-toolbar position-sticky top-[0] z-2 flex flex-wrap items-center gap-fixed-4 mb-fixed-12 p-[theme(--spacing-fixed-6)_0] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)] [background:var(--bg)]" role="toolbar" aria-label={t("Formatierung", "Formatting")}>
@@ -519,12 +527,9 @@ export default function EncryptedEditor({
             {button(t("Zitat", "Quote"), state.quote, () => chain().toggleBlockquote().run(), <Quotes size={16} />)}
             {button(t("Codeblock", "Code block"), state.code, () => chain().toggleCodeBlock().run(), <Code size={16} />)}
             {aiWrite === "ok" && button(t("KI auf diesem Gerät", "AI on this device"), !!aiRequest, openAi, <Sparkle size={16} weight="fill" />)}
-            {button(
-              uploading ? t("Wird verschlüsselt hochgeladen …", "Uploading encrypted …") : t("Datei oder Bild verschlüsselt hinzufügen", "Add an encrypted file or image"),
-              false,
-              () => uploadRef.current?.click(),
-              <FileArrowUp size={16} />,
-            )}
+            <button type="button" className="icon-button" title={uploadLabel} aria-label={uploadLabel} aria-pressed={false} onMouseDown={(e) => e.preventDefault()} onClick={() => uploadRef.current?.click()}>
+              <FileArrowUp size={16} />
+            </button>
             <input
               ref={uploadRef}
               type="file"

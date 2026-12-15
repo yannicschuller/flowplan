@@ -5,13 +5,13 @@
 // one, or when leaving, they point back to Flowplan's own icons. Only the
 // tab: the web app manifest and the apple-touch-icon – the installed apps'
 // icons – stay Flowplan's.
-import { useEffect } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { faviconHref, type WorkspaceTheme } from "@/modules/appearance/workspace-theme";
 
 export function WorkspaceFavicon({ theme }: { theme: WorkspaceTheme | null | undefined }) {
   const href = faviconHref(theme);
-  useEffect(() => {
-    if (!href) return;
+  useSubscription(() => {
+    if (!href) return () => {};
     // rel~="icon" matches "icon" and "shortcut icon", not "apple-touch-icon".
     const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')];
     const before = links.map((l) => ({ link: l, href: l.getAttribute("href"), type: l.getAttribute("type"), sizes: l.getAttribute("sizes") }));

@@ -5,7 +5,8 @@
 // shell (modules/app-shell/ui/workspace-app.tsx, kept per device). The "KI fragen"
 // panel on the right (modules/ai/ui/ai-ask.tsx) uses the same handle on its
 // left edge (`edge="start"`, --ask-width).
-import { useEffect, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useRef, useState } from "react";
 
 import { SIDEBAR_MIN, SIDEBAR_MAX } from "@/modules/ui/sidebar-width";
 export { SIDEBAR_WIDTH_KEY, SIDEBAR_MIN, SIDEBAR_MAX, clampSidebar } from "@/modules/ui/sidebar-width";
@@ -37,9 +38,9 @@ export function SidebarResize({
   // not read while rendering – that forced a layout of the whole page on
   // every render of the app shell, several times per page switch (#604).
   const [measured, setMeasured] = useState<number | null>(null);
-  useEffect(() => {
+  useSubscription(() => {
     const panel = handle.current?.parentElement;
-    if (width !== null || !panel || typeof ResizeObserver === "undefined") return;
+    if (width !== null || !panel || typeof ResizeObserver === "undefined") return () => {};
     const observer = new ResizeObserver(([entry]) => {
       const box = entry.borderBoxSize?.[0];
       setMeasured(Math.round(box ? box.inlineSize : entry.contentRect.width));
@@ -49,10 +50,7 @@ export function SidebarResize({
   }, [width]);
   // The width the panel has right now (the default when none is set); a
   // key press reads it from the page.
-  const current = (live = false) =>
-    width ??
-    (live ? handle.current?.parentElement?.getBoundingClientRect().width : measured) ??
-    fallback;
+  const current = () => width ?? handle.current?.parentElement?.getBoundingClientRect().width ?? fallback;
   // Arrow keys move the edge the way they point.
   const grow = edge === "end" ? "ArrowRight" : "ArrowLeft";
   const shrink = edge === "end" ? "ArrowLeft" : "ArrowRight";
@@ -65,7 +63,7 @@ export function SidebarResize({
       aria-label={label}
       aria-valuemin={min}
       aria-valuemax={max}
-      aria-valuenow={Math.round(current())}
+      aria-valuenow={Math.round(width ?? measured ?? fallback)}
       title={hint}
       tabIndex={0}
       onPointerDown={(e) => {
@@ -90,8 +88,8 @@ export function SidebarResize({
       onDoubleClick={() => onWidth(null)}
       onKeyDown={(e) => {
         const step = e.shiftKey ? 48 : 16;
-        if (e.key === shrink) onWidth(clamp(current(true) - step));
-        else if (e.key === grow) onWidth(clamp(current(true) + step));
+        if (e.key === shrink) onWidth(clamp(current() - step));
+        else if (e.key === grow) onWidth(clamp(current() + step));
         else if (e.key === "Home") onWidth(null);
         else return;
         e.preventDefault();

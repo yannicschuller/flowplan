@@ -32,7 +32,7 @@ export type Presence = { user_id: string; name: string };
 export function useWorkflowDraft(input: { pageId: string; state: string; generation: string; editable: boolean; canSave?: () => boolean; onReload: () => void; onError: (message: string) => void }) {
   const { pageId, generation, editable, canSave } = input;
   const session = useQuerySession();
-  const current = useLiveRef(input);
+  const currentRef = useLiveRef(input);
   const [doc] = useState(() => {
     const d = new Y.Doc();
     try {
@@ -78,10 +78,10 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   }, [doc]);
 
   const active = useCallback(() => {
-    const latest = current.current;
+    const latest = currentRef.current;
     if (latest?.pageId !== pageId || latest.generation !== generation || session?.signal.aborted || sessionEnded()) return false;
     return !editable || (latest.editable && canSave?.() !== false);
-  }, [current, pageId, generation, session, editable, canSave]);
+  }, [currentRef, pageId, generation, session, editable, canSave]);
   const sync = useCallback(async () => {
     if (inflight.current || !active()) return;
     inflight.current = true;
@@ -92,34 +92,37 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       dirty.current = false;
       setSave("saving");
     }
-    try {
-      const result = await api<{ state: string; presence: (Presence & { x: number; y: number })[] }>("/api/command", {
-        action: "workflow.sync",
-        pageId,
-        generation,
-        vector: to64(vector),
-        ...(!!update && { update: to64(update) }),
-        // Present while the page is open (the position is not used here).
-        ...(editable && { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null }),
-      });
-      if (!active()) return;
-      Y.applyUpdate(doc, from64(result.state), "remote");
-      if (send) lastVector.current = vector;
-      setPresence(result.presence.map((p) => ({ user_id: p.user_id, name: p.name })));
-      setSave(dirty.current ? "pending" : "saved");
-    } catch (e) {
-      if (send) dirty.current = true;
-      if (!active()) return;
-      // A new generation of the draft (restored, replaced): load it again.
-      if (e instanceof ApiError && e.status === 409) current.current?.onReload();
-      else {
-        setSave(navigator.onLine ? "failed" : "offline");
-        if (navigator.onLine && send) current.current?.onError(errorText(e));
+    const work = async () => {
+      try {
+        const result = await api<{ state: string; presence: (Presence & { x: number; y: number })[] }>("/api/command", {
+          action: "workflow.sync",
+          pageId,
+          generation,
+          vector: to64(vector),
+          ...(!!update && { update: to64(update) }),
+          // Present while the page is open (the position is not used here).
+          ...(editable && { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null }),
+        });
+        if (!active()) return;
+        Y.applyUpdate(doc, from64(result.state), "remote");
+        if (send) lastVector.current = vector;
+        setPresence(result.presence.map((p) => ({ user_id: p.user_id, name: p.name })));
+        setSave(dirty.current ? "pending" : "saved");
+      } catch (e) {
+        if (send) dirty.current = true;
+        if (!active()) return;
+        // A new generation of the draft (restored, replaced): load it again.
+        if (e instanceof ApiError && e.status === 409) currentRef.current?.onReload();
+        else {
+          setSave(navigator.onLine ? "failed" : "offline");
+          if (navigator.onLine && send) currentRef.current?.onError(errorText(e));
+        }
       }
-    } finally {
+    };
+    await work().finally(() => {
       inflight.current = false;
-    }
-  }, [active, current, doc, editable, generation, pageId]);
+    });
+  }, [active, currentRef, doc, editable, generation, pageId]);
   const leave = useCallback(() => {
     if (!editable || !dirty.current || session?.signal.aborted || sessionEnded() || canSave?.() === false) return;
     const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
@@ -136,16 +139,13 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
   }, [leave]);
 
   // An edit: the next graph from the current one, written as changes.
-  const change = useCallback(
-    (fn: (graph: WorkflowGraph) => WorkflowGraph) => {
-      if (!editable || !active()) return;
-      const next = fn(draftGraph(doc));
-      doc.transact(() => writeGraph(doc, next), LOCAL);
-      // At once (not on the next frame): controlled fields keep their caret.
-      setGraph(draftGraph(doc));
-    },
-    [active, doc, editable],
-  );
+  const change = useCallback((fn: (graph: WorkflowGraph) => WorkflowGraph) => {
+    if (!editable || !active()) return;
+    const next = fn(draftGraph(doc));
+    doc.transact(() => writeGraph(doc, next), LOCAL);
+    // At once (not on the next frame): controlled fields keep their caret.
+    setGraph(draftGraph(doc));
+  }, [active, doc, editable]);
   // Writes now (before a test run or activation reads the stored draft).
   const flush = useCallback(async () => {
     for (let i = 0; i < 20 && inflight.current; i++) await new Promise((r) => setTimeout(r, 100));

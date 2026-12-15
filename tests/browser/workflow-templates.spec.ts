@@ -69,7 +69,7 @@ async function setup(page: Page, mock: Mock | null) {
 async function open(page: Page, id: string) {
   await page.goto(`/#page=${id}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 
 test("every template: created through its assistant, dry-run and activated", async ({ page }, info) => {

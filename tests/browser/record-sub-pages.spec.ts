@@ -117,7 +117,9 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   }
   // The "moved" notice with its Undo goes first (not in the pictures).
   const toast = page.locator(".toast");
-  if (await toast.count()) await toast.getByRole("button", { name: "Meldung schließen" }).click().catch(() => {});
+  if (await toast.count()) {
+    await Promise.allSettled([toast.getByRole("button", { name: "Meldung schließen" }).click()]);
+  }
   await expect(toast).toHaveCount(0, { timeout: 15_000 });
   await subPages.scrollIntoViewIfNeeded();
   await shot(page, "record-page-sub-pages", info.project.name);

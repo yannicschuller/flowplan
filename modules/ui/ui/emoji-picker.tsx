@@ -1,7 +1,7 @@
 "use client";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "./select";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { emojiGroups, loadEmojiEntries, searchEmojis, type EmojiEntry } from "@/modules/ui/emoji-data";
 import { rememberEmojiTone } from "@/modules/ui/emoji-trigger";
 // Emojis only: symbols come from the icon library's own tab
@@ -45,17 +45,15 @@ export default function EmojiPicker({
       alive = false;
     };
   }, [locale]);
-  const found = useMemo(
-    () => (entries ? searchEmojis(entries, query, group, tone) : []),
-    [entries, query, group, tone],
-  );
+  const found = useMemo(() => entries ? searchEmojis(entries, query, group, tone) : [], [entries, query, group, tone]);
   async function select(icon: string) {
     setBusy(true);
-    try {
+    const work = async () => {
       await onSelect(icon);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }
   return (
     <div className="emoji-picker">

@@ -5,7 +5,9 @@
 // page on wide windows (modules/app-shell/ui/workspace-app.tsx puts it into the app
 // shell's grid, app/document-list.css); on phones a screen of its own
 // between the drawer and the page. Opening a page keeps the list as it is.
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useHydrated } from "@tanstack/react-router";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ArrowLeft, Lock, LockKey, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon, SIDEBAR_EMOJI } from "@/modules/ui/ui/ui";
@@ -26,9 +28,9 @@ import type { Page } from "@/modules/shared/types";
 
 // The settings of the list on this device: sort and "with sub-pages".
 const PREFS_KEY = "flowplan.doclist";
-function readPrefs(): DocListPrefs {
+function readPrefs(browser: Window): DocListPrefs {
   try {
-    return docListPrefsOf(localStorage.getItem(PREFS_KEY));
+    return docListPrefsOf(browser.localStorage.getItem(PREFS_KEY));
   } catch {
     return { ...DOCLIST_DEFAULT_PREFS };
   }
@@ -82,7 +84,7 @@ export type DocumentListProps = {
   onClose: () => void;
 };
 
-export const DocumentList = memo(function DocumentList({
+export function DocumentList({
   place,
   placeTitle,
   placeIcon,
@@ -101,11 +103,13 @@ export const DocumentList = memo(function DocumentList({
 }: DocumentListProps) {
   const t = useT();
   const locale = useLocale();
-  const [prefs, setPrefsState] = useState<DocListPrefs>(DOCLIST_DEFAULT_PREFS);
-  useEffect(() => setPrefsState(readPrefs()), []);
+  const hydrated = useHydrated();
+  const [devicePrefs, setPrefsState] = useState<DocListPrefs | null>(null);
+  if (hydrated && !devicePrefs) setPrefsState(readPrefs(window));
+  const prefs = devicePrefs ?? DOCLIST_DEFAULT_PREFS;
   const setPrefs = (next: Partial<DocListPrefs>) =>
     setPrefsState((current) => {
-      const value = { ...current, ...next };
+      const value = { ...(current ?? DOCLIST_DEFAULT_PREFS), ...next };
       writePrefs(value);
       return value;
     });
@@ -117,30 +121,25 @@ export const DocumentList = memo(function DocumentList({
     setShownFor(placeId);
     setQuery("");
   }
-  const entries = useMemo(() => placeEntries(index, place, prefs.deep), [index, place, prefs.deep]);
+  const entries = placeEntries(index, place, prefs.deep);
   // Re-rendered once previews arrive.
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
     const documents = entries.map((e) => e.page).filter((p) => p.kind === "document" && !p.offline && !encryptedSpaces.has(p.space_id));
     if (!documents.some((p) => excerptOf(p) === undefined)) return;
     let live = true;
-    loadExcerpts(documents)
-      .catch(() => {})
-      .finally(() => live && setLoaded((n) => n + 1));
+    const showExcerpts = () => live && setLoaded((n) => n + 1);
+    loadExcerpts(documents).then(showExcerpts, showExcerpts);
     return () => {
       live = false;
     };
   }, [entries, encryptedSpaces]);
-  const shown = useMemo(
-    () => sortEntries(filterEntries(entries, query, (id) => excerpts.get(id)?.text), prefs, locale),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entries, query, prefs, locale, loaded],
-  );
+  const shown = sortEntries(filterEntries(entries, query, (id) => (loaded < 0 ? undefined : excerpts.get(id)?.text)), prefs, locale);
   const list = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   // The open page stays in view (also after sorting or filtering).
-  useEffect(() => {
-    if (!currentId) return;
+  useLayoutSync(() => {
+    if (!currentId || !shown.some((entry) => entry.page.id === currentId)) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-doclist-id="${CSS.escape(currentId)}"]`);
     row?.scrollIntoView({ block: "nearest" });
   }, [currentId, shown]);
@@ -292,4 +291,4 @@ export const DocumentList = memo(function DocumentList({
       )}
     </aside>
   );
-});
+}

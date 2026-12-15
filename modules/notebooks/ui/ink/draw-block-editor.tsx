@@ -117,27 +117,31 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
   const ink = useInkEditor(emptyInk(), { active: active && canEdit });
   useInkShortcuts(ink, active && canEdit);
   const writable = editable && canEdit && !!id;
-  const sync = useSurfaceSync({
-    pageId,
-    editor: ink,
-    canEdit: writable,
-    sizeOf: () => size,
-    surfaces: id ? [id] : [],
-    rowId,
-    poll: 8000,
-    onConflict: () => setNotice(t("Jemand hat gleichzeitig gezeichnet; beides ist erhalten.", "Someone drew at the same time; both are kept.")),
-  });
+  const syncOptions = useMemo(
+    () => ({
+      pageId,
+      editor: ink,
+      canEdit: writable,
+      sizeOf: () => size,
+      surfaces: id ? [id] : [],
+      rowId,
+      poll: 8000,
+      onConflict: () => setNotice(t("Jemand hat gleichzeitig gezeichnet; beides ist erhalten.", "Someone drew at the same time; both are kept.")),
+    }),
+    [pageId, ink, writable, size, id, rowId, t],
+  );
+  const sync = useSurfaceSync(syncOptions);
   const [copied, setCopied] = useState(false);
   const { reset } = ink;
   const { prime } = sync;
 
-  const source = useLiveRef({ from, rowId });
+  const sourceRef = useLiveRef({ from, rowId });
   const load = useCallback((signal: AbortSignal) => {
-    if (!id || !pageId || !source.current) return Promise.resolve(undefined);
-    const { from, rowId } = source.current;
+    if (!id || !pageId || !sourceRef.current) return Promise.resolve(undefined);
+    const { from, rowId } = sourceRef.current;
     const url = surfaceUrl(pageId, id, rowId) + (from ? `&from=${encodeURIComponent(from)}` : "");
     return api<{ doc: InkDoc; version: number; canEdit: boolean; copied?: boolean; taken?: boolean }>(url, undefined, {}, signal);
-  }, [id, pageId, source]);
+  }, [id, pageId, sourceRef]);
   useAbortableTask(load, {
     onSuccess(state) {
       if (!id || !pageId) return;
@@ -179,20 +183,19 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
   const root = useRef<HTMLDivElement>(null);
   const drawingFocusFrame = useRef(0);
   const stopResize = useRef<(() => void) | null>(null);
-  const attachBlock = useCallback((block: HTMLDivElement | null) => {
+  const attachBlock = (block: HTMLDivElement | null) => {
     root.current = block;
     return () => {
       root.current = null;
       cancelAnimationFrame(drawingFocusFrame.current);
       stopResize.current?.();
     };
-  }, []);
-  const position = useCallback(() => {
+  };
+  const position = () => {
     const at = isFunction(getPos) ? getPos() : undefined;
     return isNumber(at) ? at : null;
-  }, [getPos]);
-  const activate = useCallback(
-    (shield: boolean) => {
+  };
+  const activate = useCallback((shield: boolean) => {
       if (!writable) return;
       setActive(true);
       setShielded(shield);
@@ -205,36 +208,31 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
         releaseText(doc.view.dom);
         root.current.focus({ preventScroll: true });
       });
-    },
-    [writable, doc],
-  );
+    }, [writable, doc]);
   // Place the caret below the block. Escape must focus the view immediately:
   // Tiptap's focus command waits a frame and loses keys typed in between.
   // Leave focus to the next tap on touch screens to avoid opening the keyboard.
-  const finish = useCallback(
-    (focusText = false) => {
-      cancelAnimationFrame(drawingFocusFrame.current);
-      setActive(false);
-      setTip(false);
-      setShielded(false);
-      ink.setSelection(null);
-      sync.flush().catch((cause) => reportError(cause));
-      const block = root.current;
-      const focused = document.activeElement;
-      if (focused instanceof HTMLElement && block?.contains(focused)) focused.blur();
-      if (doc.isDestroyed || !doc.isEditable) return;
-      const at = position();
-      if (at === null) return;
-      try {
-        const $after = doc.state.doc.resolve(Math.min(at + node.nodeSize, doc.state.doc.content.size));
-        const selection = Selection.findFrom($after, 1, true) ?? Selection.findFrom($after, -1, true);
-        if (!selection) return;
-        doc.view.dispatch(doc.state.tr.setSelection(selection).setMeta("addToHistory", false));
-        if (focusText) doc.view.focus();
-      } catch {}
-    },
-    [ink, sync, doc, position, node.nodeSize],
-  );
+  const finish = (focusText = false) => {
+    cancelAnimationFrame(drawingFocusFrame.current);
+    setActive(false);
+    setTip(false);
+    setShielded(false);
+    ink.setSelection(null);
+    sync.flush().catch((cause) => reportError(cause));
+    const block = root.current;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && block?.contains(focused)) focused.blur();
+    if (doc.isDestroyed || !doc.isEditable) return;
+    const at = position();
+    if (at === null) return;
+    try {
+      const $after = doc.state.doc.resolve(Math.min(at + node.nodeSize, doc.state.doc.content.size));
+      const selection = Selection.findFrom($after, 1, true) ?? Selection.findFrom($after, -1, true);
+      if (!selection) return;
+      doc.view.dispatch(doc.state.tr.setSelection(selection).setMeta("addToHistory", false));
+      if (focusText) doc.view.focus();
+    } catch {}
+  };
   // A block just inserted from the slash menu starts in drawing mode. The
   // first one on this device shows for a few seconds, at its top (the hand
   // covers the bottom), where its height is changed after Done (#324).

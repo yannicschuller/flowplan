@@ -6,7 +6,8 @@
 // leaf of their own so the tag cell need not import the property bar, which
 // edits its values with the cell editors: that was a cycle
 // (cell-input -> tag-cell-input -> page-properties -> cell-input).
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, useMemo } from "react";
 import { Plus, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ScopeBadge } from "./meta-scope";
@@ -84,14 +85,11 @@ export function TagPicker({
   const [query, setQuery] = useState(""),
     [active, setActive] = useState(0),
     [color, setColor] = useState<PageTagColor | null>(null);
-  useEffect(() => input.current?.focus(), []);
+  useLayoutSync(() => input.current?.focus(), []);
   const typed = query.replace(/^#+/, "").trim();
   // The best first (modules/document-model/tag-suggest.ts): "Health/" offers the tags below
   // Health, the nearest first (#1045).
-  const matches = useMemo(
-    () => rankTags(taxonomy.tags.filter((tag) => !exclude.includes(tag.id)), typed).slice(0, 8),
-    [taxonomy.tags, exclude, typed],
-  );
+  const matches = useMemo(() => rankTags(taxonomy.tags.filter((tag) => !exclude.includes(tag.id)), typed).slice(0, 8), [taxonomy.tags, exclude, typed]);
   const exact = taxonomy.tags.some((tag) => foldName(tag.name) === foldName(typed) || foldName(tag.name) === foldName(tagPath(typed)));
   const options: { key: string; label: string; ref: string; tag?: PageTag; scope?: "workspace" }[] = [
     ...matches.map((tag) => ({ key: tag.id, label: tag.name, ref: tag.id, tag })),

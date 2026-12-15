@@ -5,8 +5,8 @@
 // at the bottom of a document never shares the space with it.
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useHydrated } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { coveredBelow } from "@/modules/documents/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/modules/app-shell/soft-keyboard";
@@ -317,7 +317,7 @@ export function MobileTabBar({
   // Taps need not focus the trigger. When the palette closes, the keyboard
   // can still be hiding the bar, so wait until the button can take focus.
   const [searchTrigger, setSearchTrigger] = useState<HTMLButtonElement | null>(null);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!searchTrigger || hidden) return;
     setSearchTrigger(null);
     if (document.activeElement === document.body) searchTrigger.focus({ preventScroll: true });

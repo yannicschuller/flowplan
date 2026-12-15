@@ -7,7 +7,7 @@
 // window with the bare image and there was no way back. Shift-, ⌘/Ctrl- and
 // middle clicks still open the file as before. Mounted once in the root
 // layout, like the PDF viewer's host (modules/pdf/ui/pdf-viewer.tsx).
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ImageViewer } from "@/modules/editor-kit/ui/image-viewer";
 
@@ -50,7 +50,7 @@ export function FileImageHost() {
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
   }, []);
-  const close = useCallback(() => setImage(null), []);
+  const close = () => setImage(null);
   // Each image a viewer of its own (the place it renders in is chosen once).
   return image ? <ImageViewer key={image.src} image={image} onClose={close} from={image.link} /> : null;
 }

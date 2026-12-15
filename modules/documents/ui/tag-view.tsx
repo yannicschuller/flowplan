@@ -12,7 +12,8 @@
 // Tags named as paths ("Health/Skin/Eczema", #1045, modules/shared/tag-paths.ts) show
 // as a tree: each below its parent, by its last segment, the counts with
 // the tags below; a tag's list holds the pages and records of those too.
-import { useEffect, useMemo, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useEffect, useState, useMemo } from "react";
 import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -29,6 +30,9 @@ import type { Bootstrap, Page } from "@/modules/shared/types";
 
 const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")), { ssr: false });
 
+const goToHash = (hash: string) => {
+  location.hash = hash;
+};
 const tagOfHash = () => /^#tags\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 
 type TaggedRecord = { page_id: string; row_id: string; title: string; icon: string; database: string; space_id: string; updated_at: string; tags: string[] };
@@ -56,7 +60,7 @@ export function TagView({
     // A tag is one id (#136); on request also the same-named tags of the
     // other spaces.
     [sameName, setSameName] = useState(false);
-  useEffect(() => {
+  useSubscription(() => {
     const follow = () => {
       setSelected(tagOfHash());
       setAlso([]);
@@ -80,25 +84,22 @@ export function TagView({
   }, [selected, boot.workspace.id, taxonomy, sameName]);
   const tags = useMemo(() => taxonomy?.tags ?? [], [taxonomy]);
   // With the tags below each (#1045): a page or record counts once.
-  const recordCounts = useMemo(() => new Map((listing?.tags ?? []).map((x) => [x.id, x.recordsWithin ?? x.records ?? 0])), [listing]);
-  const counts = useMemo(() => {
+  const recordCounts = new Map((listing?.tags ?? []).map((x) => [x.id, x.recordsWithin ?? x.records ?? 0]));
+  const counts = (() => {
     const live = new Set(pages.map((p) => p.id));
     const credited = tagCredits(tags);
     const map = new Map<string, number>();
     for (const [pageId, ids] of Object.entries(links))
       if (live.has(pageId)) for (const id of new Set(ids.flatMap((x) => credited.get(x) ?? [x]))) map.set(id, (map.get(id) || 0) + 1);
     return map;
-  }, [links, pages, tags]);
+  })();
   const tree = useMemo(() => tagTree(tags), [tags]);
   const branches = tags.some((x) => x.name.includes("/"));
   // The ids a tag stands for: itself and the tags below it.
   const within = useMemo(() => new Map(tags.map((x) => [x.id, new Set(tagIdsWithin(tags, x))])), [tags]);
   const tag = tags.find((x) => x.id === selected);
   const namesakes = tag ? tags.filter((x) => x.id !== tag.id && foldName(x.name) === foldName(tag.name)) : [];
-  const tagIds = useMemo(
-    () => (tag ? [tag.id, ...(sameName ? tags.filter((x) => x.id !== tag.id && foldName(x.name) === foldName(tag.name)).map((x) => x.id) : [])] : []),
-    [tag, tags, sameName],
-  );
+  const tagIds = useMemo(() => tag ? [tag.id, ...(sameName ? tags.filter((x) => x.id !== tag.id && foldName(x.name) === foldName(tag.name)).map((x) => x.id) : [])] : [], [tag, tags, sameName]);
   const spaceName = (id: string) => boot.spaces.find((s) => s.id === id)?.name ?? "";
   const tagged = useMemo(() => {
     if (!tag) return [];
@@ -109,14 +110,14 @@ export function TagView({
       .filter((p) => !words || foldName(p.title).includes(words))
       .sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
   }, [tag, tagIds, also, filter, pages, links, within]);
-  const records = useMemo(() => {
+  const records = (() => {
     if (!tag || !listing?.records) return [];
     const words = foldName(filter);
     const carries = (ids: string[], tagId: string) => ids.some((x) => within.get(tagId)?.has(x) ?? x === tagId);
     return listing.records
       .filter((r) => also.every((id) => carries(r.tags, id)))
       .filter((r) => !words || foldName(`${r.title} ${r.database}`).includes(words));
-  }, [tag, listing, also, filter, within]);
+  })();
   // Further tags that occur on these pages and records narrow the list.
   const related = useMemo(() => {
     if (!tag) return [];
@@ -124,7 +125,7 @@ export function TagView({
     return tags.filter((x) => ids.has(x.id) && x.id !== tag.id && !also.includes(x.id));
   }, [tag, tagged, records, tags, links, also]);
   const open = (id: string | null) => {
-    location.hash = id ? `tags/${id}` : "tags";
+    goToHash(id ? `tags/${id}` : "tags");
   };
   // A tag of the tree: its chip (a missing ancestor only as a label), the
   // tags below it after it, indented. A chip below another shows its last

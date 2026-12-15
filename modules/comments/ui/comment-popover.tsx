@@ -17,7 +17,8 @@
 // text. It stays inside the editor's own tree – a record dialog keeps its
 // focus and pointer events – and corrects for a containing block that is
 // not the window (a transformed dialog).
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useRef, useState, type ReactNode } from "react";
 import type { Editor } from "@tiptap/core";
 import { X } from "@phosphor-icons/react";
 import { COMMENT_SHEET_MAX_WIDTH, placeCommentPopover, placeFixed, unionBox, visibleViewport } from "@/modules/document-model/comment-popover-layout";
@@ -80,40 +81,36 @@ export default function CommentPopover({
   const root = useRef<HTMLElement>(null);
   const [element, setElement] = useState<HTMLElement | null>(null);
   const sheet = useMediaQuery(SHEET_MEDIA, "immediate");
-  const close = useRef(onClose);
-  close.current = onClose;
+  const close = useEffectEvent(onClose);
   const frame = useRef(0);
 
-  const place = useRef(() => {});
-  place.current = () => {
+  const place = useEffectEvent((target = editor, threadId = id, asSheet = sheet) => {
     const el = root.current;
-    if (!el || editor.isDestroyed) return;
+    if (!el || target.isDestroyed) return;
     const view = visibleViewport();
-    if (sheet) {
+    if (asSheet) {
       // On the keyboard: the sheet's bottom where the visible area ends.
       el.style.setProperty("--sheet-bottom", `${Math.max(0, Math.round(window.innerHeight - view.bottom))}px`);
       el.style.setProperty("--sheet-height", `${Math.round(view.bottom - view.top)}px`);
       return;
     }
-    const passage = passageBox(editor, id);
+    const passage = passageBox(target, threadId);
     el.toggleAttribute("data-detached", !passage);
     if (!passage) return;
     const size = { width: el.offsetWidth, height: el.offsetHeight };
-    const p = placeCommentPopover({ passage, text: editor.view.dom.getBoundingClientRect(), size, viewport: view });
+    const p = placeCommentPopover({ passage, text: target.view.dom.getBoundingClientRect(), size, viewport: view });
     el.dataset.side = p.side;
     el.style.setProperty("--popover-max-height", `${Math.round(p.maxHeight)}px`);
     placeFixed(el, p.left, p.top);
-  };
-  const schedule = useRef(() => {
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => place.current());
   });
-
-  useLayoutEffect(() => {
-    place.current();
-  }, [id, sheet]);
-  useEffect(() => {
-    const again = schedule.current;
+  useLayoutSync(() => {
+    if (root.current) place(editor, id, sheet);
+  }, [editor, id, sheet]);
+  useSubscription(() => {
+    const again = () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => place());
+    };
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);
     if (root.current) observer?.observe(root.current);
     observer?.observe(editor.view.dom);
@@ -135,9 +132,9 @@ export default function CommentPopover({
 
   // The open thread's passage more strongly (app/comment-margin.css); a
   // data attribute, as React owns the wrapper's classes.
-  useEffect(() => {
+  useSubscription(() => {
     const wrapper = editor.view.dom.closest<HTMLElement>(".editor-wrapper");
-    if (!wrapper) return;
+    if (!wrapper) return () => {};
     wrapper.dataset.commentPopover = "";
     return () => {
       delete wrapper.dataset.commentPopover;
@@ -145,9 +142,9 @@ export default function CommentPopover({
   }, [editor]);
   // Phones: the passage stays in sight above the sheet (its height as the
   // highlight's scroll margin, app/comment-margin.css).
-  useEffect(() => {
+  useSubscription(() => {
     const el = root.current;
-    if (!sheet || !el) return;
+    if (!sheet || !el) return () => {};
     const html = document.documentElement;
     let frame = 0,
       height = 0;
@@ -174,8 +171,8 @@ export default function CommentPopover({
       html.style.removeProperty("--comment-sheet-room");
     };
   }, [sheet, id, editor]);
-  useSheetDrag(element, sheet, { onDismiss: () => close.current(), media: SHEET_MEDIA });
-  useEffect(() => (sheet ? addBackCloser(() => close.current()) : undefined), [sheet]);
+  useSheetDrag(element, sheet, { onDismiss: onClose, media: SHEET_MEDIA });
+  useSubscription(() => (sheet ? addBackCloser(() => close()) : () => {}), [sheet]);
 
   // A click elsewhere closes it (a highlight opens its own thread; dialogs
   // such as the emoji picker and lists of people belong to it); Escape

@@ -134,7 +134,13 @@ export function useChatList(workspaceId: string, viewer?: string) {
     if (!entry.list && !entry.loading && !entry.error) requestList(workspaceId);
     return () => listeners.delete(listener);
   }, [workspaceId, viewer]);
-  useSyncExternalStore(subscribe, snapshot, snapshot);
+  const seen = useSyncExternalStore(subscribe, snapshot, snapshot);
+  return listOf(workspaceId, viewer, seen);
+}
+// `seen` (the store's revision) is an argument so the React Compiler re-reads
+// the mutable `entries` map whenever the store changed, not only when the
+// workspace or viewer did.
+function listOf(workspaceId: string, viewer: string | undefined, _seen: number) {
   const entry = entries.get(workspaceId);
   if (viewer && entry?.viewer && entry.viewer !== viewer) return { list: null, error: null };
   return { list: entry?.list ?? null, error: entry?.list ? null : (entry?.error ?? null) };

@@ -26,7 +26,7 @@
 // CSP): the preview's accent is a custom property set from script,
 // app/workspace-wizard.css.
 import { errorMessage } from "@/modules/platform/error-message";
-import { useCallback, useId, useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import {
   BookOpen,
   Books,
@@ -168,7 +168,7 @@ export function WorkspaceWizard({
     }
     setBusy(true);
     setFailed(false);
-    try {
+    const work = async () => {
       const setup = setupOf(draft, t);
       const result = await act({ action: "workspace.create", name, ...(!!setup && { setup }) });
       if (!result?.id) {
@@ -183,9 +183,10 @@ export function WorkspaceWizard({
         await onCreated(String(result.id));
         onClose();
       }
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   // After the link was shown: open the new workspace, then close.
   const finish = async () => {
@@ -336,7 +337,7 @@ function FeaturesStep({
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
   const abort = useRef<AbortController | null>(null);
-  const attachFeatures = useCallback(() => () => abort.current?.abort(), []);
+  const attachFeatures = () => () => abort.current?.abort();
   const resolved = resolveLevels({ instanceOff, workspaceOff: draft.off });
   const ai = aiUsable(boot.ai, "assistant") && !boot.user.demo && !instanceOff.includes("ai");
   const ask = async () => {
@@ -346,16 +347,19 @@ function FeaturesStep({
     abort.current = controller;
     setAsking(true);
     setError("");
-    try {
-      const { blocks } = await suggestFeaturesAi({ text: text.trim(), locale: aiLocale(locale), audience: "person", workspaceId: boot.workspace.id }, controller.signal);
-      if (controller.signal.aborted) return;
-      change({ off: mergeAiBlocks(draft.off, blocks) });
-      setNotes(Object.fromEntries(blocks.map((b) => [b.id, [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausschalten", "Switch off")), ai: true }]])));
-    } catch (e) {
-      if (!controller.signal.aborted) setError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
-    } finally {
+    const work = async () => {
+      try {
+        const { blocks } = await suggestFeaturesAi({ text: text.trim(), locale: aiLocale(locale), audience: "person", workspaceId: boot.workspace.id }, controller.signal);
+        if (controller.signal.aborted) return;
+        change({ off: mergeAiBlocks(draft.off, blocks) });
+        setNotes(Object.fromEntries(blocks.map((b) => [b.id, [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausschalten", "Switch off")), ai: true }]])));
+      } catch (e) {
+        if (!controller.signal.aborted) setError(errorMessage(e) || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+      }
+    };
+    await work().finally(() => {
       if (abort.current === controller) setAsking(false);
-    }
+    });
   };
   return (
     <div ref={attachFeatures} className="wizard-features display-grid gap-fixed-12">
@@ -571,11 +575,11 @@ function LookStep({ draft, change }: StepProps) {
 // that show (by the blocks on and the places hidden), the spaces.
 function SidebarPreview({ draft, instanceOff }: { draft: WorkspaceDraft; instanceOff: FeatureModule[] }) {
   const t = useT();
-  const frame = useCallback((el: HTMLDivElement | null) => {
+  const frame = (el: HTMLDivElement | null) => {
     if (!el) return;
     if (draft.accent) el.style.setProperty("--wizard-accent", draft.accent);
     else el.style.removeProperty("--wizard-accent");
-  }, [draft.accent]);
+  };
   const shown = new Set(shownModules(draft.off, instanceOff));
   const place = (p: WorkspacePlace) => !draft.hidden.includes(p);
   const items: { key: string; icon: Icon; label: string }[] = [

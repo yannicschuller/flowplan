@@ -13,7 +13,7 @@
 // other frames show their active tab's page (modules/app-shell/ui/split-pane.tsx).
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
@@ -179,6 +179,9 @@ function linkPlace(anchor: HTMLAnchorElement): string | null {
 
 export type FrameTabs = ReturnType<typeof useFrameTabs>;
 
+// The frame worked in, as far as it is shown (the others only when wide).
+const frameNow = (l: Layout, isWide: boolean) => (l.focused > 0 && l.frames[l.focused] && isWide ? l.focused : 0);
+
 export function useFrameTabs({
   enabled,
   wide,
@@ -208,10 +211,7 @@ export function useFrameTabs({
   const ref = useRef<Layout | null>(null);
   // The workspace the layout belongs to.
   const owner = useRef<string | null>(null);
-  const wideRef = useRef(wide);
-  wideRef.current = wide;
-  const validRef = useRef(valid);
-  validRef.current = valid;
+  const wideRef = useLiveRef(wide);
   const newTabRef = useLiveRef(onNewTab);
   const notifyRef = useLiveRef(notify);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -234,24 +234,6 @@ export function useFrameTabs({
     pendingSave.current = null;
     save?.();
   }, []);
-  const persist = useCallback((next: Layout, local: boolean) => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    const key = storeKey(userId, owner.current || workspaceId);
-    pendingSave.current = () => {
-      const value = JSON.stringify(serialize(next));
-      try {
-        sessionStorage.setItem(key, value);
-      } catch {}
-      if (local)
-        try {
-          localStorage.setItem(key, value);
-        } catch {}
-    };
-    saveTimer.current = setTimeout(flushSave, 200);
-  }, [userId, workspaceId, flushSave]);
-
-  // The frame worked in, as far as it is shown (the others only when wide).
-  const frameNow = (l: Layout) => (l.focused > 0 && l.frames[l.focused] && wideRef.current ? l.focused : 0);
 
   // A new layout: kept, shown, and the address follows the main frame.
   const commit = useCallback(
@@ -259,13 +241,27 @@ export function useFrameTabs({
       const before = ref.current;
       ref.current = next;
       setLayout(next);
-      if (options.save !== false) persist(next, true);
+      if (options.save !== false) {
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        const key = storeKey(userId, owner.current || workspaceId);
+        pendingSave.current = () => {
+          const value = JSON.stringify(serialize(next));
+          try {
+            sessionStorage.setItem(key, value);
+          } catch {}
+          try {
+            localStorage.setItem(key, value);
+          } catch {}
+        };
+        saveTimer.current = setTimeout(flushSave, 200);
+      }
       const place = activePlace(next, 0);
       if (options.address !== false && place && hashPlace() !== place) location.replace(`#${place}`);
       if (before !== next) refreshSteps();
     },
-    [persist],
+    [userId, workspaceId, flushSave],
   );
+  const commitFromEvent = useEffectEvent(commit);
 
   // The layout of a workspace: this browser tab's (a reload), else the
   // device's last one when the app opens without a place of its own; the
@@ -306,6 +302,7 @@ export function useFrameTabs({
     [userId],
   );
 
+  const loadLayout = useEffectEvent((id: string, here: string | null) => load(id, here, valid));
   // Starts (or stops) with the tabs; a workspace opened by other means
   // (a link into another workspace) brings its own layout.
   useLayoutEffect(() => {
@@ -318,11 +315,10 @@ export function useFrameTabs({
     if (ref.current && owner.current === workspaceId) return;
     owner.current = workspaceId;
     const here = hashPlace();
-    const next = load(workspaceId, here, validRef.current);
+    const next = loadLayout(workspaceId, here);
     // The workspace consumes one-shot actions after layout, over the home screen.
     const action = !here && /^#(?:(?:new|capture|search|setup)$|setup\?|(?:workspace|search)=)/.test(location.hash);
-    commit(action && activePlace(next, 0) !== "home" ? navigate(next, 0, "home") : next, { save: false, address: !action });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    commitFromEvent(action && activePlace(next, 0) !== "home" ? navigate(next, 0, "home") : next, { save: false, address: !action });
   }, [enabled, workspaceId]);
 
   // Switching the workspace (modules/app-shell/ui/workspace-app.tsx): its layout,
@@ -343,8 +339,8 @@ export function useFrameTabs({
   // The address changed: the left frame's active tab goes along. How it
   // changed (a new place, replaced, back or forward) the Navigation API
   // says where there is one.
-  useEffect(() => {
-    if (!enabled) return;
+  useSubscription(() => {
+    if (!enabled) return () => {};
     const nav = (window as { navigation?: EventTarget & { currentEntry?: { index: number } | null } }).navigation;
     // The last navigation and where it went: a replaceState() is one too,
     // without a hashchange – its type must not stick to the next change.
@@ -372,7 +368,7 @@ export function useFrameTabs({
         const layout = ref.current;
         if (earlier && layout && owner.current === workspaceId && !ownSteps.current.some((step) => step.place === earlier)) {
           const next = navigate(layout, 0, earlier, "push");
-          if (next !== layout) commit(next, { address: false });
+          if (next !== layout) commitFromEvent(next, { address: false });
         }
         return;
       }
@@ -394,7 +390,7 @@ export function useFrameTabs({
       // tab's step instead. A pinned tab keeps its page: the place opens
       // in a new tab beside it (#466).
       const next = navigate(l, 0, place, how, how === "replace" ? browserPlaceAt(-1) : null);
-      if (next !== l) commit(next);
+      if (next !== l) commitFromEvent(next);
     };
     nav?.addEventListener("navigate", navigating);
     addressChanged = changed;
@@ -402,7 +398,7 @@ export function useFrameTabs({
       nav?.removeEventListener("navigate", navigating);
       if (addressChanged === changed) addressChanged = null;
     };
-  }, [enabled, workspaceId, commit]);
+  }, [enabled, workspaceId]);
 
   // The frame worked in: where the pointer or the focus went last.
   const mark = (e: Event) => {
@@ -421,7 +417,7 @@ export function useFrameTabs({
     (place: string, mode: "tab" | "side" | "here", from?: number | null) => {
       const l = ref.current;
       if (!l) return false;
-      const frame = from ?? frameNow(l);
+      const frame = from ?? frameNow(l, wideRef.current === true);
       if (mode === "here") {
         if (frame < 1 || !l.frames[frame] || !wideRef.current) return false;
         commit(focus(navigate(l, frame, place, "push"), frame), { address: false });
@@ -435,8 +431,7 @@ export function useFrameTabs({
       commit(open(l, place, { frame: target }));
       return true;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [commit],
+    [commit, wideRef],
   );
 
   const run = useCallback(
@@ -483,8 +478,8 @@ export function useFrameTabs({
   // In the browser ⌘/Ctrl+W, ⌘/Ctrl+T, Ctrl+Tab and ⌘/Ctrl+1…9 belong to
   // the browser's own tabs: only the desktop app takes them, everywhere
   // Alt+W, Alt+T and ⌘/Ctrl+Alt+PageDown/PageUp work.
-  useEffect(() => {
-    if (!enabled) return;
+  useSubscription(() => {
+    if (!enabled) return () => {};
     const desktop = !!desktopApp();
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing) return;
@@ -497,7 +492,7 @@ export function useFrameTabs({
         k = eventKey(e);
       const plainMod = mod && !e.altKey && !e.shiftKey && (mac ? !e.ctrlKey : !e.metaKey);
       const plainAlt = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
-      const frame = frameNow(l);
+      const frame = frameNow(l, wideRef.current === true);
       if ((plainAlt && k === "T") || (desktop && plainMod && k === "T")) {
         if (!newTabRef.current) return;
         e.preventDefault();
@@ -526,20 +521,20 @@ export function useFrameTabs({
         next = nth(l, frame, digit === 9 ? Infinity : digit - 1);
       if (!next) return;
       e.preventDefault();
-      if (next !== l) commit(next);
+      if (next !== l) commitFromEvent(next);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [enabled, commit, newTabRef]);
+  }, [enabled, newTabRef, wideRef]);
 
   // The arrows and ⌘[ / ⌘] go through the active tab's history.
-  useEffect(() => {
-    if (!enabled) return;
+  useSubscription(() => {
+    if (!enabled) return () => {};
     setStepSource({
       steps: (): Steps => {
         const l = ref.current;
         if (!l) return { current: null, back: [], forward: [] };
-        const frame = frameNow(l);
+        const frame = frameNow(l, wideRef.current === true);
         const { tab, back, forward } = tabSteps(l, frame);
         if (!tab) return { current: null, back: [], forward: [] };
         const step = (s: { place: string; delta: number }) => ({ key: `tab:${frame}:${tab.id}:${tab.index + s.delta}`, hash: s.place, delta: s.delta });
@@ -555,20 +550,20 @@ export function useFrameTabs({
         if (next === l) return;
         // From a pinned tab: a new tab beside it (#466).
         if (tabOf(next.frames[frame]).id !== tabId) {
-          commit(next, { address: frame === 0 });
+          commitFromEvent(next, { address: frame === 0 });
           return;
         }
         // The same step in the browser's history: through it, so the
         // browser's own buttons stay in step.
         if (frame === 0 && !ownSteps.current.length && browserPlaceAt(step.delta) === activePlace(next, 0)) {
-          commit(next, { address: false });
+          commitFromEvent(next, { address: false });
           ownSteps.current.push({ at: Date.now(), place: activePlace(next, 0)! });
           browserGo(step.delta);
-        } else commit(next, { address: frame === 0 });
+        } else commitFromEvent(next, { address: frame === 0 });
       },
     });
     return () => setStepSource(null);
-  }, [enabled, commit]);
+  }, [enabled, wideRef]);
 
   useSubscription(() => {
     window.addEventListener("pagehide", flushSave);
@@ -603,7 +598,7 @@ export function useFrameTabs({
     shown,
     boxes,
     dividers: shownTree === null ? [] : treeDividers(shownTree, !canStack),
-    focused: layout ? frameNow(layout) : 0,
+    focused: layout ? frameNow(layout, wide) : 0,
     // For the main pane's scroll positions (modules/app-shell/pane-scroll.ts): one per
     // step of every tab.
     entryKey: () => {
@@ -712,8 +707,7 @@ export function TabBar({
   // The menu of a group's chip, and the group being renamed (#444).
   const [groupMenu, setGroupMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const renamingRef = useRef<string | null>(null);
-  renamingRef.current = renaming;
+  const renamingRef = useLiveRef(renaming);
   const pressed = useRef<{ id: string; x: number; y: number; pointer: number; dragging: boolean } | null>(null);
   const dragged = useRef(false);
   const only = frames === 1 && frame.tabs.length === 1;

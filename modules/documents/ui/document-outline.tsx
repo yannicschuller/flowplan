@@ -9,8 +9,8 @@
 // the list gives way: its button opens it as a popover that closes again
 // on a heading, Escape or a click elsewhere (useOutline).
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useEffect, useState } from "react";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, Link as LinkIcon, TreeView, X } from "@phosphor-icons/react";
 import { setAllFolded } from "@/modules/editor-kit/heading-folds-plugin";
@@ -22,9 +22,9 @@ const KEY = "flowplan.outline";
 
 export function useOutlineOpen(): [boolean, (open: boolean) => void] {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  useLayoutSync(() => {
     try {
-      setOpen(localStorage.getItem(KEY) === "1");
+      setOpen(window.localStorage.getItem(KEY) === "1");
     } catch {}
   }, []);
   return [
@@ -127,31 +127,6 @@ const headingElement = (editor: Editor, pos: number) => {
   }
 };
 
-// In a dialog (a record) the list stays beside the dialog's text, not the
-// window's edge: the dialog's box goes to --dialog-top, --dialog-right and
-// --dialog-bottom (app/globals.css, ".modal .document-outline"). Layout
-// offsets, not the drawn box: the opening animation scales the dialog.
-function followDialog(nav: HTMLElement | null) {
-  const dialog = nav?.parentElement?.closest<HTMLElement>(".modal");
-  if (!nav || !dialog) return;
-  const place = () => {
-    const root = document.documentElement,
-      top = dialog.offsetTop + dialog.clientTop,
-      left = dialog.offsetLeft + dialog.clientLeft;
-    nav.style.setProperty("--dialog-top", `${top}px`);
-    nav.style.setProperty("--dialog-right", `${Math.max(0, root.clientWidth - left - dialog.clientWidth)}px`);
-    nav.style.setProperty("--dialog-bottom", `${Math.max(0, root.clientHeight - top - dialog.clientHeight)}px`);
-  };
-  place();
-  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
-  observer?.observe(dialog);
-  window.addEventListener("resize", place);
-  return () => {
-    observer?.disconnect();
-    window.removeEventListener("resize", place);
-  };
-}
-
 export function DocumentOutline({
   editor,
   headings,
@@ -174,19 +149,38 @@ export function DocumentOutline({
   const t = useT();
   const [active, setActive] = useState<number | null>(null);
   const [nav, setNav] = useState<HTMLElement | null>(null);
-  const navRef = useCallback((node: HTMLElement | null) => {
-    setNav(node);
-    return followDialog(node);
-  }, []);
+  // In a dialog (a record) the list stays beside the dialog's text, not the
+  // window's edge: the dialog's box goes to --dialog-top, --dialog-right and
+  // --dialog-bottom (app/globals.css, ".modal .document-outline"). Layout
+  // offsets, not the drawn box: the opening animation scales the dialog.
+  useLayoutSync(() => {
+    const dialog = nav?.parentElement?.closest<HTMLElement>(".modal");
+    if (!nav || !dialog) return;
+    const place = () => {
+      const root = document.documentElement,
+        top = dialog.offsetTop + dialog.clientTop,
+        left = dialog.offsetLeft + dialog.clientLeft;
+      nav.style.setProperty("--dialog-top", `${top}px`);
+      nav.style.setProperty("--dialog-right", `${Math.max(0, root.clientWidth - left - dialog.clientWidth)}px`);
+      nav.style.setProperty("--dialog-bottom", `${Math.max(0, root.clientHeight - top - dialog.clientHeight)}px`);
+    };
+    place();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    observer?.observe(dialog);
+    window.addEventListener("resize", place);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [nav]);
   const button = popover?.button;
   usePopoverPlace(popover ? nav : null, button);
   // The popover: focus on the current heading (else the first entry),
   // Escape closes and goes back to the button, a click elsewhere closes.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const closeFromListener = useEffectEvent(onClose);
   const isPopover = !!popover;
-  useEffect(() => {
-    if (!isPopover || !nav) return;
+  useSubscription(() => {
+    if (!isPopover || !nav) return () => {};
     // Two frames: the current heading is marked in the first one.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() =>
@@ -197,14 +191,14 @@ export function DocumentOutline({
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
       e.stopPropagation();
-      closeRef.current();
+      closeFromListener();
       button?.focus({ preventScroll: true });
     };
     const down = (e: PointerEvent) => {
       const target = e.target as Node;
       // Its own buttons (the toggle, the toolbar's) toggle it themselves.
       if (nav.contains(target) || button?.contains(target) || (target instanceof Element && target.closest("[data-outline-toggle]"))) return;
-      closeRef.current();
+      closeFromListener();
     };
     document.addEventListener("keydown", key, true);
     document.addEventListener("pointerdown", down, true);
@@ -218,21 +212,26 @@ export function DocumentOutline({
   // The heading the reader is in: the last one above the upper fifth of the window.
   const key = headings.map((h) => h.pos).join(",");
   const element = (pos: number) => (editor ? headingElement(editor, pos) : locate?.(pos) || null);
-  useEffect(() => {
-    if (!editor && !locate) return;
+  const hasSource = useEffectEvent((source: Editor | null) => !!source || !!locate);
+  const readActive = useEffectEvent((source: Editor | null, positions: number[]) => {
+    if (source?.isDestroyed) return;
+    const line = window.innerHeight * 0.2;
+    let current: number | null = positions[0] ?? null;
+    for (const pos of positions) {
+      const el = element(pos);
+      // Headings in a folded section (no box) do not count.
+      if (el && el.getClientRects().length && el.getBoundingClientRect().top <= line) current = pos;
+    }
+    setActive(current);
+  });
+  useSubscription(() => {
+    if (!hasSource(editor)) return () => {};
+    const positions = key ? key.split(",").map(Number) : [];
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        if (editor?.isDestroyed) return;
-        const line = window.innerHeight * 0.2;
-        let current: number | null = headings[0]?.pos ?? null;
-        for (const h of headings) {
-          const el = element(h.pos);
-          // Headings in a folded section (no box) do not count.
-          if (el && el.getClientRects().length && el.getBoundingClientRect().top <= line) current = h.pos;
-        }
-        setActive(current);
+        readActive(editor, positions);
       });
     };
     update();
@@ -243,11 +242,10 @@ export function DocumentOutline({
       document.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, key]);
   return (
     <nav
-      ref={navRef}
+      ref={setNav}
       id={popover ? OUTLINE_POPOVER_ID : undefined}
       className={`document-outline${popover ? " outline-popover" : ""}`}
       aria-label={t("Inhaltsverzeichnis", "Table of contents")}
@@ -386,7 +384,7 @@ export function PublicOutline() {
   const outline = useOutline();
   const [headings, setHeadings] = useState<OutlineHeading[]>([]);
   const [elements, setElements] = useState<HTMLElement[]>([]);
-  useEffect(() => {
+  useLayoutSync(() => {
     const root = document.querySelector<HTMLElement>(".public-page .document-editor");
     if (!root) return;
     const found = Array.from(root.querySelectorAll<HTMLElement>("h1, h2, h3, h4")).filter(
@@ -396,10 +394,10 @@ export function PublicOutline() {
     setHeadings(found.map((el, i) => ({ text: (el.textContent || "").trim(), pos: i, level: Number(el.tagName[1]) })));
   }, []);
   const { anchorRef } = outline;
-  useEffect(() => {
+  useLayoutSync(() => {
     anchorRef(document.querySelector<HTMLElement>(".public-page"));
   }, [anchorRef]);
-  useEffect(() => {
+  useLayoutSync(() => {
     document.querySelector(".public-page")?.classList.toggle("with-outline", outline.docked && headings.length > 0);
   }, [outline.docked, headings.length]);
   if (!headings.length) return null;

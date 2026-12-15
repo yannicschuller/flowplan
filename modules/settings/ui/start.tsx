@@ -21,7 +21,7 @@ import { displayDate, displayTime } from "@/modules/shared/display-date";
 // history exists. Phones stack it and the list of all sections follows
 // (modules/settings/ui/nav.tsx).
 import { errorMessage } from "@/modules/platform/error-message";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import {
@@ -106,7 +106,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   const t = useT();
   const [query, setQuery] = useState("");
   const levelName = useLevelName();
-  const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx) : null), [query, searchable, tx]);
+  const results = query.trim() ? searchSettings(searchable, query, tx) : null;
   // #settings/instance (the old #admin): the instance's overview, a page of
   // its own (the sidebar's "Übersicht" under "Instanz", #832).
   if (atInstance && admin)
@@ -325,11 +325,13 @@ function StartRows({ className, title, rows }: { className: string; title: strin
   );
 }
 
+const loadOfflineMarker = () => import("@/modules/ui/offline-marker");
+
 // Offline use on this device (modules/ui/offline-marker.ts), loaded on demand.
 function useOfflineState(userId: string) {
   const [state, setState] = useState<"on" | "off" | "unsupported" | null>(null);
   const read = useCallback(async () => {
-    const m = await import("@/modules/ui/offline-marker");
+    const m = await loadOfflineMarker();
     if (!m.offlineSupported()) return "unsupported" as const;
     const marker = await m.offlineMarker();
     return marker?.user === userId ? ("on" as const) : ("off" as const);

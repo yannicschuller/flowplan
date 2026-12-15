@@ -3,7 +3,7 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { Fragment, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
 import { Article, ChartBar, Copy, Info, ListBullets, QrCode, Rows, SlidersHorizontal, Trash } from "@phosphor-icons/react";
 import { FormQrDialog } from "@/modules/ui/ui/form-qr";
@@ -104,21 +104,23 @@ export default function DatabaseForm({
     value: boolean,
   ) {
     setSharingPending({ [key]: value });
-    try {
+    const work = async () => {
       await act({ action: "form.update", [key]: value });
-    } finally {
+    };
+    await work().finally(() => {
       setSharingPending(null);
-    }
+    });
   }
   // Earlier answers need a members-only form that records who answered
   // (#385): one step from the designer, which stays open.
   async function membersOnly() {
     setSharingPending({ internal: true, anonymous: false });
-    try {
+    const work = async () => {
       await act({ action: "form.update", internal: true, anonymous: false });
-    } finally {
+    };
+    await work().finally(() => {
       setSharingPending(null);
-    }
+    });
   }
   const portalCandidates = fields.filter(portalVisible);
   const [portalBusy, setPortalBusy] = useState(false);
@@ -131,11 +133,12 @@ export default function DatabaseForm({
       if (status) next.portalFields = [status.id];
     }
     setPortalBusy(true);
-    try {
+    const work = async () => {
       await act({ action: "form.update", config: next });
-    } finally {
+    };
+    await work().finally(() => {
       setPortalBusy(false);
-    }
+    });
   }
   const designFields = [...publicFormFields(fields, !!form?.internal)].sort(byFieldOrder(draft.fieldOrder));
   function moveField(index: number, delta: number) {
@@ -178,10 +181,7 @@ export default function DatabaseForm({
     focused.current = focusRequest;
   }, [focusRequest, suggestionsAllowed]);
   const suggestToken = form?.enabled && suggestionsAllowed ? form.token : undefined;
-  const suggest = useMemo(
-    () => (suggestToken !== undefined && Object.keys(config.suggestions || {}).length ? formSuggestSource(suggestToken) : undefined),
-    [suggestToken, config.suggestions],
-  );
+  const suggest = (suggestToken !== undefined && Object.keys(config.suggestions || {}).length ? formSuggestSource(suggestToken) : undefined);
   const builderModal = (
     <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="above-sheet:w-[min(70rem,calc(100vw-2rem))] above-sheet:max-w-[calc(100vw-var(--safe-left)-var(--safe-right)-2*var(--modal-margin))]">
       {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} />}
@@ -383,7 +383,7 @@ export default function DatabaseForm({
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
-            try {
+            const work = async () => {
               const suggestionLists = Object.fromEntries(
                 Object.entries(draft.suggestionLists || {})
                   .map(([id, lines]) => [id, cleanSuggestionList(lines)] as const)
@@ -391,9 +391,10 @@ export default function DatabaseForm({
               );
               if (await act({ action: "form.update", config: { ...draft, suggestionLists } }))
                 setDesign(false);
-            } finally {
+            };
+            await work().finally(() => {
               setBusy(false);
-            }
+            });
           }}
         >
           <label>

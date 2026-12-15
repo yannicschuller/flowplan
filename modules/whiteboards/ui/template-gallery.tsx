@@ -5,7 +5,7 @@
 // oneself (modules/whiteboards/whiteboard-user-templates.ts).
 import { errorMessage } from "@/modules/platform/error-message";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import { MagnifyingGlass, Storefront, Trash } from "@phosphor-icons/react";
 import { PublishDialog, useMarketplace } from "@/modules/editor-kit/ui/marketplace";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -86,9 +86,8 @@ export function TemplateGallery({
       setTab("own");
     } catch (e) {
       onError(errorMessage(e) ?? "");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
   return (
     <Modal open={open} onClose={onClose} title={t("Vorlagen", "Templates")} wide sheet className="wb-template-gallery">

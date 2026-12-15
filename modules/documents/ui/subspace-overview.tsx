@@ -11,7 +11,7 @@
 // property values come from GET /api/space-cards, for readable pages only.
 import { documentFailed } from "./document-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useMemo, useState } from "react";
+import { useState, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowRight, Check, FolderSimplePlus, GearSix, ListBullets, Lock, PushPin, PushPinSlash, Plus, SlidersHorizontal, SquaresFour, BookOpenText, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -71,7 +71,7 @@ export default function SubspaceOverview({ space, spaces, pages, taxonomy, membe
   const stored = overviewOf(space.overview);
   const view: Overview = own ?? (stored === "page" ? "wiki" : stored);
   const parent = spaceAncestors(spaces, space)[0];
-  const top = useMemo(() => pages.filter((p) => p.space_id === space.id && !p.parent_id && !p.parent_row_id && !p.journal_date), [pages, space.id]);
+  const top = pages.filter((p) => p.space_id === space.id && !p.parent_id && !p.parent_row_id && !p.journal_date);
   const children = childSpaces(spaces, space.id);
   const pinned = pinnedIds(space.pinned).flatMap((id) => pages.filter((p) => p.id === id));
   const countOf = (sid: string) => {

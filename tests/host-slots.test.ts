@@ -29,11 +29,12 @@ function loaders(tag: string) {
   const promises: Promise<unknown>[] = [];
   const make = (name: keyof typeof calls) => () => {
     calls[name]++;
-    const promise = Promise.resolve({ default: () => null, tag, name });
+    const unused = () => assert.fail("the registry must not render a host or load another chunk");
+    const promise = Promise.resolve({ default: unused, CellInput: unused, loadSheetDatabaseUpload: unused, tag, name });
     promises.push(promise);
     return promise;
   };
-  return { calls, promises, hosts: { editor: make("editor"), databaseView: make("databaseView") } as unknown as HostLoaders };
+  return { calls, promises, hosts: { editor: make("editor"), databaseView: make("databaseView") } satisfies HostLoaders };
 }
 const slots = (tag: string) => ({ SidePanel: tag }) as never;
 

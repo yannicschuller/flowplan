@@ -6,6 +6,7 @@
 // unless focus has moved on to something else in the meantime (another
 // dialog opened by the viewer, e.g. the flashcards). The dialog element
 // takes the returned ref and tabIndex={-1}.
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEffect, useRef } from "react";
 
 export function useViewerDialog<T extends HTMLElement = HTMLDivElement>(onKey: (event: KeyboardEvent) => void) {
@@ -14,7 +15,7 @@ export function useViewerDialog<T extends HTMLElement = HTMLDivElement>(onKey: (
   useEffect(() => {
     keyRef.current = onKey;
   });
-  useEffect(() => {
+  useSubscription(() => {
     const active = document.activeElement;
     const opener = active instanceof HTMLElement && active !== document.body ? active : null;
     const el = dialog.current;

@@ -202,7 +202,7 @@ test("a form of the instance: prefilled for members, a message for others, hidde
     await member.page.reload();
     await expect(member.page.getByRole("link", { name: /Fehler melden/ })).toHaveAttribute("href", "https://github.com/anhdd-kuro/knote/issues");
   } finally {
-    await command(admin.page, { action: "admin.settings", settings: { feedback: "github" } }).catch(() => {});
+    await Promise.allSettled([command(admin.page, { action: "admin.settings", settings: { feedback: "github" } })]);
     await Promise.all([admin.context.close(), member.context.close(), outsider.context.close()]);
   }
 });

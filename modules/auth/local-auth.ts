@@ -585,7 +585,10 @@ export async function verifyEmail(token: string, registrant?: string | null, sig
   let here = false;
   if (!userId) {
     userId = await takeKeepToken(token);
-    if (userId && signedIn === undefined) signedIn = (await currentUser().catch(() => null))?.id ?? null;
+    if (userId && signedIn === undefined) {
+      const [session] = await Promise.allSettled([currentUser()]);
+      signedIn = session.status === "fulfilled" ? session.value?.id ?? null : null;
+    }
     here = !!userId && signedIn === userId;
     if (here) registrant = userId;
   }

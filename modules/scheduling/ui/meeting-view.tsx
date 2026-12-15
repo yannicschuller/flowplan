@@ -92,7 +92,18 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
       latest.current++;
     };
   }, [load]);
-  const now = Date.now();
+  // The clock is state the render reads, so the list's "live" marks and the
+  // ended meetings follow the time (the compiler caches a bare Date.now()).
+  const [now, setNow] = useState(Date.now);
+  useSubscription(() => {
+    const update = () => setNow(Date.now());
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
   const polls = (items ?? []).filter((i) => i.status === "poll");
   const upcoming = (items ?? []).filter((i) => i.status === "scheduled" && i.end > now);
   const any = polls.length + upcoming.length > 0;

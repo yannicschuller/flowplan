@@ -19,7 +19,7 @@
 // opened; its loop plays while the row is hovered or focused, or after a
 // tap (#837, modules/feature-modules/feature-media.ts); a block without pictures has nothing to
 // open. No inline styles (strict CSP): app/feature-cards.css.
-import { useCallback, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useId, useRef, useState, useMemo } from "react";
 import { useHydrated } from "@tanstack/react-router";
 import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -208,12 +208,12 @@ export function FeatureMediaSlot({ id, active = false, onTap }: { id: BlockId; a
     observer.observe(el);
     return () => observer.disconnect();
   }, [started]);
-  const video = useCallback((el: HTMLVideoElement | null) => {
+  const video = (el: HTMLVideoElement | null) => {
     if (!el) return;
     el.muted = true;
     if (run) el.play().catch(() => setPlaying(false));
     else el.pause();
-  }, [run]);
+  };
   if (!media?.still)
     return (
       <span className="feature-card-media icon" aria-hidden>

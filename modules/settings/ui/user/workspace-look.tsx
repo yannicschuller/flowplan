@@ -7,7 +7,7 @@
 // No custom CSS: modules/appearance/workspace-theme.ts says why.
 import { z } from "zod";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { ArrowCounterClockwise, Check, Palette, TextAa, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -79,25 +79,22 @@ export default function WorkspaceLookSection() {
   const dirty = !sameTheme(draft, look.theme);
   const save = settingsHandler(async () => {
     setBusy(true);
-    try {
+    const work = async () => {
       const result = savedLook.parse(await mutate({ action: "workspace.theme", workspaceId, theme: normalizeTheme(draft) }));
       setLook(result);
       setDraft(result.theme ?? {});
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   }, onError);
   const setFont = (slot: FontSlot, value: string) => setDraft((d) => ({ ...d, fonts: { ...d.fonts, [slot]: value || undefined } }));
   const accent = draft.accent ?? null;
   // The faces the choices are shown in: downloaded only when shown.
-  const faces = useMemo(
-    () =>
-      [
-        ...BUNDLED_FONTS.map((f) => bundledFontFaces(f.id)).filter(Boolean),
-        ...look.fonts.map((f) => fontFaceRule(f, appFontUrl(f.id))),
-      ].join("\n"),
-    [look.fonts],
-  );
+  const faces = [
+    ...BUNDLED_FONTS.map((f) => bundledFontFaces(f.id)).filter(Boolean),
+    ...look.fonts.map((f) => fontFaceRule(f, appFontUrl(f.id))),
+  ].join("\n");
   const isDefault = !normalizeTheme(draft);
   return (
     <form
@@ -353,7 +350,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
   const [busy, setBusy] = useState(false);
   const upload = async (file: File) => {
     setBusy(true);
-    try {
+    const work = async () => {
       const form = new FormData();
       form.append("workspaceId", workspaceId);
       form.append("file", file);
@@ -364,10 +361,11 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
         throw new ApiError(body?.error || t("Hochladen fehlgeschlagen.", "Upload failed."), response.status);
       }
       onLook(await api<WorkspaceLook>("/api/command", { action: "workspace.look", workspaceId }));
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
       if (input.current) input.current.value = "";
-    }
+    });
   };
   const used = (id: string) => FONT_SLOTS.some((s) => theme.fonts?.[s] === `${CUSTOM_PREFIX}${id}`);
   return (

@@ -64,7 +64,7 @@ export function MediaPickerList({
   const load = useCallback(async (offset: number, signal: AbortSignal) => {
     const request = ++requested.current;
     setLoading(true);
-    try {
+    const fetchPage = async () => {
       const response = await fetch(`/api/media?${new URLSearchParams({ workspace: workspaceId, kind, q: query, offset: String(offset) })}`, {
         signal,
         cache: "no-store",
@@ -75,11 +75,13 @@ export function MediaPickerList({
       setItems((current) => (offset ? [...current, ...data.items] : data.items));
       setTotal(data.total);
       setError("");
+    };
+    try {
+      await fetchPage();
     } catch (e) {
       if (!signal.aborted && request === requested.current && e instanceof Error && e.name !== "AbortError") setError(e.message);
-    } finally {
-      if (!signal.aborted && request === requested.current) setLoading(false);
     }
+    if (!signal.aborted && request === requested.current) setLoading(false);
   }, [workspaceId, kind, query]);
   const firstPage = useCallback((signal: AbortSignal) => {
     active.current = signal;
@@ -102,10 +104,9 @@ export function MediaPickerList({
       onPick(chooseFile ? await chooseFile(item) : await api<MediaPick>("/api/command", { action: "media.use", fileId: item.id, pageId }));
     } catch (e) {
       setError(serverMessage(errorMessage(e)) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted."));
-    } finally {
-      setChoosing("");
-      onBusy?.(false);
     }
+    setChoosing("");
+    onBusy?.(false);
   }
 
   const labels = {

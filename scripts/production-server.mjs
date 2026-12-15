@@ -228,10 +228,10 @@ export async function seedAccount(request, origin, account = ACCOUNT, { language
   await post("/api/auth/register", account);
   const boot = await (await request.get("/api/bootstrap")).json();
   const command = (data) => post("/api/command", data);
-  await command({ action: "profile.onboarded" }).catch(() => {});
+  await Promise.allSettled([command({ action: "profile.onboarded" })]);
   // The example pages carry dates relative to today; they go.
   for (const page of boot.pages ?? [])
-    if (page.kind === "database" || page.parent_id) await command({ action: "page.delete", pageId: page.id }).catch(() => {});
+    if (page.kind === "database" || page.parent_id) await Promise.allSettled([command({ action: "page.delete", pageId: page.id })]);
   const workspaceId = boot.workspace.id;
   const spaceId = boot.spaces[0].id;
   const doc = await command({ action: "page.create", workspaceId, spaceId, title: content.document.title, kind: "document" });

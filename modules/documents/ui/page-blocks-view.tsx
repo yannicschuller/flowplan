@@ -9,7 +9,7 @@
 //   signal says pages or the tree changed (debounced).
 // Published pages and share links show no sub-pages or recent pages.
 import { documentError, documentFailed } from "./document-action";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { createRoot } from "react-dom/client";
 import type { Editor } from "@tiptap/core";
@@ -32,39 +32,40 @@ const LIVE_DELAY_MS = 800,
 
 // The headings of the page: from the editor while it is edited, from the
 // rendered document otherwise (not those inside the block itself).
+function readHeadings(max: number, editor?: Editor | null, root?: HTMLElement | null, self?: HTMLElement | null): Heading[] {
+  if (editor && !editor.isDestroyed) {
+    const found: Heading[] = [];
+    editor.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "heading") return true;
+      const level = Number(node.attrs.level) || 1;
+      const text = node.textContent.trim();
+      if (level <= max && text)
+        found.push({
+          level,
+          text,
+          go: () => (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView?.({ block: "start", behavior: "smooth" }),
+        });
+      return false;
+    });
+    return found;
+  }
+  if (!root) return [];
+  return Array.from(root.querySelectorAll<HTMLElement>("h1,h2,h3,h4"))
+    .filter((h) => !self?.contains(h) && Number(h.tagName[1]) <= max && h.textContent?.trim())
+    .map((h) => ({ level: Number(h.tagName[1]), text: h.textContent!.trim(), go: () => h.scrollIntoView({ block: "start", behavior: "smooth" }) }));
+}
+
 function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | null, self?: HTMLElement | null): Heading[] {
-  const read = useCallback((): Heading[] => {
-    if (editor && !editor.isDestroyed) {
-      const found: Heading[] = [];
-      editor.state.doc.descendants((node, pos) => {
-        if (node.type.name !== "heading") return true;
-        const level = Number(node.attrs.level) || 1;
-        const text = node.textContent.trim();
-        if (level <= max && text)
-          found.push({
-            level,
-            text,
-            go: () => (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView?.({ block: "start", behavior: "smooth" }),
-          });
-        return false;
-      });
-      return found;
-    }
-    if (!root) return [];
-    return Array.from(root.querySelectorAll<HTMLElement>("h1,h2,h3,h4"))
-      .filter((h) => !self?.contains(h) && Number(h.tagName[1]) <= max && h.textContent?.trim())
-      .map((h) => ({ level: Number(h.tagName[1]), text: h.textContent!.trim(), go: () => h.scrollIntoView({ block: "start", behavior: "smooth" }) }));
-  }, [editor, root, self, max]);
-  const [headings, setHeadings] = useState<Heading[]>(read);
-  useEffect(() => {
-    setHeadings(read());
-    if (!editor) return;
+  const [headings, setHeadings] = useState(() => readHeadings(max, editor, root, self));
+  useSubscription(() => {
+    setHeadings(readHeadings(max, editor, root, self));
+    if (!editor) return () => {};
     let timer: number | null = null;
     const update = () => {
       if (timer !== null) return;
       timer = window.setTimeout(() => {
         timer = null;
-        setHeadings(read());
+        setHeadings(readHeadings(max, editor, root, self));
       }, 200);
     };
     editor.on("update", update);
@@ -72,7 +73,7 @@ function useHeadings(max: number, editor?: Editor | null, root?: HTMLElement | n
       editor.off("update", update);
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [editor, read]);
+  }, [editor, max, root, self]);
   return headings;
 }
 
@@ -81,28 +82,27 @@ function usePageList(pageId: string, kind: "sub-pages" | "recent", config: strin
   const [items, setItems] = useState<PageListItem[] | null>(null);
   const [error, setError] = useState("");
   const request = useRef(0);
-  const load = useCallback(async () => {
-    if (!pageId) return;
+  const url = pageId ? `/api/page-list?${new URLSearchParams({ page: pageId, kind, config })}` : null;
+  const load = useEffectEvent(async (endpoint = url) => {
+    if (!endpoint) return;
     const mine = ++request.current;
     try {
-      const result = await api<PageListResult>(`/api/page-list?${new URLSearchParams({ page: pageId, kind, config })}`);
+      const result = await api<PageListResult>(endpoint);
       if (mine !== request.current) return;
       setItems(result.items);
       setError("");
     } catch (e) {
       if (mine === request.current) setError(documentError(e));
     }
-  }, [pageId, kind, config]);
+  });
   useSubscription(() => {
-    const timer = setTimeout(() => load().catch(documentFailed), 250);
+    const timer = setTimeout(() => load(url).catch(documentFailed), 250);
     return () => {
       request.current++;
       clearTimeout(timer);
     };
-  }, [load]);
+  }, [url]);
   // The workspace's live signal: pages or the tree changed somewhere.
-  const loadRef = useRef(load);
-  loadRef.current = load;
   useSubscription(() => {
     let timer: number | null = null,
       last = 0;
@@ -112,7 +112,7 @@ function usePageList(pageId: string, kind: "sub-pages" | "recent", config: strin
         timer = null;
         if (document.visibilityState === "hidden") return;
         last = Date.now();
-        loadRef.current().catch(documentFailed);
+        load().catch(documentFailed);
       }, Math.max(LIVE_DELAY_MS, last + LIVE_GAP_MS - Date.now()));
     };
     window.addEventListener("flowplan:workspace-changed", changed);
@@ -160,10 +160,10 @@ export default function PageBlockView({
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(startOpen && editable);
-  const self = useRef<HTMLDivElement>(null);
+  const [self, setSelf] = useState<HTMLDivElement | null>(null);
   const title = kind === "toc" ? t("Inhaltsverzeichnis", "Table of contents") : kind === "sub-pages" ? t("Unterseiten", "Sub-pages") : t("Zuletzt geändert", "Recently updated");
   return (
-    <div className="page-list-view" ref={self}>
+    <div className="page-list-view" ref={setSelf}>
       <div className="page-list-head">
         <span className="page-list-title">{title}</span>
         {editable && onChange && (
@@ -174,7 +174,7 @@ export default function PageBlockView({
       </div>
       {open && editable && onChange && <Settings kind={kind} config={config} onChange={onChange} />}
       {kind === "toc" ? (
-        <TocList max={tocLevel(config)} editor={editor} root={root} self={self.current} />
+        <TocList max={tocLevel(config)} editor={editor} root={root} self={self} />
       ) : (
         <PageList key={pageId} kind={kind} pageId={pageId} config={config} locale={locale} />
       )}
@@ -208,7 +208,7 @@ function TocList({ max, editor, root, self }: { max: number; editor?: Editor | n
 
 function PageList({ kind, pageId, config, locale }: { kind: "sub-pages" | "recent"; pageId: string; config: string; locale: ReturnType<typeof useLocale> }) {
   const t = useT();
-  const normalized = useMemo(() => (kind === "sub-pages" ? subPagesAttribute(config) : recentAttribute(config)), [kind, config]);
+  const normalized = kind === "sub-pages" ? subPagesAttribute(config) : recentAttribute(config);
   const { items, error } = usePageList(pageId, kind, normalized);
   const [clock] = useState(() => Date.now());
   if (error) return <p className="page-list-empty">{error}</p>;

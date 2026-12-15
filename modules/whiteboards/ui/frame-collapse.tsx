@@ -39,6 +39,14 @@ export type FrameFolding = {
   onPointerDownCapture: (e: React.PointerEvent) => boolean;
 };
 
+function copyThen<T>(copy: () => T, restore: () => void): T {
+  try {
+    return copy();
+  } finally {
+    restore();
+  }
+}
+
 export function useFrameFolding({
   all,
   editable,
@@ -54,18 +62,21 @@ export function useFrameFolding({
   const [own, setOwn] = useState<ReadonlyMap<string, boolean>>(new Map());
   const view = useMemo(() => foldView(all, own), [all, own]);
   const byId = useMemo(() => new Map(all.map((i) => [i.id, i])), [all]);
-  const latest = useLiveRef({ all, byId, view, editable, change, setProps });
+  const latestRef = useLiveRef({ all, byId, view, editable, change, setProps });
 
-  const setOwnState = (id: string, open: boolean | null) =>
-    setOwn((before) => {
-      const next = new Map(before);
-      if (open === null) next.delete(id);
-      else next.set(id, open);
-      return next;
-    });
+  const setOwnState = useCallback(
+    (id: string, open: boolean | null) =>
+      setOwn((before) => {
+        const next = new Map(before);
+        if (open === null) next.delete(id);
+        else next.set(id, open);
+        return next;
+      }),
+    [],
+  );
   const toggle = useCallback((id: string) => {
-    if (!latest.current) return;
-    const { byId, view, editable, change, setProps, all } = latest.current;
+    if (!latestRef.current) return;
+    const { byId, view, editable, change, setProps, all } = latestRef.current;
     const frame = byId.get(id);
     if (frame?.type !== "frame") return;
     const folded = view.hidden.has(id);
@@ -73,12 +84,12 @@ export function useFrameFolding({
       setOwnState(id, null);
       change(() => setProps(id, { collapsed: folded ? undefined : collapseMembers(frame, all) }));
     } else setOwnState(id, isCollapsed(frame) === folded ? !folded : null);
-  }, [latest]);
+  }, [latestRef, setOwnState]);
   // Frames opened for a while (reveal's `until`): group → frames.
   const temporary = useRef(new Map<string, Set<string>>());
   const reveal = useCallback((id: string, until?: string) => {
-    if (!latest.current) return false;
-    const { byId, view } = latest.current;
+    if (!latestRef.current) return false;
+    const { byId, view } = latestRef.current;
     const frames = foldersOf(id, view, byId);
     if (!frames.length) return false;
     if (until) {
@@ -88,7 +99,7 @@ export function useFrameFolding({
     }
     for (const f of frames) setOwnState(f, true);
     return true;
-  }, [latest]);
+  }, [latestRef, setOwnState]);
   const refold = useCallback((until: string) => {
     const group = temporary.current.get(until);
     temporary.current.delete(until);
@@ -100,8 +111,8 @@ export function useFrameFolding({
     });
   }, []);
   const withOpen = useCallback(<T,>(id: string, copy: () => T): T => {
-    if (!latest.current) return copy();
-    const { view, byId } = latest.current;
+    if (!latestRef.current) return copy();
+    const { view, byId } = latestRef.current;
     // Frames around it that are collapsed too.
     const inner = [...foldersOf(id, view, byId), ...(view.hidden.get(id) || [])].filter((f) => view.hidden.has(f));
     if (!inner.length) return copy();
@@ -114,15 +125,11 @@ export function useFrameFolding({
         return next;
       }),
     );
-    try {
-      return copy();
-    } finally {
-      flushSync(() => setOwn(before));
-    }
-  }, [latest]);
+    return copyThen(copy, () => flushSync(() => setOwn(before)));
+  }, [latestRef]);
   const hiddenWith = useCallback((ids: Iterable<string>) => {
-    if (!latest.current) return [];
-    const { byId, view } = latest.current;
+    if (!latestRef.current) return [];
+    const { byId, view } = latestRef.current;
     const out = new Map<string, WhiteboardItem>();
     for (const id of ids)
       for (const inner of view.hidden.get(id) || []) {
@@ -130,24 +137,21 @@ export function useFrameFolding({
         if (item) out.set(inner, item);
       }
     return [...out.values()];
-  }, [latest]);
+  }, [latestRef]);
   const forCopy = useCallback(<T extends WhiteboardItem>(selected: T[]) => {
-    const current = latest.current;
+    const current = latestRef.current;
     return current ? unfoldForCopy(selected, current.view, current.byId) : selected;
-  }, [latest]);
-  const onPointerDownCapture = useCallback(
-    (e: React.PointerEvent) => {
-      if (e.button !== 0) return false;
-      const button = e.target instanceof Element ? e.target.closest("[data-wb-frame-toggle]") : null;
-      const id = button?.closest("[data-item]")?.getAttribute("data-item");
-      if (!id) return false;
-      e.stopPropagation();
-      e.preventDefault();
-      toggle(id);
-      return true;
-    },
-    [toggle],
-  );
+  }, [latestRef]);
+  const onPointerDownCapture = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 0) return false;
+    const button = e.target instanceof Element ? e.target.closest("[data-wb-frame-toggle]") : null;
+    const id = button?.closest("[data-item]")?.getAttribute("data-item");
+    if (!id) return false;
+    e.stopPropagation();
+    e.preventDefault();
+    toggle(id);
+    return true;
+  }, [toggle]);
   return {
     view,
     all,

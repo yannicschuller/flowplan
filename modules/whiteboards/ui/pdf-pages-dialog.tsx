@@ -5,7 +5,7 @@
 // buttons (limited to those pages) or as one element per page, side by
 // side. The PDF is read on this device; nothing is uploaded before "Add".
 // Thumbnails are drawn only when they scroll into view (large PDFs).
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useNearOnce } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -80,7 +80,7 @@ export function PdfPagesDialog({
     },
   });
   const count = doc?.numPages || 0;
-  const numbers = useMemo(() => Array.from({ length: count }, (_, i) => i + 1), [count]);
+  const numbers = Array.from({ length: count }, (_, i) => i + 1);
   const choose = (pages: Iterable<number>) => {
     const next = new Set(pages);
     setPicked(next);
@@ -110,11 +110,12 @@ export function PdfPagesDialog({
               if (!doc) return;
               setBusy(true);
               handed.current = true;
-              try {
+              const work = async () => {
                 await onAdd({ pages: list, separate, doc });
-              } finally {
+              };
+              await work().finally(() => {
                 setBusy(false);
-              }
+              });
             }}
           >
             {busy

@@ -29,7 +29,7 @@ async function setUp(page: Page) {
     command,
     restore: async () => {
       await command({ action: "shortcuts.save", bindings: {} });
-      for (const id of ids) await command({ action: "page.delete", pageId: id }).catch(() => {});
+      for (const id of ids) await Promise.allSettled([command({ action: "page.delete", pageId: id })]);
     },
   };
 }
@@ -72,7 +72,7 @@ test("hold Ctrl + Alt for the numbers, Ctrl + Alt + 2 opens the 2nd favourite; a
     await expect(favorites(page).nth(0)).toHaveClass(/selected/);
 
     // Another chord, recorded in the overview: Shift alone is refused.
-    await page.locator("body").click({ position: { x: 5, y: 5 } }).catch(() => {});
+    await Promise.allSettled([page.locator("body").click({ position: { x: 5, y: 5 } })]);
     await page.keyboard.press("ControlOrMeta+/");
     const dialog = page.getByRole("dialog", { name: "Tastenkürzel" });
     const search = dialog.getByRole("searchbox", { name: "Tastenkürzel durchsuchen" });

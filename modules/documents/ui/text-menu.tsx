@@ -23,8 +23,8 @@ import { longPressContext, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, 
 import { textMenuPref } from "@/modules/documents/text-menu-pref-client";
 import { wordAt } from "@/modules/documents/spelling-word";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import {
   CalendarBlank,
@@ -100,6 +100,8 @@ import { safeCollisionPadding, safeInsets } from "@/modules/ui/ui/safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/modules/documents/text-menu-placement";
 import { toolbarLayout } from "@/modules/documents/toolbar-layout-client";
 
+const loadMathSolve = () => import("@/modules/math/math-solve");
+const loadMathAnalysis = () => import("@/modules/math/math-analysis");
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 // For a selection: x its middle, y its top, bottom its bottom. `touch`: for
 // a selection made by touch (#917) – below the handles, clear of the
@@ -183,17 +185,22 @@ export function TextMenu({
   // The toolbar's other actions, for the full menu (#235).
   tools?: TextMenuTools;
 }) {
+  // Render reads the live editor (selection, tasks, the block at the caret)
+  // and the toolbar's DOM: a cached result would miss what changed under
+  // the same `editor.view`, and "Check all" would skip a collaborator's task.
+  "use no memo";
   const t = useT();
   const keyHints = useKeyboardHints();
   const locale = useLocale();
   const [place, setPlace] = useState<Place | null>(null);
   const [, setEditorVersion] = useState(0);
-  useEffect(() => {
-    if (!editor || !place) return;
+  const menuVisible = place !== null;
+  useSubscription(() => {
+    if (!editor || !menuVisible) return () => {};
     const update = () => setEditorVersion((version) => version + 1);
     editor.on("transaction", update);
     return () => { editor.off("transaction", update); };
-  }, [editor, !!place]);
+  }, [editor, menuVisible]);
   // Results for a selected calculation ("3/4 + 1/6", "(a + b)²", "2x = 8").
   const [calc, setCalc] = useState<MathAction[]>([]);
   // The selection as a function of x, for "Graph zeichnen".
@@ -208,12 +215,11 @@ export function TextMenu({
   // Formulas written as text in the selection (\[ … \], \( … \)).
   const [latex, setLatex] = useState(false);
   const [spelling, setSpelling] = useState<Spelling | null>(null);
-  const editableRef = useRef(editable);
-  editableRef.current = editable;
+  const canEdit = useEffectEvent(() => editable);
   const menu = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setPlace(null), []);
-  useEffect(() => {
-    if (!editor) return;
+  const close = () => setPlace(null);
+  useSubscription(() => {
+    if (!editor) return () => {};
     // After selecting with the mouse or keyboard: above the selection.
     // The view exists only while the editor is mounted.
     const mounted = () => !editor.isDestroyed;
@@ -352,7 +358,7 @@ export function TextMenu({
       const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
       const { from, to } = editor.state.selection;
       if (at && (at.pos < from || at.pos > to)) editor.commands.setTextSelection(at.pos);
-      setSpelling(at && editableRef.current ? misspelledAt(at.pos) : null);
+      setSpelling(at && canEdit() ? misspelledAt(at.pos) : null);
       setPlace({ x: event.clientX, y: event.clientY, mode: "context" });
     };
     const onSelection = () => {
@@ -393,8 +399,8 @@ export function TextMenu({
       document.removeEventListener("touchcancel", onTouchEnd, true);
     };
   }, [editor]);
-  useEffect(() => {
-    if (!place) return;
+  useSubscription(() => {
+    if (!place) return () => {};
     const outside = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       // Its lists open beside it (modules/documents/ui/text-menu.tsx subMenu).
@@ -432,7 +438,7 @@ export function TextMenu({
       window.removeEventListener("scroll", moved, true);
       window.removeEventListener("resize", close);
     };
-  }, [place, close, editor]);
+  }, [place, editor]);
   useEffect(() => {
     setCalc([]);
     setAnalysis([]);
@@ -446,7 +452,7 @@ export function TextMenu({
     if (hasLatexText(text)) setLatex(true);
     if (text.length > 300 || !/[\d)a-z]\s*[-+−*/×·÷:^²³=]|√|[([][^()[\]]*[;|,][^()[\]]*[)\]]/.test(text)) return;
     let current = true;
-    Promise.all([import("@/modules/math/math-solve"), import("@/modules/math/math-analysis")]).then(([{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }]) => {
+    Promise.all([loadMathSolve(), loadMathAnalysis()]).then(([{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }]) => {
       if (!current) return;
       setArrows(plotVectors(text, locale));
       setCalc(mathActions(text, locale).slice(0, 4));
@@ -474,14 +480,15 @@ export function TextMenu({
   // Keep the menu on screen – the visible part of it, above the keyboard –
   // also when its content grows (calculations, a narrow phone).
   const [shift, setShift] = useState({ x: 0, y: 0 });
-  const shiftRef = useRef(shift);
-  shiftRef.current = shift;
   useLayoutSync(() => {
     const el = menu.current;
     if (!place || !el) {
       setShift((s) => (s.x || s.y ? { x: 0, y: 0 } : s));
       return;
     }
+    const move = (x: number, y: number) => {
+      setShift((s) => (s.x === x && s.y === y ? s : { x, y }));
+    };
     const measure = () => {
       // Where the menu sits without a shift, from its layout size: the
       // opening animation scales it, so its on-screen box would mislead.
@@ -507,12 +514,12 @@ export function TextMenu({
         for (const bar of [...around.bars, ...(around.toolbar && around.toolbar.bottom <= place.y ? [around.toolbar] : [])])
           if (bar.bottom <= place.y) minTop = Math.max(minTop, bar.bottom + 8);
         const y = touchMenuTop({ selection: { top: place.y, bottom }, height: rect.height, minTop, maxBottom: maxY }) - top;
-        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
+        move(x, y);
         return;
       }
       if (place.mode !== "selection" || !editor || editor.isDestroyed) {
         const y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
-        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
+        move(x, y);
         return;
       }
       // Above the selection, or below it where above would cover the
@@ -534,7 +541,7 @@ export function TextMenu({
       // Below and too tall for the room left: moved up as far as needed.
       const fit = side === "below" && at + rect.height > maxY ? Math.max(maxY - at - rect.height, minY - at) : 0;
       const y = at - top + fit;
-      if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
+      move(x, y);
     };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);

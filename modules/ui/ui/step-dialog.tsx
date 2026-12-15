@@ -24,7 +24,8 @@
 // (controlled, e.g. to jump back to a step with a missing value). `done`
 // replaces the steps after success (e.g. a link to copy). No inline styles
 // (strict CSP): app/step-dialog.css.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ArrowLeft, CheckCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "./ui";
@@ -123,9 +124,9 @@ export function StepDialog({
   const last = step === steps.length - 1;
   const current = steps[step];
 
-  useEffect(() => setReached((r) => Math.max(r, step)), [step]);
+  if (step > reached) setReached(step);
   // A new step starts at its heading (the first one at `firstFocus`).
-  useEffect(() => {
+  useLayoutSync(() => {
     if (first.current) {
       first.current = false;
       return;

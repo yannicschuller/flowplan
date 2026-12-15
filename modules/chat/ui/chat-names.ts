@@ -38,9 +38,8 @@ export function useChatWords(channels: readonly (Pick<ChannelSummary, "id" | "sp
       self: t("Nur du", "Just you"),
       locked: t("Verschlüsselter Kanal", "Encrypted channel"),
       decrypt: (cipher: string) => decryptedChat(NAME_PART, cipher),
+      revision: e2ee.revision,
     }),
-    // The revision moves when something was decrypted or the keys locked.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [t, e2ee.revision],
   );
 }

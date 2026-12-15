@@ -303,7 +303,7 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     }
     expect(errors).toEqual([]);
   } finally {
-    await command({ action: "admin.ai", settings: { enabled: false } }).catch(() => {});
+    await Promise.allSettled([command({ action: "admin.ai", settings: { enabled: false } })]);
     await ada.context.close();
     await mock.close();
   }
@@ -363,7 +363,7 @@ test("AI on the whiteboard on a phone: from the tool sheet, as a bottom sheet", 
       expect(width).toBeLessThanOrEqual(390);
       if (shots) await ada.page.screenshot({ path: `${shots}/records-phone-${dark ? "dark" : "light"}.png` });
     } finally {
-      await command({ action: "admin.ai", settings: { enabled: false } }).catch(() => {});
+      await Promise.allSettled([command({ action: "admin.ai", settings: { enabled: false } })]);
       await ada.context.close();
     }
   }

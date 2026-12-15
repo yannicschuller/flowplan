@@ -46,7 +46,7 @@ async function holdUploads(page: Page) {
   await page.route("**/api/upload", async (route) => {
     waiting.push(route);
     await released;
-    await route.continue().catch(() => {});
+    await Promise.allSettled([route.continue()]);
   });
   return { waiting, release };
 }

@@ -67,17 +67,20 @@ export function PagePeople({
   useAbortableTask(load, { onSuccess: setShares, onError: (error) => onError(error.message) });
   const command = async (body: ShareCommand) => {
     setBusy(true);
-    try {
-      const result = await api<Shares & { status?: "added" | "invited"; name?: string }>("/api/command", { workspaceId, pageId, ...body });
-      if (currentPage.current === pageId) setShares(result);
-      onChanged();
-      return currentPage.current === pageId ? result : null;
-    } catch (e) {
-      if (currentPage.current === pageId) onError(errorText(e));
-      return null;
-    } finally {
+    const work = async () => {
+      try {
+        const result = await api<Shares & { status?: "added" | "invited"; name?: string }>("/api/command", { workspaceId, pageId, ...body });
+        if (currentPage.current === pageId) setShares(result);
+        onChanged();
+        return currentPage.current === pageId ? result : null;
+      } catch (e) {
+        if (currentPage.current === pageId) onError(errorText(e));
+        return null;
+      }
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const roleLabel = (value: Role) =>
     value === "owner" ? t("Eigentümer", "Owner") : value === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role");

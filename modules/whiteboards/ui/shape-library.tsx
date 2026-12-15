@@ -4,7 +4,7 @@
 // A side panel next to the board (it stays open while shapes are added);
 // on phones a sheet. Shapes are inserted with a click, Enter or by dragging
 // them onto the board; arrow keys move between them.
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type DragEvent, type KeyboardEvent, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ChartBarHorizontal, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";

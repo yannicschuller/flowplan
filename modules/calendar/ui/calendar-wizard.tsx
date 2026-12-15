@@ -21,7 +21,7 @@
 // left without finishing. Saving the view's sync is calendarSync.map, then
 // a first run.
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import {
   ArrowsClockwise,
   CalendarBlank,
@@ -227,20 +227,21 @@ export function CalendarWizard({
     setBusy(true);
     setError("");
     setTested(null);
-    try {
+    const work = async () => {
       const r = await api<{ url: string; events: number }>("/api/calendar-sync/ics-test", { url });
       setTested({ url: r.url, events: r.events });
       return r;
-    } finally {
+    };
+    return await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   const connectCaldav = async () => {
     const problems = stepProblems(draft, "address").filter((p) => p !== "connect");
     if (problems.length) return setMissing(problems);
     setBusy(true);
     setError("");
-    try {
+    const work = async () => {
       const r = await api<{ id: string; account: string; calendars: CalendarInfo[] }>("/api/calendar-sync/caldav", caldavPayload(draft));
       const created = !status?.connections.some((c) => c.id === r.id);
       // Another account than the one connected here before: that one goes again.
@@ -250,16 +251,17 @@ export function CalendarWizard({
       const pick = r.calendars.find((c) => c.primary) ?? r.calendars[0];
       // Accepted: the password is not kept any longer.
       setDraft((d) => ({ ...d, password: "", connectionId: r.id, calendarId: pick?.id ?? "", calendarName: pick?.name ?? "" }));
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
 
   const submit = async () => {
     if (busy) return;
     if (draft.kind === "google" || draft.kind === "microsoft") {
       finished.current = true;
-      window.location.href = `/api/calendar-sync/connect/${draft.kind}`;
+      window.location.assign(`/api/calendar-sync/connect/${draft.kind}`);
       return;
     }
     const problems = step === 0 && draft.kind === "ics" ? [...stepProblems(draft, "kind").map((problem) => ({ problem, step: "kind" as const })), ...stepProblems(draft, "place").map((problem) => ({ problem, step: "place" as const }))] : calendarProblems(draft);
@@ -290,9 +292,8 @@ export function CalendarWizard({
         );
       } catch (e) {
         setError(`${friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)} ${t("Der Link wurde nicht gespeichert.", "The link was not saved.")}`);
-      } finally {
-        setBusy(false);
       }
+      setBusy(false);
       return;
     }
     // A view of a database with one of the account's calendars.
@@ -712,7 +713,7 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
     },
     onError: (e) => setError(friendlyError(e instanceof ApiError || e instanceof TypeError ? e : undefined)),
   });
-  const dated = useMemo(() => (views ? datedViews(views.fields, views.views) : []), [views]);
+  const dated = views ? datedViews(views.fields, views.views) : [];
   if (draft.kind === "ics")
     return (
       <div className={STEP}>

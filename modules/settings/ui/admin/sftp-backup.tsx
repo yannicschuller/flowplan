@@ -66,14 +66,14 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   // While a run is going on: its progress every 2 s, only while the tab is
   // visible; at its end the outcome (and the status line of the page).
   const runId = running ? state?.status.run?.id : null;
-  const changed = useLiveRef(onChange);
+  const changedRef = useLiveRef(onChange);
   const notifyChange = useCallback(async () => {
     try {
-      await changed.current?.();
+      await changedRef.current?.();
     } catch (e) {
       onError(adminRequestError(e, t));
     }
-  }, [changed, onError, t]);
+  }, [changedRef, onError, t]);
   useSubscription(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
@@ -118,17 +118,20 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
   const act = async (key: string, body: SftpCommand) => {
     setBusy(key);
     setNote("");
-    try {
-      const next = await api<SftpState>("/api/admin/sftp-backup", body);
-      setState(next);
-      return next;
-    } catch (e) {
-      const echoed = e instanceof ApiError && [password, privateKey, passphrase].some((value) => value && e.message.includes(value));
-      onError(adminRequestError(echoed ? undefined : e, t));
-      return null;
-    } finally {
+    const work = async () => {
+      try {
+        const next = await api<SftpState>("/api/admin/sftp-backup", body);
+        setState(next);
+        return next;
+      } catch (e) {
+        const echoed = e instanceof ApiError && [password, privateKey, passphrase].some((value) => value && e.message.includes(value));
+        onError(adminRequestError(echoed ? undefined : e, t));
+        return null;
+      }
+    };
+    return await work().finally(() => {
       setBusy("");
-    }
+    });
   };
   if (!state || !form) return null;
   const set = (patch: Partial<SftpSettings>) => setForm({ ...form, ...patch });

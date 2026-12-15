@@ -49,11 +49,10 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
       await api(path, body);
     } catch (e) {
       onError(calendarError(e instanceof Error ? e : undefined));
-    } finally {
-      setActing(false);
-      setRefreshing(true);
-      load();
     }
+    setActing(false);
+    setRefreshing(true);
+    load();
   };
   const run = (body: { id: string }) => act(body, "/api/calendar-sync/run");
   return (

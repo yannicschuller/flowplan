@@ -157,7 +157,6 @@ test("renames: chips with the old title get the new one, block chips keep their 
 });
 
 test("keys: arrows pass a chip in one step, Backspace deletes it whole", async () => {
-  const { Editor } = await import("@tiptap/core");
   const { documentExtensions } = await import("../modules/document-model/document-schema");
   // The keyboard handlers of the node, without a browser: run them on a state.
   const ext = documentExtensions.find((e) => e.name === "pageLink")!;
@@ -170,7 +169,7 @@ test("keys: arrows pass a chip in one step, Backspace deletes it whole", async (
     dispatch: (tr: ReturnType<typeof state.tr.setMeta>) => (state = state.apply(tr)),
     domAtPos: () => ({ node: { nodeType: 3, parentElement: null } }),
   };
-  const shortcuts = (ext.config.addKeyboardShortcuts as () => Record<string, () => boolean>).call({ editor: { get state() { return state; }, view } as unknown as InstanceType<typeof Editor> });
+  const shortcuts = (ext.config.addKeyboardShortcuts as () => Record<string, () => boolean>).call({ editor: { get state() { return state; }, view } });
   assert.ok(shortcuts.ArrowRight());
   assert.equal(state.selection.from, 4, "past the chip in one press");
   assert.ok(shortcuts.ArrowLeft());

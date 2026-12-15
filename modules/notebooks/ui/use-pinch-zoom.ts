@@ -48,7 +48,7 @@ const WHEEL_END_MS = 160;
 const OWN_GESTURES = "input, textarea, select, [contenteditable=true], .ink-ui, .ink-menu";
 
 export function usePinchZoom({
-  scroller,
+  scroller: scrollerRef,
   content,
   sheetSelector,
   zoom,
@@ -65,7 +65,7 @@ export function usePinchZoom({
   const pinch = useRef<Pinch | null>(null);
   // A gesture that ended, waiting for the layout at its zoom.
   const settle = useRef<{ zoom: number; sheet: HTMLElement | null; fraction: XY; to: XY } | null>(null);
-  const live = useLiveRef({ zoom, limits, setZoom });
+  const liveRef = useLiveRef({ zoom, limits, setZoom });
   const transformed = useRef<HTMLElement | null>(null);
 
   const clear = useCallback(() => {
@@ -81,22 +81,22 @@ export function usePinchZoom({
     const target = settle.current;
     settle.current = null;
     clear();
-    const box = scroller.current;
+    const box = scrollerRef.current;
     if (!target?.sheet || !box || !target.sheet.isConnected) return;
     const d = anchorScroll(target.sheet.getBoundingClientRect(), target.fraction, target.to);
     box.scrollBy({ left: d.x, top: d.y, behavior: "instant" });
-  }, [clear, scroller]);
+  }, [clear, scrollerRef]);
   // The new layout is in place: scroll it under the fingers, before paint.
   useLayoutSync(() => {
     if (settle.current && settle.current.zoom !== zoom) anchor();
   }, [zoom, anchor]);
 
   useSubscription(() => {
-    const box = scroller.current;
+    const box = scrollerRef.current;
     if (!box) return () => {};
     const begin = (kind: Pinch["kind"], at: XY): Pinch | null => {
       const el = content.current;
-      if (!el || !live.current) return null;
+      if (!el || !liveRef.current) return null;
       const rect = el.getBoundingClientRect();
       const sheets = [...el.querySelectorAll<HTMLElement>(sheetSelector)];
       const index = anchorIndex(
@@ -109,7 +109,7 @@ export function usePinchZoom({
       el.style.setProperty("will-change", "transform");
       return {
         kind,
-        zoom: live.current.zoom,
+        zoom: liveRef.current.zoom,
         k: 1,
         local: { x: at.x - rect.left, y: at.y - rect.top },
         origin: { x: rect.left, y: rect.top },
@@ -121,8 +121,8 @@ export function usePinchZoom({
     };
     const update = (g: Pinch, to: XY, factor: number) => {
       const el = content.current;
-      if (!el || !live.current) return;
-      g.k = boundedFactor(g.zoom, factor, live.current.limits);
+      if (!el || !liveRef.current) return;
+      g.k = boundedFactor(g.zoom, factor, liveRef.current.limits);
       g.to = to;
       // A scroll the browser still runs (it began before the second finger) moves the content as well.
       const origin = { x: g.origin.x - (box.scrollLeft - g.scroll.x), y: g.origin.y - (box.scrollTop - g.scroll.y) };
@@ -132,10 +132,10 @@ export function usePinchZoom({
     const end = () => {
       const g = pinch.current;
       pinch.current = null;
-      if (!g || !live.current) return;
-      const next = settleZoom(g.zoom * g.k, live.current.limits);
-      settle.current = { zoom: live.current.zoom, sheet: g.sheet, fraction: g.fraction, to: g.to };
-      if (next !== live.current.zoom) live.current.setZoom(next);
+      if (!g || !liveRef.current) return;
+      const next = settleZoom(g.zoom * g.k, liveRef.current.limits);
+      settle.current = { zoom: liveRef.current.zoom, sheet: g.sheet, fraction: g.fraction, to: g.to };
+      if (next !== liveRef.current.zoom) liveRef.current.setZoom(next);
       // Only panned: the layout stays, the scroll takes over the transform.
       else anchor();
     };
@@ -181,10 +181,10 @@ export function usePinchZoom({
       event.preventDefault();
       const at = { x: event.clientX, y: event.clientY };
       const g = pinch.current ?? (pinch.current = begin("wheel", at));
-      if (!g || !live.current) return;
+      if (!g || !liveRef.current) return;
       g.wheel = (g.wheel ?? 1) * wheelFactor(event.deltaY, event.deltaMode);
       // The product stays within the limits: zooming back starts at once.
-      g.wheel = boundedFactor(g.zoom, g.wheel, live.current.limits);
+      g.wheel = boundedFactor(g.zoom, g.wheel, liveRef.current.limits);
       update(g, at, g.wheel);
       clearTimeout(wheelTimer);
       wheelTimer = setTimeout(end, WHEEL_END_MS);
@@ -232,5 +232,5 @@ export function usePinchZoom({
       settle.current = null;
       clear();
     };
-  }, [anchor, clear, content, live, scroller, sheetSelector]);
+  }, [anchor, clear, content, liveRef, scrollerRef, sheetSelector]);
 }

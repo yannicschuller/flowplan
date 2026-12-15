@@ -14,7 +14,7 @@
 // while the pen draws. Holding the pen still at the end of a stroke snaps it
 // to an editable shape (modules/shared/ink/shapes.ts); the shape tool draws them; the
 // ruler, set square and compass (ink-ruler.tsx) guide strokes along them.
-import { memo, useCallback, useId, useMemo, useRef, useState } from "react";
+import { memo, useId, useRef, useState, useMemo } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ArrowsOutCardinal, ArrowsOutSimple } from "@phosphor-icons/react";
@@ -118,6 +118,7 @@ function loadGestures() {
 }
 const styled = (raw: Pt[], style: PenStyle, width: number) => (style !== "fountain" && gestures ? gestures.styledPressures(raw, style, width) : raw);
 // How long the pen rests at the end of a stroke before it snaps (ms).
+const EMPTY_ITEMS: InkItem[] = [];
 const HOLD_MS = 550;
 // Fingers drawing: how soon after the first a second finger must come to
 // scroll and zoom (later, it is the hand coming to rest).
@@ -313,7 +314,7 @@ export function InkLayer({
   const imageSrc = givenSrc ?? sharedSrc;
   const active = !!editor && editing;
   const stored = (editor ? editor.doc : doc)?.pages[page];
-  const items = useMemo(() => stored || [], [stored]);
+  const items = stored || EMPTY_ITEMS;
   const root = useRef<HTMLDivElement>(null);
   const draftInk = useRef<SVGPathElement>(null);
   const draftHighlight = useRef<SVGPathElement>(null);
@@ -450,7 +451,7 @@ export function InkLayer({
     };
     if (!penNearTimer.current) penNearTimer.current = setTimeout(check, 200);
   }
-  const attachLayer = useCallback((element: HTMLDivElement | null) => {
+  const attachLayer = (element: HTMLDivElement | null) => {
     root.current = element;
     return () => {
       root.current = null;
@@ -459,7 +460,7 @@ export function InkLayer({
       if (holdTimer.current) clearTimeout(holdTimer.current);
       cancelAnimationFrame(frame.current);
     };
-  }, []);
+  };
 
   // The laser trail fades.
   useSubscription(() => {
@@ -537,15 +538,6 @@ export function InkLayer({
     el.style.left = `${(x / (size.width || 1)) * 100}%`;
     el.style.top = `calc(${(y / (size.height || 1)) * 100}% - 34px)`;
   }
-  function armSnap() {
-    if (holdTimer.current) clearTimeout(holdTimer.current);
-    holdTimer.current = setTimeout(() => {
-      const g = gesture.current;
-      if (g?.kind !== "draw" || g.snapped || g.guide || (!editorRef.current?.snap && !g.recognise)) return;
-      if (!heldStill(g.timed, Date.now(), HOLD_MS - 50, tolerance(4))) return;
-      snapNow(g);
-    }, HOLD_MS);
-  }
   // The stroke drawn so far becomes the shape it looks like.
   function snapNow(g: Extract<Gesture, { kind: "draw" }>) {
     const result = snapShape(g.stroke, { anchors: pageAnchors(items), tolerance: tolerance(12), minSize: tolerance(14) });
@@ -559,6 +551,15 @@ export function InkLayer({
     drawDraft();
     return true;
   }
+  function armSnap() {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(() => {
+      const g = gesture.current;
+      if (g?.kind !== "draw" || g.snapped || g.guide || (!editorRef.current?.snap && !g.recognise)) return;
+      if (!heldStill(g.timed, Date.now(), HOLD_MS - 50, tolerance(4))) return;
+      snapNow(g);
+    }, HOLD_MS);
+  }
   function eraseWith(g: Extract<Gesture, { kind: "erase" }>, path: XY[]) {
     const next = erase(g.items, path, g.mode, tolerance(g.radius));
     if (next !== g.items) {
@@ -567,7 +568,34 @@ export function InkLayer({
     }
   }
 
-  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+  // What a press at `at` grabs of this page's selection: a handle, the
+  // body (with a margin) or nothing.
+  function selectionTarget(at: XY): { kind: "transform"; handle: Handle | "move"; box: Box; ids: Set<string>; base: InkItem[] } | null {
+    const ed = editor;
+    const box = ed?.selection?.page === page ? ed.selectionBox : null;
+    if (!ed || !box) return null;
+    const ids = new Set(ed.selection!.ids);
+    const handle = handleAt(box, at, tolerance(HANDLE_REACH), tolerance(ROTATE_OFFSET));
+    if (handle) return { kind: "transform", handle, box, ids, base: items };
+    const pad = tolerance(8);
+    if (at.x >= box.x - pad && at.x <= box.x + box.w + pad && at.y >= box.y - pad && at.y <= box.y + box.h + pad)
+      return { kind: "transform", handle: "move", box, ids, base: items };
+    return null;
+  }
+
+  function startPan(e: React.PointerEvent, running: Gesture) {
+    // The stroke the first finger began was the start of a scroll.
+    clearDraft();
+    setPreview(null);
+    const touches = new Map<number, XY>();
+    if ("pointer" in running) touches.set(running.pointer, lastTouch.current ?? { x: e.clientX, y: e.clientY });
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const [a, b] = [...touches.values()];
+    gesture.current = { kind: "pan", touches, distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: 1 };
+  }
+  const lastTouch = useRef<XY | null>(null);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
     notePenNear(e);
     const ed = editor;
     if (!ed || !active || (e.target instanceof Element && e.target.closest(".ink-ui"))) return;
@@ -628,7 +656,7 @@ export function InkLayer({
     if (e.pointerType === "touch" && !asPen && palmLikely(e)) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const at = toPage(e.clientX, e.clientY);
-    ed.lastPage.current = page;
+    editorRef.current!.lastPage.current = page;
     const fingerOnly = !asPen && !drawsWith(e, ed.penOnly || fingersScroll);
     // Text is placed with a tap, also by a finger: scrolling stays possible.
     if (ed.tool === "text" && !isEraser(e)) {
@@ -704,34 +732,7 @@ export function InkLayer({
     };
     drawDraft();
     if (!guide) armSnap();
-  }
-
-  // What a press at `at` grabs of this page's selection: a handle, the
-  // body (with a margin) or nothing.
-  function selectionTarget(at: XY): { kind: "transform"; handle: Handle | "move"; box: Box; ids: Set<string>; base: InkItem[] } | null {
-    const ed = editor;
-    const box = ed?.selection?.page === page ? ed.selectionBox : null;
-    if (!ed || !box) return null;
-    const ids = new Set(ed.selection!.ids);
-    const handle = handleAt(box, at, tolerance(HANDLE_REACH), tolerance(ROTATE_OFFSET));
-    if (handle) return { kind: "transform", handle, box, ids, base: items };
-    const pad = tolerance(8);
-    if (at.x >= box.x - pad && at.x <= box.x + box.w + pad && at.y >= box.y - pad && at.y <= box.y + box.h + pad)
-      return { kind: "transform", handle: "move", box, ids, base: items };
-    return null;
-  }
-
-  function startPan(e: React.PointerEvent, running: Gesture) {
-    // The stroke the first finger began was the start of a scroll.
-    clearDraft();
-    setPreview(null);
-    const touches = new Map<number, XY>();
-    if ("pointer" in running) touches.set(running.pointer, lastTouch.current ?? { x: e.clientX, y: e.clientY });
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const [a, b] = [...touches.values()];
-    gesture.current = { kind: "pan", touches, distance: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: 1 };
-  }
-  const lastTouch = useRef<XY | null>(null);
+  };
 
   function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     notePenNear(e);

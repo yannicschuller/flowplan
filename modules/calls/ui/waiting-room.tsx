@@ -82,7 +82,7 @@ async function silencedNow() {
 export function useWaitingNotice(guests: readonly WaitingGuest[], on: boolean, admit: (id: string) => WaitingAction, admitAll: () => WaitingAction) {
   const t = useT();
   const known = useRef<Set<string>>(new Set());
-  const actions = useLiveRef(on ? { admit, admitAll } : null);
+  const actionsRef = useLiveRef(on ? { admit, admitAll } : null);
   useLayoutSync(() => {
     if (!on) return;
     const fresh = newlyWaiting(known.current, guests);
@@ -90,8 +90,8 @@ export function useWaitingNotice(guests: readonly WaitingGuest[], on: boolean, a
     if (!fresh.length) return;
     const waiting = known.current.size;
     const one = fresh.length === 1 && waiting === 1 ? fresh[0] : null;
-    notifyWaiting(t, waiting, one, actions);
-  }, [guests, on, t, actions]);
+    notifyWaiting(t, waiting, one, actionsRef);
+  }, [guests, on, t, actionsRef]);
 }
 
 type Actions = { admit: (id: string) => WaitingAction; admitAll: () => WaitingAction };

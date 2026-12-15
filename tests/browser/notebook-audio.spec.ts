@@ -93,7 +93,7 @@ test("record while writing, upload, play back in step, jump to a stroke", async 
   await controls.getByRole("button", { name: "Aufnahmen" }).click();
   await page.locator(".notebook-audio-item").first().click();
   const player = page.locator(".notebook-audio-player");
-  await player.getByRole("button", { name: "Pause" }).click().catch(() => {});
+  await Promise.allSettled([player.getByRole("button", { name: "Pause" }).click()]);
   await player.locator("input[type=range]").fill("0");
   await expect(sheet(page, 0).locator(".ink-unspoken")).toHaveCount(1);
   // "Play from here" on the stroke jumps to about when it was written.

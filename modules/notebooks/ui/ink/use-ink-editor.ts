@@ -131,14 +131,11 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setDocState(next);
     setHistory(record(historyRef.current, before));
   }, [setHistory]);
-  const change = useCallback(
-    (page: string, fn: (items: InkItem[]) => InkItem[]) => {
-      const items = docRef.current.pages[page] || [];
-      const next = fn(items);
-      if (next !== items) commit(withPage(docRef.current, page, next));
-    },
-    [commit],
-  );
+  const change = useCallback((page: string, fn: (items: InkItem[]) => InkItem[]) => {
+    const items = docRef.current.pages[page] || [];
+    const next = fn(items);
+    if (next !== items) commit(withPage(docRef.current, page, next));
+  }, [commit]);
   // Ink of others merged in (saves, changes followed from the server): no
   // undo step, the person's own steps stay.
   const applyRemote = useCallback((page: string, items: InkItem[]) => {
@@ -207,6 +204,10 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setFavoritesState(next);
     saveFavorites(next);
   };
+  const setPenStyle = (value: PenStyle) => {
+    setPenStyleState(value);
+    setPenStyleSetting(value);
+  };
   const pickFavorite = (index: number) => {
     const f = favorites[index];
     if (!f) return;
@@ -252,10 +253,6 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setSnapState(on);
     setSnapSetting(on);
   };
-  function setPenStyle(value: PenStyle) {
-    setPenStyleState(value);
-    setPenStyleSetting(value);
-  }
   const setScratch = (on: boolean) => {
     setScratchState(on);
     setScratchSetting(on);
@@ -360,14 +357,16 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     if (!selection) return;
     change(selection.page, (items) => setItemsWidth(items, new Set(selection.ids), step));
   };
-  const selectAll = (page = selection?.page || lastPage.current) => {
+  const selectAll = (pageArg?: string) => {
+    const page = pageArg === undefined ? selection?.page || lastPage.current : pageArg;
     const ids = (docRef.current.pages[page] || []).map((i) => i.id);
     setSelection(ids.length ? { page, ids } : null);
     if (ids.length) setTool("lasso");
   };
   // Pastes onto a page (the last one drawn on), a little offset when it
   // lands on the page it was copied from.
-  const paste = (page = selection?.page || lastPage.current, items = clipboard) => {
+  const paste = (pageArg?: string, items = clipboard) => {
+    const page = pageArg === undefined ? selection?.page || lastPage.current : pageArg;
     if (!items?.length) return;
     const existing = new Set((docRef.current.pages[page] || []).map((i) => i.id));
     const offset = items.some((i) => existing.has(i.id)) ? 12 : 0;

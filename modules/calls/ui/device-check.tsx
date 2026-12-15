@@ -214,7 +214,7 @@ export function DeviceCheck({ value, onChange, remember, name }: { value: JoinSt
       setPreview(null);
     };
   }, [value.cam, canCapture, choice.videoinput, load]);
-  const video = useCallback((el: HTMLVideoElement | null) => {
+  const video = (el: HTMLVideoElement | null) => {
     if (!el || !preview) return;
     el.srcObject = preview;
     el.play().catch(() => {
@@ -223,7 +223,7 @@ export function DeviceCheck({ value, onChange, remember, name }: { value: JoinSt
     return () => {
       if (el.srcObject === preview) el.srcObject = null;
     };
-  }, [preview]);
+  };
 
   const of = (kind: Device["kind"]) => devices.filter((d) => d.kind === kind);
   const select = (kind: Device["kind"], label: string) => (

@@ -5,7 +5,6 @@
 // so no server is needed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,37 +22,42 @@ type Sent = { client: number; text: string; query_timeout?: number };
 type Answer = (text: string, client: FakeClient) => Pick<pg.QueryResult, "rows" | "rowCount"> | Error | undefined;
 const failure = (code: string, message = code) => Object.assign(new Error(message), { code });
 
-class FakeClient {
+class FakeClient extends pg.Client implements pg.PoolClient {
   constructor(
     readonly id: number,
     private pool: FakePool,
-  ) {}
-  released: (Error | undefined)[] = [];
-  async query(config: string | { text: string; query_timeout?: number }) {
-    const { text, query_timeout } = typeof config === "string" ? { text: config, query_timeout: undefined } : config;
+  ) {
+    super();
+  }
+  released: (Error | boolean | undefined)[] = [];
+  override query(stream: pg.Submittable): never;
+  override query(config: string | pg.QueryConfig): Promise<pg.QueryResult>;
+  override query(config: string | pg.QueryConfig | pg.Submittable) {
+    const input = typeof config === "string" ? { text: config } : config;
+    if ("submit" in input) assert.fail("unexpected streaming query in the failover fixture");
+    return this.respond(input);
+  }
+  private async respond({ text, query_timeout }: { text: string; query_timeout?: number }): Promise<pg.QueryResult> {
     this.pool.sent.push({ client: this.id, text, query_timeout });
     const answer = this.pool.answer(text, this);
     if (answer instanceof Error) throw answer;
-    return answer ?? { rows: [{ ok: 1 }], rowCount: 1 };
+    return { command: text.split(" ", 1)[0], oid: 0, fields: [], ...(answer ?? { rows: [{ ok: 1 }], rowCount: 1 }) };
   }
-  release(error?: Error) {
+  release(error?: Error | boolean) {
     this.released.push(error);
     this.pool.idle = this.pool.idle.filter((c) => c !== this);
     if (error) this.pool.dropped.push(this.id);
     else this.pool.idle.push(this);
   }
 }
-class FakePool extends EventEmitter {
+class FakePool extends pg.Pool {
   idle: FakeClient[] = [];
   created: FakeClient[] = [];
   dropped: number[] = [];
   sent: Sent[] = [];
   config: pg.PoolConfig | null = null;
   answer: Answer = () => undefined;
-  totalCount = 0;
-  idleCount = 0;
-  waitingCount = 0;
-  async connect() {
+  override async connect() {
     const reused = this.idle.pop();
     if (reused) return reused;
     const client = new FakeClient(this.created.length + 1, this);
@@ -61,7 +65,7 @@ class FakePool extends EventEmitter {
     this.emit("connect", client);
     return client;
   }
-  async end() {}
+  override async end() {}
 }
 function fakeDb(options: Parameters<typeof createPostgresDb>[1] = {}) {
   const pool = new FakePool();
@@ -71,7 +75,7 @@ function fakeDb(options: Parameters<typeof createPostgresDb>[1] = {}) {
     ...options,
     createPool: (config) => {
       pool.config = config;
-      return pool as unknown as pg.Pool;
+      return pool;
     },
   });
   return { db, pool };

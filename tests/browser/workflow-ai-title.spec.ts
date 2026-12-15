@@ -11,7 +11,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function open(page: Page, id: string) {
   await page.goto(`/#page=${id}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 
 test("the title node: added from the palette, its settings checked and saved with the draft", async ({ page }, info) => {

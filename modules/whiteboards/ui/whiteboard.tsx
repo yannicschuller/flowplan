@@ -458,6 +458,29 @@ function BoardMenu({ actions, close }: { actions: BoardAction[]; close: () => vo
 
 // No people to mention (guests, demo boards).
 const NO_MEMBERS: { id: string; name: string }[] = [];
+function remoteDoc(state: string) {
+  const d = new Y.Doc();
+  Y.applyUpdate(d, from64(state), "remote");
+  return d;
+}
+
+function copyBoardItems(selected: WhiteboardItem[]): BoardCopy | null {
+  clipboard = selected.map((i) => ({ ...i }));
+  clipboardCopy = null;
+  if (!clipboard.length) return null;
+  clipboardCopy = { token: crypto.randomUUID(), text: boardCopyText(clipboard) };
+  return clipboardCopy;
+}
+function setLocationHash(hash: string) {
+  location.hash = hash;
+}
+function runThenCleanup<T>(run: () => T, cleanup: () => void): T {
+  try {
+    return run();
+  } finally {
+    cleanup();
+  }
+}
 export default function Whiteboard({
   pageId,
   state,
@@ -503,13 +526,13 @@ export default function Whiteboard({
   const t = useT();
   const keyHints = useKeyboardHints();
   const statusLabel = useStatusLabel();
-  const doc = useMemo(() => {
-    const d = new Y.Doc();
-    Y.applyUpdate(d, from64(state), "remote");
-    return d;
-    // The initial state only matters for this generation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, generation]);
+  const docKey = `${pageId}:${generation}`;
+  const [kept, setKept] = useState(() => ({ key: docKey, doc: remoteDoc(state) }));
+  let doc = kept.doc;
+  if (kept.key !== docKey) {
+    doc = remoteDoc(state);
+    setKept({ key: docKey, doc });
+  }
   const itemsMap = useMemo(() => doc.getMap<Y.Map<unknown>>("items"), [doc]);
   // A board made offline (#370): kept on this device (IndexedDB) until the
   // offline queue created it and sent its content; the board then reloads
@@ -552,7 +575,7 @@ export default function Whiteboard({
     },
   });
   const items = folding.view.items;
-  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const byId = new Map(items.map((i) => [i.id, i]));
   const { undo, holdUndo } = useMemo(() => {
     const undo = new Y.UndoManager(itemsMap, {
       trackedOrigins: new Set([LOCAL]),
@@ -580,20 +603,6 @@ export default function Whiteboard({
     [toolPanel, setToolPanel] = useState<ToolPanel | null>(null),
     [meta, setMeta] = useState<WhiteboardMeta>({}),
     [now, setNow] = useState(() => Date.now());
-  // Full screen covers the page (dialogs stay visible) and, where the
-  // browser allows it, hides the browser interface too.
-  function toggleFullscreen() {
-    if (fullscreen) {
-      setFullscreen(false);
-      leaveFullscreen();
-    } else {
-      setFullscreen(true);
-      enterFullscreen(document.documentElement);
-    }
-    requestAnimationFrame(() =>
-      container.current?.focus({ preventScroll: true }),
-    );
-  }
   useSubscription(() => {
     const change = () => {
       if (!document.fullscreenElement) setFullscreen(false);
@@ -611,18 +620,14 @@ export default function Whiteboard({
   const [exportLight, setExportLight] = useState(false);
   const shownDark = darkCanvas && !exportLight;
   // Own colours stay as chosen on the dark canvas (#455).
-  const ownColors = useMemo(() => ownColorSet(allItems), [allItems]);
+  const ownColors = ownColorSet(allItems);
   const colors = useMemo(() => withOwnColors(boardPalette(shownDark), ownColors), [shownDark, ownColors]);
   // Runs `copy` while the board is drawn light: re-rendered at once and
   // back afterwards, before the browser paints (nothing flickers).
   const lightCopy = <T,>(copy: () => T): T => {
     if (!shownDark) return copy();
     flushSync(() => setExportLight(true));
-    try {
-      return copy();
-    } finally {
-      flushSync(() => setExportLight(false));
-    }
+    return runThenCleanup(copy, () => flushSync(() => setExportLight(false)));
   };
   // The quick toggle in "… → View and actions": the same account setting
   // as in Settings → Appearance.
@@ -712,24 +717,21 @@ export default function Whiteboard({
   // opened from their button (shapeFocus), and stay open on a press on the
   // board, as the other tool options do.
   const { ref: arrangeRef, onKeyDown: onArrangeKeyDown } = useMenuKeys<HTMLSpanElement>({ open: arrangeOpen, close: () => setArrangeOpen(false), trigger: arrangeButton, orientation: "both" });
-  const arrangeMenuRef = useCallback(
-    (node: HTMLSpanElement | null) => {
+  const arrangeMenuRef = (node: HTMLSpanElement | null) => {
       arrangeRef.current = node;
       fitBarMenu(node);
-    },
-    [arrangeRef],
-  );
-  const setTool = useCallback((next: Tool) => {
+    };
+  const setTool = (next: Tool) => {
     setActiveTool(next);
     if (next === "pen" || next === "eraser" || next === "laser") setLastDraw(next);
-  }, []);
+  };
   const figureMenuOpen = editable && tool === "shape" && menuFor === "shape";
-  const figureMenu = useMenuKeys<HTMLDivElement>({ open: figureMenuOpen, close: () => setMenuFor(null), trigger: figureButton, orientation: "both", autoFocus: false, dismissOnOutside: false });
+  const { ref: figureMenuRef, onKeyDown: figureMenuKeyDown } = useMenuKeys<HTMLDivElement>({ open: figureMenuOpen, close: () => setMenuFor(null), trigger: figureButton, orientation: "both", autoFocus: false, dismissOnOutside: false });
   const shapeFocus = useRef(false);
   useLayoutSync(() => {
-    if (figureMenuOpen && shapeFocus.current) focusMenu(figureMenu.ref.current);
+    if (figureMenuOpen && shapeFocus.current) focusMenu(figureMenuRef.current);
     shapeFocus.current = false;
-  }, [figureMenuOpen, figureMenu.ref]);
+  }, [figureMenuOpen, figureMenuRef]);
   const [diagram, setDiagram] = useState<DiagramPanel | null>(null);
   // The right-docked panels (#722): frames (modules/whiteboards/ui/
   // board-extras.tsx), the libraries (diagram) and planning poker
@@ -773,7 +775,7 @@ export default function Whiteboard({
       old && old.width === rect.width && old.height === rect.height && old.left === rect.left && old.top === rect.top ? old : rect,
     );
   }, []);
-  const bindBoard = useCallback((el: HTMLDivElement | null) => {
+  const bindBoard = (el: HTMLDivElement | null) => {
     container.current = el;
     setBoardElement(el);
     if (!el) return;
@@ -795,7 +797,7 @@ export default function Whiteboard({
       setBoardElement(null);
     };
     // The board is a new element after entering or leaving full screen.
-  }, [measureCanvas]);
+  };
   const [gesturing, setGesturing] = useState(false);
   function setGesture(next: Gesture | null) {
     gesture.current = next;
@@ -843,6 +845,39 @@ export default function Whiteboard({
     const unsubscribe = editable ? subscribePencilActions((action) => pencilAction(action)) : null;
     return () => unsubscribe?.();
   }, [editable]);
+  // "Alles anzeigen", "Auswahl zeigen" (⇧2), the next frame of a
+  // presentation and jumping to a collaborator glide there (eased pan and
+  // zoom) instead of cutting; any own pan or zoom stops the glide.
+  const stopCamera = useRef(() => {});
+  function moveCamera(target: View) {
+    stopCamera.current();
+    const from = viewRef.current ?? view,
+      rect = svg.current?.getBoundingClientRect();
+    const size = { width: rect?.width || 800, height: rect?.height || 600 };
+    stopCamera.current = tween(DURATION.camera, (progress) =>
+      setView(interpolateCamera(from, target, progress, size)),
+    );
+  }
+  function fitToContent(list = read(), animate = true) {
+    const rect = container.current?.getBoundingClientRect();
+    const box = contentBounds(list, new Map(list.map((i) => [i.id, i])));
+    // On a whiteboard page the content goes below the page's title card
+    // (#994, title-card.tsx: --wb-head-h, the room it takes from the top).
+    const head = container.current ? parseFloat(getComputedStyle(container.current).getPropertyValue("--wb-head-h")) || 0 : 0;
+    const target = !rect || !box ? { x: -80, y: -60 - head, zoom: 1 } : (() => {
+      const zoom = Math.max(
+        0.1,
+        Math.min(2, (rect.width - 120) / box.w, (rect.height - head - 120) / box.h),
+      );
+      return {
+        zoom,
+        x: box.x + box.w / 2 - rect.width / zoom / 2,
+        y: box.y + box.h / 2 - (rect.height + head) / zoom / 2,
+      };
+    })();
+    if (animate) moveCamera(target);
+    else setView(target);
+  }
   // Start with the whole board in view (or the last view on this device).
   const restoreView = useEffectEvent(() => {
     try {
@@ -903,7 +938,7 @@ export default function Whiteboard({
       : null;
     signaled.current = false;
     lastExchange.current = Date.now();
-    syncClient.current ||= crypto.randomUUID();
+    syncClient.current = syncClient.current || crypto.randomUUID();
     inflight.current = true;
     if (send) {
       dirty.current = false;
@@ -933,9 +968,8 @@ export default function Whiteboard({
         setStatus(navigator.onLine ? "Speichern fehlgeschlagen" : "Offline");
         if (navigator.onLine && send) onError(message);
       }
-    } finally {
-      inflight.current = false;
     }
+    inflight.current = false;
   }, [doc, editable, generation, onError, onReload, pageId, guest]);
   // Own changes go out within the tick, others' after their signal; without
   // the live channel every tick asks, with it a full check every 20 s.
@@ -1056,7 +1090,8 @@ export default function Whiteboard({
       if (poll) return;
       let issued = 0, applied = 0;
       poll = setInterval(async () => {
-        const request = ++issued;
+        issued += 1;
+        const request = issued;
         try {
           const list = await api<{ userId: string; name: string; x: number; y: number; laser?: boolean; view?: Presence["view"] }[]>(
             `/api/whiteboards/${pageId}/cursors`,
@@ -1106,7 +1141,8 @@ export default function Whiteboard({
         boardLive.current = false;
         // Who else is there is not known while the stream is down.
         audience.current = true;
-        if (++failures >= 3) {
+        failures += 1;
+        if (failures >= 3) {
           source?.close();
           if (!guest) startPolling();
         }
@@ -1190,7 +1226,7 @@ export default function Whiteboard({
       body.set("file", file);
       const response = await fetch("/api/whiteboards/import", { method: "POST", body });
       const result = await response.json();
-      if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
+      if (!response.ok) return onError(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
       const drafts: BoardDraft[] = result.items;
       if (!drafts.length) return onError(t("Die Datei enthält nichts, was sich übernehmen lässt.", "The file contains nothing that can be imported."));
       const placed = insertDrafts(drafts, at);
@@ -1235,46 +1271,13 @@ export default function Whiteboard({
     setPresenting(null);
     folding.refold("present");
   }
-  // "Alles anzeigen", "Auswahl zeigen" (⇧2), the next frame of a
-  // presentation and jumping to a collaborator glide there (eased pan and
-  // zoom) instead of cutting; any own pan or zoom stops the glide.
-  const stopCamera = useRef(() => {});
-  function moveCamera(target: View) {
-    stopCamera.current();
-    const from = viewRef.current ?? view,
-      rect = svg.current?.getBoundingClientRect();
-    const size = { width: rect?.width || 800, height: rect?.height || 600 };
-    stopCamera.current = tween(DURATION.camera, (progress) =>
-      setView(interpolateCamera(from, target, progress, size)),
-    );
-  }
-  function fitToContent(list = read(), animate = true) {
-    const rect = container.current?.getBoundingClientRect();
-    const box = contentBounds(list, new Map(list.map((i) => [i.id, i])));
-    // On a whiteboard page the content goes below the page's title card
-    // (#994, title-card.tsx: --wb-head-h, the room it takes from the top).
-    const head = container.current ? parseFloat(getComputedStyle(container.current).getPropertyValue("--wb-head-h")) || 0 : 0;
-    const target = !rect || !box ? { x: -80, y: -60 - head, zoom: 1 } : (() => {
-      const zoom = Math.max(
-        0.1,
-        Math.min(2, (rect.width - 120) / box.w, (rect.height - head - 120) / box.h),
-      );
-      return {
-        zoom,
-        x: box.x + box.w / 2 - rect.width / zoom / 2,
-        y: box.y + box.h / 2 - (rect.height + head) / zoom / 2,
-      };
-    })();
-    if (animate) moveCamera(target);
-    else setView(target);
-  }
   const presenter = meta.presenter;
   const amPresenter = !!presenter && presenter.userId === userId;
-  const stopFollowing = useLiveRef(() => {
+  const stopFollowingRef = useLiveRef(() => {
     if (presenter && !amPresenter && following) setFollowing(false);
   });
   const zoomAt = useCallback((factor: number, at?: Point) => {
-    stopFollowing.current?.();
+    stopFollowingRef.current?.();
     stopCamera.current();
     setView((v) => {
       const rect = svg.current?.getBoundingClientRect();
@@ -1285,12 +1288,12 @@ export default function Whiteboard({
         wy = sy / v.zoom + v.y;
       return { zoom, x: wx - sx / zoom, y: wy - sy / zoom };
     });
-  }, [stopFollowing]);
+  }, [stopFollowingRef]);
   // Page cards with their document (#549): the wheel scrolls inside one
   // that is selected or that the pointer rests on (modules/whiteboards/whiteboard-page-cards.ts).
   const lastWheelPan = useRef(0);
   const cardHover = useRef<{ id: string; since: number } | null>(null);
-  const cardScrolls = useLiveRef((e: WheelEvent) => {
+  const cardScrollsRef = useLiveRef((e: WheelEvent) => {
     const scroller = targetElement(e.target)?.closest<HTMLElement>("[data-wb-scroll]");
     const id = scroller?.closest("[data-item]")?.getAttribute("data-item");
     if (!scroller || !id) return false;
@@ -1312,7 +1315,7 @@ export default function Whiteboard({
     const wheel = (e: WheelEvent) => {
       // Over the document of a large page card (#549): it scrolls itself
       // when the card is selected or the pointer rests on it.
-      if (!e.ctrlKey && !e.metaKey && cardScrolls.current?.(e)) return;
+      if (!e.ctrlKey && !e.metaKey && cardScrollsRef.current?.(e)) return;
       e.preventDefault();
       lastWheelPan.current = Date.now();
       stopCamera.current();
@@ -1335,7 +1338,7 @@ export default function Whiteboard({
       svg.current = null;
     };
     // The canvas is a new element after entering or leaving full screen.
-  }, [zoomAt, cardScrolls]);
+  }, [zoomAt, cardScrollsRef]);
 
   // The style bar's size and the board's, for placeStyleBar: after each
   // render (the bar's buttons follow the selection) and when either one
@@ -1370,8 +1373,7 @@ export default function Whiteboard({
         : next,
     );
   }, []);
-  const styleBarRef = useCallback(
-    (bar: HTMLDivElement | null) => {
+  const styleBarRef = (bar: HTMLDivElement | null) => {
       styleBarObserver.current?.disconnect();
       styleBarObserver.current = null;
       styleBar.current = bar;
@@ -1380,9 +1382,21 @@ export default function Whiteboard({
       observer.observe(bar);
       if (container.current) observer.observe(container.current);
       styleBarObserver.current = observer;
-    },
-    [measureBar],
-  );
+    };
+  // Full screen covers the page (dialogs stay visible) and, where the
+  // browser allows it, hides the browser interface too.
+  function toggleFullscreen() {
+    if (fullscreen) {
+      setFullscreen(false);
+      leaveFullscreen();
+    } else {
+      setFullscreen(true);
+      enterFullscreen(document.documentElement);
+    }
+    requestAnimationFrame(() =>
+      container.current?.focus({ preventScroll: true }),
+    );
+  }
   // The middle mouse button pans the board; the browser's own autoscroll
   // (Windows, Linux) must not start at the same time and scroll the page
   // (#915). Its default action is on mousedown, so it's cancelled there.
@@ -1499,24 +1513,21 @@ export default function Whiteboard({
       }, LOCAL),
     [doc, applyFits],
   );
-  const setProps = useCallback(
-    (id: string, props: Partial<WhiteboardItem>) => {
-      const map = itemsMap.get(id);
-      if (!map) return;
-      if (Object.keys(props).some((key) => FIT_KEYS.has(key))) fitPending.current.set(id, true);
-      // A collapsed frame keeps its full height; only its bar is drawn
-      // shorter (#455).
-      if ("h" in props && map.get("type") === "frame" && Array.isArray(map.get("collapsed"))) {
-        const { h: _h, ...rest } = props;
-        props = rest;
-      }
-      for (const [key, value] of Object.entries(props))
-        if (value === undefined) map.delete(key);
-        else if (JSON.stringify(map.get(key)) !== JSON.stringify(value))
-          map.set(key, value);
-    },
-    [itemsMap],
-  );
+  const setProps = useCallback((id: string, props: Partial<WhiteboardItem>) => {
+    const map = itemsMap.get(id);
+    if (!map) return;
+    if (Object.keys(props).some((key) => FIT_KEYS.has(key))) fitPending.current.set(id, true);
+    // A collapsed frame keeps its full height; only its bar is drawn
+    // shorter (#455).
+    if ("h" in props && map.get("type") === "frame" && Array.isArray(map.get("collapsed"))) {
+      const { h: _h, ...rest } = props;
+      props = rest;
+    }
+    for (const [key, value] of Object.entries(props))
+      if (value === undefined) map.delete(key);
+      else if (JSON.stringify(map.get(key)) !== JSON.stringify(value))
+        map.set(key, value);
+  }, [itemsMap]);
   // Board-wide state (voting, timer) lives next to the items.
   const metaMap = useMemo(() => doc.getMap<unknown>("meta"), [doc]);
   useSubscription(() => {
@@ -1549,10 +1560,11 @@ export default function Whiteboard({
   }
   // The presenter's view goes out with the cursor, and at least every few
   // seconds for those who join later.
+  const presenterViewRect = useEffectEvent(() => visibleRect());
   useSubscription(() => {
     const send = () => {
-      const at = lastPointer.current || { x: view.x, y: view.y };
-      queueCursor({ x: Math.round(at.x), y: Math.round(at.y), view: visibleRect() });
+      const at = lastPointer.current || view;
+      queueCursor({ x: Math.round(at.x), y: Math.round(at.y), view: presenterViewRect() });
     };
     const timer = amPresenter ? setTimeout(send, 80) : undefined;
     const beat = amPresenter ? setInterval(send, 4000) : undefined;
@@ -1560,7 +1572,6 @@ export default function Whiteboard({
       clearTimeout(timer);
       clearInterval(beat);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amPresenter, view, queueCursor]);
   // Breakout rooms on this board (modules/whiteboards/ui/breakout-follow.ts):
   // to the frame of this person's room while they are open, back to where
@@ -1580,30 +1591,36 @@ export default function Whiteboard({
     const zoom = Math.max(0.1, Math.min(4, Math.min(w / box.w, h / box.h)));
     moveCamera({ zoom, x: box.x + box.w / 2 - w / 2 / zoom, y: box.y + box.h / 2 - h / 2 / zoom });
   }
+  const currentView = useEffectEvent((): View => ({ ...(viewRef.current ?? view) }));
+  const goToBreakoutFrame = useEffectEvent(toBreakoutFrame);
+  const returnCamera = useEffectEvent((back: View) => moveCamera(back));
   useLayoutSync(() => {
     if (frameReady) {
-      breakoutBack.current ??= { ...(viewRef.current ?? view) };
-      toBreakoutFrame();
+      breakoutBack.current = breakoutBack.current ?? currentView();
+      goToBreakoutFrame();
     } else if (!breakoutFrame && breakoutBack.current) {
-      moveCamera(breakoutBack.current);
+      returnCamera(breakoutBack.current);
       breakoutBack.current = null;
     }
-  }, [breakoutFrame, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [breakoutFrame, frameReady]);
   const presenterCursor = presenter ? presence.find((p) => p.user_id === presenter.userId) : undefined;
-  useLayoutSync(() => {
-    const target = presenterCursor?.view;
-    if (!target || amPresenter || !following || frameReady) return;
-    const rect = svg.current?.getBoundingClientRect();
+  const followPresenterView = useEffectEvent((target: NonNullable<Presence["view"]>, rect: DOMRect | undefined, stop: () => void) => {
+    if (frameReady) return;
     const w = rect?.width || 800,
       h = rect?.height || 600;
     const zoom = Math.max(0.1, Math.min(4, Math.min(w / target.w, h / target.h)));
-    stopCamera.current();
+    stop();
     setView({
       zoom,
       x: target.x + target.w / 2 - w / 2 / zoom,
       y: target.y + target.h / 2 - h / 2 / zoom,
     });
-  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+  useLayoutSync(() => {
+    const { x, y, w, h } = { x: presenterCursor?.view?.x, y: presenterCursor?.view?.y, w: presenterCursor?.view?.w, h: presenterCursor?.view?.h };
+    if (x === undefined || y === undefined || w === undefined || h === undefined || amPresenter || !following) return;
+    followPresenterView({ x, y, w, h }, svg.current?.getBoundingClientRect(), stopCamera.current);
+  }, [presenterCursor?.view?.x, presenterCursor?.view?.y, presenterCursor?.view?.w, presenterCursor?.view?.h, following, amPresenter]);
   // Database records on the board stay current.
   const rowRefs = items
     .filter((i) => i.type === "card" && i.rowId && i.pageId)
@@ -1614,7 +1631,8 @@ export default function Whiteboard({
     let alive = true;
     let issued = 0, applied = 0;
     const load = async () => {
-      const request = ++issued;
+      issued += 1;
+      const request = issued;
       try {
         const result = await api<{ cards: Record<string, RowCard> }>(`/api/whiteboards/${pageId}/cards?rows=${rowRefs}`);
         if (!alive || request < applied) return;
@@ -1685,7 +1703,7 @@ export default function Whiteboard({
       }
       // Only the entries that changed are replaced (the others may be
       // changed by someone else at the same time).
-      for (let i = before.length - 1; i >= 0; i--) {
+      for (let i = before.length - 1; i >= 0; i -= 1) {
         const now = after.find((m) => m.id === before[i]?.id);
         if (!now) list.delete(i, 1);
         else if (now !== before[i]) {
@@ -1809,24 +1827,21 @@ export default function Whiteboard({
       }),
     );
   }
-  const addItem = useCallback(
-    (item: Omit<WhiteboardItem, "id" | "z"> & { z?: number }) => {
-      const id = crypto.randomUUID();
-      const zs = read().map((i) => i.z || 0);
-      const z =
-        item.z ??
-        (item.type === "frame"
-          ? Math.min(0, ...zs) - 1
-          : Math.max(0, ...zs) + 1);
-      const map = new Y.Map<unknown>();
-      for (const [key, value] of Object.entries({ ...item, z }))
-        if (value !== undefined) map.set(key, value);
-      itemsMap.set(id, map);
-      if (hasTextFit(item)) fitPending.current.set(id, true);
-      return id;
-    },
-    [itemsMap, read],
-  );
+  const addItem = useCallback((item: Omit<WhiteboardItem, "id" | "z"> & { z?: number }) => {
+    const id = crypto.randomUUID();
+    const zs = read().map((i) => i.z || 0);
+    const z =
+      item.z ??
+      (item.type === "frame"
+        ? Math.min(0, ...zs) - 1
+        : Math.max(0, ...zs) + 1);
+    const map = new Y.Map<unknown>();
+    for (const [key, value] of Object.entries({ ...item, z }))
+      if (value !== undefined) map.set(key, value);
+    itemsMap.set(id, map);
+    if (hasTextFit(item)) fitPending.current.set(id, true);
+    return id;
+  }, [itemsMap, read]);
   const selected = items.filter((i) => selection.has(i.id));
   // The card of a device (#187, rack-card.tsx): not while presenting, with
   // a tool other than selecting, while a text is edited or a menu or dialog
@@ -2116,7 +2131,7 @@ export default function Whiteboard({
 
   // ---- pointer handling ----
   function beginPan(e: ReactPointerEvent, tap = false) {
-    stopFollowing.current?.();
+    stopFollowingRef.current?.();
     setPanning(true);
     setGesture({
       kind: "pan",
@@ -2936,7 +2951,7 @@ export default function Whiteboard({
     const item = target ? byId.get(target) : undefined;
     if (extras.onDoubleClickItem(item)) return;
     if (item?.type === "card" && item.pageId && item.rowId) {
-      location.hash = `page=${item.pageId}&row=${item.rowId}`;
+      setLocationHash(`page=${item.pageId}&row=${item.rowId}`);
       return;
     }
     if (item?.type === "card" && item.pageId) return openBeside(item.pageId);
@@ -3240,15 +3255,9 @@ export default function Whiteboard({
     }, 350);
   }
   // What is in view: large page cards there show their document (#549).
-  const cardView = useMemo<CardView>(
-    () => ({ x: view.x, y: view.y, w: boardSize.w / view.zoom, h: boardSize.h / view.zoom, zoom: view.zoom }),
-    [view, boardSize],
-  );
+  const cardView: CardView = { x: view.x, y: view.y, w: boardSize.w / view.zoom, h: boardSize.h / view.zoom, zoom: view.zoom };
   // Pages made here a moment ago, until the page list has them.
-  const cardPagesShown = useMemo(
-    () => (madePages.length ? [...pages, ...madePages.filter((m) => !pages.some((p) => p.id === m.id))] : pages),
-    [pages, madePages],
-  );
+  const cardPagesShown = useMemo(() => madePages.length ? [...pages, ...madePages.filter((m) => !pages.some((p) => p.id === m.id))] : pages, [pages, madePages]);
   // AI and notes → records (modules/whiteboards/ui/ai-panel.tsx).
   const boardAi = useBoardAi({
     pageId, editable: editable && !guest, selection, read, itemsMap, change, addItem, setProps, undo, visibleRect, center, setSelection, onOpenPage,
@@ -3290,13 +3299,11 @@ export default function Whiteboard({
   }
   function onCopy(e: React.ClipboardEvent) {
     if (presenting !== null || editing || targetElement(e.target)?.closest("input, textarea, select, [contenteditable=true]")) return;
-    clipboard = selected.map((i) => ({ ...i }));
-    clipboardCopy = null;
-    if (!clipboard.length) return;
-    clipboardCopy = { token: crypto.randomUUID(), text: boardCopyText(clipboard) };
+    const copied = copyBoardItems(selected);
+    if (!copied) return;
     e.preventDefault();
-    e.clipboardData.setData("text/plain", clipboardCopy.text);
-    e.clipboardData.setData(BOARD_CLIPBOARD_TYPE, clipboardCopy.token);
+    e.clipboardData.setData("text/plain", copied.text);
+    e.clipboardData.setData(BOARD_CLIPBOARD_TYPE, copied.token);
   }
   function onPaste(e: React.ClipboardEvent) {
     // Pasting into a field of a side panel (rack name, notes …) is the
@@ -5635,12 +5642,12 @@ export default function Whiteboard({
       )}
       {editable && tool === "shape" && toolMenu && (
         <div
-          ref={figureMenu.ref}
+          ref={figureMenuRef}
           className="wb-shape-menu"
           role="menu"
           aria-label={t("Formen", "Shapes")}
           onPointerDown={(e) => e.stopPropagation()}
-          onKeyDown={figureMenu.onKeyDown}
+          onKeyDown={figureMenuKeyDown}
         >
           {shapeKinds.map((k) => (
             <button

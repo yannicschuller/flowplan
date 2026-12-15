@@ -72,7 +72,7 @@ function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewP
     return () => {
       alive = false;
     };
-  }, [pageId, context.userId]);
+  }, [pageId, context.userId, t]);
   const others = Math.max(0, (data?.syncedUsage?.count || 1) - 1);
   // Live: reading mode switches the host editor without drawing this again.
   const hostEditable = useEditorEditable(editor);

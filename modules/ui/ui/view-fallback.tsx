@@ -5,7 +5,7 @@
 // interface down, the part shows a message with "Try again", and tries
 // again by itself once the connection is back.
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
-import { createElement, useCallback, useState, type ComponentType, type ReactNode, Component } from "react";
+import { createElement, useState, type ComponentType, type ReactNode, Component } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
@@ -52,7 +52,14 @@ export function ViewUnavailable({ onRetry, busy = false }: { onRetry: () => void
 // mounts after the page (below the fold of the app's shell): the card
 // stands in the viewer's frame over the page, with the file's name and a
 // close button (the viewer's own `title` and `onClose` props).
-export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>, options: { viewer?: boolean } = {}): Promise<M> {
+export function loadView<M extends { default: ComponentType<never> }>(
+  load: () => Promise<M>,
+  options?: { viewer?: boolean },
+): Promise<{ default: ComponentType<M["default"] extends ComponentType<infer Props> ? Props & object : never> }>;
+export function loadView<Props extends object>(
+  load: () => Promise<{ default: ComponentType<Props> }>,
+  options: { viewer?: boolean } = {},
+): Promise<{ default: ComponentType<Props> }> {
   return load().catch(async () => {
     if (online()) {
       await wait(500);
@@ -65,13 +72,12 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
         window.dispatchEvent(new Event(STALE_CHUNK_EVENT));
       }
     }
-    type Props = M["default"] extends ComponentType<infer P> ? P : never;
     let loaded: ComponentType<Props> | null = null;
     let pending: Promise<void> | null = null;
     const again = () =>
       (pending ??= load()
         .then((mod) => {
-          loaded = mod.default as ComponentType<Props>;
+          loaded = mod.default;
         })
         .finally(() => {
           pending = null;
@@ -79,29 +85,28 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
     function Unavailable(props: Props) {
       const [, setVersion] = useState(0);
       const [busy, setBusy] = useState(false);
-      const retry = useCallback(() => {
+      const retry = () => {
         setBusy(true);
         // A reconnect may arrive while the offline request is still settling.
         // If that request fails, give the restored connection its own attempt.
         const attempt = pending && online() ? pending.catch(again) : again();
-        attempt
-          .catch(() => {})
-          .finally(() => {
-            setBusy(false);
-            setVersion((v) => v + 1);
-          });
-      }, []);
-      if (loaded) return createElement(loaded as ComponentType<object>, props as object);
+        const finish = () => {
+          setBusy(false);
+          setVersion((v) => v + 1);
+        };
+        attempt.then(finish, finish);
+      };
+      if (loaded) return createElement(loaded, props);
       const card = <ViewUnavailable onRetry={retry} busy={busy} />;
       if (!options.viewer) return card;
-      const { title, onClose } = props as { title?: string; onClose?: () => void };
+      const { title, onClose }: Props & { title?: string; onClose?: () => void } = props;
       return (
         <ViewerFrame title={title} onClose={onClose}>
           {card}
         </ViewerFrame>
       );
     }
-    return { default: Unavailable } as unknown as M;
+    return { default: Unavailable };
   });
 }
 

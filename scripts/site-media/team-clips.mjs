@@ -169,7 +169,7 @@ function berlin(ms) {
 
 async function cancelEarlier(page, workspace) {
   const now = Date.now();
-  const list = await get(page, `scheduling/meetings?workspace=${workspace}&from=${now - 7 * 86_400_000}&to=${now + 60 * 86_400_000}`).catch(() => null);
+  const list = await get(page, `scheduling/meetings?workspace=${workspace}&from=${now - 7 * 86_400_000}&to=${now + 60 * 86_400_000}`).catch(() => []);
   const meetings = Array.isArray(list) ? list : (list?.meetings ?? []);
   const ours = new Set([...Object.values(RUNNING), ...Object.values(PLANNED)]);
   for (const m of meetings) if (ours.has(m.title)) await cmd(page, { action: "scheduling.cancel", meetingId: m.id }).catch((e) => console.warn("cancel", e.message));
@@ -262,7 +262,7 @@ async function meetingScene(page, lang, dark) {
     await sleep(1200);
   };
   act.after = async () => {
-    await page.getByRole("button", { name: exact("Auflegen", "Leave") }).first().click().catch(() => {});
+    await Promise.allSettled([page.getByRole("button", { name: exact("Auflegen", "Leave") }).first().click()]);
     await sleep(1000);
   };
   return act;
@@ -287,9 +287,9 @@ for (const c of NAMES) {
     await act.after?.();
   } catch (e) {
     console.error(c.name, e.message.split("\n")[0]);
-    await page.screenshot({ path: join(DIR, "raw", `${c.name}-failed.png`) }).catch(() => {});
+    await Promise.allSettled([page.screenshot({ path: join(DIR, "raw", `${c.name}-failed.png`) })]);
   }
-  for (const who of inCall) await who.ctx.close().catch(() => {});
+  for (const who of inCall) await Promise.allSettled([who.ctx.close()]);
   inCall = [];
   await ctx.close();
 }

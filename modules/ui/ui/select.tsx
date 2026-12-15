@@ -1,13 +1,7 @@
 "use client";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type KeyboardEvent,
-} from "react";
+import { useLiveRef } from "./use-live-ref";
+import { useSubscription, useLayoutSync } from "./effects";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./escape-layers";
 import { safeInsets } from "./safe-area";
@@ -137,6 +131,7 @@ export function Select({
   const [open, setOpen] = useState(false),
     [choices, setChoices] = useState<Choice[]>([]),
     [active, setActive] = useState(0),
+    [selected, setSelected] = useState(-1),
     [label, setLabel] = useState(""),
     [labelFont, setLabelFont] = useState<string | undefined>(undefined),
     [place, setPlace] = useState<ListPlacement | null>(null);
@@ -145,50 +140,38 @@ export function Select({
     event.preventDefault();
     setOpen(false);
   });
-  const setRefs = useCallback(
-    (node: HTMLSelectElement | null) => {
-      native.current = node;
-      if (typeof ref === "function") ref(node);
-      else if (ref) ref.current = node;
-    },
-    [ref],
-  );
   // A mouse press the styled list handles, until its click (#1021).
   const mousePress = useRef(false);
-  const latest = useRef(value);
-  latest.current = value;
-  const syncLabel = useCallback(() => {
-    const el = native.current;
-    const option = el?.options[el.selectedIndex];
-    setLabel(option ? option.label || option.text : "");
-    setLabelFont(option?.dataset.font || undefined);
-  }, []);
+  const latestRef = useLiveRef(value);
   // When the person last chose: owners that save first (a request, then
   // the new value) get a moment before a choice they did not take goes back.
   const chosenAt = useRef(0);
   const GRACE = 2500;
-  // The given value onto the native element (when there is one).
-  const apply = useCallback(
-    (force = false) => {
-      const el = native.current;
-      if (!el || latest.current === undefined || latest.current === null)
-        return;
-      if (!force && Date.now() - chosenAt.current < GRACE) return;
-      const next = String(latest.current);
-      if (el.value !== next) {
-        el.value = next;
-        syncLabel();
-      }
-    },
-    [syncLabel],
-  );
-  // After every render – except while a choice is being made.
-  useLayoutEffect(() => {
-    if (native.current && document.activeElement !== native.current) apply();
-  });
+  const syncLabel = useCallback((mode?: "apply" | "force") => {
+    const el = native.current;
+    if (!el) return;
+    if (mode && latestRef.current != null && (mode === "force" || Date.now() - chosenAt.current >= GRACE)) {
+      const next = String(latestRef.current);
+      if (el.value !== next) el.value = next;
+    }
+    const option = el.options[el.selectedIndex];
+    setSelected(el.selectedIndex);
+    setLabel(option ? option.label || option.text : "");
+    setLabelFont(option?.dataset.font || undefined);
+  }, [latestRef]);
+  useImperativeHandle<HTMLSelectElement | null, HTMLSelectElement | null>(ref, () => native.current, []);
+  // Keep the native picker in charge while it has focus.
+  useLayoutSync(() => {
+    const el = native.current;
+    if (!el) return;
+    if (value != null && document.activeElement !== el && el.value !== String(value)) return syncLabel("apply");
+    const option = el.options[el.selectedIndex];
+    if (selected !== el.selectedIndex || label !== (option?.label || option?.text || "") || labelFont !== (option?.dataset.font || undefined))
+      syncLabel();
+  }, [value, selected, label, labelFont, syncLabel]);
   const graceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(graceTimer.current), []);
-  const read = useCallback(() => {
+  const read = () => {
     const el = native.current;
     if (!el) return [];
     return [...el.options].map((o) => ({
@@ -201,19 +184,14 @@ export function Select({
           ? o.parentElement.label
           : undefined,
     }));
-  }, []);
+  };
   // The shown text follows the native value (controlled or not).
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     const el = native.current;
     if (!el) return;
-    const sync = () => {
-      const option = el.options[el.selectedIndex];
-      setLabel(option ? option.label || option.text : "");
-    setLabelFont(option?.dataset.font || undefined);
-    };
-    sync();
+    const sync = () => syncLabel();
     el.addEventListener("change", sync);
-    const observer = new MutationObserver(sync);
+    const observer = new MutationObserver(() => syncLabel(document.activeElement === el ? undefined : "apply"));
     observer.observe(el, {
       childList: true,
       subtree: true,
@@ -223,22 +201,19 @@ export function Select({
       el.removeEventListener("change", sync);
       observer.disconnect();
     };
-  });
-  const place_ = useCallback(() => {
-    const el = wrapper.current;
-    if (el) setPlace(listPlacement(el));
-  }, []);
-  const show = useCallback(() => {
+  }, [syncLabel]);
+  const show = () => {
     const el = native.current;
     if (!el || el.disabled) return;
     const next = read();
     setChoices(next);
+    setSelected(el.selectedIndex);
     setActive(Math.max(0, el.selectedIndex));
-    place_();
+    if (wrapper.current) setPlace(listPlacement(wrapper.current));
     setOpen(true);
     el.focus({ preventScroll: true });
-  }, [read, place_]);
-  const choose = useCallback((index: number) => {
+  };
+  const choose = (index: number) => {
     const el = native.current,
       choice = el?.options[index];
     setOpen(false);
@@ -247,9 +222,9 @@ export function Select({
     if (el.selectedIndex === index) return;
     el.selectedIndex = index;
     el.dispatchEvent(new Event("change", { bubbles: true }));
-  }, []);
-  useEffect(() => {
-    if (!open) return;
+  };
+  useSubscription(() => {
+    if (!open) return () => {};
     const outside = (e: PointerEvent) => {
       if (
         !wrapper.current?.contains(e.target as Node) &&
@@ -258,19 +233,19 @@ export function Select({
         setOpen(false);
     };
     const reposition = (e: Event) => {
-      if (list.current?.contains(e.target as Node)) return;
-      place_();
+      if (e.target instanceof Node && list.current?.contains(e.target)) return;
+      if (wrapper.current) setPlace(listPlacement(wrapper.current));
     };
     document.addEventListener("pointerdown", outside, true);
-    window.addEventListener("resize", place_);
+    window.addEventListener("resize", reposition);
     window.addEventListener("scroll", reposition, true);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
-      window.removeEventListener("resize", place_);
+      window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
     };
-  }, [open, place_]);
-  useEffect(() => {
+  }, [open]);
+  useLayoutSync(() => {
     if (open)
       list.current
         ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
@@ -370,7 +345,7 @@ export function Select({
       <select
         {...props}
         defaultValue={value ?? defaultValue}
-        ref={setRefs}
+        ref={native}
         className="fp-select-native"
         onKeyDown={keyDown}
         onChange={(e) => {
@@ -378,11 +353,11 @@ export function Select({
           onChange?.(e);
           // A choice the owner did not take (its value stayed) goes back.
           clearTimeout(graceTimer.current);
-          graceTimer.current = setTimeout(() => apply(true), GRACE);
+          graceTimer.current = setTimeout(() => syncLabel("force"), GRACE);
         }}
         onBlur={(e) => {
           props.onBlur?.(e);
-          apply();
+          syncLabel("apply");
           if (!list.current?.contains(e.relatedTarget)) setOpen(false);
         }}
       />
@@ -412,12 +387,17 @@ export function Select({
                 )}
                 <div
                   data-index={i}
-                  className={`fp-select-option items-center${i === active ? " active" : ""}${c.disabled ? " disabled" : ""}${native.current?.selectedIndex === i ? " selected" : ""}`}
+                  className={[
+                    "fp-select-option items-center",
+                    i === active && "active",
+                    c.disabled && "disabled",
+                    selected === i && "selected",
+                  ].filter(Boolean).join(" ")}
                   onPointerEnter={() => !c.disabled && setActive(i)}
                   onClick={() => choose(i)}
                 >
                   <span style={c.font ? { fontFamily: c.font } : undefined}>{c.label || " "}</span>
-                  {native.current?.selectedIndex === i && <Check size={14} />}
+                  {selected === i && <Check size={14} />}
                 </div>
               </div>
             ))}

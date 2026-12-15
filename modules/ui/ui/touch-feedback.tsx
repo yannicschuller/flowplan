@@ -10,7 +10,7 @@
 //   (modules/ui/ui/pointer-drag.ts), for everything a finger can press.
 // - a light haptic tick in the iPhone/Android app when a checkbox or a
 //   task is ticked (modules/ui/native-app.ts).
-import { useEffect } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { nativeHaptic } from "@/modules/ui/native-app";
 import {
   NO_PRESS,
@@ -149,7 +149,7 @@ export function installTickHaptics(): () => void {
 }
 
 export function TouchFeedback() {
-  useEffect(() => {
+  useSubscription(() => {
     const stopPress = installTouchPress();
     const stopTicks = installTickHaptics();
     return () => {

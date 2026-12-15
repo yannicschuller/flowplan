@@ -5,7 +5,7 @@
 // are ordinary board elements (modules/whiteboards/whiteboard-rack.ts), so everything here
 // is a normal, undoable board edit that collaborators see live.
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode, useMemo } from "react";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
@@ -231,12 +231,12 @@ const portDot = (category: PortCategory) => `inline-block size-2.25 align-baseli
 
 // A small picture of a device: the side with its ports, 0U devices lying.
 function DevicePreview({ device, fill, name, t }: { device: DeviceData; fill?: string; name: string; t: T }) {
-  const markup = useMemo(() => {
+  const markup = (() => {
     const front = device.ports.some((p) => p.face === "front");
     const shown: DeviceData = { ...device, mount: undefined, height: device.mount === "left" || device.mount === "right" ? 1 : Math.min(device.height, 2), ports: front ? device.ports.filter((p) => p.face === "front") : device.ports.map((p) => ({ ...p, face: "front" })) };
     const [item] = applyRackLayout([{ ...deviceItem(shown, name, { x: 0, y: 0 }, fill), id: "preview", z: 0 }]);
     return { svg: deviceSvg(item, new Map([[item.id, item]]), rackContext([item]), t), w: item.w, h: item.h };
-  }, [device, fill, name, t]);
+  })();
   return (
     <svg className="w-full h-6.5 rounded-[0.1875rem] bg-wb-rack-preview" viewBox={`0 0 ${markup.w} ${markup.h}`} aria-hidden="true" preserveAspectRatio="xMidYMid meet">
       <g dangerouslySetInnerHTML={{ __html: markup.svg }} />

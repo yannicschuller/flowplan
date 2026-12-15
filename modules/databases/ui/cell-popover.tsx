@@ -44,12 +44,12 @@ export function CellPopover({
   const blurTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const closed = useRef(false);
   const [edit] = useState(() => new AbortController());
-  const latestClose = useLiveRef(onClose);
+  const latestCloseRef = useLiveRef(onClose);
   const close = useCallback(() => {
     if (closed.current) return;
     closed.current = true;
-    latestClose.current?.();
-  }, [latestClose]);
+    latestCloseRef.current?.();
+  }, [latestCloseRef]);
   useLayoutSync(() => {
     // Against the whole cell, not only its text.
     const at = () => {

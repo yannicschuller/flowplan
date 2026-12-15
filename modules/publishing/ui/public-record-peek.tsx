@@ -7,7 +7,7 @@
 // page, ↑/↓ to the record before or after it in the view. On narrow
 // windows and with ⌘/Ctrl/Shift the link opens as before (the page, with
 // its back link, #393). Nothing is saved; no cookies.
-import { lazy, Suspense, useCallback, useState } from "react";
+import { useCallback, lazy, Suspense, useState } from "react";
 import { useWindowListener, useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -27,11 +27,11 @@ export function PublicRecordPeek() {
   const [open, setOpen] = useState<{ url: string; row: string; title: string } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [content, setContent] = useState<HTMLElement | null>(null);
-  const body = useCallback((el: HTMLDivElement | null) => {
+  const body = (el: HTMLDivElement | null) => {
     if (!el || !content) return;
     el.replaceChildren(content);
     el.closest(".side-panel-body")?.scrollTo({ top: 0 });
-  }, [content]);
+  };
   // Record links of the views, in the page's order (↑/↓).
   const links = () =>
     [...document.querySelectorAll<HTMLAnchorElement>("main.public-page a[href*='row=']")]

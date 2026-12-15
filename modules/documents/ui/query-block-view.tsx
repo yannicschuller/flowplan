@@ -12,7 +12,7 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useEffect, useRef, useState, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowsClockwise, CheckSquare, FunnelSimple, GearSix } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
@@ -78,7 +78,7 @@ function PageQuery({
   onChange?: (config: string) => void;
 }) {
   const t = useT();
-  const config = useMemo(() => (stored ? normalizeQueryConfig(stored) : defaultQueryConfig()), [stored]);
+  const config = stored ? normalizeQueryConfig(stored) : defaultQueryConfig();
   const [open, setOpen] = useState(startOpen && editable);
   const [pages, setPages] = useState(1);
   const [result, setResult] = useState<QueryBlockResult | null>(null);
@@ -89,36 +89,39 @@ function PageQuery({
   const request = useRef(0);
   const limit = Math.min(QUERY_BLOCK_MAX, config.limit * pages);
   const configText = useMemo(() => serializeQueryConfig(config), [config]);
-  const load = useCallback(async () => {
-    if (!pageId) return;
+  const load = async (page: string, query: string, count: number) => {
+    if (!page) return;
     const mine = ++request.current;
     setLoading(true);
-    try {
-      const next = await api<QueryBlockResult>(
-        `/api/query-block?${new URLSearchParams({ page: pageId, config: configText, tz: zone(), today: localToday(), limit: String(limit) })}`,
-      );
-      if (mine !== request.current) return;
-      setResult(next);
-      setTicked({});
-      setError("");
-    } catch (e) {
-      if (mine === request.current) setError(documentError(e));
-    } finally {
+    const work = async () => {
+      try {
+        const next = await api<QueryBlockResult>(
+          `/api/query-block?${new URLSearchParams({ page, config: query, tz: zone(), today: localToday(), limit: String(count) })}`,
+        );
+        if (mine !== request.current) return;
+        setResult(next);
+        setTicked({});
+        setError("");
+      } catch (e) {
+        if (mine === request.current) setError(documentError(e));
+      }
+    };
+    await work().finally(() => {
       if (mine === request.current) setLoading(false);
-    }
-  }, [pageId, configText, limit]);
+    });
+  };
+  const refresh = () => load(pageId, configText, limit);
   // Settings typed into: fetched after a short pause.
   useSubscription(() => {
-    const timer = setTimeout(() => load().catch(documentFailed), 250);
+    const timer = setTimeout(() => load(pageId, configText, limit).catch(documentFailed), 250);
     return () => {
       request.current++;
       clearTimeout(timer);
     };
-  }, [load]);
+  }, [pageId, configText, limit]);
   // The workspace's live signal: pages or the tree changed somewhere.
-  const loadRef = useRef(load);
-  loadRef.current = load;
-  useEffect(() => {
+  const reloadFromSignal = useEffectEvent(refresh);
+  useSubscription(() => {
     let timer: number | null = null,
       last = 0;
     const changed = () => {
@@ -128,7 +131,7 @@ function PageQuery({
         timer = null;
         if (document.visibilityState === "hidden") return;
         last = Date.now();
-        loadRef.current().catch(documentFailed);
+        reloadFromSignal().catch(documentFailed);
       }, wait);
     };
     window.addEventListener("flowplan:workspace-changed", changed);
@@ -151,13 +154,14 @@ function PageQuery({
     } catch (e) {
       if (!current()) return;
       setTicked((all) => {
-        const { [task.key]: _gone, ...rest } = all;
+        const rest = { ...all };
+        delete rest[task.key];
         return rest;
       });
       setError(documentError(e));
       return;
     }
-    if (current()) await load();
+    if (current()) await refresh();
   };
   const heading = config.title || (config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : result?.mode === "items" && result.collection ? result.collection.name : t("Abfrage", "Query"));
   const total = result ? result.total : null;
@@ -169,7 +173,7 @@ function PageQuery({
         </span>
         <span className="query-block-title [font-weight:600] text-foreground wrap-anywhere">{heading}</span>
         {total !== null && <span className="query-block-count text-muted-foreground [font-size:var(--text-md)] whitespace-nowrap">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
-        <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={load}>
+        <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={refresh}>
           <ArrowsClockwise size={15} />
         </button>
         {editable && (

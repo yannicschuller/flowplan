@@ -139,6 +139,7 @@ const read = <T,>(key: string): T[] => {
     return [];
   }
 };
+const loadInkModel = () => import("@/modules/shared/ink/model");
 const offline = (cause: unknown) => !(cause instanceof HttpFailure);
 const identifier = z.string();
 type QueueCommand = {
@@ -178,8 +179,7 @@ export function useOfflineQueue<SyncResult>({
     const failedPages = failedRef.current.flatMap((f) => (f.change.kind === "page" && !f.change.created ? [f.change.pageId] : []));
     setPending([...pendingPageIds(queueRef.current), ...failedPages], pendingUploads(queueRef.current), pendingRows(queueRef.current, failedRef.current));
   }, []);
-  const store = useCallback(
-    (next: QueuedChange[]) => {
+  const store = useCallback((next: QueuedChange[]) => {
       queueRef.current = next;
       setQueue(next);
       publish();
@@ -190,11 +190,8 @@ export function useOfflineQueue<SyncResult>({
           tr("Offline-Änderungen konnten auf diesem Gerät nicht gesichert werden.", "Offline changes could not be stored on this device."),
         );
       }
-    },
-    [key, notify, publish],
-  );
-  const storeFailed = useCallback(
-    (next: FailedChange[]) => {
+    }, [key, notify, publish]);
+  const storeFailed = useCallback((next: FailedChange[]) => {
       failedRef.current = next;
       setFailed(next);
       publish();
@@ -202,9 +199,7 @@ export function useOfflineQueue<SyncResult>({
         if (next.length) localStorage.setItem(failedKey, JSON.stringify(next));
         else localStorage.removeItem(failedKey);
       } catch {}
-    },
-    [failedKey, publish],
-  );
+    }, [failedKey, publish]);
   useSubscription(() => {
     queueRef.current = read<QueuedChange>(key);
     failedRef.current = read<FailedChange>(failedKey);
@@ -223,8 +218,7 @@ export function useOfflineQueue<SyncResult>({
   }, [key, failedKey, conflictsKey, userId, publish]);
   // Takes the list or a function of the current one, like setState: a long
   // flush must not overwrite conflicts resolved while it ran.
-  const storeConflicts = useCallback(
-    (next: Conflict[] | ((current: Conflict[]) => Conflict[])) => {
+  const storeConflicts = useCallback((next: Conflict[] | ((current: Conflict[]) => Conflict[])) => {
       setConflicts((current) => {
         const list = Array.isArray(next) ? next : next(current);
         try {
@@ -232,9 +226,7 @@ export function useOfflineQueue<SyncResult>({
         } catch {}
         return list;
       });
-    },
-    [conflictsKey],
-  );
+    }, [conflictsKey]);
   // Takes a command instead of sending it; returns what the server would.
   const enqueue = useCallback(
     (b: QueueCommand, rows: Row[]) => {
@@ -298,8 +290,7 @@ export function useOfflineQueue<SyncResult>({
     [store, storeFailed],
   );
   // A picture or file for later: kept in IndexedDB, uploaded in its turn.
-  const addUpload = useCallback(
-    async (pageId: string, file: File) => {
+  const addUpload = useCallback(async (pageId: string, file: File) => {
       const room = uploadRoom(queueRef.current, failedRef.current, file.size);
       if (room !== "ok") return { refused: room } as const;
       const fileId = crypto.randomUUID();
@@ -318,9 +309,7 @@ export function useOfflineQueue<SyncResult>({
       setPreview(fileId, URL.createObjectURL(file));
       store([...queueRef.current, change]);
       return { fileId, url: `/api/files/${fileId}` };
-    },
-    [store, userId],
-  );
+    }, [store, userId]);
   // Leaves the device: stored content and blobs too.
   const cleanUp = useCallback(
     (removed: QueuedChange[]) => {
@@ -355,8 +344,7 @@ export function useOfflineQueue<SyncResult>({
   );
   const removeById = useCallback((id: string) => store(queueRef.current.filter((c) => c.id !== id)), [store]);
   // A refused change moves to the failed ones (a page with what depends on it).
-  const failById = useCallback(
-    (id: string, reason: string) => {
+  const failById = useCallback((id: string, reason: string) => {
       const index = queueRef.current.findIndex((c) => c.id === id);
       if (index < 0) return;
       const change = queueRef.current[index];
@@ -371,9 +359,7 @@ export function useOfflineQueue<SyncResult>({
         ),
         true,
       );
-    },
-    [store, storeFailed, notify],
-  );
+    }, [store, storeFailed, notify]);
   const sendUpload = useCallback(async (change: OfflineUploadChange) => {
     const kept = await keptUpload(change.fileId);
     if (!kept) throw new HttpFailure(tr("Die Datei ist nicht mehr auf diesem Gerät.", "The file is no longer on this device."), 410);
@@ -388,8 +374,7 @@ export function useOfflineQueue<SyncResult>({
   }, []);
   // The page, its uploads (the content refers to them) and then its
   // content, kept on the device.
-  const sendPage = useCallback(
-    async (change: OfflinePageChange) => {
+  const sendPage = useCallback(async (change: OfflinePageChange) => {
       const key = change.key || change.id;
       const docStore = documentStore(userId, change.pageId);
       if (!change.created) {
@@ -427,23 +412,20 @@ export function useOfflineQueue<SyncResult>({
         for (const [surface, items] of Object.entries(keptInk(change.pageId))) {
           if (!items.length) continue;
           // The ink model loads with the first notebook to send (keeps it out of the shell).
-          const { emptyInk } = await import("@/modules/shared/ink/model");
+          const { emptyInk } = await loadInkModel();
           const doc = emptyInk();
           doc.pages[surface] = items;
           await post({ base: 0, doc, knows: ["image"] }, `${key.slice(0, 100)}-ink-${surface}`.slice(0, 128).replace(/[^A-Za-z0-9_-]/g, "-"), `/api/pages/${change.pageId}/ink?surface=${encodeURIComponent(surface)}`);
         }
         dropInk(change.pageId);
       }
-    },
-    [userId, store, removeById, failById, sendUpload],
-  );
+    }, [userId, store, removeById, failById, sendUpload]);
   // The document of a record made offline (#370), written in its editor
   // (modules/databases/ui/row-document.tsx) and kept in IndexedDB: sent right after
   // the record is created. The record's document has the generation the
   // device chose; one the server gave otherwise (an older server, a
   // template) is asked for, and the content merges into it.
-  const sendRowDocument = useCallback(
-    async (pageId: string, rowId: string) => {
+  const sendRowDocument = useCallback(async (pageId: string, rowId: string) => {
       const name = rowDocumentStore(userId, pageId, rowId);
       const update = await storedUpdate(name).catch(() => {
         console.warn("Offline row document read failed");
@@ -460,9 +442,7 @@ export function useOfflineQueue<SyncResult>({
         if (!document.generation) throw new NotYet();
         await sync(document.generation);
       }
-    },
-    [userId],
-  );
+    }, [userId]);
   const flush = useCallback(async () => {
     if (running.current || !queueRef.current.length || !navigator.onLine || sessionEnded())
       return;
@@ -474,116 +454,111 @@ export function useOfflineQueue<SyncResult>({
     // would leave the view – and its open record, with an editor that
     // still sends its text – for a moment in between.
     const waiting = (c: QueuedChange) => !(c.kind === "create" && c.sent);
-    try {
-      while (queueRef.current.some(waiting)) {
-        const index = queueRef.current.findIndex(waiting);
-        const change = queueRef.current[index];
-        // Made in a page that failed: it fails along, unsent.
-        const lost = failedPageOf(change, failedRef.current);
-        if (lost) {
-          const reason = failedRef.current.find((f) => f.change.kind === "page" && f.change.pageId === lost)?.reason || "";
-          const before = failedRef.current.length;
-          const next = failChange(queueRef.current, failedRef.current, index, reason, Date.now());
-          store(next.queue);
-          storeFailed(next.failed.map((f, i) => (i >= before ? { ...f, cause: lost } : f)));
-          continue;
-        }
-        // Changes queued before keys existed: their id is a UUID too.
-        const key = change.key || change.id;
-        try {
-          if (change.kind === "page") await sendPage(change);
-          else if (change.kind === "upload") await sendUpload(change);
-          else if (change.kind === "create") {
-            await post({
-              action: "row.create",
-              pageId: change.pageId,
-              rowId: change.rowId,
-              cells: change.cells,
-              templateId: null,
-              // Defaults "Heute"/"Jetzt" as of when the record was made (#411).
-              createdAt: change.at,
-              timeZone: browserZone(),
-              // The document written offline goes on in the same store.
-              documentGeneration: offlineRowGeneration(change.rowId),
-            }, key);
-            try {
-              await sendRowDocument(change.pageId, change.rowId);
-            } catch (e) {
-              if (offline(e)) throw e;
-              // The record is there; its text stays on this device (the
-              // record's editor sends it again when opened).
-              notify(
-                tr(
-                  `Der offline geschriebene Inhalt eines Eintrags konnte nicht gespeichert werden: ${friendlyError(e)}`,
-                  `The content written offline for a record could not be saved: ${friendlyError(e)}`,
-                ),
-                true,
-              );
-            }
-            store(queueRef.current.map((c) => (c.id === change.id ? { ...change, sent: true } : c)));
+    const work = async () => {
+        while (queueRef.current.some(waiting)) {
+          const index = queueRef.current.findIndex(waiting);
+          const change = queueRef.current[index];
+          // Made in a page that failed: it fails along, unsent.
+          const lost = failedPageOf(change, failedRef.current);
+          if (lost) {
+            const reason = failedRef.current.find((f) => f.change.kind === "page" && f.change.pageId === lost)?.reason || "";
+            const before = failedRef.current.length;
+            const next = failChange(queueRef.current, failedRef.current, index, reason, Date.now());
+            store(next.queue);
+            storeFailed(next.failed.map((f, i) => (i >= before ? { ...f, cause: lost } : f)));
             continue;
           }
-          else if (change.kind === "capture")
-            await post({
-              action: "capture.record",
-              pageId: change.pageId,
-              rowId: change.rowId,
-              title: change.title,
-              text: change.text,
-            }, key);
-          else if (change.kind === "delete") {
-            try {
+          // Changes queued before keys existed: their id is a UUID too.
+          const key = change.key || change.id;
+          try {
+            if (change.kind === "page") await sendPage(change);
+            else if (change.kind === "upload") await sendUpload(change);
+            else if (change.kind === "create") {
+              await post({
+                action: "row.create",
+                pageId: change.pageId,
+                rowId: change.rowId,
+                cells: change.cells,
+                templateId: null,
+                // Defaults "Heute"/"Jetzt" as of when the record was made (#411).
+                createdAt: change.at,
+                timeZone: browserZone(),
+                // The document written offline goes on in the same store.
+                documentGeneration: offlineRowGeneration(change.rowId),
+              }, key);
+              await sendRowDocument(change.pageId, change.rowId).catch((e) => {
+                if (offline(e)) throw e;
+                // The record is there; its text stays on this device (the
+                // record's editor sends it again when opened).
+                notify(
+                  tr(
+                    `Der offline geschriebene Inhalt eines Eintrags konnte nicht gespeichert werden: ${friendlyError(e)}`,
+                    `The content written offline for a record could not be saved: ${friendlyError(e)}`,
+                  ),
+                  true,
+                );
+              });
+              store(queueRef.current.map((c) => (c.id === change.id ? { ...change, sent: true } : c)));
+              continue;
+            }
+            else if (change.kind === "capture")
+              await post({
+                action: "capture.record",
+                pageId: change.pageId,
+                rowId: change.rowId,
+                title: change.title,
+                text: change.text,
+              }, key);
+            else if (change.kind === "delete") {
               await post({
                 action: "row.delete",
                 pageId: change.pageId,
                 rowId: change.rowId,
-              }, key);
-            } catch (e) {
-              if (!(e instanceof HttpFailure && e.status === 404)) throw e;
-            }
-          } else {
-            try {
+              }, key).catch((e) => {
+                if (!(e instanceof HttpFailure && e.status === 404)) throw e;
+              });
+            } else {
               await post({
                 action: "row.update",
                 pageId: change.pageId,
                 rowId: change.rowId,
                 version: change.version,
                 cells: change.cells,
-              }, key);
-            } catch (e) {
-              if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
-                throw e;
-              const current = (await currentRows(change.pageId)).find(
-                (r) => r.id === change.rowId,
-              );
-              const merged = mergeChange(change, current);
-              if ("conflict" in merged) found.push(merged.conflict);
-              else if ("send" in merged)
-                // Another request than the first: a key of its own.
-                await post({
-                  action: "row.update",
-                  pageId: change.pageId,
-                  rowId: change.rowId,
-                  version: merged.version,
-                  cells: merged.send,
-                }, `${key.slice(0, 120)}-merged`);
+              }, key).catch(async (e) => {
+                if (!(e instanceof HttpFailure) || ![404, 409].includes(e.status))
+                  throw e;
+                const current = (await currentRows(change.pageId)).find(
+                  (r) => r.id === change.rowId,
+                );
+                const merged = mergeChange(change, current);
+                if ("conflict" in merged) found.push(merged.conflict);
+                else if ("send" in merged)
+                  // Another request than the first: a key of its own.
+                  await post({
+                    action: "row.update",
+                    pageId: change.pageId,
+                    rowId: change.rowId,
+                    version: merged.version,
+                    cells: merged.send,
+                  }, `${key.slice(0, 120)}-merged`);
+              });
             }
+          } catch (e) {
+            if (offline(e)) break;
+            const reason = friendlyError(e);
+            // Pages and files are kept with the reason (nothing is lost);
+            // a refused record change is discarded as before.
+            if (change.kind === "page" || change.kind === "upload") {
+              failById(change.id, reason);
+              continue;
+            }
+            notify(tr(`Offline-Änderung verworfen: ${reason}`, `Offline change discarded: ${reason}`));
+            if (change.kind === "create") dropStore(rowDocumentStore(userId, change.pageId, change.rowId));
           }
-        } catch (e) {
-          if (offline(e)) break;
-          const reason = friendlyError(e);
-          // Pages and files are kept with the reason (nothing is lost);
-          // a refused record change is discarded as before.
-          if (change.kind === "page" || change.kind === "upload") {
-            failById(change.id, reason);
-            continue;
-          }
-          notify(tr(`Offline-Änderung verworfen: ${reason}`, `Offline change discarded: ${reason}`));
-          if (change.kind === "create") dropStore(rowDocumentStore(userId, change.pageId, change.rowId));
+          removeById(change.id);
         }
-        removeById(change.id);
-      }
-    } finally {
+    };
+    await work().finally(async () => {
       running.current = false;
       setSyncing(false);
       if (found.length) storeConflicts((current) => [...current, ...found]);
@@ -593,7 +568,7 @@ export function useOfflineQueue<SyncResult>({
       );
       // The views have the created records now (else: after the next flush).
       if (synced && !queueRef.current.every(waiting)) store(queueRef.current.filter(waiting));
-    }
+    });
   }, [store, storeFailed, storeConflicts, notify, onSynced, sendPage, sendUpload, sendRowDocument, failById, removeById, userId]);
   const requestFlush = useCallback(() => {
     flush().catch(() => console.warn("Offline queue sync failed"));
@@ -690,11 +665,12 @@ export function OfflineConflicts({
   ) || t("Dieser Eintrag", "This record");
   const act = async (keepMine: boolean) => {
     setBusy(true);
-    try {
+    const work = async () => {
       await resolve(conflict, keepMine);
-    } finally {
+    };
+    await work().finally(() => {
       setBusy(false);
-    }
+    });
   };
   return (
     <Modal

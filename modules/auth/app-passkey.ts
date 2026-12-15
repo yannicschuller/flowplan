@@ -133,9 +133,11 @@ export async function waitForDesktopPasskey(
   for (;;) {
     await sleep(intervalMs);
     if (cancelled()) return "cancelled";
-    const answer = await ask().catch(() => null);
-    if (answer?.passkeys.some((p) => !known.has(p.id))) return "added";
-    if (answer?.status === "gone") return "gone";
+    const [probe] = await Promise.allSettled([ask()]);
+    if (probe.status === "fulfilled") {
+      if (probe.value?.passkeys.some((p) => !known.has(p.id))) return "added";
+      if (probe.value?.status === "gone") return "gone";
+    }
     if (now() - start >= limitMs) return "timeout";
   }
 }
