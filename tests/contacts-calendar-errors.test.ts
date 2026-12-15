@@ -265,17 +265,15 @@ test("a failed iCal check unlocks the wizard and saves only after a successful r
 });
 
 test("a sync's next try disappears once its time has passed, though the mapping did not change", async (t) => {
-  const realNow = Date.now;
-  t.after(() => { Date.now = realNow; });
   const nextAt = 1_800_000_600_000;
   const mapping = (failures: number) => ({
     id: "m", connectionId: "c", pageId: "p", pageTitle: "Plan", pageDeleted: false, viewId: "v", viewName: "View", viewMissing: false,
     calendarId: "cal", calendarName: "Work", lastSyncAt: 1, lastError: "Server answered 500.", failures, nextAt, events: 0, unsynced: {},
   });
-  Date.now = () => nextAt - 60_000;
+  t.mock.timers.enable({ apis: ["Date"], now: nextAt - 60_000 });
   const render = await mount(t, h(MappingStatus, { mapping: mapping(1) }));
   assert.match(document.body.textContent, /next try/);
-  Date.now = () => nextAt + 60_000;
+  t.mock.timers.setTime(nextAt + 60_000);
   await render(h(MappingStatus, { mapping: { ...mapping(1) } }));
   assert.doesNotMatch(document.body.textContent, /next try/);
 });

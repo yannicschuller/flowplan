@@ -5,7 +5,6 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { createServer as createHttpServer } from "node:http";
 import dns from "node:dns";
-import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tcpAddress } from "./helpers/tcp-address";
@@ -58,32 +57,24 @@ test("safeSend refuses internal IP addresses, which skip the lookup", async () =
     await assert.rejects(safeSend(url, "{}", {}), /Interne/, url);
 });
 
-test("a name with an IPv6 and an IPv4 address connects when the server answers on one family only", async () => {
-  // As "localhost" on GitHub's runners: ::1 first, 127.0.0.1 second, the
-  // server on 127.0.0.1 only. Every checked address goes to the connection
-  // (happy eyeballs), not just the first – which would be refused.
-  const server = createHttpServer((_req, res) => res.end("v4"));
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const real = dns.lookup;
-  const fake = ((host: string, options: unknown, callback: unknown) => {
-    if (host !== "dual.flowplan.test") return (real as (...a: unknown[]) => void)(host, options, callback);
-    const list = [
-      { address: "::1", family: 6 },
-      { address: "127.0.0.1", family: 4 },
-    ];
-    process.nextTick(() => (callback as (e: null, l: typeof list) => void)(null, list));
-  }) as typeof dns.lookup;
-  dns.lookup = fake;
-  syncBuiltinESMExports();
-  try {
-    const port = tcpAddress(server.address()).port;
-    const answer = await safeSend(`http://dual.flowplan.test:${port}/`, "", {}, { method: "GET", allowPrivate: true, maxBytes: 100 });
-    assert.equal(answer.body, "v4");
-    // The check still covers every address: an internal one refuses the name.
-    await assert.rejects(safeSend(`https://dual.flowplan.test:${port}/`, "", {}), /Interne/);
-  } finally {
-    dns.lookup = real;
-    syncBuiltinESMExports();
-    server.close();
+const localhost = await dns.promises.lookup("localhost", { all: true });
+const families = new Set(localhost.map((a) => a.family));
+
+test("a name with an IPv6 and an IPv4 address connects when the server answers on one family only", { skip: families.size < 2 && "localhost has one address family here" }, async () => {
+  // "localhost" (::1 and 127.0.0.1), a server on each address alone: one comes
+  // second, and every checked address goes to the connection (happy
+  // eyeballs), not just the first – which would be refused.
+  for (const { address } of localhost) {
+    const server = createHttpServer((_req, res) => res.end(address));
+    await new Promise<void>((done) => server.listen(0, address, done));
+    try {
+      const port = tcpAddress(server.address()).port;
+      const answer = await safeSend(`http://localhost:${port}/`, "", {}, { method: "GET", allowPrivate: true, maxBytes: 100 });
+      assert.equal(answer.body, address);
+      // The check still covers every address: an internal one refuses the name.
+      await assert.rejects(safeSend(`https://localhost:${port}/`, "", {}), /Interne/);
+    } finally {
+      server.close();
+    }
   }
 });

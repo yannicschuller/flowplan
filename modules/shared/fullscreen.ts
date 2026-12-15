@@ -18,20 +18,24 @@ export function enterFullscreen(el: Element | null | undefined) {
   if (!el || !el.isConnected || typeof el.requestFullscreen !== "function") return;
   settle(() => el.requestFullscreen());
 }
-export function leaveFullscreen() {
-  if (typeof document === "undefined" || !document.fullscreenElement || typeof document.exitFullscreen !== "function") return;
-  settle(() => document.exitFullscreen());
-}
-
 // Safari before 16.4 (iPad) only knows the webkit-prefixed calls.
 type WebkitElement = Element & { webkitRequestFullscreen?: () => Maybe };
-type WebkitDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Maybe };
+type FullscreenDocument<E> = {
+  fullscreenElement: E | null;
+  exitFullscreen?: () => Maybe;
+  webkitFullscreenElement?: E | null;
+  webkitExitFullscreen?: () => Maybe;
+};
+
+export function leaveFullscreen<E>(doc: FullscreenDocument<E>) {
+  const exit = doc.exitFullscreen;
+  if (!doc.fullscreenElement || typeof exit !== "function") return;
+  settle(() => exit.call(doc));
+}
 
 // What is full screen now (standard or webkit), or null.
-export function fullscreenElement(): Element | null {
-  if (typeof document === "undefined") return null;
-  const d: WebkitDocument = document;
-  return d.fullscreenElement || d.webkitFullscreenElement || null;
+export function fullscreenElement<E>(doc: FullscreenDocument<E>): E | null {
+  return doc.fullscreenElement || doc.webkitFullscreenElement || null;
 }
 
 // Asks for full screen and waits for the answer: true only once the
@@ -59,9 +63,8 @@ export async function requestFullscreen(el: Element | null | undefined): Promise
 }
 
 // leaveFullscreen() with the webkit fallback.
-export function exitAnyFullscreen() {
-  if (typeof document === "undefined") return;
-  const d: WebkitDocument = document;
-  if (d.fullscreenElement) return leaveFullscreen();
-  if (d.webkitFullscreenElement && typeof d.webkitExitFullscreen === "function") settle(() => d.webkitExitFullscreen!());
+export function exitAnyFullscreen<E>(doc: FullscreenDocument<E>) {
+  if (doc.fullscreenElement) return leaveFullscreen(doc);
+  const exit = doc.webkitExitFullscreen;
+  if (doc.webkitFullscreenElement && typeof exit === "function") settle(() => exit.call(doc));
 }

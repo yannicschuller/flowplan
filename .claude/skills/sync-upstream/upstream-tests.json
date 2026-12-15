@@ -2602,7 +2602,7 @@
     },
     "tests/browser/copy-refused.spec.ts": {
       "upstream": "14a2b3a4dbc549b035a883d2a3f43fe648818c05",
-      "fork": "e79d6041d74a89571e000e513bbfa4c3a3d03ba7"
+      "fork": "4779fd40feb65d2a97bcd94843855d31bcad0bbb"
     },
     "tests/browser/cover-unused.spec.ts": {
       "upstream": "65f327dad827d6a2fca9adb5412411d35f831e91",
@@ -2786,7 +2786,7 @@
     },
     "tests/browser/editor-layers-feedback.spec.ts": {
       "upstream": "1aaa39d96f1167f13b4291057d8e5d7bb28feea0",
-      "fork": "a73c91be18a7be9c87c11003ededfc4ded127813"
+      "fork": "0523541b1096ecedd07e55db300e0bfaf49a8b72"
     },
     "tests/browser/editor-links.spec.ts": {
       "upstream": "e1c99157552ffd08856eabbca054c117b79a8a74",
@@ -3814,7 +3814,7 @@
     },
     "tests/browser/record-dialog-menus.spec.ts": {
       "upstream": "8fec4a681b4e16aa0fcf57573570fbfec0aa84b5",
-      "fork": "b27e44fc12a20e6497cc2701217da3a332ddfd00"
+      "fork": "ba7cf1494a956a84cc711425d79b4329a6666d74"
     },
     "tests/browser/record-floating-menus.spec.ts": {
       "upstream": "00b798f8aa5059d7cb995b2310cffe1d46eb2d86",
@@ -5494,7 +5494,7 @@
     },
     "tests/fullscreen.test.ts": {
       "upstream": "16fb95e74ddf1a8be48bc32fe32dba43b4506734",
-      "fork": "3892a5a9dc680f0ced9bb8824bb307fc1a7ad699"
+      "fork": "445ef0229ed4c768661ea886cfff49824bbee43e"
     },
     "tests/fuzz-api.test.ts": {
       "upstream": "054e7b94b75ef0ded96c4322a48278c411c47789",
@@ -7046,7 +7046,7 @@
     },
     "tests/s3-content-length.test.ts": {
       "upstream": "18218599882d7bf627bfa749aa7f0b00cf04d6a3",
-      "fork": "1676238d47fff4628b19647efa0b67bf4b686782"
+      "fork": "ea47af389261e92f7ce47a512bfef28171e78ff3"
     },
     "tests/sample-space.test.ts": {
       "upstream": "8812a7e03cf62d397901cd7aacf86b8adb1be8ef",
@@ -7274,7 +7274,7 @@
     },
     "tests/ssrf-keepalive.test.ts": {
       "upstream": "b01af21d9242bfb5d0dad4e9b521712e5efe619e",
-      "fork": "8904921717996bec7edf75cbc77ed8ff7bfaddcd"
+      "fork": "7350bf15936d6e54b73f82cb602c60f04cbc8ce5"
     },
     "tests/staging-quota.test.ts": {
       "upstream": "311017072ba3020946e1ae5a9623444a18769e95",

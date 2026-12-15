@@ -24,21 +24,12 @@ test("entering full screen survives whatever the browser (or an extension) does"
 });
 
 test("leaving full screen only when something is full screen, and never throwing", () => {
-  const g = globalThis as { document?: unknown };
-  const before = g.document;
   let calls = 0;
-  try {
-    g.document = { fullscreenElement: null, exitFullscreen: () => { calls++; } };
-    leaveFullscreen();
-    assert.equal(calls, 0);
-    g.document = { fullscreenElement: {}, exitFullscreen: () => { calls++; return undefined; } };
-    leaveFullscreen();
-    g.document = { fullscreenElement: {}, exitFullscreen: () => { calls++; throw new Error("no"); } };
-    leaveFullscreen();
-    assert.equal(calls, 2);
-  } finally {
-    g.document = before;
-  }
+  leaveFullscreen({ fullscreenElement: null, exitFullscreen: () => { calls++; } });
+  assert.equal(calls, 0);
+  leaveFullscreen({ fullscreenElement: {}, exitFullscreen: () => { calls++; return undefined; } });
+  leaveFullscreen({ fullscreenElement: {}, exitFullscreen: () => { calls++; throw new Error("no"); } });
+  assert.equal(calls, 2);
 });
 
 test("requestFullscreen reports a grant only once the browser granted it (#730)", async () => {
@@ -61,20 +52,14 @@ test("requestFullscreen reports a grant only once the browser granted it (#730)"
 });
 
 test("fullscreenElement and exitAnyFullscreen know the webkit names", () => {
-  const g = globalThis as { document?: unknown };
-  const before = g.document;
   let exits = 0;
-  try {
-    const el = {};
-    g.document = { fullscreenElement: null, webkitFullscreenElement: el, webkitExitFullscreen: () => { exits++; } };
-    assert.equal(fullscreenElement(), el);
-    exitAnyFullscreen();
-    assert.equal(exits, 1);
-    g.document = { fullscreenElement: null, webkitFullscreenElement: null, webkitExitFullscreen: () => { exits++; } };
-    assert.equal(fullscreenElement(), null);
-    exitAnyFullscreen();
-    assert.equal(exits, 1);
-  } finally {
-    g.document = before;
-  }
+  const el = {};
+  const webkit = { fullscreenElement: null, webkitFullscreenElement: el, webkitExitFullscreen: () => { exits++; } };
+  assert.equal(fullscreenElement(webkit), el);
+  exitAnyFullscreen(webkit);
+  assert.equal(exits, 1);
+  const none = { fullscreenElement: null, webkitFullscreenElement: null, webkitExitFullscreen: () => { exits++; } };
+  assert.equal(fullscreenElement(none), null);
+  exitAnyFullscreen(none);
+  assert.equal(exits, 1);
 });
