@@ -296,6 +296,10 @@
   "modules/app-shell/ui/use-offline-journal.ts": [
    "app-shell"
   ],
+  "modules/app-shell/ui/use-page-selection.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/workspace-app.tsx": [
    "app-shell",
    "shared"
