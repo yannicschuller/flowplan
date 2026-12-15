@@ -128,7 +128,7 @@ test("notebook text: move and resize a box by its handles, also with the keyboar
   await page.keyboard.press("Enter");
   await expect(field).toBeFocused();
   await field.press("Enter");
-  await expect(Number(await text.getAttribute("x"))).toBeCloseTo(x1 + 10, 1);
+  expect(Number(await text.getAttribute("x"))).toBeCloseTo(x1 + 10, 1);
   await expect(text).toHaveAttribute("font-size", String(size1 + 1));
   // Saved like any change: there after a reload.
   await expect(page.getByText("Gespeichert").first()).toBeVisible({ timeout: 10_000 });
@@ -136,7 +136,7 @@ test("notebook text: move and resize a box by its handles, also with the keyboar
   await page.reload();
   await expect(page.locator(".notebook-sheet")).toHaveCount(1, { timeout: 30_000 });
   await expect(text).toHaveText("Move me");
-  await expect(Number(await text.getAttribute("x"))).toBeCloseTo(x1 + 10, 1);
+  expect(Number(await text.getAttribute("x"))).toBeCloseTo(x1 + 10, 1);
   await expect(text).toHaveAttribute("font-size", String(size1 + 1));
   expect(errors).toEqual([]);
 });

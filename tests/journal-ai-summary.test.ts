@@ -24,7 +24,7 @@ const { reviewPeriod, aiSummaryKey } = await import("../modules/shared/journal-n
 const { journalSummaryPrompt } = await import("../modules/ai/prompts");
 const { aiJournalSummaryResponse } = await import("../modules/ai/journal-summary");
 const { existingAiSummary } = await import("../modules/journal/journal-summary");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { journalSummaryInput } from "../modules/ai/journal-summary";
 import type { Identity, Page } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";

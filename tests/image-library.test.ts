@@ -2,7 +2,7 @@
 // (sealed, from the administration or PEXELS_API_KEY, never sent back), the
 // switch, who may use it, the thumbnails through the server, a chosen photo
 // stored like an upload with its attribution, the SSRF guard and the
-// limits. Pexels is the local mock (tests/pexels-mock.ts), never the network.
+// limits. Pexels is the local mock (tests/pexels.test-utils.ts), never the network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isZodRejection, rejectionStatus } from "./helpers/rejection";
@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
-import { EXIF_MARK, pexelsMock, photo } from "./pexels-mock";
+import { EXIF_MARK, pexelsMock, photo } from "./pexels.test-utils";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-image-library-"));

@@ -151,7 +151,7 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
   db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
   db.close();
-  const dm = await command({ action: "chat.dm.open", workspaceId: boot.workspace.id, userIds: [uid] });
+  await command({ action: "chat.dm.open", workspaceId: boot.workspace.id, userIds: [uid] });
   const context = await browser.newContext({
     viewport: page.viewportSize(),
     permissions: ["microphone", "camera"],

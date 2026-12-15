@@ -1,5 +1,5 @@
 // "KI: Titel erzeugen" (ai.title, #845): the title AI of #805 as a
-// workflow node – with the mock model (tests/helpers/ai-mock.ts). A record
+// workflow node – with the mock model (tests/helpers/ai.test-utils.ts). A record
 // from a form gets a title from its properties, pages from their document;
 // only empty and default titles are replaced unless "always"; the pattern
 // "[{Kategorie}] …", the length, the cleaning and the language; aiMayRead,
@@ -27,7 +27,7 @@ const { catalogJson } = await import("../modules/workflows/catalog");
 const { compactCatalog } = await import("../modules/workflows/ai-builder");
 const { titlePatternProblems, parseTitlePattern, fillTitlePattern, isDefaultTitle } = await import("../modules/workflows/title-pattern");
 const { cleanTitle, parseTitles, TITLE_LIMITS } = await import("../modules/shared/title-shared");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const S = await import("./helpers/workflow-setup");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.

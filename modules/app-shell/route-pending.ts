@@ -18,7 +18,7 @@ export type RoutePending = "page" | "settings" | "list";
  *  shape: the workspace decides (modules/app-shell/ui/workspace-app.tsx) and ends
  *  the wait either way. */
 export function routePendingFor(fragment: string): RoutePending | null {
-  if (/^page=/.test(fragment)) return "page";
+  if (fragment.startsWith("page=")) return "page";
   if (/^(settings|admin)(\/|$)/.test(fragment)) return "settings";
   if (/^(inbox|tasks|graph|trash|media|tags|collection|library)(\/|$)/.test(fragment)) return "list";
   return null;

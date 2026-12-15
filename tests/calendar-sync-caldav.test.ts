@@ -1,5 +1,5 @@
 // Calendar sync with CalDAV servers (#460, modules/calendar/calendar-sync.ts and
-// modules/calendar/caldav-client.ts) against the local mock in tests/caldav-server-mock.ts:
+// modules/calendar/caldav-client.ts) against the local mock in tests/caldav-server.test-utils.ts:
 // connecting with discovery, sync-collection and ctag/etag, If-Match /
 // If-None-Match, conflicts, rejected credentials. Real requests through the
 // SSRF-safe transport, to 127.0.0.1 only (FLOWPLAN_CALDAV_ALLOW_PRIVATE).
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Field, Identity, View } from "../modules/shared/types";
 import { Temporal } from "@js-temporal/polyfill";
-import { CalDavMock } from "./caldav-server-mock";
+import { CalDavMock } from "./caldav-server.test-utils";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calendar-caldav-"));

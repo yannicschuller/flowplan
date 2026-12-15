@@ -1,6 +1,6 @@
 // Flashcards phase 4 (docs/specs/flashcards.md §9): cards proposed by the AI
 // from a page, a selection, a file or text against a stub provider
-// (tests/helpers/ai-mock.ts) – the feature switches, robust JSON, every
+// (tests/helpers/ai.test-utils.ts) – the feature switches, robust JSON, every
 // card checked, limits, duplicates of the deck, nothing from pages the
 // person or the AI may not read – and the confirmed cards added as records.
 import { test, after } from "node:test";
@@ -22,7 +22,7 @@ const { createWorkspace, createPage } = await import("../modules/workspaces/seed
 const { identityFromToken } = await import("../modules/auth/auth");
 const { command, database } = await import("../modules/api/api");
 const { proposeFlashcards, addFlashcards, checkCard, frontKey, FLASHCARDS_SYSTEM, FLASHCARD_LIMITS } = await import("../modules/ai/flashcards");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");

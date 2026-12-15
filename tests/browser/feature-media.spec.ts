@@ -111,7 +111,7 @@ async function shot(page: Page, name: string) {
 
 test.describe("feature media on the cards", () => {
   test.skip(() => !process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "One run; the touch test makes its own context."));
+  test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "One run; the touch test makes its own context."));
   test.setTimeout(120_000);
 
   test("closed rows draw no picture; opening one draws and loads its still", async ({ browser }) => {

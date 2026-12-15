@@ -4877,7 +4877,7 @@ function TiptapSession({
           onSubmit={(e) => {
             e.preventDefault();
             const href = linkUrl.trim();
-            if (/^https?:\/\//.test(href) || /^mailto:/.test(href) || href.startsWith("/")) {
+            if (/^https?:\/\//.test(href) || href.startsWith("mailto:") || href.startsWith("/")) {
               if (editor && !editor.isDestroyed) {
                 // Someone may have edited the text meanwhile: then the
                 // selection decides again.

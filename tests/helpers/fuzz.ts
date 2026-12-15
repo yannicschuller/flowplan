@@ -684,7 +684,7 @@ function fieldValue(gen: Gen, world: World, field: string, plausible: boolean): 
   if (/^(userId|memberId|ownerId|assigneeId)$/.test(field)) return q(r.pick(Object.values(world.actors)).user.id);
   if (/^(fileId)$/.test(field)) return idOf([world.files.a], [world.files.b]);
   if (/^(fieldId|field|propertyId)$/.test(field)) return q(r.pick(world.fields));
-  if (/Ids$/.test(field) || field === "ids" || field === "pageIds" || field === "rowIds")
+  if (field.endsWith("Ids") || field === "ids" || field === "pageIds" || field === "rowIds")
     return `[${Array.from({ length: r.int(4) }, () => (field.startsWith("row") ? idOf(world.rows.a, world.rows.b) : idOf([...world.ids.own], world.ids.other))).join(",")}]`;
   if (/Id$|^id$/.test(field)) return idOf(world.ids.own, world.ids.other);
   if (field === "version" || /count|index|position|limit|offset|days|size|level|rating|minutes|seconds|order/i.test(field)) return r.chance(0.5) ? String(1 + r.int(4)) : gen.number();

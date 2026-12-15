@@ -23,7 +23,7 @@ const { writeWhiteboard } = await import("../modules/whiteboards/whiteboard");
 const { clusterNotes, summarizeBoard, generateStructure, splitNotes, boardText, CLUSTER_SYSTEM } = await import("../modules/ai/whiteboard");
 const wbAi = await import("../modules/whiteboards/whiteboard-ai");
 const { aiStatus } = await import("../modules/ai/resolve");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { AiInstanceSettings } from "../modules/ai/settings";
 import type { WhiteboardItem } from "../modules/whiteboards/whiteboard-model";

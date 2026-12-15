@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { readNumbers } from "../modules/files/sheet-numbers"
-import { NUMBERS_SHEETS, numbersFile } from "./helpers/numbers-fixture"
+import { NUMBERS_SHEETS, numbersFile } from "./helpers/numbers.fixture"
 
 test("a Numbers fixture written in Tokyo preserves date-only and timed cells", async () => {
   const zone = process.env.TZ

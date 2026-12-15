@@ -6,7 +6,7 @@
 // in: the preview route, "As database", "Convert to table", the database
 // import, "Neue Seite" → Datenbank → upload, and the search text. The
 // Numbers files are written by SheetJS at test time
-// (tests/helpers/numbers-fixture.ts); the crafted zips by yazl.
+// (tests/helpers/numbers.fixture.ts); the crafted zips by yazl.
 import { test } from "node:test";
 import { z } from "zod";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import type { Identity } from "../modules/shared/types";
-import { NUMBERS_BOOK, numbersFile } from "./helpers/numbers-fixture";
+import { NUMBERS_BOOK, numbersFile } from "./helpers/numbers.fixture";
 import { createdResult } from "./helpers/created-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-sheet-numbers-"));

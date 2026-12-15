@@ -30,7 +30,7 @@ const cites = await import("../modules/shared/meeting-cites");
 const meetings = await import("../modules/meetings/meetings");
 const { MEETING_COPY } = await import("../modules/meetings/meeting-store");
 const { meetingHtml } = await import("../modules/document-model/meeting-schema");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const { resolveAi } = await import("../modules/ai/resolve");
 const { webmClusters, webmHeader } = await import("../modules/transcription/webm");
 import * as Y from "yjs";

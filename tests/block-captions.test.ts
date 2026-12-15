@@ -29,7 +29,7 @@ const { exportPrintHtml } = await import("../modules/import-export/export-pdf");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { readExportZip } = await import("./helpers/read-export-zip");
 const { parseImport } = await import("../modules/import-export/importers");
-const { affineFileV2, note, page: affinePage, para } = await import("./helpers/affine-fixture");
+const { affineFileV2, note, page: affinePage, para } = await import("./helpers/affine.fixture");
 const { sampleWorkspace, IDS } = await import("./helpers/affine-sample");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.

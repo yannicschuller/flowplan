@@ -20,7 +20,7 @@ const { storeTranscribeChunk, finishTranscribeUpload, TRANSCRIBE_CHUNK_BYTES } =
 const { transcriptHtml, transcriptText, transcriptPassages } = await import("../modules/transcription/transcript");
 const { formatTimestamp } = await import("../modules/shared/format-timestamp");
 const { proposeActions, runActions } = await import("../modules/ai/actions");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 
 async function person(name: string): Promise<Identity> {

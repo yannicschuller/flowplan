@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
-import { stlCube } from "../helpers/model-fixtures";
-import { dxfPlan } from "../helpers/drawing-fixtures";
+import { stlCube } from "../helpers/model.fixture";
+import { dxfPlan } from "../helpers/drawing.fixture";
 import { gate } from "./frame-signals";
 
 // What the file viewers share (#721, #723, #725, #727, #728, #731):

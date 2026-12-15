@@ -1,9 +1,9 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { dxfPlan, fakeDwg } from "../helpers/drawing-fixtures";
+import { dxfPlan, fakeDwg } from "../helpers/drawing.fixture";
 
 // The drawing viewer (#384): a DXF or DWG file in a document is a card
-// that opens the viewer. The DXF plan (tests/helpers/drawing-fixtures.ts:
+// that opens the viewer. The DXF plan (tests/helpers/drawing.fixture.ts:
 // a red 100 × 50 mm room, furniture, text, a hatch) is drawn, its layers
 // go on and off, zoom and fit change the scale, and two clicks near the
 // room's corners snap to them and measure 100 mm; the paper turns dark. A

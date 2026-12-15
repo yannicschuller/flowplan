@@ -501,7 +501,7 @@ export default function ExpandViewer({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onDoubleClick={onDoubleClick}
-          onClick={(e) => {
+          onClick={() => {
             // A click beside the picture (not the end of a drag) closes it.
             if (beside.current && !dragged.current) onClose();
             beside.current = false;

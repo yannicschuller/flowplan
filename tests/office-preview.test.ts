@@ -6,7 +6,7 @@
 // size limit (413), the download's permissions, pictures only when a slide
 // or the document shows them (type sniffed), the published variant and the
 // document block. The files are built here from minimal XML
-// (tests/helpers/office-fixtures.ts).
+// (tests/helpers/office.fixture.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
-import { docx, odp, odt, pptx, zip } from "./helpers/office-fixtures";
+import { docx, odp, odt, pptx, zip } from "./helpers/office.fixture";
 import { diagramPng } from "./helpers/png";
 import { createdResult } from "./helpers/created-result";
 import { tokenResult } from "./helpers/token-result";

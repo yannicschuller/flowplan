@@ -18,11 +18,10 @@ keepInstanceAi();
 
 let actionSpace = "";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const shots = process.env.AI_LINKS_SCREENSHOTS || "";
 test.setTimeout(120_000);
 
 type Mock = { base: string; prompts: string[]; title: string; close: () => Promise<void> };
-async function startMock(foreign: string): Promise<Mock> {
+async function startMock(): Promise<Mock> {
   const mock: Mock = { base: "", prompts: [], title: "", close: async () => {} };
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -81,7 +80,7 @@ test("the writing assistant steps aside for its actions dialog (#400)", async ({
     return response.json();
   };
   actionSpace = boot.spaces[0].id;
-  const mock = await startMock(randomUUID());
+  const mock = await startMock();
   try {
     await command({ action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: mock.base, model: "mock", embeddingModel: "" } } });
     const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Werkstoffe ${Date.now()}`, kind: "document" })).id;

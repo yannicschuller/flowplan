@@ -63,7 +63,7 @@ export const providerOf = (id: ProviderId) => providers[id];
 const COVER_MAX_BYTES = 15 * 1024 * 1024;
 const THUMB_MAX_BYTES = 1024 * 1024;
 
-/* ---------- The fetch (replaceable in tests: tests/pexels-mock.ts, tests/image-providers-mock.ts) ---------- */
+/* ---------- The fetch (replaceable in tests: tests/pexels.test-utils.ts, tests/image-providers.test-utils.ts) ---------- */
 
 export type PexelsAnswer = LibraryAnswer;
 export type PexelsFetch = LibraryFetch;

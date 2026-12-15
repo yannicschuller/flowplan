@@ -57,7 +57,7 @@
       url,
       title: (metaContent(doc, ["og:title", "twitter:title"]) || doc.title || "").trim().slice(0, 300),
       description: metaContent(doc, ["description", "og:description", "twitter:description"]).slice(0, 2000),
-      favicon: /^https:/.test(favicon) ? favicon : "",
+      favicon: favicon.startsWith("https:") ? favicon : "",
       site: metaContent(doc, ["og:site_name"]),
     };
   }

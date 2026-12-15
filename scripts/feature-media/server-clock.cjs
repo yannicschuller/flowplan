@@ -11,6 +11,6 @@ if (Number.isFinite(start)) {
   globalThis.Date = new Proxy(RealDate, {
     construct: (target, args, newTarget) => (args.length ? Reflect.construct(target, args, newTarget) : Reflect.construct(target, [now()], newTarget)),
     apply: () => new RealDate(now()).toString(),
-    get: (target, prop, receiver) => (prop === "now" ? now : Reflect.get(target, prop, receiver)),
+    get: (target, prop) => (prop === "now" ? now : target[prop]),
   });
 }

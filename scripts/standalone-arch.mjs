@@ -43,7 +43,7 @@ const other = Object.values(cpus).filter((c) => c !== cpu);
 const work = mkdtempSync(join(tmpdir(), "standalone-arch-"));
 let swapped = 0;
 // Collected first: the loop replaces directories it would otherwise walk.
-for (const path of [...packages(join(dir, "node_modules"))]) {
+for (const path of Array.from(packages(join(dir, "node_modules")))) {
   const file = join(path, "package.json");
   if (!existsSync(file)) continue;
   const pkg = JSON.parse(readFileSync(file, "utf8"));

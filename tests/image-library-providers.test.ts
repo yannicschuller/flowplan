@@ -4,7 +4,7 @@
 // licences and attribution, its host allow-list for the full picture,
 // Pixabay with an administrator's key (never sent to browsers, only in the
 // API's query) and its 24-hour cache, the switch. The providers are local
-// mocks (tests/image-providers-mock.ts, tests/pexels-mock.ts), never the
+// mocks (tests/image-providers.test-utils.ts, tests/pexels.test-utils.ts), never the
 // network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,8 +12,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
-import { hit, providersMock, uuid, work } from "./image-providers-mock";
-import { EXIF_MARK, pexelsMock } from "./pexels-mock";
+import { hit, providersMock, uuid, work } from "./image-providers.test-utils";
+import { EXIF_MARK, pexelsMock } from "./pexels.test-utils";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-image-providers-"));
 delete process.env.PEXELS_API_KEY;

@@ -420,7 +420,7 @@ export function hasCleanup(effect: EffectFunction) {
 
 export function classifyEffect(effect: EffectFunction, stateSetters: ReadonlySet<string>): RemovableEffect | undefined {
   const { setup, cleanup } = splitBody(effect)
-  if (cleanup && (setup.length === 0 || setup.every((statement) => isCurrentAssignment(statement, true)))) return "unmountOnly"
+  if (cleanup && setup.every((statement) => isCurrentAssignment(statement, true))) return "unmountOnly"
   const leaves = leafStatements(setup)
   if (!cleanup && leaves.length > 0 && leaves.every((statement) => isCurrentAssignment(statement))) return "latestRef"
 

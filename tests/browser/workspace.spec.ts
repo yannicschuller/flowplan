@@ -35,7 +35,6 @@ fixedToolbarTest("workspace, documents, databases and mobile navigation", async 
   await page
     .getByRole("button", { name: "Seite erstellen", exact: true })
     .click();
-  const editor = page.getByRole("textbox", { name: "Dokumentinhalt" });
   await expect(page.locator(".tiptap")).toBeVisible();
   await page.locator(".tiptap").click();
   await page.keyboard.type("Gemeinsam planen und Ideen festhalten.");
@@ -1080,7 +1079,7 @@ test("saved template management renames, changes visibility, deletes and restore
 
 test("iOS web app metadata and push settings are available without prompting on page load", async ({
   page,
-}, testInfo) => {
+}) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.addInitScript(() => {
     const w = Object.assign(window, { notificationPrompts: 0 });

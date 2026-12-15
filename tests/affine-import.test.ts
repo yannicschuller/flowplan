@@ -1,5 +1,5 @@
 // AFFiNE import (#65): the workspace file (SQLite, versions 2 and 1) and
-// the snapshot ZIP, built in tests/helpers/affine-fixture.ts the way AFFiNE
+// the snapshot ZIP, built in tests/helpers/affine.fixture.ts the way AFFiNE
 // writes them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,9 +24,9 @@ const { englishMessage } = await import("../modules/i18n/i18n-errors");
 const { parseLinkedAttributes } = await import("../modules/databases/linked-views");
 const { whiteboardItems } = await import("../modules/whiteboards/whiteboard");
 const { portableMeta } = await import("../modules/documents/page-properties-server");
-const { affineFileV1, affineFileV2, list, note, page, para, sqlite, text, uid, PNG, PDF } = await import("./helpers/affine-fixture");
+const { affineFileV1, affineFileV2, list, note, page, para, sqlite, text, uid, PNG, PDF } = await import("./helpers/affine.fixture");
 import type { ABlock, DeltaOp } from "../modules/import-export/importers/affine-read";
-import type { BlockSpec, Workspace } from "./helpers/affine-fixture";
+import type { BlockSpec, Workspace } from "./helpers/affine.fixture";
 const { readAffineFile } = await import("../modules/import-export/importers/affine-read");
 const { importZip } = await import("../modules/import-export/zip-import");
 const { sampleWorkspace, IDS } = await import("./helpers/affine-sample");

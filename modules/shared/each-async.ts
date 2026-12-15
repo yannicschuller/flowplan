@@ -112,7 +112,7 @@ export async function forEachLimited<T, R>(items: Items<T>, limit: number, fn: (
 // provider layer either way, and the caller never reads the results.
 export async function mapLimited<T, U>(items: Items<T>, limit: number, fn: (item: T, index: number) => U | Promise<U>): Promise<U[]> {
   const array = list(items);
-  const out: U[] = new Array(array.length);
+  const out = Array.from<U>({ length: array.length });
   let next = 0;
   const lane = async () => {
     while (next < array.length) {

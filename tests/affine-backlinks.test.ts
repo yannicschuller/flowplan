@@ -2,7 +2,7 @@
 // workspace page. A document AFFiNE places nowhere that exactly one other
 // document links to (in its text) now goes below that document – unless
 // switched off in the import preview ("Dokumente mit genau einem Verweis
-// darunter einordnen"). Built with tests/helpers/affine-fixture.ts.
+// darunter einordnen"). Built with tests/helpers/affine.fixture.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -14,8 +14,8 @@ const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { bootstrap } = await import("../modules/api/api");
 const { importFromSource, parseImport } = await import("../modules/import-export/importers");
-const { affineFileV2, note, page, para } = await import("./helpers/affine-fixture");
-import type { Workspace } from "./helpers/affine-fixture";
+const { affineFileV2, note, page, para } = await import("./helpers/affine.fixture");
+import type { Workspace } from "./helpers/affine.fixture";
 
 const ROOT = "affine:root";
 const ref = (pageId: string) => ({ insert: " ", attributes: { reference: { type: "LinkedPage", pageId } } });

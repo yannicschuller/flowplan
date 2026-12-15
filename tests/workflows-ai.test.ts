@@ -1,5 +1,5 @@
 // Workflows wave 2 (#168, docs/specs/workflows.md §6.5, §9.8): the AI nodes
-// with a mock model (tests/helpers/ai-mock.ts) – the issue's example with an
+// with a mock model (tests/helpers/ai.test-utils.ts) – the issue's example with an
 // AI summary, the template "Formular → KI-Kategorie → Zuweisung", answers
 // outside the categories ("unclear"), a prompt-injection corpus that never
 // turns into an action, foreign text in marked blocks, aiMayRead on every
@@ -20,7 +20,7 @@ delete process.env.FLOWPLAN_AI;
 const { run, one, all } = await import("../modules/platform/db");
 const { drainWorkflows } = await import("../modules/workflows/queue");
 const { sourcesOf, frame, typedValue } = await import("../modules/workflows/nodes/ai");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const S = await import("./helpers/workflow-setup");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.

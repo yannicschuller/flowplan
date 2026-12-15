@@ -5,7 +5,7 @@
 // touch the network.
 import type { LibraryFetch } from "../modules/files/image-library";
 import type { JsonValue } from "../modules/shared/json-value";
-import { pngWithExif } from "./pexels-mock";
+import { pngWithExif } from "./pexels.test-utils";
 
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 export const work = (n: number, extra: Record<string, JsonValue> = {}) => ({

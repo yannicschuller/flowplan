@@ -16,7 +16,7 @@ const { one } = await import("../modules/platform/db");
 const { drainWorkflows } = await import("../modules/workflows/queue");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { workflowPost } = await import("../modules/workflows/rest");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const S = await import("./helpers/workflow-setup");
 const { act, owner, editor, node, chain, workflow, runsOf, wid, space } = S;
 

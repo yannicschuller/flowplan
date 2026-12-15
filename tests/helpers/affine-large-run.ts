@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Identity } from "../../modules/shared/types";
-import { affineFileV2, note, page, para, PNG } from "./affine-fixture";
+import { affineFileV2, note, page, para, PNG } from "./affine.fixture";
 
 // N documents with many paragraphs, a picture each and every tenth with a
 // picture on its whiteboard.

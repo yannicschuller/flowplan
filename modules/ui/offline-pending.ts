@@ -28,7 +28,7 @@ export function setPending(
     set.add(f.fileId);
     uploads.set(f.pageId, set);
   }
-  for (const listener of [...listeners]) listener();
+  for (const listener of Array.from(listeners)) listener();
 }
 // The page was made offline and is not on the server yet.
 export const isPendingPage = (pageId: string) => pages.has(pageId);
@@ -52,7 +52,7 @@ export function fileIdOf(src: string | null | undefined) {
 // The local copy of a file that waits (an object URL of its blob).
 export function setPreview(fileId: string, url: string) {
   previews.set(fileId, url);
-  for (const listener of [...(previewListeners.get(fileId) || [])]) listener(url);
+  for (const listener of Array.from(previewListeners.get(fileId) || [])) listener(url);
 }
 export const previewOf = (fileId: string) => previews.get(fileId) ?? null;
 export function onPreview(fileId: string, listener: (url: string) => void) {

@@ -132,10 +132,10 @@ export async function seedSnapshot(api, origin, dataDir, services) {
 
   // The other viewers (Tailwind unit U2): a workbook with two sheets, a
   // presentation and a text document, a 3D model and a drawing.
-  const { docx, pptx, zip } = await import("../tests/helpers/office-fixtures.ts");
+  const { docx, pptx, zip } = await import("../tests/helpers/office.fixture.ts");
   const { diagramPng } = await import("../tests/helpers/png.ts");
-  const { stlCube } = await import("../tests/helpers/model-fixtures.ts");
-  const { dxfPlan } = await import("../tests/helpers/drawing-fixtures.ts");
+  const { stlCube } = await import("../tests/helpers/model.fixture.ts");
+  const { dxfPlan } = await import("../tests/helpers/drawing.fixture.ts");
   const png = diagramPng(320, 200);
   const viewers = await command({ action: "page.create", ...where, title: "Viewer", kind: "document" });
   const octet = "application/octet-stream";
@@ -896,7 +896,7 @@ async function seedForms(api, command, where) {
 }
 
 // A workbook of two sheets (as tests/browser/sheet-viewer.spec.ts): a header
-// row, text, numbers, a date and a formula; `zip` from tests/helpers/office-fixtures.ts.
+// row, text, numbers, a date and a formula; `zip` from tests/helpers/office.fixture.ts.
 async function workbook(zip) {
   const NS = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
   const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -3399,7 +3399,7 @@ const studyDecksPurge = async (command, ids, admin) => {
   // Each deck on its own: one that fails leaves the others purged, and stays
   // listed; the state then fails with every error.
   const errors = [];
-  for (const pageId of [...STUDY.decks]) {
+  for (const pageId of STUDY.decks.slice()) {
     try {
       await command({ action: "page.delete", pageId });
       await command({ action: "page.purge", pageId });
@@ -3487,7 +3487,7 @@ const studyFocusSeed = async (command, ids, { api }) => {
 };
 const studyFocusPurge = async (command, ids, admin) => {
   const errors = [];
-  for (const pageId of [...FOCUS.decks]) {
+  for (const pageId of FOCUS.decks.slice()) {
     try {
       await command({ action: "page.delete", pageId });
       await command({ action: "page.purge", pageId });
@@ -3585,7 +3585,7 @@ const studyViewSeed = async (command, ids, { api }) => {
 };
 const studyViewPurge = async (command, ids, admin) => {
   const errors = [];
-  for (const pageId of [...STUDY_VIEW.decks]) {
+  for (const pageId of STUDY_VIEW.decks.slice()) {
     try {
       await command({ action: "page.delete", pageId });
       await command({ action: "page.purge", pageId });
@@ -4222,7 +4222,7 @@ const studyToolsSeed = async (command, ids, { api, origin }) => {
 };
 const studyToolsPurge = async (command, ids, admin) => {
   const errors = [];
-  for (const pageId of [...TOOLS.decks]) {
+  for (const pageId of TOOLS.decks.slice()) {
     try {
       await command({ action: "page.delete", pageId });
       await command({ action: "page.purge", pageId });
@@ -4254,7 +4254,7 @@ const studyImport = async (page, ctx) => {
 };
 // The Anki wizard with a package read: contents, sub-decks, note types and their fields.
 const studyAnki = async (page, ctx) => {
-  const { ankiPackage, sampleFixture } = await import("../tests/helpers/anki-fixture.ts");
+  const { ankiPackage, sampleFixture } = await import("../tests/helpers/anki.fixture.ts");
   await go(page, ctx, "#study");
   await page.getByRole("button", { name: ja("Import from Anki") }).click();
   const wizard = page.getByRole("dialog", { name: ja("Import from Anki") });

@@ -208,7 +208,7 @@ test("a drawing block inserted at the end of a long page shows its top on a tabl
     const pane = (await scroller.boundingBox())!;
     const bar = (await tools.boundingBox())!;
     const surface = (await block.locator(".ink-block-surface").boundingBox())!;
-    const height = (await page.viewportSize())!.height;
+    const height = page.viewportSize()!.height;
     return bar.y >= pane.y && surface.y > bar.y && surface.y + 40 <= Math.min(pane.y + pane.height, height);
   };
   await expect.poll(topSeen).toBe(true);

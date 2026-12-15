@@ -16,7 +16,7 @@ export const subscribeActiveCall = (listener: () => void) => {
 export const publishActiveCall = (value: unknown) => {
   const current = state();
   current.value = value;
-  for (const listener of [...current.listeners]) listener();
+  for (const listener of Array.from(current.listeners)) listener();
 };
 // The value last published, typed by the reader.
 export const readActiveCall = <T>() => state().value as T | null;

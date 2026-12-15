@@ -7,14 +7,14 @@
 // varints, bad Snappy, nesting, fields and time), encrypted, password-
 // protected and iWork '09 files refused; the Office preview's routes with
 // the pictures sniffed; the search text; the Word import of .pages files.
-// The files are written at test time (tests/helpers/pages-fixture.ts).
+// The files are written at test time (tests/helpers/pages.fixture.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
-import { LETTER, iwaChunk, iwaFile, pagesFile, pagesParts, pb, snappyLiterals, varint, zipOf } from "./helpers/pages-fixture";
+import { LETTER, iwaChunk, iwaFile, pagesFile, pagesParts, pb, snappyLiterals, varint, zipOf } from "./helpers/pages.fixture";
 import { diagramPng } from "./helpers/png";
 import { createdResult } from "./helpers/created-result";
 

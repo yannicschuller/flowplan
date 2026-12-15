@@ -4,7 +4,7 @@
 // provider (modules/ai/resolve.ts), own providers unaffected, a rule for
 // another provider kind inactive, and the administration's editor
 // (admin.aiRule, modules/ai/admin-rule.ts) writing the quota rules of the
-// limits table – no second store. Stub provider (tests/helpers/ai-mock.ts).
+// limits table – no second store. Stub provider (tests/helpers/ai.test-utils.ts).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -32,7 +32,7 @@ const { recognizeHandwriting } = await import("../modules/ai/handwriting");
 const { aiWriteResponse } = await import("../modules/ai/write");
 const { aiSummaryResponse } = await import("../modules/ai/summarize");
 const { forgetAiPerson } = await import("../modules/platform/metrics");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { ModelRule, QuotaRule } from "../modules/shared/quota-shared";
 

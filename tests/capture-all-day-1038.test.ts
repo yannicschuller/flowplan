@@ -5,7 +5,7 @@
 // fill the other end of the range with the same day (capture-parse.ts
 // allDayRange()), and the calendar sync (modules/calendar/calendar-sync.ts) sends the
 // record as an all-day event: DTSTART;VALUE=DATE, DTEND the next day.
-// Against the local CalDAV mock (tests/caldav-server-mock.ts), 127.0.0.1 only.
+// Against the local CalDAV mock (tests/caldav-server.test-utils.ts), 127.0.0.1 only.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Field, Identity, View } from "../modules/shared/types";
-import { CalDavMock } from "./caldav-server-mock";
+import { CalDavMock } from "./caldav-server.test-utils";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-all-day-"));

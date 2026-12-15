@@ -71,7 +71,7 @@ function files(path, out = []) {
   }
   if (s.isDirectory()) {
     for (const name of readdirSync(full)) if (name !== "node_modules" && !name.startsWith(".")) files(join(path, name), out);
-  } else if (/\.(ts|tsx|mjs|js)$/.test(path) && !/\.d\.ts$/.test(path)) out.push(path);
+  } else if (/\.(ts|tsx|mjs|js)$/.test(path) && !path.endsWith(".d.ts")) out.push(path);
   return out;
 }
 

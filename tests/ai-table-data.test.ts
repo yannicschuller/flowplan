@@ -20,7 +20,7 @@ const { aiWriteResponse } = await import("../modules/ai/write");
 const { prepareAsk } = await import("../modules/ai/ask");
 const { namedDatabases, linkedPageIds, databaseContext, DATABASE_CONTEXT_LIMITS } = await import("../modules/ai/database-context");
 const { DATABASES_HEADER, decodeDatabaseNotes } = await import("../modules/ai/database-note");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Field, Identity, Row } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 
