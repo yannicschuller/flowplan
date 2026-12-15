@@ -3,7 +3,7 @@ import type { JsonValue } from "@/modules/shared/json-value";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
 import type { Page, Bootstrap, PageKind } from "@/modules/shared/types";
 import type { useT } from "@/modules/i18n/ui/i18n";
-import type { usePageSelection } from "./use-page-selection";
+import type { usePageSelection } from "./page-selection/use-page-selection";
 import { type PageLocation, pageLocationHash } from "@/modules/ui/page-location";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { Screen } from "./screen";

@@ -471,7 +471,7 @@ import { useFilePageDrops } from "./use-file-page-drops";
 import { useDocListPlace } from "./use-doc-list-place";
 import { paletteActions } from "./palette-actions";
 import { openQuickCapture } from "./open-quick-capture";
-import { usePageSelection } from "./use-page-selection";
+import { usePageSelection } from "./page-selection/use-page-selection";
 import { SaveTemplateDialog } from "./templates/save-template-dialog";
 import { TemplateGallery } from "./templates/template-gallery";
 import { VersionHistoryDialog } from "./version-history-dialog";

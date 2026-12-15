@@ -266,6 +266,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/page-selection/use-page-selection.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/page-tree-row.tsx": [
    "app-shell",
    "shared"
@@ -311,10 +315,6 @@
   ],
   "modules/app-shell/ui/use-offline-journal.ts": [
    "app-shell"
-  ],
-  "modules/app-shell/ui/use-page-selection.tsx": [
-   "app-shell",
-   "shared"
   ],
   "modules/app-shell/ui/version-history-dialog.tsx": [
    "app-shell",

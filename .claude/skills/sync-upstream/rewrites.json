@@ -77818,7 +77818,7 @@
       ],
       "to": [
         "modules/app-shell/ui/workspace-app.tsx",
-        "modules/app-shell/ui/use-page-selection.tsx"
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx"
       ],
       "note": "Untangle (workspace-app): usePageSelection owns what is done with several selected pages of the sidebar: range selection in sidebar order (flatPages), clearing it, the selection menu items, the bulk move dialog's targets, the space check before a move that brings tags or properties (movingChecked, #136) and the bulk actions (bulkPages, #275, #675, #926). The selection state stays in WorkspaceApp. The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
     },

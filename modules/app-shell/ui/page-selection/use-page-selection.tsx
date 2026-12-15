@@ -5,7 +5,7 @@ import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope"
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import { PAGES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { runWorkspaceAction } from "./background-tasks";
+import { runWorkspaceAction } from "../background-tasks";
 import { Lock, LockOpen, Star, Archive, Link as LinkIcon } from "@phosphor-icons/react";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { api } from "@/modules/ui/ui/ui";
