@@ -1465,7 +1465,7 @@
       "to": [
         "tests/i18n.test.ts"
       ],
-      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.warn with a node:test spy that still logs instead of replacing it (no-test-doubles)."
     },
     {
       "from": "tests/icon-weights.test.ts",
@@ -12028,7 +12028,7 @@
       "to": [
         "tests/single-instance.test.ts"
       ],
-      "note": "Fork fix 980a444 (modules/platform/cluster/single-instance.ts creates flowplan_meta before reading it): an added PostgreSQL test, the first check on a database without flowplan_meta yet takes the lock and does not fail. Upstream's tests are unchanged; port an upstream edit keeping the added test. Run push in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Fork fix 980a444 (modules/platform/cluster/single-instance.ts creates flowplan_meta before reading it): an added PostgreSQL test, the first check on a database without flowplan_meta yet takes the lock and does not fail. Upstream's tests are unchanged; port an upstream edit keeping the added test. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.error with node:test spies that still log, and let console.log print, instead of replacing them (no-test-doubles)."
     },
     {
       "from": "app/study.css",
@@ -16890,7 +16890,7 @@
       "to": [
         "tests/offline-app.test.ts"
       ],
-      "note": "Untangle (offline, 2026-12-11): the 'off: nothing is kept' check waits 10 ms like the later ones; appOfflineFetch keeps answers without awaiting, so the check could not fail before. Remove the redundant cast through unknown for the image element's removed attributes while retaining the target type. Install the offline window fixture and typed fetch handlers and restore the original globals in order. Run set in block callbacks and return undefined explicitly to preserve the inferred return type. Check worker request and row handlers, type cache operations, observe actual image attribute removal and verify the PDF response survives a rejected cache write."
+      "note": "Untangle (offline, 2026-12-11): the 'off: nothing is kept' check waits 10 ms like the later ones; appOfflineFetch keeps answers without awaiting, so the check could not fail before. Remove the redundant cast through unknown for the image element's removed attributes while retaining the target type. Install the offline window fixture and typed fetch handlers and restore the original globals in order. Run set in block callbacks and return undefined explicitly to preserve the inferred return type. Check worker request and row handlers, type cache operations, observe actual image attribute removal and verify the PDF response survives a rejected cache write. The app files and the refresh are fetched over real HTTP from a 127.0.0.1 server through happy-dom's fetch (tests/helpers/page-origin.ts) instead of a replaced fetch (no-test-doubles)."
     },
     {
       "from": "modules/offline/offline-create.ts",
@@ -20914,7 +20914,7 @@
       "to": [
         "tests/block-ids-undo.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/toggle-comman, modules/editor-kit/block-shortcuts, modules/documents/block-shortcuts). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/toggle-comman, modules/editor-kit/block-shortcuts, modules/documents/block-shortcuts). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/block-indent.test.ts",
@@ -20922,7 +20922,7 @@
       "to": [
         "tests/block-indent.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/block-links.test.ts",
@@ -20938,7 +20938,7 @@
       "to": [
         "tests/block-turn.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values."
+      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/browser/ai-ask-suggestions.spec.ts",
@@ -21127,7 +21127,7 @@
       "to": [
         "tests/edge-swipe.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles)."
     },
     {
       "from": "tests/flow-diagram.test.ts",
@@ -21307,7 +21307,7 @@
       "to": [
         "tests/list-move-editor.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-server, modules/editor-kit/block-shortcuts, modules/documents/block-shortcuts). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-server, modules/editor-kit/block-shortcuts, modules/documents/block-shortcuts). Only import paths and grouping differ. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/list-move.test.ts",
@@ -21605,7 +21605,7 @@
       "to": [
         "tests/table-commands.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Drop the redundant cast because TypeScript already infers EditorState. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values."
+      "note": "Local main keeps its test imports after module splits (modules/document-mo, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import). Only import paths and grouping differ. Drop the redundant cast because TypeScript already infers EditorState. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/tabs-block.test.ts",
@@ -22984,7 +22984,7 @@
       "to": [
         "tests/stale-copy.test.ts"
       ],
-      "note": "Cover a failed lazy view chunk after load but before the delayed boot check."
+      "note": "Cover a failed lazy view chunk after load but before the delayed boot check. noticeBuild reads the build from a real meta element and dispatches on a happy-dom window instead of stand-in document and window objects (no-test-doubles)."
     },
     {
       "from": "tests/helpers/git-http-server.mjs",
@@ -23131,7 +23131,7 @@
       "to": [
         "tests/browser/inline-comments.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. HTML and SVG elements both expose focus. Store and read the copied comment link through a local string property. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. HTML and SVG elements both expose focus. Store and read the copied comment link through a local string property. Require a string action on forwarded command inputs and keep the payload intact. Copy the comment link into Chromium's real clipboard (clipboard permissions) and read it back instead of a stand-in clipboard (no-test-doubles)."
     },
     {
       "from": "tests/browser/linked-databases.spec.ts",
@@ -38417,7 +38417,7 @@
       "to": [
         "tests/browser/image-copy-button.spec.ts"
       ],
-      "note": "Enable the fixed toolbar for the demo account and target its image copy button directly, without waiting for new-account onboarding. Cast the existing browser API directly to the test override type. Install the clipboard item stand-in and typed copy log before recording image formats. Require the editor before inserting the image for the copy button test."
+      "note": "Enable the fixed toolbar for the demo account and target its image copy button directly, without waiting for new-account onboarding. Cast the existing browser API directly to the test override type. Install the clipboard item stand-in and typed copy log before recording image formats. Require the editor before inserting the image for the copy button test. Copy into Chromium's real clipboard (clipboard permissions) and read its item types back instead of a stand-in clipboard (no-test-doubles)."
     },
     {
       "from": "tests/browser/indent.spec.ts",
@@ -38433,7 +38433,7 @@
       "to": [
         "tests/browser/ipad-app.spec.ts"
       ],
-      "note": "Expose iPadOS to platform detection and verify that the native sidebar command and keyboard event both use Command+Option+B. Install the iPad bridge and call log and require the shortcut API before invoking each action."
+      "note": "Expose iPadOS to platform detection and verify that the native sidebar command and keyboard event both use Command+Option+B. Install the iPad bridge and call log and require the shortcut API before invoking each action. Chromium reports iPadOS through client hints emulation (CDP Emulation.setUserAgentOverride) instead of a redefined navigator.userAgentData (no-test-doubles)."
     },
     {
       "from": "tests/browser/ipad-keyboard-topbar.spec.ts",
@@ -43387,7 +43387,7 @@
       "to": [
         "tests/browser/trash-loading.spec.ts"
       ],
-      "note": "Check the optional test properties with a Window annotation. Read or set the optional emptySeen property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that workspace.create returns a string ID. Read the optional empty-state flag and preserve false when the observer has seen nothing."
+      "note": "Check the optional test properties with a Window annotation. Read or set the optional emptySeen property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that workspace.create returns a string ID. Read the optional empty-state flag and preserve false when the observer has seen nothing. The late trash files answer comes from the real server (none in the new workspace) instead of a routed empty list (no-test-doubles)."
     },
     {
       "from": "tests/browser/whiteboard-cursors.spec.ts",
@@ -43876,7 +43876,7 @@
       "to": [
         "tests/cluster-shared-state.test.ts"
       ],
-      "note": "Drop redundant casts because TypeScript already infers InstanceType<typeof HttpError> and z.ZodError. Narrow failed job outcomes and validate raw HTTP, Zod and plain errors before comparing their status, text and paths. Keep Redis fallback logging and waits."
+      "note": "Drop redundant casts because TypeScript already infers InstanceType<typeof HttpError> and z.ZodError. Narrow failed job outcomes and validate raw HTTP, Zod and plain errors before comparing their status, text and paths. Keep Redis fallback logging and waits. Observe console.error with a node:test spy that still logs instead of replacing it (no-test-doubles)."
     },
     {
       "from": "tests/comments-module.test.ts",
@@ -43932,7 +43932,7 @@
       "to": [
         "tests/frame-tabs.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the global properties used by frame tabs while retaining the target type. Limit storage setup and deletion to the two optional browser storage properties. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Remove the redundant cast through unknown for the global properties used by frame tabs while retaining the target type. Limit storage setup and deletion to the two optional browser storage properties. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. forgetTabLayouts runs against happy-dom's sessionStorage and localStorage instead of Map-backed stand-ins, and the previous globals are put back (no-test-doubles)."
     },
     {
       "from": "tests/fullscreen.test.ts",
@@ -44006,7 +44006,7 @@
       "to": [
         "tests/motion-leaving.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis."
+      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles)."
     },
     {
       "from": "tests/motion.test.ts",
@@ -44014,7 +44014,7 @@
       "to": [
         "tests/motion.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the window and matchMedia stubs while retaining the target type."
+      "note": "Remove the redundant cast through unknown for the window and matchMedia stubs while retaining the target type. The global matchMedia that must be ignored is happy-dom's real one instead of a stand-in (no-test-doubles)."
     },
     {
       "from": "tests/optimistic.test.ts",
@@ -47634,7 +47634,7 @@
       "to": [
         "tests/list-keys.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for KeyboardEvent without double assertions. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Use the installed Happy DOM window for KeyboardEvent without double assertions. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/list-title-resizer.test.ts",
@@ -47661,7 +47661,7 @@
       "to": [
         "tests/pointer-drag-frames.test.ts"
       ],
-      "note": "Save the named drag globals using literal keys and assign hit testing directly while keeping the window binding. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use the fixture card type for the preview div created in pointer-drag.ts. The existing assertion narrows the nullable happy-dom result. Create and query drag elements through the mounted document and require HTMLElement instances for the handle, card and preview before checking movement and transforms."
+      "note": "Save the named drag globals using literal keys and assign hit testing directly while keeping the window binding. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use the fixture card type for the preview div created in pointer-drag.ts. The existing assertion narrows the nullable happy-dom result. Create and query drag elements through the mounted document and require HTMLElement instances for the handle, card and preview before checking movement and transforms. The drag runs on happy-dom's animation frames, awaited per frame, instead of hand-run stand-in frames (no-test-doubles)."
     },
     {
       "from": "tests/protected-offline-copy.test.ts",
@@ -47679,7 +47679,7 @@
       "to": [
         "tests/remote-selection.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
     },
     {
       "from": "tests/toolbar-format.test.ts",
@@ -49707,7 +49707,7 @@
       "to": [
         "tests/discovery-panels-prefs.test.ts"
       ],
-      "note": "Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles)."
     },
     {
       "from": "tests/draw-block-actions.test.ts",
@@ -49743,7 +49743,7 @@
       "to": [
         "tests/pg-failover.test.ts"
       ],
-      "note": "Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type the existing pool response rows, query timeout and rejection metadata. Keep all retry, rollback, connection and real backend checks. Use unconnected pg.Client and pg.Pool subclasses with typed in-memory query results, tracked releases and overridden acquisition and shutdown so failover tests exercise a compatible pool without opening a connection."
+      "note": "Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type the existing pool response rows, query timeout and rejection metadata. Keep all retry, rollback, connection and real backend checks. Use unconnected pg.Client and pg.Pool subclasses with typed in-memory query results, tracked releases and overridden acquisition and shutdown so failover tests exercise a compatible pool without opening a connection. Let console.warn print instead of silencing it, and observe the failover warning with a node:test spy (no-test-doubles)."
     },
     {
       "from": "tests/server-restart.test.ts",

@@ -193,15 +193,11 @@ test("parallel AI answers per person: shared through Redis in cluster mode, slot
   delete process.env.REDIS_URL;
 });
 
-test("parallel AI answers: without Redis each instance counts on its own (logged once)", async () => {
+test("parallel AI answers: without Redis each instance counts on its own (logged once)", async (t) => {
   await closeBus();
   // Nothing listens there.
   process.env.REDIS_URL = "redis://127.0.0.1:1/0";
-  const errors: string[] = [];
-  const error = console.error;
-  console.error = (...line: unknown[]) => {
-    errors.push(line.map(String).join(" "));
-  };
+  const logged = t.mock.method(console, "error");
   try {
     await inCluster(async () => {
       const user = "ai-no-redis";
@@ -211,9 +207,10 @@ test("parallel AI answers: without Redis each instance counts on its own (logged
       for (const release of slots) release!();
     });
   } finally {
-    console.error = error;
+    logged.mock.restore();
     delete process.env.REDIS_URL;
     await closeBus();
   }
+  const errors = logged.mock.calls.map((call) => call.arguments.map(String).join(" "));
   assert.equal(errors.filter((line) => /Redis unavailable, parallel AI answers are counted per instance/.test(line)).length, 1);
 });

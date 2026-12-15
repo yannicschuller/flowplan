@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Window } from "happy-dom";
 import {
   forgetTabLayouts,
   tabsStoreKey,
@@ -530,29 +531,13 @@ test("groups are kept and read back; older layouts and junk load", () => {
 
 // #950: "Zur Startseite" on the error screen forgets the kept layouts, so a
 // restored tab cannot bring the failing place back on the next start.
-test("forgetTabLayouts removes only the kept tab layouts of both storages", () => {
-  const fake = () => {
-    const m = new Map<string, string>();
-    return {
-      get length() { return m.size; },
-      key: (i: number) => [...m.keys()][i] ?? null,
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        m.set(k, v);
-        return undefined;
-      },
-      removeItem: (k: string) => {
-        m.delete(k);
-        return undefined;
-      },
-      clear: () => m.clear(),
-      keys: () => [...m.keys()],
-    };
-  };
-  const g: Partial<Pick<typeof globalThis, "sessionStorage" | "localStorage">> = globalThis;
-  const session = fake(), local = fake();
-  g.sessionStorage = session;
-  g.localStorage = local;
+test("forgetTabLayouts removes only the kept tab layouts of both storages", async () => {
+  const win = new Window({ url: "https://flowplan.test/" });
+  const session = win.sessionStorage, local = win.localStorage;
+  const keys = (storage: Storage) => Array.from({ length: storage.length }, (_, i) => storage.key(i));
+  const storages = { sessionStorage: session, localStorage: local };
+  const before = Object.keys(storages).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  for (const [key, value] of Object.entries(storages)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   try {
     for (const s of [session, local]) {
       s.setItem(tabsStoreKey("u1", "w1"), "{}");
@@ -560,10 +545,13 @@ test("forgetTabLayouts removes only the kept tab layouts of both storages", () =
       s.setItem("flowplan-theme", "dark");
     }
     forgetTabLayouts();
-    assert.deepEqual(session.keys(), ["flowplan-theme"]);
-    assert.deepEqual(local.keys(), ["flowplan-theme"]);
+    assert.deepEqual(keys(session), ["flowplan-theme"]);
+    assert.deepEqual(keys(local), ["flowplan-theme"]);
   } finally {
-    delete g.sessionStorage;
-    delete g.localStorage;
+    for (const [key, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await win.happyDOM.close();
   }
 });

@@ -183,20 +183,22 @@ test("every row's recipient of a notification insert, read by the depth of the p
   assert.deepEqual(notificationParamIndexes("INSERT INTO notifications(id,user_id) VALUES(?,'fixed'),(?,?)"), [2]);
 });
 
-test("a notification insert of several rows tells every recipient", async () => {
-  const told: string[] = [];
-  const hooks: typeof globalThis & { flowplanNotificationHook?: (userId: string) => void } = globalThis;
-  const before = hooks.flowplanNotificationHook;
+test("a notification insert of several rows tells every recipient", async (t) => {
+  const holder: typeof globalThis & { flowplanNotificationHook?: (userId: string) => void } = globalThis;
+  const nudge = holder.flowplanNotificationHook;
+  assert.ok(nudge, "the live nudge of new notifications is registered");
+  const hooks = Object.assign(holder, { flowplanNotificationHook: nudge });
   for (const uid of ["u1", "u2"]) await db.run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", uid, uid, uid, `${uid}@example.test`);
-  hooks.flowplanNotificationHook = (userId) => told.push(userId);
+  const nudges = t.mock.method(hooks, "flowplanNotificationHook");
   try {
     await orm.insert(notificationsTable).values([
       { id: "n1", user_id: "u1", body: "a" },
       { id: "n2", user_id: "u2", body: "b" },
     ]);
   } finally {
-    hooks.flowplanNotificationHook = before;
+    nudges.mock.restore();
   }
+  const told = nudges.mock.calls.map((call) => call.arguments[0]);
   assert.deepEqual(told.sort(), ["u1", "u2"]);
 });
 
@@ -211,19 +213,21 @@ test("a notification insert's rows are found past comments, dollar-quoted and E-
   assert.deepEqual(notificationParamIndexes("INSERT INTO notifications(id,user_id,body) VALUES(?, /* who */ ? -- them\n, ?)"), [1]);
 });
 
-test("a two-row notification insert with a comment, run as SQL, tells both recipients", async () => {
-  const told: string[] = [];
-  const hooks: typeof globalThis & { flowplanNotificationHook?: (userId: string) => void } = globalThis;
-  const before = hooks.flowplanNotificationHook;
+test("a two-row notification insert with a comment, run as SQL, tells both recipients", async (t) => {
+  const holder: typeof globalThis & { flowplanNotificationHook?: (userId: string) => void } = globalThis;
+  const nudge = holder.flowplanNotificationHook;
+  assert.ok(nudge, "the live nudge of new notifications is registered");
+  const hooks = Object.assign(holder, { flowplanNotificationHook: nudge });
   for (const uid of ["u3", "u4"]) await db.run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", uid, uid, uid, `${uid}@example.test`);
-  hooks.flowplanNotificationHook = (userId) => told.push(userId);
+  const nudges = t.mock.method(hooks, "flowplanNotificationHook");
   try {
     await db.run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,? /* ) */), -- next\n(?,?,?)", "n3", "u3", "a", "n4", "u4", "b");
     // PostgreSQL: a dollar-quoted body with a ")" in it.
     if (db.backend === "postgres") await db.run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,$$ ) $$), (?,?,'b')", "n5", "u4", "n6", "u3");
   } finally {
-    hooks.flowplanNotificationHook = before;
+    nudges.mock.restore();
   }
+  const told = nudges.mock.calls.map((call) => call.arguments[0]);
   assert.deepEqual(told, db.backend === "postgres" ? ["u3", "u4", "u4", "u3"] : ["u3", "u4"]);
 });
 

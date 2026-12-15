@@ -552,23 +552,11 @@ test("comment notification links open exact row threads, survive reload and supp
     await expect(
       f.other.locator(".inline-comment-panel blockquote"),
     ).toHaveText("Bravo");
-    await f.other.evaluate(() => {
-      Object.defineProperty(navigator, "clipboard", {
-        configurable: true,
-        value: {
-          writeText: async (text: string) => {
-            Object.assign(window, { __copiedLink: text });
-          },
-        },
-      });
-    });
+    await f.other.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
     await f.other
       .getByRole("button", { name: "Kommentarlink kopieren", exact: true })
       .click();
-    expect(await f.other.evaluate(() => {
-      const w: Window & { __copiedLink?: string } = window;
-      return w.__copiedLink;
-    })).toBe(
+    await expect.poll(() => f.other.evaluate(() => navigator.clipboard.readText())).toBe(
       `${origin}/${target}`,
     );
     await f.other.reload();
