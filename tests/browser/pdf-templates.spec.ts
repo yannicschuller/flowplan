@@ -1,0 +1,57 @@
+import { test, expect } from "@playwright/test";
+
+// PDF templates (#1206): the editor from the database's export menu (a
+// template saved, its preview drawn, a mistake shown with its line), then
+// "PDF (aktuelle Ansicht)" with the template chosen gives a PDF file.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+test("a database's PDF template: edit with preview and errors, then download a PDF with it", async ({ page }, info) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Einsätze ${Date.now()}`, kind: "database" })).id;
+  const titleField = (await (await page.request.get(`/api/pages/${db}`)).json()).database.fields[0].id;
+  for (const name of ["Wartung Nord", "Wartung Süd"]) await command({ action: "row.create", pageId: db, cells: { [titleField]: name } });
+  await page.goto(`/#page=${db}`);
+  const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
+  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  await expect(page.getByText("Wartung Süd").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await page.getByRole("menuitem", { name: "PDF-Vorlagen …" }).click();
+  const editor = page.getByRole("dialog", { name: "PDF-Vorlagen" });
+  await expect(editor).toBeVisible();
+  // The starter template, previewed with sample data.
+  await expect(editor.locator(".pdf-template-page").first()).toBeVisible({ timeout: 30_000 });
+  await editor.getByLabel("Name").fill("Servicebericht");
+  const source = editor.getByLabel("Typst-Quelltext");
+  // A mistake: the message names its line.
+  await source.fill(`#import "/flowplan.typ": *\n= Bericht\n#nichtda`);
+  await expect(editor.getByRole("alert")).toContainText("Zeile 3", { timeout: 30_000 });
+  await source.fill(`#import "/flowplan.typ": *\n#show: flowplan-style\n#for r in data.records [\n  #pagebreak(weak: true)\n  = #r.title\n  #properties(r)\n]`);
+  await expect(editor.getByRole("alert")).toHaveCount(0, { timeout: 30_000 });
+  await page.screenshot({ path: `test-results/pdf-templates-editor-${info.project.name}.png` });
+  await editor.getByRole("button", { name: "Speichern" }).click();
+  await expect(editor.locator(".pdf-template-list")).toContainText("Servicebericht");
+  await editor.getByRole("button", { name: "Schließen" }).click();
+
+  // The dialog offers it as the database's default.
+  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await page.getByRole("menuitem", { name: "PDF (aktuelle Ansicht)" }).click();
+  const dialog = page.getByRole("dialog", { name: "PDF herunterladen" });
+  await expect(dialog.getByLabel("PDF-Vorlage")).toHaveValue(/[0-9a-f-]{36}/);
+  await page.screenshot({ path: `test-results/pdf-templates-dialog-${info.project.name}.png` });
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "PDF herunterladen" }).click()]);
+  const bytes = await (await import("node:fs/promises")).readFile((await download.path())!);
+  expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  // One page per record from the template's loop (no title page, no contents).
+  expect(bytes.toString("latin1")).toMatch(/\/Type\s*\/Pages\b[^>]*?\/Count\s+2\b/);
+  expect(errors).toEqual([]);
+});
