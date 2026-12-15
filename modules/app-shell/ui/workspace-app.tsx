@@ -272,7 +272,6 @@ import { HideKeyboardButton } from "./hide-keyboard-button";
 import {
   Modal,
   PageIcon,
-  SIDEBAR_EMOJI,
   SIDEBAR_LIST_ICON,
   Avatar,
   setAvatarDirectory,
@@ -304,7 +303,7 @@ import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescen
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
 import { DocumentList } from "./document-list";
-import { docListIndex, hasListedChildren, parsePlace, placeKey, shownPlace as docListPlace, type DocPlace } from "@/modules/app-shell/document-list";
+import { hasListedChildren } from "@/modules/app-shell/document-list";
 import {
   allDaysKey,
   DEFAULT_SIDEBAR_MODE,
@@ -490,6 +489,7 @@ import type { Screen } from "./screen";
 import { useTemplateFlows } from "./templates/use-template-flows";
 import { useOfflineJournal } from "./use-offline-journal";
 import { useFilePageDrops } from "./use-file-page-drops";
+import { useDocListPlace } from "./use-doc-list-place";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -3870,89 +3870,20 @@ export default function WorkspaceApp({
       }
     },
   });
-  // The document list (#1010, modules/app-shell/ui/document-list.tsx): its place –
-  // a space or a page with sub-pages, chosen in the tree – kept for this
-  // window (sessionStorage), and on phones whether its screen shows.
-  const docListKey = `flowplan.doclist-place:${boot.workspace.id}`;
-  const [docPlaceChosen, setDocPlaceChosen] = useState<DocPlace | null>(null);
-  useLayoutSync(() => {
-    try {
-      setDocPlaceChosen(parsePlace(window.sessionStorage.getItem(docListKey)));
-    } catch {
-      setDocPlaceChosen(null);
-    }
-  }, [docListKey]);
-  const chooseDocPlace = (place: DocPlace) => {
-    setDocPlaceChosen(place);
-    try {
-      sessionStorage.setItem(docListKey, placeKey(place));
-    } catch {}
-  };
-  const [docListScreen, setDocListScreen] = useState(false);
-  // The screen gives way to the drawer and to any other place opened
-  // meanwhile (the tab bar, a link).
-  const [docListMobile, setDocListMobile] = useState(mobile);
-  if (docListMobile !== mobile) {
-    setDocListMobile(mobile);
-    if (mobile) setDocListScreen(false);
-  }
-  const [listLocation, setListLocation] = useState({ screen, pageId });
-  if (listLocation.screen !== screen || listLocation.pageId !== pageId) {
-    setListLocation({ screen, pageId });
-    setDocListScreen(false);
-  }
-  const docIndex = useMemo(() => docListIndex(activePages), [activePages]);
-  const docPlace = useMemo(
-    () => docListPlace(docPlaceChosen, activePages, boot.spaces, activePages.find((p) => p.id === pageId)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [docPlaceChosen, activePages, boot.spaces, pageId],
-  );
   const encryptedSpaces = useMemo(() => new Set(boot.spaces.filter((sp) => (sp as { encrypted?: number }).encrypted).map((sp) => sp.id)), [boot.spaces]);
-  const toggleDocList = () => {
-    // On phones the list is a screen: on, it shows at once.
-    const next = !docList;
-    setDocList(next);
-    setDocListScreen(next && isPhoneLayout());
-    if (next && isPhoneLayout()) setMobile(false);
-  };
-  // A click in the tree on a space or a page with sub-pages makes it the
-  // list's place. On phones that shows the list instead of the page.
-  // Returns true when the click is done (phones).
-  const placeFromTree = (place: DocPlace): boolean => {
-    if (!docList) return false;
-    chooseDocPlace(place);
-    if (!isPhoneLayout()) return false;
-    setMobile(false);
-    setDocListScreen(true);
-    return true;
-  };
-  // Beside the page on wide windows (hidden by the stylesheet below 1024 px
-  // and in focus mode); on phones only as its own screen.
-  const docListShown = docList && (phone ? docListScreen : true);
-  const docPlaceInfo = useMemo(() => {
-    if (docPlace?.kind === "page") {
-      const p = activePages.find((x) => x.id === docPlace.id);
-      return { title: p?.title || t("Ohne Titel", "Untitled"), icon: <PageIcon name={shownPageIcon(p?.icon || "", p?.kind || "document")} size={17} emojiSize={SIDEBAR_EMOJI} /> };
-    }
-    const sp = boot.spaces.find((x) => x.id === docPlace?.id);
-    return { title: sp?.name || "", icon: <SpaceIcon icon={sp?.icon || ""} color={sp?.icon_color} /> };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docPlace, activePages, boot.spaces]);
-  const openFromList = (e: React.MouseEvent | React.KeyboardEvent, id: string) => {
-    if ((e.metaKey || e.ctrlKey) && tabs.on) {
-      e.preventDefault();
-      tabs.openPlace(`page=${id}`, openModeOf(e));
-      return;
-    }
-    setDocListScreen(false);
-    if (tabs.on && tabs.openPlace(`page=${id}`, "here")) return;
-    runWorkspaceAction(openPage(id));
-  };
-  const auxOpenFromList = (e: React.MouseEvent, id: string) => {
-    if (e.button !== 1 || !tabs.on) return;
-    e.preventDefault();
-    tabs.openPlace(`page=${id}`, openModeOf(e));
-  };
+  const {
+    docPlaceChosen,
+    chooseDocPlace,
+    setDocListScreen,
+    docIndex,
+    docPlace,
+    toggleDocList,
+    placeFromTree,
+    docListShown,
+    docPlaceInfo,
+    openFromList,
+    auxOpenFromList,
+  } = useDocListPlace({ boot, mobile, screen, pageId, activePages, docList, setDocList, setMobile, phone, t, tabs, openPage });
   // What a page's row in the tree does (modules/app-shell/ui/page-tree-row.tsx): one
   // stable object, so the memoized rows skip the workspace's renders.
   const treeRowActions = useStableActions<PageTreeRowActions>({

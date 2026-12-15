@@ -77788,6 +77788,17 @@
         "modules/app-shell/ui/use-file-page-drops.ts"
       ],
       "note": "Untangle (workspace-app): useFilePageDrops owns files uploaded as pages (#569) and dropped on a database (#905): the upload hook with its undo, the file-field choice, the spreadsheet databases, the tree's drop highlight and the checks before an upload (encrypted spaces, offline, pending parent). The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/use-doc-list-place.tsx"
+      ],
+      "note": "Untangle (workspace-app): useDocListPlace owns the document list's place (#1010): the place chosen in the tree, kept in sessionStorage per workspace, the phone screen of the list, toggling it, and opening a page from it. The hook body is the WorkspaceApp block moved verbatim (encryptedSpaces, which sat inside it but is not the list's, stays in WorkspaceApp just above the call). Port those WorkspaceApp changes into the hook."
     }
   ]
 }
