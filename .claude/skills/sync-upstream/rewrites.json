@@ -44765,7 +44765,7 @@
       "to": [
         "tests/browser/ai-model-choice.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Settle group policy cleanup before the instance model reset in both scenarios so either cleanup can fail without masking the model assertions. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Settle group policy cleanup before the instance model reset in both scenarios so either cleanup can fail without masking the model assertions. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Opens the page in a new document after each rule change (the app caches the AI quota with its model line for a minute) and drops the file's test.setTimeout."
     },
     {
       "from": "tests/browser/ai-page-list-links.spec.ts",

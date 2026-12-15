@@ -2311,7 +2311,7 @@
     },
     "tests/browser/ai-model-choice.spec.ts": {
       "upstream": "7bb7353f0e4e77c11f30677ee77834092e98accb",
-      "fork": "30db618f011441474571af6aeb410ec5c09f3869"
+      "fork": "7b53799cf7687dd51139b921a9bffd066670240a"
     },
     "tests/browser/ai-model-policy.spec.ts": {
       "upstream": "7eca3903ea072d96c98d5f617ad783e6958ec781",

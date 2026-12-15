@@ -19,7 +19,6 @@ keepInstanceAi();
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.MODEL_CHOICE_SCREENSHOTS || "";
 if (shots) test.use({ deviceScaleFactor: 2 });
-test.setTimeout(180_000);
 const HAIKU = "claude-haiku-4-5";
 const SONNET = "claude-sonnet-4-6";
 const OPUS = "claude-opus-4-5";
@@ -214,7 +213,9 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect(defaults.locator("option")).toHaveText(["Standard: kleinstes Modell", "Standard: stärkstes Modell"]);
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: "smallest" });
 
-    // The member's picker: Haiku is the default and in use.
+    // The member's picker: Haiku is the default and in use. A new document:
+    // the app keeps the quota and its model line for a minute.
+    await page.goto("about:blank");
     await page.goto(`/#page=${doc.id}`);
     await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 60_000 });
     await page.locator(".main-nav").getByRole("button", { name: "KI fragen" }).click();
@@ -230,6 +231,7 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect(defaults).toHaveValue("smallest", { timeout: 30_000 });
     await defaults.selectOption("largest");
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: null });
+    await page.goto("about:blank");
     await page.goto(`/#page=${doc.id}`);
     await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 60_000 });
     await page.locator(".main-nav").getByRole("button", { name: "KI fragen" }).click();
