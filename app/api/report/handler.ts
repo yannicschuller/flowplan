@@ -11,6 +11,7 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { reportHref, submitReport } from "@/modules/publishing/content-reports";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 // The fields of the plain form, as the JSON form sends them.
@@ -35,11 +36,11 @@ const tokenLike = (v: unknown) => (typeof v === "string" && /^[\w-]{1,80}$/.test
 
 export const POST = withRequestLocale(async (req: Request) => {
   const plain = (req.headers.get("content-type") || "").startsWith("application/x-www-form-urlencoded");
-  let input: Record<string, unknown> = {};
+  let input: Record<string, JsonValue | undefined> = {};
   try {
     await checkOrigin(req);
     const text = await readTextLimited(req, 32_000, "Meldung zu groß.");
-    input = plain ? fromForm(text) : (JSON.parse(text || "{}") as Record<string, unknown>);
+    input = plain ? fromForm(text) : (JSON.parse(text || "{}") as Record<string, JsonValue | undefined>);
     const result = await submitReport(input, req.headers);
     if (plain) return httpRedirect(new URL(`/report?done=${encodeURIComponent(result.reference)}${result.mailed ? "&mailed=1" : ""}`, req.url), { status: 303, headers });
     return Response.json(result, { headers });

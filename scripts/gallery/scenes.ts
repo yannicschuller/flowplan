@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { SETTINGS_SECTIONS, settingsHash } from "../../modules/settings-kit/settings-sections";
 import type { Device, Scene, SceneContext } from "./types";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Every scene of the UI gallery (scripts/gallery/run.ts). A scene opens a
 // place of the app and clicks its way to what should be seen – with the same
@@ -34,7 +35,7 @@ async function documentReady(page: Page) {
 }
 
 // A flashcard deck of its own (Front/Back) with a study view.
-async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, unknown> = {}) {
+async function studyDeck(ctx: SceneContext, title: string, settings: Record<string, JsonValue | undefined> = {}) {
   const db = await ctx.fixture({ kind: "database", title });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -365,7 +366,7 @@ async function openMeetings(page: Page, ctx: SceneContext) {
 // variants run in parallel, and one's reset must not land before another's
 // screenshot.
 let homeLayoutTurn: Promise<unknown> = Promise.resolve();
-async function withHomeLayout(ctx: SceneContext, widgets: object[], show: () => Promise<void>) {
+async function withHomeLayout(ctx: SceneContext, widgets: JsonValue[], show: () => Promise<void>) {
   const turn = homeLayoutTurn.then(async () => {
     await ctx.command({
       action: "home.save",
@@ -3600,7 +3601,7 @@ const mobileScenes: Scene[] = [
 ];
 
 // A task database of its own for the phone scenes (#992), opened as cards.
-async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
+async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string, JsonValue | undefined> = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Launch plan" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -3628,7 +3629,7 @@ async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string,
     ["Book the photographer", "To do", "", []],
     ["Update the FAQ", "In progress", "2026-12-12", ["Web"]],
   ] as const)
-    await ctx.command({ action: "row.create", pageId: db, cells: { title, status, ...(!!due && { due }), tags, notes: "" } });
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, status, ...(!!due && { due }), tags: [...tags], notes: "" } });
   await ctx.open(`#page=${db}`);
   await page.locator(".phone-card").first().waitFor();
 }

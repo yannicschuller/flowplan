@@ -9,6 +9,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { requireOpsAdmin } from "@/modules/admin/admin-ops";
 import { messengerAdminStatusFresh, removeMessengerBot, saveMessengerAdmin, saveMessengerBot } from "@/modules/notifications/messengers";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
@@ -33,7 +34,7 @@ export const POST = withRequestLocale(async (req: Request) => {
   try {
     await checkOrigin(req);
     const user = requireOpsAdmin(await requireUser());
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
     const { action } = actionSchema.parse(body);
     if (action === "save") return Response.json(await saveMessengerAdmin(user, body), noStore);
     if (action === "bot") return Response.json(await saveMessengerBot(user, body), noStore);

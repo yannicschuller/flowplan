@@ -1,6 +1,7 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import type { BlockId } from "../../modules/feature-modules/feature-blocks";
 import type { MediaLocale, MediaTheme } from "../../modules/feature-modules/feature-media";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // A scripted demo of a building block (scripts/feature-media/demos.ts).
 
@@ -28,7 +29,7 @@ export type DemoContext = {
   // and the answer it streams next.
   ai: { base: string; answer: (pieces: string[]) => void };
   // POST /api/command as the demo account.
-  command: (data: Record<string, unknown>) => Promise<any>;
+  command: (data: Record<string, JsonValue | undefined>) => Promise<any>;
   // A page of the demo's own (moved to the trash after the recording, so
   // the next recording starts from the same content).
   fixture: (options: { kind?: string; title: string; html?: string; parentId?: string }) => Promise<string>;
@@ -41,7 +42,7 @@ export type DemoContext = {
   // The server's clock (it starts at FIXED_TIME when the server starts).
   serverNow: () => number;
   // What prepare() hands to play() (a page id, a file).
-  state: Record<string, unknown>;
+  state: { widths?: number[]; channel?: string; others?: { context: BrowserContext; page: Page }[]; pageId?: string; package?: Buffer };
   // Takes the still now (else the last frame is the still).
   still: () => Promise<void>;
 };

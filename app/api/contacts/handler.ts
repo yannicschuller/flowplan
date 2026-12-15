@@ -9,6 +9,7 @@ import { MAX_EXPORT_ROWS, contactCard, exportVCards, importVCards } from "@/modu
 import { createCardDavAccess, createCardDavProfileLink, hasCardDavAccess, redeemCardDavProfileLink, revokeCardDavAccess } from "@/modules/contacts/carddav";
 import { requireContactsPage } from "@/modules/contacts/contacts";
 import { exportName } from "@/modules/shared/export-name";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // Contacts databases of the browser app (issue #64, modules/contacts/):
 // GET  ?page=…&view=status                 LDAP source, CardDAV access
@@ -80,7 +81,7 @@ async function handlePOST(req: Request) {
     await checkOrigin(req);
     const user = await sessionUser();
     const text = await readTextLimited(req, 6 * 1024 * 1024, "Die Datei ist zu groß (höchstens 5 MB).");
-    const b = JSON.parse(text || "{}") as Record<string, unknown>;
+    const b = JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
     const pageId = uuid.parse(b.pageId);
     switch (b.action) {
       case "ldap.import":

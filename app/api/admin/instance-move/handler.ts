@@ -26,6 +26,7 @@ import {
   stepUpKind,
   unfreezeSource,
 } from "@/modules/admin/instance-move";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (e: unknown) => {
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
     const user = await requireUser();
     requireAdmin(user);
     if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
     const action = z.enum(["prepare", "revoke", "unfreeze", "redirect", "start", "resume", "preflight", "final", "apply", "cancel"]).parse(body.action);
     const reply = (data: unknown) => Response.json(data, { headers });
     switch (action) {

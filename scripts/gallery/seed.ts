@@ -6,6 +6,7 @@ import { seedInboxNotifications } from "./inbox-seed";
 import { seedErrorGroups } from "./errors-seed";
 import { seedCommsStats } from "./comms-seed";
 import { FIXED_TIME } from "../../tests/visual/shared";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The visual tests' example content (scripts/production-server.mjs, in its
 // English version) plus a page of every kind, a journal day, published
@@ -37,7 +38,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
   // is new, so it would follow the instance default ("Normal") and hide the
   // Expert ones – such as setting up end-to-end encryption.
   await Promise.allSettled([command({ action: "profile.settingsLevel", level: "expert" })]);
-  const create = async (kind: string, title: string, extra: Record<string, unknown> = {}) =>
+  const create = async (kind: string, title: string, extra: Record<string, JsonValue | undefined> = {}) =>
     (await command({ action: "page.create", workspaceId, spaceId, kind, title, ...extra })).id as string;
 
   const whiteboardId = await create("whiteboard", "Q3 retro");
@@ -89,7 +90,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
 
   if (dataDir) {
     const boot = await (await api.get("/api/bootstrap")).json();
-    const rows = (await read(base.databaseId)).rows as { id: string; cells: Record<string, unknown> }[];
+    const rows = (await read(base.databaseId)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[];
     seedInboxNotifications(
       dataDir,
       {
@@ -151,7 +152,7 @@ async function seedTasks(
   const { htmlState } = await import("../../modules/document-model/document-server");
   const { generation } = await (await api.get(`/api/pages/${plan}`)).json();
   await command({ action: "document.sync", pageId: plan, generation, update: Buffer.from(htmlState(html)).toString("base64") });
-  const database = async (title: string, fields: Record<string, unknown>[], rows: Record<string, unknown>[]) => {
+  const database = async (title: string, fields: Record<string, JsonValue | undefined>[], rows: Record<string, JsonValue | undefined>[]) => {
     const id = await create("database", title);
     const current = (await (await api.get(`/api/pages/${id}`)).json()).database;
     await command({ action: "database.update", pageId: id, version: current.version, fields, views: current.views });
@@ -184,7 +185,7 @@ async function seedTasks(
 }
 
 export function commandFor(api: APIRequestContext, origin: string) {
-  return async (data: Record<string, unknown>) => {
+  return async (data: Record<string, JsonValue | undefined>) => {
     const response = await api.post("/api/command", { headers: { origin }, data });
     if (!response.ok()) throw new Error(`${data.action}: ${response.status()} ${(await response.text()).slice(0, 200)}`);
     return response.json();

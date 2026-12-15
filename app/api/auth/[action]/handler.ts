@@ -114,6 +114,7 @@ import {
   isDesktopChallenge,
   redeemDesktopCode,
 } from "@/modules/auth/desktop-sign-in";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // The pending passkey ceremony of this browser (5 minutes).
 const WEBAUTHN_COOKIE = "flowplan_webauthn";
@@ -342,7 +343,7 @@ async function handleGET(
       });
       const claims = tokens.claims();
       if (!claims) throw new HttpError(400, "ID-Token fehlt.");
-      let profile: Record<string, unknown> = { ...claims };
+      let profile: Record<string, JsonValue | undefined> = { ...claims };
       if (c.serverMetadata().userinfo_endpoint) {
         const info = await oidc.fetchUserInfo(
           c,

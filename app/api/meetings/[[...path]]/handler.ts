@@ -53,6 +53,7 @@ import {
 import { MEETING_COPY_CODE, audioMime, type MeetingTrack } from "@/modules/meetings/meeting-core";
 import { linkMeetingEvent } from "@/modules/meetings/meeting-reminders";
 import { MEETING_COPY } from "@/modules/meetings/meeting-store";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function error(e: unknown) {
@@ -69,12 +70,12 @@ function error(e: unknown) {
   );
 }
 const uuid = z.uuid();
-async function json(req: Request, limit = 100_000): Promise<Record<string, unknown>> {
+async function json(req: Request, limit = 100_000): Promise<Record<string, JsonValue | undefined>> {
   const body = await readJsonLimited(req, limit).catch((e) => {
     if (e instanceof HttpError) throw e;
     return {};
   });
-  return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  return body && typeof body === "object" ? (body as Record<string, JsonValue | undefined>) : {};
 }
 
 export const GET = withRequestLocale(async (req: Request, { params }: { params: Promise<{ path?: string[] }> }) => {

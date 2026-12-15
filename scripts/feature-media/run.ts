@@ -33,6 +33,7 @@ import { checkFeatureMedia, completeBlocks, kb, withMediaList } from "./check";
 import { SCALE, VIEWPORT, encodeLoop, encodeStill, hasFfmpeg, installPointer, resetPointer, startScreencast } from "./record";
 import type { Demo, DemoContext, DemoIds } from "./types";
 import { startDemoAi } from "./ai-stand-in";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const root = process.cwd();
 
@@ -123,7 +124,7 @@ async function main() {
         const L = LANGUAGE[lang];
         const api = await request.newContext({ baseURL: origin, extraHTTPHeaders: { "Accept-Language": L.accept, origin } });
         const base = await seedAccount(api, origin, ACCOUNT, { language: lang });
-        const command = async (data: Record<string, unknown>) => {
+        const command = async (data: Record<string, JsonValue | undefined>) => {
           const response = await api.post("/api/command", { headers: { origin }, data });
           if (!response.ok()) throw new Error(`${data.action}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
           return response.json();
