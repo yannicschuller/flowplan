@@ -9,8 +9,9 @@
 // with a search field; Alt+↓/↑ switch the destination directly.
 //
 // #1024: the due date the text names ("morgen", "Freitag 15:00", or the
-// first day of a repeat) shows as a 📅 chip before the 🔁 and 🔔 ones
-// (modules/tasks/task-draft-due.ts).
+// first day of a repeat) shows as a date chip before the repeat and
+// reminder ones (modules/tasks/task-draft-due.ts), each with the icon of
+// its property's type (#1121).
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { usePanelKey, usePanelQuery } from "@/modules/ui/ui/query-boundary";
@@ -30,6 +31,7 @@ import { captureFieldKey, captureSearchKey, filterCaptureTargets, stepCaptureTar
 import { quickReminder, reminderLocalDate } from "@/modules/tasks/task-reminder-parse";
 import type { TaskTarget, TaskTargetProblem } from "@/modules/tasks/my-task-target";
 import { DRAFT_CHIP } from "./task-classes";
+import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "@/modules/databases/ui/field-type-icon";
 import { searchTexts, today, type Entry, type Personal } from "./my-tasks-data";
 
 type T = (de: string, en: string) => string;
@@ -529,22 +531,25 @@ export function MyTasksAdd({
           {targetChip()}
           {/* What the text sets besides the task: its due date (#1024), its
               repeat (#978) and its reminder (#973), on a line of their own
-              below the field. */}
+              below the field – with the icons of the property chips (#1121). */}
           {(draftDate || draftRepeat || draftReminder) && (
             <span className="my-tasks-add-chips col-start-2 flex flex-wrap gap-1.5 no-select">
               {draftDate && (
                 <span className={`my-tasks-date-chip ${DRAFT_CHIP}`} title={t("Fälligkeit", "Due date")}>
-                  <span aria-hidden="true">📅</span> {draftDate}
+                  <PropertyChipIcon type="date" />
+                  {draftDate}
                 </span>
               )}
               {draftRepeat && (
                 <span className={`my-tasks-repeat-chip ${DRAFT_CHIP}`} title={t("Wiederholung", "Repeat")}>
-                  <span aria-hidden="true">🔁</span> {draftRepeat}
+                  <PropertyChipIcon icon={REPEAT_ICON} />
+                  {draftRepeat}
                 </span>
               )}
               {draftReminder && (
                 <span className={`my-tasks-reminder-chip ${DRAFT_CHIP}`} title={t("Erinnerung", "Reminder")}>
-                  <span aria-hidden="true">🔔</span> {draftReminder}
+                  <PropertyChipIcon icon={REMINDER_ICON} />
+                  {draftReminder}
                 </span>
               )}
             </span>

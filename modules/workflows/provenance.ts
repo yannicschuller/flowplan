@@ -35,6 +35,7 @@ const IDENTITY = Object.fromEntries<string[]>([
   ["action.record.create", ["database"]],
   ["action.record.update", ["record"]],
   ["action.record.template", ["record"]],
+  ["action.record.reply", ["record"]],
   ["action.page.create", ["parent"]],
   ["action.page.append", ["page"]],
   ["action.page.tag", ["page"]],
@@ -56,6 +57,7 @@ export const CHOOSING_SETTINGS = Object.fromEntries<TargetSetting[]>([
   ["action.page.tag", [{ keys: ["page"], what: "target" }]],
   ["action.record.update", [{ keys: ["record"], what: "target" }]],
   ["action.record.template", [{ keys: ["record"], what: "target" }]],
+  ["action.record.reply", [{ keys: ["record"], what: "target" }]],
   ["ai.title", [{ keys: ["record", "page"], what: "target" }]],
 ]);
 

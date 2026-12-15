@@ -47,3 +47,50 @@
 .chat-check small {
   display: block;
 }
+
+/* The sidebar's Chat tab (#1082): the filter field (sticky above the list,
+   chat-nav.tsx) with "Ungelesene zuerst" inside it. */
+.chat-nav-filter.tree-filter {
+  margin: 0;
+  /* Room for the "unread first" toggle at the field's right end. */
+  padding-right: 3px;
+}
+/* "Ungelesene zuerst" (#1082): an icon toggle inside the filter field, after
+   the input (and its clear button); muted when off, the accent when on. */
+.chat-nav-unread-first {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.chat-nav-unread-first:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.chat-nav-unread-first.active {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--blue);
+}
+.chat-nav-unread-first:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  /* 44 px to tap, without growing the field. */
+  .chat-nav-unread-first::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+}
+

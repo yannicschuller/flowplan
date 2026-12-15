@@ -20,19 +20,22 @@ export function PageCommentField({
   act,
   placeholder,
   submitLabel,
+  extra,
 }: {
   pageId: string;
   rowId?: string;
   act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   placeholder: string;
   submitLabel?: string;
+  // More fields of the new comment (#1093: its kind).
+  extra?: Record<string, unknown>;
 }) {
   const t = useT();
   // Folders kept apart (#799): the composer zips a package, refuses a folder.
   const [start, setStart] = useState<{ text: string; files: Dropped } | null>(null);
   if (start)
     return (
-      <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} />
+      <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} extra={extra} />
     );
   const files = (event: DragEvent<HTMLTextAreaElement>) => {
     if (!event.dataTransfer.files.length) return;

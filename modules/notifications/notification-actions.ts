@@ -5,7 +5,10 @@
 // (modules/notifications/notification-targets.ts; the app registers the categories with their
 // buttons in the person's language). A button calls
 // POST /api/mobile/notifications with the installation's device token
-// (modules/mobile/mobile-devices.ts), without opening the app.
+// (modules/mobile/mobile-devices.ts), without opening the app. The desktop app's
+// buttons (flowplan-desktop 1.5.0) call POST /api/notifications/action with
+// the session of its profile instead – the same actions but approvals,
+// which need the phone.
 //
 // The request names only the notification: what it is about (which task,
 // which comment thread) comes from the notification itself, never from the
@@ -47,6 +50,8 @@ export const notificationActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reject"), notificationId, approvalId: z.uuid().optional() }),
 ]);
 
+// The kinds whose notifications can be about a task (notification_targets).
+export const TASK_NOTIFICATION_KINDS = new Set(["reminder", "task_due", "mention"]);
 const writerOf = (user: Identity): Identity => ({ ...user, apiScope: "write" });
 const nowText = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 const n = notificationsTable;
@@ -158,7 +163,9 @@ export async function notificationAction(user: Identity, input: Parameters<typeo
   let decision: string | undefined;
   let already = false;
   if (body.action === "done" || body.action === "tomorrow") {
-    const target = notification.kind === "reminder" || notification.kind === "task_due" ? (await taskTarget(notification.id)) : null;
+    // Reminders, tasks due and – since 0.14.3 – a task given to the person
+    // (a "mention" of the subtype "assignment", modules/tasks/doc-tasks.ts).
+    const target = TASK_NOTIFICATION_KINDS.has(notification.kind || "") ? (await taskTarget(notification.id)) : null;
     if (!target) throw new HttpError(400, ct("Diese Benachrichtigung gehört zu keiner Aufgabe.", "This notification belongs to no task."));
     if (body.action === "done") await complete(user, target);
     else due = await postpone(user, target, body.today);

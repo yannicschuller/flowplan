@@ -47,6 +47,7 @@ import { pageIconPref, setPageIconPrefLocal, usePageIconPref } from "@/modules/d
 import { externalLinkIcon, setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documents/external-link-icon-pref-client";
 import type { QuoteShortcutPref } from "@/modules/shared/quote-shortcut-pref";
 import { quoteShortcut, setQuoteShortcutLocal, useQuoteShortcut } from "@/modules/documents/quote-shortcut-pref-client";
+import { embedConsentState, setEmbedConsent, useEmbedConsent } from "@/modules/document-model/embed-consent";
 import type { FormattingToolbarPref } from "@/modules/shared/toolbar-pref";
 import { formattingToolbar, setFormattingToolbarLocal, useFormattingToolbar } from "@/modules/documents/toolbar-pref-client";
 import { ToolbarLayoutEditor } from "./toolbar-layout-editor";
@@ -137,6 +138,21 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.externalLinkIcon", externalLinkIcon: on });
       } catch (e) {
         setExternalLinkIconLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Google-Einbettungen immer laden" (#1095, modules/document-model/embed-consent.ts).
+  const embedConsent = useEmbedConsent();
+  const [googleStatus, runGoogle] = useSettingsSave();
+  const chooseGoogle = (on: boolean) => {
+    const before = embedConsentState().always;
+    setEmbedConsent({ always: on });
+    runGoogle(async () => {
+      try {
+        await mutate({ action: "profile.googleEmbedsAuto", googleEmbedsAuto: on });
+      } catch (e) {
+        setEmbedConsent({ always: before });
         throw e;
       }
     });
@@ -789,6 +805,19 @@ export default function AppearanceSection() {
                 <SaveState status={linkIconStatus} />
                 <Switch checked={linkIcon} label={t("Symbol bei externen Links", "Icon on external links")} onChange={chooseLinkIcon} />
               </SettingRow>
+              {embedConsent.google && (
+                <SettingRow
+                  anchor="google-embeds"
+                  label={t("Google-Einbettungen immer laden", "Always load Google embeds")}
+                  description={t(
+                    "Eingebettete Dateien aus Google Drive, Docs, Tabellen und Präsentationen laden sofort statt erst nach einem Klick. Dabei werden Daten an Google übertragen. Veröffentlichte Seiten, Exporte und Druck laden nie von selbst. Gilt auf allen Geräten.",
+                    "Embedded files from Google Drive, Docs, Sheets and Slides load right away instead of after a click. This sends data to Google. Published pages, exports and print never load on their own. Applies on all devices.",
+                  )}
+                >
+                  <SaveState status={googleStatus} />
+                  <Switch checked={embedConsent.always} label={t("Google-Einbettungen immer laden", "Always load Google embeds")} onChange={chooseGoogle} />
+                </SettingRow>
+              )}
               <SettingRow
                 anchor="discovery"
                 label={t("Verwandte Seiten und Rückverweise", "Related pages and backlinks")}

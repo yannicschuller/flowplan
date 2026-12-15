@@ -15,6 +15,7 @@ import { nowText, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
+import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { cellText } from "@/modules/shared/cell-text";
 import { computedCells } from "@/modules/database-model/database";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
@@ -119,10 +120,14 @@ async function batchFor(page: Page, rowId: string): Promise<InlineBatch | null> 
 async function flush(batch: InlineBatch, actor: Identity | null) {
   if (Object.keys(batch.patch).length) {
     const settings = await databaseSettings(batch.databasePage.id);
-    await orm
-      .update(rowsTable)
-      .set({ cells: JSON.stringify({ ...batch.row.cells, ...batch.patch }), version: sql`${rowsTable.version}+1`, updated_at: nowText() })
-      .where(eq(rowsTable.id, batch.rowId));
+    // The record's activity names the rule or workflow (#1091).
+    const write = async () =>
+      await orm
+        .update(rowsTable)
+        .set({ cells: JSON.stringify({ ...batch.row.cells, ...batch.patch }), version: sql`${rowsTable.version}+1`, updated_at: nowText() })
+        .where(eq(rowsTable.id, batch.rowId));
+    if (batch.via) await withRowActivity({ k: "automation", name: batch.via.name }, write, batch.via.by ?? actor?.id ?? null);
+    else await write();
     // Who set the done rule's field counts (a rule's creator, a workflow's runner).
     const status = doneRule(batch.fields, settings)?.field.id;
     const by = status && status in batch.setBy ? batch.setBy[status] : null;

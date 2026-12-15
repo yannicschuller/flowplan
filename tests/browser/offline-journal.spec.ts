@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { holdToShowHandles } from "./tree-handles";
 
 // Issue #333: offline, "Heute" and the "+" next to a journal in the sidebar
 // did nothing (asking the server for today's page failed and the journal's
@@ -87,6 +88,8 @@ test("offline: today's journal entry opens and is created later, records wait, n
   // The journal's "+" opens today's entry, kept on this device.
   if (!(await page.locator(`[data-page-id="${journalId}"]`).isVisible())) await openNavigation(page, info);
   const journalRow = page.locator(`[data-page-id="${journalId}"]`);
+  // On a phone the "+" shows once the page was held (the compact drawer, #1082).
+  if (mobile(info)) await holdToShowHandles(page, journalRow);
   await journalRow.getByRole("button", { name: `Unterseite in ${journalTitle} hinzufügen` }).click();
   await expect(page.locator("textarea.page-title")).toHaveValue(dayTitle(today));
   await expect(page.locator(".journal-draft-note")).toContainText("Offline-Entwurf");

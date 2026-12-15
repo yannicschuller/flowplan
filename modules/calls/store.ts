@@ -53,7 +53,7 @@ export type { CallMedia, DeviceView, Participant, Breakout, RecordingView, Quest
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, asc, desc, eq, inArray, lt, gte, sql } from "drizzle-orm";
-import { id as newId, one, transaction } from "@/modules/platform/db";
+import { all, id as newId, one, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { callMembersTable } from "@/modules/platform/db-schema/call-members";
 import { callRecordingsTable } from "@/modules/platform/db-schema/call-recordings";
@@ -423,6 +423,54 @@ export async function callState(user: Identity, context: CallContext): Promise<C
     if (swept.ended) row = undefined;
   }
   return { right: access.right, call: row ? await view(row) : null };
+}
+
+// ---- The person's calls on their other devices (#1126) ----
+//
+// The calls of a workspace this person is in now – on any device, main or
+// added (seen within STALE_MS) – for the bar "Du bist in einem Anruf auf
+// einem anderen Gerät" on their other devices (modules/calls/ui/
+// other-device-call.tsx), which asks again when the live signal's "calls"
+// part names a context. Only their own calls, and each one only while its
+// context still lets them in (contextAccess, as on every join): nothing of
+// a call they may no longer see. `title`: the page's, the meeting's or the
+// conversation's (a channel's name, the other people of a direct one).
+// Workspace guests, tokens and the app's call tokens get none.
+export type MyCall = { call: string; context: CallContext; key: string; title: string; startedAt: number };
+export const MY_CALLS_MAX = 5;
+export async function myCalls(user: Identity, workspaceId: unknown, now = Date.now()): Promise<MyCall[]> {
+  const wid = z.uuid().parse(workspaceId);
+  if (user.apiScope) return [];
+  const { isGuest, memberRole } = await import("@/modules/workspaces/permissions");
+  if (!(await memberRole(user, wid)) || (await isGuest(user, wid))) return [];
+  const since = now - STALE_MS;
+  // Raw: the whole row (SELECT * FROM calls), like callRow.
+  const rows = await all<CallRow>(
+    `SELECT c.* FROM calls c WHERE c.workspace_id=?
+       AND (EXISTS (SELECT 1 FROM call_members m WHERE m.call_id=c.id AND m.user_id=? AND m.seen_at>=?)
+         OR EXISTS (SELECT 1 FROM call_devices d WHERE d.call_id=c.id AND d.user_id=? AND d.seen_at>=?))
+     ORDER BY c.started_at DESC LIMIT ?`,
+    wid,
+    user.id,
+    since,
+    user.id,
+    since,
+    MY_CALLS_MAX,
+  );
+  const out: MyCall[] = [];
+  for (const row of rows) {
+    const context = contextOf(row);
+    let title: string;
+    try {
+      title = (await contextAccess(user, context)).title;
+    } catch (e) {
+      if (e instanceof HttpError) continue;
+      throw e;
+    }
+    if (!title && (context.kind === "channel" || context.kind === "direct")) title = await (await import("./history")).conversationTitle(context.id, user.id);
+    out.push({ call: row.id, context, key: contextKey(context), title: title.slice(0, 200), startedAt: Number(row.started_at) });
+  }
+  return out;
 }
 
 // How this browser reaches the call's media: peer to peer (the mesh), or

@@ -36,8 +36,13 @@ import { fileOfKey, pageOfKey, rowOfKey } from "@/modules/shared/offline-keys";
 import { DATA_CACHE, OFFLINE_CHANGED, OFFLINE_MARKER, SETTINGS_CACHE, appOfflineBridge, isStorageRefusal, type OfflineCache } from "@/modules/ui/offline-store";
 import { browserSupported, offlineMarker, offlineSupported, store, type OfflineApp, type OfflineMarker } from "@/modules/ui/offline-marker";
 import {
+  byRank,
+  desktopKeptPages,
+  desktopOfflineWish,
+  keepRank,
   keptPageIds,
   offlineBudget,
+  pageBytes,
   planRelease,
   planRoom,
   planTrim,
@@ -75,7 +80,42 @@ export function offlinePlatform(): OfflinePlatform {
   if (appOfflineBridge()) return "app";
   return inDesktopApp() || !!desktopApp() ? "desktop" : "browser";
 }
-export const budgetOf = (marker: Pick<OfflineMarker, "budget"> | null | undefined) => offlineBudget(marker?.budget, offlinePlatform());
+export const budgetOf = (marker: Pick<OfflineMarker, "budget" | "desktopLimit"> | null | undefined) =>
+  offlineBudget(marker?.budget, offlinePlatform(), marker?.desktopLimit);
+
+// The desktop app's offline bridge (desktop 1.5.0), when it has one.
+export function desktopOffline() {
+  const bridge = desktopApp()?.offline;
+  return bridge && bridge.version === 1 && typeof bridge.pages === "function" && typeof bridge.report === "function" ? bridge : undefined;
+}
+// What the desktop app wants kept (null: no app, no answer in time, or an
+// answer without anything usable – the last one then stays).
+async function desktopWish() {
+  const bridge = desktopOffline();
+  if (!bridge) return null;
+  try {
+    const answer = await Promise.race([bridge.pages(), new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
+    const wish = desktopOfflineWish(answer);
+    return wish && (wish.limit !== null || wish.pages.length) ? wish : null;
+  } catch {
+    return null;
+  }
+}
+// Tells the desktop app where the copy stands: on or off, the items kept
+// and the bytes per page – on every change of the marker and after every
+// refresh. Nothing in a browser or an older app.
+export async function reportDesktopOffline(marker?: OfflineMarker | null) {
+  const bridge = desktopOffline();
+  if (!bridge) return;
+  try {
+    const current = marker === undefined ? await offlineMarker() : marker;
+    bridge.report({
+      enabled: !!current,
+      keep: (current?.keep || []).map((k) => ({ kind: k.kind, id: k.id })),
+      ...(current?.pageBytes ? { sizes: current.pageBytes } : {}),
+    });
+  } catch {}
+}
 
 // Persistent storage (#417): asked for when offline use is switched on and
 // on every start while it is on, so the browser does not clear the copy
@@ -107,6 +147,7 @@ async function writeMarker(marker: OfflineMarker) {
     new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }),
   );
   window.dispatchEvent(new Event(OFFLINE_CHANGED));
+  void reportDesktopOffline(marker);
 }
 async function offlineOwner(): Promise<string | null> {
   return (await offlineMarker())?.user || null;
@@ -446,6 +487,7 @@ export function refreshOffline(
   running = run().finally(() => {
     running = null;
     syncChanged();
+    void reportDesktopOffline();
   });
   syncChanged();
   return running;
@@ -590,10 +632,22 @@ async function refreshNow({
     }
     const includeRecords = !!marker.includeRecords;
     const tree = treeOf(bootData);
-    const kept = keptPageIds(marker.keep, tree.pages, tree.encrypted);
-    const budget = budgetOf(marker);
+    // The person's own items, then the pages the desktop app wants kept
+    // (desktop 1.5.0, "Available offline"): those are kept alone, without
+    // the pages below them, after the person's and before everything else.
+    const personal = keptPageIds(marker.keep, tree.pages, tree.encrypted);
+    const wish = await desktopWish();
+    const desktopPages = wish ? desktopKeptPages(wish.pages, tree.pages, tree.encrypted, personal) : desktopKeptPages(marker.desktopPages || [], tree.pages, tree.encrypted, personal);
+    const desktopSet = new Set(desktopPages);
+    const kept = new Set([...personal, ...desktopPages]);
+    const rank = keepRank(personal, desktopSet);
+    const desktopLimit = wish?.limit ?? marker.desktopLimit;
+    const budget = budgetOf({ budget: marker.budget, desktopLimit });
+    // The desktop app's limit went down while nothing was chosen here.
+    const lowered = budget < budgetOf(marker);
     const locked = lockedKeys(marker.user);
     const records = planRecords({ keys, rows, changedRows: changes.rows, full: everything, includeRecords, kept: [...kept] });
+    records.add = byRank(records.add, (url) => rank([rowPage(url) || ""]));
     for (const key of records.drop) await drop(key);
     total += records.refresh.length;
     progress();
@@ -604,8 +658,10 @@ async function refreshNow({
     let refs = await scanRefs(data, keys);
     // Switched off since the last refresh: what only those items kept goes.
     const released = marker.released || [];
-    if (released.length && !includeRecords) {
-      const freed = keptPageIds(released, tree.pages, tree.encrypted);
+    // Pages the desktop app no longer wants: freed like a released item.
+    const desktopReleased = (marker.desktopPages || []).filter((id) => !kept.has(id));
+    if ((released.length || desktopReleased.length) && !includeRecords) {
+      const freed = new Set([...keptPageIds(released, tree.pages, tree.encrypted), ...desktopReleased]);
       for (const key of planRelease({ keys, released: freed, kept, referrers: refs.referrers, locked })) await drop(key);
       keys = await data.keys();
       refs = await scanRefs(data, keys);
@@ -630,7 +686,7 @@ async function refreshNow({
     };
     // A smaller budget chosen since the last refresh: the rest goes,
     // outside kept items first (otherwise nothing stored is taken away).
-    if (marker.trim) for (const key of planTrim(budgeted.values(), budget)) await forget(key);
+    if (marker.trim || lowered) for (const key of planTrim(budgeted.values(), budget)) await forget(key);
     // Room for one more entry: within the budget – a kept one by dropping
     // entries outside kept items – and within the browser's room.
     const room = async (size: number, isKept: boolean, counted: boolean) => {
@@ -683,6 +739,7 @@ async function refreshNow({
     const keptFileSet = new Set(keptFiles);
     for (const entry of budgeted.values()) if (isFileKey(entry.key) && keptKey(entry.key, kept, refs.referrers)) entry.kept = true;
     const files = planFiles({ keys, referenced: [...refs.referenced], includeRecords, cards: [...refs.cards], kept: keptFiles });
+    files.add = byRank(files.add, (url) => rank(refs.referrers.get(url.slice("/api/files/".length).toLowerCase()) || []));
     for (const key of files.drop) await forget(key);
     if (files.add.length) {
       total += files.add.length;
@@ -740,6 +797,9 @@ async function refreshNow({
       bytes: sizes.reduce((sum, [, size]) => sum + size, 0),
       budgetUsed: used,
       spaces: usageBySpace({ sizes, spaceOf, fileOwner }),
+      pageBytes: desktopOffline() ? pageBytes({ sizes, fileOwner }) : undefined,
+      desktopPages: desktopOffline() ? desktopPages : undefined,
+      desktopLimit: desktopOffline() ? (desktopLimit ?? undefined) : undefined,
       released: (current.released || []).filter((item) => !handled.some((h) => h.kind === item.kind && h.id === item.id)),
       // The budget chosen meanwhile may be smaller again.
       trim: current.budget === marker.budget ? undefined : current.trim,

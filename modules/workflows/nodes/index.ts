@@ -5,7 +5,7 @@
 import { logicApproval, logicForeach, logicIf, logicSet, logicStop, logicSwitch, logicWait } from "./logic";
 import { notifyChat, notifyEmail, notifyPerson } from "./notify";
 import { pageAppend, pageCreate, pageMove, pageTag, taskCreate } from "./pages";
-import { recordCreate, recordFind, recordTemplate, recordUpdate } from "./records";
+import { recordCreate, recordFind, recordReply, recordTemplate, recordUpdate } from "./records";
 import { aiClassify, aiExtract, aiPrompt, aiSummarize, aiTitle } from "./ai";
 import { httpRequest } from "./http";
 import { registerNodeImpls } from "../node-registry";
@@ -22,6 +22,7 @@ export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
   "action.record.update": recordUpdate,
   "action.record.find": recordFind,
   "action.record.template": recordTemplate,
+  "action.record.reply": recordReply,
   "action.page.create": pageCreate,
   "action.page.append": pageAppend,
   "action.page.tag": pageTag,

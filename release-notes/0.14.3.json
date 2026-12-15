@@ -3,7 +3,47 @@
     {
       "de": "Ticketnummern: Wird eine Text- oder Zahl-Eigenschaft zur Ticketnummer, übernimmt Flowplan auf Wunsch vorhandene Nummern wie 17 oder PRJ-17 – mit Vorschau und Kopie der alten Werte. Auch der CSV-Import füllt die Ticketnummer, und „Nächste Nummer“ legt fest, wo neue Einträge weiterzählen.",
       "en": "Ticket numbers: when a text or number property becomes the ticket number, Flowplan can keep existing numbers like 17 or PRJ-17, with a preview and a copy of the old values. The CSV import fills the ticket number too, and “Next number” sets where new records continue.",
-      "issues": [1087]
+      "issues": [
+        1087
+      ]
+    },
+    {
+      "de": "Feste Kommentare: Eine Datenbank lässt sich so einstellen, dass Kommentare zu Einträgen nach dem Absenden nicht mehr bearbeitet oder gelöscht werden – Korrekturen sind ein neuer Kommentar. Eigentümer des Arbeitsbereichs können einen trotzdem entfernen; das wird protokolliert und bleibt sichtbar.",
+      "en": "Locked comments: a database can be set so that comments on its records can't be edited or deleted once sent; corrections are a new comment. Owners of the workspace can still remove a comment; that is logged and stays visible as “Comment removed by …”.",
+      "issues": [
+        1090,
+        1064
+      ]
+    },
+    {
+      "de": "Datenbanken: Jeder Eintrag zeigt neben den Kommentaren seine Aktivität – wer welche Eigenschaft wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen. Nur Eigenschaften, die du sehen darfst; auch per API und MCP.",
+      "en": "Databases: every record shows its activity next to its comments – who changed which property when (old → new), plus created, duplicated, moved, imported, deleted and restored. Only properties you may see; also through the API and MCP.",
+      "issues": [
+        1091,
+        1064
+      ]
+    },
+    {
+      "de": "Seitenleiste mit Tabs: Seiten, Chat und Kalender haben je einen eigenen Tab mit der ganzen Höhe – der Kalender mit Monat, heutigen Terminen und „Jetzt beitreten“ für Meetings. Ungelesenes steht am Chat-Tab, Alt+1/2/3 wechselt. Abschaltbar unter Einstellungen → Darstellung.",
+      "en": "Sidebar with tabs: pages, chat and calendar each get a tab with the full height – the calendar with a month, today's events and “Join now” for meetings. Unread messages show on the Chat tab, Alt+1/2/3 switches. Can be switched off under Settings → Appearance.",
+      "issues": [
+        1082
+      ]
+    },
+    {
+      "de": "Antworten an Anfragende: Kam ein Eintrag per E-Mail, wählst du im Kommentarfeld „Intern“ oder „Antwort an Anfragende“ – sie geht per E-Mail an Adressen, die schon geschrieben haben; die Rückmeldung kommt als Kommentar zurück. E-Mail-Eingänge nehmen auch ganze Domains oder alle an, mit Prüfliste.",
+      "en": "Replies to requesters: on a record that came in by e-mail, choose “Internal” or “Reply to requester” in the comment box; the reply goes by e-mail to addresses that already wrote in, and the answer comes back as a comment. Inbound addresses can accept whole domains or everyone, with a review list.",
+      "issues": [
+        1093,
+        1064
+      ]
+    },
+    {
+      "de": "Google Drive und Docs einbetten: Dateien aus Drive sowie Docs, Tabellen, Präsentationen und Formulare erscheinen in Seiten und Whiteboards zuerst als Karte – erst „Mit Google laden“ kontaktiert Google. Auf Wunsch immer laden; Admins können Google-Einbettungen abschalten.",
+      "en": "Embed Google Drive and Docs: Drive files and Docs, Sheets, Slides and Forms show in pages and whiteboards as a card first; only “Load from Google” contacts Google. Optionally always load; admins can switch Google embeds off.",
+      "issues": [
+        1095
+      ]
     }
   ],
   "improvements": [
@@ -14,24 +54,247 @@
     {
       "de": "Whiteboards: „Seite verknüpfen“ findet jetzt auch Datenbankeinträge direkt über ihren Titel – mit Datenbank und Symbol. Erwähnungen in Notizen und Texten zeigen das Symbol der Seite oder des Eintrags, auch im Export. „In Seite umwandeln“ sagt klarer, dass der Eintrag seine Datenbank verlässt.",
       "en": "Whiteboards: “Link page” now also finds database records directly by their title, with their database and icon. Mentions in notes and texts show the page's or record's icon, in exports too. “Turn into page” says more clearly that the record leaves its database.",
-      "issues": [1086]
+      "issues": [
+        1086
+      ]
     },
     {
       "de": "Meine Aufgaben: „Zuweisen …“ im Menü einer Aufgabe und in der Auswahl gibt Aufgaben aus Dokumenten und Datenbankeinträge anderen Personen – nur wer sie sehen darf, bei Bedarf mehrere. Die Person wird wie im Editor benachrichtigt, „Rückgängig“ holt die Zuweisung zurück.",
       "en": "My tasks: “Assign …” in a task's menu and in the selection gives document tasks and database records to other people – only people who may see them, several where allowed. They are notified as in the editor, and “Undo” brings the old assignee back.",
-      "issues": [1089]
+      "issues": [
+        1089
+      ]
+    },
+    {
+      "de": "MCP: KI-Assistenten legen jetzt auch synchronisierte Blöcke, Abfrage-Blöcke und verknüpfte Datenbanken an – als Direktiven wie :::synced, ::query{…} und ::database{source=…}, mit denselben Rechten wie im Editor. Beim Lesen kommen sie genau so zurück, wie sie sich wieder schreiben lassen.",
+      "en": "MCP: AI assistants can now also create synced blocks, query blocks and linked databases – as directives like :::synced, ::query{…} and ::database{source=…}, with the same rights as in the editor. Reading a page returns them exactly as they can be written back.",
+      "issues": [
+        920
+      ]
+    },
+    {
+      "de": "Die Vorlage „Service-Desk“ ist jetzt ein Ticketsystem: Ticketnummern, Status mit Erledigt-Werten, Anfrage-Formular, feste Kommentare, Ansichten wie „Meine Tickets“ (neuer Filterwert „Ich“) und ein Workflow, der Anfragenden bei „Gelöst“ per E-Mail antwortet – als Entwurf, bis du ihn aktivierst.",
+      "en": "The “Service desk” template is now a small ticket system: ticket numbers, a status with done values, a request form, locked comments, views like “My tickets” (new filter value “Me”) and a workflow that replies to requesters by e-mail on “Resolved” – a draft until you activate it.",
+      "issues": [
+        1092,
+        1064
+      ]
+    },
+    {
+      "de": "Lange Tabellen: Anzahl der Einträge, Berechnungen und die waagerechte Scrollleiste bleiben unten im Blick, solange die Tabelle weiter nach unten geht – seitlich scrollen geht auch ohne Umschalt+Mausrad. Am Ende der Tabelle steht die Fußzeile wie gewohnt unter der letzten Zeile.",
+      "en": "Long tables: the record count, the calculations and the horizontal scrollbar stay in view at the bottom while the table goes on below – scrolling sideways no longer needs Shift+wheel. At the end of the table the footer sits below the last row as before.",
+      "issues": [
+        1099
+      ]
+    },
+    {
+      "de": "Eintragsinhalt in CSV und Excel: Beim Import kann eine Spalte zum Inhalt der Einträge werden (Markdown wird umgewandelt), der CSV-Export nimmt auf Wunsch eine Spalte „Inhalt“ als Markdown mit. In Tabellen zeigt ein kleines Zeichen am Titel, welche Einträge Inhalt haben – mit Vorschau, abschaltbar.",
+      "en": "Record content in CSV and Excel: an import can put a column into the records' content (Markdown is converted), and the CSV export can add a “Content” column as Markdown. In tables a small mark by the title shows which records have content, with a preview; it can be switched off per view.",
+      "issues": [
+        1096
+      ]
+    },
+    {
+      "de": "Sortieren nach Auswahl-Eigenschaften: Neue Sortierungen folgen der Reihenfolge der Optionen wie die Board-Spalten; bestehende bleiben alphabetisch und lassen sich im Sortiermenü umstellen. Optionen ordnest du in der Eigenschaft per Ziehen oder Alt+Pfeiltaste.",
+      "en": "Sorting by select properties: new sorts follow the order of the options, like the board columns; existing sorts stay alphabetical and can be switched in the sort menu. Reorder options in the property by dragging or with Alt+arrow keys.",
+      "issues": [
+        1105
+      ]
+    },
+    {
+      "de": "Desktop-App 1.5.0: Platz für die Fensterknöpfe in der Kopfleiste (macOS), Mica hinter der Seitenleiste (Windows 11), „Offline verfügbar“ bleibt in der Offline-Kopie, Erledigt, Morgen und Antworten wirken direkt an Mitteilungen, und die Instanzleiste zeigt Symbol und Akzentfarbe des Arbeitsbereichs.",
+      "en": "Works with the desktop app 1.5.0: room for the window buttons in the top bar (macOS), Mica behind the sidebar (Windows 11), “Available offline” stays in the offline copy, Done, Tomorrow and Reply act right on notifications, and the instance rail shows the workspace's icon and accent."
+    },
+    {
+      "de": "Meine Aufgaben: Beim Suchen klappen alle Gruppen mit Treffern – Heute, Nächste 7 Tage, Ohne Datum usw. – von selbst auf. Ist die Suche leer, sind die Gruppen wieder so zugeklappt wie vorher; was du während der Suche zuklappst, gilt nur für diese Suche.",
+      "en": "My tasks: while searching, every group with hits – Today, Next 7 days, No date and so on – unfolds by itself. Once the search is cleared, the groups are folded as before; what you fold during a search applies to that search only.",
+      "issues": [
+        1115
+      ]
+    },
+    {
+      "de": "Schnell erfassen: Eine Aufgabe in eine Seite oder den heutigen Journaltag landet als neuer Punkt in der Aufgabenliste, mit der die Seite endet – statt jedes Mal eine eigene Liste anzufangen. „Rückgängig“ nimmt nur diesen Punkt zurück. Gilt auch für das Erfassen-Widget der Apps.",
+      "en": "Quick capture: a task captured into a page or today's journal entry joins the task list the page ends with as a new item, instead of starting a list of its own each time. Undo takes back just that item. The apps' capture widget does the same.",
+      "issues": [
+        1111
+      ]
+    },
+    {
+      "de": "Schnell erfassen: Erinnerungen wie in „Aufgabe hinzufügen“ – „!“ erinnert zur Fälligkeit, „!30m“, „!1h“ oder „!1d“ so lange vorher. Das Kürzel verschwindet aus dem Titel und zeigt sich vorher als 🔔-Chip; nur bei Aufgaben mit Datum, eine Notiz behält ihren Text.",
+      "en": "Quick capture: reminders as in “Add a task” – “!” reminds you at the due time, “!30m”, “!1h” or “!1d” that long before. The token leaves the title and shows as a 🔔 chip first; only for tasks with a date, a note keeps its text.",
+      "issues": [
+        1116
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Das „ד zum Entfernen des Datums ist aus den Zeilen verschwunden – Aufgaben und Datenbankeinträge stehen dadurch bündig. Ein Klick auf das Datum öffnet „Verschieben nach …“ mit „Datum entfernen“, auch bei Einträgen aus Datenbanken.",
+      "en": "My tasks: the “×” that removed a date is gone from the rows, so tasks and database records line up. Clicking the date opens “Move to …” with “Remove date”, for database records too.",
+      "issues": [
+        1118
+      ]
+    },
+    {
+      "de": "Schnellerfassung auf dem Handy: Das Textfeld ist unter „+ Text“ eingeklappt, damit du nur den Titel tippst. Einmal geöffnet, bleibt es auf diesem Gerät beim nächsten Mal offen; leer klappst du es mit „– Text“ wieder ein.",
+      "en": "Quick capture on phones: the text field is folded under “+ Text”, so you type just the title. Once opened, it stays open next time on this device; while empty, “– Text” folds it again.",
+      "issues": [
+        1119
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Jeder Chip zeigt das Symbol seines Eigenschaftstyps wie im Tabellenkopf – Status, Personen, Datum, Auswahl, Zahl und alle weiteren Eigenschaften von Datenbank-Einträgen, auch in „Aufgabe hinzufügen“ und im Widget der Startseite. Erinnerungen tragen eine Glocke.",
+      "en": "My tasks: every chip shows the icon of its property type, as in the table header – status, people, date, select, number and every other property of database records, also in “Add a task” and the start page's widget. Reminders show a bell.",
+      "issues": [
+        1121
+      ]
+    },
+    {
+      "de": "Schnellerfassung in Seiten: #Überschrift legt Aufgabe oder Notiz ans Ende dieses Abschnitts statt ans Seitenende, in die Aufgabenliste dort. Groß-/Kleinschreibung und Akzente zählen nicht, Leerzeichen als - („#morgen-routine“). Der Chip zeigt „Unter: …“; ohne passende Überschrift bleibt # Text.",
+      "en": "Quick capture into pages: #heading puts the task or note at the end of that heading's section, not the page's end, joining a task list there. Case and accents don't count; type spaces as - (“#morning-routines”). The chip shows “Under: …”; with no matching heading # stays text.",
+      "issues": [
+        1122
+      ]
+    },
+    {
+      "de": "Tabs der Seitenleiste: Rechtsklick (oder langes Drücken) auf die Tabs blendet Tabs ein und aus – neu „Aufgaben“ und „Favoriten“ – und schaltet auf „alles untereinander“; ziehen oder Alt+←/→ ordnet sie. Punkte zeigen ein baldiges Meeting und @-Erwähnungen, auf dem Handy wechselt ein Wischen.",
+      "en": "Sidebar tabs: right-click (or long-press) the tabs to show or hide them – new: “Tasks” and “Favourites” – or to stack everything; drag them or press Alt+←/→ to reorder. Dots show a meeting starting soon and @mentions; on phones a swipe switches tabs.",
+      "issues": [
+        1082
+      ]
+    },
+    {
+      "de": "Handy: Die Navigation ist kompakter – ohne Logo-Kopf, der Arbeitsbereich in einer Zeile, Meetings und Meine Aufgaben als Chips, schmale Tabs mit Lupe für den Filter. Griff und „+“ einer Seite erscheinen nach langem Drücken. Die Seitenliste beginnt viel weiter oben.",
+      "en": "Phones: the navigation is more compact – no logo header, the workspace in one row, Meetings and My tasks as chips, slim tabs with a magnifier for the filter. A page's handle and “+” show after a long press. The page list starts much higher up.",
+      "issues": [
+        1082
+      ]
     }
   ],
   "fixes": [
     {
       "de": "Widgets: Einträge einer Datenbank ohne Status oder Erledigt-Kästchen (etwa Termine mit Datum und Teilnehmern) zählen nicht mehr als Aufgaben – wie in „Meine Aufgaben“. Das gestrige Meeting erscheint nicht mehr als überfällig.",
       "en": "Widgets: records of a database without a status or done checkbox (such as events with a date and participants) no longer count as tasks, as in My tasks. Yesterday's meeting no longer shows as overdue.",
-      "issues": [1085]
+      "issues": [
+        1085
+      ]
     },
     {
       "de": "Import: Anytype-Exporte von Windows werden gelesen – ihre ZIPs trennen Ordner mit Backslashes und galten als „Beschädigtes ZIP-Archiv“. Ältere Anytype-Exporte werden erkannt, ZIP-Fehler sagen genau, was nicht stimmt, und die Rückfrage beim Abbrechen hat nicht mehr zwei Knöpfe „Abbrechen“.",
       "en": "Import: Anytype exports made on Windows are read; their ZIPs separate folders with backslashes and counted as a “Damaged ZIP archive”. Older Anytype exports are recognised, ZIP errors say what is wrong, and the cancel question no longer has two “Cancel” buttons.",
-      "issues": [1088]
+      "issues": [
+        1088
+      ]
+    },
+    {
+      "de": "In Datenbank verschieben: Eigenschaften der Seite – auch die Liste von „In Seite umwandeln“ – gehen in gleichnamige Eigenschaften der Datenbank, wo der Typ passt; zurück in dieselbe Datenbank stimmen die Werte genau. Die Vorschau zeigt, was passt; der Rest bleibt als „Weitere Eigenschaften“.",
+      "en": "Move into database: the page's properties, including the list “Turn into page” left, go into the database's properties of the same name, converted where types fit; back in the same database the values are restored exactly. The preview shows what fits; the rest stays as “Other properties”.",
+      "issues": [
+        1098
+      ]
+    },
+    {
+      "de": "Marketplace: Eine heruntergeladene Vorlage, der der Browser „.zip“ angehängt hat (Safari, Firefox), lässt sich unter „Deine Vorlagen → Vorlage importieren“ übernehmen – vorher endete das etwa bei der Rezeptsammlung mit „Keine gültige Flowplan-Vorlage“.",
+      "en": "Marketplace: a downloaded template that the browser saved with “.zip” appended (Safari, Firefox) can be imported under Your templates → Import template; before, the recipe collection, for example, ended in “Not a valid Flowplan template”.",
+      "issues": [
+        1097
+      ]
+    },
+    {
+      "de": "iPhone-App: Ein Tipp auf eine Seite in der Seitenleiste bewegt die Liste nicht mehr – war sie etwas gescrollt, sprang sie vor dem Öffnen auf und ab. Der Tipp setzt den Fokus auf die Zeile, ohne zu scrollen; in der Rahmen-Leiste des Whiteboards scrollt der Griff erst, wenn er gezogen wird.",
+      "en": "iPhone app: tapping a page in the sidebar no longer moves the list; scrolled a little, it jumped up and down before the page opened. The tap focuses the row without scrolling, and in the whiteboard's frames panel the grip only scrolls the list once it is dragged.",
+      "issues": [
+        1100
+      ]
+    },
+    {
+      "de": "MCP: Textfarben und farbige Markierungen gehen nicht mehr verloren. Eine Seite liefert sie als [Text]{.highlight-red} oder [Text]{color=#rrggbb}, das Schreiben liest sie zurück – unverändert zurückgeschrieben bleibt die Seite gleich. Was Markdown nicht tragen kann, nennt das Update als Warnung.",
+      "en": "MCP: text colours and coloured highlights are no longer lost. Reading a page gives them as [text]{.highlight-red} or [text]{color=#rrggbb}, writing reads them back – a page written back unchanged stays as it was. The update warns about formatting Markdown can't carry.",
+      "issues": [
+        1101
+      ]
+    },
+    {
+      "de": "Gemeinsam schreiben: Der Cursor der anderen steht beim Tippen am Ende einer Überschrift direkt hinter ihrem letzten Buchstaben. Vorher schwebte er dort etwa zwei Zeichen weiter rechts im Leeren – zwischen Text und Cursor lag das unsichtbare Link-Symbol der Überschrift.",
+      "en": "Writing together: someone typing at the end of a heading now has their cursor right after their last letter. Before, it floated about two characters further right in empty space, because the heading's hidden link symbol sat between the text and the cursor.",
+      "issues": [
+        1102
+      ]
+    },
+    {
+      "de": "Chat: Wer gerade in einem Dokument schreibt oder sonst in Flowplan arbeitet, erscheint in den Direktnachrichten als „Online“ statt „Abwesend“ – auch wenn die Seitenleiste den Tab Seiten oder Kalender zeigt. Vorher zählte nur, was jemand im Chat selbst tat.",
+      "en": "Chat: someone writing in a document or otherwise working in Flowplan now shows as “Online” instead of “Away” in direct messages, even while the sidebar shows the Pages or Calendar tab. Before, only what they did in the chat itself counted.",
+      "issues": [
+        1103
+      ]
+    },
+    {
+      "de": "Unterseiten- und „Zuletzt geändert“-Blöcke zeigen bei jeder Seite nur noch ihr eigenes Symbol (oder das ihrer Art). Vorher stand davor zusätzlich ein graues Seitensymbol in einem Rahmen. Das galt auch für Abfrage-Ergebnisse und die Köpfe eingebetteter Seiten und synchronisierter Blöcke.",
+      "en": "Sub-page and “Recently updated” blocks now show only each page's own icon (or its kind's). Before, a grey page symbol in a frame stood in front of it. The same went for query results and the heads of embedded pages and synced blocks.",
+      "issues": [
+        1104
+      ]
+    },
+    {
+      "de": "Zeiterfassung: Startest du auf der Startseite im Fokus-Widget einen Timer („Worauf buchen?“), bietet die Meldung jetzt auch „Rückgängig“ – der neue Timer verschwindet, und ein dabei gestoppter läuft weiter, als wäre nichts gewesen.",
+      "en": "Time tracking: starting a timer from the focus widget on the start page (“Track time on…”) now offers “Undo” in its notice too – the new timer goes, and one it stopped runs on as if nothing happened.",
+      "issues": [
+        1107
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Die Erinnerungsglocke bei Datenbank-Einträgen erscheint jetzt wie bei Aufgaben aus Dokumenten erst beim Darüberfahren, mit der Tastatur oder wenn eine Erinnerung gesetzt ist. Auf dem Handy ist sie so groß wie bei Aufgaben.",
+      "en": "My tasks: the reminder bell of database records now shows like the one of document tasks – on hover, with the keyboard or while a reminder is set. On phones it is as big to tap as a task's.",
+      "issues": [
+        1108
+      ]
+    },
+    {
+      "de": "Seitenleiste: Der kleine Pfeil zum Einklappen der Navigation steht beim Darüberfahren jetzt mittig in der Zeile „Suchen“ statt an ihrer oberen Ecke; eingeklappt sitzt er mittig neben der Symbolleiste.",
+      "en": "Sidebar: the small arrow that folds the navigation now sits centred in the “Search” row on hover instead of at its top corner; folded, it sits centred next to the row of icons.",
+      "issues": [
+        1109
+      ]
+    },
+    {
+      "de": "Der Ton beim Abhaken einer Aufgabe wird nicht mehr abgeschnitten. Wachte der Audioausgang erst auf (etwa bei Laptops mit Stromsparmodus), begann er verspätet und wurde vor dem Ende gestoppt; jetzt wartet er, bis die Ausgabe läuft, und klingt ganz aus.",
+      "en": "The chime when you tick off a task is no longer cut off. When the audio output had to wake up first (for example on laptops saving power), it started late and was stopped before its end; now it waits until the output runs and plays in full.",
+      "issues": [
+        1113
+      ]
+    },
+    {
+      "de": "Meine Aufgaben und das Widget auf der Startseite: Datenbank-Einträge stehen jetzt bündig mit Aufgaben aus Dokumenten – Titel und Quelle gleich eingerückt, Fälligkeit und Person in der Zeile der Quelle statt darunter, das Datum rechts an derselben Kante.",
+      "en": "My tasks and its start page widget: database records now line up with document tasks – title and source indented alike, due date and person on the source's line instead of below it, the date ending at the same right edge.",
+      "issues": [
+        1110
+      ]
+    },
+    {
+      "de": "Journal: Das kleine ↻ übernommener Aufgaben steht auf Handys (auch in der App) jetzt zwischen Kästchen und Text auf Höhe der ersten Zeile, statt links über dem Kästchen; das Kästchen bleibt dabei groß genug zum Tippen. Auch am Computer steht es neben dem Kästchen.",
+      "en": "Journal: the small ↻ of carried-over tasks now sits between the checkbox and the text, level with the first line, on phones (also in the app) instead of above and left of the box; the box stays big enough to tap. On computers it sits beside the box too.",
+      "issues": [
+        1114
+      ]
+    },
+    {
+      "de": "Seitenleiste: Die Zahl bei „Meine Aufgaben“ zählt Fälliges jetzt nach deinem Tag in deiner Zeitzone statt nach dem des Servers. Ihr Tooltip nennt beides, etwa „1 heute fällig · 2 überfällig“, und ist etwas überfällig, wird sie rot.",
+      "en": "Sidebar: the count next to “My tasks” now goes by your day in your time zone instead of the server's. Its tooltip names both parts, e.g. “1 due today · 2 overdue”, and it turns red while anything is overdue.",
+      "issues": [
+        1112
+      ]
+    },
+    {
+      "de": "Uhrzeit: Die Vorschau unter „Aufgabe hinzufügen“ in Meine Aufgaben zeigte auf Englisch 12 Stunden („01:00 PM“), auch wenn 24 Stunden galten. Sie folgt jetzt der Einstellung, „Automatisch“ im Browser seinem Regionalformat (etwa en-GB), und 12 Stunden stehen ohne führende Null („1:00 PM“).",
+      "en": "Time format: the preview below “Add a task” in My tasks showed 12 hours in English (“01:00 PM”) even with 24 hours set. It now follows the setting, “Automatic” in a browser follows its regional format (such as en-GB), and 12 hours show without a leading zero (“1:00 PM”).",
+      "issues": [
+        1117
+      ]
+    },
+    {
+      "de": "Handy-App: Die Live-Aktivität bzw. laufende Benachrichtigung „Besprechung jetzt“ und das Besprechungs-Widget zeigen nur noch Termine mit Uhrzeit innerhalb eines Tages – keine ganztägigen oder mehrtägigen Einträge mehr, die einen Countdown wie „45:50:35“ anzeigten.",
+      "en": "Phone app: the “Meeting now” Live Activity / ongoing notification and the Meeting widget only show timed events within one day – no more all-day or multi-day entries with a countdown like “45:50:35”.",
+      "issues": [
+        1124
+      ]
     }
   ]
 }

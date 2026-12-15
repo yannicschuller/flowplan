@@ -293,6 +293,7 @@ export async function mutateLinkedDatabase(
         "comment.resolve",
         "comment.edit",
         "comment.delete",
+        "comment.remove",
         "form.update",
         "form.submit",
       ];

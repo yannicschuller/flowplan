@@ -1,0 +1,26 @@
+# Deletes malware lures in this repository's issues, comments and
+# discussions: the shared spam guard (reusable-spam-guard.yml, which the
+# other Flowplan repositories call as well).
+name: Spam guard
+
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+  discussion_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      discussions: write
+    uses: ./.github/workflows/reusable-spam-guard.yml

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { displayDate } from "@/modules/shared/display-date";
 import { PublicOutline } from "@/modules/documents/ui/document-outline";
 import { moduleOff, pageModule } from "@/modules/feature-modules/instance-modules";
+import { instanceSettings } from "@/modules/instance/instance-settings";
+import { EmbedPolicy } from "@/modules/editor-kit/ui/consent-embed";
 import { coloredChoices } from "./option-chips";
 import { LinkFileIcon } from "@/modules/databases/ui/link-cell";
 import { linkIconHref, showsLinkIcon } from "@/modules/database-model/cell-links";
@@ -79,6 +81,8 @@ import { appOrigin } from "@/modules/publishing/public-pages";
 import { servedOnPublicHost } from "@/modules/publishing/public-pages-server";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { compactHeaderOn } from "@/modules/database-model/compact-header";
+import { publicBranding } from "@/modules/publishing/publication-meta";
+import { requestBrand } from "@/modules/publishing/branding";
 
 // A property value on a published page; formatted text (#126) with its
 // formatting (no links inside a card that is itself a link; line breaks
@@ -129,7 +133,8 @@ export async function PublishedPage(props: PublishedPageProps) {
     return (
       <main className="public-page share-gate">
         <a href="/" className="public-brand flex items-center gap-fixed-8 [font-weight:700]">
-          K-Note <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
+          {/* The host's or the instance's own logo (#1127), else K-Note's name. */}
+          {PublicBrandLogo({ logo: (await requestBrand())?.logo ?? null, alt: t("Startseite", "Home") })} <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
         </a>
         <section className="share-gate-card max-w-fixed-420 m-[10vh_auto_0] p-fixed-28 [background:var(--surface)]">
           {state === "expired" ? (
@@ -297,6 +302,9 @@ async function renderPublishedPage({
   const crumbFull = record && d && crumb ? recordCrumb(record.cells, d.fields, publicIds, Infinity) : null;
   // The look an owner chose for the publication (logo, accent, footer).
   const theme = publication ? (await renderedTheme(token, root.id)) : null;
+  // The workspace's own logo (#1127, modules/publishing/branding.ts), else the host's or
+  // the instance's; the publication's own logo comes first.
+  const branding = await publicBranding(root.workspace_id);
   // Page icon placement, font and done tasks as the person who shared or
   // published the page sees them (#526, modules/publishing/public-appearance.ts).
   const look = await shareAppearance(token);
@@ -334,10 +342,18 @@ async function renderPublishedPage({
       <WorkspaceThemeStyle look={withPublicationAccent(await workspaceLook(root.workspace_id), theme?.accent)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
       {/* The sharer's font over it (#512, #526): only the bundled faces. */}
       <PersonalFontStyle font={look.font} />
+      {/* Google embeds (#1095): a link card while the administrators switched them off. */}
+      <EmbedPolicy google={(await instanceSettings()).googleEmbeds} />
       <header className="public-header">
         {theme?.logo ? (
           <a href={href(root.id)} className="public-brand flex items-center gap-fixed-8 [font-weight:700] public-logo">
             <img src={theme.logo} alt={root.title} />
+          </a>
+        ) : branding.logo ? (
+          <a href={href(root.id)} className="public-brand public-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={branding.logo} alt={branding.own ? branding.workspaceName : root.title} />
+            {!customHost && <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>}
           </a>
         ) : (
           <a href="/" className="public-brand flex items-center gap-fixed-8 [font-weight:700]">
@@ -667,6 +683,9 @@ async function renderPublishedPage({
         guestComments={root.public_token !== token}
       />
       {theme?.footer && <footer className="public-theme-footer">{theme.footer}</footer>}
+      {/* The attribution stays with every workspace or instance branding
+          (#1127); only a publication's own "hide branding" on its custom
+          domain (older, per publication) leaves it out. */}
       {!theme?.hideBranding && (
         <footer className="home-footnote">{t("Mit K-Note veröffentlicht", "Published with K-Note")}</footer>
       )}
@@ -848,4 +867,11 @@ async function publicStudySection({
       memberHref={memberHref}
     />
   );
+}
+
+// The logo of a page before its content is known (a link's password or
+// end): the host's or the instance's own (#1127), else K-Note's name.
+function PublicBrandLogo({ logo, alt }: { logo: string | null; alt: string }) {
+  if (!logo) return <>K-Note</>;
+  return <img className="public-brand-logo" src={logo} alt={alt} />;
 }

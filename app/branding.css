@@ -1,0 +1,122 @@
+/* Branding (#1127, modules/publishing/branding.ts): an own logo in place of Flowplan's
+   mark (modules/ui/ui/brand-logo.tsx), the logo on public pages before their
+   content is known, and the settings' picture rows
+   (modules/settings/ui/brand-assets.tsx, modules/settings/ui/admin/branding.tsx). */
+.brand-logo {
+  display: block;
+  width: auto;
+  max-width: 180px;
+  object-fit: contain;
+}
+.brand-logo[data-size="large"] {
+  max-width: 260px;
+}
+.login-head-mark .brand-logo {
+  margin: 0 auto 22px;
+}
+.sidebar-top .brand .brand-logo {
+  max-width: 150px;
+}
+/* The panel on wide screens: the own logo, Flowplan named small beneath. */
+.auth-panel-own {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.auth-panel-own .brand-logo {
+  max-width: 240px;
+  max-height: 64px;
+}
+.auth-panel-made {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  opacity: 0.8;
+}
+.public-brand-logo {
+  display: inline-block;
+  max-height: 32px;
+  max-width: 200px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.public-logo {
+  gap: 10px;
+}
+
+/* Settings: one picture per row, its preview and the buttons. */
+.brand-asset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand-asset-preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 56px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: repeating-conic-gradient(var(--surface) 0% 25%, var(--bg) 0% 50%) 50% / 16px 16px;
+}
+.brand-asset-preview img {
+  display: block;
+  max-width: 180px;
+  max-height: 44px;
+  object-fit: contain;
+}
+.brand-asset[data-slot="background"] .brand-asset-preview img {
+  max-width: 120px;
+  border-radius: 4px;
+}
+.brand-asset-preview[data-empty] {
+  background: var(--surface);
+  font-size: 13px;
+}
+.brand-asset-actions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.branding-profile {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+.branding-profile-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 22px 0;
+}
+.branding-profile-head strong {
+  overflow-wrap: anywhere;
+}
+.branding-profile-head .button {
+  margin-left: auto;
+}
+.branding-add,
+.branding-accent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.branding-accent input[type="color"] {
+  width: 40px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.branding-save {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 22px 16px;
+}

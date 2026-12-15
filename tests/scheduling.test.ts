@@ -25,6 +25,7 @@ const guests = await import("../modules/calls/guests");
 const guestCall = await import("../modules/calls/guest-call");
 const { freeBusy } = await import("../modules/scheduling/freebusy");
 const { schedulingDueRound } = await import("../modules/scheduling/reminders");
+const { notificationUrl } = await import("../modules/ui/page-location");
 const { signToken, readToken } = await import("../modules/calls/tokens");
 const callStore = await import("../modules/calls/store");
 const { watchCall } = await import("../modules/calls/hub");
@@ -111,6 +112,9 @@ test("create: members and an address invited, minutes page from the template, ma
   // with the answer link, no account.
   const note = await one<{ kind: string; subtype: string; link: string }>("SELECT kind,subtype,link FROM notifications WHERE user_id=? AND kind='meeting'", ben.id);
   assert.deepEqual(note, { kind: "meeting", subtype: "meeting_invite", link: `#meeting/${m.id}` });
+  // "Zum Meeting" in the inbox leads to the meeting (it went nowhere before).
+  assert.equal(notificationUrl({ page_id: null, link: note!.link }), `/#meeting/${m.id}`);
+  assert.equal(notificationUrl({ page_id: null, link: "#meeting/not-an-id" }), "/#inbox");
   const out = await mails();
   assert.deepEqual(out.map((x) => x.to).sort(), ["ben@example.com", "ext@example.org"]);
   for (const mail of out) {

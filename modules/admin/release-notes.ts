@@ -1,13 +1,20 @@
-// The curated release notes (#223): one file per version in release-notes/
-// (release-notes/0.9.4.json), written before a release and read by the
-// release workflow (scripts/release-notes.mjs: GitHub release and
-// CHANGELOG.md) and by the server for the "Neu in Flowplan" dialog. The
-// files are part of the build (next.config.ts traces them into the image), so
-// the server never asks the internet what changed.
+// The curated release notes (#223): one file per released version in
+// release-notes/ (release-notes/0.9.4.json), read by the release workflow
+// (scripts/release-notes.mjs: GitHub release and CHANGELOG.md) and by the
+// server for the "Neu in Flowplan" dialog. A change not released yet adds a
+// fragment of its own, release-notes/unreleased/<slug>.json – one item with
+// its `section` – so pull requests never edit the same file; the release
+// workflow collects them into the version's file and deletes them. Until
+// then the server reads the fragments as the notes of the next version (the
+// running one's next patch, or the running one when it has no file yet –
+// raised ahead in package.json), exactly where a file written ahead used to
+// be. The files are part of the build (scripts/package-start.mjs copies them
+// into the image), so the server never asks the internet what changed.
 import { errorMessage } from "@/modules/platform/error-message";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { buildInfo } from "@/modules/platform/build-info";
 import { compareVersions } from "./update-check";
 import { RELEASE_NOTE_SECTIONS, type ReleaseNotes, type UpdateNotesLevel } from "@/modules/shared/update-notes-pref";
 
@@ -49,14 +56,59 @@ export const releaseNotesFileSchema = z
   .strict()
   .refine((notes) => RELEASE_NOTE_SECTIONS.some((s) => (notes[s]?.length ?? 0) > 0), "at least one item");
 
+// One fragment of the next release (release-notes/unreleased/<slug>.json):
+// an item with the section it belongs in.
+export const releaseNoteFragmentSchema = releaseNoteItemSchema
+  .extend({ $schema: z.string().optional(), section: z.enum(RELEASE_NOTE_SECTIONS) })
+  .strict();
+// "branding-logo.json": lower case, digits and dashes.
+export const FRAGMENT_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*\.json$/;
+
 export const RELEASE_NOTES_DIR = join(process.cwd(), "release-notes");
+export const UNRELEASED_DIR_NAME = "unreleased";
+
+const nextPatch = (version: string) => {
+  const [major, minor, patch] = version.split(/[.-]/).map(Number);
+  return `${major}.${minor}.${patch + 1}`;
+};
+
+// The version the fragments will be released as, as far as the server can
+// tell: the running version while it has no notes of its own (raised ahead,
+// not released), otherwise its next patch. A build without a version (some
+// development servers) takes the newest file's next patch.
+export function unreleasedVersion(released: string[], current: string): string | null {
+  const base = isVersion(current) && !isPreRelease(current) ? current : [...released].sort(compareVersions).pop();
+  if (!base) return null;
+  return released.includes(base) ? nextPatch(base) : base;
+}
+
+// The valid fragments of the folder, by file name. A broken one is left
+// out (and reported), as a broken version file is.
+export function loadFragments(dir = join(RELEASE_NOTES_DIR, UNRELEASED_DIR_NAME)) {
+  let names: string[] = [];
+  try {
+    names = readdirSync(/*turbopackIgnore: true*/ dir)
+      .filter((name) => name.endsWith(".json"))
+      .sort();
+  } catch {}
+  const list: z.infer<typeof releaseNoteFragmentSchema>[] = [];
+  for (const name of names) {
+    try {
+      list.push(releaseNoteFragmentSchema.parse(JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ dir, name), "utf8"))));
+    } catch (e) {
+      console.warn(`release-notes/${UNRELEASED_DIR_NAME}/${name} is not valid and is left out: ${(e as Error).message}`);
+    }
+  }
+  return list;
+}
 
 // Every valid file of the folder, newest first. A broken file is left out
 // (and reported once) rather than taking the dialog down; the tests check
 // every file of the repository.
 const cache = new Map<string, ReleaseNotes[]>();
-export function loadReleaseNotes(dir = RELEASE_NOTES_DIR): ReleaseNotes[] {
-  const known = cache.get(dir);
+export function loadReleaseNotes(dir = RELEASE_NOTES_DIR, current = buildInfo().version): ReleaseNotes[] {
+  const key = `${dir}\0${current}`;
+  const known = cache.get(key);
   if (known) return known;
   let names: string[] = [];
   try {
@@ -75,9 +127,19 @@ export function loadReleaseNotes(dir = RELEASE_NOTES_DIR): ReleaseNotes[] {
       console.warn(`release-notes/${name} is not valid and is left out: ${errorMessage(e) || "Unknown error"}`);
     }
   }
+  // The fragments of the next release, added to a file of that version if
+  // one exists (written by hand before fragments existed).
+  const fragments = loadFragments(join(/*turbopackIgnore: true*/ dir, UNRELEASED_DIR_NAME));
+  const next = fragments.length ? unreleasedVersion(list.map((n) => n.version), current) : null;
+  if (next) {
+    let notes = list.find((n) => n.version === next);
+    if (!notes) list.push((notes = { version: next }));
+    for (const { section, de, en, fr, zh, issues } of fragments)
+      (notes[section] ??= []).push({ de, en, ...(fr ? { fr } : {}), ...(zh ? { zh } : {}), ...(issues ? { issues } : {}) });
+  }
   list.sort((a, b) => compareVersions(b.version, a.version));
   // The image's files never change; while developing, edits show at once.
-  if (process.env.NODE_ENV === "production") cache.set(dir, list);
+  if (process.env.NODE_ENV === "production") cache.set(key, list);
   return list;
 }
 

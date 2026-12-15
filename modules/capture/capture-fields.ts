@@ -22,7 +22,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { validateCellPatch } from "@/modules/databases/database-operations";
 import { isMultiPerson } from "@/modules/database-model/person-values";
 import { localToInstant, validZone } from "@/modules/shared/date-values";
-import { norm, type CaptureMember } from "@/modules/database-model/capture-parse";
+import { MAX_SHORTHAND_OPTIONS, norm, shorthandUses, type CaptureMember, type CaptureProperty, type ShorthandUse } from "@/modules/database-model/capture-parse";
 import { capturableFields, MAX_SCANNED, readableRecords } from "./capture-relations";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 
@@ -33,15 +33,24 @@ const wallTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
 
 // ---- GET /api/capture/fields ----
 
-export async function captureFieldsOf(user: Identity, page: Page, members: () => Promise<CaptureMember[]>) {
+// `properties`: what the shorthand parser gets for the target
+// (captureProperties()); each select and multi-select says what the parser
+// uses it for (`shorthand`, by the parser's own shorthandUses()), so the
+// capture window suggests as "#tag" only options a save takes as a tag:
+// those of `shorthandTags` (in the order the parser tries them), the first
+// `shorthandOptions` of each.
+export async function captureFieldsOf(user: Identity, page: Page, members: () => Promise<CaptureMember[]>, properties: CaptureProperty[]) {
   if (page.kind !== "database") return { fields: [], members: [] };
   const list = await capturableFields(user, page);
+  const uses = shorthandUses(properties);
+  const listed = new Set(list.map((x) => x.field.id));
+  const useOf = (id: string): ShorthandUse | null => (uses.priority?.id === id ? "priority" : uses.tags.some((t) => t.id === id) ? "tag" : null);
   const fields = await Promise.all(
     list.map(async ({ field: f, target }) => ({
       id: f.id,
       name: f.name,
       type: f.type,
-      ...((f.type === "select" || f.type === "multiselect") && { options: (f.options || []).slice(0, 500) }),
+      ...((f.type === "select" || f.type === "multiselect") && { options: (f.options || []).slice(0, 500), shorthand: useOf(f.id) }),
       ...(f.type === "date" && !!f.noTime && { noTime: true }),
       // The capture window shows times in 24 hours unless the property shows 12 (#867).
       ...(f.type === "date" && f.timeFormat === "12" && { timeFormat: "12" }),
@@ -52,6 +61,8 @@ export async function captureFieldsOf(user: Identity, page: Page, members: () =>
   );
   return {
     fields,
+    shorthandTags: uses.tags.filter((t) => listed.has(t.id)).map((t) => t.id),
+    shorthandOptions: MAX_SHORTHAND_OPTIONS,
     // For a person property: the workspace's members (as the shorthand's @name).
     members: list.some((x) => x.field.type === "person") ? (await members()).map((m) => ({ id: m.id, name: m.name || m.email })) : [],
   };

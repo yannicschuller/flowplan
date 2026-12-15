@@ -4,9 +4,11 @@
 // coloured options, related records as links, people with their avatars,
 // dates, numbers, checkboxes – compact below the record's row or card. And
 // "Eigenschaften": which ones each database's records show, per person.
+// Every chip starts with the icon of its property's type (#1121), as in the
+// table's column headers.
 import type { ReactNode } from "react";
-import { CalendarBlank, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { PropertyChipIcon } from "@/modules/databases/ui/field-type-icon";
 import { Avatar, PageIcon } from "@/modules/ui/ui/ui";
 import { choiceChipClass } from "@/modules/database-model/option-colors";
 import { formatFieldDate, formatFieldNumber, formatTimestamp, isTimestampType } from "@/modules/database-model/field-format";
@@ -98,18 +100,12 @@ export function TaskPropertyChips({
         );
       case "checkbox":
         return (
-          <span className="inline-flex items-center gap-1.25 [&_.check-display]:size-3.25">
-            <span className="check-display checked" aria-hidden="true">
-              <Check size={10} />
-            </span>
-            {f.name}
-          </span>
+          <span className="inline-flex items-center gap-1.25">{f.name}</span>
         );
       default:
         if (f.type === "date" || isTimestampType(f.type))
           return (
             <span className="date-cell inline-flex items-center gap-fixed-5 text-sm">
-              <CalendarBlank size={12} aria-hidden="true" />
               <span className="date-cell-text">{valueText(f, v, untitled)}</span>
             </span>
           );
@@ -122,7 +118,8 @@ export function TaskPropertyChips({
         const v = values[f.id];
         const text = valueText(f, v, untitled);
         return (
-          <span key={f.id} className="inline-flex items-center min-w-0 max-w-full [&_.tag:not(.tag-choice)]:text-xs" title={`${f.name}: ${text}`} data-type={f.type}>
+          <span key={f.id} className="my-task-prop inline-flex items-center gap-1 min-w-0 max-w-full [&_.tag:not(.tag-choice)]:text-xs [&>.chip-type-icon]:text-muted-foreground [&>.chip-type-icon]:opacity-100" title={`${f.name}: ${text}`} data-type={f.type}>
+            <PropertyChipIcon type={f.type} />
             {v.kind !== "checkbox" && <span className="sr-only">{f.name}: </span>}
             {chip(f, v)}
           </span>

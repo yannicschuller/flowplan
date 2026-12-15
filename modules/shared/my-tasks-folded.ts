@@ -36,3 +36,12 @@ export function withGroupFolded(current: readonly string[], name: FoldableGroup,
   const rest = foldedGroupsOf(current.filter((g) => g !== name));
   return folded ? foldedGroupsOf([...rest, name]) : rest;
 }
+
+// #1115: the groups the list shows folded. Without a search, the stored
+// folds. While searching (`searchFolded` not null), every group with hits
+// is open – the stored folds rest untouched and are back once the search is
+// cleared; `searchFolded` are the groups folded by hand during this search,
+// forgotten with it.
+export function shownFolded(stored: readonly FoldableGroup[], searchFolded: readonly FoldableGroup[] | null): readonly FoldableGroup[] {
+  return searchFolded ?? stored;
+}

@@ -143,6 +143,7 @@ test("the command is documented in the API; the setting is found and the app ren
   assert.ok(appearance?.entries?.some((e) => e.anchor === "workspace-look"));
   const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
   assert.match(app, /<WorkspaceThemeStyle look=\{shownLook\} \/>/);
-  assert.match(app, /<WorkspaceFavicon theme=\{shownLook\?\.theme\} \/>/);
+  // The tab follows the shown look; a workspace's own icon (#1127) goes first.
+  assert.match(app, /<WorkspaceFavicon theme=\{shownLook\?\.theme\} icon=\{boot\.branding\?\.icons\} \/>/);
   assert.match(readFileSync(new URL("../modules/capture/ui/start-capture.tsx", import.meta.url), "utf8"), /<WorkspaceThemeStyle look=\{shownLook\(initial\)\} \/>/);
 });

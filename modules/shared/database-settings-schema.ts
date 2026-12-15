@@ -139,6 +139,15 @@ export const settingsSchema = z.object({
   // "Kompakter Kopf" (#1078, modules/database-model/compact-header.ts): the title small in the
   // row of the view tabs; cover, icon and properties hidden. Off: absent.
   compactHeader: z.boolean().optional(),
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // modules/databases/comment-lock.ts): the comments of this database's records can't be
+  // edited or deleted once sent; workspace owners may still remove one
+  // (logged, a marker stays). Off: absent.
+  lockComments: z.boolean().optional(),
+  // "Adressen von Anfragenden löschen" (#1093, modules/capture/requester-mail.ts): the
+  // requester addresses of records solved (the done rule) for this many
+  // days are cleared with their reply tokens. Off: absent.
+  requesterRetentionDays: z.number().int().min(1).max(3650).optional(),
   // Sealed (modules/platform/sealed-values.ts): token and secret empty, both in
   // `sealed`, the token's hash in `tokenHash`; older ones in plain text.
   git: z

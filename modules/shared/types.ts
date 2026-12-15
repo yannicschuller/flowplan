@@ -206,7 +206,9 @@ export type View = {
   chart?: import("@/modules/shared/chart-schema").ChartConfig;
   filters: Filter[];
   filterGroup?: FilterGroup;
-  sorts: { field: string; direction: "asc" | "desc" }[];
+  // `by` (#1105): a select or multi-select sorts by its options' order
+  // ("options", the default when unset) or by the options' names ("name").
+  sorts: { field: string; direction: "asc" | "desc"; by?: "options" | "name" }[];
   groupBy?: string;
   subGroupBy?: string;
   // Table: records below their parent record, as a tree (subtasks).
@@ -240,6 +242,9 @@ export type View = {
   sidePanel?: import("@/modules/shared/workspace-navigation-types").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table: a mark in the title cell of records with content (#1096,
+  // "Inhaltshinweis anzeigen"); unset is on, false turns it off.
+  contentMark?: boolean;
   // Board: columns tinted with their option's colour (#1014); unset is on,
   // false turns it off ("Spalten einfärben").
   tintColumns?: boolean;
@@ -278,6 +283,20 @@ export type Comment = {
   // an edit or deletion names, and when it was last edited (null: never).
   version?: number;
   edited_at?: string | null;
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // modules/databases/comment-lock.ts): a record comment that can't be edited or deleted
+  // any more; `removable` for the workspace's owners; `removed`: who
+  // removed it and when (text, content and reactions are gone).
+  locked?: boolean;
+  removable?: boolean;
+  removed?: { by: string; at: string };
+  // Replies to requesters by e-mail (#1093, modules/capture/requester-mail.ts):
+  // absent for an internal note; "external_reply" a reply that went out by
+  // e-mail, "external_answer" a requester's answer that came in (no
+  // author; `external.from` its sender – null once cleared – and
+  // `external.original` the whole mail when quoted history was stripped).
+  kind?: "external_reply" | "external_answer";
+  external?: { from: string | null; original?: string };
 };
 export type Reaction = { emoji: string; count: number; mine: boolean; names: string[] };
 export type PageCounts = {
@@ -302,6 +321,8 @@ export type Bootstrap = {
   // person sees (shownLook in modules/appearance/workspace-theme.ts); personalLook: their
   // own accent and tint (kept while another choice is active).
   look?: import("@/modules/shared/workspace-look").WorkspaceLook;
+  // The workspace's own logo and icon (#1127, modules/publishing/branding.ts); null: none.
+  branding?: import("@/modules/shared/brand-types").WorkspaceBrand | null;
   plainLook?: boolean;
   lookChoice?: import("@/modules/shared/workspace-look").LookChoice;
   personalLook?: import("@/modules/shared/workspace-look").PersonalLook | null;
@@ -330,6 +351,8 @@ export type Bootstrap = {
   discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
   // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts).
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
+  // "Google-Einbettungen immer laden" (#1095, modules/shared/google-embeds-pref.ts).
+  googleEmbedsAuto?: boolean;
   // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts).
   formattingToolbar?: import("./toolbar-pref").FormattingToolbarPref;
   // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts).
@@ -354,6 +377,10 @@ export type Bootstrap = {
   whiteboardCanvas?: import("./whiteboard-canvas-pref").WhiteboardCanvasPref;
   // "Seiten öffnen" (#859, modules/database-model/page-open-pref.ts).
   pageOpen?: import("@/modules/shared/page-open-pref-types").PageOpenPref;
+  // "Seitenleiste mit Tabs" (#1082, modules/shared/sidebar-tabs-pref.ts).
+  sidebarTabs?: boolean;
+  // Which sidebar tabs show, in which order (#1082, modules/chat/sidebar-tabs.ts).
+  sidebarTabLayout?: import("@/modules/shared/sidebar-tab-types").SidebarTabLayout;
   // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts).
   pageMode?: import("./page-mode").PageMode;
   // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
@@ -406,8 +433,11 @@ export type Bootstrap = {
   // (modules/documents/page-properties-server.ts workspaceTaxonomy).
   taxonomy?: import("@/modules/shared/page-properties").WorkspaceTaxonomy;
   recentVisits?: { pageId: string; seenAt: number }[];
-  // Open tasks given to the person that are due today or overdue.
+  // Open tasks given to the person that are due today or overdue, of them
+  // overdue, on `taskDay` – the person's day (#1112, modules/shared/person-day.ts).
   dueTasks?: number;
+  overdueTasks?: number;
+  taskDay?: string;
   // Open tasks given to the person by others since they last opened My tasks (#208).
   newTasks?: number;
   notificationPrefs?: import("@/modules/shared/notification-kinds-types").NotificationPrefs;
@@ -478,6 +508,8 @@ export type Bootstrap = {
     mail?: boolean;
     // Invitation links switched on (modules/workspaces/invite-links.ts).
     inviteLinks?: boolean;
+    // Google embeds allowed by the administrators (#1095).
+    googleEmbeds?: boolean;
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (modules/marketplace/marketplace-config.ts); null: switched off.

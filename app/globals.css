@@ -1,4 +1,5 @@
 :root {
+  --desktop-titlebar-inset-right: 0px;
   /* The app's styles arrived (the check in modules/platform/stale-copy.ts, #61). */
   --flowplan-styles: 1;
   --topbar-height: 46px;
@@ -730,6 +731,182 @@ kbd,
     color: var(--muted);
   }
 }
+/* Tabs in the sidebar (#1082, modules/app-shell/ui/sidebar-tabs.tsx): below the
+   navigation, which then stays put above the list; icons, the active tab
+   with its name, a badge of unread chat messages on the Chat tab. */
+.sidebar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 10px 8px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.sidebar-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.sidebar-tab:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sidebar-tab.active {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+.sidebar-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-tab:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+.sidebar-tab-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 14px;
+  text-align: center;
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.sidebar-tab-dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.sidebar-panel[hidden] {
+  display: none;
+}
+/* Unread @mentions on the Chat tab: a dot of its own, below the count. */
+.sidebar-tab-mention {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 13px;
+  height: 13px;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+  background: var(--signal);
+  color: var(--on-accent);
+}
+/* A meeting on now (green) or within 15 minutes (the accent) on the
+   Calendar tab. */
+.sidebar-tab-meeting {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 2px var(--sidebar);
+}
+.sidebar-tab-meeting.live {
+  background: var(--ok);
+}
+/* Arranging the tabs: the dragged one follows the pointer
+   (--tab-drag-x), the one it lands beside shows the side; held on a
+   touch screen, a tab lifts a little. No text is selected meanwhile. */
+.sidebar-tab {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  .sidebar-tab {
+    touch-action: none;
+  }
+}
+.sidebar-tab.dragging {
+  z-index: 1;
+  transform: translateX(var(--tab-drag-x, 0));
+  background: var(--hover);
+  box-shadow: var(--shadow);
+  cursor: grabbing;
+}
+.sidebar-tab[data-held] {
+  background: var(--hover);
+}
+.sidebar-tab.drop-before {
+  box-shadow: inset 2px 0 0 var(--blue);
+}
+.sidebar-tab.drop-after {
+  box-shadow: inset -2px 0 0 var(--blue);
+}
+/* Phones: the list follows a sideways swipe a little
+   (modules/app-shell/ui/sidebar-tab-swipe.ts sets --sidebar-swipe-x), and the next
+   tab slides in from the side the swipe went to; never with reduced
+   motion (the script sets neither then). */
+.sidebar-scroll[data-swiping] > .sidebar-panel:not([hidden]) {
+  transform: translateX(calc(var(--sidebar-swipe-x, 0px) * var(--motion-move)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-scroll[data-swipe-enter="left"] > .sidebar-panel:not([hidden]) {
+    animation: sidebar-tab-from-right var(--motion-slow) var(--ease-out);
+  }
+  .sidebar-scroll[data-swipe-enter="right"] > .sidebar-panel:not([hidden]) {
+    animation: sidebar-tab-from-left var(--motion-slow) var(--ease-out);
+  }
+}
+@keyframes sidebar-tab-from-right {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(40px * var(--motion-move)));
+  }
+}
+@keyframes sidebar-tab-from-left {
+  from {
+    opacity: 0.4;
+    transform: translateX(calc(-40px * var(--motion-move)));
+  }
+}
+.sidebar-tab-empty {
+  padding: 8px 16px;
+}
+/* With tabs the navigation stands outside the list: it keeps its height. */
+.sidebar > .main-nav {
+  flex-shrink: 0;
+}
+@media (max-width: 767.98px) {
+  .sidebar-tab {
+    height: 34px;
+    font-size: var(--text-base);
+  }
+}
+
 /* The tree scrolls between the primary actions and the account row. */
 .sidebar-scroll {
   overflow: auto;
@@ -1305,7 +1482,10 @@ kbd,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  /* The desktop app's update button (1.5.0) sits over the right end of the
+     top bar; while it shows, the app sets --desktop-titlebar-inset-right on
+     <html> (48 px) and the bar leaves that room. 0 everywhere else. */
+  padding: 0 max(14px, var(--desktop-titlebar-inset-right)) 0 14px;
   gap: 15px;
 }
 .breadcrumb {
@@ -2245,8 +2425,8 @@ span.task-status-icon[data-status="done"]::after {
 }
 /* A continued journal task that keeps its state (#536, data-journal-was on
    the cancelled original, or done there since): the box of that state –
-   empty, half-filled, with → or × – and a small ➔ badge on its corner, like
-   the ↻ of the carried copy on the new day. Its text stays faded, without a
+   empty, half-filled, with → or × – and a small ➔ badge on its corner (the
+   carried copy on the new day shows a ↻ beside its box). Its text stays faded, without a
    line (struck through when cancelled there, as done when done). */
 .document-editor ul[data-type="taskList"] > li[data-journal-continued]:is([data-journal-was], [data-checked="true"]:not([data-status])) > label::after {
   content: "➔";
@@ -4818,6 +4998,14 @@ tr:hover .row-open,
 .modal > .error-alert {
   scroll-margin-top: calc(var(--modal-heading-bottom, 0px) + var(--modal-pad-top, 0px) + 8px);
 }
+/* The same for whatever a record scrolls into view (a focused field, the
+   "Neu" of its text comments): below its sticky heading. */
+.modal.record-dialog {
+  scroll-padding-top: calc(var(--modal-heading-bottom, 0px) + var(--modal-pad-top, 0px));
+}
+.modal.record-dialog > .error-alert {
+  scroll-margin-top: 8px;
+}
 /* Sticky parts of the content stop below the heading (phones place the
    outline button at the bottom edge instead). */
 @media (min-width: 768px) {
@@ -4858,7 +5046,11 @@ tr:hover .row-open,
   padding-top: 4px;
   border-top: 1px solid var(--border);
 }
-.page-menu-label {
+/* A menu's heading (Radix Dropdown.Label with .menu-label): the same small
+   muted label, its text aligned with the items' text (10 px in). Menus with
+   a heading of their own (.readers-menu, below) keep theirs. */
+.page-menu-label,
+.dropdown .menu-label {
   padding: 6px 10px 3px;
   color: var(--muted);
   font-size: var(--text-xs);
@@ -7614,6 +7806,11 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     content: "";
     display: block;
     height: 56px;
+  }
+  /* What is scrolled into view there (a focused field, the "Neu" of the
+     text comments, a search hit) stops above the toolbar, not under it. */
+  .modal.record-dialog:has(.record-toolbar) {
+    scroll-padding-bottom: 56px;
   }
   .mobile-menu {
     display: flex;
@@ -14374,8 +14571,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     display: none;
   }
 }
+/* Links to pages inside the text as chips with a page symbol – not the
+   links of the blocks' own lists and bars (sub-pages and "recently
+   updated", query results, the heads of embeds, synced blocks), which draw
+   the target's icon themselves: one icon, not two (#1104). */
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(a[href*="#page="], a[href^="/share/"]) {
+  :is(a[href*="#page="], a[href^="/share/"]):not(:where(.page-list, .query-block-results, .page-embed-head, .synced-block-bar, .whiteboard-embed-head) *) {
   display: inline;
   padding: 1px 6px 1px 5px;
   border: 1px solid var(--border);
@@ -14391,12 +14592,12 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     border-color 0.14s ease;
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(a[href*="#page="], a[href^="/share/"]):hover {
+  :is(a[href*="#page="], a[href^="/share/"]):not(:where(.page-list, .query-block-results, .page-embed-head, .synced-block-bar, .whiteboard-embed-head) *):hover {
   background: var(--blue-light);
   border-color: color-mix(in srgb, var(--blue) 30%, transparent);
 }
 :is(.document-editor, .shared-rich-editor, .inline-comment-panel)
-  :is(a[href*="#page="], a[href^="/share/"])::before {
+  :is(a[href*="#page="], a[href^="/share/"]):not(:where(.page-list, .query-block-results, .page-embed-head, .synced-block-bar, .whiteboard-embed-head) *)::before {
   content: "";
   display: inline-block;
   width: 0.85em;
@@ -16460,22 +16661,24 @@ th[data-field-drop] {
   color: var(--muted);
   font-size: var(--text-sm);
 }
-/* Tasks carried over from an earlier journal day. */
-/* A small badge on the checkbox corner, so the row keeps its layout. */
-li[data-journal-since] > label {
-  position: relative;
-}
-li[data-journal-since] > label::after {
+/* Tasks carried over from an earlier journal day: a small ↻ in the gap
+   between the checkbox and the text, centred on the box (which sits on the
+   first line), so the row keeps its layout. From the box's right edge to
+   the text: the box's own 3 px margin and the row's gap (app/mobile-ux.css
+   widens both on phones). On ::before – on phones the label's ::after is the
+   checkbox's 44 px touch area (#1114). Not on a continued task, which shows
+   its ➔ there instead. */
+.document-editor ul[data-type="taskList"] > li[data-journal-since]:not(:where([data-journal-continued]:is([data-status="cancelled"], [data-journal-was], [data-checked="true"]:not([data-status])))) > label::before {
   content: "↻";
   position: absolute;
-  right: -6px;
-  bottom: -5px;
+  /* Over the box (3 px below the label's top, 16 px), 2 px lower: the
+     arrow sits high in its line. */
+  top: 5px;
+  inset-inline-start: calc(100% - 3px);
   width: 12px;
-  height: 12px;
+  height: 16px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: var(--bg);
   font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
@@ -17405,6 +17608,12 @@ button.task-assignee {
   background: var(--blue);
   color: var(--on-accent);
 }
+/* "Meine Aufgaben" with something overdue (#1112): the danger tint and
+   text of both themes (4.5:1 and more, the tokens' own promise). */
+.notification-count.due-tasks.overdue {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
 /* An open task has no strike-through at all – not even a transparent one
    (#1043): Chrome and Edge paint the decorations of selected text in the
    selection's colour, and a decoration reaches every box inside the text,
@@ -17845,6 +18054,16 @@ button.task-assignee {
 .more-rows-row td {
   padding: 4px 0;
   background: none;
+}
+/* In a table scrolled sideways the button stays at the visible left edge
+   (#1099): it is also what loads more while scrolling down, and the
+   scroller clips it out of the IntersectionObserver's sight otherwise. */
+.pinned-table-scroll .more-rows-row > td {
+  overflow: visible;
+}
+.pinned-table-scroll .more-rows-row .more-rows {
+  position: sticky;
+  left: 0;
 }
 /* A large database's records on their way (modules/databases/ui/row-window.ts). */
 .database-loading {
@@ -22412,13 +22631,13 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .main > .demo-banner:first-child {
   padding-top: calc(10px + var(--safe-top));
 }
-.main > :is(.instance-announcement, .maintenance-banner, .offline-banner):first-child {
+.main > :is(.instance-announcement, .maintenance-banner, .other-device-call, .offline-banner):first-child {
   padding-top: calc(8px + var(--safe-top));
 }
 .main > .offline-copy-age:first-child {
   padding-top: calc(4px + var(--safe-top));
 }
-.main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .offline-banner, .offline-copy-age) ~ .topbar {
+.main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .other-device-call, .offline-banner, .offline-copy-age) ~ .topbar {
   height: var(--topbar-height);
   min-height: var(--topbar-height);
   padding-top: 0;
@@ -22431,7 +22650,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     height: calc(55px + var(--safe-top));
     min-height: calc(55px + var(--safe-top));
   }
-  .main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .offline-banner, .offline-copy-age) ~ .topbar {
+  .main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .other-device-call, .offline-banner, .offline-copy-age) ~ .topbar {
     height: 55px;
     min-height: 55px;
   }
@@ -22618,6 +22837,21 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .page-to-record-ends .page-to-record-summary {
   margin: 6px 0 0;
+}
+/* The property values a database takes and the ones that don't fit (#1098). */
+.page-to-record-values {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.page-to-record-values p {
+  margin: 0 0 6px;
+}
+.page-to-record-values .page-to-record-summary {
+  margin: 0;
 }
 /* The bulk move into a database: as records or as sub-pages (#926). */
 .bulk-move-as {
@@ -25285,6 +25519,64 @@ td.ai-filled {
     box-shadow: none;
   }
 }
+/* Sticky footer (#1099): while a long table goes on below the visible
+   bottom, its footer – "New row", the count, the calculations – moves up
+   to it (--sticky-foot-y, modules/databases/ui/sticky-table-foot.ts), over the rows,
+   with the stand-in scrollbar below it (.table-hscroll). The cells stay the
+   real ones and scroll sideways with the body. Collapsed borders stay where
+   the row was, so the line above and a soft shadow come from the cells.
+   When the table ends in view (and on phones) nothing of this applies. */
+.configurable-table tfoot[data-stuck] td {
+  position: relative;
+  z-index: 3;
+  transform: translateY(var(--sticky-foot-y, 0px));
+  /* Its own layer: painted in place, a hairline of the rows under the
+     footer showed between its two rows otherwise. */
+  will-change: transform;
+  background: var(--bg);
+}
+.configurable-table tfoot[data-stuck] .table-footer-row > td {
+  box-shadow:
+    inset 0 1px 0 var(--border),
+    0 -6px 8px -6px #00000030;
+}
+/* A row reached with the keyboard scrolls into view above the stuck footer. */
+.configurable-table tbody tr {
+  scroll-margin-bottom: var(--sticky-foot-room, 0px);
+}
+/* The stand-in for the table's sideways scrollbar while that is below the
+   visible bottom: as wide as the table's box, its track as wide as the
+   table, kept in step with it (modules/databases/ui/sticky-table-foot.ts). It keeps
+   its size while hidden, so the footer's room above it is known. */
+.table-hscroll {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  height: 10px;
+  overflow-x: scroll;
+  overflow-y: hidden;
+  visibility: hidden;
+  background: var(--bg);
+  transform: translateY(var(--sticky-bar-y, 0px));
+}
+.table-hscroll[data-shown] {
+  visibility: visible;
+}
+.table-hscroll-track {
+  width: var(--table-hscroll-width, 100%);
+  height: 1px;
+}
+@media print {
+  .configurable-table tfoot[data-stuck] td {
+    transform: none;
+    box-shadow: none;
+  }
+  .table-hscroll {
+    display: none;
+  }
+}
 /* Phones (also turned sideways): what stays pinned takes at most about 40 %
    of the table's width (of the screen where container units are missing),
    so a swipe sideways always shows the other columns moving (#98; 60 % left
@@ -25379,6 +25671,16 @@ tr:hover .row-open-mark,
 .title-cell {
   gap: 8px;
 }
+/* A record with content (#1096, view.contentMark): a small mark beside the
+   title, part of the title's button (a click opens the record). */
+.row-content-mark {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}
+.row-title-link:hover .row-content-mark {
+  color: inherit;
+}
 /* "Zellen umbrechen" (#638, view.wrapCells, also in linked databases and
    published tables): every cell shows its whole content – text wraps and
    keeps its line breaks, the chips of multi-selects, relations and people
@@ -25406,7 +25708,7 @@ tr:hover .row-open-mark,
 .data-table.wrap-cells :is(.title-cell, .row-title-link) {
   align-items: flex-start;
 }
-.data-table.wrap-cells .row-title-link :is(.row-icon, .row-open-mark) {
+.data-table.wrap-cells .row-title-link :is(.row-icon, .row-open-mark, .row-content-mark) {
   margin-top: 2px;
 }
 .data-table.wrap-cells :is(.tag, .cell-link, .cell-link-text, .person-cell),
@@ -25425,7 +25727,8 @@ tr:hover .row-open-mark,
   .chip-condition {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
   }
-  .chip-condition .filter-field:nth-child(3) {
+  .chip-condition .filter-field:nth-child(3),
+  .chip-condition.sort-by-choice > :nth-child(3) {
     grid-column: 1 / 3;
   }
   .toolbar-chip-search input {
@@ -25441,7 +25744,8 @@ tr:hover .row-open-mark,
   .chip-condition {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 30px;
   }
-  .chip-condition .filter-field:nth-child(3) {
+  .chip-condition .filter-field:nth-child(3),
+  .chip-condition.sort-by-choice > :nth-child(3) {
     grid-column: 1 / 3;
   }
   .toolbar-chip-search input {
@@ -33402,6 +33706,16 @@ td > span > .required-missing:only-child {
 }
 .media-library .media-upload {
   margin-top: 12px;
+}
+/* #1121: the icon of a chip's property type (modules/databases/ui/field-type-icon.tsx)
+   – as large as the chip's text, in its colour but quieter, never shrunk.
+   Its box is the text's em, so the chip keeps its height. */
+.chip-type-icon {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  color: currentColor;
+  opacity: 0.72;
 }
 /* A file that can't be deleted says why instead of losing its trash (#911). */
 .media-delete-blocked {

@@ -27,6 +27,7 @@ export const usersTable = pgTable("users", {
   page_icon: text(),
   external_link_icon: bigint({ mode: "number" }),
   quote_shortcut: text(),
+  google_embeds: bigint({ mode: "number" }),
   formatting_toolbar: text(),
   toolbar_layout: text(),
   motion: text(),
@@ -58,6 +59,8 @@ export const usersTable = pgTable("users", {
   workspace_order: text(),
   clock: text(),
   page_open: text(),
+  sidebar_tabs: bigint({ mode: "number" }),
+  sidebar_tab_layout: text(),
   discovery_panels: text(),
   postpone_options: text(),
 });

@@ -37,7 +37,8 @@ export type CaptureDraftChip =
   // captureParse): what goes into its properties, `label` the option, the
   // person's name or the record's title, `field` the property's name (none
   // for a task's assignee in a document). Older apps skip kinds they do not know.
-  | { kind: "tag" | "person" | "priority" | "relation"; raw: string; label: string; field?: string };
+  // "heading" (#1122): the heading of a document the task goes under.
+  | { kind: "tag" | "person" | "priority" | "relation" | "heading"; raw: string; label: string; field?: string };
 export type CaptureDraft = {
   title: string;
   due: DraftDue | null;

@@ -429,7 +429,8 @@ export async function spotlightItems(user: Identity) {
 // With the sheet's `targetId` (flowplan#1034) also the chips of the desktop
 // app's capture (modules/database-model/capture-parse.ts) that the target takes, read as the
 // save reads them (modules/tasks/personal-tasks.ts targetShorthand): into a database
-// #tag, @person, !priority and >record; into a document a task's @person.
+// #tag, @person, !priority and >record; into a document a task's @person
+// and "#Heading" (#1122: the heading of the page the task goes under).
 // "@name" only for someone who may open the target, ">Title" only records
 // the person may read and that are not ambiguous. Without a target, or one
 // they cannot capture into, the 📅/🔁/🔔 chips alone.
@@ -439,7 +440,7 @@ export const captureParseSchema = z.object({
   locale: z.string().max(20).optional(),
   targetId: z.uuid().optional(),
 });
-const TARGET_CHIPS = ["tag", "person", "priority", "relation"] as const;
+const TARGET_CHIPS = ["tag", "person", "priority", "relation", "heading"] as const;
 export async function captureParse(user: Identity, raw: Parameters<typeof captureParseSchema.parse>[0]) {
   const input = captureParseSchema.parse(raw);
   const lang = (input.locale || "").slice(0, 2).toLowerCase();
@@ -464,7 +465,7 @@ export async function captureParse(user: Identity, raw: Parameters<typeof captur
       kind: c.kind,
       raw: c.raw.slice(0, 100),
       label: String(c.label).slice(0, 200),
-      ...(c.field.id !== "task" && !!c.field.name && { field: c.field.name.slice(0, 100) }),
+      ...(c.field.id !== "task" && c.field.id !== "heading" && !!c.field.name && { field: c.field.name.slice(0, 100) }),
     });
   }
   return { ...draft, title: parsed.title || draft.title, chips: [...draft.chips, ...chips] };

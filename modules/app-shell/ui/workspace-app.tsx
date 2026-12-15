@@ -89,6 +89,23 @@ import type { CollectionInfo } from "@/modules/search/collections";
 import { TagOptionsContext } from "@/modules/document-model/ui/tag-options-context";
 import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-picker";
 import { contextOf, type TemplatePropertyField } from "@/modules/document-model/page-properties";
+import { SidebarTabBar, StackedSectionMenu, sidebarPanelId, sidebarTabId } from "./sidebar-tabs";
+import {
+  currentSidebarTab,
+  sidebarTabShortcut,
+  sidebarTabsShown,
+  storeSidebarTab,
+  storedSidebarTab,
+  tabForPlace,
+  type SidebarTab,
+  type SidebarTabLayout,
+} from "@/modules/chat/sidebar-tabs";
+import { setSidebarTabLayoutLocal, setSidebarTabsLocal, sidebarTabLayoutPref, sidebarTabsPref, useSidebarTabLayout, useSidebarTabsPref } from "@/modules/chat/sidebar-tabs-pref-client";
+import { optInDesktopChrome } from "@/modules/ui/desktop-chrome";
+import type { KeepItem } from "@/modules/shared/offline-keep";
+import { deviceZone, zoneCookie, zoneFromCookies } from "@/modules/shared/person-day";
+import { localToday } from "@/modules/document-model/task-due";
+import { dueTasksLabel } from "@/modules/tasks/task-badge-label";
 import {
   Tag as TagIcon,
   type Icon,
@@ -217,7 +234,7 @@ import { offlineMarker } from "@/modules/ui/offline-marker";
 import { appCopyHolds } from "@/modules/offline/offline-assets";
 import { BUILD_META } from "@/modules/platform/stale-copy";
 import { useOfflineRefresh } from "@/modules/offline/ui/offline-refresh";
-import { useOfflineKeep } from "@/modules/offline/ui/use-offline-keep";
+import { useDesktopOfflineKeep, useOfflineKeep } from "@/modules/offline/ui/use-offline-keep";
 import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
 import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
 import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
@@ -385,8 +402,9 @@ import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } 
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { conversationTitle, parseChatHash, type ChatPlace } from "@/modules/chat/chat-client";
 import { knownConversation as knownChat } from "@/modules/chat/ui/chat-store";
-import { meetingHash, parseMeetingHash } from "@/modules/calls/meeting-rules";
+import { meetingHash, parseMeetingHash, parseMeetingJoinHash } from "@/modules/calls/meeting-rules";
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
+import { useActivityReport } from "@/modules/chat/ui/activity-report";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "@/modules/scheduling/ui/schedule-button";
 import { CONNECT_CALENDAR_EVENT, connectCalendar, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
@@ -408,6 +426,7 @@ import { setPageIconPrefLocal } from "@/modules/documents/page-icon-pref-client"
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documents/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/modules/document-model/discovery-panels-prefs";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
+import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
@@ -448,6 +467,8 @@ import { WhatsNew } from "@/modules/admin/ui/whats-new";
 import { CallButton } from "@/modules/calls/ui/call-button";
 import { CallHost } from "@/modules/calls/ui/call-host";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+// "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
+import { OtherDeviceCall } from "@/modules/calls/ui/other-device-call";
 // Shown while the parts load (they use the reader's language).
 function Loading({ what }: { what: "document" | "whiteboard" }) {
   const t = useT();
@@ -547,6 +568,11 @@ const Onboarding = dynamic(() => import("@/modules/onboarding/ui/onboarding").th
 // A setup link (#839): only loaded when one is opened.
 const SetupLinkDialog = dynamic(() => import("@/modules/admin/ui/setup-link-dialog"), { ssr: false });
 const GettingStarted = dynamic(() => import("@/modules/onboarding/ui/getting-started"), { ssr: false });
+// The desktop app's instance rail (desktop 1.5.0, modules/app-shell/ui/desktop-identity.tsx):
+// loaded only inside an app that has it.
+const DesktopIdentity = dynamic(() => import("./desktop-identity").then((m) => m.DesktopIdentity), { ssr: false });
+const noIdentityChange = () => () => {};
+const identityRailHere = () => !!desktopApp()?.identity;
 // Offline use offered once on a further device (#295, modules/offline/offline-offer.ts).
 const OfflineOfferPrompt = dynamic(() => import("@/modules/offline/ui/offline-offer"), { ssr: false });
 const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
@@ -585,6 +611,10 @@ const ProtectedLockScreen = dynamic(() => import("@/modules/page-locks/ui/protec
 // loaded only while chat is on for the workspace.
 const ChatView = dynamic(() => loadView(() => import("@/modules/chat/ui/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const ChatNav = dynamic(() => import("@/modules/chat/ui/chat-nav"), { ssr: false });
+// The sidebar's Calendar tab (#1082): loaded when the tab is first opened.
+const SidebarCalendar = dynamic(() => import("@/modules/scheduling/ui/sidebar-calendar"), { ssr: false });
+// The Aufgaben tab (#1082): a compact My tasks, loaded when first shown.
+const SidebarTasks = dynamic(() => import("@/modules/tasks/ui/sidebar-tasks"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("@/modules/chat/ui/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, modules/scheduling/ui/): the screen (#meetings,
 // #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
@@ -673,6 +703,17 @@ function isOpenDatabase(data: PageData): data is PageData & DatabaseData {
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
+// One tab's content in the sidebar (#1082): a tabpanel while there are
+// tabs – hidden, not unmounted, when another tab shows (the page tree keeps
+// its state) –, else its content as part of the one list.
+function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; active: boolean; shown: boolean; children: React.ReactNode }) {
+  if (!active) return <>{children}</>;
+  return (
+    <div className={`sidebar-panel sidebar-panel-${tab}`} role="tabpanel" id={sidebarPanelId(tab)} aria-labelledby={sidebarTabId(tab)} hidden={!shown}>
+      {children}
+    </div>
+  );
+}
 // Typing there: "?" is a character, not the shortcut overlay.
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
@@ -1090,6 +1131,12 @@ export default function WorkspaceApp({
     if (!previous || previous.boot.notificationSound !== boot.notificationSound) setNotificationSoundLocal(boot.notificationSound);
     if (!previous || previous.boot.taskDoneSound !== boot.taskDoneSound) setTaskDoneSoundLocal(boot.taskDoneSound);
     if (!previous || previous.boot.clock !== boot.clock) setClockPrefLocal(boot.clock);
+    // Google embeds (#1095, modules/document-model/embed-consent.ts): allowed, and "always load".
+    if (!previous || previous.boot.instance?.googleEmbeds !== boot.instance?.googleEmbeds || previous.boot.googleEmbedsAuto !== boot.googleEmbedsAuto)
+      setEmbedConsent({ google: boot.instance?.googleEmbeds !== false, always: !!boot.googleEmbedsAuto, account: true });
+    // Sidebar tabs (modules/chat/sidebar-tabs-pref-client.ts): on or stacked, and their layout.
+    if (!previous || previous.boot.sidebarTabs !== boot.sidebarTabs) setSidebarTabsLocal(boot.sidebarTabs);
+    if (!previous || previous.boot.sidebarTabLayout !== boot.sidebarTabLayout) setSidebarTabLayoutLocal(boot.sidebarTabLayout);
     if (!previous || previous.myTasksFolded !== myTasksFolded) setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []);
     if (!previous || previous.postponeKey !== postponeKey) setPostponeOptionsLocal(JSON.parse(postponeKey));
     // "Beim Öffnen auf dem Handy" (modules/shared/start-screen.ts): the settings show it.
@@ -1572,6 +1619,8 @@ export default function WorkspaceApp({
   bootRef.current = boot;
   // The favourites in the order the sidebar shows them, as what a click on each does (the favourite chord, modules/app-shell/workspace-shortcuts.ts).
   const favoriteOpenersRef = useRef<(() => void)[]>([]);
+  // Alt + 1 / 2 / 3: the sidebar's tabs (#1082); true when it chose one.
+  const sidebarTabKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   // How a page may be kept: never for journals (a PIN may guard them), only
@@ -2168,6 +2217,31 @@ export default function WorkspaceApp({
   // A page just created from the dialog: the caret goes into its title.
   // My tasks opened (#208): the badge of new tasks goes at once.
   const markTasksSeen = useCallback(() => setBoot((b) => (b.newTasks ? { ...b, newTasks: 0 } : b)), []);
+  // "Meine Aufgaben" counts the person's day (#1112, modules/shared/person-day.ts):
+  // the device's time zone goes to the server in a cookie – written when it
+  // differs (first load, after travelling) – and a count made for another
+  // day than the device's is fetched again once. Around midnight the timed
+  // refresh brings the new day's count (modules/platform/kept-answers.ts keeps nothing
+  // across a quarter hour).
+  // That fetch counts as a background refresh: the timed one below waits
+  // while it is under way (backgroundRefresh), as for its own.
+  const dayChecked = useRef("");
+  const backgroundRefresh = useRef(false);
+  useEffect(() => {
+    const zone = deviceZone();
+    if (!zone) return;
+    if (zoneFromCookies(document.cookie) !== zone) document.cookie = zoneCookie(zone);
+    const day = localToday();
+    if (!boot.taskDay || boot.taskDay === day || dayChecked.current === `${boot.taskDay}|${day}`) return;
+    dayChecked.current = `${boot.taskDay}|${day}`;
+    if (backgroundRefresh.current) return;
+    backgroundRefresh.current = true;
+    refresh({ page: false })
+      .catch(refreshFailed)
+      .finally(() => {
+        backgroundRefresh.current = false;
+      });
+  }, [boot.taskDay, refresh]);
   const focusTitleOf = useRef<string | null>(null);
   useLayoutSync(() => {
     if (!shownPage || focusTitleOf.current !== shownPage) return;
@@ -2525,6 +2599,22 @@ export default function WorkspaceApp({
             },
           });
         }
+      } else if (parseMeetingJoinHash(fragment)) {
+        // A meeting to join at once (desktop 1.5.0): the meeting stays in
+        // the address without "join", so back or a reload does not join again.
+        const id = parseMeetingJoinHash(fragment)!;
+        window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}#meeting/${id}`);
+        navigate();
+        const me = bootRef.current.user;
+        import("@/modules/calls/ui/call-store")
+          .then(({ joinCall }) => joinCall({ kind: "meeting", id }, { id: me.id, name: me.name }, undefined, undefined, { check: true }))
+          .catch(notifyError);
+      } else if (fragment === "journal/today") {
+        // Today's journal page (desktop 1.5.0), like "Journal: Heute".
+        const back =
+          screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
+        window.history.replaceState(null, "", `${location.pathname}${location.search}#${back}`);
+        shortcutRef.current("journalToday");
       } else if (parseMeetingHash(fragment)) {
         setMeetingId(parseMeetingHash(fragment)!.id);
         if (screenRef.current !== "meetings") {
@@ -2690,6 +2780,13 @@ export default function WorkspaceApp({
           return;
         }
       }
+      // The sidebar's tabs (#1082, modules/chat/sidebar-tabs.ts): Alt + 1 / 2 / 3,
+      // not under a dialog, an own shortcut on it comes first.
+      if (!e.defaultPrevented && !document.querySelector('[role="dialog"][aria-modal="true"]') && !ownDigitShortcut(e, keymap, mac) && sidebarTabKeyRef.current(e)) {
+        e.preventDefault();
+        cancelPendingSequence();
+        return;
+      }
       const { action, waiting } = matchKey(e, isTyping(e.target) || inKeyWidget(e.target));
       // The first key of a sequence ("G", then T, #967): a small hint while
       // the second is awaited – unless an undo offer is showing.
@@ -2786,6 +2883,22 @@ export default function WorkspaceApp({
   const appOfflineNotice = useAppOfflineOffer(boot.user.id, boot.workspace.id, !!boot.workspace.guest, !!boot.user.demo);
   // "Offline behalten" in the space and page menus while offline use is on (#417).
   const offlineKeep = useOfflineKeep(boot.user.id);
+  // The desktop app's "File → Available Offline" (desktop 1.5.0): the same
+  // switch; while offline use is off here, the offer to switch it on first,
+  // after which the page is kept.
+  const [desktopOfflineAsk, setDesktopOfflineAsk] = useState<KeepItem | null>(null);
+  useDesktopOfflineKeep(boot.user.id, offlineKeep.toggle, setDesktopOfflineAsk);
+  // The desktop app's window frame (desktop 1.5.0, app/desktop-chrome.css):
+  // the workspace makes room for it on every load, before the first paint.
+  useLayoutSync(() => {
+    optInDesktopChrome(desktopApp(window));
+  }, []);
+  // The desktop app's instance rail (desktop 1.5.0, modules/workspaces/desktop-identity.ts):
+  // this profile's tile shows the workspace's symbol on the accent the
+  // person sees, and dots for their own call and do-not-disturb. Its code
+  // loads only inside an app with the rail (<DesktopIdentity> below); false
+  // on the server and in the first render, so hydration matches.
+  const identityRail = useSyncExternalStore(noIdentityChange, identityRailHere, () => false);
   // Pages made offline (#370) open in the editor, a database, a board or a
   // notebook. While the device's copy of the app's files does not hold
   // this page's build completely (an update whose files are not stored yet,
@@ -2820,14 +2933,15 @@ export default function WorkspaceApp({
   const live = useWorkspaceSignals(boot.user.id, boot.workspace.id, currentId, refresh, notificationSoundCheck, !signedOut);
   useNotificationSoundAlerts(boot.user.id, boot.notifications, live, notificationSoundCheck);
   useSubscription(() => {
-    let polling = false;
     // Paused while the tab is hidden, made up for when it is shown (#383).
+    // One background refresh at a time: a slow one (or the day check's
+    // above) is waited for, not joined by another.
     return visiblePoll(() => {
-      if (polling) return;
-      polling = true;
+      if (backgroundRefresh.current) return;
+      backgroundRefresh.current = true;
       refresh()
         .finally(() => {
-          polling = false;
+          backgroundRefresh.current = false;
         })
         .catch(refreshFailed);
     }, live ? LIVE_REFRESH_MS : POLL_REFRESH_MS);
@@ -3373,6 +3487,10 @@ export default function WorkspaceApp({
   // The chat (#951): on for the workspace (an opt-in feature) and only for
   // full members, never guests.
   const chatShown = featureShown("chat") && !boot.workspace.guest;
+  // Working here – in a document, the pages, the calendar, whichever tab
+  // the sidebar shows – makes one "online" in the chat (#1103), not only
+  // while the chat's list is on screen.
+  useActivityReport(chatShown ? boot.workspace.id : null);
   const chatPages = useMemo(
     () => activePages.map((p) => ({ id: p.id, title: p.title, icon: shownPageIcon(p.icon, p.kind), kind: p.kind, space_id: p.space_id })),
     [activePages],
@@ -3427,6 +3545,92 @@ export default function WorkspaceApp({
     },
     onAuxClick: (e: React.MouseEvent) => e.button === 1 && tabs.on && tabs.openPlace("inbox", openModeOf(e)),
   };
+  // Tabs in the sidebar (#1082, modules/chat/sidebar-tabs.ts): Pages, Chat while
+  // chat is on, Calendar while calendar or scheduled meetings are on – none
+  // without both, or when switched off (Settings → Appearance). The tab is
+  // remembered on this device; the Pages tab stays mounted (hidden) so its
+  // tree keeps its state, the others mount when first shown.
+  const sidebarTabsOn = useSidebarTabsPref();
+  const sidebarTabLayout = useSidebarTabLayout();
+  const calendarShown = (featureShown("calendar") || meetingsShown) && !boot.workspace.guest;
+  // The Aufgaben tab while My tasks is a place of this workspace (#564).
+  const tasksTabShown = placeShown("tasks");
+  const tabsAvailable = { chat: chatShown, calendar: calendarShown, tasks: tasksTabShown };
+  const sidebarTabs = sidebarTabsShown({ on: sidebarTabsOn, layout: sidebarTabLayout, ...tabsAvailable });
+  // Tabs or the stacked sidebar (the tab row's menu, a section heading's
+  // menu, Settings), and which tabs in which order (the tab row's menu,
+  // dragging, Alt + ← / →): saved for the person, undone when that fails.
+  const chooseStacked = (stacked: boolean) => {
+    const before = sidebarTabsPref();
+    setSidebarTabsLocal(!stacked);
+    mutate({ action: "profile.sidebarTabs", sidebarTabs: !stacked }).catch((e) => {
+      setSidebarTabsLocal(before);
+      notifyError(e);
+    });
+  };
+  const saveSidebarTabLayout = (next: SidebarTabLayout) => {
+    const before = sidebarTabLayoutPref();
+    setSidebarTabLayoutLocal(next);
+    mutate({ action: "profile.sidebarTabLayout", sidebarTabLayout: next }).catch((e) => {
+      setSidebarTabLayoutLocal(before);
+      notifyError(e);
+    });
+  };
+  // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
+  const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
+  // The phone's compact drawer: a tab's filter field opened by the magnifier
+  // beside the tabs (folded again when left empty).
+  const [drawerFilter, setDrawerFilter] = useState(false);
+  // …and the page whose handle and "+" show there after a long press
+  // (until the drawer closes or another page is held).
+  const [touchHandles, setTouchHandles] = useState<string | null>(null);
+  if (!mobile && touchHandles) setTouchHandles(null);
+  const tabsPossible = sidebarTabsShown({ on: true, layout: sidebarTabLayout, ...tabsAvailable }).length > 0;
+  const tabsActive = sidebarTabs.length > 0;
+  // The tab chosen here (null: the one this device remembers, read once
+  // the page is hydrated so the server's first paint matches).
+  const [pickedTab, setPickedTab] = useState<SidebarTab | null>(null);
+  const chosenTab = pickedTab ?? (hydrated ? storedSidebarTab() : "pages");
+  const sidebarTab = currentSidebarTab(chosenTab, sidebarTabs);
+  const [tabsVisited, setTabsVisited] = useState<ReadonlySet<SidebarTab>>(() => new Set(["pages"]));
+  if (tabsActive && !tabsVisited.has(sidebarTab)) setTabsVisited(new Set([...tabsVisited, sidebarTab]));
+  // Each tab keeps where its list was scrolled to.
+  const tabScroll = useRef<Partial<Record<SidebarTab, number>>>({});
+  const chooseSidebarTab = (tab: SidebarTab) => {
+    const scroller = treeRoot.current;
+    if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
+    setPickedTab(tab);
+    storeSidebarTab(tab);
+  };
+  useLayoutSync(() => {
+    if (treeRoot.current && tabsActive) treeRoot.current.scrollTop = tabScroll.current[sidebarTab] ?? 0;
+  }, [sidebarTab, tabsActive]);
+  // Opening a conversation from anywhere (a notification, a link, the
+  // quick search) shows the Chat tab – only when a place opens, not when
+  // the tab is changed by hand.
+  const placeTab = tabForPlace(screen);
+  const placeOpened = `${placeTab ?? ""}|${screen === "chat" ? (chatPlace?.channelId ?? "") : ""}`;
+  const [seenPlace, setSeenPlace] = useState(placeOpened);
+  if (seenPlace !== placeOpened) {
+    setSeenPlace(placeOpened);
+    if (placeTab && sidebarTabs.includes(placeTab) && placeTab !== sidebarTab) {
+      setPickedTab(placeTab);
+      // Remembered like a tab picked by hand (an idempotent write).
+      storeSidebarTab(placeTab);
+    }
+  }
+  // Alt + 1 / 2 / 3 from the workspace's keys (above).
+  useLayoutSync(() => {
+    sidebarTabKeyRef.current = (e: KeyboardEvent) => {
+      const tab = sidebarTabShortcut(e, sidebarTabs, isMacPlatform(), isTyping(e.target));
+      if (!tab) return false;
+      const scroller = treeRoot.current;
+      if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
+      setPickedTab(tab);
+      storeSidebarTab(tab);
+      return true;
+    };
+  }, [sidebarTabs, sidebarTab]);
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
     setMobile(false);
@@ -4292,6 +4496,10 @@ export default function WorkspaceApp({
       // The list scrolls with the finger anywhere below or above it (over
       // the phone's bottom bar too), as before.
       scrollReach: Infinity,
+      // …but not past the pages: with the tabs (#1082) the list below the
+      // navigation is short, and "Mehr" and "Erste Schritte" after the
+      // tree could fill it.
+      scrollTargets: () => treeRoot.current?.querySelectorAll(".page-nav[data-page-id]"),
       onMove: (point) => {
         const target = touchTarget(point.x, point.y);
         if (target && target.id !== source) markTreeRow(target.row, target.placement);
@@ -4339,9 +4547,13 @@ export default function WorkspaceApp({
   // The same long press for any row: `open` shows its menu at the finger.
   const pressOpen = (open: (x: number, y: number) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
+      // A new touch or click is no longer the end of an earlier long press:
+      // its click goes through (the "+" tapped right after the hold that
+      // showed it did nothing, #1082).
+      clearTimeout(press.current?.timer);
+      press.current = null;
       if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .nav-more, .tree-toggle")) return;
       const { clientX: x, clientY: y } = e;
-      clearTimeout(press.current?.timer);
       press.current = {
         x,
         y,
@@ -4474,7 +4686,13 @@ export default function WorkspaceApp({
     focus: (id) => setTreeFocus(id),
     key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
     menu: (page, x, y, focusBack) => setPageMenu({ page, x, y, focusBack }),
-    press: (p) => pressMenu(p),
+    // On a phone in the hand a held row also shows its handle and "+"
+    // (hidden there until then, the compact drawer, #1082).
+    press: (p) =>
+      pressOpen((x, y) => {
+        setPageMenu({ page: p, x, y });
+        if (touchPhone) setTouchHandles(p.id);
+      }),
     pointerDownCapture: (e) => {
       rowPressedByTouch.current = e.pointerType === "touch";
     },
@@ -5152,6 +5370,7 @@ export default function WorkspaceApp({
               unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
               canCreate={canCreate}
+              handles={touchHandles === p.id}
               draggable={canCreate && !coarsePointer}
               drops={treeDrops}
               actions={treeRowActions}
@@ -5758,6 +5977,233 @@ export default function WorkspaceApp({
       }}
     />
   ) : null;
+  // The favourites (pages, journals' "Heute", records): a section of the
+  // Pages tab or the stacked list, or the Favoriten tab's content (#1082,
+  // never folded there).
+  // A long press on a section heading of the stacked sidebar: its menu
+  // ("Als Tabs anzeigen"); only on the heading, the rows have their own.
+  const stackedPressAll = pressOpen((x, y) => setStackedMenu({ x, y }));
+  const stackedPress = {
+    ...stackedPressAll,
+    onPointerDown: (e: React.PointerEvent) => {
+      if ((e.target as HTMLElement).closest(".nav-section-title")) stackedPressAll.onPointerDown(e);
+    },
+  };
+  const hasFavorites = favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length;
+  const favoritesSection = (inTab: boolean) => {
+    const favFolded = !inTab && groupFolded("favorites");
+    return (
+        <section
+          className={`nav-section favorites-section${favFolded ? " space-collapsed" : ""}`}
+          aria-label={t("Favoriten", "Favourites")}
+        >
+        <div className="nav-section-title">
+          {inTab ? (
+            <h2 className="space-toggle chat-nav-tab-title">
+              <span className="space-name">{t("Favoriten", "Favourites")}</span>
+            </h2>
+          ) : (
+            <button
+              type="button"
+              className="space-toggle"
+              aria-expanded={!favFolded}
+              aria-controls="favorites-list"
+              onClick={() => foldGroup("favorites", !favFolded)}
+            >
+              <CaretRight size={10} className="space-caret" aria-hidden="true" />
+              <span className="space-name">{t("Favoriten", "Favourites")}</span>
+            </button>
+          )}
+        </div>
+          <Collapse open={!favFolded} className="space-tree">
+          {!favFolded ? (
+          <div id="favorites-list">
+          {/* Page favourites and journals' "Heute" links (#537), then the
+              favourite records (favoritePageItems); while the favourite
+              chord is held, the number of its digit beside the first
+              nine. */}
+          {favoritePageItems.map(({ p, today }, index) => today ? (
+            <button
+              className={`favorite-nav flex justify-start today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
+              key={`today:${p.id}`}
+              data-today-favorite={p.id}
+              onClick={() => {
+                setMobile(false);
+                runWorkspaceAction(openJournalToday(p.id));
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
+              }}
+              {...pressMenu(p, true)}
+            >
+              <CalendarDot size={16} aria-hidden="true" />
+              <span>{todayFavoriteLabel(p)}</span>
+              <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+            </button>
+          ) : (
+            <button
+              className={`favorite-nav flex justify-start ${pageId === p.id && screen === "page" ? "selected" : ""}`}
+              key={p.id}
+              data-prefetch-page={p.id}
+              data-open-place=""
+              onClick={(e) => {
+                if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
+                runWorkspaceAction(openPage(p.id));
+              }}
+              onAuxClick={(e) => {
+                if (e.button !== 1 || !tabs.on) return;
+                e.preventDefault();
+                tabs.openPlace(`page=${p.id}`, openModeOf(e));
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setPageMenu({ page: p, x: e.clientX, y: e.clientY });
+              }}
+              {...pressMenu(p)}
+            >
+              <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
+              <span>{p.title}</span>
+              {/* Locked and protected as in the page tree (#1007). */}
+              {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
+              {!!p.protected_at && (
+                <span className="favorite-mark tree-protected inline-flex" title={t("Geschützt", "Protected")}>
+                  <LockKey size={12} weight="fill" aria-hidden />
+                  <span className="sr-only">{t("Geschützt", "Protected")}</span>
+                </span>
+              )}
+              <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
+            </button>
+          ))}
+          {/* Favourite records open as pages of their own (#231), by
+              a real link: ⌘/Ctrl or the middle button open a new tab. */}
+          {boot.favoriteRows?.map((f, row) => {
+            const target = { pageId: f.pageId, rowId: f.rowId, full: true };
+            return (
+              <a
+                className={`favorite-nav flex justify-start${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
+                key={f.rowId}
+                href={pageLocationHash(target)}
+                aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
+                // The address opens it (the hash route); the drawer closes.
+                onClick={() => setMobile(false)}
+              >
+                <PageIcon name={shownPageIcon(f.icon, "document")} size={SIDEBAR_LIST_ICON} />
+                <span>{f.title}</span>
+                <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
+              </a>
+            );
+          })}
+          </div>
+          ) : null}
+          </Collapse>
+        </section>
+    );
+  };
+  // The phone's drawer is compact (#1082): Suchen, Startseite and
+  // Posteingang are in the bottom bar, so the navigation keeps only the
+  // places the bar lacks – KI fragen, Bibliothek, Meetings, Meine Aufgaben –
+  // as one row of small chips, without the caret that folds it.
+  const chipNav = phone;
+  const mainNav = (
+    <nav className={`main-nav${chipNav ? " drawer-chips" : ""}`} aria-label={t("Navigation", "Navigation")}>
+      {!chipNav && (
+        <button onClick={() => openSearch()}>
+          <MagnifyingGlass size={19} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Suchen", "Search")}</span>
+          {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
+        </button>
+      )}
+      {canAsk && (
+        <button onClick={() => openAsk("")}>
+          <Sparkle size={19} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("KI fragen", "Ask AI")}</span>
+        </button>
+      )}
+      {!chipNav && (
+        <button
+          className={screen === "home" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "home" ? "page" : undefined}
+          data-open-place=""
+          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
+          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
+        >
+          <House size={19} weight={screen === "home" ? "fill" : "regular"} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Startseite", "Home")}</span>
+        </button>
+      )}
+      {/* Scheduled meetings (#953): only while switched on. */}
+      {meetingsShown && (
+        <button className={screen === "meetings" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "meetings" ? "page" : undefined} onClick={() => go("meetings")}>
+          <CalendarCheck size={19} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meetings", "Meetings")}</span>
+        </button>
+      )}
+      {/* The library (#329): only with a space shown as a library. */}
+      {hasLibrary && (
+        <button
+          className={screen === "library" && !libraryPlace ? "selected" : ""}
+          data-open-place=""
+          aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
+          onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
+          onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
+        >
+          <Books size={19} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Bibliothek", "Library")}</span>
+        </button>
+      )}
+      {!chipNav && (
+        <button
+          className={screen === "inbox" ? "selected" : ""}
+          aria-current={screen === "inbox" ? "page" : undefined}
+          {...inboxAction}
+        >
+          <Bell size={19} />
+          <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Posteingang", "Inbox")}</span>
+          {unreadNotifications > 0 && (
+            <span className="notification-count rounded-control">
+                {unreadNotifications}
+            </span>
+          )}
+        </button>
+      )}
+      {/* Hidden by the workspace (#564) – while open, it stays. */}
+      {(placeShown("tasks") || screen === "tasks") && (
+      <button
+        className={screen === "tasks" ? "selected" : ""}
+        aria-current={screen === "tasks" ? "page" : undefined}
+        data-open-place=""
+        onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
+        onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
+      >
+        <CheckSquare size={19} />
+        <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meine Aufgaben", "My tasks")}</span>
+        {/* Given to me by others since I last opened My tasks (#208). */}
+        {!!boot.newTasks && screen !== "tasks" && (
+          <span
+            className="notification-count rounded-control new-tasks"
+            title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
+            aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
+          >
+            {boot.newTasks > 99 ? "99+" : boot.newTasks}
+          </span>
+        )}
+        {/* Due today or overdue on the person's day; red while anything
+            is overdue, the tooltip names both parts (#1112). */}
+        {!!boot.dueTasks && (
+          <span
+            className={`notification-count rounded-control due-tasks${boot.overdueTasks ? " overdue" : ""}`}
+            title={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
+            aria-label={dueTasksLabel(boot.dueTasks, boot.overdueTasks || 0, t)}
+          >
+            {boot.dueTasks > 99 ? "99+" : boot.dueTasks}
+          </span>
+        )}
+      </button>
+      )}
+    </nav>
+  );
+  // A row of chips with nothing in it is left out.
+  const mainNavShown = !chipNav || canAsk || hasLibrary || meetingsShown || placeShown("tasks") || screen === "tasks";
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).
@@ -5814,6 +6260,7 @@ export default function WorkspaceApp({
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
+    {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
       ref={e2eBuild ? countWorkspaceRender : undefined}
       data-motion={motionAttribute(motion)}
@@ -5835,7 +6282,7 @@ export default function WorkspaceApp({
       {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
       {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
       <WorkspaceThemeStyle look={shownLook} />
-      <WorkspaceFavicon theme={shownLook?.theme} />
+      <WorkspaceFavicon theme={shownLook?.theme} icon={boot.branding?.icons} />
       {/* The tab's title: what is open (#1083). */}
       <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}
@@ -5866,7 +6313,20 @@ export default function WorkspaceApp({
         aria-label={t("Navigation schließen", "Close navigation")}
         onClick={() => setMobile(false)}
       />
-      <aside className="sidebar" inert={!hydrated} tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
+      <aside
+        className="sidebar"
+        inert={!hydrated}
+        tabIndex={mobile ? -1 : undefined}
+        aria-label={mobile ? t("Navigation", "Navigation") : undefined}
+        // The phone's compact drawer (#1082, app/mobile-ux.css): the filter
+        // fields of the tabs stay folded until the magnifier opens them.
+        data-drawer-compact={chipNav ? "" : undefined}
+        data-filter-open={drawerFilter || filterOpen ? "" : undefined}
+        onBlur={(e) => {
+          const field = e.target;
+          if (drawerFilter && field instanceof HTMLInputElement && field.closest(".tree-filter") && !field.value) setDrawerFilter(false);
+        }}
+      >
         <div className="sidebar-toolbar flex items-center flex-none gap-(--action-gap)">
           <button
             ref={filterToggle}
@@ -5916,90 +6376,57 @@ export default function WorkspaceApp({
             <SidebarSimple size={19} />
           </button>
         </div>
-        <nav className="main-nav" aria-label={t("Navigation", "Navigation")}>
-          <button onClick={() => openSearch()}>
-            <MagnifyingGlass size={19} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Suchen", "Search")}</span>
-            {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
-          </button>
-          {canAsk && (
-            <button onClick={() => openAsk("")}>
-              <Sparkle size={19} />
-              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("KI fragen", "Ask AI")}</span>
-            </button>
-          )}
-          <button
-            className={screen === "home" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "home" ? "page" : undefined}
-            data-open-place=""
-            onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
-            onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
-          >
-            <House size={19} weight={screen === "home" ? "fill" : "regular"} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Startseite", "Home")}</span>
-          </button>
-          {/* Scheduled meetings (#953): only while switched on. */}
-          {meetingsShown && (
-            <button className={screen === "meetings" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "meetings" ? "page" : undefined} onClick={() => go("meetings")}>
-              <CalendarCheck size={19} />
-              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meetings", "Meetings")}</span>
-            </button>
-          )}
-          {/* The library (#329): only with a space shown as a library. */}
-          {hasLibrary && (
-            <button
-              className={screen === "library" && !libraryPlace ? "selected" : ""}
-              data-open-place=""
-              aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
-              onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
-              onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
-            >
-              <Books size={19} />
-              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Bibliothek", "Library")}</span>
-            </button>
-          )}
-          <button
-            className={screen === "inbox" ? "selected" : ""}
-            aria-current={screen === "inbox" ? "page" : undefined}
-            {...inboxAction}
-          >
-            <Bell size={19} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Posteingang", "Inbox")}</span>
-            {unreadNotifications > 0 && (
-              <span className="notification-count rounded-control">
-                  {unreadNotifications}
-              </span>
-            )}
-          </button>
-          {/* Hidden by the workspace (#564) – while open, it stays. */}
-          {(placeShown("tasks") || screen === "tasks") && (
-          <button
-            className={screen === "tasks" ? "selected" : ""}
-            aria-current={screen === "tasks" ? "page" : undefined}
-            data-open-place=""
-            onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
-            onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
-          >
-            <CheckSquare size={19} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meine Aufgaben", "My tasks")}</span>
-            {/* Given to me by others since I last opened My tasks (#208). */}
-            {!!boot.newTasks && screen !== "tasks" && (
-              <span
-                className="notification-count rounded-control new-tasks"
-                title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-                aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-              >
-                {boot.newTasks > 99 ? "99+" : boot.newTasks}
-              </span>
-            )}
-            {!!boot.dueTasks && (
-              <span className="notification-count rounded-control" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
-                {boot.dueTasks}
-              </span>
-            )}
-          </button>
-          )}
-        </nav>
-        <div className="sidebar-scroll" ref={treeRoot}>
+        {mainNavShown && mainNav}
+        {tabsActive && (
+          <SidebarTabBar
+            tabs={sidebarTabs}
+            current={sidebarTab}
+            onChoose={chooseSidebarTab}
+            workspaceId={boot.workspace.id}
+            mac={isMacPlatform()}
+            layout={sidebarTabLayout}
+            available={tabsAvailable}
+            onLayout={saveSidebarTabLayout}
+            onStacked={() => chooseStacked(true)}
+            meetings={meetingsShown}
+            list={treeRoot}
+            after={
+              chipNav && (sidebarTab === "pages" || sidebarTab === "chat") ? (
+                <button
+                  type="button"
+                  className="icon-button sidebar-filter-toggle"
+                  aria-label={sidebarTab === "chat" ? t("Unterhaltungen filtern", "Filter conversations") : t("Seiten filtern", "Filter pages")}
+                  aria-expanded={drawerFilter}
+                  onClick={() => {
+                    setDrawerFilter(true);
+                    if (sidebarTab === "pages") setFilterOpen(true);
+                    requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(`#${sidebarPanelId(sidebarTab)} .tree-filter input`)?.focus());
+                  }}
+                >
+                  <MagnifyingGlass size={17} />
+                </button>
+              ) : undefined
+            }
+          />
+        )}
+        <div
+          className="sidebar-scroll"
+          ref={treeRoot}
+          // The stacked sidebar: a section heading's menu offers the tabs
+          // (right click, the context menu key, a long press on touch).
+          {...(!tabsActive && tabsPossible && {
+            onContextMenu: (e: React.MouseEvent) => {
+              if (e.defaultPrevented || !(e.target instanceof Element)) return;
+              const title = e.target.closest(".nav-section-title");
+              if (!title) return;
+              e.preventDefault();
+              const r = title.getBoundingClientRect();
+              setStackedMenu(!e.clientX && !e.clientY ? { x: r.left + 24, y: r.bottom } : { x: e.clientX, y: e.clientY });
+            },
+            ...stackedPress,
+          })}
+        >
+          <SidebarPanel tab="pages" active={tabsActive} shown={sidebarTab === "pages"}>
           {filterOpen && (
             <div className="tree-filter position-sticky top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1*theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">
               <FunnelSimple size={14} aria-hidden="true" />
@@ -6025,108 +6452,8 @@ export default function WorkspaceApp({
             <p className="sidebar-empty pl-fixed-25 tree-filter-empty block m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-10)]">{t("Keine Seite heißt so.", "No page has that name.")}</p>
           )}
           {/* A focused branch (#318) is the tree alone, as while filtering. */}
-          {!filterMatches && !branchPage && (favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length) && (
-            <section
-              className={`nav-section favorites-section${groupFolded("favorites") ? " space-collapsed" : ""}`}
-              aria-label={t("Favoriten", "Favourites")}
-            >
-              <div className="nav-section-title">
-                <button
-                  type="button"
-                  className="space-toggle"
-                  aria-expanded={!groupFolded("favorites")}
-                  aria-controls="favorites-list"
-                  onClick={() => foldGroup("favorites", !groupFolded("favorites"))}
-                >
-                  <CaretRight size={10} className="space-caret" aria-hidden="true" />
-                  <span className="space-name">{t("Favoriten", "Favourites")}</span>
-                </button>
-              </div>
-              <Collapse open={!groupFolded("favorites")} className="space-tree">
-              {!groupFolded("favorites") ? (
-              <div id="favorites-list">
-              {/* Page favourites and journals' "Heute" links (#537), then the
-                  favourite records (favoritePageItems); while the favourite
-                  chord is held, the number of its digit beside the first
-                  nine. */}
-              {favoritePageItems.map(({ p, today }, index) => today ? (
-                <button
-                  className={`favorite-nav flex justify-start today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
-                  key={`today:${p.id}`}
-                  data-today-favorite={p.id}
-                  onClick={() => {
-                    setMobile(false);
-                    runWorkspaceAction(openJournalToday(p.id));
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
-                  }}
-                  {...pressMenu(p, true)}
-                >
-                  <CalendarDot size={16} aria-hidden="true" />
-                  <span>{todayFavoriteLabel(p)}</span>
-                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-                </button>
-              ) : (
-                <button
-                  className={`favorite-nav flex justify-start ${pageId === p.id && screen === "page" ? "selected" : ""}`}
-                  key={p.id}
-                  data-prefetch-page={p.id}
-                  data-open-place=""
-                  onClick={(e) => {
-                    if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
-                    runWorkspaceAction(openPage(p.id));
-                  }}
-                  onAuxClick={(e) => {
-                    if (e.button !== 1 || !tabs.on) return;
-                    e.preventDefault();
-                    tabs.openPlace(`page=${p.id}`, openModeOf(e));
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPageMenu({ page: p, x: e.clientX, y: e.clientY });
-                  }}
-                  {...pressMenu(p)}
-                >
-                  <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
-                  <span>{p.title}</span>
-                  {/* Locked and protected as in the page tree (#1007). */}
-                  {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
-                  {!!p.protected_at && (
-                    <span className="favorite-mark tree-protected inline-flex" title={t("Geschützt", "Protected")}>
-                      <LockKey size={12} weight="fill" aria-hidden />
-                      <span className="sr-only">{t("Geschützt", "Protected")}</span>
-                    </span>
-                  )}
-                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-                </button>
-              ))}
-              {/* Favourite records open as pages of their own (#231), by
-                  a real link: ⌘/Ctrl or the middle button open a new tab. */}
-              {boot.favoriteRows?.map((f, row) => {
-                const target = { pageId: f.pageId, rowId: f.rowId, full: true };
-                return (
-                  <a
-                    className={`favorite-nav flex justify-start${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
-                    key={f.rowId}
-                    href={pageLocationHash(target)}
-                    aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
-                    // The address opens it (the hash route); the drawer closes.
-                    onClick={() => setMobile(false)}
-                  >
-                    <PageIcon name={shownPageIcon(f.icon, "document")} size={SIDEBAR_LIST_ICON} />
-                    <span>{f.title}</span>
-                    <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
-                  </a>
-                );
-              })}
-              </div>
-              ) : null}
-              </Collapse>
-            </section>
-          )}
-          {!filterMatches && !branchPage && chatShown && (
+          {!filterMatches && !branchPage && hasFavorites && !(tabsActive && sidebarTabs.includes("favorites")) && favoritesSection(false)}
+          {!tabsActive && !filterMatches && !branchPage && chatShown && (
             <ChatNav
               workspaceId={boot.workspace.id}
               userId={boot.user.id}
@@ -6508,7 +6835,71 @@ export default function WorkspaceApp({
               {t("Bereich hinzufügen", "Add space")}
             </button>
           )}
+          </SidebarPanel>
+          {tabsActive && chatShown && tabsVisited.has("chat") && (
+            <SidebarPanel tab="chat" active shown={sidebarTab === "chat"}>
+              <ChatNav
+                workspaceId={boot.workspace.id}
+                userId={boot.user.id}
+                userName={boot.user.name}
+                spaces={boot.spaces}
+                current={screen === "chat" ? (chatPlace?.channelId ?? "") : null}
+                folded={false}
+                onFold={() => {}}
+                onOpen={openChatPlace}
+                onNewChannel={canCreate ? () => setNewChat("channel") : null}
+                onNewDirect={() => setNewChat("direct")}
+                inTab
+              />
+            </SidebarPanel>
+          )}
+          {tabsActive && tabsVisited.has("favorites") && sidebarTabs.includes("favorites") && (
+            <SidebarPanel tab="favorites" active shown={sidebarTab === "favorites"}>
+              {hasFavorites ? (
+                favoritesSection(true)
+              ) : (
+                <p className="sidebar-empty sidebar-tab-empty">
+                  {t("Noch keine Favoriten. Markiere eine Seite mit dem Stern, damit sie hier steht.", "No favourites yet. Star a page to keep it here.")}
+                </p>
+              )}
+            </SidebarPanel>
+          )}
+          {tabsActive && tasksTabShown && tabsVisited.has("tasks") && (
+            <SidebarPanel tab="tasks" active shown={sidebarTab === "tasks"}>
+              <SidebarTasks
+                workspaceId={boot.workspace.id}
+                onOpen={(pageId, rowId) => {
+                  setMobile(false);
+                  location.hash = rowId ? `page=${pageId}&row=${rowId}` : `page=${pageId}`;
+                }}
+                onAll={() => {
+                  setMobile(false);
+                  go("tasks");
+                }}
+                onError={notifyError}
+                onChanged={() => void refresh()}
+              />
+            </SidebarPanel>
+          )}
+          {tabsActive && calendarShown && tabsVisited.has("calendar") && (
+            <SidebarPanel tab="calendar" active shown={sidebarTab === "calendar"}>
+              <SidebarCalendar
+                workspaceId={boot.workspace.id}
+                me={{ id: boot.user.id, name: boot.user.name }}
+                meetings={meetingsShown}
+                calls={featureShown("calls")}
+                visible={sidebarTab === "calendar"}
+                onNavigate={(hash) => {
+                  setMobile(false);
+                  location.hash = hash;
+                }}
+              />
+            </SidebarPanel>
+          )}
           {touchPhone && gettingStarted}
+          {stackedMenu && (
+            <StackedSectionMenu x={stackedMenu.x} y={stackedMenu.y} onTabs={() => chooseStacked(false)} onClose={() => setStackedMenu(null)} />
+          )}
         </div>
         {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
         <Dropdown.Root>
@@ -6707,6 +7098,7 @@ export default function WorkspaceApp({
           </div>
         )}
         <MaintenanceBanner initial={maintenance} />
+        {!signedOut && <OtherDeviceCall workspaceId={boot.workspace.id} self={{ id: boot.user.id, name: boot.user.name }} />}
         <InstanceBanners initial={boot.instance?.banners || []} />
         {/* "In der App öffnen" where the person uses the app (#972). */}
         <OpenInApp paused={onboarding} />
@@ -8220,8 +8612,20 @@ export default function WorkspaceApp({
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
           per device, not while it is open. */}
-      {!onboarding && boot.gettingStarted && (
+      {!onboarding && boot.gettingStarted && !desktopOfflineAsk && (
         <OfflineOfferPrompt userId={boot.user.id} workspaceId={boot.workspace.id} guest={!!boot.workspace.guest} demo={!!boot.user.demo} />
+      )}
+      {desktopOfflineAsk && (
+        <OfflineOfferPrompt
+          key={desktopOfflineAsk.id}
+          userId={boot.user.id}
+          workspaceId={boot.workspace.id}
+          guest={!!boot.workspace.guest}
+          demo={!!boot.user.demo}
+          request
+          onEnabled={() => void offlineKeep.toggle(desktopOfflineAsk, true)}
+          onClosed={() => setDesktopOfflineAsk(null)}
+        />
       )}
       {/* #marketplace-import and "Vorlage aus Datei importieren" (modules/editor-kit/ui/marketplace.tsx). */}
       <MarketplaceReceiver

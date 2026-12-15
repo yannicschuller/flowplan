@@ -7,6 +7,7 @@ import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
 export { cellText } from "@/modules/shared/cell-text";
 export { matches } from "./database-filters";
 import { effectiveFilterGroup, matchesFilterGroup } from "./database-filters";
+import { resolveMeGroup } from "./me-filter";
 import {
   evaluateFormula,
   FormulaFault,
@@ -19,6 +20,7 @@ import { ticketId } from "./ticket-ids";
 import { subtaskProgress } from "./subtasks";
 import { isTimestampType } from "./date-field-types";
 import { sqlTimestampToIso } from "@/modules/shared/date-values";
+import { compareOptionKeys, optionKey, optionPositions, sortsByOptionOrder, type OptionKey } from "./option-order";
 // Created and edited time as ISO instants for formulas and rollups (#129).
 const asInstant = (field: Field, value: Row["cells"][string]) =>
   isTimestampType(field.type) ? sqlTimestampToIso(value) : value;
@@ -157,6 +159,8 @@ export function computedCellsDetailed(
 export type QueryLabels = {
   members?: readonly { id: string; name: string }[];
   sprints?: readonly { id: string; name: string }[];
+  // The reader: "Ich" in a person filter stands for them (modules/database-model/me-filter.ts).
+  me?: string | null;
 };
 const personTypes = new Set<Field["type"]>(["person", "created_by", "updated_by"]);
 // The text of a cell and the names of people, related records and sprints,
@@ -202,8 +206,9 @@ function cellLabels(
 // a.localeCompare(b, "de", { numeric: true }) without a collator per call
 // (#383: that was most of a sorted query's time).
 const collator = new Intl.Collator("de", { numeric: true });
-// The order of a view: its sorts (numbers as numbers, everything else by the
-// text the table shows), then the saved row order, then the position.
+// The order of a view: its sorts (numbers as numbers, select and
+// multi-select by their options' order, everything else by the text the
+// table shows), then the saved row order, then the position.
 // A value that sorts as empty: nothing, an empty text or an empty list.
 const sortsEmpty = (v: Row["cells"][string]) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 // `cells` are the computed cells, at least those of the sorted properties.
@@ -225,6 +230,23 @@ export function rowComparator(
   const ranks = rowOrderRanks(view.rowOrder);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
   const sorts = view.sorts || [];
+  // Select and multi-select properties with options sort by the options'
+  // order (#1105, modules/database-model/option-order.ts): their keys, once per row and sort.
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  // A sort with `by: "name"` keeps the names' alphabetical order.
+  const optionSorts = sorts.map((s) => {
+    const f = byId.get(s.field);
+    return s.by !== "name" && sortsByOptionOrder(f) ? { positions: optionPositions(f!), keys: new WeakMap<object, OptionKey>() } : null;
+  });
+  const keyOf = (i: number, cells: Record<string, unknown>) => {
+    const o = optionSorts[i]!;
+    let key = o.keys.get(cells);
+    if (!key) {
+      key = optionKey(o.positions, cells[sorts[i].field]);
+      o.keys.set(cells, key);
+    }
+    return key;
+  };
   // The sort text of a row, once per row and sort.
   const keys = sorts.map(() => new WeakMap<object, string>());
   const sortText = (i: number, cells: Row["cells"]) => {
@@ -290,6 +312,15 @@ export function rowComparator(
         be = sortsEmpty(bv);
       if (ae !== be) return ae ? 1 : -1;
       if (ae) continue;
+      if (optionSorts[i]) {
+        const ka = keyOf(i, a.cells),
+          kb = keyOf(i, b.cells);
+        // Values that are no option come after the known ones, either way.
+        if (ka.tier !== kb.tier) return ka.tier - kb.tier;
+        const o = compareOptionKeys(ka, kb);
+        if (o) return s.direction === "asc" ? o : -o;
+        continue;
+      }
       const n =
         isCellNumber(av) && isCellNumber(bv)
           ? av - bv
@@ -357,7 +388,7 @@ export function queryRows<T extends Row>(
   labels: QueryLabels = {},
   cache?: QueryCache,
 ) {
-  const filters = effectiveFilterGroup(view);
+  const filters = resolveMeGroup(effectiveFilterGroup(view), fields, labels.me);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
   const q = query.toLowerCase();
   if (cache) {

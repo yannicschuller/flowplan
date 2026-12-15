@@ -108,25 +108,23 @@ export function useBellChoices(onError: (message: string) => void) {
 
 // The bell: blue when set; on touch screens 40px and only when set.
 // A done task's reminder waits (#1025): muted.
-function bellClass(on: boolean, place: "row" | "record", paused: boolean) {
+// A record's bell sits in the same column as a task's (#1110).
+function bellClass(on: boolean, paused: boolean) {
   const base = `icon-button my-task-bell tasks-touch:-my-2.5 ${on ? `on ${paused ? "paused text-muted-foreground" : "text-primary"}` : "text-muted-foreground tasks-touch:invisible"}`;
-  if (place === "record") return `${base} size-6`;
   const hide = on ? "" : " hover-hover:[li:not(:hover,:focus-within)>&:not([aria-expanded=true])]:opacity-0";
   return `${base} col-[-3] tasks-narrow:row-2 tasks-touch:size-10 ${hide}`;
 }
 
-// `place`: in a task's row (its own column, hidden until the row is hovered
-// on a mouse) or in a record's meta.
+// In a task's or record's row: its own column, hidden until the row is
+// hovered on a mouse.
 export function TaskBell({
   target,
   onError,
   disabled,
-  place,
 }: {
   target: BellTarget;
   onError: (message: string) => void;
   disabled?: boolean;
-  place: "row" | "record";
 }) {
   const t = useT();
   const tag = localeTag(useLocale());
@@ -138,7 +136,7 @@ export function TaskBell({
   return (
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild disabled={disabled}>
-        <button type="button" className={bellClass(on, place, paused)} aria-label={label} title={label}>
+        <button type="button" className={bellClass(on, paused)} aria-label={label} title={label}>
           {paused ? <BellSlash size={14} aria-hidden="true" /> : on ? <BellRinging size={14} weight="fill" aria-hidden="true" /> : <Bell size={14} aria-hidden="true" />}
         </button>
       </Dropdown.Trigger>

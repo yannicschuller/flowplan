@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type CDPSession, type Page } from "@playwright/test";
 import { nextFrame } from "./frame-signals";
+import { holdToShowHandles } from "./tree-handles";
 
 // Mobile touch fluidity (#777):
 // - press feedback under a finger (modules/ui/ui/touch-feedback.tsx): rows dim
@@ -78,10 +79,23 @@ async function pressAndCheck(page: Page, selector: string, kind: "row" | "compac
   const before = await state(page, selector);
   expect(before.pressing).toBeNull();
   await touch(cdp, "touchStart", at);
-  await expect.poll(() => state(page, selector).then((s) => s.pressing)).toBe(kind);
-  // Past the transition.
-  await page.waitForTimeout(250);
-  const during = await state(page, selector);
+  let during = before;
+  await expect
+    .poll(
+      async () => {
+        during = await state(page, selector);
+        return during.pressing;
+      },
+      { intervals: [20] },
+    )
+    .toBe(kind);
+  // A compact control: past its transition. A row dims at once, without a
+  // transition (#801) – and lets go well before a hold (480 ms), which
+  // would open the page's menu and show its handle and "+" (#1082).
+  if (kind === "compact") {
+    await page.waitForTimeout(250);
+    during = await state(page, selector);
+  }
   if (kind === "row") {
     // Dimmed, not scaled: nothing in the row moved (#377).
     expect(during.opacity).toBeCloseTo(0.75, 2);
@@ -132,9 +146,11 @@ test.describe("touch press feedback", () => {
     const row = `.page-nav:has-text("${title}") .page-nav-title`;
     await expect(page.locator(row)).toBeVisible();
     await pressAndCheck(page, row, "row");
-    // A compact control: the page's "+" beside it in the drawer.
+    // A compact control: the page's "+" beside it in the drawer (shown once
+    // the page was held, the compact drawer, #1082).
+    await holdToShowHandles(page, page.locator(`.page-nav:has-text("${title}")`));
     const add = `.page-nav:has-text("${title}") .nav-add`;
-    if (await page.locator(add).isVisible()) await pressAndCheck(page, add, "compact");
+    await pressAndCheck(page, add, "compact");
 
     // Lifting the finger ends it (a tap: the page opens).
     const cdp = await page.context().newCDPSession(page);

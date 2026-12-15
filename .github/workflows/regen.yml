@@ -1,0 +1,154 @@
+# Generated files (pnpm run regen, scripts/regen.mjs): the SDK, the i18n
+# catalogues, the PostgreSQL schema, facts.json, the feature catalogue …
+# regenerated on every pull request from this repository and every push to
+# main. When something changed:
+# - on a pull request the bot commits it to the pull request's branch
+#   (the checks then run again on that commit);
+# - on main it opens (or updates) one pull request from the branch
+#   bot/regen with auto-merge – nothing is pushed to main directly. Only
+#   there the README's translation table is regenerated as well (--all):
+#   its counts move with almost every UI change and would make branches
+#   conflict.
+# `pnpm run check:fast` still fails locally on a stale file.
+#
+# Two jobs: "generate" runs the branch's code without any secret and hands
+# over a patch; "commit" applies it and pushes with FLOWPLAN_BOT_TOKEN – a
+# fine-grained token of the maintainer (this repository only; Contents and
+# Pull requests: read and write). GitHub starts no workflow for a push made
+# with the workflow's own GITHUB_TOKEN, so the required checks would never
+# run on the bot's commit. Without the secret (pull requests from forks,
+# Dependabot) the job lists the stale files and fails instead.
+name: Generated files
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the run; on main one run at a
+# time, the newest waiting one wins (it sees every earlier commit).
+concurrency:
+  group: regen-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BOT_SUBJECT: Regenerate generated files (pnpm run regen)
+
+jobs:
+  generate:
+    # Forks get no secret to push with; their CI shows stale files through
+    # the tests.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The branch itself, not the merge commit of the pull request.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run regen -- ${{ github.event_name == 'push' && '--all' || '' }}
+      - id: diff
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Every generated file is current." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git diff --cached --binary > "$RUNNER_TEMP/regen.patch"
+          { echo "### Regenerated"; echo; git diff --cached --stat | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: regen-patch
+          path: ${{ runner.temp }}/regen.patch
+          retention-days: 1
+
+  commit:
+    needs: generate
+    if: needs.generate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Token
+        env:
+          BOT_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}
+        run: |
+          if [ -z "$BOT_TOKEN" ]; then
+            echo "::error::Generated files are stale and there is no FLOWPLAN_BOT_TOKEN to commit them: run \`pnpm run regen\` and commit the result (see the summary of the job generate)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: regen-patch
+          path: ${{ runner.temp }}
+      - name: Commit
+        env:
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # The bot never answers its own commit: a generator that does not
+          # settle would loop.
+          if [ "$(git log -1 --format=%s)" = "$BOT_SUBJECT" ]; then
+            echo "::error::The last commit is the bot's own and the generated files still differ: a generator is not deterministic (see the job generate)."
+            exit 1
+          fi
+          git apply --index "$RUNNER_TEMP/regen.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -F - <<MSG
+          $BOT_SUBJECT
+
+          Files written by scripts/regen.mjs after ${AFTER::7}.
+
+          Co-Authored-By: anhdd-kuro <13819766+anhdd-kuro@users.noreply.github.com>
+          Co-Authored-By: Claude <noreply@anthropic.com>
+          MSG
+          git log -1 --stat
+      # A pull request: onto its branch. Refused when the branch moved on
+      # meanwhile – the run for the newer commit does it then.
+      - name: Push to the pull request's branch
+        if: github.event_name == 'pull_request'
+        env:
+          BOT_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if ! git push "https://x-access-token:${BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"; then
+            echo "::notice::$BRANCH moved on meanwhile; the run for its new head regenerates."
+          fi
+      # main: never pushed to. The branch bot/regen is set to main plus this
+      # commit, and one pull request from it merges itself once green.
+      - name: Pull request with auto-merge
+        if: github.event_name == 'push'
+        env:
+          BOT_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}
+        run: |
+          git push -f "https://x-access-token:${BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/bot/regen
+          owner="${GITHUB_REPOSITORY%%/*}"
+          number=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$owner:bot/regen&base=main" --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            number=$(gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f head=bot/regen -f base=main \
+              -f title="$BOT_SUBJECT" \
+              -f body="Generated files that were stale on main after ${GITHUB_SHA::7}, regenerated by the workflow [Generated files]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). It merges itself once the required checks are green." \
+              --jq .number)
+          fi
+          echo "Pull request #$number" >> "$GITHUB_STEP_SUMMARY"
+          gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --auto --squash || echo "::warning::Auto-merge could not be turned on for #$number (allowed in the repository's settings?)."

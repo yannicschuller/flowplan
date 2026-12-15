@@ -21,6 +21,7 @@ import type { ChatContext } from "@/modules/chat/ui/chat-context";
 import { CHAT_LIMITS, chatHash, type ChatMessage } from "@/modules/chat/chat-client";
 import type { OwnStatus } from "@/modules/chat/chat-presence";
 import { refreshPresence } from "./presence";
+import { OWN_STATUS_EVENT } from "@/modules/workspaces/desktop-identity";
 
 // Waiting for input: a quiet button, not a pale, see-through primary.
 const PRIMARY = "button primary disabled:border-border disabled:[background:var(--hover)] disabled:text-muted-foreground disabled:opacity-100";
@@ -388,6 +389,8 @@ function WorkspaceStatus({ workspaceId, onClose }: StatusProps) {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       await api("/api/command", { action: "chat.quiet", quiet: quietOn && from !== null && to !== null && from !== to ? { from, to, timeZone } : null });
       refreshPresence(workspaceId);
+      // The desktop app's rail shows do-not-disturb by the tile (modules/app-shell/ui/desktop-identity.tsx).
+      window.dispatchEvent(new Event(OWN_STATUS_EVENT));
       onClose();
     } catch (e) {
       reportError(e);

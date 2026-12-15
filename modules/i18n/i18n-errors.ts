@@ -6,6 +6,23 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Branding (#1127, modules/publishing/branding.ts, modules/publishing/brand-images.ts).
+  "Höchstens 1 MB.": "At most 1 MB.",
+  "Höchstens 2 MB.": "At most 2 MB.",
+  "Höchstens 5 MB.": "At most 5 MB.",
+  "Bilder lassen sich auf diesem Server nicht verarbeiten.": "Pictures cannot be processed on this server.",
+  "Bitte ein PNG-, WebP- oder JPEG-Bild hochladen.": "Please upload a PNG, WebP or JPEG picture.",
+  "Bitte ein SVG-, PNG- oder WebP-Bild hochladen.": "Please upload an SVG, PNG or WebP picture.",
+  "Diese SVG-Datei lässt sich nicht verwenden.": "This SVG file cannot be used.",
+  "Das Bild ist zu groß oder lässt sich nicht lesen.": "The picture is too large or cannot be read.",
+  "Das Symbol braucht mindestens 512 × 512 Pixel (oder ein SVG).": "The icon needs at least 512 × 512 pixels (or an SVG).",
+  "Das Symbol lässt sich nicht verarbeiten.": "The icon cannot be processed.",
+  "Ein Hintergrund gehört zur Anmeldung der Instanz.": "A background belongs to the instance's sign-in.",
+  "Profil nicht gefunden.": "Profile not found.",
+  "Diesen Arbeitsbereich gibt es nicht.": "This workspace does not exist.",
+  "Diese Adresse ist keine Adresse dieser Instanz. Weitere Adressen trägt der Betrieb in APP_ALIASES ein.": "This is not an address of this instance. Further addresses are added by the operator in APP_ALIASES.",
+  "Für diese Adresse gibt es schon ein Profil.": "This address has a profile already.",
+  "Mit diesem Token nicht möglich.": "Not possible with this token.",
   // A scheduled backup whose process was killed (modules/admin/scheduled-backup.ts).
   "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.":
     "Aborted: the K-Note process was ended during the backup (often too little memory). Next try in an hour.",
@@ -131,6 +148,7 @@ const exact = {
   "Wähle einen Bereich, in dem du Seiten anlegen darfst.": "Choose a space where you may create pages.",
   "Der Beginn liegt zu weit in der Vergangenheit.": "The start is too far in the past.",
   "Ungültige Zeit.": "Invalid time.",
+  "Ungültiger Cursor.": "Invalid cursor.",
   "Zeitraum zu groß.": "Time span too large.",
   "Zu viele Zeiten.": "Too many times.",
   "Keine Berechtigung für dieses Meeting.": "No permission for this meeting.",
@@ -262,6 +280,10 @@ const exact = {
   "Dieses Foto gibt es nicht (mehr).": "This photo does not exist (any more).",
   "Ungültiges Vorschaubild.": "Invalid thumbnail.",
   "Bitte einen gültigen Pexels-API-Schlüssel eingeben.": "Please enter a valid Pexels API key.",
+  // Pixabay and Openverse (#1128, modules/files/image-provider-*.ts).
+  "Pixabay hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.": "Pixabay refused the API key. Please check it in the administration.",
+  "Openverse hat die Zugangsdaten abgelehnt. Bitte OPENVERSE_CLIENT_ID und OPENVERSE_CLIENT_SECRET prüfen.": "Openverse refused the credentials. Please check OPENVERSE_CLIENT_ID and OPENVERSE_CLIENT_SECRET.",
+  "Bitte einen gültigen Pixabay-API-Schlüssel eingeben.": "Please enter a valid Pixabay API key.",
   // Sub-spaces (#818, modules/workspaces/subspaces.ts, modules/workspaces/workspace-lifecycle.ts).
   "Verschlüsselte Bereiche haben keine Unterbereiche.": "Encrypted spaces have no sub-spaces.",
   "Unterbereiche gehen höchstens drei Ebenen tief.": "Sub-spaces go at most three levels deep.",
@@ -473,6 +495,7 @@ const exact = {
   "Für einen Workflow braucht es Bearbeitungsrechte in einem Bereich.": "A workflow needs edit rights in a space.",
   "Alle Linkregeln gibt es im Arbeitsbereich schon.": "Every link rule is already in the workspace.",
   "Der Marketplace ist auf dieser Instanz ausgeschaltet.": "The marketplace is switched off on this instance.",
+  "Diese Marketplace-Vorlage ist keine Seiten- oder Datenbankvorlage – übernimm sie mit „Vorlage aus Datei importieren“.": "This marketplace template is not a page or database template – take it over with “Import template from file”.",
   "Bitte eine Kurzbeschreibung angeben.": "Please enter a summary.",
   "Bitte einen englischen Titel angeben.": "Please enter an English title.",
   "Bitte einen Bereich wählen.": "Please choose a space.",
@@ -1247,6 +1270,13 @@ const exact = {
   "Antwort nicht gefunden.": "Reply not found.",
   "Bitte ein Emoji auswählen.": "Please choose an emoji.",
   "Nur eigene Kommentare können geändert werden.": "Only your own comments can be changed.",
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090, modules/databases/comment-lock.ts).
+  "Dieser Kommentar lässt sich nach dem Absenden nicht mehr ändern. Für eine Korrektur schreib einen neuen Kommentar.":
+    "This comment can't be changed after sending. For a correction, write a new comment.",
+  "Dieser Kommentar wurde entfernt.": "This comment was removed.",
+  "Nur Eigentümer des Arbeitsbereichs können Kommentare entfernen.": "Only owners of the workspace can remove comments.",
+  "Entfernen gibt es nur für Kommentare, die sich nicht mehr ändern lassen. Hier löscht die Verfasserin oder der Verfasser selbst.":
+    "Removing is only for comments that can't be changed any more. Here the author deletes their own comment.",
   "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.": "This comment was changed in the meantime. Your draft is kept.",
   "Beschädigte Sicherung.": "Damaged backup.",
   "Die Sicherung enthält unbekannte Einträge.": "The backup contains unknown entries.",
@@ -1745,6 +1775,7 @@ const exact = {
   "Geplante Regeln legen nur Datensätze oder Aufgaben an; Datensätze anlegen nur geplante Regeln.": "Scheduled rules only create records or tasks; only scheduled rules create records.",
   // "Aufgabe erstellen" of the database rules (#380, modules/databases/database-settings.ts, modules/workflows/automation-task.ts).
   "Die Aufgabe braucht einen Text.": "The task needs a text.",
+  "Die Antwort braucht einen Text.": "The reply needs a text.",
   "Die Aufgabe verweist auf eine unbekannte Eigenschaft.": "The task refers to an unknown property.",
   "Geplante Regeln haben keinen auslösenden Eintrag: Ihre Aufgaben kommen in eine Datenbank, ohne Personen oder Verknüpfung des Eintrags.":
     "Scheduled rules have no triggering record: their tasks go into a database, without people or a link of the record.",
@@ -1801,6 +1832,20 @@ const exact = {
   "Das Ziel dieses E-Mail-Eingangs ist nicht mehr beschreibbar.": "The target of this inbound address can no longer be written to.",
   "E-Mail zu groß.": "E-mail too large.",
   "Die E-Mail konnte nicht verarbeitet werden.": "The e-mail could not be processed.",
+  // Replies to requesters by e-mail (#1093, modules/capture/requester-mail.ts)
+  "Antworten an Anfragende sind für diesen Eintrag nicht eingeschaltet.": "Replies to requesters are not switched on for this record.",
+  "Dieser Eintrag hat keine E-Mail-Adresse einer anfragenden Person.": "This record has no requester e-mail address.",
+  "Für Antworten per E-Mail fehlt der Instanz der E-Mail-Versand (SMTP) oder die Eingangsdomain (INBOUND_MAIL_DOMAIN).": "Replies by e-mail need outgoing mail (SMTP) and the inbound domain (INBOUND_MAIL_DOMAIN) on this instance.",
+  "Antworten an Anfragende können keine Personen oder Seiten erwähnen – sie gehen nach außen.": "Replies to requesters can't mention people or pages – they go outside.",
+  "Zu viele Antworten per E-Mail in kurzer Zeit. Bitte später erneut versuchen.": "Too many replies by e-mail in a short time. Please try again later.",
+  "Antworten an Anfragende darf nur, wer den Eintrag bearbeiten darf.": "Only people who may edit the record can reply to requesters.",
+  "Diese Adresse hat noch nicht an den E-Mail-Eingang geschrieben. Antworten gehen nur an Adressen, die geschrieben oder ein Formular der Datenbank abgeschickt haben.":
+    "This address hasn't written to the inbound address yet. Replies only go to addresses that wrote in or sent a form of the database.",
+  "Antworten an Anfragende gibt es nur bei Einträgen einer Datenbank.": "Replies to requesters are only possible on database records.",
+  "Antworten an Anfragende gibt es nur für E-Mail-Eingänge in eine Datenbank.": "Replies to requesters are only possible for inbound addresses into a database.",
+  "Die Eigenschaft für anfragende Personen muss eine E-Mail-Eigenschaft der Datenbank sein.": "The requester property must be an e-mail property of the database.",
+  "Diese E-Mail ist nicht mehr in der Prüfliste.": "This e-mail is no longer in the review list.",
+  "Der Eintrag dieser Antwort ist nicht mehr da.": "The record of this answer no longer exists.",
   // Chat notifications of webhooks (Slack, Matrix, Teams, Discord)
   "Mit einem Bot-Token braucht Slack eine Kanal-ID.": "With a bot token, Slack needs a channel ID.",
   "Mit einem Zugriffstoken braucht Matrix einen Raum (!id:server oder #alias:server).": "With an access token, Matrix needs a room (!id:server or #alias:server).",
@@ -2161,8 +2206,38 @@ const exact = {
   // Flowplan's own blocks over MCP (#920, modules/import-export/markdown-directives.ts, modules/mcp/mcp-blocks.ts).
   "Diese Seite gibt es nicht oder du kannst sie nicht lesen.": "This page does not exist or you cannot read it.",
   "Diese Person kannst du hier nicht erwähnen.": "You cannot mention this person here.",
-  "Ein Platzhalter (::synced, ::query oder ::database) passt zu keinem Block dieses Texts. Lies ihn neu mit read_page; neue Blöcke dieser Art legt MCP noch nicht an.":
-    "A placeholder (::synced, ::query or ::database) matches no block of this text. Read it again with read_page; MCP cannot create new blocks of this kind yet.",
+  "Ein Platzhalter (::synced, ::query oder ::database) passt zu keinem Block dieses Texts. Lies ihn neu mit read_page.":
+    "A placeholder (::synced, ::query or ::database) matches no block of this text. Read it again with read_page.",
+  // New synced, query and linked database blocks over MCP (#920, phase 2).
+  "Diesen synchronisierten Block gibt es nicht oder du kannst ihn nicht lesen.": "This synced block does not exist or you cannot read it.",
+  "Diese Seite ist kein synchronisierter Block.": "This page is not a synced block.",
+  "Ein neuer synchronisierter Block kann keinen weiteren neuen enthalten.": "A new synced block cannot hold another new one.",
+  "Ein neuer :::synced-Block nimmt keine Attribute; einen bestehenden zeigt ::synced{id=…}.": "A new :::synced block takes no attributes; ::synced{id=…} shows an existing one.",
+  "Ein neuer :::synced-Block braucht Inhalt.": "A new :::synced block needs content.",
+  "::synced braucht id= eines bestehenden synchronisierten Blocks; einen neuen legt :::synced … ::: an.": "::synced needs id= of an existing synced block; :::synced … ::: creates a new one.",
+  "Diese verknüpfte Datenbank (id=) gibt es in diesem Text nicht. Lies ihn neu mit read_page; eine neue legt ::database{source=…} an.":
+    "This linked database (id=) is not in this text. Read it again with read_page; ::database{source=…} creates a new one.",
+  "Die Quelle einer bestehenden verknüpften Datenbank lässt sich nicht ändern; lege mit ::database{source=…} eine neue an.":
+    "The source of an existing linked database cannot be changed; create a new one with ::database{source=…}.",
+  "Eine verknüpfte Datenbank (id=) kommt in diesem Text mehrmals vor.": "A linked database (id=) appears more than once in this text.",
+  "view= gibt es nur bei einem neuen ::database-Block (ohne id=).": "view= is only for a new ::database block (without id=).",
+  "::database braucht source=<Datenbank-ID> (oder id= eines Blocks dieses Texts).": "::database needs source=<database id> (or id= of a block of this text).",
+  "Diese Datenbank gibt es nicht oder du kannst sie nicht lesen.": "This database does not exist or you cannot read it.",
+  "Diese Seite ist keine Datenbank.": "This page is not a database.",
+  "Diese Sammlung gibt es nicht oder du kannst sie nicht sehen.": "This collection does not exist or you cannot see it.",
+  "Diesen Bereich gibt es nicht oder du kannst ihn nicht lesen.": "This space does not exist or you cannot read it.",
+  "Als Gast kannst du nur nach deinen eigenen Aufgaben fragen (assignee=me).": "As a guest you can only ask for your own tasks (assignee=me).",
+  "Diese Person gibt es in diesem Arbeitsbereich nicht.": "This person is not in this workspace.",
+  "Der Titel eines ::query-Blocks hat höchstens 120 Zeichen.": "The title of a ::query block has at most 120 characters.",
+  "::query nimmt query= oder collection=, nicht beides.": "::query takes query= or collection=, not both.",
+  "::query nimmt space= oder page=, nicht beides.": "::query takes space= or page=, not both.",
+  "space= und page= gibt es in ::query nur mit scope=space oder scope=page.": "space= and page= are only for ::query with scope=space or scope=page.",
+  "Die Abfrage in ::query ist fehlerhaft: NOT ohne Begriff danach.": "The query in ::query is invalid: NOT without a term after it.",
+  "Die Abfrage in ::query ist fehlerhaft: eine Klammer wird nicht geschlossen.": "The query in ::query is invalid: a parenthesis is not closed.",
+  "Die Abfrage in ::query ist fehlerhaft: eine Klammer zu viel geschlossen.": "The query in ::query is invalid: one parenthesis too many is closed.",
+  "Die Abfrage in ::query ist fehlerhaft: leere Klammern.": "The query in ::query is invalid: empty parentheses.",
+  "Die Abfrage in ::query ist fehlerhaft: AND ohne Begriff.": "The query in ::query is invalid: AND without a term.",
+  "Die Abfrage in ::query ist fehlerhaft: OR ohne Begriff.": "The query in ::query is invalid: OR without a term.",
   "Eine Erwähnung braucht user=, page= oder date=.": "A mention needs user=, page= or date=.",
   "Eine Linkkarte braucht eine https-Adresse (url=).": "A link card needs an https address (url=).",
   "Eine Einbettung braucht page= oder einen Seitentitel.": "An embed needs page= or a page title.",
@@ -2612,7 +2687,18 @@ const patterns: [RegExp, string][] = [
   [/^Ungültiges Datum in :date: (.+)$/, "Invalid date in :date: $1"],
   [/^Unbekannte Seite zum Einbetten: (.+)$/, "Unknown page to embed: $1"],
   [/^Spaltenbreite (.+) ungültig \((\d+) bis (\d+)\)\.$/, "Column width $1 invalid ($2 to $3)."],
-  [/^::(\w+) kann noch nicht neu angelegt werden; nur ein unveränderter Platzhalter aus read_page behält seinen Block\.$/, "::$1 cannot be created yet; only an unchanged placeholder from read_page keeps its block."],
+  // New synced, query and linked database blocks over MCP (#920, phase 2).
+  [/^Unbekannter synchronisierter Block: (.+)$/, "Unknown synced block: $1"],
+  [/^Unbekannte Datenbank in ::database: (.+)$/, "Unknown database in ::database: $1"],
+  [/^Unbekannte Ansicht in ::database: (.+)$/, "Unknown view in ::database: $1"],
+  [/^Die Datenbank hat keine Ansicht (.+)\.$/, "The database has no view $1."],
+  [/^Unbekannte Sammlung in ::query: (.+)$/, "Unknown collection in ::query: $1"],
+  [/^Unbekanntes Attribut „(.+)“ in ::(\w+) \(erlaubt: (.+)\)\.$/, "Unknown attribute “$1” in ::$2 (allowed: $3)."],
+  [/^Ungültiger Wert „(.+)“ für (\w+) in ::(\w+) \(erlaubt: (.+)\)\.$/, "Invalid value “$1” for $2 in ::$3 (allowed: $4)."],
+  [/^(\w+)= gibt es in ::query nur mit (\S+)\.$/, "$1= is only for ::query with $2."],
+  [/^(\w+)= passt nicht zu scope=(\w+)\.$/, "$1= does not fit scope=$2."],
+  [/^Höchstens (\d+) Spalten in ::query\.$/, "At most $1 columns in ::query."],
+  [/^Die Abfrage in ::query hat höchstens (\d+) Zeichen\.$/, "The query in ::query has at most $1 characters."],
   // Whiteboards over MCP (#923).
   [/^Unbekannte Farbe: (.+)$/, "Unknown colour: $1"],
   [/^Element (.+) gibt es auf diesem Whiteboard nicht\.$/, "There is no element $1 on this whiteboard."],

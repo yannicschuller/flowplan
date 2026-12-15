@@ -7,7 +7,10 @@
 //                              properties the shorthand can fill and what
 //                              the instance offers (voice notes, AI)
 //   POST /api/capture/preview  the shorthand of a text as chips for a target
-//                              (modules/database-model/capture-parse.ts, nothing is saved)
+//                              (modules/database-model/capture-parse.ts; a task's reminder,
+//                              "!", "!30m", as in My tasks, #1116; nothing
+//                              is saved; into a page "#Heading" names one
+//                              of its headings, #1122)
 //   GET  /api/capture/fields   the properties "+ Eigenschaft" can set, and
 //   GET  /api/capture/records  records for a relation (modules/capture/capture-fields.ts)
 //   POST /api/capture/save     text (parsed again), a link with its preview,
@@ -16,6 +19,9 @@
 //   POST /api/capture/undo     takes a capture back within a few minutes:
 //                              a record or sub page to the trash (row.delete,
 //                              page.delete), appended blocks removed again
+//                              (a task that joined the page's last task
+//                              list, #1111: that item; under a heading,
+//                              #1122: at `at`)
 //
 // Saving goes through the same commands and target checks as the mobile
 // apps' capture (modules/mobile/mobile-capture.ts, captureTarget): pages of end-to-end
@@ -51,6 +57,10 @@ import { recordPageEdit } from "@/modules/documents/page-activity";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { rowTemplates } from "@/modules/databases/row-documents";
 import { syncDocTasks } from "@/modules/tasks/doc-tasks";
+import { appendBlocks, contentEnd } from "@/modules/tasks/task-append";
+import { pageHeadingTitles } from "@/modules/tasks/page-headings";
+import { reminderToken, reminderWallTime, type ReminderToken } from "@/modules/tasks/task-reminder-parse";
+import { contentLocale } from "@/modules/platform/content-locale";
 import { transcribe, transcriptionEnabled } from "@/modules/transcription/transcribe";
 import { enforceUserStorage, maxUploadMbFor } from "@/modules/admin/user-limits";
 import { allDayRange, parseCapture, type CaptureMember, type CaptureProperty } from "@/modules/database-model/capture-parse";
@@ -62,6 +72,8 @@ import { captureImproveMode } from "@/modules/ai/capture-improve";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import { taskAssigneesValue } from "@/modules/document-model/task-assignee";
+// The headings of a page live in modules/tasks/page-headings.ts; re-exported for the importers of this file.
+export { pageHeadingTitles };
 
 const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(!!rowId && { rowId }) })}`;
 const isCellText = (value: Row["cells"][string]): value is string => z.util.getParsedType(value) === "string";
@@ -148,6 +160,19 @@ async function resolveTarget(user: Identity, targetId: string, today: string, cr
   return { page, journal: null, properties: page.kind === "database" ? (await captureProperties(user, page)) : [] };
 }
 
+// ---- "#Heading" (#1122) ----
+
+// The page a capture into the target writes to, for its headings: a
+// document, or the journal's day of `today` while it exists (the preview
+// makes none; the save reads the day it rolled).
+async function headingsOf(page: Page, journal: Page | null, today: string) {
+  if (journal) {
+    const day = await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND journal_date=? AND deleted_at IS NULL", journal.id, today);
+    return day ? await pageHeadingTitles(day.id) : [];
+  }
+  return page.kind === "document" ? await pageHeadingTitles(page.id) : [];
+}
+
 // The person's own page "Aufgaben" of My tasks (modules/tasks/personal-tasks.ts,
 // personal_task_pages): a capture into it is always a task, with "As a
 // task" ticked or not – a plain paragraph there never shows under My tasks.
@@ -162,6 +187,74 @@ async function ownTaskPage(user: Identity, page: Page) {
   );
 }
 
+// ---- A task's reminder (#1116) ----
+//
+// The reminder shorthand of "Aufgabe hinzufügen …" in My tasks
+// (modules/tasks/task-reminder-parse.ts, #973): a "!" of its own in the first line
+// reminds at the task's due time, "!30m", "!1h", "!1d" that long before it.
+// Only for a task, only with a date to count from (the date the text names,
+// else the day the save gives it), and never when its chip was removed
+// (`literal`) – otherwise the "!" stays text. The token leaves the text with
+// its place kept (spaces), so the other chips keep their positions.
+const reminderChipId = (token: ReminderToken) => `reminder:${token.raw.toLowerCase()}`;
+function reminderIn(text: string, literal: string[]) {
+  const line = text.split("\n")[0];
+  const token = reminderToken(line);
+  if (!token || literal.includes(reminderChipId(token))) return null;
+  return { token, text: `${text.slice(0, token.start)}${" ".repeat(token.end - token.start)}${text.slice(token.end)}` };
+}
+// The moment as local wall time: the applied date chip's day and time, else `fallback` (a day).
+function reminderWall(token: ReminderToken, chips: { kind: string; field: unknown; value?: unknown }[], fallback: string | null) {
+  const chip = chips.find((c) => c.kind === "date" && c.field);
+  const value = chip && typeof chip.value === "object" && chip.value && "date" in chip.value ? (chip.value as { date: string; time?: string }) : null;
+  const base = value ? (value.time ? `${value.date}T${value.time}` : value.date) : fallback;
+  return base ? reminderWallTime(base, token.offset) : null;
+}
+type PreviewChip = {
+  id: string;
+  kind: string;
+  raw: string;
+  start: number;
+  end: number;
+  label: string;
+  field: { id: string; name: string } | null;
+  applies: boolean;
+  candidates?: { field: { id: string; name: string }; id: string; title: string }[];
+  // A reminder (#1116): local wall time and the minutes before the due time.
+  at?: string;
+  offset?: number;
+  // #1121: which icon the chip shows – the type of the property it fills
+  // (as GET /api/capture/fields names it: "date", "select", "person", …),
+  // else the type its kind would fill; "reminder" for a reminder (a bell).
+  type: string;
+};
+// The type a chip's kind fills when the target has no property for it.
+const KIND_TYPES: Record<string, string> = { date: "date", end: "date", tag: "multiselect", person: "person", priority: "select", relation: "relation", heading: "heading" };
+function chipType(kind: string, field: { id: string } | null, properties: readonly { id: string; type: string }[]) {
+  const property = field ? properties.find((p) => p.id === field.id) : undefined;
+  return property?.type ?? KIND_TYPES[kind] ?? "text";
+}
+// The chip: when, as My tasks shows it ("15:00" today, else with the day).
+function reminderChip(token: ReminderToken, wall: string, today: string, locale?: string): PreviewChip {
+  const at = new Date(`${wall}:00Z`);
+  const lang = locale || contentLocale();
+  const time = new Intl.DateTimeFormat(lang, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(at);
+  const label = wall.slice(0, 10) === today ? time : `${new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(at)} ${time}`;
+  return {
+    id: reminderChipId(token),
+    kind: "reminder",
+    raw: token.raw,
+    start: token.start,
+    end: token.end,
+    label,
+    field: { id: "reminder", name: `🔔 ${ct("Erinnerung", "Reminder")}` },
+    applies: true,
+    at: wall,
+    offset: token.offset,
+    type: "reminder",
+  };
+}
+
 // ---- "+ Eigenschaft" (#821) ----
 
 const targetSchema = z.union([z.uuid(), z.literal("inbox")]).default("inbox");
@@ -169,8 +262,8 @@ const targetSchema = z.union([z.uuid(), z.literal("inbox")]).default("inbox");
 // journal): only a target the person may capture into.
 export async function captureFields(user: Identity, raw: Parameters<typeof targetSchema.parse>[0]) {
   const targetId = targetSchema.parse(z.util.isObject(raw) ? raw.target ?? undefined : undefined);
-  const { page } = await resolveTarget(user, targetId, "", false);
-  return { target: { id: page.id, kind: page.kind }, ...(await captureFieldsOf(user, page, () => members(page.workspace_id))) };
+  const { page, properties } = await resolveTarget(user, targetId, "", false);
+  return { target: { id: page.id, kind: page.kind }, ...(await captureFieldsOf(user, page, () => members(page.workspace_id), properties)) };
 }
 // Records of a relation property's database by title (`q`; empty: the most
 // recently changed), only those the person may read.
@@ -189,40 +282,60 @@ export const previewSchema = z.object({
   today: z.string().regex(DAY),
   literal: literalSchema,
   task: z.boolean().default(false),
+  // As the save's `dueToday` (#1116: the day a reminder counts from when
+  // the text names none); the desktop app's "As a task" saves without.
+  dueToday: z.boolean().default(false),
   locale: z.enum(["de", "en", "fr"]).optional(),
 });
 
 export async function capturePreview(user: Identity, raw: Parameters<typeof previewSchema.parse>[0]) {
   const input = previewSchema.parse(raw);
-  const { page, properties } = await resolveTarget(user, input.targetId, input.today, false);
+  const { page, journal, properties } = await resolveTarget(user, input.targetId, input.today, false);
   const task = input.task || (await ownTaskPage(user, page));
-  const parsed = parseCapture(input.text, {
+  // A page or the journal's day: "#word" may name one of its headings (#1122).
+  const headings = page.kind === "database" ? undefined : await headingsOf(page, journal, input.today);
+  const context = {
     today: input.today,
     locale: input.locale,
     literal: input.literal,
+    headings,
     // ">Title": the relations with the records the text may mean (#821).
     properties: [...properties, ...(await relationProperties(user, page, input.text))],
     members: await members(page.workspace_id),
     task,
-  });
+  };
+  const reminder = task ? reminderIn(input.text, input.literal) : null;
+  let parsed = parseCapture(reminder ? reminder.text : input.text, context);
+  const wall = reminder ? reminderWall(reminder.token, parsed.chips, input.dueToday ? input.today : null) : null;
+  // Without a date to count from the "!" stays text, as in My tasks.
+  if (reminder && !wall) parsed = parseCapture(input.text, context);
   return {
     target: { id: page.id, kind: page.kind },
     // Whether it is saved as a task (the own task page: always).
     task,
     title: parsed.title,
     text: parsed.text,
-    chips: parsed.chips.map((c) => ({
-      id: c.id,
-      kind: c.kind,
-      raw: c.raw,
-      start: c.start,
-      end: c.end,
-      label: c.label,
-      field: c.field,
-      applies: !!c.field,
-      // ">" that may mean more than one record: those to pick from.
-      ...(!!c.candidates && { candidates: c.candidates }),
-    })),
+    chips: [
+      ...parsed.chips.map((c): PreviewChip => ({
+        id: c.id,
+        kind: c.kind,
+        raw: c.raw,
+        start: c.start,
+        end: c.end,
+        label: c.label,
+        // "Unter: Routines" (#1122): the heading the capture goes under.
+        field: c.kind === "heading" && c.field ? { id: "heading", name: ct("Unter", "Under") } : c.field,
+        applies: !!c.field,
+        // ">" that may mean more than one record: those to pick from.
+        ...(!!c.candidates && { candidates: c.candidates }),
+        type: chipType(c.kind, c.field, context.properties),
+      })),
+      // #1116: "🔔 Erinnerung: 15:00", removable like the others.
+      ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale)] : []),
+    ],
+    // #1122: the headings "#" may name in a page or the journal's day (for
+    // suggestions while typing "#"); left out for a database.
+    ...(!!headings && { headings }),
   };
 }
 
@@ -288,6 +401,11 @@ const paragraphs = (text: string) =>
     .filter(Boolean)
     .map((p) => `<p>${escaped(p).replace(/\n/g, "<br>")}</p>`)
     .join("");
+const itemsOf = (list: PMNode) => {
+  const items: PMNode[] = [];
+  list.forEach((item) => items.push(item));
+  return items;
+};
 const digest = (nodes: PMNode[]) => createHash("sha256").update(JSON.stringify(nodes.map((n) => n.toJSON()))).digest("hex").slice(0, 32);
 
 type TextFile = { name: string; html: string; text: string };
@@ -343,9 +461,17 @@ export async function desktopCaptureSave(user: Identity, raw: Parameters<typeof 
       await enforceUserStorage(user, size);
     }
     const relations = input.parse ? await relationProperties(user, page, text) : [];
-    const parsed = input.parse
-      ? parseCapture(text, { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task })
-      : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined };
+    // A page or the journal's day (rolled above): "#word" names a heading (#1122).
+    const headings = input.parse && page.kind !== "database" ? await pageHeadingTitles(page.id) : undefined;
+    const shorthand = { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
+    // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps its text.
+    const reminder = task && input.parse ? reminderIn(text, input.literal) : null;
+    let parsed = input.parse
+      ? parseCapture(reminder ? reminder.text : text, shorthand)
+      : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined, heading: undefined };
+    const reminderAt = reminder ? reminderWall(reminder.token, parsed.chips, input.dueToday ? input.today : null) : null;
+    // Without a date to count from the "!" stays text.
+    if (reminder && !reminderAt) parsed = parseCapture(text, shorthand);
     // Times as the instant they mean in the capturing computer's zone.
     const zone = input.timeZone && validZone(input.timeZone) ? input.timeZone : null;
     const cells: Row["cells"] = {};
@@ -423,7 +549,18 @@ export async function desktopCaptureSave(user: Identity, raw: Parameters<typeof 
         const version = (await orm.select({ version: rowsTable.version }).from(rowsTable).where(eq(rowsTable.id, created.rowId)).limit(1))[0]!.version;
         await registeredCommandRunner()(writer, { action: "row.update", pageId: page.id, rowId: created.rowId, version, cells: patch }, true);
       }
-      return { kind: "record" as const, pageId: page.id, rowId: created.rowId, url: url(page.id, created.rowId), title, target: page.title, skipped: set.skipped };
+      const reminded = reminderAt ? await (await import("@/modules/tasks/personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId: created.rowId, target: "database" }, reminderAt, zone || undefined) : undefined;
+      return {
+        kind: "record" as const,
+        pageId: page.id,
+        rowId: created.rowId,
+        url: url(page.id, created.rowId),
+        title,
+        target: page.title,
+        skipped: set.skipped,
+        // #1116: when the reminder is (null: its moment has passed); left out without one.
+        reminder: reminded,
+      };
     }
 
     // A page or today's journal entry: the content appended as blocks.
@@ -439,19 +576,36 @@ export async function desktopCaptureSave(user: Identity, raw: Parameters<typeof 
       ].join(""),
     );
     const nodes: PMNode[] = [...htmlNodes(html, schema), ...contentNodes("", "", prepared)];
-    const changed = await rewriteDocument(page.id, null, writer.id, (doc) => doc.type.create(doc.attrs, doc.content.append(Fragment.fromArray(nodes)), doc.marks));
+    // A task joins the task list the page ends with (#1111, modules/tasks/task-append.ts)
+    // – or, with "#Heading" (#1122), the one that ends that heading's section.
+    let merged = 0;
+    let at: number | undefined;
+    const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
+      const next = appendBlocks(doc, nodes, { under: parsed.heading?.word });
+      merged = next.merged;
+      at = next.at;
+      return next.doc;
+    });
     if (changed) {
       publish = changed.publish;
       if (task) await syncDocTasks(writer, page, null, changed.ydoc);
     }
     await recordPageEdit(writer, page.id);
+    // The reminder's note is the task's text, so its row in My tasks finds it.
+    const reminded = reminderAt && task ? await (await import("@/modules/tasks/personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId: null, note: title }, reminderAt, zone || undefined) : undefined;
     return {
       kind: "append" as const,
       pageId: page.id,
       url: url(page.id),
       title,
       target: journal ? journal.title : page.title,
-      undo: { blocks: nodes.length, digest: digest(nodes) },
+      // Joined a list: its last `items` items and the `blocks` after it.
+      // `at` (#1122): where the blocks start when not at the page's end.
+      undo: {
+        ...(merged ? { blocks: nodes.length - 1, items: merged, digest: digest([...itemsOf(nodes[0]), ...nodes.slice(1)]) } : { blocks: nodes.length, digest: digest(nodes) }),
+        ...(at !== undefined ? { at } : {}),
+      },
+      reminder: reminded,
     };
   }, writer);
   publish();
@@ -470,12 +624,19 @@ function htmlNodes(html: string, schema: Awaited<ReturnType<typeof rewriteSchema
 
 export const undoSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("record"), pageId: z.uuid(), rowId: z.uuid() }),
-  z.object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(1).max(200), digest: z.string().regex(/^[a-f0-9]{32}$/) }),
+  // `items`: a task that joined the task list the page ended with (#1111) –
+  // the last items of the list before the `blocks`.
+  z
+    // `at` (#1122): the blocks start there (under a heading), not at the end.
+    .object({ kind: z.literal("append"), pageId: z.uuid(), blocks: z.number().int().min(0).max(200), items: z.number().int().min(1).max(50).optional(), at: z.number().int().min(0).max(100_000).optional(), digest: z.string().regex(/^[a-f0-9]{32}$/) })
+    .refine((v) => v.blocks + (v.items || 0) > 0),
 ]);
 
 // A record goes to the trash (row.delete – "Rückgängig" in the trash brings
-// it back); appended blocks are removed while they are still the last ones,
-// unchanged. Anything edited since stays.
+// it back); appended blocks are removed while they are still the last ones
+// (under a heading, #1122: still at `at`, or the one place they are now),
+// unchanged, and a task that joined a list (`items`) while it is still that
+// list's last item, unchanged. Anything edited since stays.
 export async function captureUndo(user: Identity, raw: Parameters<typeof undoSchema.parse>[0]) {
   const input = undoSchema.parse(raw);
   const writer = writerOf(user);
@@ -496,12 +657,33 @@ export async function captureUndo(user: Identity, raw: Parameters<typeof undoSch
   let publish: () => void = () => {};
   await transaction(async () => {
     const changed = await rewriteDocument(page.id, null, writer.id, (doc) => {
-      if (doc.childCount < input.blocks) return null;
-      const tail: PMNode[] = [];
-      for (let i = doc.childCount - input.blocks; i < doc.childCount; i++) tail.push(doc.child(i));
-      if (digest(tail) !== input.digest) return null;
-      const kept: PMNode[] = [];
-      for (let i = 0; i < doc.childCount - input.blocks; i++) kept.push(doc.child(i));
+      const items = input.items || 0;
+      const children: PMNode[] = [];
+      doc.forEach((n) => children.push(n));
+      // The capture's blocks start at `start` (a joined list right before it).
+      const fits = (start: number) => {
+        if (start < (items ? 1 : 0) || start + input.blocks > children.length) return false;
+        const list = items ? children[start - 1] : null;
+        if (list && (list.type.name !== "taskList" || list.childCount < items)) return false;
+        return digest([...(list ? itemsOf(list).slice(-items) : []), ...children.slice(start, start + input.blocks)]) === input.digest;
+      };
+      let start = input.at === undefined ? children.length - input.blocks : input.at;
+      // An editor that has the page open adds an empty paragraph after a
+      // list that ends the document (modules/tasks/task-append.ts, taskListEnd): the
+      // capture's blocks then end before it, and it stays.
+      if (input.at === undefined && !fits(start)) start = contentEnd(children) - input.blocks;
+      // Under a heading (#1122): blocks added or removed above it since move
+      // the place – then the one place that still fits, if there is one.
+      if (input.at !== undefined && !fits(start)) {
+        const places = children.map((_n, i) => i).filter(fits);
+        start = places.length === 1 ? places[0] : -1;
+      }
+      if (!fits(start)) return null;
+      const list = items ? children[start - 1] : null;
+      const kept: PMNode[] = children.slice(0, start - (list ? 1 : 0));
+      // The list without the task (gone when nothing else is left in it).
+      if (list && list.childCount > items) kept.push(list.copy(Fragment.fromArray(itemsOf(list).slice(0, -items))));
+      kept.push(...children.slice(start + input.blocks));
       // A document keeps at least an empty paragraph.
       if (!kept.length) kept.push(rewriteSchema().nodes.paragraph.create());
       undone = true;

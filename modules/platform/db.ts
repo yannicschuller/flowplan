@@ -11,6 +11,7 @@ import { isLeader, onLeadership } from "./cluster/leader";
 import { multiProcess, restoreAtThisStart } from "./cluster/processes";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
+import { RECORD_WRITE, activityScope } from "./row-activity-context";
 import type { Identity } from "@/modules/shared/types";
 import { notificationDefaults, notificationOn } from "@/modules/platform/notification-kinds";
 import { noteStatement, runtimeMetricsOn } from "./runtime-metrics";
@@ -54,7 +55,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (modules/admin/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 199;
+export const SCHEMA_VERSION = 205;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1320,6 +1321,12 @@ function migrate(d: DatabaseSync) {
   // older version ignores the column, so the schema number stays.
   if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("quote_shortcut"))
     d.exec("ALTER TABLE users ADD COLUMN quote_shortcut TEXT");
+  // "Google-Einbettungen immer laden" per person (#1095,
+  // modules/shared/google-embeds-pref.ts): users.google_embeds, NULL = the default
+  // (show the card first), 0 = off, 1 = on. An older version ignores the
+  // column, so the schema number stays.
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "google_embeds"))
+    d.exec("ALTER TABLE users ADD COLUMN google_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, modules/shared/toolbar-pref.ts):
   // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
   // older version ignores the column, so the schema number stays.
@@ -1846,6 +1853,14 @@ function migrate(d: DatabaseSync) {
   // nullable column an older version leaves alone, so the schema number
   // stays.
   migratePageOpenPref(d);
+  // "Seitenleiste mit Tabs" per person (#1082, modules/shared/sidebar-tabs-pref.ts): a
+  // new nullable column an older version leaves alone, so the schema
+  // number stays.
+  migrateSidebarTabsPref(d);
+  // Which sidebar tabs show and in which order (#1082,
+  // modules/chat/sidebar-tabs.ts SidebarTabLayout): a new nullable column an older
+  // version leaves alone, so the schema number stays.
+  migrateSidebarTabLayout(d);
   // A spotlight for everyone in a call (calls package, modules/calls/
   // spotlight.ts): a new nullable column an older version leaves alone, so
   // the schema number stays.
@@ -1889,6 +1904,41 @@ function migrate(d: DatabaseSync) {
   // whiteboard_cards, the page and record cards of every board, and
   // whiteboard_card_dirty with its triggers.
   migrateWhiteboardCards(d);
+  // Schema 200 – comments that can't be changed after sending (#1090,
+  // modules/databases/comment-lock.ts): comments.locked_at, and a comment removed by a
+  // workspace owner: comments.removed_by and comments.removed_at.
+  migrateCommentRemoved(d);
+  // Schema 201 – the activity of records (#1091, modules/databases/row-activity.ts):
+  // row_activity, row_activity_queue and the triggers that fill the queue.
+  // (200 is #1090; this step needs nothing of it.)
+  migrateRowActivity(d);
+  // Schema 202 – replies to requesters by e-mail (#1093,
+  // modules/capture/requester-mail.ts): inbound_addresses.replies/requester_field,
+  // comments.kind/external_from/mail_original, the mail_queue's threading
+  // and attachment columns, requester_threads, requester_mails,
+  // inbound_review and inbound_sender_hits.
+  migrateRequesterMail(d);
+  // Schema 203 – replies only to known requester addresses (#1093,
+  // modules/capture/requester-mail.ts): requester_known, inbound_addresses.replies_unknown
+  // and requester_mails.recipients.
+  migrateRequesterKnown(d);
+  // Schema 204 – a sort by a select or multi-select follows the options'
+  // order unless it says `by: "name"` (#1105, modules/database-model/sort-by.ts): the sorts
+  // from before get `by: "name"` in the data step sort-by-name-204
+  // (modules/api/data-steps.ts, on both databases). No table changes; an older
+  // version would drop `by` and sort every such view alphabetically.
+  // The values a page turned from a record carries (#1098,
+  // modules/databases/page-record-values.ts): page_record_origins. An older version
+  // ignores the table, so no new number.
+  migratePageRecordOrigins(d);
+  // The licence of a picture from Openverse (#1128, modules/files/image-library.ts):
+  // file_credits.title, license and license_url. An older version leaves
+  // the columns empty and shows no credit for providers it doesn't know,
+  // so no new number.
+  migrateFileCreditLicense(d);
+  // Schema 205 – instance and workspace branding and domain branding
+  // profiles (#1127, modules/publishing/branding.ts): brandings and branding_assets.
+  migrateBranding(d);
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2849,6 +2899,22 @@ function migrateCommentEdits(d: DatabaseSync) {
   if (!columns.includes("version")) d.exec("ALTER TABLE comments ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
   if (!columns.includes("edited_at")) d.exec("ALTER TABLE comments ADD COLUMN edited_at TEXT");
 }
+// Schema 200 – "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+// modules/databases/comment-lock.ts): comments.locked_at stamps a comment written in a
+// database with the setting on (or there when it was switched on); it
+// stays locked wherever its record goes, also once the setting is off
+// again. A record comment a workspace owner removed keeps its place as a
+// marker: comments.removed_by is the name of who removed it (as shown:
+// "Kommentar entfernt von …"), comments.removed_at when; the text, the
+// formatted content and the reactions are gone. NULL for every other
+// comment. An older version would let authors edit such comments again
+// and show a removed one as empty, hence the number.
+function migrateCommentRemoved(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(comments)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("removed_by")) d.exec("ALTER TABLE comments ADD COLUMN removed_by TEXT");
+  if (!columns.includes("removed_at")) d.exec("ALTER TABLE comments ADD COLUMN removed_at TEXT");
+  if (!columns.includes("locked_at")) d.exec("ALTER TABLE comments ADD COLUMN locked_at TEXT");
+}
 // Schema 125 – page and record comments like text comments (#450):
 // comments.rich_body holds the formatted comment (modules/document-model/comment-content.ts)
 // with its attachments, page mentions and link previews, as
@@ -3448,6 +3514,19 @@ export function migratePageOpenPref(d: DatabaseSync) {
   if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("page_open"))
     d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
 }
+// users.sidebar_tabs (#1082, modules/shared/sidebar-tabs-pref.ts): NULL = the default
+// (tabs), 0 = off, 1 = on. Only the interface reads it.
+export function migrateSidebarTabsPref(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "sidebar_tabs"))
+    d.exec("ALTER TABLE users ADD COLUMN sidebar_tabs INTEGER");
+}
+// users.sidebar_tab_layout (#1082, modules/chat/sidebar-tabs.ts): the tabs' order
+// and the hidden ones as "pages,chat,-calendar,…"; NULL = the default.
+// Only the interface reads it.
+export function migrateSidebarTabLayout(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "sidebar_tab_layout"))
+    d.exec("ALTER TABLE users ADD COLUMN sidebar_tab_layout TEXT");
+}
 // page_reminders.paused_at (#1025, modules/notifications/page-reminders.ts): when the worker
 // last found the reminder due while its task was done (NULL: not paused).
 // A paused reminder is kept – un-ticking the task brings it back – and is
@@ -3474,6 +3553,116 @@ export function migrateWhiteboardCards(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS whiteboard_cards_insert AFTER INSERT ON whiteboards BEGIN ${mark} END;
     CREATE TRIGGER IF NOT EXISTS whiteboard_cards_update AFTER UPDATE OF state ON whiteboards BEGIN ${mark} END;
     CREATE TRIGGER IF NOT EXISTS whiteboard_cards_delete AFTER DELETE ON whiteboards BEGIN DELETE FROM whiteboard_cards WHERE board_id=OLD.page_id; DELETE FROM whiteboard_card_dirty WHERE board_id=OLD.page_id; END;`);
+}
+// Schema 201 – the activity of records (#1091, modules/databases/row-activity.ts): every
+// write of a record's cells or database notes the cells before and after
+// in row_activity_queue (one insert per write, the person from
+// rows.updated_by / created_by, the time in ms); a new record only its
+// creation. modules/databases/row-activity.ts drains the queue before each commit, before
+// reading and in the retention job into row_activity: one entry per changed
+// property (bounded values, coalesced per person and property within two
+// minutes), created / duplicated / moved / imported / restored. No foreign
+// key to rows: a restored version brings records back under their ids with
+// their activity; the trash keeps a deleted record's entries, the
+// retention job removes those of records that are gone.
+export function migrateRowActivity(d: DatabaseSync) {
+  const note = (old: string, before: string, after: string, editor: string) =>
+    `INSERT INTO row_activity_queue(row_id,page_id,old_page,old_cells,new_cells,editor,at) VALUES(NEW.id,NEW.page_id,${old},${before},${after},${editor},unixepoch()*1000);`;
+  d.exec(`CREATE TABLE IF NOT EXISTS row_activity(id INTEGER PRIMARY KEY AUTOINCREMENT,row_id TEXT NOT NULL,kind TEXT NOT NULL,field_id TEXT NOT NULL DEFAULT '',old_value TEXT,new_value TEXT,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,via TEXT,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS row_activity_row ON row_activity(row_id,at);
+    CREATE INDEX IF NOT EXISTS row_activity_at ON row_activity(at);
+    CREATE TABLE IF NOT EXISTS row_activity_queue(id INTEGER PRIMARY KEY AUTOINCREMENT,row_id TEXT NOT NULL,page_id TEXT NOT NULL,old_page TEXT,old_cells TEXT,new_cells TEXT,editor TEXT,via TEXT,at INTEGER NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS row_activity_insert AFTER INSERT ON rows BEGIN ${note("NULL", "NULL", "NULL", "NEW.created_by")} END;
+    CREATE TRIGGER IF NOT EXISTS row_activity_update AFTER UPDATE OF cells,page_id ON rows WHEN OLD.cells!=NEW.cells OR OLD.page_id!=NEW.page_id BEGIN ${note("OLD.page_id", "OLD.cells", "NEW.cells", "NEW.updated_by")} END;`);
+}
+// Schema 202 – replies to requesters by e-mail (#1093, modules/capture/requester-mail.ts):
+// - inbound_addresses.replies (1: records it creates can be answered by
+//   e-mail) and requester_field (the e-mail property that takes the
+//   sender's address); senders may hold "*" (everyone).
+// - comments.kind: NULL an internal note (every comment so far),
+//   'external_reply' a reply sent to the requester, 'external_answer' a
+//   requester's answer received by e-mail (author_id NULL); external_from
+//   the answer's sender and mail_original the whole mail text (quoted
+//   history included), both cleared with the requester's address.
+// - mail_queue.reply_to, message_id, refs (In-Reply-To/References as JSON)
+//   and attachments (file ids as JSON, read when sending).
+// - requester_threads: per record the reply token of its Reply-To
+//   (token_hash for the lookup) and since when it counts as solved
+//   (retention); requester_mails: the Message-IDs sent and received per
+//   record (the second match, rate limits); inbound_review: mail held back
+//   for an owner's decision (purged after INBOUND_REVIEW_DAYS);
+//   inbound_sender_hits: per-sender counts of "everyone" addresses, the
+//   sender only as a hash, kept a day.
+// An older version would ignore the kinds (a received answer has no
+// author) and send replies without their threading, hence the number.
+export function migrateRequesterMail(d: DatabaseSync) {
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const add = (table: string, wanted: [string, string][]) => {
+    const have = columns(table);
+    for (const [name, type] of wanted) if (!have.includes(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+  };
+  add("inbound_addresses", [["replies", "INTEGER NOT NULL DEFAULT 0"], ["requester_field", "TEXT"]]);
+  add("comments", [["kind", "TEXT"], ["external_from", "TEXT"], ["mail_original", "TEXT"]]);
+  add("mail_queue", [["reply_to", "TEXT"], ["message_id", "TEXT"], ["refs", "TEXT"], ["attachments", "TEXT"]]);
+  d.exec(`CREATE TABLE IF NOT EXISTS requester_threads(row_id TEXT PRIMARY KEY,page_id TEXT NOT NULL,address_id TEXT,token TEXT,token_hash TEXT UNIQUE,solved_at INTEGER,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS requester_threads_page ON requester_threads(page_id);
+    CREATE TABLE IF NOT EXISTS requester_mails(row_id TEXT NOT NULL,message_id TEXT NOT NULL,comment_id TEXT,direction TEXT NOT NULL,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,at INTEGER NOT NULL,PRIMARY KEY(row_id,message_id));
+    CREATE INDEX IF NOT EXISTS requester_mails_message ON requester_mails(message_id);
+    CREATE INDEX IF NOT EXISTS requester_mails_user ON requester_mails(user_id,at);
+    CREATE TABLE IF NOT EXISTS inbound_review(id TEXT PRIMARY KEY,address_id TEXT NOT NULL REFERENCES inbound_addresses(id) ON DELETE CASCADE,row_id TEXT,reason TEXT NOT NULL,sender TEXT NOT NULL,subject TEXT NOT NULL DEFAULT '',message_id TEXT NOT NULL,payload TEXT NOT NULL,received_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS inbound_review_address ON inbound_review(address_id,received_at);
+    CREATE INDEX IF NOT EXISTS inbound_review_received ON inbound_review(received_at);
+    CREATE TABLE IF NOT EXISTS inbound_sender_hits(address_id TEXT NOT NULL,sender TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS inbound_sender_hits_sender ON inbound_sender_hits(address_id,sender,at);
+    CREATE INDEX IF NOT EXISTS inbound_sender_hits_at ON inbound_sender_hits(at);`);
+}
+// Schema 203 – replies go only to known requester addresses (#1093,
+// modules/capture/requester-mail.ts):
+// - requester_known: per record the addresses that mailed in (the mail that
+//   made the record or an answer to it, source 'mail'), sent a form of the
+//   database ('form') or already got a reply ('reply'), each only as a hash
+//   of the database and the address; address_id the inbound address a mail
+//   came to (a sender of one record counts for every record of that
+//   address). Cleared with the requester address (retention).
+// - inbound_addresses.replies_unknown (1: replies may also go to addresses
+//   typed in by hand; owners decide).
+// - requester_mails.recipients: the number of recipients of a reply sent
+//   from now on; NULL for replies sent before, whose recipients count as
+//   known (ongoing threads keep working).
+// An older version would send replies to any address, hence the number.
+export function migrateRequesterKnown(d: DatabaseSync) {
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!columns("inbound_addresses").includes("replies_unknown")) d.exec("ALTER TABLE inbound_addresses ADD COLUMN replies_unknown INTEGER NOT NULL DEFAULT 0");
+  if (!columns("requester_mails").includes("recipients")) d.exec("ALTER TABLE requester_mails ADD COLUMN recipients INTEGER");
+  d.exec(`CREATE TABLE IF NOT EXISTS requester_known(row_id TEXT NOT NULL,page_id TEXT NOT NULL,address_id TEXT,hash TEXT NOT NULL,source TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(row_id,hash,source));
+    CREATE INDEX IF NOT EXISTS requester_known_address ON requester_known(address_id,hash);`);
+}
+// page_record_origins (#1098): a page made from a record ("In Seite
+// umwandeln" with the properties kept as a list) remembers, per listed
+// property, the database, the property's id and type, the text the list
+// shows and the value it had. Moving the page back into a database takes
+// the value where the list still shows that text, so the round trip
+// restores the values exactly. Goes with the page.
+// Schema 205 – branding (#1127, modules/publishing/branding.ts): one row per branding (the
+// instance's "instance", one per workspace, one per host name of a domain
+// profile) with its texts as JSON, and its pictures (logo, the icon and its
+// sizes, the sign-in background) as blobs, removed with the branding (and
+// a workspace's with the workspace).
+export function migrateBranding(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS brandings(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('instance','workspace','host')),workspace_id TEXT UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,host TEXT UNIQUE,settings TEXT NOT NULL DEFAULT '{}',updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS branding_assets(branding_id TEXT NOT NULL REFERENCES brandings(id) ON DELETE CASCADE,slot TEXT NOT NULL,mime TEXT NOT NULL,data BLOB NOT NULL,version TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(branding_id,slot));`);
+}
+export function migratePageRecordOrigins(d: DatabaseSync) {
+  d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
+}
+// file_credits (#1128): an Openverse work's title, its licence's name
+// ("CC BY 2.0") and the licence's deed – what its licence asks to show.
+// Empty for Pexels and Pixabay.
+export function migrateFileCreditLicense(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(file_credits)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("title")) d.exec("ALTER TABLE file_credits ADD COLUMN title TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("license")) d.exec("ALTER TABLE file_credits ADD COLUMN license TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("license_url")) d.exec("ALTER TABLE file_credits ADD COLUMN license_url TEXT NOT NULL DEFAULT ''");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
@@ -3838,7 +4027,8 @@ export function deferRestoreToLeader() {
 // What every transaction of both drivers does besides its own statements
 // (modules/platform/db-driver/context.ts): the relation sync before the commit
 // – registered by modules/database-model/relation-sync.ts where it loads and
-// asserted in openSteps below, so this lower layer need not import it – the
+// asserted in openSteps below, so this lower layer need not import it – and
+// the records' activity (#1091, registered by modules/databases/row-activity.ts), the
 // upload cleanup after it; on PostgreSQL's first use what opening the
 // SQLite file does.
 dbContext.hooks.afterCommit = () => cleanDeletedFiles();
@@ -4276,7 +4466,24 @@ export function all<T = Row>(sql: string, ...params: Param[]): Promise<T[]> {
 }
 // A write; `changes` is the number of rows it touched.
 export function run(sql: string, ...params: Param[]): Promise<{ changes: number }> {
+  // A record write of an import, an automation, a restore …: its notes for
+  // the activity (#1091) say so (modules/platform/row-activity-context.ts).
+  const scope = RECORD_WRITE.test(sql) ? activityScope() : undefined;
+  if (scope) return stampedRecordWrite(scope, sql, params);
   return database().run(sql, ...params);
+}
+async function stampedRecordWrite(scope: NonNullable<ReturnType<typeof activityScope>>, sql: string, params: Param[]) {
+  const before = Number((await one<{ n: number | null }>("SELECT MAX(id) n FROM row_activity_queue"))?.n ?? 0);
+  const result = await database().run(sql, ...params);
+  if (result.changes)
+    await database().run(
+      "UPDATE row_activity_queue SET via=?,editor=CASE WHEN ? THEN ? ELSE editor END WHERE id>? AND via IS NULL",
+      JSON.stringify(scope.via),
+      scope.by === undefined ? 0 : 1,
+      scope.by ?? null,
+      before,
+    );
+  return result;
 }
 const isPostgres = () => database().backend === "postgres";
 // The schema as it is, read the same way on both databases (SQLite:

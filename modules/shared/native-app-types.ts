@@ -43,3 +43,15 @@ export type DesktopHistory = {
   state?: (back: boolean, forward: boolean) => void;
   onCommand?: (callback: (command: string) => void) => void;
 };
+
+// The workspace in front, the call and do-not-disturb, reported to the
+// desktop app's rail (FlowplanDesktop.identity, modules/workspaces/desktop-identity.ts).
+export type DesktopIdentityWorkspace = {
+  name: string;
+  icon: string | null;
+  iconImage?: string;
+  iconSvg?: string;
+  accent: string | null;
+};
+export type DesktopIdentity = { version: 1; workspace: DesktopIdentityWorkspace; call: boolean; dnd: boolean };
+export type DesktopIdentityBridge = { version: 1; report: (state: DesktopIdentity) => void };

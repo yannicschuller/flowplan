@@ -175,7 +175,8 @@ for (const Panel of [SettingsFile, LimitsFile]) {
 
 test("the image key stays editable on refusal and an echoed key stays out of feedback", async (t) => {
   let attempts = 0;
-  const view = { enabled: true, source: null, hint: "", unreadable: false, envKey: false };
+  const empty = { source: null, hint: "", unreadable: false, envKey: false };
+  const view = { enabled: true, choice: "pexels" as const, provider: "pexels" as const, keys: { pexels: empty, pixabay: empty }, openverseCredentials: false };
   await mount(t, h(ImageLibrarySettings, { view }), async () => {
     if (++attempts === 1) throw new ApiError("Rejected my-private-value", 400);
     return {};
@@ -527,7 +528,8 @@ test("a cancelled restore keeps the pending backup on refusal, sanitizes gateway
 test("two form submissions before the next render send a single key update", async (t) => {
   const sent = Promise.withResolvers<void>();
   let writes = 0;
-  const view = { enabled: true, source: null, hint: "", unreadable: false, envKey: false };
+  const empty = { source: null, hint: "", unreadable: false, envKey: false };
+  const view = { enabled: true, choice: "pexels" as const, provider: "pexels" as const, keys: { pexels: empty, pixabay: empty }, openverseCredentials: false };
   await mount(t, h(ImageLibrarySettings, { view }), async () => {
     writes++;
     await sent.promise;

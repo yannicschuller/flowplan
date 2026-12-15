@@ -1,5 +1,6 @@
 "use client";
-import { useT } from "@/modules/i18n/ui/i18n";
+import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { mountConsentEmbeds } from "@/modules/editor-kit/ui/consent-embed";
 import { useRef } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { createRoot } from "react-dom/client";
@@ -30,9 +31,10 @@ type DecorateOptions = {
   embedDepth: number;
   embedChain?: string[];
   html: string;
+  locale: ReturnType<typeof useLocale>;
   t: ReturnType<typeof useT>;
 };
-function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareToken, pageId, rowId, title, embedDepth, embedChain, t }: DecorateOptions) {
+function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareToken, pageId, rowId, title, embedDepth, embedChain, locale, t }: DecorateOptions) {
   // Right-to-left blocks and footnotes (numbers, list at the end).
   finishDocumentHtml(root, { captionNumbers });
   wrapTables(root);
@@ -126,6 +128,9 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
       for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken, renderDocument: ReadOnlyDocument }));
     }).catch(unavailable);
   for (const image of root.querySelectorAll("img")) image.loading = "lazy";
+  // Click-to-load embeds (#1095): their card; on share links and published
+  // pages never loaded on their own.
+  const unmountConsent = mountConsentEmbeds(root, locale, !!shareToken);
   // Images: an Expand button each (#1046, the viewer of images and diagrams).
   const undecorateImages = decorateExpandImages(root);
   // Code blocks: highlighting, line numbers, preview and collapsing
@@ -263,6 +268,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
   return () => {
     undecorate();
     undecorateImages();
+    unmountConsent();
     undecorateIssues();
     pluginHandles.forEach((handle) => handle.destroy());
     workflowHandles.forEach((handle) => handle.destroy());
@@ -312,12 +318,13 @@ export function ReadOnlyDocument({
   title?: string;
 }) {
   const t = useT();
+  const locale = useLocale();
   const ref = useRef<HTMLDivElement>(null);
   useSubscription(() => {
     const root = ref.current;
     if (!root) return () => {};
-    return decorateDocument(root, { captionNumbers, linkPages, shareToken, pageId, rowId, title, embedDepth, embedChain, html, t });
-  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, t]);
+    return decorateDocument(root, { captionNumbers, linkPages, shareToken, pageId, rowId, title, embedDepth, embedChain, html, locale, t });
+  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain, t, locale]);
   return (
     <div
       ref={ref}

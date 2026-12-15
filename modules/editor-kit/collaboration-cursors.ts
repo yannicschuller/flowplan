@@ -68,6 +68,16 @@ export const peerSignature = (peers: CursorPeer[]) =>
   JSON.stringify(peers.map((p) => [p.id, p.userId, p.name, p.cursor ?? null, p.text ?? null]));
 
 export type Peer = CursorPeer & { deadline: number };
+// #1102: the caret is drawn right after the character before it, ahead of
+// every other widget at the same place. Widgets after the text – the
+// heading's link symbol (modules/document-model/block-ids-plugin.ts, invisible until hovered,
+// 28 px wide), reactions, a comment's count (side -1), link icons – used to
+// come first (they have a lower side than the 10 of before), so at the end
+// of a heading the caret stood in empty space to the right of the text,
+// most of the time while someone typed there. Negative also matches the
+// position: a Yjs cursor sticks to the character on its left (assoc -1),
+// so text typed here at that place goes after the caret.
+export const CARET_SIDE = -100;
 type PresenceState = { peers: Peer[]; decorations: DecorationSet };
 const key = new PluginKey<PresenceState>("flowplanCursors");
 
@@ -111,7 +121,7 @@ export function decorations(state: EditorState, peers: Peer[]) {
           caret.append(label);
           return caret;
         },
-        { key: `${peer.id}:${peer.name}`, side: 10 },
+        { key: `${peer.id}:${peer.name}`, side: CARET_SIDE },
       ),
     );
     if (anchor !== head)

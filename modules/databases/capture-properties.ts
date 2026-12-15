@@ -10,7 +10,7 @@ import { database } from "@/modules/databases/database-row";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
 import { readOnlyFieldIds } from "@/modules/record-access/field-access";
 import { writableDueField } from "@/modules/database-model/database-settings-schema";
-import type { CaptureProperty } from "@/modules/database-model/capture-parse";
+import { MAX_SHORTHAND_OPTIONS, type CaptureProperty } from "@/modules/database-model/capture-parse";
 import type { Identity, Page, View } from "@/modules/shared/types";
 
 const PROPERTY_TYPES = ["date", "select", "multiselect", "person", "url", "files"];
@@ -32,7 +32,7 @@ export async function captureProperties(user: Identity, page: Page): Promise<Cap
       id: f.id,
       name: f.name,
       type: f.type,
-      ...(!!f.options && { options: f.options.slice(0, 200) }),
+      ...(!!f.options && { options: f.options.slice(0, MAX_SHORTHAND_OPTIONS) }),
       ...(f.type === "date" && { due: f.id === due?.id, ...(!!f.noTime && { noTime: true }), ...(!!end && { end }), ...(!!start && { start }) }),
     };
   });

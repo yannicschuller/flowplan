@@ -17,3 +17,8 @@ export const parseMeetingHash = (hash: string) => {
   return m ? { id: m[1] ?? null } : null;
 };
 export const meetingHash = (id?: string | null) => (id ? `#meeting/${id}` : "#meetings");
+// "#meeting/<id>?join=1" (the desktop app 1.5.0's notifications and its
+// meeting links): the meeting, and its call joined as with "Beitreten".
+// The id in lower case, or null.
+const MEETING_JOIN_HASH = /^#?meetings?\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\?join=1$/i;
+export const parseMeetingJoinHash = (hash: string) => MEETING_JOIN_HASH.exec(hash)?.[1]?.toLowerCase() ?? null;

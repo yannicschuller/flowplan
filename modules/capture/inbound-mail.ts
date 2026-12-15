@@ -8,21 +8,26 @@
 //     optional signing key adds an HMAC check.
 //   - IMAP: with INBOUND_IMAP_* set, a worker polls one mailbox every two
 //     minutes and routes mail sent to inbox+<token>@INBOUND_MAIL_DOMAIN.
-// Only senders on the address's allow-list get in; others are logged in the
-// audit trail and dropped. Each address takes at most 60 mails per hour,
+// Only senders on the address's allow-list (addresses, whole domains or,
+// explicitly, everyone) get in; others are logged in the audit trail and
+// dropped. With "everyone" each sender has its own limits and mail without
+// a passing sender check (SPF/DKIM/DMARC) waits in a review list for an
+// owner (#1093). Answers of requesters to replies sent from a record come
+// back as comments of that record (modules/capture/requester-mail.ts). Each address takes at most 60 mails per hour,
 // attachments count against the workspace quota and a daily budget per
 // address, and a Message-ID is stored once.
 import { errorText } from "@/modules/platform/error-message";
 import { serverError } from "@/modules/platform/request-context";
 import { pageCreatedEvent } from "@/modules/workflows/hooks";
 import { emitWorkflowEvent } from "@/modules/workflows/events";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { inboundDomain, newInboundToken } from "@/modules/databases/requester-records";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import sanitize from "sanitize-html";
 import { z } from "zod";
 import { and, asc, eq, getTableColumns, gt, lt, sql } from "drizzle-orm";
-import { audit, id, lockFor, one, onTransactionRollback, transaction, nowText } from "@/modules/platform/db";
+import { audit, id, lockFor, one, onTransactionRollback, run, transaction, nowText } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
@@ -51,6 +56,7 @@ import { claimOnce } from "@/modules/platform/replay-guard";
 import { ct } from "@/modules/platform/content-locale";
 import type { MimeAttachment } from "./mime-parse";
 import { fromMime, type InboundMail, type SignatureFields } from "./inbound-payload";
+export { threadingIds, type InboundMail } from "./inbound-payload";
 import { ImapClient, type ImapOptions } from "./imap";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
@@ -83,18 +89,22 @@ type AddressRow = {
   last_received_at: number | null;
   last_error: string | null;
   received: number;
+  // Replies to requesters (#1093): on, and the database's e-mail property
+  // that takes the sender's address.
+  replies?: number;
+  requester_field?: string | null;
+  // 1: replies also to addresses typed in by hand (owners decide).
+  replies_unknown?: number;
 };
+// "Everyone" in an allow-list (#1093): per-sender limits, the sender check
+// and the review list instead of the list.
+export const EVERYONE = "*";
 
 /* ---------- Addresses ---------- */
 
-// 32 characters of a–z and 0–9 (160 bits): safe in a URL and in the local
-// part of an e-mail address, which some servers lower-case.
-const ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
-export function newInboundToken() {
-  const bytes = randomBytes(32);
-  return Array.from(bytes, (b) => ALPHABET[b & 31]).join("");
-}
-export const inboundDomain = () => (process.env.INBOUND_MAIL_DOMAIN || "").trim().toLowerCase();
+// The token of an address (32 characters of a–z and 2–7, 160 bits) and the
+// inbound domain live in modules/databases/requester-records.ts, re-exported here.
+export { inboundDomain, newInboundToken };
 export const imapConfigured = () => !!(process.env.INBOUND_IMAP_HOST && process.env.INBOUND_IMAP_USER);
 // inbox+<token>@domain; the local part before "+" comes from the IMAP user.
 export function inboundEmail(token: string) {
@@ -119,6 +129,7 @@ async function requireOwner(user: Identity, workspaceId: string) {
 export function normalizeSender(value: string) {
   const v = value.trim().toLowerCase().replace(/^@/, "");
   if (!v) return "";
+  if (v === EVERYONE) return EVERYONE;
   if (/^[^\s@<>"]+@[a-z0-9.-]+\.[a-z0-9-]+$/.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)) return v;
   throw new HttpError(400, "Ungültiger Absender in der Liste.");
 }
@@ -129,6 +140,7 @@ export function senderAllowed(senders: string[], from: string) {
   const domain = address.slice(at + 1);
   return senders.some((s) => (s.includes("@") ? s === address : s === domain));
 }
+export const everyoneAllowed = (senders: string[]) => senders.includes(EVERYONE);
 
 // A workflow page as target: the mail starts its e-mail trigger (#168).
 const targetKinds = new Set(["document", "database", "workflow"]);
@@ -151,24 +163,42 @@ const saveSchema = z.object({
   senders: z.array(z.string().max(254)).max(MAX_SENDERS),
   // A new signing key; "" removes it, undefined keeps it.
   secret: z.string().max(500).optional(),
+  // Replies to requesters (#1093): database targets only; the requester
+  // property (an e-mail property; empty: found or created by name).
+  replies: z.boolean().optional(),
+  requesterField: z.string().max(100).nullable().optional(),
+  // "Antworten auch an neu eingetragene Adressen": replies also to
+  // addresses nobody saw write in (off by default).
+  repliesUnknown: z.boolean().optional(),
 });
 
 export async function saveInboundAddress(user: Identity, raw: Parameters<typeof saveSchema.parse>[0]) {
   const input = saveSchema.parse(raw);
   await requireOwner(user, input.workspaceId);
-  await checkTarget(user, input.workspaceId, input.pageId);
+  const target = await checkTarget(user, input.workspaceId, input.pageId);
   const senders = [...new Set(input.senders.map(normalizeSender).filter(Boolean))];
   if (!senders.length) throw new HttpError(400, "Bitte mindestens einen erlaubten Absender angeben.");
   const now = Date.now();
-  if (input.id) {
-    const existing = await addressOf(input.id, input.workspaceId);
-    if (!existing) throw new HttpError(404, "E-Mail-Eingang nicht gefunden.");
+  const existing = input.id ? await addressOf(input.id, input.workspaceId) : undefined;
+  if (input.id && !existing) throw new HttpError(404, "E-Mail-Eingang nicht gefunden.");
+  // Replies to requesters (#1093): only into a database; its requester
+  // property is chosen, found or created now.
+  const replies = input.replies ?? (existing ? !!existing.replies : false);
+  if (replies && target.kind !== "database") throw new HttpError(400, "Antworten an Anfragende gibt es nur für E-Mail-Eingänge in eine Datenbank.");
+  const { ensureRequesterField } = await import("./requester-mail");
+  const requesterField = replies
+    ? await ensureRequesterField(target.id, input.requesterField !== undefined ? input.requesterField : existing?.page_id === target.id ? existing.requester_field : null)
+    : existing?.page_id === target.id
+      ? (existing.requester_field ?? null)
+      : null;
+  const repliesUnknown = replies && (input.repliesUnknown ?? (existing ? !!existing.replies_unknown : false));
+  if (existing) {
     const secret = input.secret === undefined ? existing.secret : input.secret ? sealSecret(input.secret, `inbound:${existing.id}`) : "";
     await orm
       .update(inboundAddressesTable)
-      .set({ page_id: input.pageId, label: input.label, senders: JSON.stringify(senders), secret })
+      .set({ page_id: input.pageId, label: input.label, senders: JSON.stringify(senders), secret, replies: replies ? 1 : 0, requester_field: requesterField, replies_unknown: repliesUnknown ? 1 : 0 })
       .where(eq(inboundAddressesTable.id, existing.id));
-    await audit(user.id, "inbound.update", existing.id);
+    await audit(user.id, "inbound.update", existing.id, `${everyoneAllowed(senders) ? "everyone" : "list"}${replies ? ", replies" : ""}${repliesUnknown ? ", unknown addresses" : ""}`);
     return { id: existing.id };
   }
   // In the command's transaction: one workspace's new addresses are counted one at a time.
@@ -187,8 +217,11 @@ export async function saveInboundAddress(user: Identity, raw: Parameters<typeof 
     senders: JSON.stringify(senders),
     created_by: user.id,
     created_at: now,
+    replies: replies ? 1 : 0,
+    requester_field: requesterField,
+    replies_unknown: repliesUnknown ? 1 : 0,
   });
-  await audit(user.id, "inbound.create", addressId);
+  await audit(user.id, "inbound.create", addressId, repliesUnknown ? "unknown addresses" : undefined);
   return { id: addressId };
 }
 
@@ -226,19 +259,25 @@ export async function deleteInboundAddress(user: Identity, raw: Parameters<typeo
 }
 
 const storedSenders = (json: string): string[] => JSON.parse(json);
+const storedFields = (json: string | null): Field[] => JSON.parse(json || "[]");
 
 export async function listInboundAddresses(user: Identity, workspaceId: string) {
   await requireOwner(user, workspaceId);
   const rows = await orm
-    .select({ ...getTableColumns(inboundAddressesTable), title: pagesTable.title, kind: pagesTable.kind, deleted_at: pagesTable.deleted_at })
+    .select({ ...getTableColumns(inboundAddressesTable), title: pagesTable.title, kind: pagesTable.kind, deleted_at: pagesTable.deleted_at, fields: databasesTable.fields })
     .from(inboundAddressesTable)
     .leftJoin(pagesTable, eq(pagesTable.id, inboundAddressesTable.page_id))
+    .leftJoin(databasesTable, eq(databasesTable.page_id, inboundAddressesTable.page_id))
     .where(eq(inboundAddressesTable.workspace_id, workspaceId))
     .orderBy(asc(inboundAddressesTable.created_at));
+  const { reviewList } = await import("./requester-mail");
+  const { mailConfig } = await import("@/modules/notifications/mail");
   return {
     imap: imapConfigured(),
     domain: inboundDomain(),
-    addresses: rows.map((r) => ({
+    // Replies to requesters need outgoing mail and the inbound domain.
+    replyMail: !!mailConfig() && !!inboundDomain(),
+    addresses: await mapAsync(rows, async (r) => ({
       id: r.id,
       label: r.label,
       pageId: r.page_id,
@@ -252,6 +291,16 @@ export async function listInboundAddresses(user: Identity, workspaceId: string) 
       lastReceivedAt: r.last_received_at,
       lastError: r.last_error,
       received: r.received,
+      everyone: everyoneAllowed(storedSenders(r.senders)),
+      replies: !!r.replies,
+      requesterFieldId: r.requester_field || null,
+      repliesUnknown: !!r.replies && !!r.replies_unknown,
+      requesterField: r.requester_field ? (storedFields(r.fields).find((f) => f.id === r.requester_field && f.type === "email")?.name ?? null) : null,
+      // Database targets: their e-mail properties, to choose the requester's.
+      emailFields: storedFields(r.fields)
+        .filter((f) => f.type === "email")
+        .map((f) => ({ id: f.id, name: f.name })),
+      review: await reviewList(r.id),
     })),
   };
 }
@@ -345,9 +394,13 @@ export function mailBodyHtml(html: string, inlineFiles: Map<string, string>) {
 /* ---------- Receiving ---------- */
 
 export type ReceiveResult =
-  | { status: "stored"; pageId: string; rowId?: string; files: number; skipped: string[] }
+  | { status: "stored"; pageId: string; rowId?: string; commentId?: string; files: number; skipped: string[] }
   | { status: "duplicate" }
-  | { status: "rejected"; reason: "sender" };
+  // Held back for an owner (#1093): "auth" the sender check did not pass
+  // (everyone addresses) or failed (answers), "requester" an answer from
+  // someone else than the record's requester(s).
+  | { status: "review"; reason: "auth" | "requester" }
+  | { status: "rejected"; reason: "sender" | "rate" };
 
 async function creatorIdentity(userId: string): Promise<Identity | null> {
   const [user] = await orm
@@ -391,25 +444,75 @@ export async function receiveInboundMail(token: string, mail: InboundMail, now =
   if (!address) throw new HttpError(404, "E-Mail-Eingang nicht gefunden.");
   await takeRate(address.id, now);
   const from = (mail.from || "").trim().toLowerCase();
-  if (!senderAllowed(storedSenders(address.senders), from)) {
+  const messageId = (mail.messageId || "").trim().slice(0, 500) || `sha256:${hash([from, mail.subject, mail.date?.toISOString() || "", mail.text, mail.html].join("\n"))}`;
+  // The sender check counts for mail from the own mailbox, or a delivery
+  // signed with the address's key; otherwise it says nothing.
+  const verdict: MailVerdict = via === "imap" || address.secret ? (mail.auth ?? "unknown") : "unknown";
+  const requester = await import("./requester-mail");
+  // An answer to a reply sent from a record (#1093): to its Reply-To, or
+  // naming one of its Message-IDs. Not subject to the allow-list – the
+  // requester's address and the sender check decide.
+  const answer = await requester.matchAnswer(address.workspace_id, mail);
+  if (answer) {
+    if (await seenMessage(address.id, messageId)) return { status: "duplicate" };
+    const held = await requester.answerVerdict(answer.row, answer.thread.page_id, from, verdict);
+    if (held) {
+      await transaction(async () => {
+        await requester.holdForReview(address, mail, from, messageId, held, answer.row.id, now);
+      });
+      return { status: "review", reason: held };
+    }
+    try {
+      return await transaction(async () => await storeAnswerMail(address, answer, mail, from, messageId, now));
+    } catch (error) {
+      if (error instanceof HttpError) await noteError(address.id, error.message);
+      throw error;
+    }
+  }
+  const senders = storedSenders(address.senders);
+  const listed = senderAllowed(senders, from);
+  const everyone = !listed && everyoneAllowed(senders) && /^[^\s@]+@[^\s@]+$/.test(from);
+  if (!listed && !everyone) {
+    // Logged, not stored.
     await audit(address.created_by, "inbound.rejected", address.id, `sender: ${from.slice(0, 254) || "?"}`);
     await noteError(address.id, `Absender abgelehnt: ${from.slice(0, 254) || "?"}`);
     return { status: "rejected", reason: "sender" };
   }
-  const messageId = (mail.messageId || "").trim().slice(0, 500) || `sha256:${hash([from, mail.subject, mail.date?.toISOString() || "", mail.text, mail.html].join("\n"))}`;
+  if (await seenMessage(address.id, messageId)) return { status: "duplicate" };
+  if (everyone) {
+    // Per sender (by hash): beyond the limits the mail is dropped; nothing
+    // about the sender is kept.
+    if (!(await requester.takeSenderRate(address.id, from, now))) {
+      await audit(address.created_by, "inbound.rejected", address.id, "sender limit");
+      return { status: "rejected", reason: "rate" };
+    }
+    // Without a passing sender check: into the review list.
+    if (verdict !== "pass") {
+      await transaction(async () => {
+        await requester.holdForReview(address, mail, from, messageId, "auth", null, now);
+      });
+      return { status: "review", reason: "auth" };
+    }
+  }
+  return await deliverMail(address, mail, from, messageId, verdict, now);
+}
+
+// Whether the address already took a mail with this Message-ID.
+async function seenMessage(addressId: string, messageId: string) {
   const seen = await orm
     .select({ one: sql`1` })
     .from(inboundMessagesTable)
-    .where(and(eq(inboundMessagesTable.address_id, address.id), eq(inboundMessagesTable.message_id, messageId)))
+    .where(and(eq(inboundMessagesTable.address_id, addressId), eq(inboundMessagesTable.message_id, messageId)))
     .limit(1);
-  if (seen.length) return { status: "duplicate" };
+  return seen.length > 0;
+}
+
+// Files the mail or a workflow keeps.
+async function deliverMail(address: AddressRow, mail: InboundMail, from: string, messageId: string, verdict: MailVerdict, now: number, skipped: string[] = []): Promise<ReceiveResult> {
   try {
     const [target] = await orm.select({ kind: pagesTable.kind }).from(pagesTable).where(eq(pagesTable.id, address.page_id)).limit(1);
-    if (target?.kind === "workflow") {
-      const verdict: MailVerdict = via === "imap" || address.secret ? (mail.auth ?? "unknown") : "unknown";
-      return await transaction(async () => await workflowMail(address, mail, from, messageId, verdict, now));
-    }
-    return await transaction(async () => await storeMail(address, mail, from, messageId, now));
+    if (target?.kind === "workflow") return await transaction(async () => await workflowMail(address, mail, from, messageId, verdict, now));
+    return await transaction(async () => await storeMail(address, mail, from, messageId, now, skipped));
   } catch (error) {
     if (error instanceof HttpError) await noteError(address.id, error.message);
     throw error;
@@ -454,7 +557,73 @@ async function storeAttachments(owner: string, kept: PreparedAttachment[]) {
   });
 }
 
-async function storeMail(address: AddressRow, mail: InboundMail, from: string, messageId: string, now: number): Promise<ReceiveResult> {
+type AnswerMatch = NonNullable<Awaited<ReturnType<typeof import("./requester-mail").matchAnswer>>>;
+// A requester's answer (#1093): a comment of the record, attachments as
+// its files (the database's uploads, under the same quotas).
+async function storeAnswerMail(address: AddressRow, answer: AnswerMatch, mail: InboundMail, from: string, messageId: string, now: number, skippedBefore: string[] = []): Promise<ReceiveResult> {
+  const { storeAnswer } = await import("./requester-mail");
+  // Raw: the whole row, read as a Page.
+  const page = await one<Page>("SELECT * FROM pages WHERE id=?", answer.thread.page_id);
+  if (!page || page.deleted_at || page.locked) throw new HttpError(409, "Das Ziel dieses E-Mail-Eingangs ist nicht mehr beschreibbar.");
+  // Inline images of a reply are mostly signatures and quoted logos: kept
+  // as files like the others, within the limits.
+  const { kept, skipped } = await prepareAttachments(address, mail.attachments.slice(0, 10), now);
+  const stored = await storeAttachments(page.id, kept);
+  const allSkipped = [...skippedBefore, ...skipped, ...mail.attachments.slice(10).map((a) => sanitizeFileName(a.filename, "Anhang"))];
+  const commentId = await storeAnswer({
+    address,
+    thread: answer.thread,
+    row: answer.row,
+    mail,
+    from,
+    messageId,
+    files: stored.map((a) => ({ url: a.url, filename: a.filename, mime: a.mime, size: a.data.length })),
+    skipped: allSkipped,
+    now,
+  });
+  await orm.insert(inboundMessagesTable).values({ address_id: address.id, message_id: messageId, page_id: page.id, row_id: answer.row.id, received_at: now });
+  await markReceived(address.id, now);
+  return { status: "stored", pageId: page.id, rowId: answer.row.id, commentId, files: stored.length, skipped: allSkipped };
+}
+
+/* ---------- The review list (#1093) ---------- */
+
+const reviewSchema = z.object({ workspaceId: z.uuid(), id: z.uuid(), review: z.uuid(), decision: z.enum(["approve", "reject"]) });
+// An owner approves a held-back mail (it is filed as if it had passed: a
+// new record or page, or the answer as a comment of its record) or rejects
+// it (gone, nothing kept).
+export async function decideInboundReview(user: Identity, raw: Parameters<typeof reviewSchema.parse>[0]) {
+  const input = reviewSchema.parse(raw);
+  const address = await ownedAddress(user, { workspaceId: input.workspaceId, id: input.id });
+  const held = await one<{ id: string; row_id: string | null; message_id: string; payload: string; received_at: number }>(
+    "SELECT id,row_id,message_id,payload,received_at FROM inbound_review WHERE id=? AND address_id=?",
+    input.review,
+    address.id,
+  );
+  if (!held) throw new HttpError(404, "Diese E-Mail ist nicht mehr in der Prüfliste.");
+  await run("DELETE FROM inbound_review WHERE id=?", held.id);
+  if (input.decision === "reject") {
+    await audit(user.id, "inbound.review.reject", address.id);
+    return { ok: true as const, status: "rejected" as const };
+  }
+  const requester = await import("./requester-mail");
+  const mail = requester.reviewMail(held.payload);
+  const now = Date.now();
+  await audit(user.id, "inbound.review.approve", address.id);
+  if (await seenMessage(address.id, held.message_id)) return { ok: true as const, status: "duplicate" as const };
+  if (held.row_id) {
+    // Raw: the whole row, read as a Row.
+    const row = await one<Row>("SELECT * FROM rows WHERE id=?", held.row_id);
+    const thread = row ? await one<Parameters<typeof requester.storeAnswer>[0]["thread"]>("SELECT * FROM requester_threads WHERE row_id=?", row.id) : undefined;
+    if (!row || !thread || thread.page_id !== row.page_id) throw new HttpError(409, "Der Eintrag dieser Antwort ist nicht mehr da.");
+    const result = await storeAnswerMail(address, { thread, row }, mail, mail.from, held.message_id, now, mail.skipped);
+    return { ok: true as const, ...result };
+  }
+  const result = await deliverMail(address, mail, mail.from, held.message_id, "unknown", now, mail.skipped);
+  return { ok: true as const, ...result };
+}
+
+async function storeMail(address: AddressRow, mail: InboundMail, from: string, messageId: string, now: number, skippedBefore: string[] = []): Promise<ReceiveResult> {
   const user = await creatorIdentity(address.created_by);
   // Raw: the whole row, read as a Page.
   const target = await one<Page>("SELECT * FROM pages WHERE id=?", address.page_id);
@@ -462,7 +631,9 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
   const role = user && target && !target.deleted_at ? (await pageRole(user, target)) : null;
   if (!user || !target || target.deleted_at || target.locked || (role !== "editor" && role !== "owner"))
     throw new HttpError(409, "Das Ziel dieses E-Mail-Eingangs ist nicht mehr beschreibbar.");
-  const { kept, skipped } = await prepareAttachments(address, mail.attachments, now);
+  // Attachments within the limits; the rest is named in the text instead.
+  const { kept, skipped: over } = await prepareAttachments(address, mail.attachments, now);
+  const skipped = [...skippedBefore, ...over];
   const database = target.kind === "database";
   const subject = mail.subject.replace(/\s+/g, " ").trim();
   const title = (subject || ct(`E-Mail von ${from}`, `E-mail from ${from}`)).slice(0, 300);
@@ -470,7 +641,10 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
     ? JSON.parse((await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, target.id)).limit(1))[0]?.fields || "[]")
     : [];
   const filesField = fields.find((f) => f.type === "files");
-  const emailField = fields.find((f) => f.type === "email");
+  // Replies to requesters (#1093): the sender goes into the requester
+  // property; otherwise into the first e-mail property, as before.
+  const requesterField = database && address.replies ? fields.find((f) => f.id === address.requester_field && f.type === "email") : undefined;
+  const emailField = requesterField || fields.find((f) => f.type === "email");
   const owner = database ? target.id : (await createPage(target.workspace_id, target.space_id, user.id, title, "document", target.id));
   // Files go where the new content lives: the new page, or the database.
   const stored = await storeAttachments(owner, kept);
@@ -513,6 +687,13 @@ async function storeMail(address: AddressRow, mail: InboundMail, from: string, m
     await replaceRowDocument(rowId, html, user.id);
     await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, target.id));
     await rowCreated(user, target, rowId);
+    // The record's reply token right away (#1093): answers find it.
+    // The sender has written to this address: known for replies.
+    if (requesterField && from) {
+      const requester = await import("./requester-mail");
+      await requester.ensureThread(rowId, target.id, address.id, now);
+      await requester.noteKnownRequesters(rowId, target.id, address.id, requester.requesterAddresses(from), "mail", now);
+    }
     const payload = { pageId: target.id, rowId, cells, source: "email" };
     await emitWebhook(target.workspace_id, "row.created", payload);
   } else {
@@ -589,6 +770,12 @@ export async function tokenFromRecipients(recipients: string[]) {
   }
   return "";
 }
+// The address for a mail in the shared mailbox: by its +token, else (an
+// answer to inbox+<reply token>-<ticket>@…, #1093) the address of the
+// record's thread.
+async function tokenForMail(mail: InboundMail) {
+  return (await tokenFromRecipients(mail.to)) || (await (await import("./requester-mail")).addressTokenForAnswer(mail));
+}
 const IMAP_BATCH = 50;
 // Larger messages are not fetched; their attachments could not be kept.
 const IMAP_MESSAGE_BYTES = INBOUND_REQUEST_BYTES;
@@ -633,7 +820,7 @@ export async function pollInboundMailbox(options = imapOptionsFromEnv(), now: ()
         continue;
       }
       const mail = fromMime(raw);
-      const token = await tokenFromRecipients(mail.to);
+      const token = await tokenForMail(mail);
       if (!token) {
         await client.markSeen(uid);
         continue;

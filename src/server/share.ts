@@ -55,6 +55,7 @@ function shareHead(data: PublicationMetadata) {
   const links = []
   if (data.alternates) links.push({ rel: "canonical", href: data.alternates.canonical })
   if (data.icons) links.push({ rel: "icon", href: data.icons.icon })
+  if (data.icons?.apple) links.push({ rel: "apple-touch-icon", href: data.icons.apple })
   return { meta, links }
 }
 

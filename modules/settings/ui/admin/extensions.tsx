@@ -3,13 +3,14 @@
 // from (modules/marketplace/plugins.ts) and whether owners may serve publications under
 // their own domain (modules/publishing/custom-domains.ts), and whether the instance uses
 // the Flowplan Marketplace (modules/marketplace/marketplace-config.ts), and the image
-// library for covers (#831, modules/files/image-library.ts).
+// library for covers (#831, #1128, modules/files/image-library.ts), and whether Google Drive
+// and Docs may be embedded (#1095, modules/document-model/embed-providers.ts).
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
-import { ImageLibrarySettings } from "./image-library";
+import { ImageLibrarySettings, usedProvider } from "./image-library";
 
 export default function ExtensionsSection() {
   const t = useT();
@@ -39,7 +40,10 @@ export default function ExtensionsSection() {
           data.marketplaceOrigin && s.marketplace
             ? { tone: "ok", label: t("Marketplace an", "Marketplace on") }
             : { tone: "off", label: t("Marketplace aus", "Marketplace off") },
-          s.imageLibrary && data.imageLibrary?.source && !data.imageLibrary.unreadable
+          s.googleEmbeds
+            ? { tone: "ok", label: t("Google-Einbettungen an", "Google embeds on") }
+            : { tone: "off", label: t("Google-Einbettungen aus", "Google embeds off") },
+          s.imageLibrary && data.imageLibrary && usedProvider(data.imageLibrary, s.imageLibraryProvider)
             ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
             : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
         ]}
@@ -112,6 +116,26 @@ export default function ExtensionsSection() {
         />
         <SettingRow label={t("So funktioniert der Marketplace", "How the marketplace works")} description={t("Veröffentlichen, übernehmen und Datenschutz.", "Publishing, importing and privacy.")}>
           <FixLink href={docs("marketplace")}>{t("Anleitung", "Guide")}</FixLink>
+        </SettingRow>
+      </SettingGroup>
+      <SettingGroup
+        id="google-embeds"
+        title={t("Google-Einbettungen", "Google embeds")}
+        description={t(
+          "Dateien aus Google Drive sowie Google Docs, Tabellen, Präsentationen und Formulare in Seiten und Whiteboards. Sie zeigen zuerst eine Karte; erst ein Klick lädt sie von Google.",
+          "Files from Google Drive and Google Docs, Sheets, Slides and Forms in pages and whiteboards. They show a card first; only a click loads them from Google.",
+        )}
+      >
+        <InstanceSwitch
+          field="googleEmbeds"
+          label={t("Google-Einbettungen erlauben", "Allow Google embeds")}
+          description={t(
+            "Ausgeschaltet lassen sich keine neuen einfügen, vorhandene erscheinen als Link-Karte, und die Sicherheitsrichtlinie erlaubt keine Rahmen von Google mehr.",
+            "When off, no new ones can be added, existing ones show as link cards and the security policy no longer allows frames from Google.",
+          )}
+        />
+        <SettingRow label={t("Einbettungen", "Embeds")} description={t("Was eingebettet werden kann und was dafür nötig ist.", "What can be embedded and what it needs.")}>
+          <FixLink href={docs("media-and-files", "google-einbettungen", "google-embeds")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>
       {data.imageLibrary && <ImageLibrarySettings view={data.imageLibrary} />}

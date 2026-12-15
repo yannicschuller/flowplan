@@ -1,11 +1,11 @@
-// "Bildbibliothek" of the cover dialog (#831, modules/files/image-library.ts): photos
-// from Pexels, only through this server.
+// "Bildbibliothek" of the cover dialog (#831, #1128, modules/files/image-library.ts):
+// pictures from Pexels, Pixabay or Openverse, only through this server.
 // GET /api/image-library/status                        whether the tab shows
 // GET /api/image-library/search?pageId=…&q=…&resultPage=…
 // GET /api/image-library/random?pageId=…&q=…           one photo ("Zufällig")
-// GET /api/image-library/thumb?pageId=…&src=/photos/…  a result's thumbnail
+// GET /api/image-library/thumb?pageId=…&src=…          a result's thumbnail
 // POST /api/image-library/import { pageId, rowId?, photoId }
-// Without a key or switched off: 404.
+// Switched off, or the chosen provider without its key: 404.
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";

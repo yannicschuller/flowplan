@@ -63,7 +63,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
     { id: "feed", name: "Feed", type: "feed", filters: [], sorts: [] },
     // A checklist by priority, the due date small under each title (#1050).
     { id: "checklist", name: "Checklist", type: "checklist", filters: [], sorts: [], groupBy: "priority", checklist: { meta: ["date"] } },
-    // The form's own view (the scene "database-form-qr" opens it).
+    // The form's own view (the scenes "database-form" and "database-form-qr" open it).
     { id: "form", name: "Form", type: "form", filters: [], sorts: [] },
   ]) {
     const current = (await read(base.databaseId)).database;

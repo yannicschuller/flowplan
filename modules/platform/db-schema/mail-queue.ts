@@ -15,4 +15,8 @@ export const mailQueueTable = pgTable("mail_queue", {
   seq: bigint({ mode: "number" }).generatedByDefaultAsIdentity(),
   from_name: text(),
   ics: text(),
+  reply_to: text(),
+  message_id: text(),
+  refs: text(),
+  attachments: text(),
 });

@@ -6,6 +6,7 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { CaretDown, CaretRight, UserPlus } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { localeTag } from "@/modules/i18n/i18n";
 import type { MeetingAttendee } from "@/modules/meetings/meeting-core";
 import { groupEvents, guestName, matchMembers } from "@/modules/meetings/meeting-ui";
 import { Avatar } from "@/modules/ui/ui/ui";
@@ -142,7 +143,7 @@ export function EventPicker({ events, dateLabel, onPick }: { events: DayEvent[] 
   }, [events]);
   if (!events) return <p className="muted mx-2 my-1.5 text-sm-plus [.modal_&]:text-md">{t("Wird geladen …", "Loading …")}</p>;
   const { calendars, others: rest } = groupEvents(events);
-  const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" })) : t("Ganztägig", "All day"));
+  const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(localeTag(locale), clockOptions({ hour: "2-digit", minute: "2-digit" })) : t("Ganztägig", "All day"));
   const row = (e: DayEvent, i: number) => (
     <button key={`${e.start}-${e.title}-${i}`} type="button" role="option" aria-selected={false} className={EVENT_OPTION} onClick={() => onPick(e)}>
       <span className="w-14.5 flex-none text-sm text-secondary-text tabular-nums">{time(e)}</span>

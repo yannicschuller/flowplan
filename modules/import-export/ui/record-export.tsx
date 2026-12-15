@@ -4,7 +4,7 @@
 // record also Print / PDF.
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { BellRinging, DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
+import { Article, BellRinging, Check, DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { Fragment, useState, type ReactNode } from "react";
 import { actionMessage, checkResponse } from "./action-error";
@@ -34,16 +34,22 @@ export function DatabaseExportMenu({
   onCsv,
   onError,
   onQrLabels,
+  contentColumn,
 }: {
   pageId: string;
   title: string;
-  onCsv: () => void;
+  // `content`: with the records' content as a last column (#1096).
+  onCsv: (content: boolean) => void;
   onError: (message: string) => void;
   // "QR-Etiketten drucken …" (modules/databases/ui/qr-labels.tsx, #448).
   onQrLabels?: () => void;
+  // Whether the CSV can carry the records' content ("Inhalt der Einträge
+  // als Spalte"; not in an embedded view).
+  contentColumn?: boolean;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const [withContent, setWithContent] = useState(false);
   const run = (format: "markdown" | "zip") => () => {
     downloadMarkdown(pageId, title, format).catch((e) => onError(actionMessage(e)));
   };
@@ -63,10 +69,29 @@ export function DatabaseExportMenu({
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
-          <Dropdown.Item className="dropdown-item" onSelect={onCsv}>
+          <Dropdown.Item className="dropdown-item" onSelect={() => onCsv(!!contentColumn && withContent)}>
             <FileCsv />
             {t("CSV (aktuelle Ansicht)", "CSV (current view)")}
           </Dropdown.Item>
+          {contentColumn && (
+            // Stays open: the choice goes with the CSV above.
+            <Dropdown.CheckboxItem
+              className="dropdown-item"
+              checked={withContent}
+              title={t(
+                "Fügt der CSV eine Spalte „Inhalt“ mit dem Text jedes Eintrags als Markdown hinzu.",
+                "Adds a “Content” column with each record's text as Markdown to the CSV.",
+              )}
+              onSelect={(e) => e.preventDefault()}
+              onCheckedChange={(on) => setWithContent(on === true)}
+            >
+              <Article />
+              <span>{t("Inhalt der Einträge als Spalte", "Records' content as a column")}</span>
+              <Dropdown.ItemIndicator className="dropdown-hint">
+                <Check size={14} aria-hidden />
+              </Dropdown.ItemIndicator>
+            </Dropdown.CheckboxItem>
+          )}
           <Dropdown.Item className="dropdown-item" onSelect={run("zip")}>
             <FileZip />
             {t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}
@@ -116,6 +141,7 @@ export type RecordMenuItem = { id: string; icon: ReactNode; label: string; run: 
 export function useRecordExportItems({ pageId, rowId, title, printRoot, onError, onToPage, onApplyTemplate, onQr, onSuggestTitle }: RecordExportProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const [withContent, setWithContent] = useState(false);
   const run = (format: "markdown" | "zip") => () => {
     downloadMarkdown(pageId, title, format, rowId).catch((e) => onError(actionMessage(e)));
   };

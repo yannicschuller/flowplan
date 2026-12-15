@@ -17,8 +17,8 @@ Tool noise is never committed: restore `next-env.d.ts` and a reformatted `tsconf
 
 | Repo | Checks |
 |---|---|
-| `flowplan` | `pnpm run check:fast` first (under a minute: gallery coverage, French style, CSS tokens, release notes, i18n, help docs against the local flowplan-docs), then `pnpm exec tsc --noEmit -p .`, `pnpm test`, relevant `pnpm exec playwright test …` for UI changes (dev server: `FLOWPLAN_DATA_DIR=<scratch> APP_URL=http://127.0.0.1:<port> pnpm exec next dev --hostname 127.0.0.1 -p <port>`; Chromium `/opt/pw-browsers/chromium`) |
-| `flowplan-docs` | `pnpm test`; docs changed → run `pnpm run help-docs` in `flowplan` and commit `modules/ai/help-docs.json` there too |
+| `flowplan` | `pnpm run check:fast` first (under a minute: gallery coverage, French style, CSS tokens, release notes, i18n, the docs in `docs/` and the help docs against them), then `pnpm exec tsc --noEmit -p .`, `pnpm test`, relevant `pnpm exec playwright test …` for UI changes (dev server: `FLOWPLAN_DATA_DIR=<scratch> APP_URL=http://127.0.0.1:<port> pnpm exec next dev --hostname 127.0.0.1 -p <port>`; Chromium `/opt/pw-browsers/chromium`) |
+| `flowplan-docs` | The site only: `pnpm run content` (fetches `docs/` of flowplan; `FLOWPLAN_DIR=../flowplan` for a local checkout), then `pnpm test`. Docs content is shipped with `flowplan` (`docs/`, with `pnpm run help-docs`), and its push to main triggers the site's deploy (`docs-deploy.yml`) |
 | `flowplan-admin` | `pnpm test`, `pnpm run -s lint` (biome; `npx biome check --write` formats), `pnpm exec tsc --noEmit -p .` |
 | `flowplan-app` | `pnpm test` (imports without `.ts`) |
 | `flowplan-desktop` | `pnpm run check`, `pnpm test` (needs `xvfb-run -a` without a display) |

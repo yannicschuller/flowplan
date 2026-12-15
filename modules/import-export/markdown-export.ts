@@ -694,7 +694,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     };
     const c = commentsTable;
     const comments = await orm
-      .select({ name: usersTable.name, body: c.body, rich_body: c.rich_body, resolved: c.resolved, created_at: c.created_at })
+      .select({ name: usersTable.name, body: c.body, rich_body: c.rich_body, resolved: c.resolved, created_at: c.created_at, removed_by: c.removed_by })
       .from(c)
       .leftJoin(usersTable, eq(usersTable.id, c.author_id))
       .where(and(eq(c.page_id, pageId), rowId ? eq(c.row_id, rowId) : isNull(c.row_id)))
@@ -711,7 +711,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     };
     let text = "";
     for (const c of comments)
-      text += `## ${markdownText(c.name || ct("Unbekannt", "Unknown"))} · ${when(c.created_at)}${c.resolved ? ` · ${ct("erledigt", "resolved")}` : ""}\n\n${[markdownText(commentBody(c.body)), markdownText(files(c.rich_body))].filter(Boolean).join("\n\n")}\n\n`;
+      text += `## ${markdownText(c.name || ct("Unbekannt", "Unknown"))} · ${when(c.created_at)}${c.resolved ? ` · ${ct("erledigt", "resolved")}` : ""}\n\n${c.removed_by !== null ? `_${markdownText(ct(`Kommentar entfernt von ${c.removed_by}`, `Comment removed by ${c.removed_by}`))}_` : [markdownText(commentBody(c.body)), markdownText(files(c.rich_body))].filter(Boolean).join("\n\n")}\n\n`;
     for (const thread of threads) {
       let quote = "";
       try {
@@ -1030,7 +1030,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           ? (await render(content, recordContext, page))
           : markdownText(content) + "\n";
         // The record's own sub-pages (#231).
-        const subPages = visible.filter((child) => child.parent_id === page.id && child.parent_row_id === row.id);
+        const subPages = visible.filter((child) => child.parent_id === page.id && child.parent_row_id === row.id && !(options.directives && child.synced));
         if (subPages.length)
           document +=
             `\n\n${zip ? "##" : "###"} ${ct("Unterseiten", "Sub-pages")}\n\n` +
@@ -1043,8 +1043,11 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         else markdown += "\n\n" + document;
       }
     }
-    // Pages below a record are listed with their record.
-    const children = visible.filter((child) => child.parent_id === page.id && !child.parent_row_id);
+    // Pages below a record are listed with their record. The content of a
+    // synced block is no sub-page (not in the page tree); with directives
+    // (MCP) its ::synced{id=…} names it, and listed it would be written
+    // back into the text (#920).
+    const children = visible.filter((child) => child.parent_id === page.id && !child.parent_row_id && !(options.directives && child.synced));
     if (children.length)
       markdown +=
         `\n\n## ${ct("Unterseiten", "Sub-pages")}\n\n` +

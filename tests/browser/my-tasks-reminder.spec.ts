@@ -25,6 +25,11 @@ test("'!' in the add bar sets a reminder; the bell shows it and turns it off", a
   const field = page.getByRole("combobox", { name: "Aufgabe hinzufügen" });
   await field.fill(`${name} morgen 09:00 !`);
   await expect(page.locator(".my-tasks-reminder-chip")).toContainText("09:00");
+  // #1121: the chips carry icons (a bell, the date type's calendar), no emojis.
+  for (const chip of [".my-tasks-reminder-chip", ".my-tasks-date-chip"]) {
+    await expect(page.locator(`${chip} > svg.chip-type-icon[aria-hidden="true"]`)).toHaveCount(1);
+    await expect(page.locator(chip)).not.toContainText(/📅|🔔/u);
+  }
   await field.press("Enter");
   const row = page.locator(".my-tasks-group li", { hasText: name });
   await expect(row).toBeVisible({ timeout: 30_000 });

@@ -174,10 +174,11 @@
     for (const noscript of container.querySelectorAll("noscript")) {
       let found = noscript.querySelector("img");
       if (!found && /<img/i.test(noscript.textContent || "")) {
-        // With scripts on, a noscript's content is text: read it inertly.
-        const template = doc.createElement("template");
-        template.innerHTML = noscript.textContent;
-        found = template.content.querySelector("img");
+        // With scripts on, a noscript's content is text: read it inertly
+        // (DOMParser runs no scripts and loads nothing; no innerHTML, which
+        // addons.mozilla.org's linter flags).
+        const Parser = globalThis.DOMParser || doc.defaultView.DOMParser;
+        found = new Parser().parseFromString(noscript.textContent, "text/html").querySelector("img");
       }
       if (!found) continue;
       const fallback = doc.createElement("img");

@@ -194,6 +194,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "sidebar-tools",
       },
       {
+        title: { de: "Seitenleiste mit Tabs", en: "Sidebar with tabs" },
+        keywords: { de: "seitenleiste tabs reiter seiten chat kalender meetings liste umschalten", en: "sidebar tabs pages chat calendar meetings list switch" },
+        anchor: "sidebar-tabs",
+        level: "normal",
+      },
+      {
         title: { de: "Seitensymbol", en: "Page icon" },
         keywords: { de: "symbol icon emoji titel neben über klein groß cover kopf", en: "icon emoji title next to inline above small large cover header" },
         anchor: "page-icon",
@@ -203,6 +209,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         title: { de: "Symbol bei externen Links", en: "Icon on external links" },
         keywords: { de: "link links pfeil extern web adresse url symbol icon", en: "link links arrow external web address url symbol icon" },
         anchor: "external-link-icon",
+        level: "normal",
+      },
+      {
+        title: { de: "Google-Einbettungen immer laden", en: "Always load Google embeds" },
+        keywords: { de: "google drive docs tabellen präsentationen einbettung laden karte datenschutz", en: "google drive docs sheets slides embed load card privacy" },
+        anchor: "google-embeds",
         level: "normal",
       },
       {
@@ -483,6 +495,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     },
     entries: [
       { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "color" }, anchor: "look-colours" },
+      { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
       { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
     ],
@@ -853,13 +866,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "services",
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
-    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace and the image library." },
-    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen bildbibliothek pexels fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates image library pexels photos cover" },
+    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google-Einbettungen und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google embeds and the image library." },
+    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
       { title: { de: "Eigene Domains für Veröffentlichungen", en: "Custom domains for publications" }, anchor: "domains" },
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
-      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels fotos cover titelbild api-schlüssel", en: "pexels photos cover api key" }, anchor: "image-library" },
+      { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare einbetten datenschutz", en: "google drive docs sheets slides forms embed privacy" }, anchor: "google-embeds" },
+      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
     ],
   },
   {
@@ -983,11 +997,21 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "operations",
     icon: "SlidersHorizontal",
     title: { de: "Name & Version", en: "Name & version" },
-    description: { de: "Name, öffentliche Demo, Version und Aktualisierung der Instanz.", en: "Name, public demo, version and update of the instance." },
+    description: { de: "Name, Branding, öffentliche Demo, Version und Aktualisierung der Instanz.", en: "Name, branding, public demo, version and update of the instance." },
     keywords: { de: "instanz name demo version update aktualisieren commit bug-report diagnose admin-gruppe formatierungsleiste startinhalt onboarding", en: "instance name demo version update commit bug report diagnostics admin group formatting toolbar starter content onboarding" },
     entries: [
       { title: { de: "Name der Instanz", en: "Instance name" }, anchor: "instance" },
       { title: { de: "Öffentliche Demo", en: "Public demo" }, anchor: "instance" },
+      {
+        title: { de: "Branding der Instanz", en: "Instance branding" },
+        keywords: { de: "logo favicon app-symbol icon pwa anmeldeseite hintergrund akzent marke eigenes logo", en: "logo favicon app icon pwa sign-in page background accent brand own logo" },
+        anchor: "branding",
+      },
+      {
+        title: { de: "Domain-Profile", en: "Domain profiles" },
+        keywords: { de: "domain subdomain adresse host branding profil app_aliases", en: "domain subdomain address host branding profile app_aliases" },
+        anchor: "branding-profiles",
+      },
       {
         title: { de: "Nach neuen Versionen suchen", en: "Check for new versions" },
         keywords: { de: "update aktualisieren release github neue version sicherheitsupdate", en: "update release github new version security update" },

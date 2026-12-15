@@ -14,6 +14,9 @@ export type InboundMail = {
   attachments: MimeAttachment[];
   // The sender check of the receiving server or provider (modules/capture/mail-auth.ts).
   auth?: MailVerdict;
+  // Threading (#1093, modules/capture/requester-mail.ts): "<id@host>" values.
+  inReplyTo?: string;
+  references?: string[];
 };
 
 export type SignatureFields = { timestamp: string; token: string; signature: string };
@@ -37,9 +40,27 @@ const toAttachment = (filename: string, contentType: string, data: Buffer, conte
   contentId,
   inline: inline || !!contentId,
 });
+// In-Reply-To and References as "<id@host>" values (at most 30).
+export function threadingIds(inReplyTo: MailValue, references: MailValue) {
+  const ids = (v: MailValue) => (Array.isArray(v) ? v.map(str).join(" ") : str(v)).match(/<[^\s<>]{1,500}>/g) || [];
+  const reply = ids(inReplyTo)[0];
+  const refs = ids(references).slice(-30);
+  return { ...(!!reply && { inReplyTo: reply }), ...(refs.length > 0 && { references: refs }) };
+}
 export function fromMime(raw: Buffer | string): InboundMail {
   const m = parseMime(raw);
-  return { from: m.from, to: [...m.to, ...m.cc, ...envelopeRecipients(m.headers)], subject: m.subject, text: m.text, html: m.html, messageId: m.messageId, date: m.date, attachments: m.attachments, auth: mailVerdict(m.headers, m.from) };
+  return {
+    from: m.from,
+    to: [...m.to, ...m.cc, ...envelopeRecipients(m.headers)],
+    subject: m.subject,
+    text: m.text,
+    html: m.html,
+    messageId: m.messageId,
+    date: m.date,
+    attachments: m.attachments,
+    auth: mailVerdict(m.headers, m.from),
+    ...threadingIds(m.headers.get("in-reply-to"), m.headers.get("references")),
+  };
 }
 function envelopeRecipients(headers: Map<string, string[]>) {
   return ["delivered-to", "x-original-to", "envelope-to", "x-envelope-to"].flatMap((name) => (headers.get(name) || []).flatMap(addresses));
@@ -63,6 +84,7 @@ function postmark(b: MailFields): InboundMail {
     html: str(b.HtmlBody),
     messageId: cid(head("message-id")) || str(b.MessageID),
     date: parseDate(str(b.Date)),
+    ...threadingIds(head("in-reply-to"), head("references")),
     attachments: (Array.isArray(b.Attachments) ? b.Attachments : []).map((a) =>
       toAttachment(str(field(a, "Name")), str(field(a, "ContentType")), fromBase64(field(a, "Content")), cid(field(a, "ContentID"))),
     ),
@@ -84,6 +106,7 @@ function genericJson(b: MailFields): InboundMail {
     html: str(b.html),
     messageId: cid(b.messageId ?? b["message-id"] ?? b.messageID),
     date: parseDate(str(b.date)),
+    ...threadingIds(b.inReplyTo ?? b["in-reply-to"], b.references),
     attachments: (Array.isArray(b.attachments) ? b.attachments : []).map((a) =>
       toAttachment(
         str(field(a, "filename") ?? field(a, "name")),
@@ -137,6 +160,7 @@ async function mailgun(form: FormData): Promise<InboundMail> {
     html: formText(form, "body-html", "stripped-html"),
     messageId: cid(formText(form, "Message-Id", "message-id") || head("message-id")),
     date: parseDate(formText(form, "Date", "date") || head("date")),
+    ...threadingIds(formText(form, "In-Reply-To", "in-reply-to") || head("in-reply-to"), formText(form, "References", "references") || head("references")),
     attachments,
   };
 }
@@ -176,6 +200,7 @@ async function sendgrid(form: FormData): Promise<InboundMail> {
     html: formText(form, "html"),
     messageId: cid(headers.get("message-id")?.[0]),
     date: parseDate(headers.get("date")?.[0] || ""),
+    ...threadingIds(headers.get("in-reply-to"), headers.get("references")),
     attachments,
   };
 }
@@ -195,6 +220,7 @@ async function genericForm(form: FormData): Promise<InboundMail> {
     html: formText(form, "html"),
     messageId: cid(formText(form, "messageId", "message-id")),
     date: parseDate(formText(form, "date")),
+    ...threadingIds(formText(form, "inReplyTo", "in-reply-to"), formText(form, "references")),
     attachments,
   };
 }

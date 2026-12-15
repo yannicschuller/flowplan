@@ -1,0 +1,66 @@
+# Reusable: deletes malware lures – comments and issues by first-time or
+# unaffiliated accounts that tell people to paste a download-and-execute
+# command ("open PowerShell (Win+X) and paste: iex (irm …)"). The decision
+# and the removal live in scripts/spam-guard.mjs of yannicschuller/flowplan,
+# checked out at `ref` (never from the calling repository or a pull
+# request); it reads the event from GITHUB_EVENT_PATH – no text of the event
+# ever reaches a shell. On a hit the job summary names the author and the
+# matched rules, with links to block and report the account.
+#
+# Comments are deleted; an issue (GITHUB_TOKEN cannot delete one) is closed
+# as not planned, its title and body replaced with a neutral note, and
+# locked. Review comments on pull requests from forks get a read-only token:
+# then the job fails and the summary asks to remove the comment by hand.
+#
+# Call it with the events and permissions of spam-guard.yml (see
+# .github/workflows/README.md):
+#
+#   jobs:
+#     guard:
+#       permissions:
+#         contents: read
+#         issues: write
+#         pull-requests: write
+#         discussions: write
+#       uses: yannicschuller/flowplan/.github/workflows/reusable-spam-guard.yml@main
+name: Spam guard (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      maintainer:
+        description: GitHub login whose own edits are never checked
+        type: string
+        default: yannicschuller
+      ref:
+        description: The ref of yannicschuller/flowplan whose scripts/spam-guard.mjs decides
+        type: string
+        default: main
+
+jobs:
+  guard:
+    # Only authors the script checks at all; owners, members, collaborators
+    # and contributors never start a runner.
+    if: contains(fromJSON('["NONE","FIRST_TIMER","FIRST_TIME_CONTRIBUTOR"]'), github.event.comment.author_association || github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      discussions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: yannicschuller/flowplan
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          sparse-checkout: scripts/spam-guard.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: node scripts/spam-guard.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SPAM_GUARD_MAINTAINER: ${{ inputs.maintainer }}

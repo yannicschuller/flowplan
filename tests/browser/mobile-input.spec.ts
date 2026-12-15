@@ -166,9 +166,13 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   // Titles carry no combinations either.
   const titles = await page.evaluate(() => [...document.querySelectorAll("[title]")].map((el) => el.getAttribute("title") || ""));
   expect(titles.filter((t) => /⌘|Ctrl|Strg/.test(t))).toEqual([]);
-  // The sidebar's search has no ⌘K badge.
+  // The drawer shows no ⌘K badge; its search is the bottom bar's (the
+  // compact drawer, #1082), without a badge either.
   await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).tap();
-  const search = page.locator(".main-nav button", { hasText: "Suchen" });
+  await expect(page.locator(".nav-open .sidebar")).toBeVisible();
+  await expect(page.locator(".sidebar .keycap")).toHaveCount(0);
+  await expect(page.locator(".sidebar .main-nav button", { hasText: "Suchen" })).toHaveCount(0);
+  const search = page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: "Suchen" });
   await expect(search).toBeVisible();
   await expect(search.locator(".keycap")).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/input-mobile-sidebar.png` });

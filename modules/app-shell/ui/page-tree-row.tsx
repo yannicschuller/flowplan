@@ -130,6 +130,7 @@ export const PageTreeRow = memo(function PageTreeRow({
   unsorted,
   parentTree,
   canCreate,
+  handles,
   draggable,
   drops,
   actions,
@@ -156,6 +157,9 @@ export const PageTreeRow = memo(function PageTreeRow({
   unsorted?: number;
   parentTree?: string;
   canCreate: boolean;
+  // A phone in the hand shows the handle and "+" of a row only once it was
+  // held (app/mobile-ux.css, the compact drawer).
+  handles?: boolean;
   draggable: boolean;
   drops: TreeDropStore;
   actions: PageTreeRowActions;
@@ -172,6 +176,7 @@ export const PageTreeRow = memo(function PageTreeRow({
       data-page-id={p.id}
       data-tree-id={p.id}
       data-prefetch-page={p.offline ? undefined : p.id}
+      data-handles={handles ? "" : undefined}
       role="treeitem"
       aria-level={level + 1}
       aria-selected={active}

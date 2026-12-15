@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
+import { holdToShowHandles } from "./tree-handles";
 
 // #777: dragging a page in the sidebar's tree. A new drop target re-renders
 // only the row it leaves and the row it enters (modules/app-shell/ui/page-tree-row.tsx:
@@ -262,6 +263,10 @@ test("phone: a held page follows the finger as a copy, the hints switch without 
   await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await page.locator(row(c)).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   await page.waitForTimeout(400);
+  // The handle shows once the page was held (the compact drawer, #1082).
+  await holdToShowHandles(page, page.locator(row(source)));
+  await page.locator(row(c)).evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+  await page.waitForTimeout(300);
   const handle = page.locator(`${row(source)} .nav-drag`);
   await expect(handle).toBeVisible();
   const cdp = await page.context().newCDPSession(page);

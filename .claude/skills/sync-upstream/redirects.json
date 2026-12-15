@@ -234,7 +234,8 @@
         "InboundMail",
         "SignatureFields",
         "InboundPayload",
-        "parseInboundPayload"
+        "parseInboundPayload",
+        "threadingIds"
       ]
     },
     {
@@ -1012,7 +1013,8 @@
       "to": "modules/calls/meeting-rules.ts",
       "names": [
         "parseMeetingHash",
-        "meetingHash"
+        "meetingHash",
+        "parseMeetingJoinHash"
       ]
     },
     {
@@ -1776,7 +1778,9 @@
       "names": [
         "imageLibraryAdminView",
         "libraryKey",
-        "saveImageLibraryKey"
+        "saveImageLibraryKey",
+        "providerKey",
+        "activeProvider"
       ],
       "importers": [
         "modules/api/api.ts"
@@ -3694,10 +3698,13 @@
         "isPublicApiPath",
         "publicPagesOrigin",
         "appOrigin",
-        "PUBLIC_API"
+        "PUBLIC_API",
+        "publicPagesHost",
+        "requestHost"
       ],
       "importers": [
-        "modules/auth/auth.ts"
+        "modules/auth/auth.ts",
+        "modules/instance/branding-hosts.ts"
       ]
     },
     {
@@ -5136,7 +5143,8 @@
       "from": "modules/ui/cover-credit.ts",
       "to": "modules/ui/cover-credit-types.ts",
       "names": [
-        "CoverCredit"
+        "CoverCredit",
+        "CoverProvider"
       ],
       "importers": [
         "modules/ui/page-appearance.ts"
@@ -5281,6 +5289,146 @@
         "RelationGraphSpec"
       ],
       "importers": []
+    },
+    {
+      "from": "modules/publishing/branding.ts",
+      "to": "modules/shared/brand-types.ts",
+      "names": [
+        "BrandIcons",
+        "WorkspaceBrand",
+        "Brand"
+      ],
+      "importers": [
+        "modules/shared/types.ts",
+        "modules/publishing/web-manifest.ts"
+      ]
+    },
+    {
+      "from": "modules/chat/sidebar-tabs.ts",
+      "to": "modules/shared/sidebar-tab-types.ts",
+      "names": [
+        "SIDEBAR_TABS",
+        "SidebarTab",
+        "SidebarTabLayout"
+      ],
+      "importers": [
+        "modules/shared/types.ts"
+      ]
+    },
+    {
+      "from": "modules/files/image-library.ts",
+      "to": "modules/files/image-library-cache.ts",
+      "names": [
+        "cache",
+        "cached",
+        "clearImageLibraryCache"
+      ],
+      "importers": [
+        "modules/files/image-library.ts",
+        "modules/files/image-library-key.ts"
+      ]
+    },
+    {
+      "from": "modules/database-model/collection-query.ts",
+      "to": "modules/shared/collection-query-parse.ts",
+      "names": [
+        "CondType",
+        "Cond",
+        "Group",
+        "QueryNode",
+        "ParsedQuery",
+        "isGroup",
+        "KEYS",
+        "KEY_OF",
+        "isReservedKey",
+        "ITEM_TYPES",
+        "ItemType",
+        "TYPE_ALIASES",
+        "queryLookup",
+        "itemTypeOf",
+        "Token",
+        "KEY",
+        "keyNode",
+        "tokenize",
+        "negate",
+        "simplify",
+        "parseQuery"
+      ],
+      "importers": [
+        "modules/document-model/query-block-directive.ts"
+      ]
+    },
+    {
+      "from": "modules/capture/requester-mail.ts",
+      "to": "modules/databases/requester-records.ts",
+      "names": [
+        "INBOUND_REVIEW_DAYS",
+        "HOUR",
+        "DAY",
+        "REPLY_OFF",
+        "REPLY_NO_REQUESTER",
+        "REPLY_NO_MAIL",
+        "REPLY_MENTIONS",
+        "REPLY_TOO_MANY",
+        "REPLY_RIGHTS",
+        "REPLY_UNKNOWN",
+        "AddressRow",
+        "Thread",
+        "tokenHash",
+        "fieldsOf",
+        "cellsOf",
+        "replyConfig",
+        "requesterAddresses",
+        "KnownSource",
+        "knownHash",
+        "noteKnownRequesters",
+        "legacyRecipients",
+        "Recipients",
+        "replyRecipients",
+        "ensureThread",
+        "pruneInboundReview",
+        "clearSolvedRequesters"
+      ],
+      "importers": [
+        "modules/documents/version-history.ts",
+        "modules/forms/forms.ts",
+        "modules/workflows/validate.ts",
+        "modules/workflows/nodes/records.ts"
+      ]
+    },
+    {
+      "from": "modules/capture/inbound-mail.ts",
+      "to": "modules/databases/requester-records.ts",
+      "names": [
+        "ALPHABET",
+        "newInboundToken",
+        "inboundDomain"
+      ],
+      "importers": [
+        "modules/capture/requester-mail.ts"
+      ]
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "to": "modules/tasks/page-headings.ts",
+      "names": [
+        "pageHeadingTitles"
+      ],
+      "importers": [
+        "modules/tasks/personal-tasks.ts"
+      ]
+    },
+    {
+      "from": "modules/workspaces/desktop-identity.ts",
+      "to": "modules/shared/native-app-types.ts",
+      "names": [
+        "DesktopIdentityWorkspace",
+        "DesktopIdentity",
+        "DesktopIdentityBridge"
+      ],
+      "importers": [
+        "modules/ui/native-app.ts"
+      ]
     }
   ],
   "packages": [

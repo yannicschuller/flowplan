@@ -1,0 +1,85 @@
+// The desktop app 1.5.0's side of the web app: the window frame's opt-in
+// and CSS (modules/ui/desktop-chrome.ts, app/desktop-chrome.css), the kept tab
+// layout skipped when the app says so (modules/app-shell/ui/frame-tabs.tsx) and the
+// deep links #meeting/<id>?join=1 and #journal/today.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { optInDesktopChrome } from "../modules/ui/desktop-chrome";
+import { parseMeetingHash, parseMeetingJoinHash } from "../modules/calls/meeting-rules";
+import { stepOf } from "../modules/settings-kit/navigation-place";
+
+const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
+
+test("the workspace opts in to the window frame: title bar and material, once per load", () => {
+  const calls: unknown[] = [];
+  assert.equal(optInDesktopChrome({ windowChrome: { optIn: (features: unknown) => void calls.push(features) } }), true);
+  assert.deepEqual(calls, [{ titleBar: true, material: true }]);
+  // A browser or an older app: nothing.
+  assert.equal(optInDesktopChrome(undefined), false);
+  assert.equal(optInDesktopChrome({}), false);
+  assert.equal(optInDesktopChrome({ windowChrome: { optIn: "no" } }), false);
+  assert.equal(
+    optInDesktopChrome({
+      windowChrome: {
+        optIn: () => {
+          throw new Error("gone");
+        },
+      },
+    }),
+    false,
+  );
+  assert.match(read("modules/app-shell/ui/workspace-app.tsx"), /useLayoutSync\(\(\) => \{\s*optInDesktopChrome\(desktopApp\(window\)\);\s*\}, \[\]\);/);
+});
+
+test("the frame's CSS: only under the app's attributes, room at the top left, drag area, Mica behind the sidebar", () => {
+  const css = read("app/desktop-chrome.css");
+  assert.match(read("src/routes/__root.tsx"), /import "@\/app\/desktop-chrome\.css";?/);
+  // Every rule is keyed on an attribute the app sets: nothing in a browser.
+  const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1].trim()).filter((s) => !s.startsWith("@media"));
+  assert.ok(selectors.length > 5);
+  // Selector lists split at their top-level commas (not those inside :is()).
+  const parts = (selector: string) => {
+    const out = [""];
+    let depth = 0;
+    for (const c of selector) {
+      if (c === "(") depth++;
+      if (c === ")") depth--;
+      if (c === "," && !depth) out.push("");
+      else out[out.length - 1] += c;
+    }
+    return out.map((p) => p.trim());
+  };
+  for (const selector of selectors) for (const part of parts(selector)) assert.match(part, /^html\[data-desktop-(titlebar="inset"|material="mica")\]/, part);
+  // Not in full screen; the inset from the app's custom property.
+  for (const selector of selectors.filter((s) => s.includes("titlebar") && s !== `html[data-desktop-titlebar="inset"]`)) assert.match(selector, /:not\(\[data-desktop-fullscreen\]\)/);
+  assert.match(css, /var\(--desktop-titlebar-inset-left, 0px\)/);
+  assert.match(css, /-webkit-app-region: drag/);
+  assert.match(css, /-webkit-app-region: no-drag/);
+  assert.match(css, /\.sidebar-top \{\s*padding-left: max\(19px, var\(--desktop-inset\)\)/);
+  assert.match(css, /color-mix\(in srgb, var\(--sidebar\) 62%, transparent\)/);
+  // No style attributes anywhere (strict CSP): the app sets the properties through the CSSOM.
+  assert.doesNotMatch(read("modules/ui/desktop-chrome.ts"), /style/);
+});
+
+test("the kept tab layout is skipped when the desktop app's restoreLayout is false", () => {
+  assert.match(read("modules/app-shell/ui/frame-tabs.tsx"), /if \(!next && plain && desktopApp\(\)\?\.restoreLayout !== false\) next = restore\(readStored\(\(\) => localStorage, key\)/);
+});
+
+test("deep links: #meeting/<id>?join=1 joins, #journal/today opens today's page", () => {
+  const meeting = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  assert.equal(parseMeetingJoinHash(`meeting/${meeting}?join=1`), meeting);
+  assert.equal(parseMeetingJoinHash(`#meetings/${meeting.toUpperCase()}?join=1`), meeting);
+  assert.equal(parseMeetingJoinHash(`meeting/${meeting}`), null);
+  assert.equal(parseMeetingJoinHash(`meeting/${meeting}?join=0`), null);
+  assert.equal(parseMeetingJoinHash("meeting/x?join=1"), null);
+  // The plain meeting address stays what it was; the join link is no step of its own.
+  assert.deepEqual(parseMeetingHash(`meeting/${meeting}`), { id: meeting });
+  assert.equal(stepOf(`meeting/${meeting}?join=1`), null);
+  assert.equal(stepOf("journal/today"), null);
+  const app = read("modules/app-shell/ui/workspace-app.tsx");
+  assert.match(app, /\} else if \(parseMeetingJoinHash\(fragment\)\) \{/);
+  assert.match(app, /joinCall\(\{ kind: "meeting", id \}/);
+  assert.match(app, /\} else if \(fragment === "journal\/today"\) \{[\s\S]{0,400}shortcutRef\.current\("journalToday"\)/);
+});

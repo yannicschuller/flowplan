@@ -40,7 +40,7 @@ test("offline settings: budget, persistent storage, storage per space and keepin
   // The browser's default budget, chosen per device.
   const budget = page.getByRole("combobox", { name: "Speicherbudget" });
   await expect(budget).toHaveValue(String(200 * 1024 * 1024));
-  await expect(budget.locator("option")).toHaveText(["200 MB", "1 GB", "2 GB", "5 GB", "10 GB"]);
+  await expect(budget.locator("option")).toHaveText(["200 MB", "500 MB", "1 GB", "2 GB", "5 GB", "10 GB"]);
   await budget.selectOption(String(1024 * 1024 * 1024));
   await expect(page.getByText("Offline-Kopie ist auf dem neuesten Stand.")).toBeVisible({ timeout: 120_000 });
   expect((await marker()).budget).toBe(1024 * 1024 * 1024);

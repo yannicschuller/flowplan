@@ -43,7 +43,10 @@ const resources = apiRoutes([
     "manifest.webmanifest",
     {
       GET: async () =>
-        Response.json(await manifest(), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-store" } }),
+        Response.json(await manifest(), {
+          // Name and icons follow the host's branding (#1127, app/manifest.ts).
+          headers: { "Content-Type": "application/manifest+json", "Cache-Control": "private, no-store", Vary: "Host" },
+        }),
     },
   ],
   [

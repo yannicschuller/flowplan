@@ -2,18 +2,20 @@
 // Presence and status in the chat's views (#951, modules/chat/chat-presence.ts):
 // one copy per workspace in this tab, asked for every POLL_MS while a view
 // shows it (the sidebar's direct messages, member lists, the mention
-// picker) and the tab is visible. The same request says whether this tab
-// is in use (a key, a click or a scroll within the last minute) – that is
-// what makes one "online" for the others. Loaded with the chat and with the
+// picker) and the tab is visible. Whether this tab is in use (a key, a
+// click or a scroll within the last minute) is what makes one "online" for
+// the others: the workspace's shell says so whatever it shows
+// (modules/chat/ui/activity-report.ts, #1103), and these requests carry it too
+// (active=1) – one throttle for both. Loaded with the chat and with the
 // people picker (modules/chat/ui/people-picker.tsx).
 import { useCallback, useSyncExternalStore } from "react";
 import type { PersonPresence } from "@/modules/chat/chat-presence";
+import { activity, reportThroughViews, watchActivity } from "./activity-report";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { STATUS_EMOJI } from "./chat-classes";
 
 const POLL_MS = 60_000;
-const ACTIVE_MS = 60_000;
 // A view that comes up (the chat's screen, a conversation) asks again when
 // the copy is older than this – several of them at once ask only once.
 const FRESH_MS = 10_000;
@@ -28,19 +30,22 @@ const emit = () => {
   for (const listener of Array.from(listeners)) listener();
 };
 
-let lastInput = 0;
+// This tab in use (modules/chat/ui/activity-report.ts): said with the next
+// request of a view that follows the workspace, which asks at once.
+reportThroughViews((workspaceId) => {
+  if ((entries.get(workspaceId)?.users ?? 0) <= 0) return false;
+  requestPresence(workspaceId, true);
+  return true;
+});
 let watching = false;
 function watchInput() {
   if (watching) return;
   watching = true;
-  const seen = () => (lastInput = Date.now());
-  for (const name of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(name, seen, { capture: true, passive: true });
+  watchActivity();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
-    seen();
     for (const workspaceId of entries.keys()) requestPresence(workspaceId);
   });
-  seen();
 }
 
 async function load(workspaceId: string, now = false) {
@@ -53,7 +58,8 @@ async function load(workspaceId: string, now = false) {
   const controller = new AbortController();
   entry.loading = controller;
   try {
-    const active = Date.now() - lastInput < ACTIVE_MS ? "&active=1" : "";
+    const active = activity.active() ? "&active=1" : "";
+    if (active) activity.sent(workspaceId);
     const response = await fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`, { cache: "no-store", signal: controller.signal });
     if (response.ok) {
       const data: { people: Record<string, PersonPresence> } = await response.json();

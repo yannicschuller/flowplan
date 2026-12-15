@@ -19,6 +19,12 @@ export function publicPagesOrigin(env: Record<string, string | undefined> = proc
   const own = origin(env.PUBLIC_PAGES_URL);
   return own && own !== appOrigin(env) ? own : null;
 }
+export function publicPagesHost(env: Record<string, string | undefined> = process.env): string | null {
+  const own = publicPagesOrigin(env);
+  return own ? new URL(own).hostname.toLowerCase() : null;
+}
+// The host of a Host header, without port and final dot.
+export const requestHost = (host: string | null | undefined) => (host || "").toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
 
 // Their APIs: reading and guest editing of shares, form submission and
 // drafts, report sending.

@@ -1552,6 +1552,8 @@
   --color-wb-embed-provider: #ced4da;
   --color-wb-embed-note: #adb5bd;
   --color-wb-embed-hover: #e7f5ff;
+  /* "In Google öffnen" on an embed's preview (#1095). */
+  --color-wb-embed-link: #dbe4ff;
   --color-wb-embed-bar-hover: #ffffff22;
   --color-wb-pdf-edge: #dee2e6;
   --color-wb-pdf-bar: #f1f3f5;
@@ -2165,8 +2167,8 @@
 @source inline("bottom-[calc(max(var(--tab-bar-space,_theme(--spacing-fixed-0)),_var(--safe-bottom,_theme(--spacing-fixed-0)))_+_theme(--spacing-fixed-8))]");
 @source inline("bottom-[max(theme(--spacing-fixed-16),_var(--safe-bottom,_theme(--spacing-fixed-0)))]");
 @source inline("bottom-[var(--frame-bottom,_0)] bottom-fixed-16 bottom-fixed-6 bottom-fixed-8 box-content");
-@source inline("break-inside-avoid content-center content-end cursor-col-resize cursor-help fill-background fill-hover");
-@source inline("fill-laser-dot fill-laser-glow fill-muted-foreground fill-secondary-text flex-[0_0_38%]");
+@source inline("break-inside-avoid content-center content-end cursor-col-resize fill-background fill-hover fill-laser-dot");
+@source inline("fill-laser-glow fill-muted-foreground fill-secondary-text flex-[0_0_38%]");
 @source inline("flex-[0_0_theme(--spacing-fixed-168)] flex-[0_0_theme(--spacing-fixed-8)]");
 @source inline("flex-[0_1_theme(--spacing-fixed-48)] flex-[1_1_auto] flex-[1_1_theme(--spacing-fixed-160)]");
 @source inline("flex-[1_1_theme(--spacing-fixed-200)] flex-[1_1_theme(--spacing-fixed-220)]");

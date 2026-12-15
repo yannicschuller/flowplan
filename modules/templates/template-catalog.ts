@@ -3,9 +3,13 @@
 // in the editor's schema; databases bring fields, views and example
 // entries. Dates in examples are relative ("@+3" = in three days) so they
 // always look current. Client-safe: plain data only.
-export type { CatalogPage, CatalogRow, CatalogTemplate } from "@/modules/document-model/template-catalog-types";
+export type { CatalogPage, CatalogRow } from "@/modules/document-model/template-catalog-types";
 import type { Occlusion } from "@/modules/document-model/study-occlusion";
-import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
+import type { CatalogTemplate as AnyCatalogTemplate, CatalogWorkflow as AnyCatalogWorkflow } from "@/modules/document-model/template-catalog-types";
+import type { WorkflowGraph } from "@/modules/workflows/graph";
+// The catalog's workflow pages carry a workflow graph (#1092).
+export type CatalogWorkflow = AnyCatalogWorkflow<WorkflowGraph>;
+export type CatalogTemplate = AnyCatalogTemplate<WorkflowGraph>;
 import { callout, drawio, table, task, tasks, toggle, view } from "@/modules/shared/catalog-html";
 
 import { novelTemplate, serviceDeskTemplate } from "./template-catalog-linked";

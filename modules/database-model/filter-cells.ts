@@ -22,6 +22,7 @@
 // (modules/databases/database-operations.ts validFilterCells).
 import { effectiveFilterGroup, filterCount } from "./database-filters";
 import { THIS_RECORD } from "./this-record";
+import { ME_FILTER } from "./me-filter";
 import { isMultiPerson } from "./person-values";
 import type { Field, Filter, FilterGroup, View } from "@/modules/shared/types";
 
@@ -68,7 +69,7 @@ function listValues(field: Field, f: Filter): string[] | null {
       : f.op === "all_of" || (f.op === "any_of" && f.values?.length === 1)
         ? f.values || []
         : null;
-  if (!values?.length || values.some((v) => !v.trim() || v === THIS_RECORD)) return null;
+  if (!values?.length || values.some((v) => !v.trim() || v === THIS_RECORD || v === ME_FILTER)) return null;
   if (field.type !== "multiselect") return values;
   const named = values.map((v) => option(field, v));
   return named.every((v): v is string => v !== undefined) ? named : null;

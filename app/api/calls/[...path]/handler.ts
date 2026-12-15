@@ -2,6 +2,9 @@
 //
 //   GET  /api/calls/state?kind=page&id=      whether a call runs there, as you
 //                                            may see it, and your right
+//   GET  /api/calls/mine?workspace=         the calls of that workspace you
+//                                            are in now, on any device, with
+//                                            their titles (#1126)
 //   GET  /api/calls/stream?call=&client=     the call's events for one tab
 //                                            (server-sent events; keepalive
 //                                            and rights check every 15 s)
@@ -135,6 +138,7 @@ import {
   ringCall,
   setMedia,
   mediaToken,
+  myCalls,
   participant,
   declineRing,
 } from "@/modules/calls/store";
@@ -212,6 +216,11 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
       const history = await import("@/modules/calls/history");
       if (path[0] === "attendance") return Response.json({ calls: await history.meetingAttendance(user, url.searchParams.get("meeting")) }, noStore);
       return Response.json(await history.callLog(user, { workspaceId: url.searchParams.get("workspace"), ...(!!url.searchParams.get("channel") && { channelId: url.searchParams.get("channel") }) }), noStore);
+    }
+    // The person's calls on their other devices (#1126, modules/calls/store.ts myCalls).
+    if (path.length === 1 && path[0] === "mine") {
+      if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+      return Response.json({ calls: await myCalls(user, url.searchParams.get("workspace")) }, noStore);
     }
     if (path.length === 1 && path[0] === "guest-link") {
       if (app) throw new HttpError(403, "Nur im Browser verfügbar.");

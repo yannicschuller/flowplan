@@ -10,10 +10,17 @@
 // With `screen` the form is the start screen of a phone (modules/capture/ui/
 // start-capture.tsx, modules/shared/start-screen.ts) instead of a sheet: no dialog
 // around it, and the second button leaves for the app.
-import { useCallback, useRef, useState } from "react";
+// #1119: on phones the text field is folded into "+ Text" under the title
+// (modules/capture/capture-text-field.ts) – opened, it opens again next time on this
+// device; empty, the same control folds it again.
+import { useCallback, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { ArrowClockwise, Check, Sparkle, Stop, X } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, Minus, Plus, Sparkle, Stop, X } from "@phosphor-icons/react";
+import { PHONE_MEDIA } from "@/modules/ui/phone-media";
+import { captureTextShown, captureTextToggle, readCaptureTextOpen, writeCaptureTextOpen } from "@/modules/capture/capture-text-field";
+import { useMedia } from "@/modules/ui/ui/use-media";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { streamAiFrom } from "@/modules/ai/client";
 import { DeviceAiError, deviceErrorText, runOnDevice, runRouted } from "@/modules/ai/device";
@@ -76,6 +83,14 @@ function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onE
   const [makeDefault, setMakeDefault] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  // #1119: the text field on phones – folded unless this device keeps it open.
+  const phone = useMedia(PHONE_MEDIA);
+  const [textOpen, setTextOpen] = useState(readCaptureTextOpen);
+  const textArea = useRef<HTMLTextAreaElement>(null);
+  const textId = useId();
+  const textState = { phone, open: textOpen, text };
+  const textShown = captureTextShown(textState);
+  const textToggle = captureTextToggle(textState);
   const [busy, setBusy] = useState(false);
   const improve = useImprove(database, online);
   const blockedHint = useAiBlockedHint();
@@ -129,6 +144,26 @@ function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onE
   // Shorthand and links the AI changed or dropped (#172): the same check as
   // the desktop capture window, shown before the text is taken.
   const lost = improving?.phase === "done" && changed ? lostCaptureTokens(captureImproveSource(improving.source), captureImproveSource(improving.result), { today: localDay(), locale: textLocaleNow }) : [];
+  const textInput = (
+    <textarea
+      ref={textArea}
+      id={textId}
+      // On phones without its label: "+ Text" above it is its heading (#1119).
+      aria-label={phone ? t("Text", "Text") : undefined}
+      rows={5}
+      readOnly={busy}
+      value={text}
+      maxLength={20000}
+      onChange={(e) => { resetImprove(); setText(e.target.value); }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          save().catch(onError);
+        }
+      }}
+      placeholder={t("Optional – Gedanken, Link, Notiz …", "Optional – thoughts, link, note …")}
+    />
+  );
   const form = (
       <form
         className={cn("quick-capture", screen && "display-grid gap-3 [&_:is(input,textarea,select,.fp-select)]:text-[1rem]")}
@@ -141,23 +176,38 @@ function CaptureForm({ workspaceId, online = true, onClose, mutate, onSaved, onE
           {t("Titel", "Title")}
           <input ref={titleField} readOnly={busy} autoFocus value={title} maxLength={300} onChange={(e) => { resetImprove(); setTitle(e.target.value); }} placeholder={t("Was willst du festhalten?", "What do you want to capture?")} />
         </label>
-        <label>
-          {t("Text", "Text")}
-          <textarea
-            rows={5}
-            readOnly={busy}
-            value={text}
-            maxLength={20000}
-            onChange={(e) => { resetImprove(); setText(e.target.value); }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                save().catch(onError);
-              }
-            }}
-            placeholder={t("Optional – Gedanken, Link, Notiz …", "Optional – thoughts, link, note …")}
-          />
-        </label>
+        {phone ? (
+          // A field group, no label: a label would pass taps on the field to the button.
+          <div className="field-group">
+            <button
+              type="button"
+              // #1119: "+ Text" opens the field, "– Text" folds it while empty; with
+              // text it is the field's heading (the sign keeps its place). 44 px to hit.
+              className="inline-flex self-start items-center gap-1.25 min-h-11 -my-2.5 -ms-2 px-2 border-0 rounded-[0.375rem] bg-transparent text-primary font-inherit cursor-pointer disabled:text-inherit disabled:opacity-100 disabled:cursor-default disabled:[&_svg]:invisible focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2"
+              aria-expanded={textShown}
+              aria-controls={textShown ? textId : undefined}
+              // A field with text stays open: then this is only its heading.
+              disabled={!textToggle}
+              onClick={() => {
+                const open = textToggle === "open";
+                // Shown at once, so it takes the focus now.
+                flushSync(() => setTextOpen(open));
+                writeCaptureTextOpen(open);
+                if (open) textArea.current?.focus();
+                else titleField.current?.focus();
+              }}
+            >
+              {textShown ? <Minus size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+              {t("Text", "Text")}
+            </button>
+            {textShown && textInput}
+          </div>
+        ) : (
+          <label>
+            {t("Text", "Text")}
+            {textInput}
+          </label>
+        )}
         {improve.offered && !improving && (
           <div className="flex -mt-0.5">
             <button

@@ -3,7 +3,7 @@
 // (modules/tasks/ui/my-records.tsx) – and the tools both rows end with:
 // the drag handle and "Verschieben nach …" (#864).
 import type { LiHTMLAttributes, ReactNode } from "react";
-import { CalendarBlank, DotsSixVertical, DotsThree, X } from "@phosphor-icons/react";
+import { CalendarBlank, DotsSixVertical, DotsThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
@@ -15,7 +15,7 @@ import { MoveToButton } from "./move-to-menu";
 import { TaskTitleEdit } from "./task-title-edit";
 import type { TaskMenuRow } from "./my-task-menu";
 import type { TitleEditing } from "./my-records";
-import { ROW_CHECK, TASK_PAGE, TASK_PAGE_NAME, TASK_RECORD, TASK_REPEAT, TASK_ROW, TASK_ROW_COMPACT, TASK_ROW_STATUS, TASK_SOURCE, TASK_WHERE, TASK_WHERE_SEP } from "./task-classes";
+import { DUE_CHIP_HIT, ROW_CHECK, TASK_PAGE, TASK_PAGE_NAME, TASK_RECORD, TASK_REPEAT, TASK_ROW, TASK_ROW_COMPACT, TASK_ROW_STATUS, TASK_SOURCE, TASK_WHERE, TASK_WHERE_SEP } from "./task-classes";
 import type { Mover, Task } from "./my-tasks-data";
 
 // The drag handle left of a row (mouse and pen), shown while hovered or dragged.
@@ -26,14 +26,12 @@ const ROW_MOVE =
   "my-task-move row-1 col-[-2] size-6 text-muted-foreground hover-any:text-foreground focus-visible:text-foreground aria-expanded:text-foreground pointer-fine-hover:[li:not(:hover,:focus-within)>&:not([aria-expanded=true])]:opacity-0 tasks-touch:size-11 tasks-touch:-my-2.5";
 
 // The handle (hover, mouse and pen only) and "Verschieben nach …" of a row.
-// `record`: in a record's row, whose "Verschieben nach …" stays in the first line.
 // `actions` (#1029, the start page's widget): "⋯" opens the row's menu – the
 // date, the destination, the reminder, deleting – instead of the handle and
 // the button.
 export function RowTools({
   m,
   title,
-  record = false,
   phone,
   expanded,
   onMoveMenu,
@@ -41,7 +39,6 @@ export function RowTools({
 }: {
   m: Mover;
   title: string;
-  record?: boolean;
   phone: boolean;
   expanded: boolean;
   onMoveMenu: (button: HTMLElement) => void;
@@ -70,7 +67,7 @@ export function RowTools({
         </span>
       )}
       {m.movable && !m.checked && (
-        <MoveToButton title={title} className={record ? ROW_MOVE : `${ROW_MOVE} tasks-narrow:row-2`} disabled={m.busy} expanded={expanded} onOpen={onMoveMenu} />
+        <MoveToButton title={title} className={`${ROW_MOVE} tasks-narrow:row-2`} disabled={m.busy} expanded={expanded} onOpen={onMoveMenu} />
       )}
     </>
   );
@@ -92,6 +89,8 @@ export function TaskRow({
   menuOpen,
   editTitle,
   bell,
+  onDue,
+  dueOpen,
   compact = false,
   children,
 }: {
@@ -113,7 +112,12 @@ export function TaskRow({
   // "Titel bearbeiten" (#962): only when the person may change the text.
   editTitle?: TitleEditing;
   bell?: ReactNode;
-  // The start page's widget (#1029): the narrow arrangement at every width, no "×" for the date.
+  // #1118: the date chip opens "Verschieben nach …" with "Datum entfernen"
+  // – the way to remove a date, with the row's "×" gone; only where the
+  // person may change the task.
+  onDue?: (button: HTMLElement) => void;
+  dueOpen?: boolean;
+  // The start page's widget (#1029): the narrow arrangement at every width.
   compact?: boolean;
   children?: ReactNode;
 }) {
@@ -211,7 +215,7 @@ export function TaskRow({
       </span>
       {status && (
         <span
-          className={`my-task-status inline-flex items-center gap-1.25 shrink-0 text-sm text-secondary-text [&_.task-status-icon]:size-3.25 [&_.task-status-icon::after]:size-3.25 ${compact ? "row-2 col-3" : "tasks-narrow:row-2 tasks-narrow:col-[-6]"}`}
+          className={`my-task-status inline-flex items-center gap-1.25 shrink-0 text-sm text-secondary-text [&_.task-status-icon]:size-3.25 [&_.task-status-icon::after]:size-3.25 ${compact ? "row-2 col-3" : "tasks-narrow:row-2 tasks-narrow:col-[-5]"}`}
           data-status={status}
         >
           <TaskStatusIcon status={status} />
@@ -232,48 +236,53 @@ export function TaskRow({
           </button>
         </span>
       )}
-      <label
-        className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add opacity-55 border-dashed hover-any:opacity-100"} relative m-0 ${compact ? "row-2 col-[4/-1] justify-self-end" : "tasks-narrow:row-2 tasks-narrow:col-[-5]"}`}
-      >
-        {task.due ? (
-          <>
-            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
-            {dueLabel(task.due)}
-          </>
-        ) : (
-          t("+ Datum", "+ Date")
-        )}
-        <input
-          type="date"
-          className="absolute inset-0 opacity-0 w-full cursor-pointer tasks-touch:inset-x-[-0.25rem] tasks-touch:inset-y-[-0.625rem]"
-          aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
-          value={task.due || ""}
-          disabled={busy}
-          // The input lies invisible over the whole pill; Chrome and Edge
-          // open their calendar only from the small icon at its right edge
-          // and otherwise just focus a date field, so most clicks did
-          // nothing (#863). Open the calendar on any click.
-          onClick={(e) => {
-            try {
-              e.currentTarget.showPicker();
-            } catch {
-              /* not allowed here (or no support): the browser's own behaviour */
-            }
-          }}
-          onChange={(e) => onChange({ due: e.target.value || null })}
-        />
-      </label>
-      {task.due && !compact && (
+      {task.due && onDue ? (
         <button
           type="button"
-          className="icon-button col-[-4] tasks-narrow:row-2 tasks-touch:size-10 tasks-touch:-my-2.5"
-          aria-label={t(`Fälligkeit von ${task.text} entfernen`, `Remove due date of ${task.text}`)}
-          title={t("Datum entfernen", "Remove date")}
+          className={`task-due task-due-${dueState(task.due, task.checked)} ${DUE_CHIP_HIT} ${compact ? "row-2 col-[4/-1] justify-self-end" : "tasks-narrow:row-2 tasks-narrow:col-[-4]"}`}
+          data-due-chip=""
+          aria-haspopup="menu"
+          aria-expanded={dueOpen || undefined}
+          aria-label={t(`Fälligkeit von ${task.text}: ${dueLabel(task.due)}`, `Due date of ${task.text}: ${dueLabel(task.due)}`)}
+          title={t("Datum ändern oder entfernen", "Change or remove the date")}
           disabled={busy}
-          onClick={() => onChange({ due: null })}
+          onClick={(e) => onDue(e.currentTarget)}
         >
-          <X size={13} />
+          <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+          {dueLabel(task.due)}
         </button>
+      ) : (
+        <label
+          className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add opacity-55 border-dashed hover-any:opacity-100"} relative m-0 ${compact ? "row-2 col-[4/-1] justify-self-end" : "tasks-narrow:row-2 tasks-narrow:col-[-4]"}`}
+        >
+          {task.due ? (
+            <>
+              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+              {dueLabel(task.due)}
+            </>
+          ) : (
+            t("+ Datum", "+ Date")
+          )}
+          <input
+            type="date"
+            className="absolute inset-0 opacity-0 w-full cursor-pointer tasks-touch:inset-x-[-0.25rem] tasks-touch:inset-y-[-0.625rem]"
+            aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
+            value={task.due || ""}
+            disabled={busy}
+            // The input lies invisible over the whole pill; Chrome and Edge
+            // open their calendar only from the small icon at its right edge
+            // and otherwise just focus a date field, so most clicks did
+            // nothing (#863). Open the calendar on any click.
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                /* not allowed here (or no support): the browser's own behaviour */
+              }
+            }}
+            onChange={(e) => onChange({ due: e.target.value || null })}
+          />
+        </label>
       )}
       {bell}
       {children}

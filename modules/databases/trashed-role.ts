@@ -5,6 +5,7 @@ import type { commentsTable } from "@/modules/platform/db-schema/comments";
 import type { sharedCommentsTable } from "@/modules/platform/db-schema/shared-comments";
 import type { commentReactionsTable } from "@/modules/platform/db-schema/comment-reactions";
 import type { TrashedSubPages } from "./record-pages";
+import type { TrashedActivity } from "./row-activity";
 
 export type Payload = {
   row: typeof rowsTable.$inferSelect;
@@ -18,6 +19,8 @@ export type Payload = {
   reactions?: (typeof commentReactionsTable.$inferSelect)[];
   // Its sub-pages, moved to the trash with it (#231, modules/databases/record-pages.ts).
   subPages?: TrashedSubPages;
+  // Its activity (#1091, modules/databases/row-activity.ts); none before schema 201.
+  activity?: TrashedActivity;
 };
 export const trashedRole = async (user: Identity, page: Page, payload: Payload) =>
   await roleWithGrants(

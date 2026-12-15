@@ -17,6 +17,12 @@
 //   values (17, 0042, PRJ-17) become the records' numbers (rows.import
 //   `ticketFloor`); optionally a new text property "<Spalte> (alt)" keeps
 //   them as written. Only for whoever may change the properties.
+// - A column can go into the record's content (#1096, "content"), one
+//   column at a time: its text becomes the document of each record (plain
+//   text a paragraph per line, Markdown converted; rows.import `contents`,
+//   modules/document-model/import-content.ts). A column named like the export's content
+//   column ("Inhalt", "Content" …, modules/api/row-window.ts) goes there unless a
+//   property has its name. Empty values make no content.
 import { foldName } from "@/modules/shared/fold-name";
 import { detectColumnType, headerNames } from "@/modules/database-model/table-database";
 import { parseTicketNumber, planTicketNumbers } from "@/modules/database-model/ticket-takeover";
@@ -28,7 +34,10 @@ const COMPUTED = new Set(["formula", "rollup", "created_at", "updated_at", "crea
 export const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url"] as const satisfies readonly FieldType[];
 export type NewFieldType = (typeof NEW_FIELD_TYPES)[number];
 
-export type ColumnTarget = { kind: "field"; fieldId: string } | { kind: "new"; type: NewFieldType } | { kind: "ticket" } | { kind: "skip" };
+export type ColumnTarget = { kind: "field"; fieldId: string } | { kind: "new"; type: NewFieldType } | { kind: "ticket" } | { kind: "content" } | { kind: "skip" };
+// The names of the content column of Flowplan's CSV export in its
+// languages (modules/api/row-window.ts, ct("Inhalt", "Content")), folded.
+const CONTENT_COLUMNS = new Set(["inhalt", "content", "contenu", "treść", "conteúdo", "содержимое", "内容", "內容"]);
 export type ColumnMapping = {
   column: string;
   // The type of the column's values, for a new property.
@@ -58,6 +67,8 @@ const detectType = (values: string[]): NewFieldType => {
   return NEW_FIELD_TYPES.find((type) => type === detected) ?? "text";
 };
 
+// The key `taken` holds for the content column (no property id has spaces).
+const CONTENT = " content";
 export function proposeMapping(data: ImportRows, fields: readonly Field[], canCreate: boolean): ColumnMapping[] {
   const targets = importTargets(fields);
   const taken = new Set<string>();
@@ -72,25 +83,33 @@ export function proposeMapping(data: ImportRows, fields: readonly Field[], canCr
       taken.add(match.id);
       target = { kind: "field", fieldId: match.id };
     } else if (match) target = { kind: "skip" };
+    // The content column of an export, once.
+    else if (CONTENT_COLUMNS.has(foldName(column)) && !taken.has(CONTENT)) {
+      taken.add(CONTENT);
+      target = { kind: "content" };
+    }
     else target = canCreate ? { kind: "new", type: detected } : { kind: "skip" };
     return { column, detected, sample, target };
   });
-  // No column for the title: the first one without a property of its name.
+  // No column for the title: the first one without a property of its name
+  // (not the content column).
   const title = fields[0];
   if (title && targets.includes(title) && !taken.has(title.id)) {
-    const first = mappings.find((m) => !named(fields, m.column));
+    const first = mappings.find((m) => !named(fields, m.column) && m.target.kind !== "content");
     if (first) first.target = { kind: "field", fieldId: title.id };
   }
   return mappings;
 }
 
-// A target chosen for one column; a property can only be filled by one
-// column, so another column that had it is skipped.
+// A target chosen for one column; a property, the ticket number and the
+// content can only be filled by one column, so another column that had it
+// is skipped.
 export function chooseTarget(mappings: readonly ColumnMapping[], index: number, target: ColumnTarget): ColumnMapping[] {
   return mappings.map((m, i) => {
     if (i === index) return { ...m, target };
     if (target.kind === "field" && m.target.kind === "field" && m.target.fieldId === target.fieldId) return { ...m, target: { kind: "skip" } };
     if (target.kind === "ticket" && m.target.kind === "ticket") return { ...m, target: { kind: "skip" } };
+    if (target.kind === "content" && m.target.kind === "content") return { ...m, target: { kind: "skip" } };
     return m;
   });
 }
@@ -118,17 +137,28 @@ export type TicketImportChoice = {
   prefix?: string;
 };
 
+// The values of the content column per record in file order, null where
+// empty (no content); undefined without a content column.
+export function contentValues(mappings: readonly ColumnMapping[], data: ImportRows): (string | null)[] | undefined {
+  const column = mappings.find((m) => m.target.kind === "content")?.column;
+  if (column === undefined) return undefined;
+  return data.rows.map((row) => {
+    const value = (row[column] ?? "").replace(/\r\n?/g, "\n");
+    return value.trim() ? value : null;
+  });
+}
+
 // The import as the database view sends it: the new properties (named
 // after their column, a name a property has already counted on: "Name 2"),
 // and the rows by property name with the property names as columns – the
-// shape csvImporter (modules/databases/database-csv.ts) reads.
+// shape csvImporter (modules/databases/database-csv.ts) reads – and the records' content.
 export function applyMapping(
   mappings: readonly ColumnMapping[],
   data: ImportRows,
   fields: readonly Field[],
   newId: () => string = () => crypto.randomUUID(),
   ticket: TicketImportChoice = {},
-): ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] } } {
+): ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] }; contents?: (string | null)[] } {
   const news = mappings.filter(
     (m): m is ColumnMapping & { target: Extract<ColumnTarget, { kind: "new" }> } => m.target.kind === "new",
   );
@@ -170,10 +200,12 @@ export function applyMapping(
     if (copy && ticketMapping) out[copy.name] = row[ticketMapping.column] ?? "";
     return out;
   });
+  const contents = contentValues(mappings, data);
   return {
     columns,
     rows,
     newFields,
+    ...(!!contents && { contents }),
     ...(!!ticketMapping && !!ticketTarget && { ticket: { fieldId: ticketTarget.id, values: data.rows.map((row) => row[ticketMapping.column] ?? "") } }),
   };
 }
