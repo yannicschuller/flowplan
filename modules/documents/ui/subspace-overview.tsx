@@ -43,6 +43,7 @@ import {
   type Overview,
 } from "@/modules/workspaces/subspace-tree";
 import type { Page, Space } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 type Props = {
   space: Space;
@@ -60,7 +61,7 @@ type Props = {
   onNewPage: () => void;
   onNewSubspace: () => void;
   onSettings: () => void;
-  act: (command: Record<string, unknown>) => Promise<unknown>;
+  act: (command: Record<string, unknown>) => Promise<CommandAnswer>;
 };
 
 export default function SubspaceOverview({ space, spaces, pages, taxonomy, members, clock, canEdit, canManage, onOpenPage, onOpenSpace, onNewPage, onNewSubspace, onSettings, act }: Props) {
@@ -316,7 +317,7 @@ function Cards({
   taxonomy?: WorkspaceTaxonomy;
   members?: { id: string; name: string }[];
   canEdit: boolean;
-  act: (command: Record<string, unknown>) => Promise<unknown>;
+  act: (command: Record<string, unknown>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<Filter>("all");

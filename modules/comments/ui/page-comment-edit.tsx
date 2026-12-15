@@ -10,6 +10,7 @@ import { CommentComposer } from "@/modules/editor-kit/ui/comment-composer";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { commentReady, plainCommentContent, type CommentNode } from "@/modules/document-model/comment-content";
 import type { Comment } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 export default function PageCommentEdit({
   pageId,
@@ -19,7 +20,7 @@ export default function PageCommentEdit({
 }: {
   pageId: string;
   comment: Comment;
-  act: (body: Record<string, unknown>) => Promise<unknown>;
+  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
   onDone: () => void;
 }) {
   const t = useT();

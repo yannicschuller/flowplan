@@ -217,7 +217,7 @@ type ContactsMenuProps = {
   title: string;
   editable: boolean;
   selected: string[];
-  onChanged: () => Promise<unknown>;
+  onChanged: () => Promise<void>;
   onError: (message: string) => void;
 };
 

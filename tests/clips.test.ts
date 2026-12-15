@@ -36,7 +36,7 @@ async function account(name: string): Promise<Identity> {
   return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, unknown>;
-const status = async (fn: () => unknown) => {
+const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
     return 200;

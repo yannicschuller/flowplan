@@ -22,7 +22,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${shots}/${name}.png` });
 };
 
-type Mock = { base: string; close: () => Promise<void>; builder: (user: string) => unknown };
+type Mock = { base: string; close: () => Promise<void>; builder: (user: string) => object };
 async function startMock(): Promise<Mock> {
   const mock: Mock = { base: "", close: async () => {}, builder: () => ({}) };
   const server: Server = createServer((req, res) => {

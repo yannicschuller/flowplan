@@ -13,6 +13,7 @@ import { IconChoice } from "@/modules/ui/ui/icon-choice";
 import { TagChip } from "./tag-picker";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { PAGE_TAG_COLORS, type PageTag, type PageTagColor } from "@/modules/document-model/page-properties";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 export type TagLookPatch = { color?: PageTagColor; icon?: string };
 
@@ -24,7 +25,7 @@ export default function TagLookDialog({
   tag: PageTag;
   onClose: () => void;
   // Runs tag.save with the change; the tag comes back changed.
-  save: (patch: TagLookPatch) => Promise<unknown>;
+  save: (patch: TagLookPatch) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);

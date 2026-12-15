@@ -24,6 +24,7 @@ import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, Switch, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { ApiError, friendlyError } from "@/modules/ui/ui/ui";
 import { cn } from "@/modules/ui/cn";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The matrix (Tailwind, unit U4+): a row per kind, a column per channel; at
 // 700px and below (settings-narrow) no heads, and each switch carries its
@@ -142,15 +143,15 @@ export function NotificationSettings({
   // Administrators: the incidents of the instance and their threshold.
   admin?: boolean;
   threshold?: IncidentThreshold;
-  onThreshold?: (value: IncidentThreshold) => Promise<unknown>;
+  onThreshold?: (value: IncidentThreshold) => Promise<CommandAnswer>;
   // The chat-app column: when the instance allows at least one chat app.
   messenger?: boolean;
   // Rejects when saving failed; the error is shown next to the switches.
-  onReset?: () => Promise<unknown>;
+  onReset?: () => Promise<CommandAnswer>;
   // Only the switch that changed (#945): the server keeps the other
   // channels as stored, so a change made meanwhile in another tab or app
   // is not written back.
-  onChange: (kind: NotificationKind, change: Partial<Channels>) => Promise<unknown>;
+  onChange: (kind: NotificationKind, change: Partial<Channels>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const { status, enqueue, saving } = useNotificationSaves(refresh?.reload);

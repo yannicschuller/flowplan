@@ -69,8 +69,9 @@ import type { Field, Page, User } from "@/modules/shared/types";
 import { docsLanguage } from "@/modules/i18n/i18n";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { useLinkedDatabasesOf } from "@/modules/databases/ui/linked-database-registry";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
 
 export const TYPE_ICONS: Record<PagePropertyType, Icon> = {
@@ -414,7 +415,7 @@ function PropertyRow({
   meta: PageMeta;
   members: Member[];
   editable: boolean;
-  onChange: (value: unknown) => Promise<unknown>;
+  onChange: (value: unknown) => Promise<CommandAnswer>;
   onRemove: () => void;
 }) {
   const t = useT();

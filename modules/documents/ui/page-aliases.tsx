@@ -10,8 +10,9 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { aliasList, MAX_ALIAS_LENGTH, MAX_ALIASES, pageAliases } from "@/modules/shared/aliases";
 import type { Page } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 export const AliasIcon = Tag;
 export const openPageAliases = (pageId: string) => window.dispatchEvent(new CustomEvent("flowplan:page-aliases", { detail: pageId }));
 

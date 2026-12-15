@@ -53,7 +53,7 @@ export function byBlockId(blockId: string): JumpFinder {
     const el = scope.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`);
     if (el) return el;
     // Tiptap keeps its editor on the editor's element.
-    const editor = (scope as Element & { editor?: { state: { doc: PMNode }; view: { nodeDOM: (pos: number) => unknown } } }).editor;
+    const editor = (scope as Element & { editor?: { state: { doc: PMNode }; view: { nodeDOM: (pos: number) => Node | null } } }).editor;
     const block = editor ? findBlock(editor.state.doc, blockId) : null;
     const dom = block ? editor!.view.nodeDOM(block.pos) : null;
     return dom instanceof Element ? dom : null;

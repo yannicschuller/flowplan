@@ -33,7 +33,7 @@ const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const act = async <Input extends { action: string }>(input: Input, as = owner) => (await api.command(as, input)) as Result;
-const status = async (fn: () => unknown) => {
+const status = async <Result>(fn: () => Result) => {
   try {
     await fn();
     return 200;

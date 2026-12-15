@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { defaultToolbarLayout, sameToolbarLayout, toolbarLayoutOf, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts) in the
 // browser: the current layout, set from the bootstrap
@@ -51,9 +52,9 @@ export function setToolbarLayoutFromServer(value: unknown, standard?: unknown, c
 }
 // What the server answers: the layout as it now applies.
 export type ToolbarLayoutAnswer = { toolbarLayout?: unknown; standard?: unknown; custom?: boolean } | null | undefined;
-export type ToolbarLayoutSave = {
+export type ToolbarLayoutSave<Answer = CommandAnswer> = {
   // Sends the layout with the base it was made on.
-  save: (layout: ToolbarLayout, base: ToolbarLayout) => Promise<unknown>;
+  save: (layout: ToolbarLayout, base: ToolbarLayout) => Promise<Answer>;
   // The layout as the server has it now (profile.toolbarLayoutState).
   reload: () => Promise<ToolbarLayoutAnswer>;
   // The change made again on that layout – for changes that name what
@@ -65,12 +66,13 @@ const isStale = (e: unknown) => (e as { status?: unknown } | null)?.status === 4
 // `next` at once here, then on the server; back to the previous layout
 // when that fails – but refused as made on an older layout (409), the
 // layout is loaded again and the change made again on it (`redo`).
-export function saveToolbarLayout(next: ToolbarLayout, { save, reload, redo }: ToolbarLayoutSave): Promise<unknown> {
+export function saveToolbarLayout<Answer>(next: ToolbarLayout, { save, reload, redo }: ToolbarLayoutSave<Answer>): Promise<Answer> {
   const before = current.layout;
   setToolbarLayoutLocal(next);
   const send = async () => {
-    const answer = (await save(current.layout, confirmed)) as ToolbarLayoutAnswer;
-    if (answer?.toolbarLayout !== undefined) confirmed = toolbarLayoutOf(answer.toolbarLayout, current.standard);
+    const answer = await save(current.layout, confirmed);
+    const stated = answer as ToolbarLayoutAnswer;
+    if (stated?.toolbarLayout !== undefined) confirmed = toolbarLayoutOf(stated.toolbarLayout, current.standard);
     return answer;
   };
   pending++;

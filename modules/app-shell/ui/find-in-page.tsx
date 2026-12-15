@@ -16,7 +16,7 @@ const SKIP = "script, style, noscript, textarea, input, select, .find-bar, [aria
 
 type HighlightRegistry = { set: (name: string, h: unknown) => void; delete: (name: string) => void };
 const registry = () => (globalThis.CSS as { highlights?: HighlightRegistry } | undefined)?.highlights;
-const Highlight = () => (globalThis as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+const Highlight = () => (globalThis as { Highlight?: new (...r: Range[]) => globalThis.Highlight }).Highlight;
 
 // Where to look: the open screen, not the sidebar or the bars around it.
 function findRoot() {

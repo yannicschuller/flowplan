@@ -26,8 +26,8 @@ export type UnlockWatch = {
   ids: string[];
   // When the (earliest) unlock ends; null: not known.
   until: number | null;
-  flush: () => Promise<unknown>;
-  check: () => Promise<unknown>;
+  flush: () => Promise<void>;
+  check: () => Promise<void>;
 };
 
 export function matchesLock(keys: string[], lock: unknown) {

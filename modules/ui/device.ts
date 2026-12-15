@@ -20,6 +20,7 @@
 // workspace, AI in databases and AI actions stay on the server.
 //
 // Browser only, no server imports.
+import { z } from "zod";
 import { aiPageReadable, aiUsable } from "@/modules/shared/ai-usable";
 import { DEVICE_LIMITS, devicePartPrompt, deviceSummaryLanguage, deviceSummaryMarkdown, deviceSummaryPrompt, type DevicePrompt } from "@/modules/shared/device-prompts";
 import type { AiFeature, AiStatus } from "@/modules/shared/features";
@@ -245,7 +246,7 @@ export type DeviceRunOptions = {
 // One prompt on the device: the text (streamed when onText is given), or
 // with a schema the generated JSON. Aborting cancels it on the device and
 // rejects with an AbortError, like fetch.
-export async function runOnDevice(prompt: DevicePrompt, options: DeviceRunOptions = {}): Promise<unknown> {
+export async function runOnDevice(prompt: DevicePrompt, options: DeviceRunOptions = {}): Promise<string | z.JSONType> {
   const bridge = options.bridge === undefined ? deviceBridge() : options.bridge;
   if (!bridge) throw new DeviceAiError("unavailable");
   const retries = options.retries ?? 3;
@@ -261,7 +262,7 @@ export async function runOnDevice(prompt: DevicePrompt, options: DeviceRunOption
 }
 
 function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: DeviceRunOptions) {
-  return new Promise<unknown>((resolve, reject) => {
+  return new Promise<string | z.JSONType>((resolve, reject) => {
     const id = newId();
     const request: DeviceAiRequest = { id, prompt: prompt.prompt, temperature: prompt.temperature, maxTokens: prompt.maxTokens };
     if (prompt.instructions) request.instructions = prompt.instructions;
@@ -293,7 +294,15 @@ function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: 
         done = true;
         signal?.removeEventListener("abort", abort);
         const r = (result || {}) as { text?: unknown; json?: unknown };
-        if (prompt.schema) return "json" in r ? resolve(r.json) : reject(new DeviceAiError("error", "no json"));
+        if (prompt.schema) {
+          let json: ReturnType<ReturnType<typeof z.json>["safeParse"]> | null = null;
+          try {
+            json = "json" in r ? z.json().safeParse(r.json) : null;
+          } catch {
+            json = null;
+          }
+          return json?.success ? resolve(json.data) : reject(new DeviceAiError("error", "no json"));
+        }
         resolve(typeof r.text === "string" ? r.text : "");
       },
       (error) => {

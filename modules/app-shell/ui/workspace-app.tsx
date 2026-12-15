@@ -446,6 +446,7 @@ import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // itself loads with the first call (modules/calls/ui/call-host.tsx).
 import { CallButton } from "@/modules/calls/ui/call-button";
 import { CallHost } from "@/modules/calls/ui/call-host";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 // Shown while the parts load (they use the reader's language).
 function Loading({ what }: { what: "document" | "whiteboard" }) {
   const t = useT();
@@ -945,7 +946,7 @@ export default function WorkspaceApp({
   // Record changes and content made without a connection wait on this
   // device (modules/offline/ui/offline-queue.tsx, modules/offline/offline-create.ts); the views
   // show them meanwhile – pages made offline in the sidebar and lists.
-  const refreshRef = useRef<() => Promise<unknown>>(async () => {});
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
   const queueSynced = useCallback(() => refreshRef.current(), []);
   const queueNote = useCallback((text: string, error?: boolean) => showToast({ text, tone: error ? "error" : "info" }), []);
   const offlineQueue = useOfflineQueue({
@@ -1228,7 +1229,7 @@ export default function WorkspaceApp({
     [bulkBusy, setBulkBusy] = useState(false),
     // A move into another space that brings tags or properties of the
     // source space: the step that resolves them (#136).
-    [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null);
+    [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<CommandAnswer> } | null>(null);
   const lastSelected = useRef<string | null>(null),
     // Ends a page drag by the handle (startTreeHandleDrag) quietly.
     treeHandleEnd = useRef<(() => void) | null>(null),
@@ -4028,7 +4029,7 @@ export default function WorkspaceApp({
   // Moves by drag and drop and of several pages: into another space, the
   // tags and properties of the source space they use are resolved first
   // (page.moveCheck); `run` then moves with the choices.
-  async function movingChecked(pageIds: string[], destination: { spaceId?: string; pageId?: string }, run: (meta?: MetaPlan) => Promise<unknown>): Promise<unknown> {
+  async function movingChecked(pageIds: string[], destination: { spaceId?: string; pageId?: string }, run: (meta?: MetaPlan) => Promise<CommandAnswer>): Promise<CommandAnswer> {
     const spaceOf = (id: string) => boot.pages.find((p) => p.id === id)?.space_id;
     const target = destination.spaceId ?? (destination.pageId ? spaceOf(destination.pageId) : undefined);
     const leaving = pageIds.filter((id) => spaceOf(id) && spaceOf(id) !== target);
@@ -4091,7 +4092,7 @@ export default function WorkspaceApp({
     operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite" | "archive",
     destination?: string,
     meta?: MetaPlan,
-  ): Promise<unknown> {
+  ): Promise<CommandAnswer> {
     if (selectedPages.length > PAGES_BULK_MAX) {
       notifyError(t(`Höchstens ${PAGES_BULK_MAX} Seiten auf einmal.`, `At most ${PAGES_BULK_MAX} pages at a time.`));
       return;

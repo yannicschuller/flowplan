@@ -9,7 +9,7 @@ const { one } = await import("../modules/platform/db");
 const { takeAnonymousBudget, anonymousBytesToday, anonymousInstanceMb, ANONYMOUS_UPLOAD_MB } = await import("../modules/platform/anonymous-budget");
 
 const MB = 1024 * 1024;
-const fails = async (fn: () => unknown, status: number, text: RegExp) =>
+const fails = async <Result>(fn: () => Result, status: number, text: RegExp) =>
   assert.rejects(async () => fn(), (e: any) => e.status === status && text.test(e.message));
 
 test("each form or link has its own daily budget; the instance has one on top", async () => {

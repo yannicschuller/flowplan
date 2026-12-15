@@ -91,7 +91,7 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
       setMessage(calendarError(e));
     },
   });
-  const run = async (fn: () => Promise<unknown>, done: string) => {
+  const run = async <Result,>(fn: () => Promise<Result>, done: string) => {
     setActing(true);
     setMessage("");
     try {

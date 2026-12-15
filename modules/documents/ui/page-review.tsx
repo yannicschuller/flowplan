@@ -19,9 +19,10 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { Segmented, SettingsBlock, SettingsGroup, SettingsRow } from "@/modules/settings-kit/ui/settings-dialog";
 import { PageAliases } from "./page-aliases";
 import type { Page, User } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 type Member = Pick<User, "id" | "name"> & { guest?: number; disabled?: number };
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 
 const todayLocal = () => {
   const d = new Date();

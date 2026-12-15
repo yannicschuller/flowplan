@@ -48,7 +48,7 @@ async function setUp(page: Page, inApp: boolean) {
     // or still sliding at that moment.
     const log: { drawer: boolean }[] = [];
     Object.assign(window, { __transitions: log });
-    const doc: Document & { startViewTransition?: (update: () => void) => unknown } = document;
+    const doc: Document & { startViewTransition?: (update: () => void) => ViewTransition } = document;
     const start = doc.startViewTransition?.bind(document);
     if (start)
       doc.startViewTransition = (update: () => void) => {

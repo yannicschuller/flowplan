@@ -18,6 +18,7 @@ import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { SettingsDialog, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "@/modules/settings-kit/ui/settings-dialog";
 import { localeTag } from "@/modules/i18n/i18n";
 import { dayLabel } from "@/modules/documents/page-verification";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 type Filter = "stale" | "unowned" | "overdue" | "archived";
 type Item = {
@@ -41,7 +42,7 @@ type Item = {
 };
 type Answer = { items: Item[]; total: number; next: number | null; capped?: boolean };
 type Member = { id: string; name: string; guest?: number; disabled?: number };
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 
 export default function ContentManager({
   workspaceId,

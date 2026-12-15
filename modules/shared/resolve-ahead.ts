@@ -7,14 +7,15 @@
 // lookup runs once per distinct arguments.
 //
 //   const svg = await withLookups<WhiteboardSvgContext, string>({ … }, (l) => whiteboardSvg(items, l));
-type Lookup = (...args: never[]) => unknown;
+type Answer<C> = { [K in keyof C]: NonNullable<C[K]> extends (...args: never[]) => infer R ? R : never }[keyof C];
+type Lookup<C> = (...args: never[]) => Answer<C> | Promise<Answer<C>>;
 // The lookups of a context `C`, each allowed to return a promise.
 export type Awaitable<C> = {
   [K in keyof C]: NonNullable<C[K]> extends (...args: infer A) => infer R ? (...args: A) => R | Promise<R> : C[K];
 };
 
 export async function withLookups<C extends object, T>(lookups: Awaitable<C>, render: (sync: C) => T, rounds = 6): Promise<T> {
-  const answers = new Map<string, unknown>();
+  const answers = new Map<string, Answer<C> | null>();
   for (let round = 0; ; round++) {
     const pending: (() => Promise<void>)[] = [];
     const sync = {} as Record<string, unknown>;
@@ -26,7 +27,7 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
       sync[name] = (...args: unknown[]) => {
         const key = `${name}\u0000${JSON.stringify(args)}`;
         if (answers.has(key)) return answers.get(key);
-        const result = (fn as Lookup)(...(args as never[]));
+        const result = (fn as Lookup<C>)(...(args as never[]));
         if (!(result instanceof Promise)) {
           answers.set(key, result);
           return result;

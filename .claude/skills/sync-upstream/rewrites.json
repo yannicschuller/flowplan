@@ -1383,7 +1383,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/helpers/migrate-fixture.ts",
@@ -2033,7 +2033,7 @@
       "to": [
         "tests/personal-look.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): a7f3f6ba9 refactor(appearance): the SQL of appearance is the Drizzle query builder. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Fork-added tests or assertions (upstream's stay): a7f3f6ba9 refactor(appearance): the SQL of appearance is the Drizzle query builder. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/personal-tasks.test.ts",
@@ -15645,7 +15645,7 @@
       "to": [
         "tests/clips.test.ts"
       ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop the double cast through unknown because TypeScript already infers DatabaseSync. Require a string action in clips act input while preserving fields for chat.channel.create, chat.channel.update, chat.send and other commands. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop the double cast through unknown because TypeScript already infers DatabaseSync. Require a string action in clips act input while preserving fields for chat.channel.create, chat.channel.update, chat.send and other commands. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/chat-calls.test.ts",
@@ -21257,7 +21257,7 @@
       "to": [
         "tests/kept-answers.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/platform/db, modules/platform/db-write-notes, modules/workspaces/page-presence, modules/document-model/page-activity, modules/document-model/page-presence, modules/documents/page-activity). Only import paths and grouping differ. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.create commands with createdResult before reading it."
+      "note": "Local main keeps its test imports after module splits (modules/platform/db, modules/platform/db-write-notes, modules/workspaces/page-presence, modules/document-model/page-activity, modules/document-model/page-presence, modules/documents/page-activity). Only import paths and grouping differ. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.create commands with createdResult before reading it. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/library-shelves.test.ts",
@@ -21541,7 +21541,7 @@
       "to": [
         "tests/redos.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/code-block-options, modules/document-model/markdown-html, modules/import-export/markdown-html, modules/document-model/task-list-html.ts, modules/tasks/task-list-html.ts). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/code-block-options, modules/document-model/markdown-html, modules/import-export/markdown-html, modules/document-model/task-list-html.ts, modules/tasks/task-list-html.ts). Only import paths and grouping differ. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/sample-space.test.ts",
@@ -22828,7 +22828,7 @@
       "to": [
         "tests/browser/workflow-templates.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/browser/block-display.spec.ts",
@@ -41347,7 +41347,7 @@
       "to": [
         "tests/auto-link-rules.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/board-group-source.test.ts",
@@ -41603,7 +41603,7 @@
       "to": [
         "tests/discovery-panels.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/document-conversion-limits.test.ts",
@@ -41627,7 +41627,7 @@
       "to": [
         "tests/done-strike-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/due-today-notice.test.ts",
@@ -42091,7 +42091,7 @@
       "to": [
         "tests/motion-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/my-activity.test.ts",
@@ -42341,7 +42341,7 @@
       "to": [
         "tests/personal-font.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/pg-backup.test.ts",
@@ -42687,7 +42687,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/space-order.test.ts",
@@ -42977,7 +42977,7 @@
       "to": [
         "tests/view-timer.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field values without casts. Require a string action in view-timer act input while preserving fields for time.start, database.update, space.create and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field values without casts. Require a string action in view-timer act input while preserving fields for time.start, database.update, space.create and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/web-clip.test.ts",
@@ -43267,7 +43267,7 @@
       "to": [
         "tests/browser/mobile-drawer.spec.ts"
       ],
-      "note": "Check the document against the view transition type on assignment. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the native bridge only in app mode and require the transition log before counting drawer changes."
+      "note": "Check the document against the view transition type on assignment. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the native bridge only in app mode and require the transition log before counting drawer changes. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/browser/option-picker.spec.ts",
@@ -43942,7 +43942,7 @@
       "to": [
         "tests/fullscreen.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element."
+      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/image-markup-edit.test.ts",
@@ -44912,7 +44912,7 @@
       "to": [
         "tests/browser/page-switch.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the insertion counters by reference and install the DOM wrappers with their original receivers and arguments."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the insertion counters by reference and install the DOM wrappers with their original receivers and arguments. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     },
     {
       "from": "tests/browser/page-tabs.spec.ts",
@@ -76327,6 +76327,22 @@
         "modules/settings/ui/admin/general.tsx"
       ],
       "note": "GeneralSection defines options directly and leaves optional caching to the React Compiler."
+    },
+    {
+      "from": "tests/anonymous-budget.test.ts",
+      "names": [],
+      "to": [
+        "tests/anonymous-budget.test.ts"
+      ],
+      "note": "Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+    },
+    {
+      "from": "tests/view-transition.test.ts",
+      "names": [],
+      "to": [
+        "tests/view-transition.test.ts"
+      ],
+      "note": "Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
     }
   ]
 }

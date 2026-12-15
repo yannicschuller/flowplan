@@ -15,11 +15,11 @@ export async function mapAsync<T, U>(items: Items<T>, fn: (item: T, index: numbe
   for (let i = 0; i < array.length; i++) out.push(await fn(array[i], i, array));
   return out;
 }
-export async function forEachAsync<T>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => unknown): Promise<void> {
+export async function forEachAsync<T, R>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => R): Promise<void> {
   const array = list(items);
   for (let i = 0; i < array.length; i++) await fn(array[i], i, array);
 }
-export async function filterAsync<T>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => unknown): Promise<T[]> {
+export async function filterAsync<T, R>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => R): Promise<T[]> {
   const array = list(items);
   const out: T[] = [];
   for (let i = 0; i < array.length; i++) if (await fn(array[i], i, array)) out.push(array[i]);
@@ -38,22 +38,22 @@ export async function flatMapAsync<T, U>(
   }
   return out;
 }
-export async function someAsync<T>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => unknown): Promise<boolean> {
+export async function someAsync<T, R>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => R): Promise<boolean> {
   const array = list(items);
   for (let i = 0; i < array.length; i++) if (await fn(array[i], i, array)) return true;
   return false;
 }
-export async function everyAsync<T>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => unknown): Promise<boolean> {
+export async function everyAsync<T, R>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => R): Promise<boolean> {
   const array = list(items);
   for (let i = 0; i < array.length; i++) if (!(await fn(array[i], i, array))) return false;
   return true;
 }
-export async function findAsync<T>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => unknown): Promise<T | undefined> {
+export async function findAsync<T, R>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => R): Promise<T | undefined> {
   const array = list(items);
   for (let i = 0; i < array.length; i++) if (await fn(array[i], i, array)) return array[i];
   return undefined;
 }
-export async function findIndexAsync<T>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => unknown): Promise<number> {
+export async function findIndexAsync<T, R>(items: Items<T>, fn: (item: T, index: number, array: readonly T[]) => R): Promise<number> {
   const array = list(items);
   for (let i = 0; i < array.length; i++) if (await fn(array[i], i, array)) return i;
   return -1;
@@ -87,7 +87,7 @@ export async function replaceAsync(
 // publishing uploads to the bucket, #594). After a failure no further item
 // starts; the ones running are awaited, then the first error is thrown –
 // nothing is left running behind the caller's back (a rollback cleans up).
-export async function forEachLimited<T>(items: Items<T>, limit: number, fn: (item: T, index: number) => unknown): Promise<void> {
+export async function forEachLimited<T, R>(items: Items<T>, limit: number, fn: (item: T, index: number) => R): Promise<void> {
   const array = list(items);
   let next = 0,
     failure: { error: unknown } | null = null;

@@ -81,7 +81,7 @@ test("reads and writes are tracked per table, with triggers and foreign keys", {
     await all("SELECT name FROM users WHERE id IN (SELECT user_id FROM members WHERE workspace_id=?)", wid);
   });
   assert.deepEqual([...tables].sort(), ["members", "pages", "spaces", "users"]);
-  const unchanged = (names: string[], write: () => unknown) => {
+  const unchanged = <Result>(names: string[], write: () => Result) => {
     const stamp = tableClockNow();
     return Promise.resolve(write()).then(() => tablesUnchangedSince(names, stamp));
   };
@@ -153,21 +153,21 @@ test("the kept 304 never answers when a fresh build differs (bootstrap and pages
   await round("start again");
   await round("unchanged");
   const row = createdResult(await command(owner, { action: "row.create", pageId: tasks, cells: { title: "A" } })).id;
-  const writes: [string, () => Promise<unknown>][] = [
-    ["page rename", () => command(owner, { action: "page.update", pageId: doc, patch: { title: "Renamed" } })],
-    ["new page", () => page({ title: "New" })],
-    ["comment", () => command(owner, { action: "comment.create", pageId: doc, body: "Hallo @viewer" })],
-    ["record", () => command(owner, { action: "row.update", pageId: tasks, rowId: row, version: 1, cells: { title: "B" } })],
-    ["record added", () => command(owner, { action: "row.create", pageId: tasks, cells: { title: "C" } })],
-    ["notification", () => run("INSERT INTO notifications(id,user_id,body,kind) VALUES(?,?,?,'mention')", id(), viewer.id, "Hallo")],
-    ["notification read", () => run("UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE user_id=?", viewer.id)],
-    ["favourite", () => run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", viewer.id, doc)],
-    ["member role", () => run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, viewer.id)],
-    ["page grant", () => run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", doc, viewer.id, "", "editor", "page", wid)],
-    ["instance settings", () => run("INSERT INTO instance_settings(key,value) VALUES('announcement','\"Wartung\"') ON CONFLICT(key) DO UPDATE SET value=excluded.value")],
-    ["account name", () => run("UPDATE users SET name='Owner N' WHERE id=?", owner.id)],
-    ["someone else on the page", () => withReadMemo(() => notePresence(doc, owner.id))],
-    ["page trashed", async () => command(owner, { action: "page.delete", pageId: await page({ title: "Gone" }) })],
+  const writes: [string, () => Promise<void>][] = [
+    ["page rename", async () => { await command(owner, { action: "page.update", pageId: doc, patch: { title: "Renamed" } }); }],
+    ["new page", async () => { await page({ title: "New" }); }],
+    ["comment", async () => { await command(owner, { action: "comment.create", pageId: doc, body: "Hallo @viewer" }); }],
+    ["record", async () => { await command(owner, { action: "row.update", pageId: tasks, rowId: row, version: 1, cells: { title: "B" } }); }],
+    ["record added", async () => { await command(owner, { action: "row.create", pageId: tasks, cells: { title: "C" } }); }],
+    ["notification", async () => { await run("INSERT INTO notifications(id,user_id,body,kind) VALUES(?,?,?,'mention')", id(), viewer.id, "Hallo"); }],
+    ["notification read", async () => { await run("UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE user_id=?", viewer.id); }],
+    ["favourite", async () => { await run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", viewer.id, doc); }],
+    ["member role", async () => { await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, viewer.id); }],
+    ["page grant", async () => { await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", doc, viewer.id, "", "editor", "page", wid); }],
+    ["instance settings", async () => { await run("INSERT INTO instance_settings(key,value) VALUES('announcement','\"Wartung\"') ON CONFLICT(key) DO UPDATE SET value=excluded.value"); }],
+    ["account name", async () => { await run("UPDATE users SET name='Owner N' WHERE id=?", owner.id); }],
+    ["someone else on the page", async () => { await withReadMemo(() => notePresence(doc, owner.id)); }],
+    ["page trashed", async () => { await command(owner, { action: "page.delete", pageId: await page({ title: "Gone" }) }); }],
   ];
   for (const [label, write] of writes) {
     await write();

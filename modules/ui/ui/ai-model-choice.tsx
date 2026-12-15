@@ -44,7 +44,7 @@ async function storeChoice(model: string, choice: AiModelChoiceInfo) {
 }
 
 // The picked model shows at once and stays until the AI status has it.
-function useChoice(current: string, choice: AiModelChoiceInfo, onChanged?: () => unknown) {
+function useChoice(current: string, choice: AiModelChoiceInfo, onChanged?: () => void | Promise<void>) {
   const [picked, setPicked] = useState<{ current: string; model: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -85,7 +85,7 @@ function QuotaNote({ choice }: { choice: AiModelChoiceInfo }) {
 }
 
 // A radio group: in the AI panel's model details.
-export function AiModelRadios({ current, choice, onChanged }: { current: string; choice: AiModelChoiceInfo; onChanged?: () => unknown }) {
+export function AiModelRadios({ current, choice, onChanged }: { current: string; choice: AiModelChoiceInfo; onChanged?: () => void | Promise<void> }) {
   const t = useT();
   const name = useId();
   const { value, busy, error, pick } = useChoice(current, choice, onChanged);
@@ -116,7 +116,7 @@ export function AiModelRadios({ current, choice, onChanged }: { current: string;
 
 // A compact select: beside the provider line of the writing assistant and
 // the AI actions, and as "Standardmodell" in Einstellungen → KI.
-export function AiModelSelect({ current, choice, id, className = "", label, onChanged }: { current: string; choice: AiModelChoiceInfo; id?: string; className?: string; label?: string; onChanged?: () => unknown }) {
+export function AiModelSelect({ current, choice, id, className = "", label, onChanged }: { current: string; choice: AiModelChoiceInfo; id?: string; className?: string; label?: string; onChanged?: () => void | Promise<void> }) {
   const t = useT();
   const { value, busy, error, pick } = useChoice(current, choice, onChanged);
   return (

@@ -27,6 +27,7 @@ import type { PageTag } from "@/modules/document-model/page-properties";
 import { foldName } from "@/modules/shared/fold-name";
 import { tagCredits, tagIdsWithin, tagTree, type TagTreeNode } from "@/modules/shared/tag-paths";
 import type { Bootstrap, Page } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")), { ssr: false });
 
@@ -49,7 +50,7 @@ export function TagView({
   onOpen: (pageId: string) => void;
   onError?: (e: unknown) => void;
   // Runs a command and loads the workspace again (colour and icon, #948).
-  act?: (body: Record<string, unknown>) => Promise<unknown>;
+  act?: (body: Record<string, unknown>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const taxonomy = boot.taxonomy;

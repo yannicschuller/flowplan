@@ -11,6 +11,7 @@ import { SettingGroup, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
 
 import { useNotificationSaves } from "./notification-settings";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 export function WeeklyDigestSettings({
   prefs,
@@ -22,7 +23,7 @@ export function WeeklyDigestSettings({
   ai: AiStatus | null | undefined;
   // The instance can send e-mail.
   mail: boolean;
-  save: (body: Record<string, unknown>) => Promise<unknown>;
+  save: (body: Record<string, unknown>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const { status, enqueue, saving } = useNotificationSaves();

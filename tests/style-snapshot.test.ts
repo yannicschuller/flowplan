@@ -111,7 +111,7 @@ test("the administration's live measurements are the same on every run, times ar
 
 test("the capture segment's prepares leave the settings its states need, in runner order", async () => {
   const { STATES } = (await import("../scripts/style-snapshot-states.mjs")) as {
-    STATES: { name: string; prepare?: (command: (data: Record<string, unknown>) => Promise<unknown>, ids: Record<string, unknown>, admin: unknown) => Promise<unknown> }[];
+    STATES: { name: string; prepare?: (command: (data: Record<string, unknown>) => Promise<object>, ids: Record<string, unknown>, admin: unknown) => Promise<void> }[];
   };
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");

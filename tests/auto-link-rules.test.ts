@@ -28,7 +28,7 @@ await createWorkspace(stranger.id, "Anderswo");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
+const rejects = async <Result>(fn: () => Promise<Result>, status: number) =>
   await assert.rejects(fn, statusOrZod(status));
 
 const JIRA = { name: "Jira", pattern: "\\bABC-\\d+\\b", template: "https://jira.example/browse/{match}", enabled: true };
