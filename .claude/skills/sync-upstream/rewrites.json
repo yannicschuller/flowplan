@@ -77755,6 +77755,17 @@
         "scripts/standalone-arch.mjs"
       ],
       "note": "Iterate over a copy made with Array.from instead of a spread of the generator (unicorn/no-useless-spread)."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/templates/use-template-flows.ts"
+      ],
+      "note": "Untangle (workspace-app): useTemplateFlows owns the template state of the shell: the save-as-template choices (privateTemplate, templateScope, templateSpaceRefs), the template chosen for \"New page\" (starterTemplate, savedTemplate, suggestedTitle), the gallery category and saved-template count, and the chosen template's property fields with their loading. The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
     }
   ]
 }
