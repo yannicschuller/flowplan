@@ -41960,6 +41960,13 @@ label.ws-search input {
   --hole-left: 0px;
   --hole-right: 0px;
 }
+/* The panels move together with the page while it scrolls (#1189): a
+   window-sized frame that holds them (it is moved, so it is their frame). */
+.ink-shield-panels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 .ink-shield-panel {
   position: fixed;
   pointer-events: auto;
@@ -41971,17 +41978,19 @@ label.ws-search input {
   overscroll-behavior: contain;
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
+/* Top and bottom reach far past the window: moved with the page they
+   still cover it up to the hole. */
 .ink-shield-panel.is-top {
-  top: 0;
+  bottom: calc(100% - var(--hole-top));
   left: 0;
   right: 0;
-  height: var(--hole-top);
+  height: 400vh;
 }
 .ink-shield-panel.is-bottom {
   top: var(--hole-bottom);
   left: 0;
   right: 0;
-  bottom: 0;
+  height: 400vh;
 }
 .ink-shield-panel.is-left,
 .ink-shield-panel.is-right {
