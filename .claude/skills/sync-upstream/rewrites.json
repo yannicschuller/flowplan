@@ -6073,12 +6073,14 @@
     {
       "from": "app/api/auth/[action]/handler.ts",
       "names": [
-        "handleGET"
+        "handleGET",
+        "wantsRemember",
+        "handlePOST"
       ],
       "to": [
         "app/api/auth/[action]/handler.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: the sign-in error falls back to DEFAULT_LOCALE instead of \"de\". Build the OIDC profile in one expression, userinfo over the ID token claims. (anti-slop/no-known-value-widening)"
+      "note": "Japanese (ja) UI language, the fork default: the sign-in error falls back to DEFAULT_LOCALE instead of \"de\". Build the OIDC profile in one expression, userinfo over the ID token claims. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "instrumentation.ts",
@@ -14635,12 +14637,15 @@
     {
       "from": "app/api/meetings/[[...path]]/handler.ts",
       "names": [
-        "(module scope)"
+        "(module scope)",
+        "json",
+        "formText",
+        "POST"
       ],
       "to": [
         "app/api/meetings/[[...path]]/handler.ts"
       ],
-      "note": "Untangle (meetings): MEETING_COPY comes from modules/meetings/meeting-store.ts, audioMime and MEETING_COPY_CODE (the code \"copy\") from modules/meetings/meeting-core.ts."
+      "note": "Untangle (meetings): MEETING_COPY comes from modules/meetings/meeting-store.ts, audioMime and MEETING_COPY_CODE (the code \"copy\") from modules/meetings/meeting-core.ts. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/mcp/mcp.ts",
@@ -18618,7 +18623,7 @@
       "to": [
         "app/api/[...path]/handler.ts"
       ],
-      "note": "Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening)"
+      "note": "Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/marketplace/ui/marketplace-signin-receiver.tsx",
@@ -38330,12 +38335,13 @@
         "error",
         "handleGET",
         "handlePOST",
-        "(module scope)"
+        "(module scope)",
+        "modelsConfig"
       ],
       "to": [
         "app/api/ai/[...path]/handler.ts"
       ],
-      "note": "Use Fetch Response and Response.json for these API replies."
+      "note": "Use Fetch Response and Response.json for these API replies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/auth/[action]/handler.ts",
@@ -38648,7 +38654,7 @@
       "to": [
         "app/api/files/[id]/ink/handler.ts"
       ],
-      "note": "Use Fetch Response and Response.json for these API replies."
+      "note": "Use Fetch Response and Response.json for these API replies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/files/[id]/office/handler.ts",
@@ -39122,7 +39128,7 @@
       "to": [
         "app/api/mobile/capture/[action]/handler.ts"
       ],
-      "note": "Use Fetch Response and Response.json for these API replies."
+      "note": "Use Fetch Response and Response.json for these API replies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/mobile/intents/[action]/handler.ts",
@@ -39193,7 +39199,7 @@
       "to": [
         "app/api/mobile/share/[action]/handler.ts"
       ],
-      "note": "Use Fetch Response and Response.json for these API replies."
+      "note": "Use Fetch Response and Response.json for these API replies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/mobile/widgets/[action]/handler.ts",
@@ -39217,7 +39223,7 @@
       "to": [
         "app/api/mobile/widgets/[action]/handler.ts"
       ],
-      "note": "Use Fetch Response and Response.json for these API replies."
+      "note": "Use Fetch Response and Response.json for these API replies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/move/[...path]/handler.ts",
@@ -39266,7 +39272,7 @@
       "to": [
         "app/api/pages/[id]/ink/handler.ts"
       ],
-      "note": "Use Fetch Response and Response.json for these API replies."
+      "note": "Use Fetch Response and Response.json for these API replies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/pages/[id]/recordings/handler.ts",
@@ -72893,12 +72899,13 @@
     {
       "from": "app/api/admin/monitoring/handler.ts",
       "names": [
-        "GET"
+        "GET",
+        "POST"
       ],
       "to": [
         "app/api/admin/monitoring/handler.ts"
       ],
-      "note": "Settle optional update checks separately from concurrent push checks so push errors still propagate."
+      "note": "Settle optional update checks separately from concurrent push checks so push errors still propagate. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/admin/summary/handler.ts",
@@ -72982,7 +72989,7 @@
       "to": [
         "examples/plugin-hello/hello.js"
       ],
-      "note": "Keep the example read-only on refusal, diagnose unexpected save failures without content and retain the default theme if context is unavailable."
+      "note": "Keep the example read-only on refusal, diagnose unexpected save failures without content and retain the default theme if context is unavailable. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/api/api.ts",
@@ -79461,6 +79468,26 @@
       ],
       "to": [
         "modules/files/image-provider.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "app/api/branding/[...path]/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/branding/[...path]/handler.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "app/api/report/handler.ts",
+      "names": [
+        "tokenLike"
+      ],
+      "to": [
+        "app/api/report/handler.ts"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }

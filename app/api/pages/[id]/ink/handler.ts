@@ -16,6 +16,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { pageInkHistory, pageInkVersion, pageInkVersions, readPageInk, savePageInk, savePageRecognized } from "@/modules/notebooks/page-ink-store";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
+import { storedObject } from "@/modules/shared/stored-object";
 
 const noStore = { headers: { "Cache-Control": "private, no-store" } };
 type Context = { params: Promise<{ id: string }> };
@@ -61,7 +62,8 @@ async function save(req: Request, { params }: Context) {
     const row = rowOf(url);
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
-    if (body && typeof body === "object" && body.doc === undefined && body.recognized !== undefined)
+    const shape = storedObject.safeParse(body);
+    if (shape.success && shape.data.doc === undefined && shape.data.recognized !== undefined)
       return Response.json(await savePageRecognized(user, pageId, surface, body, row), noStore);
     return Response.json(await savePageInk(user, pageId, surface, body, Date.now(), row), noStore);
   } catch (e) {

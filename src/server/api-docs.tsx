@@ -3,6 +3,7 @@ import { serverT } from "@/modules/auth/i18n-server"
 import { apiDocsAllowed } from "@/modules/admin/instance-disclosure"
 import { openApiDocument } from "@/modules/api/openapi"
 import type { JsonValue } from "@/modules/shared/json-value"
+import { storedObject } from "@/modules/shared/stored-object";
 
 // Human-readable view of the OpenAPI document (modules/api/openapi.ts): every path
 // with its parameters, bodies and answers, then the schemas. Rendered on
@@ -105,7 +106,7 @@ function SchemaView({ schema, depth = 0 }: { schema: Json | undefined; depth?: n
       {schema.additionalProperties ? (
         <li className="api-desc">
           …{" "}
-          <span className="api-type">{typeof schema.additionalProperties === "object" ? typeText(schema.additionalProperties as Json) : "any"}</span>
+          <span className="api-type">{storedObject.safeParse(schema.additionalProperties).success ? typeText(schema.additionalProperties as Json) : "any"}</span>
         </li>
       ) : null}
     </ul>

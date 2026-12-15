@@ -13,6 +13,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { fileInkVersion, fileInkVersions, readFileInk, saveFileInk, saveFileRecognized } from "@/modules/pdf/ink-store";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
+import { storedObject } from "@/modules/shared/stored-object";
 
 const noStore = { headers: { "Cache-Control": "private, no-store" } };
 type Context = { params: Promise<{ id: string }> };
@@ -48,7 +49,8 @@ async function save(req: Request, { params }: Context) {
     const fileId = z.uuid().parse((await params).id);
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
-    if (body && typeof body === "object" && body.doc === undefined && body.recognized !== undefined)
+    const shape = storedObject.safeParse(body);
+    if (shape.success && shape.data.doc === undefined && shape.data.recognized !== undefined)
       return Response.json(await saveFileRecognized(user, fileId, body), noStore);
     return Response.json(await saveFileInk(user, fileId, body), noStore);
   } catch (e) {

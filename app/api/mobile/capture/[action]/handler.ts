@@ -52,7 +52,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ action: 
     for (const file of form.getAll("file")) {
       if (file instanceof File) files.push({ name: file.name, type: file.type, bytes: Buffer.from(await file.arrayBuffer()) });
     }
-    const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && typeof value === "string"));
+    const fields = Object.fromEntries([...form.entries()].filter(([key, value]) => key !== "file" && !(value instanceof File)));
     return Response.json(await saveCapture(user, fields, files), { headers });
   });
 }
