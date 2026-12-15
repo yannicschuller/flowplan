@@ -24,6 +24,7 @@ import { PublicCalendarGrid } from "@/modules/publishing/ui/public-calendar-grid
 import { PublicTimelineGrid } from "@/modules/publishing/ui/public-timeline-lazy"
 import { ExternalLinkGuard } from "@/modules/publishing/ui/external-link-guard"
 import { LegalFooter } from "@/modules/ui/ui/legal-footer"
+import type { JsonValue } from "@/modules/shared/json-value"
 
 // Only these components receive public props. Server views that work with
 // entire rows and fields finish their projections before this boundary.
@@ -58,7 +59,7 @@ export type ShareNode =
   | ShareNode[]
   | {
       element: string
-      props: Record<string, unknown>
+      props: Record<string, JsonValue | undefined>
       children?: ShareNode
     }
 

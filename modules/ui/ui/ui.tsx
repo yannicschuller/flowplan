@@ -60,6 +60,7 @@ import {
   Rows,
 } from "@phosphor-icons/react";
 import { useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import type { JsonValue } from "@/modules/shared/json-value";
 const icons = {
   file: FileText,
   table: Table,
@@ -721,7 +722,7 @@ export class ApiError extends Error {
     // server restarts): worth trying again shortly.
     readonly transient = false,
     // The error's JSON beyond the message (a call's device choice, #956).
-    readonly data: Record<string, unknown> | null = null,
+    readonly data: Record<string, JsonValue | undefined> | null = null,
   ) {
     super(message);
   }
@@ -786,7 +787,7 @@ const tagged = new Map<string, { tag: string; data: unknown }>();
 // A GET the app repeats (the 10 s refresh): with the ETag of the last
 // answer; an unchanged one (304) returns the very same object, so state
 // set from it does not change and nothing renders again.
-export async function apiIfChanged<T = Record<string, unknown>>(url: string, headers: Record<string, string> = {}): Promise<T> {
+export async function apiIfChanged<T = Record<string, JsonValue | undefined>>(url: string, headers: Record<string, string> = {}): Promise<T> {
   const known = tagged.get(url);
   if (heldBySession(url)) throw new ApiError(signedOutMessage(), 401);
   const r = await fetch(url, { cache: "no-store", headers: { ...headers, ...(!!known && { "If-None-Match": known.tag }) } });
@@ -803,7 +804,7 @@ export async function apiIfChanged<T = Record<string, unknown>>(url: string, hea
   }
   return data;
 }
-export async function api<T = Record<string, unknown>>(
+export async function api<T = Record<string, JsonValue | undefined>>(
   url: string,
   body?: unknown,
   headers: Record<string, string> = {},
@@ -867,7 +868,7 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
           : serverMessage(data?.error || "Anfrage fehlgeschlagen"),
       r.status,
       transient,
-      data && typeof data === "object" ? (data as Record<string, unknown>) : null,
+      data && typeof data === "object" ? (data as Record<string, JsonValue | undefined>) : null,
     );
     // onError props receive only the message; its status stays findable.
     rememberError(error.message, error.status, error.transient);

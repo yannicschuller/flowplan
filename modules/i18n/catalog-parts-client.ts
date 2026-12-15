@@ -15,7 +15,7 @@ export const PARTS_GLOBAL = "flowplanCatalogParts";
 export const PATH_HEADER = "x-flowplan-path";
 // lazy: part → address; all: every part's address (the offline copy).
 export type PartsConfig = { locale: string; lazy: Record<string, string>; all: string[] };
-const config = (): PartsConfig | undefined => (globalThis as Record<string, unknown>)[PARTS_GLOBAL] as PartsConfig | undefined;
+const config = (): PartsConfig | undefined => (globalThis as typeof globalThis & { [PARTS_GLOBAL]?: PartsConfig })[PARTS_GLOBAL];
 
 const loading = new Map<string, Promise<void>>();
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

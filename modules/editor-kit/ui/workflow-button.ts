@@ -25,7 +25,7 @@ type MountOptions = {
   onConfigure?: (attrs: { workflow: string; label: string }) => void;
 };
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
   Object.assign(node, props);
   node.append(...children);
@@ -121,7 +121,7 @@ export function mountWorkflowButton(element: HTMLElement, options: MountOptions)
       status.textContent = tr("Nur Bearbeitende des Workflows können ihn starten.", "Only editors of the workflow can start it.");
     }
     button.onclick = () => {
-      const inputs: Record<string, unknown> = {};
+      const inputs: Record<string, string | boolean> = {};
       for (const input of fields) {
         if (input.required && !input.value && input.type !== "checkbox") {
           input.focus();

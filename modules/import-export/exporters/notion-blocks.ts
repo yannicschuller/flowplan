@@ -32,7 +32,7 @@ export type RichText = {
   annotations?: Partial<Record<"bold" | "italic" | "strikethrough" | "underline" | "code", boolean>> & { color?: string };
 };
 
-export type NotionBlock = { object?: "block"; type: string; [key: string]: unknown };
+export type NotionBlock = { object?: "block"; type: string; [key: string]: JsonValue | undefined };
 
 export type NotionFile = { type: "file_upload"; file_upload: { id: string } } | { type: "external"; external: { url: string } };
 
