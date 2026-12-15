@@ -2,6 +2,8 @@ import { tr } from "@/modules/i18n/locale-tag";
 import { transitionView } from "@/modules/app-shell/view-transition";
 import { localPage as localPageOf, type LocalState } from "@/modules/offline/offline-create";
 import { pageLocationHash, type PageLocation } from "@/modules/ui/page-location";
+// Built on the device for pages made offline (#370): in the shell, since the
+// connection is gone when such a page opens.
 import { localPageData as buildLocalPage } from "@/modules/offline/ui/offline-local-data";
 import { overviewHash } from "@/modules/document-model/library";
 import { offlineEntryById } from "@/modules/journal/journal-offline";

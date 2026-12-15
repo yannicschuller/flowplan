@@ -7,6 +7,7 @@
 // person.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -233,7 +234,7 @@ test("the small month: weeks of seven days from Monday or Sunday", () => {
 test("the stylesheet hides a tab's panel without unmounting it", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.sidebar-panel\[hidden\]\s*\{\s*display: none;/);
-  const app = ["workspace-app.tsx", "lazy-views.tsx"].map((file) => readFileSync(new URL(`../modules/app-shell/ui/${file}`, import.meta.url), "utf8")).join("\n");
+  const app = [shellSource(), readFileSync(new URL("../modules/app-shell/ui/lazy-views.tsx", import.meta.url), "utf8")].join("\n");
   assert.ok(app.includes('role="tabpanel"') && app.includes("hidden={!shown}"), "Pages stays mounted, hidden");
   assert.ok(app.includes('import("@/modules/scheduling/ui/sidebar-calendar")'), "the Calendar tab is loaded when needed");
   assert.ok(app.includes('import("@/modules/tasks/ui/sidebar-tasks")'), "so is the Aufgaben tab");
@@ -248,7 +249,7 @@ test("phones: the tabs swipe on the tab strip, the list's swipe closes the drawe
   const bar = read("modules/app-shell/ui/sidebar-tabs.tsx");
   assert.match(bar, /useSidebarTabSwipe\(row, list, tabs, current, onChoose\)/, "listened for on the tab row");
   assert.match(bar, /role="tablist"[\s\S]*?data-no-edge-swipe=""/, "the row is never the drawer's");
-  const app = read("modules/app-shell/ui/workspace-app.tsx");
+  const app = shellSource();
   assert.ok(!app.includes("useSidebarTabSwipe"), "not on the list");
   assert.ok(!app.includes("data-tab-swipe-next"), "the list leaves a swipe to the left to the drawer");
   assert.ok(app.includes("list={treeRoot}"), "the list only follows the finger");

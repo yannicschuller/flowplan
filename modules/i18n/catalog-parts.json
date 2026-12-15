@@ -228,6 +228,13 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/dialogs/page-dialogs.tsx": [
+   "shared"
+  ],
+  "modules/app-shell/ui/dialogs/workspace-dialogs.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/document-list.tsx": [
    "app-shell",
    "shared"
@@ -239,6 +246,9 @@
   "modules/app-shell/ui/frame-tabs.tsx": [
    "app-shell",
    "shared"
+  ],
+  "modules/app-shell/ui/frames/split-frames.tsx": [
+   "app-shell"
   ],
   "modules/app-shell/ui/frames/use-app-chrome.ts": [
    "app-shell"
@@ -279,6 +289,10 @@
   "modules/app-shell/ui/navigation/use-navigation.ts": [
    "app-shell"
   ],
+  "modules/app-shell/ui/new-page/new-page-dialogs.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/new-page/use-add-page.ts": [
    "shared"
   ],
@@ -306,6 +320,14 @@
    "shared"
   ],
   "modules/app-shell/ui/page-tree-row.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-view/page-screen.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-view/shell-screens.tsx": [
    "app-shell",
    "shared"
   ],
@@ -358,6 +380,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/sidebar/shell-sidebar.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx": [
    "app-shell",
    "shared"
@@ -398,6 +424,10 @@
    "shared"
   ],
   "modules/app-shell/ui/templates/template-gallery.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/top-bar/shell-top-bar.tsx": [
    "app-shell",
    "shared"
   ],

@@ -24922,7 +24922,8 @@
         ".tree-filter-empty"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/sidebar/use-space-tree.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -24933,7 +24934,7 @@
         ".tree-branch-bar"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/sidebar/use-space-tree.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -24944,7 +24945,7 @@
         ".tree-branch-path"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/sidebar/use-space-tree.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -24955,7 +24956,7 @@
         ".sidebar-bottom"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -24966,7 +24967,7 @@
         ".subtle-dot"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/top-bar/shell-top-bar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -25839,8 +25840,9 @@
         ".loading-content"
       ],
       "to": [
+        "modules/app-shell/ui/page-view/page-screen.tsx",
+        "modules/app-shell/ui/page-view/shell-screens.tsx",
         "modules/app-shell/ui/split-pane.tsx",
-        "modules/app-shell/ui/workspace-app.tsx",
         "modules/scheduling/ui/meeting-view.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
@@ -41698,7 +41700,7 @@
       "to": [
         "tests/protected-database-lock.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in protected-database-lock act input while preserving fields for space.create, page.create, row.create and other commands. Use a typed page creation fixture and the server's lock response directly for every content omission check. The main-frame locator follows the isOpenDatabase(data) guard so the lock-screen ordering and content disclosure assertions stay unchanged."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in protected-database-lock act input while preserving fields for space.create, page.create, row.create and other commands. Use a typed page creation fixture and the server's lock response directly for every content omission check. The main-frame locator follows the isOpenDatabase(data) guard so the lock-screen ordering and content disclosure assertions stay unchanged. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/protected-pages-integrations.test.ts",
@@ -46369,7 +46371,7 @@
       "to": [
         "tests/compact-header-1078.test.ts"
       ],
-      "note": "Require a string action in compact-header-1078 act input while preserving fields for page.create, page.update, database.settings. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Require a string action in compact-header-1078 act input while preserving fields for page.create, page.update, database.settings. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/dashboard-metric.test.ts",
@@ -76297,7 +76299,7 @@
       "to": [
         "tests/sidebar-tabs-1082.test.ts"
       ],
-      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void. Untangle (workspace-app): the shell's lazy views live in modules/app-shell/ui/lazy-views.tsx, so the panel check reads workspace-app.tsx and lazy-views.tsx together."
+      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void. Untangle (workspace-app): the shell's lazy views live in modules/app-shell/ui/lazy-views.tsx, so the panel check reads workspace-app.tsx and lazy-views.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "modules/app-shell/ui/desktop-identity.tsx",
@@ -79005,6 +79007,29 @@
         "modules/app-shell/ui/use-shell-commands.ts"
       ],
       "note": "Untangle (workspace-app) round 2: the rest of the logic of WorkspaceApp lives in feature hooks called in the same order (journal, protected pages, undo, task day, title focus, sidebar tabs, open page, navigation, address navigation with the keydown and hash effects, offline setup, live signals, open-page view, side panels, pane chrome, workspace view, space order, tree folds, sidebar places, preload, tree branch, add page, tree drag, space tree, shell commands, sidebar model, shortcuts). Theme choice moved into useShellPreferences, the hint into useShellFrames, newPageFromTemplate into useNewPageFlow, openPageRef into usePlaces, treeRoot and branchNote into useTreeUi, the flowplan:create-workspace listener into useDialogEvents. The module consts isTyping and inKeyWidget moved to shortcuts/key-targets.ts, noIdentityChange and identityRailHere to frames/identity-rail.ts, LAST_JOURNAL to journal/last-journal.ts. Bodies are the WorkspaceApp statements moved verbatim; render-time ref writes (undoRef, shortcutRef, printOpenPageRef, favoriteOpenersRef, subPageImpl, branchRef, treeHandleDropRef, recordDropRef) and the revealedRecords loop stay in WorkspaceApp. Port those WorkspaceApp changes into the hook that holds the statement."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp",
+        "SidebarPanel",
+        "PresenceAvatars",
+        "TasksMenuItem",
+        "NO_RECORD_PARENTS"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/shell-model.ts",
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/top-bar/shell-top-bar.tsx",
+        "modules/app-shell/ui/page-view/shell-screens.tsx",
+        "modules/app-shell/ui/page-view/page-screen.tsx",
+        "modules/app-shell/ui/frames/split-frames.tsx",
+        "modules/app-shell/ui/dialogs/workspace-dialogs.tsx",
+        "modules/app-shell/ui/new-page/new-page-dialogs.tsx",
+        "modules/app-shell/ui/dialogs/page-dialogs.tsx"
+      ],
+      "note": "Untangle (workspace-app) round 2: the JSX of WorkspaceApp is split into section components that take one ShellModel (shell-model.ts: the objects the feature hooks returned, and RenderReads, the ref values WorkspaceApp reads at render): ShellSidebar (the aside, with SidebarPanel), ShellTopBar (the header with the page top actions, PresenceAvatars and TasksMenuItem), ShellScreens (the screens of the main scroll), PageScreen (the open page and its foot panels, pageFoot), SplitFrames (the other split frames, dividers and drop targets), WorkspaceDialogs (chat dialogs to the Ask panel, NO_RECORD_PARENTS), NewPageDialogs (New page to Quick capture) and PageDialogs (offline conflicts to the file upload dialog). Each section starts with \"use no memo\" and keeps the moved JSX verbatim; openedLocal.current and branchRef.current are read in WorkspaceApp (atRender). Port those WorkspaceApp JSX changes into the section that holds the element."
     }
   ]
 }

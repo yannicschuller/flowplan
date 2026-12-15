@@ -5195,7 +5195,7 @@
     },
     "tests/compact-header-1078.test.ts": {
       "upstream": "32f91e55d8d21bd89dd8255d8adfe67557eb463c",
-      "fork": "727420a99d96adc7fa24c062f7404dabd3fcc9b6"
+      "fork": "e0db7962d50288bc57df4562c8c326164938c79f"
     },
     "tests/concurrent-limits.test.ts": {
       "upstream": "86836011bdf6b7497430b494a94f9d25f899f3e9",
@@ -7031,7 +7031,7 @@
     },
     "tests/protected-database-lock.test.ts": {
       "upstream": "3f5d9caa1020466eedecfbfc575b13abaa60b546",
-      "fork": "b25c1da84d4af8cbfa0c650f3ace6349062c6451"
+      "fork": "17bed0e3b105d0c72a5857d35275af3bdae4e497"
     },
     "tests/protected-offline-copy.test.ts": {
       "upstream": "e0251630eccc2b6831c7758a6091f6f2cdffed1e",
@@ -7479,7 +7479,7 @@
     },
     "tests/sidebar-tabs-1082.test.ts": {
       "upstream": "3ccee166827845bc8867347779365a7fb66552e7",
-      "fork": "a9b4dd596fd665514d72469a848bbf4ba59b8f01"
+      "fork": "57c42a824d8fd0c38a8f61f740698688bdbf4026"
     },
     "tests/sidebar-tools-pref.test.ts": {
       "upstream": "a7e72b8c0142b5133e9b0414dd0dd36304fd490d",

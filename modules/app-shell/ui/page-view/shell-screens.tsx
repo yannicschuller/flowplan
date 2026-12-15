@@ -1,0 +1,246 @@
+import { pageLocationHash } from "@/modules/ui/page-location";
+import { shortcutHint } from "@/modules/ui/keymap";
+import { TagView } from "@/modules/documents/ui/tag-view";
+import { CollectionView } from "@/modules/search/ui/collection-view";
+import { Stack } from "@phosphor-icons/react";
+import { Inbox } from "@/modules/notifications/ui/inbox";
+import { RoutePendingPlaceholder } from "../route-pending";
+import HomeScreen from "@/modules/home/ui/home";
+import TrashView from "@/modules/documents/ui/trash-view";
+import { PageGraph } from "@/modules/documents/ui/page-graph";
+import { MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MeetingScreen, MyTasks } from "../lazy-views";
+import { runWorkspaceAction } from "../background-tasks";
+import { openQuickCapture } from "../open-quick-capture";
+import { PageScreen } from "./page-screen";
+import type { ShellModel } from "../shell-model";
+export function ShellScreens({ shell }: { shell: ShellModel }) {
+  "use no memo";
+  const { addPageFlow, addressNav, core, dialogs, env, frames, navigation, pageOpening, places, prefs, shortcutActions, sidebarModel, sidebarPlaces, sidebarTabState, spaceTree, view } = shell;
+  const { addPage, createLibraryPage, setFileUploadDialog } = addPageFlow;
+  const { switchWorkspace } = addressNav;
+  const { act, boot, markTasksSeen, mutate, notify, notifyError, pageId, refresh, refreshInBackground, routeSettled, screen, setBoot } = core;
+  const { aiCards, customizeHome, setAiCards, setCapture, setShare, setSpaceManager, setStudyDeck, studyDeck } = dialogs;
+  const { clock, locale, t } = env;
+  const { keyHints, mac } = frames;
+  const { deleteCollection, duplicateCollection, go, openPageByClick } = navigation;
+  const { openPage } = pageOpening;
+  const { chatPlace, collectionId, libraryPlace, meetingId, setCollectionDraft, setNewSubspace, subspaceId } = places;
+  const { chooseTheme, theme } = prefs;
+  const { describeStep } = shortcutActions;
+  const { openAddedWorkspace, openNotification, unreadNotifications } = sidebarModel;
+  const { chatCtx, meetingCtx, meetingDatabases } = sidebarPlaces;
+  const { chatShown, meetingsShown } = sidebarTabState;
+  const { openSubspace } = spaceTree;
+  const { activePages, canCreate, librarySpace, manageableSpaces } = view;
+  return (
+    <>
+      {screen === "home" && !routeSettled && <RoutePendingPlaceholder inlineIcon={boot.pageIcon === "inline"} />}
+      {screen === "home" && (
+        <HomeScreen
+          boot={boot}
+          pages={activePages}
+          clock={clock}
+          canCreate={canCreate}
+          customize={customizeHome}
+          openPage={(id, target) => runWorkspaceAction(openPage(id, target))}
+          addPage={(kind) => addPage(kind)}
+          openCapture={() => openQuickCapture(setCapture)}
+          go={go}
+          mutate={mutate}
+          notify={notify}
+          notifyError={notifyError}
+          onHome={(home) => setBoot((b) => ({ ...b, home }))}
+          footnote={
+            <div className="home-footnote">
+              <Stack size={16} />
+              <span>{t("Weniger suchen. Mehr bewegen.", "Search less. Get more done.")}</span>
+              {keyHints.visible && shortcutHint("search", mac) && (
+                <span className="kbd-hint">{t(`${shortcutHint("search", mac)} zum schnellen Finden`, `${shortcutHint("search", mac)} to find things fast`)}</span>
+              )}
+            </div>
+          }
+        />
+      )}
+      <PageScreen shell={shell} />
+      {screen === "trash" && (
+        <TrashView
+          boot={boot}
+          act={act}
+          clock={clock}
+          locale={locale}
+          onOpenRecord={(pageId, rowId) => runWorkspaceAction(openPage(pageId, { pageId, rowId }))}
+          onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
+        />
+      )}
+      {screen === "study" && <StudyScreen workspaceId={boot.workspace.id} userId={boot.user.id} spaces={boot.spaces} onOpenPage={(id) => runWorkspaceAction(openPage(id))} />}
+      {studyDeck && <StudyFocus key={studyDeck.pageId} pageId={studyDeck.pageId} title={studyDeck.title || t("Lernen", "Study")} onClose={() => setStudyDeck(null)} />}
+      {aiCards && (
+        <StudyAiCards open onClose={() => setAiCards(null)} workspaceId={boot.workspace.id} spaces={boot.spaces} start={aiCards} onOpenPage={(id) => runWorkspaceAction(openPage(id))} />
+      )}
+      {screen === "media" && (
+        <MediaLibrary
+          workspaceId={boot.workspace.id}
+          act={act}
+          onOpen={(id) => runWorkspaceAction(openPage(id))}
+          onOpenTrash={() => go("trash")}
+          onUpload={canCreate ? () => setFileUploadDialog(true) : undefined}
+          renderTarget={(props) => <MediaTargetDialog {...props} spaces={boot.spaces} pages={activePages} />}
+        />
+      )}
+      {screen === "subspace" &&
+        (() => {
+          const sub = subspaceId ? boot.spaces.find((sp) => sp.id === subspaceId && !sp.deleted_at) : undefined;
+          if (!sub) return <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Unterbereich nicht verfügbar.", "Sub-space not available.")}</div>;
+          const manage = manageableSpaces.has(sub.id);
+          return (
+            <SubspaceOverview
+              key={sub.id}
+              space={sub}
+              spaces={boot.spaces}
+              pages={activePages}
+              taxonomy={boot.taxonomy}
+              members={boot.members}
+              clock={clock}
+              canEdit={canCreate}
+              canManage={manage}
+              onOpenPage={(id) => openPageByClick(id)}
+              onOpenSpace={openSubspace}
+              onNewPage={() => addPage("document", null, sub.id)}
+              onNewSubspace={() => setNewSubspace({ id: sub.id, name: sub.name })}
+              onSettings={() => setSpaceManager({ space: sub })}
+              act={act}
+            />
+          );
+        })()}
+      {screen === "library" && !libraryPlace && (
+        <LibraryHome
+          spaces={boot.spaces}
+          pages={activePages}
+          userId={boot.user.id}
+          workspaceId={boot.workspace.id}
+          visits={boot.recentVisits || []}
+          clock={clock}
+          manageable={manageableSpaces}
+          workspaceOwner={boot.workspace.role === "owner"}
+          onManageShelf={(space) => setSpaceManager({ space })}
+        />
+      )}
+      {screen === "library" &&
+        libraryPlace &&
+        (librarySpace ? (
+          <LibraryView
+            space={librarySpace}
+            pages={activePages}
+            bookId={libraryPlace?.bookId ?? null}
+            chapterId={libraryPlace?.chapterId ?? null}
+            workspaceId={boot.workspace.id}
+            visits={boot.recentVisits || []}
+            clock={clock}
+            canEdit={canCreate}
+            onCreate={(parentId, title) => createLibraryPage(librarySpace.id, parentId, title)}
+            onRename={(pageId, title) => act({ action: "page.update", pageId, patch: { title } })}
+            userId={boot.user.id}
+            manage={manageableSpaces.has(librarySpace.id)}
+            workspaceOwner={boot.workspace.role === "owner"}
+            onManageShelf={() => setSpaceManager({ space: librarySpace })}
+            onShareBook={(id) =>
+              runWorkspaceAction(openPage(id, { pageId: id, edit: true }).then(() => setShare(true)))
+            }
+          />
+        ) : (
+          <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Bibliothek nicht verfügbar.", "Library not available.")}</div>
+        ))}
+      {screen === "collection" && collectionId && (
+        <CollectionView
+          boot={boot}
+          collectionId={collectionId}
+          onOpen={(id) => runWorkspaceAction(openPage(id))}
+          onEdit={(c) => setCollectionDraft(c)}
+          onDuplicate={(c) => runWorkspaceAction(duplicateCollection(c))}
+          onDelete={(c) => runWorkspaceAction(deleteCollection(c))}
+        />
+      )}
+      {screen === "tags" && (
+        <TagView
+          boot={boot}
+          pages={activePages}
+          onOpen={(id) => runWorkspaceAction(openPage(id))}
+          onError={notifyError}
+          act={act}
+        />
+      )}
+      {screen === "graph" && (
+        <PageGraph
+          workspaceId={boot.workspace.id}
+          currentId={pageId}
+          onOpen={(id, rowId) => (rowId ? (location.hash = pageLocationHash({ pageId: id, rowId })) : runWorkspaceAction(openPage(id)))}
+          onError={notifyError}
+        />
+      )}
+      {screen === "tasks" && (
+        <MyTasks
+          workspaceId={boot.workspace.id}
+          workspaces={boot.workspaces}
+          onOpen={(pageId, rowId) => {
+            location.hash = rowId ? `page=${pageId}&row=${rowId}` : `page=${pageId}`;
+          }}
+          onError={notifyError}
+          onChanged={refreshInBackground}
+          onSeen={markTasksSeen}
+        />
+      )}
+      {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
+      {screen === "meetings" && (meetingsShown || meetingId) && (
+        <MeetingScreen
+          ctx={meetingCtx}
+          selected={meetingId}
+          databases={meetingDatabases}
+          navigate={(hash) => {
+            location.hash = hash;
+          }}
+          openPage={(pageId) => {
+            location.hash = pageLocationHash({ pageId });
+          }}
+        />
+      )}
+      {screen === "meetings" && !meetingsShown && !meetingId && (
+        <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
+      )}
+      {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
+        <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>
+      )}
+      {screen === "inbox" && (
+        <div className="utility-content inbox-screen">
+          <Inbox
+            notifications={boot.notifications}
+            more={!!boot.notificationsMore}
+            unread={unreadNotifications}
+            members={boot.members}
+            workspaces={boot.workspaces}
+            clock={clock}
+            locale={locale}
+            act={act}
+            onOpen={openNotification}
+            onWorkspace={(n, id, hash) => runWorkspaceAction(openAddedWorkspace(n, id, hash))}
+          />
+        </div>
+      )}
+      {screen === "settings" && (
+        <Settings
+          key={boot.workspace.id}
+          onWorkspaceExit={(id) => {
+            if (id) return switchWorkspace(id);
+            window.location.assign("/");
+          }}
+          onRefresh={refresh}
+          boot={boot}
+          mutate={mutate}
+          onError={notifyError}
+          theme={theme}
+          setTheme={chooseTheme}
+          describePlace={describeStep}
+        />
+      )}
+    </>
+  );
+}

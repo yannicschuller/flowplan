@@ -1,0 +1,536 @@
+import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
+import { goBack } from "@/modules/settings-kit/history-nav";
+import { CommentHub } from "@/modules/comments/ui/comment-hub";
+import { applyQueue } from "@/modules/offline/offline-queue";
+import { isPendingPage, sendPendingNow } from "@/modules/ui/offline-pending";
+import { OfflineFailedUploads, OfflinePageNotice } from "@/modules/offline/ui/offline-mark";
+import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
+import { BookNav, BookNext } from "@/modules/documents/ui/book-nav";
+import { contextOf } from "@/modules/document-model/page-properties";
+import { X } from "@phosphor-icons/react";
+import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
+import { appCache, pageKey } from "@/modules/shared/swr-cache";
+import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
+import { PageMissing } from "@/modules/documents/ui/page-missing";
+import { anyOf, byText, bySelector, jumpTo } from "@/modules/app-shell/jump";
+import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
+import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
+import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
+import { PageSkeleton } from "@/modules/ui/ui/ui";
+import { JournalView, localDay } from "@/modules/journal/ui/journal-view";
+import { JournalDayNav } from "@/modules/journal/ui/journal-nav";
+import { relativeTime } from "@/modules/ui/ui/format";
+import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "@/modules/documents/ui/page-chrome";
+import { COMPACT_HEADER_CLASS } from "@/modules/database-model/compact-header";
+import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
+import { htmlHasContent } from "@/modules/document-model/title-hint";
+import { SinceVisitBanner } from "@/modules/documents/ui/page-activity";
+import { JournalLockScreen } from "@/modules/journal/ui/journal-parts";
+import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
+import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
+import { showsFullWidth } from "@/modules/document-model/page-width-pref";
+import { DocumentEditor, DatabaseView, DashboardView, NotebookView, WorkflowView, Whiteboard, AiSummaryPanel, ProtectedLockScreen } from "../lazy-views";
+import { runWorkspaceAction } from "../background-tasks";
+import { isOpenDatabase } from "../page-data";
+import type { ShellModel } from "../shell-model";
+export function PageScreen({ shell }: { shell: ShellModel }) {
+  "use no memo";
+  const { addPageFlow, atRender, core, dialogs, env, journalDay, journalOpeners, navigation, pageOpening, pageView, prefs, preload, treeDrag, treeUi, view } = shell;
+  const { addPage, dropFilesOnDatabase } = addPageFlow;
+  const { act, boot, busy, currentId: currentIdRef, data, localOpen, missingPage, mutate, notify, notifyError, offlineQueue, online, pageId, readHtml, refresh, refreshInBackground, revalidating, screen, setData, setHtml, setPageId, setPageRows, setSince, since } = core;
+  const { aiSummary, comments, epoch, setAiSummary, setComments, setCoverPicker, setIconPicker, setInboxSort, setSourcePage } = dialogs;
+  const { clock, locale, phone, setStatus, t } = env;
+  const { ensureDraftDay, flushOfflineDay, rollJournal, setOfflineDayHtml } = journalDay;
+  const { openJournalDate, openJournalToday } = journalOpeners;
+  const { go } = navigation;
+  const { openPage } = pageOpening;
+  const { openedLocally } = atRender;
+  const { kindOff, reading } = pageView;
+  const { allPagesWide, commentsShown, titleRoute, uiAi } = prefs;
+  const { openingKind, openingPage } = preload;
+  const { dropOnDatabase } = treeDrag;
+  const { revealJournalDays, setRevealJournalDays } = treeUi;
+  const { activePages, blockRoom, boardFull, canCreate, compactHead, editable, pageLibrary, recordFull, recordView, setRecordView, sourceOpen, titledPages, treeIndex } = view;
+  // The panels below the page ("Verwandte Seiten", mentions, "Verlinkt
+  // von") and its sub-pages: below the page, on a whiteboard in its title
+  // card (#994).
+  const pageFoot =
+    screen === "page" && data ? (
+      <>
+        {/* While a record of this database is open its own panels show; the page's wait until it closes (no requests for what the dialog covers). */}
+        {!recordView && !data.offlineNew && !(data.page.kind === "database" && typeof location !== "undefined" && parsePageLocation(location.hash)?.rowId) && (
+          <PageDiscovery
+            page={data.page}
+            closed={!!data.locked || !!data.encrypted}
+            editable={editable}
+            backlinks={data.backlinks}
+            onOpenMention={(id, rowId) => {
+              // Where the title is mentioned flashes on arrival.
+              jumpTo({ pageId: id, rowId }, byText(data.page.title));
+              if (rowId) location.hash = pageLocationHash({ pageId: id, rowId });
+              else runWorkspaceAction(openPage(id));
+            }}
+            onOpenBacklink={(p) => {
+              // The block linking here flashes on arrival.
+              jumpTo(
+                { pageId: p.id, rowId: p.rowId },
+                anyOf(
+                  bySelector(`a[href*="page=${CSS.escape(data.page.id)}"]`),
+                  bySelector(`[data-link-card*="page=${CSS.escape(data.page.id)}"]`),
+                ),
+              );
+              if (p.rowId) location.hash = pageLocationHash({ pageId: p.id, rowId: p.rowId });
+              else runWorkspaceAction(openPage(p.id));
+            }}
+            onLinked={refreshInBackground}
+            onError={notifyError}
+          />
+        )}
+        <SubPages
+          page={data.page}
+          pages={activePages}
+          recordParents={boot.recordParents}
+          onOpen={(id) => runWorkspaceAction(openPage(id))}
+          onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
+        />
+      </>
+    ) : null;
+  return (
+    <>
+      {screen === "page" && (busy || !data) ? (
+        busy ? (
+          <div className="page-layout">
+            <div className={openingPage ? pageContentClass(openingPage, {
+              fullWidth: showsFullWidth(openingPage.full_width, allPagesWide),
+              blockRoom: openingKind === "document" && !reading && !openingPage.locked,
+            }) : "page-content"}>
+              <PageSkeleton
+                knownTitle={openingPage?.title}
+                inlineIcon={boot.pageIcon === "inline"}
+                cover={!!openingPage?.cover}
+                kind={openingKind === "database" ? "database" : "document"}
+                view={lastViewTypeOf(pageId)}
+              />
+            </div>
+          </div>
+        ) : missingPage && missingPage.id === pageId ? (
+          <PageMissing
+            status={missingPage.status}
+            onHome={() => go("home")}
+            // The place before, if this tab has one; otherwise the start page.
+            onBack={() => {
+              if (!goBack()) go("home");
+            }}
+          />
+        ) : (
+          <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Seite nicht verfügbar.", "Page not available.")}</div>
+        )
+      ) : (
+        screen === "page" &&
+        data && (
+          <div className={`page-layout ${comments && commentsShown && !recordFull ? "with-comments" : ""}${boardFull ? " board-full" : ""}`}>
+            <article
+              data-revalidating={revalidating ? "true" : undefined}
+              className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""} ${boardFull ? "board-full" : ""} ${compactHead ? COMPACT_HEADER_CLASS : ""}`.trim() })}
+            >
+              {/* A record as a page of its own (#231): only the record. */}
+              {!recordFull && (<>
+              {/* A draft of a saved page template (#461): save it into the template or discard it. */}
+              {data.templateDraft && (
+                <TemplateDraftBar
+                  key={data.page.id}
+                  draft={data.templateDraft}
+                  placeholders={
+                    data.page.kind === "document"
+                      ? contextOf(boot.taxonomy?.properties ?? [], data.page.space_id).map((p) => ({ id: p.id, name: p.name, type: p.type, options: p.options }))
+                      : undefined
+                  }
+                  pageId={data.page.id}
+                  workspaceId={boot.workspace.id}
+                  onError={notifyError}
+                  onDone={(outcome) => {
+                    appCache().delete(pageKey(data.page.id));
+                    currentIdRef.current = null;
+                    go("home");
+                    setPageId(null);
+                    setData(null);
+                    notify(outcome === "saved" ? t("Vorlage gespeichert", "Template saved") : t("Entwurf verworfen", "Draft discarded"));
+                    refreshInBackground();
+                  }}
+                />
+              )}
+              {!boardFull && !compactHead && <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />}
+              {/* A page of a library (#329): its book and the next page to read. */}
+              {pageLibrary && <BookNav space={pageLibrary} pages={activePages} pageId={data.page.id} />}
+              {data.journalDay && !data.locked && (
+                // A day page: previous and next entry, today, a month picker (#49).
+                <JournalDayNav
+                  date={data.journalDay.date}
+                  today={localDay()}
+                  days={(treeIndex.get(data.journalDay.journalId) || []).filter((p) => p.journal_date)}
+                  onOpen={(id) => runWorkspaceAction(openPage(id))}
+                  onToday={() => runWorkspaceAction(openJournalToday(data.journalDay!.journalId))}
+                  onCreate={editable && canCreate ? (date) => runWorkspaceAction(openJournalDate(data.journalDay!.journalId, date)) : undefined}
+                />
+              )}
+              {/* "Seitensymbol" (#214, app/page-icon-inline.css): the large
+                  icon above the title, or small on the title's first line.
+                  A whiteboard has them in its title card (#994). */}
+              {!boardFull && (<>
+              {/* "Kompakter Kopf" (#1078): the title goes into the view
+                  tabs' row (headTitle below); icon, cover and properties
+                  stay hidden. */}
+              {!compactHead && <PageHeader
+                page={data.page}
+                readOnly={!editable || !!data.draft}
+                kindOff={kindOff}
+                onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
+                onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
+                onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
+                aiTitle={
+                  data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
+                    ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
+                    : undefined
+                }
+                title={
+                  data.encrypted?.encryptTitles ? (
+                    <EncryptedTitleInput
+                      page={data.page}
+                      title={titledPages.find((p) => p.id === data.page.id)?.title ?? ""}
+                      editable={editable}
+                      onSave={(cipher) => act({ action: "e2ee.title", pageId: data.page.id, cipher })}
+                      onError={(message) => notifyError(new Error(message))}
+                    />
+                  ) : undefined
+                }
+              />}
+              {data.offlineNew ? (
+                localOpen && (
+                  <OfflinePageNotice
+                    state={localOpen.state}
+                    reason={localOpen.reason}
+                    syncing={offlineQueue.syncing}
+                    online={online}
+                    kind={data.page.kind}
+                    html={readHtml}
+                    onRetry={() => offlineQueue.retry(data.page.id)}
+                    onDiscard={() => {
+                      offlineQueue.discard(data.page.id);
+                      currentIdRef.current = null;
+                      go("home");
+                      setPageId(null);
+                    }}
+                  />
+                )
+              ) : data.draft ? (
+                <p className="journal-draft-hint m-[0_0_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-9)_theme(--spacing-fixed-12)] text-secondary-text [font-size:var(--text-md)] [line-height:1.45]" role="note">
+                  {data.draft.local
+                    ? t(
+                        "Du bist offline: Was du hier schreibst, bleibt auf diesem Gerät und kommt in die Seite des Tages, sobald die Verbindung zurück ist.",
+                        "You're offline: what you write here stays on this device and goes into the day's page as soon as the connection is back.",
+                      )
+                    : t(
+                        "Noch nicht gespeichert: Die Seite für heute wird angelegt, sobald du etwas schreibst, eine Aufgabe abhakst, einen Wert einträgst oder eine Datei hinzufügst.",
+                        "Not saved yet: today's page is created as soon as you write something, tick a task, enter a value or add a file.",
+                      )}
+                </p>
+              ) : (
+                <>
+                  {/* Review, tags and properties (#70). */}
+                  {!compactHead && <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                </>
+              )}
+              </>)}
+              {since?.pageId === data.page.id && since.value && (
+                <SinceVisitBanner
+                  since={since.value}
+                  onDismiss={() =>
+                    setSince({ pageId: data.page.id, value: null })
+                  }
+                />
+              )}
+              </>)}
+              <OfflineFailedUploads
+                failed={offlineQueue.failed.filter((f) => f.change.kind === "upload" && f.change.pageId === data.page.id && !f.cause)}
+                onRetry={(fileId) => offlineQueue.retry(fileId)}
+                onDiscard={(fileId) => offlineQueue.discardFile(fileId)}
+              />
+              {/* A part that fails (offline, not in the copy) shows a
+                  message instead of taking the app down (#47). */}
+              <ViewBoundary key={`view-${data.page.id}`}>
+              {/* The lock screens first: a locked page of any kind –
+                  a database too – comes without its content (#950). */}
+              {data.locked?.protected ? (
+                <ProtectedLockScreen info={data.locked.protected} onUnlocked={refresh} />
+              ) : data.locked ? (
+                <JournalLockScreen
+                  journalId={data.locked.journalId}
+                  canReset={!!data.locked.canReset}
+                  onUnlocked={refresh}
+                />
+              ) : isOpenDatabase(data) ? (
+                <>
+                  {!recordFull && (
+                    <OfflinePending
+                      count={offlineQueue.queue.filter((c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload").length}
+                      syncing={offlineQueue.syncing}
+                    />
+                  )}
+                  <DatabaseView
+                    key={data.page.id}
+                    routeNavigation
+                    page={data.page}
+                    userId={boot.user.id}
+                    onRefresh={refresh}
+                    data={{
+                      ...data,
+                      rows: applyQueue(
+                        data.rows,
+                        offlineQueue.queue,
+                        data.page.id,
+                        { fields: data.database.fields, creator: boot.user.id },
+                      ),
+                    }}
+                    members={boot.members}
+                    pages={activePages}
+                    editable={editable}
+                    ai={uiAi}
+                    favoriteRows={boot.favoriteRows}
+                    mutate={mutate}
+                    onError={notifyError}
+                    onRecordView={setRecordView}
+                    onPageDrop={phone ? undefined : (source) => dropOnDatabase(source, data.page.id)}
+                    onFilesDrop={phone ? undefined : (dropped) => dropFilesOnDatabase(dropped, data.page)}
+                    onFilesPick={(files) => dropFilesOnDatabase(files.map((file) => ({ file })), data.page)}
+                    onSortInbox={boot.captureInbox?.pageId === data.page.id ? () => setInboxSort(data.page.id) : undefined}
+                    onRows={(update) => setPageRows(data.page.id, update)}
+                    headTitle={
+                      compactHead ? (
+                        <CompactPageTitle
+                          page={data.page}
+                          readOnly={!editable}
+                          kindOff={kindOff}
+                          onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
+                          title={
+                            data.encrypted?.encryptTitles ? (
+                              <EncryptedTitleInput
+                                page={data.page}
+                                title={titledPages.find((p) => p.id === data.page.id)?.title ?? ""}
+                                editable={editable}
+                                onSave={(cipher) => act({ action: "e2ee.title", pageId: data.page.id, cipher })}
+                                onError={(message) => notifyError(new Error(message))}
+                              />
+                            ) : undefined
+                          }
+                        />
+                      ) : undefined
+                    }
+                  />
+                </>
+              ) : data.page.kind === "journal" && data.journal ? (
+                <JournalView
+                  pageId={data.page.id}
+                  workspaceId={data.page.workspace_id}
+                  spaceId={data.page.space_id}
+                  days={data.journal.days}
+                  settings={data.journal.settings}
+                  editable={editable}
+                  onOpen={(id) => runWorkspaceAction(openPage(id))}
+                  onCreateDay={canCreate ? (date) => runWorkspaceAction(openJournalDate(data.page.id, date)) : undefined}
+                  onRoll={rollJournal}
+                  onToday={() => runWorkspaceAction(openJournalToday(data.page.id))}
+                  revealDays={revealJournalDays === data.page.id}
+                  onRevealed={() => setRevealJournalDays(null)}
+                  onChanged={refresh}
+                  onError={notifyError}
+                />
+              ) : data.page.kind === "notebook" && data.notebook ? (
+                <NotebookView key={data.page.id} pageId={data.page.id} userId={boot.user.id} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={(message) => notifyError(message)} />
+              ) : data.page.kind === "dashboard" && data.dashboard ? (
+                <DashboardView key={data.page.id} pageId={data.page.id} dashboard={data.dashboard} editable={editable} userId={boot.user.id} members={boot.members} pages={activePages} onRefresh={refresh} onError={notifyError} />
+              ) : data.page.kind === "workflow" && data.workflow ? (
+                <WorkflowView
+                  key={`${data.page.id}-${data.workflow.draft?.generation || ""}`}
+                  pageId={data.page.id}
+                  workspaceId={data.page.workspace_id}
+                  workflow={data.workflow}
+                  editable={editable && !data.page.locked}
+                  pages={activePages.map((p) => ({ id: p.id, title: p.title, kind: p.kind, icon: p.icon, space_id: p.space_id, parent_id: p.parent_id }))}
+                  spaces={boot.spaces.map((s) => ({ id: s.id, name: s.name }))}
+                  members={[boot.user, ...boot.members.filter((m) => m.id !== boot.user.id)].map((m) => ({ id: m.id, name: m.name }))}
+                  me={{ id: boot.user.id, name: boot.user.name }}
+                  onReload={refresh}
+                  onError={notifyError}
+                />
+              ) : data.page.kind === "whiteboard" && data.whiteboard ? (
+                <Whiteboard
+                  key={`${data.page.id}-${data.whiteboard.generation}`}
+                  pageId={data.page.id}
+                  state={data.whiteboard.state}
+                  generation={data.whiteboard.generation}
+                  editable={editable}
+                  PageCardDocument={PageCardDocument}
+                  pages={activePages.map((p) => ({
+                    id: p.id,
+                    title: p.title,
+                    icon: p.icon,
+                    kind: p.kind,
+                    journal_date: p.journal_date,
+                    aliases: p.aliases,
+                  }))}
+                  members={boot.members}
+                  workspaceId={data.page.workspace_id}
+                  onReload={refresh}
+                  onError={notifyError}
+                  onOpenPage={(id) => runWorkspaceAction(openPage(id))}
+                  userId={boot.user.id}
+                  userName={boot.user.name}
+                  demo={!!boot.user.demo}
+                />
+              ) : (
+                <>
+                {data.journalDay && (
+                  <JournalDayBar
+                    key={data.page.id}
+                    pageId={data.page.id}
+                    ensure={data.draft ? () => ensureDraftDay(data) : undefined}
+                    trackers={data.journalDay.trackers}
+                    entry={data.journalDay.entry}
+                    options={data.journalDay.options}
+                    editable={editable}
+                    onError={notifyError}
+                  />
+                )}
+                {data.encrypted ? (
+                  <EncryptedPage
+                    key={data.page.id}
+                    userId={boot.user.id}
+                    page={data.page}
+                    spaceId={data.encrypted.spaceId}
+                    title={titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title}
+                    editable={editable}
+                    onStatus={setStatus}
+                    onError={(message) => notifyError(new Error(message))}
+                  />
+                ) : (
+                <DocumentEditor
+                  key={`${data.page.id}-${data.generation}-${epoch}`}
+                  draft={
+                    openedLocally
+                      ? {
+                          // Made offline (#370): created by the offline
+                          // queue; until then the editor keeps the text
+                          // here as for a server away.
+                          ensure: async () => {
+                            if (isPendingPage(data.page.id)) {
+                              sendPendingNow();
+                              throw new TypeError("Offline page not created yet");
+                            }
+                            return true;
+                          },
+                        }
+                      : data.draft?.local
+                      ? {
+                          // The day opens in its place once created; until
+                          // then the editor waits as for a server away.
+                          ensure: async () => {
+                            if (await flushOfflineDay(data.page.id)) return false;
+                            throw new TypeError("Offline draft not created yet");
+                          },
+                          journal: true,
+                        }
+                      : data.draft
+                        ? { ensure: () => ensureDraftDay(data), journal: true }
+                        : undefined
+                  }
+                  generation={data.generation}
+                  pageId={data.page.id}
+                  userId={boot.user.id}
+                  pages={activePages}
+                  members={boot.members}
+                  state={data.state}
+                  captionNumbers={!!data.page.caption_numbers}
+                  html={data.html}
+                  editable={editable}
+                  onStatus={setStatus}
+                  onError={notifyError}
+                  onHtml={data.draft?.local ? setOfflineDayHtml : setHtml}
+                  transcription={!!boot.instance?.transcription}
+                  source={sourceOpen}
+                  sourceNotice={
+                    data.page.locked
+                      ? t("Die Seite ist gesperrt. Zum Bearbeiten zuerst entsperren.", "The page is locked. Unlock it first to edit.")
+                      : reading
+                        ? t("Im Lesemodus lässt sich der Text nur ansehen.", "In reading mode the text can only be viewed.")
+                        : undefined
+                  }
+                  onSourceClose={() => setSourcePage(null)}
+                  readOnlyHint={
+                    reading
+                      ? t("Im Lesemodus nicht änderbar", "Cannot be changed in reading mode")
+                      : data.page.locked
+                        ? t("Die Seite ist gesperrt – nicht änderbar", "The page is locked – cannot be changed")
+                        : undefined
+                  }
+                />
+                )}
+                {data.journalDay && data.journalDay.options?.completed !== false && (
+                  <JournalCompleted key={`completed-${data.page.id}`} pageId={data.page.id} journalId={data.journalDay.journalId} />
+                )}
+                </>
+              )}
+              </ViewBoundary>
+              {/* A whiteboard's head floats over the board (#994). */}
+              {boardFull && (
+                <WhiteboardTitleCard
+                  head={
+                    <PageHeader
+                      page={data.page}
+                      readOnly={!editable}
+                      kindOff={kindOff}
+                      onIcon={editable ? () => setIconPicker(true) : undefined}
+                      onTitle={(title) => runWorkspaceAction(act({ action: "page.update", pageId, patch: { title } }))}
+                    />
+                  }
+                  more={<PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />}
+                  links={pageFoot}
+                />
+              )}
+              {pageLibrary && !data.draft && !recordFull && <BookNext space={pageLibrary} pages={activePages} pageId={data.page.id} />}
+              {!data.draft && !recordFull && !boardFull && pageFoot}
+            </article>
+            {aiSummary?.pageId === data.page.id && !comments && (
+              <AiSummaryPanel target={aiSummary} onClose={() => setAiSummary(null)} />
+            )}
+            {comments && commentsShown && !recordFull && (
+              <aside className="comments-panel">
+                <header>
+                  <h3>{t("Kommentare", "Comments")}</h3>
+                  <button
+                    className="icon-button"
+                    aria-label={t("Kommentare schließen", "Close comments")}
+                    onClick={() => setComments(false)}
+                  >
+                    <X />
+                  </button>
+                </header>
+                <CommentHub
+                  key={data.page.id}
+                  pageId={data.page.id}
+                  comments={data.comments}
+                  textComments={data.page.kind === "document"}
+                  canResolve={data.role !== "viewer"}
+                  userId={boot.user.id}
+                  act={act}
+                  time={(value) => relativeTime(value, clock, locale)}
+                />
+                {/* Formatted, with attachments and page mentions (#450). */}
+                <PageCommentField pageId={data.page.id} act={act} placeholder={t("Schreibe einen Kommentar …", "Write a comment …")} />
+              </aside>
+            )}
+          </div>
+        )
+      )}
+    </>
+  );
+}
