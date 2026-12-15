@@ -13,11 +13,11 @@ const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options"
 
 // `job` goes to the export (lib/worker-pool.ts, #504): the queue counts the
 // person's exports, and a waiting one leaves it when the request is aborted.
-export function exportRoute(run: (user: Identity, query: URLSearchParams, job: PoolJobOptions) => Promise<Response>) {
+export function exportRoute(run: (user: Identity, query: URLSearchParams, job: PoolJobOptions, req: Request) => Promise<Response>) {
   return withRequestLocale(async (req: Request) => {
     try {
       const user = await requireUser();
-      return await run(user, new URL(req.url).searchParams, { owner: user.id, signal: req.signal });
+      return await run(user, new URL(req.url).searchParams, { owner: user.id, signal: req.signal }, req);
     } catch (error) {
       if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error(error);
       return Response.json(
@@ -33,6 +33,33 @@ export function exportRoute(run: (user: Identity, query: URLSearchParams, job: P
       );
     }
   });
+}
+
+// The JSON body of a POST, at most `max` bytes.
+export async function jsonBody(req: Request, max: number): Promise<unknown> {
+  if (!req.body) throw new HttpError(400, "Exportoptionen fehlen.");
+  const reader = req.body.getReader(),
+    chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > max) {
+        await reader.cancel();
+        throw new HttpError(413, "Exportanfrage zu groß.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "Ungültige Exportoptionen.");
+  }
 }
 
 // A file to download: the name in the header twice, ASCII and UTF-8.

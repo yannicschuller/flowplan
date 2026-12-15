@@ -83,6 +83,9 @@ async function measureStorage(now: number) {
   return {
     at: now,
     bytes: database + uploads,
+    // Apart for the cockpit widget (storageSizes).
+    database,
+    uploads,
     workspaces: usage.length,
     nearlyFull: usage.filter((w) => w.effectiveQuotaMb > 0 && w.bytes >= limit(w) * NEARLY_FULL).length,
     fullest: fullest === undefined ? null : Math.round(fullest * 1000) / 1000,
@@ -114,6 +117,12 @@ async function storageFacts(now: number): Promise<StorageFacts> {
     return c.value;
   }
   return await c.pending;
+}
+// The database's and the files' sizes apart (the cockpit widget,
+// lib/mobile-widget-cockpit.ts), from the same figures kept a minute.
+export async function storageSizes(now = Date.now()) {
+  const facts = await storageFacts(now);
+  return { database: facts.database, uploads: facts.uploads };
 }
 // For tests: the running refresh, and forgetting the figures.
 export const storageRefresh = () => storageCache().pending;

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/react";
 import type { SlashCommand, SlashGroup, SlashSection } from "@/lib/slash-commands";
 import { placeAtCaret, visibleArea, type Area, type Placement } from "@/lib/caret-popover";
+import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { safeInsets } from "./safe-area";
 import { onKeyboardMove, remeasureKeyboard } from "./mobile-tab-bar";
 
@@ -79,8 +80,12 @@ export function SlashMenu({
   onHover,
   onClose,
   container,
+  scrollAnchor,
 }: {
   container?: HTMLElement | null;
+  // An element in the text around the "/" (the editor): the menu moves with
+  // the containers that scroll it, in the same frame (#1189).
+  scrollAnchor?: Element | null;
   sections: SlashSection<SlashItem>[];
   active: number;
   anchor: { left: number; top: number; bottom: number };
@@ -130,7 +135,7 @@ export function SlashMenu({
   // outside-click handling). Dialogs are no containing block for fixed
   // children (app/globals.css, .modal), so window coordinates hold there too;
   // should anything still shift the menu, it is measured and moved back.
-  const [place, setPlace] = useState<Placement | null>(null);
+  const [place, setPlace] = useState<(Placement & { scroll: ScrollSnapshot }) | null>(null);
   const [, setViewportTick] = useState(0);
   // The keyboard coming up or iOS moving the visible area re-places it. iOS
   // reports the keyboard's size late – on a new, empty page the "/" can open
@@ -209,15 +214,21 @@ export function SlashMenu({
     const list = el.querySelector<HTMLElement>(".slash-menu-list");
     // What the menu takes in full: its frame plus the whole list.
     const full = el.offsetHeight - (list?.clientHeight ?? 0) + (list?.scrollHeight ?? 0);
-    const next = placeAtCaret(anchor, full, popoverArea(el));
-    setPlace((prev) => (prev && prev.top === next.top && prev.maxHeight === next.maxHeight && prev.below === next.below ? prev : next));
+    const next = { ...placeAtCaret(anchor, full, popoverArea(el)), scroll: scrollSnapshot(scrollAnchor) };
+    setPlace((prev) =>
+      prev && prev.top === next.top && prev.maxHeight === next.maxHeight && prev.below === next.below && sameSnapshot(prev.scroll, next.scroll) ? prev : next,
+    );
   });
+  // From where it was placed, the menu moves with the text while the page
+  // scrolls; the scroll listener above places it again (and keeps it inside
+  // the visible area once the "/" leaves it).
+  useFollowScroll(box, place?.scroll);
   // Where it really landed: a containing block (or a web view resolving
   // fixed positions against another frame) would move it off the caret.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || !place || touching.current) return;
-    const shift = Math.round(el.getBoundingClientRect().top - place.top);
+    const shift = Math.round(el.getBoundingClientRect().top - followShift(el).y - place.top);
     // (The opening animation moves it a few pixels itself.)
     if (Math.abs(shift) > 12) el.style.top = `${place.top - shift}px`;
   });

@@ -144,6 +144,35 @@ export type WidgetConfigStatus = {
   metric?: string;
 };
 
+/** Configuration of a `cockpit` widget. */
+export type WidgetConfigCockpit = {
+
+};
+
+/** Configuration of a `chat` widget. */
+export type WidgetConfigChat = {
+  max?: number;
+};
+
+/** Configuration of a `call` widget. */
+export type WidgetConfigCall = {
+  sources?: {
+    pageId: string;
+    viewId?: string;
+  }[];
+};
+
+/** Configuration of a `onthisday` widget. */
+export type WidgetConfigOnthisday = {
+  years?: number[];
+  include?: "journal" | "pages" | "both";
+};
+
+/** Configuration of a `progress` widget. */
+export type WidgetConfigProgress = {
+
+};
+
 export type WidgetActionCaptureNote = {
   action: "capture.note";
   targetId: string;
@@ -284,7 +313,7 @@ export type WidgetDataRequest = {
   lang?: string;
   widgets: ({
     id?: string;
-    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status";
+    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status" | "cockpit" | "chat" | "call" | "onthisday" | "progress";
     config?: Record<string, unknown>;
   })[];
 };
@@ -297,7 +326,7 @@ export type WidgetDataResponse = {
   widgets: ({
     /** The `id` sent with the widget */
     id: string | null;
-    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status";
+    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status" | "cockpit" | "chat" | "call" | "onthisday" | "progress";
     ok: boolean;
     /** The widget's data: at most 10 items and about 2048 bytes (`truncated: true` when shortened). Pages behind a journal PIN answer `locked: true`, end-to-end encrypted ones `encrypted: true`, without content. */
     data?: Record<string, unknown>;
@@ -7836,6 +7865,26 @@ export class FlowplanClient {
     return this.request("GET", `/api/export/pdf`, { query }, options);
   }
 
+  /** A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file) */
+  async exportPdfFile(query?: { page?: string; children?: "0" | "1"; space?: string; row?: string; view?: string; q?: string; print?: string }, options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/export/pdf-file`, { query }, options);
+  }
+
+  /** Chosen records (or any PDF selection) as a PDF file — As GET /api/export/pdf-file, with the selection as JSON – for chosen records (`rowIds`, in this order, up to 1000) that do not fit in an address. Reads only, so read tokens may use it. (POST /api/export/pdf-file) */
+  async exportPdfFilePost(body: {
+    pageId?: string;
+    spaceId?: string;
+    children?: boolean;
+    rowId?: string;
+    rowIds?: string[];
+    viewId?: string;
+    query?: string;
+    /** Print options, as `print` of the GET */
+    print?: Record<string, unknown>;
+  }, options?: RequestOptions): Promise<Response> {
+    return this.request("POST", `/api/export/pdf-file`, { json: body }, options);
+  }
+
   /** A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub) */
   async exportEpub(query?: { page?: string; children?: "0" | "1"; space?: string }, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/export/epub`, { query }, options);
@@ -8296,7 +8345,7 @@ export class FlowplanClient {
   }
 
   /** What a widget instance can be configured to — The choices for the configuration screen of one widget kind (targets, databases, views, calendars, journals, forms …), only what the person may see; with `pageId` also the views and properties of that database. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/widgets/options) */
-  async widgetOptions(query: { kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status"; pageId?: string; lang?: string }, options?: RequestOptions): Promise<{
+  async widgetOptions(query: { kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status" | "cockpit" | "chat" | "call" | "onthisday" | "progress"; pageId?: string; lang?: string }, options?: RequestOptions): Promise<{
     kind: string;
     [key: string]: unknown;
   }> {

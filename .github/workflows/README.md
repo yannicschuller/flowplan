@@ -76,8 +76,8 @@ jobs:
 | Workflow | When | What |
 | --- | --- | --- |
 | `ci.yml` (CI) | pull requests, pushes to main | Typecheck, tests on SQLite and PostgreSQL, build, budgets; required check **`test`** |
-| `browser.yml` (Browser specs) | pull requests, pushes to main, nightly, by hand | Browser specs on 12 shards of one build; required check **`browser`**; nightly flake report; the PR screenshots' rendering |
-| `visual.yml` (Visual regression) | pull requests, pushes to main, by hand | Screenshots against the baselines; required check **`visual`**; "update" makes new baselines |
+| `browser.yml` (Browser specs) | pull requests, pushes to main, nightly, by hand | Browser specs on 12 shards of one build; required check **`browser`** (skipped and passed for pull requests behind main or changing only unit tests, Markdown or `.claude/`); nightly flake report; the PR screenshots' rendering |
+| `visual.yml` (Visual regression) | pull requests, pushes to main, by hand | Screenshots against the baselines; required check **`visual`** (skipped like `browser`); "update" makes new baselines |
 | `regen.yml` (Generated files) | pull requests from this repository, pushes to main | `npm run regen`; commits stale generated files to the branch, or opens an auto-merge pull request from main |
 | `pr-screenshots.yml` | after Browser specs on a pull request | Posts the rendered scenes as one comment (images on the branch `pr-screenshots`) |
 | `beta.yml` (Beta image) | 08:00, 13:00, 21:00 Berlin time | Builds `:beta` with docker.yml when main changed since the last beta and its required checks are green |
