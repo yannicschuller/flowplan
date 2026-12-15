@@ -4551,6 +4551,7 @@ function TiptapSession({
             }
           }}
           search={slash.mode === "button" ? slash.query : undefined}
+          owner={editor && !editor.isDestroyed ? editor.view.dom : null}
           focusSearch={!slash.touch}
           parent={slashParent}
           onBack={backInSlashMenu}
@@ -4807,7 +4808,7 @@ function TiptapSession({
               <button
                 className="button"
                 key={source.id}
-                aria-description={source.space || undefined}
+                aria-describedby={source.space ? `linked-source-space-${source.id}` : undefined}
                 disabled={linking}
                 onClick={async () => {
                   setLinking(true);
@@ -4863,7 +4864,7 @@ function TiptapSession({
               >
                 <span className="transfer-target-name display-grid min-w-[0]">
                   <span>{source.label}</span>
-                  {source.space && <small aria-hidden="true">{source.space}</small>}
+                  {source.space && <small id={`linked-source-space-${source.id}`} aria-hidden="true">{source.space}</small>}
                 </span>
               </button>
             ))}

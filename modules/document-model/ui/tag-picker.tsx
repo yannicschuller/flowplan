@@ -122,14 +122,14 @@ export function TagPicker({
     if (!e.currentTarget.closest(".tag-picker")?.contains(e.relatedTarget)) setTimeout(onClose, 120);
   };
   const list = (
-    <ul className="tag-picker-list" role="listbox" id={listId} aria-label={t("Tags", "Tags")}>
+    <div className="tag-picker-list" role="listbox" id={listId} aria-label={t("Tags", "Tags")}>
       {options.map((option, i) => (
-        <li
+        <div
           key={option.key}
           id={`${listId}-${option.key}`}
           role="option"
           aria-selected={i === active}
-          className={i === active ? "active" : ""}
+          className={`tag-picker-option${i === active ? " active" : ""}`}
           onMouseDown={(e) => e.preventDefault()}
           onMouseEnter={() => setActive(i)}
           onClick={async () => { await pick(option.ref, option.scope, option.tag); }}
@@ -144,9 +144,9 @@ export function TagPicker({
               <Plus size={13} aria-hidden /> {option.label}
             </span>
           )}
-        </li>
+        </div>
       ))}
-    </ul>
+    </div>
   );
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {

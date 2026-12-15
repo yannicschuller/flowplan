@@ -75,7 +75,7 @@ export function CopyBlock({ label, shown, copied, copyLabel }: { label: string; 
           <Copy size={14} aria-hidden /> {copyLabel}
         </button>
       </div>
-      <pre className="setup-block-text m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--code-inline-bg)] text-(--code-inline-fg) [font-family:var(--font-mono)] [font-size:var(--text-sm)] [line-height:1.55] whitespace-pre-wrap wrap-anywhere" tabIndex={0} aria-label={label}>
+      <pre className="setup-block-text m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [background:var(--code-inline-bg)] text-(--code-inline-fg) [font-family:var(--font-mono)] [font-size:var(--text-sm)] [line-height:1.55] whitespace-pre-wrap wrap-anywhere" tabIndex={0} role="region" aria-label={label}>
         {shown}
       </pre>
     </div>

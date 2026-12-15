@@ -7,6 +7,7 @@ import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/re
 import type { SlashCommand, SlashGroup, SlashSection } from "@/modules/editor-kit/slash-commands";
 import { placeAtCaret, type Placement } from "@/modules/ui/caret-popover";
 import { onKeyboardMove as subscribeKeyboard, popoverArea, remeasureKeyboard } from "@/modules/ui/ui/keyboard-area";
+import { useListOwner } from "@/modules/ui/ui/use-list-owner";
 
 export type SlashItem = SlashCommand & {
   id: string;
@@ -51,8 +52,12 @@ export function SlashMenu({
   onHover,
   onClose,
   container,
+  owner,
 }: {
   container?: HTMLElement | null;
+  // The editor that keeps the focus while the menu shows without its own
+  // search field: it names the highlighted entry.
+  owner?: Element | null;
   sections: SlashSection<SlashItem>[];
   active: number;
   anchor: { left: number; top: number; bottom: number };
@@ -76,6 +81,7 @@ export function SlashMenu({
   const t = useT();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const listbox = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth }));
   const layout = useMemo(() => ({
     viewport,
@@ -93,6 +99,7 @@ export function SlashMenu({
     count += section.items.length;
   }
   const activeId = count ? `${id}-option-${active}` : undefined;
+  useListOwner(search === undefined ? owner : null, listbox, activeId);
   // The chosen entry stays visible while moving with the arrow keys.
   useLayoutSync(() => {
     box.current
@@ -261,11 +268,11 @@ export function SlashMenu({
         </div>
       )}
       <div
+        ref={listbox}
         id={`${id}-list`}
         className="slash-menu-list block min-h-0 gap-px overflow-y-auto overscroll-contain px-1.5 pt-1 pb-1.5"
         role="listbox"
         aria-label={layout.parent ? layout.parent.name : label}
-        aria-activedescendant={search === undefined ? activeId : undefined}
       >
         {count ? (
           layout.sections.map((section, sectionIndex) => {
@@ -291,7 +298,6 @@ export function SlashMenu({
                       data-active={current === active}
                       aria-selected={current === active}
                       aria-disabled={item.disabled || undefined}
-                      aria-haspopup={item.children ? "listbox" : undefined}
                       onMouseMove={() => current !== active && onHover(current)}
                       onClick={() => onPick(current)}
                     >
@@ -302,7 +308,7 @@ export function SlashMenu({
                         <strong className="block text-md-plus font-[550]">{item.name}</strong>
                         <small className="block overflow-hidden text-sm text-ellipsis whitespace-nowrap text-muted-foreground">{item.description}</small>
                       </div>
-                      {item.children && <CaretRight size={14} className="text-muted-foreground" aria-hidden />}
+                      {item.children && <CaretRight size={14} className="text-muted-foreground" role="img" aria-label={t("öffnet weitere Arten", "opens more kinds")} />}
                     </button>
                   );
                 })}

@@ -15,6 +15,7 @@ import type { EmojiTrigger } from "@/modules/ui/emoji-trigger";
 import { placeAtCaret } from "@/modules/ui/caret-popover";
 import { popoverArea } from "@/modules/ui/ui/keyboard-area";
 import type { EmojiSuggestController } from "@/modules/ui/ui/emoji-suggest-controller";
+import { useListOwner } from "@/modules/ui/ui/use-list-owner";
 
 export default function EmojiSuggestMenu({
   controller,
@@ -29,6 +30,7 @@ export default function EmojiSuggestMenu({
   const locale = useLocale();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const listbox = useRef<HTMLDivElement>(null);
   // Read once per opening: the recently used emojis and the picker's tone.
   const [recents, setRecents] = useState(readEmojiRecents);
   const [tone] = useState(readEmojiTone);
@@ -59,6 +61,8 @@ export default function EmojiSuggestMenu({
   const chosen = Math.min(active, Math.max(0, count - 1));
   const selected = items[chosen];
   const nameOf = (entry: EmojiEntry) => (locale === "de" ? entry.label : entry.labelEn);
+  // The editor keeps the focus and names the chosen emoji.
+  useListOwner(selected ? controller.view?.dom : null, listbox, `${id}-${chosen}`);
   // What the editor's keys reach (the extension takes ←/→, Enter, Tab and
   // Escape only while the row shows emojis).
   useLayoutSync(() => {
@@ -122,8 +126,9 @@ export default function EmojiSuggestMenu({
         className="emoji-suggest-list gap-fixed-2 p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-6)_theme(--spacing-fixed-2)] overflow-x-auto overscroll-x-contain scrollbar-none"
         role="listbox"
         aria-orientation="horizontal"
+        ref={listbox}
+        id={`${id}-list`}
         aria-label={t("Emoji-Vorschläge", "Emoji suggestions")}
-        aria-activedescendant={`${id}-${chosen}`}
       >
         {items.map((entry, index) => (
           <button

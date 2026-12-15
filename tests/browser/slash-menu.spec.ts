@@ -52,8 +52,11 @@ fixedToolbarTest("typing / opens a small menu at the caret; /h2 and Enter make a
   await expect(menu.getByRole("option", { selected: true })).toContainText("Text");
   await page.keyboard.press("ArrowUp");
   await expect(menu.locator('button[data-active="true"]')).toContainText("Überschrift 2");
-  // The active option is announced through aria-activedescendant.
-  expect(await list.getAttribute("aria-activedescendant")).toBe(await menu.locator('button[data-active="true"]').getAttribute("id"));
+  // The editor keeps the focus and names the active option and the list
+  // (aria-activedescendant, aria-controls); the list itself has no focus.
+  await expect(editor).toHaveAttribute("aria-activedescendant", (await menu.locator('button[data-active="true"]').getAttribute("id"))!);
+  await expect(editor).toHaveAttribute("aria-controls", (await list.getAttribute("id"))!);
+  await expect(list).not.toHaveAttribute("aria-activedescendant");
   await page.keyboard.type("todo");
   await page.keyboard.press("Enter");
   await expect(editor.locator('ul[data-type="taskList"]')).toHaveCount(1);

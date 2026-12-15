@@ -23203,7 +23203,7 @@
       "to": [
         "tests/browser/slash-menu.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts)."
     },
     {
       "from": "tests/browser/suggestions.spec.ts",
@@ -44864,7 +44864,7 @@
       "to": [
         "tests/browser/page-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Table of contents entries are buttons that scroll to their heading, not links with href=\"#\"."
     },
     {
       "from": "tests/browser/page-chip-atomic.spec.ts",
@@ -45188,7 +45188,7 @@
       "to": [
         "tests/browser/tag-mention.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and tag.save return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace and space IDs before use."
+      "note": "Use createdResult in Playwright setup to check that page.create and tag.save return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace and space IDs before use. The editor carries aria-activedescendant for the highlighted tag, because focus stays in the editor (modules/ui/ui/use-list-owner.ts)."
     },
     {
       "from": "tests/browser/template-property-values.spec.ts",
@@ -52848,7 +52848,7 @@
       "to": [
         "tests/browser/emoji-suggest.spec.ts"
       ],
-      "note": "Require the editor before focusing and selecting the emoji comment range. no-fixed-sleep: Waits for the editor's document change (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Require the editor before focusing and selecting the emoji comment range. no-fixed-sleep: Waits for the editor's document change (tests/browser/frame-signals.ts) instead of fixed pauses. The editor, not the emoji row, carries aria-activedescendant and aria-controls for the chosen emoji and drops them when the row closes, because focus stays in the editor (modules/ui/ui/use-list-owner.ts)."
     },
     {
       "from": "tests/browser/image-annotate.spec.ts",

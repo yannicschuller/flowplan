@@ -456,6 +456,7 @@ export default function SharedEditor({
             }
           }}
           search={slash.mode === "button" ? slash.query : undefined}
+          owner={editor && !editor.isDestroyed ? editor.view.dom : null}
           onSearch={(query) => {
             setSlash({ ...slash, query });
             setSlashActive(0);

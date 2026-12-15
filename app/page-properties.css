@@ -592,7 +592,7 @@ button.page-tag:focus-visible,
   background: var(--bg);
   box-shadow: var(--shadow);
 }
-.tag-picker-list li {
+.tag-picker-option {
   display: flex;
   align-items: center;
   min-height: 32px;
@@ -600,7 +600,7 @@ button.page-tag:focus-visible,
   border-radius: var(--radius-control);
   cursor: pointer;
 }
-.tag-picker-list li.active {
+.tag-picker-option.active {
   background: var(--hover);
 }
 .tag-picker-new {
