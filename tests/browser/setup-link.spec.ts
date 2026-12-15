@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -84,7 +85,7 @@ const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeD
 const pick = (settings: Record<string, unknown>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
 const START = { modulesOff: [], modulesDefault: [], allowSignup: true, publicMinAgeDays: 0, publicDailyLimit: 0 };
 // The code of any JSON (as a website or a newer version would write it).
-const raw = (value: unknown) => `v1.${Buffer.from(JSON.stringify(value), "utf8").toString("base64url")}`;
+const raw = (value: z.JSONType) => `v1.${Buffer.from(JSON.stringify(value), "utf8").toString("base64url")}`;
 const linkTo = (code: string) => `${origin}/#setup?config=${code}`;
 // Opened as a link from outside is: a new load of the app with the link
 // in its address (a change of the hash alone is covered in 1.; before the

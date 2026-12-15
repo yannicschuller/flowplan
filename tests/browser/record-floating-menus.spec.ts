@@ -177,7 +177,7 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
 
 // The editor instance on its element (Tiptap sets it), as far as used here.
 type Chain = {
-  focus: (at?: unknown, options?: { scrollIntoView: boolean }) => Chain;
+  focus: (at?: "start" | "end" | "all" | number | boolean | null, options?: { scrollIntoView: boolean }) => Chain;
   insertContent: (html: string) => Chain;
   setTextSelection: (pos: number) => Chain;
   run: () => boolean;

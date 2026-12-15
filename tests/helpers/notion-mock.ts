@@ -28,8 +28,8 @@ export async function notionMock(token: string) {
   let base = "";
 
   const addChild = (parent: string, blockId: string) => children.set(bare(parent), [...(children.get(bare(parent)) || []), blockId]);
-  const richText = (items: unknown): Json[] =>
-    ((items as Json[]) || []).map((item) => {
+  const richText = (items: Json[] | undefined): Json[] =>
+    (items || []).map((item) => {
       if (item.type === "equation") return { ...item, annotations: { ...ANNOTATIONS }, plain_text: item.equation.expression, href: null };
       if (item.type === "mention") {
         const target = pages.get(bare(item.mention.page.id));
@@ -247,7 +247,7 @@ export async function notionMock(token: string) {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const raw = Buffer.concat(chunks);
-    const send = (status: number, data: unknown) => {
+    const send = (status: number, data: Json) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(data));
     };

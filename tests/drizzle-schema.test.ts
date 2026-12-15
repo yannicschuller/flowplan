@@ -13,7 +13,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-drizzle-sch
 const { database } = await import("../modules/platform/db-driver");
 const { generate, tableSource } = (await import("../scripts/db-drizzle-schema.mjs")) as {
   generate(): Map<string, string>;
-  tableSource(table: unknown): string;
+  tableSource(table: { name: string; primaryKey: string[]; columns: { name: string; type: string; notNull: boolean; default: string | null }[] }): string;
 };
 
 test("the generated files are current", () => {

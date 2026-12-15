@@ -98,7 +98,7 @@ test("the choice is offered and reported only to an app (iOS, Android) that take
   assert.equal(edgeSwipeChoosable(), false);
   const sent: unknown[] = [];
   // Android from 1.0.14: the app keeps a strip of the left edge from the system's back gesture.
-  fakeWindow.FlowplanApp = { platform: "android", version: "1.1.0", edgeSwipe: (mode: unknown, options: unknown) => sent.push([mode, options]) };
+  fakeWindow.FlowplanApp = { platform: "android", version: "1.1.0", edgeSwipe: (mode: "drawer" | "back", options?: { android?: boolean }) => sent.push([mode, options]) };
   assert.equal(edgeSwipeChoosable(), true);
   reportEdgeSwipe();
   // { android: true }: the app only acts on a report that says this
@@ -107,13 +107,13 @@ test("the choice is offered and reported only to an app (iOS, Android) that take
   // An older Android app: not offered.
   fakeWindow.FlowplanApp = { platform: "android", version: "1.0.13" };
   assert.equal(edgeSwipeChoosable(), false);
-  fakeWindow.FlowplanApp = { platform: "desktop", version: "1.1.0", edgeSwipe: (mode: unknown) => sent.push(mode) };
+  fakeWindow.FlowplanApp = { platform: "desktop", version: "1.1.0", edgeSwipe: (mode: "drawer" | "back") => sent.push(mode) };
   assert.equal(edgeSwipeChoosable(), false);
   fakeWindow.FlowplanApp = { platform: "ios", version: "1.0.12" };
   assert.equal(edgeSwipeChoosable(), false);
   // An older app: nothing to call, nothing breaks.
   reportEdgeSwipe();
-  fakeWindow.FlowplanApp = { platform: "ios", version: "1.1.0", edgeSwipe: (mode: unknown) => sent.push(mode) };
+  fakeWindow.FlowplanApp = { platform: "ios", version: "1.1.0", edgeSwipe: (mode: "drawer" | "back") => sent.push(mode) };
   assert.equal(edgeSwipeChoosable(), true);
   reportEdgeSwipe();
   setEdgeSwipePref("back");

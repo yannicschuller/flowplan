@@ -143,11 +143,11 @@ test("a workspace too large for the free heap is refused with what helps (#163)"
   assert.equal(collected, 1);
   assert.throws(
     () => requireAffineMemory(200 * MB, heap, collect),
-    (error: unknown) => {
-      assert.ok(error instanceof HttpError);
-      assert.equal(error.status, 413);
-      assert.match(error.message, new RegExp(`etwa ${200 * AFFINE_MEMORY_FACTOR} MB, frei sind 624 MB`));
-      assert.match(englishMessage(error.message), /^The server does not have enough memory for this AFFiNE workspace: the import needs about 600 MB, 624 MB are free\./);
+    (cause: unknown) => {
+      assert.ok(cause instanceof HttpError);
+      assert.equal(cause.status, 413);
+      assert.match(cause.message, new RegExp(`etwa ${200 * AFFINE_MEMORY_FACTOR} MB, frei sind 624 MB`));
+      assert.match(englishMessage(cause.message), /^The server does not have enough memory for this AFFiNE workspace: the import needs about 600 MB, 624 MB are free\./);
       return true;
     },
   );

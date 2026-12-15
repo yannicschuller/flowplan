@@ -15,9 +15,9 @@ export function check<Ts extends [unknown, ...unknown[]]>(
   numRuns: number,
 ) {
   const params = { seed: SEED, includeErrorInReport: true, numRuns: Math.max(1, Math.round(numRuns * SCALE)) };
-  const report = (error: unknown) => {
+  const report = (cause: unknown) => {
     console.error(`property failed with seed ${SEED} (replay: FC_SEED=${SEED})`);
-    throw error;
+    throw cause;
   };
   try {
     const result = fc.assert(property as fc.IProperty<Ts>, params) as unknown;

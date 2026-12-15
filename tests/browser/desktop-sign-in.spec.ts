@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { openPasswordForm } from "./sign-in-form";
@@ -50,7 +51,7 @@ test("the desktop app signs in through the browser", async ({ browser }, testInf
   const code = handoff.searchParams.get("code");
 
   // The app redeems it with its verifier – a wrong one burns the code.
-  const redeem = (body: unknown) =>
+  const redeem = (body: z.JSONType) =>
     appPage.request.post(`${origin}/api/auth/desktop-redeem`, { headers: { origin }, data: body });
   expect((await redeem({ code, verifier: randomBytes(32).toString("base64url") })).status()).toBe(400);
   expect((await redeem({ code, verifier })).status()).toBe(400);
