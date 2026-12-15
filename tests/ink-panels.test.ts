@@ -146,22 +146,22 @@ test("paper thumbnails: lines keep a minimum width on the screen, crop shows the
   const layout = paperLayout({ template: "lined-college", size: "a4", orientation: "portrait", color: "light" });
   const { layout: small, viewBox } = thumbLayout(layout, { px: 50, minStroke: 1 });
   // 595 pt across 50 px: one pixel is about 11.9 pt.
-  const rule = small.shapes.find((s) => s.type === "line")!;
+  const rule = small.marks.find((s) => s.type === "line")!;
   assert.ok(rule.type === "line" && rule.width > 11 && rule.width < 13);
   assert.equal(viewBox, `0 0 ${layout.width} ${layout.height}`);
   // Half the sheet: half as many points per pixel, half the view.
   const crop = thumbLayout(layout, { px: 50, minStroke: 1, crop: 0.5 });
-  const cropRule = crop.layout.shapes.find((s) => s.type === "line")!;
+  const cropRule = crop.layout.marks.find((s) => s.type === "line")!;
   assert.ok(cropRule.type === "line" && cropRule.width > 5.5 && cropRule.width < 6.5);
   assert.equal(crop.viewBox, `0 0 ${Math.round(layout.width * 50) / 100} ${Math.round(layout.height * 50) / 100}`);
   // Large enough already: unchanged widths; the layout itself is untouched.
   const big = thumbLayout(layout, { px: 5000, minStroke: 0.5 });
-  const largeRule = big.layout.shapes[0];
-  const originalRule = layout.shapes[0];
+  const largeRule = big.layout.marks[0];
+  const originalRule = layout.marks[0];
   assert.equal(largeRule.type, "line");
   assert.equal(originalRule.type, "line");
   assert.equal(largeRule.width, originalRule.width);
   assert.equal(originalRule.width, 0.5);
   const dots = thumbLayout(paperLayout({ template: "dotted", size: "a4", orientation: "portrait", color: "dark" }), { px: 50, minStroke: 1 });
-  assert.ok(dots.layout.shapes.every((s) => s.type === "dot" && s.r > 8));
+  assert.ok(dots.layout.marks.every((s) => s.type === "dot" && s.r > 8));
 });

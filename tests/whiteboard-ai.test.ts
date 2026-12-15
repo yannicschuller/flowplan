@@ -126,7 +126,7 @@ test("mind maps and flowcharts stay within the limits and are laid out", () => {
   assert.ok(map.dropped > 0);
   assert.ok(!map.nodes.some((n) => n.text === "zu tief"));
   assert.equal(map.links.length, map.nodes.length - 1);
-  const { "shapes": branches } = wbAi.structureItems(map, { x: 1000, y: 500 });
+  const { nodeDrafts: branches } = wbAi.structureItems(map, { x: 1000, y: 500 });
   const root = branches[0].item;
   assert.ok(branches.slice(1).every((s) => s.item.x > root.x), "branches to the right of the centre");
   const xs = branches.flatMap(({ item }) => [item.x, item.x + item.w]);

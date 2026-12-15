@@ -35,7 +35,7 @@ test("paper: new sizes, own size and colours", () => {
   for (const color of paper.PAPER_COLORS) {
     const layout = paper.paperLayout({ ...paper.DEFAULT_PAPER, color });
     assert.equal(layout.background, paper.PAPER_TONES[color].background);
-    assert.equal(layout.shapes.length, paper.paperLayout(paper.DEFAULT_PAPER).shapes.length);
+    assert.equal(layout.marks.length, paper.paperLayout(paper.DEFAULT_PAPER).marks.length);
   }
   assert.deepEqual(paper.cleanPaper({ color: "cream", size: "a5" }), { color: "cream", size: "a5" });
   assert.deepEqual(paper.cleanPaper({ color: "pink" }), {});

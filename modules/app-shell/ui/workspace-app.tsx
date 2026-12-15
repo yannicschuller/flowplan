@@ -264,7 +264,7 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import { useCenterPage } from "./use-center-page";
 import type { StoredLayout } from "@/modules/app-shell/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
-import { ListSkeleton, SettingsSkeleton, ViewSkeleton, viewShapeOf } from "@/modules/ui/ui/skeleton";
+import { ListSkeleton, SettingsSkeleton, ViewSkeleton, lastViewTypeOf } from "@/modules/ui/ui/skeleton";
 import { RoutePendingPlaceholder } from "./route-pending";
 import { PageMissing } from "@/modules/documents/ui/page-missing";
 import { classifyError } from "@/modules/shared/error-kinds";
@@ -5615,7 +5615,7 @@ export default function WorkspaceApp({
       commit: boot.instance?.about?.commit ?? "",
       browser: client.app ? [client.app, client.browser].filter(Boolean).join(", ") : [client.browser, client.device].filter(Boolean).join(", "),
       os: client.os,
-      area: feedbackArea({ screen, pageKind: shown?.kind, viewType: shown?.kind === "database" ? viewShapeOf(shown.id) : undefined, record }),
+      area: feedbackArea({ screen, pageKind: shown?.kind, viewType: shown?.kind === "database" ? lastViewTypeOf(shown.id) : undefined, record }),
     };
   };
   const feedback = () => feedbackEntries(boot.instance?.feedback, feedbackContext, t);
@@ -7464,7 +7464,7 @@ export default function WorkspaceApp({
                     inlineIcon={boot.pageIcon === "inline"}
                     cover={!!openingPage?.cover}
                     kind={openingKind === "database" ? "database" : "document"}
-                    view={viewShapeOf(pageId)}
+                    view={lastViewTypeOf(pageId)}
                   />
                 </div>
               </div>

@@ -41,7 +41,7 @@ const pptPara = (p: PptParagraph) => {
     .join("<a:br/>");
   return `<a:p><a:pPr lvl="${level}">${bu}</a:pPr>${runs}</a:p>`;
 };
-const shape = (id: number, ph: string, paras: PptParagraph[]) =>
+const pptTextElement = (id: number, ph: string, paras: PptParagraph[]) =>
   `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Shape ${id}"/><p:cNvSpPr/><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/>${paras.map(pptPara).join("")}</p:txBody></p:sp>`;
 
 // `order`: the slides' order in presentation.xml (indices into `slides`),
@@ -61,9 +61,9 @@ export async function pptx(slides: PptSlide[], options: { order?: number[]; medi
     const n = i + 1;
     let id = 2;
     const tree = [
-      s.title !== undefined ? shape(id++, `<p:ph type="title"/>`, [s.title]) : "",
-      s.body ? shape(id++, `<p:ph idx="1"/>`, s.body) : "",
-      s.box ? shape(id++, "", s.box) : "",
+      s.title !== undefined ? pptTextElement(id++, `<p:ph type="title"/>`, [s.title]) : "",
+      s.body ? pptTextElement(id++, `<p:ph idx="1"/>`, s.body) : "",
+      s.box ? pptTextElement(id++, "", s.box) : "",
       s.table
         ? `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id++}" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblGrid/>${s.table
             .map((row) => `<a:tr h="0">${row.map((cell) => `<a:tc><a:txBody><a:bodyPr/>${pptPara(cell)}</a:txBody></a:tc>`).join("")}</a:tr>`)
@@ -73,7 +73,7 @@ export async function pptx(slides: PptSlide[], options: { order?: number[]; medi
         (_, k) => `<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Picture"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rImg${k}"/></p:blipFill><p:spPr/></p:pic>`,
       ),
       // The slide number placeholder: layout, never content.
-      shape(id++, `<p:ph type="sldNum" idx="12"/>`, [String(n)]),
+      pptTextElement(id++, `<p:ph type="sldNum" idx="12"/>`, [String(n)]),
     ].join("");
     slideParts[`ppt/slides/slide${n}.xml`] =
       `<?xml version="1.0"?><p:sld ${PML}${s.hidden ? ` show="0"` : ""}><p:cSld><p:bg><p:bgPr><a:blipFill><a:blip r:embed="rBg"/></a:blipFill></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${tree}</p:spTree></p:cSld></p:sld>`;
@@ -82,7 +82,7 @@ export async function pptx(slides: PptSlide[], options: { order?: number[]; medi
       .join("")}${s.notes ? `<Relationship Id="rNotes" Type="${REL}/notesSlide" Target="../notesSlides/notesSlide${n}.xml"/>` : ""}</Relationships>`;
     if (s.notes)
       slideParts[`ppt/notesSlides/notesSlide${n}.xml`] =
-        `<?xml version="1.0"?><p:notes ${PML}><p:cSld><p:spTree>${shape(2, `<p:ph type="sldImg"/>`, [])}${shape(3, `<p:ph type="body" idx="1"/>`, s.notes)}${shape(4, `<p:ph type="sldNum" idx="5"/>`, [String(n)])}</p:spTree></p:cSld></p:notes>`;
+        `<?xml version="1.0"?><p:notes ${PML}><p:cSld><p:spTree>${pptTextElement(2, `<p:ph type="sldImg"/>`, [])}${pptTextElement(3, `<p:ph type="body" idx="1"/>`, s.notes)}${pptTextElement(4, `<p:ph type="sldNum" idx="5"/>`, [String(n)])}</p:spTree></p:cSld></p:notes>`;
   });
   return await zip({ ...packageParts, ...options.media, ...options.extra, ...options.media, ...slideParts });
 }

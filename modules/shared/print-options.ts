@@ -65,10 +65,10 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
 export function printOptionsOf(value: unknown): PrintOptions {
   const out: PrintOptions = { ...DEFAULT_PRINT_OPTIONS };
   if (!value || typeof value !== "object") return out;
-  const shape = printOptionsSchema.shape;
-  for (const key of Object.keys(shape) as (keyof PrintOptions)[]) {
-    const parsed = shape[key].safeParse((value as Record<string, JsonValue | undefined>)[key]);
-    if (parsed.success) Object.assign(out, { [key]: parsed.data });
+  const optional = printOptionsSchema.partial();
+  for (const key of printOptionsSchema.keyof().options) {
+    const parsed = optional.safeParse({ [key]: (value as Record<string, JsonValue | undefined>)[key] });
+    if (parsed.success && parsed.data[key] !== undefined) Object.assign(out, { [key]: parsed.data[key] });
   }
   return out;
 }

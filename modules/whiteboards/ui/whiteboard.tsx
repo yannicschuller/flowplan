@@ -118,7 +118,7 @@ import { Select } from "@/modules/ui/ui/select";
 import {
   BoardGrid,
   WhiteboardDefs,
-  WhiteboardShape,
+  WhiteboardItemView,
   connectorGeometry,
   shapePath,
   contentBounds,
@@ -714,7 +714,7 @@ export default function Whiteboard({
   // The arrange menu and the shapes take the arrow keys, Home and End;
   // Escape closes them and goes back to their button (#770). The shapes
   // also open by the shortcut while drawing: they take the focus only when
-  // opened from their button (shapeFocus), and stay open on a press on the
+  // opened from their button (figureMenuFocus), and stay open on a press on the
   // board, as the other tool options do.
   const { ref: arrangeRef, onKeyDown: onArrangeKeyDown } = useMenuKeys<HTMLSpanElement>({ open: arrangeOpen, close: () => setArrangeOpen(false), trigger: arrangeButton, orientation: "both" });
   const arrangeMenuRef = (node: HTMLSpanElement | null) => {
@@ -727,10 +727,10 @@ export default function Whiteboard({
   };
   const figureMenuOpen = editable && tool === "shape" && menuFor === "shape";
   const { ref: figureMenuRef, onKeyDown: figureMenuKeyDown } = useMenuKeys<HTMLDivElement>({ open: figureMenuOpen, close: () => setMenuFor(null), trigger: figureButton, orientation: "both", autoFocus: false, dismissOnOutside: false });
-  const shapeFocus = useRef(false);
+  const figureMenuFocus = useRef(false);
   useLayoutSync(() => {
-    if (figureMenuOpen && shapeFocus.current) focusMenu(figureMenuRef.current);
-    shapeFocus.current = false;
+    if (figureMenuOpen && figureMenuFocus.current) focusMenu(figureMenuRef.current);
+    figureMenuFocus.current = false;
   }, [figureMenuOpen, figureMenuRef]);
   const [diagram, setDiagram] = useState<DiagramPanel | null>(null);
   // The right-docked panels (#722): frames (modules/whiteboards/ui/
@@ -4203,7 +4203,7 @@ export default function Whiteboard({
         aria-label={label}
         title={`${label} (${shortcut})`}
         onClick={() => {
-          if (key === "shape") shapeFocus.current = true;
+          if (key === "shape") figureMenuFocus.current = true;
           pickTool(key);
         }}
       >
@@ -4786,7 +4786,7 @@ export default function Whiteboard({
                 className={`wb-item wb-${item.type}${selection.has(item.id) ? " selected" : ""}${item.locked ? " locked" : ""}${extras.itemClass(item)}${rackItemClass(item)}`}
                 onPointerDown={(e) => onItemDown(e, item)}
               >
-                <WhiteboardShape
+                <WhiteboardItemView
                   item={item}
                   items={byId}
                   pages={cardPagesShown}

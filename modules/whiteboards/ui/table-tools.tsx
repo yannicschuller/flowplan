@@ -9,7 +9,7 @@ import { PaintBucket } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { fillColors, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
-import { cellFill, setFill, tableOwnColors, tableShape } from "@/modules/whiteboards/whiteboard-tables";
+import { cellFill, setFill, tableOwnColors, tableGrid } from "@/modules/whiteboards/whiteboard-tables";
 import { fitBarMenu } from "./item-tools";
 import { BoardColorPicker } from "./board-color-picker";
 
@@ -50,7 +50,7 @@ export function TableTools({
   resize: (rows: number, cols: number) => void;
 }) {
   const t = useT();
-  const { cells, cols } = tableShape(item);
+  const { cells, cols } = tableGrid(item);
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(0);
   listen();

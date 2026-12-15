@@ -172,9 +172,9 @@ test("setting: GitHub by default, the three targets in the schema", async () => 
   const s = await instanceSettings();
   assert.equal(s.feedback, "github");
   assert.equal(s.feedbackForm, null);
-  assert.equal(instanceSettingsSchema.shape.feedback.safeParse("elsewhere").success, false);
-  assert.equal(instanceSettingsSchema.shape.feedbackForm.safeParse({ pageId: "x", viewId: "v" }).success, false);
-  assert.equal(instanceSettingsSchema.shape.feedbackForm.safeParse({ pageId: id(), viewId: "v", extra: 1 }).success, false);
+  assert.equal(instanceSettingsSchema.pick({ feedback: true }).safeParse({ feedback: "elsewhere" }).success, false);
+  assert.equal(instanceSettingsSchema.pick({ feedbackForm: true }).safeParse({ feedbackForm: { pageId: "x", viewId: "v" } }).success, false);
+  assert.equal(instanceSettingsSchema.pick({ feedbackForm: true }).safeParse({ feedbackForm: { pageId: id(), viewId: "v", extra: 1 } }).success, false);
   assert.deepEqual(await feedbackFor(colleague), { target: "github" });
   const boot = (await bootstrap(colleague)) as { instance?: { feedback?: unknown } };
   assert.deepEqual(boot.instance?.feedback, { target: "github" });

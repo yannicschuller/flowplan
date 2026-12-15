@@ -311,7 +311,7 @@ import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { RecordSkeleton, "rememberViewShape" as rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
+import { RecordSkeleton, rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { OptionColorList } from "@/modules/databases/ui/option-color-list";

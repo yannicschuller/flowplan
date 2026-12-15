@@ -12,7 +12,7 @@ import { Select } from "@/modules/ui/ui/select";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { linkTarget } from "@/modules/whiteboards/whiteboard-diagram-model";
 import { followLink, frameContents, hotspots, prototypeFrames } from "@/modules/whiteboards/whiteboard-prototype";
-import { WhiteboardDefs, WhiteboardShape, type PageRef } from "./render";
+import { WhiteboardDefs, WhiteboardItemView, type PageRef } from "./render";
 import { useBoardColors } from "./board-colors";
 import { BOARD_LINK_BADGE } from "./rich-styles";
 import { PLAYER_FRAME } from "./player-styles";
@@ -122,7 +122,7 @@ export function PrototypePlayer({
           <rect x={current.x} y={current.y} width={current.w} height={current.h} fill={colors.fill(current.fill && current.fill !== "transparent" ? current.fill : "#ffffff")} />
           {content.map((item) => (
             <g key={item.id} className={`wb-${item.type}`}>
-              <WhiteboardShape item={{ ...item, proto: undefined }} items={map} pages={pages} />
+              <WhiteboardItemView item={{ ...item, proto: undefined }} items={map} pages={pages} />
             </g>
           ))}
           {spots.map((spot) => {

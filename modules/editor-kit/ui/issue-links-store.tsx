@@ -11,7 +11,7 @@
 //     (decorateIssueStates) from what the store knows; it never asks.
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useRef } from "react";
-import { issueLinkShape } from "@/modules/shared/issue-link-url";
+import { isIssueLinkCandidate } from "@/modules/shared/issue-link-url";
 import { MAX_PREVIEW_URLS, type IssuePreviewResult, type IssueState } from "@/modules/shared/issue-types";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { ago } from "@/modules/ui/ui/format";
@@ -37,7 +37,7 @@ export function subscribeIssueLinks(listener: () => void) {
 
 // Whether a link in the page is one to ask about.
 export function isIssueLink(a: Element | null | undefined): a is HTMLAnchorElement {
-  return !!a && a.matches("a[href]") && issueLinkShape(a.getAttribute("href")) && !!a.closest(ISSUE_LINK_SCOPE) && !a.closest(NOT_TEXT);
+  return !!a && a.matches("a[href]") && isIssueLinkCandidate(a.getAttribute("href")) && !!a.closest(ISSUE_LINK_SCOPE) && !a.closest(NOT_TEXT);
 }
 
 async function load() {
@@ -169,7 +169,7 @@ export function issueStateElement(state: IssueState, kind: string, label: string
 export function decorateIssueStates(root: HTMLElement, label: (state: IssueState) => string): () => void {
   const draw = () => {
     for (const a of root.querySelectorAll<HTMLAnchorElement>('a[href^="https://"]')) {
-      if (!issueLinkShape(a.getAttribute("href")) || a.closest(NOT_TEXT)) continue;
+      if (!isIssueLinkCandidate(a.getAttribute("href")) || a.closest(NOT_TEXT)) continue;
       const result = issuePreviewOf(a.getAttribute("href"));
       const state = result && "state" in result ? result.state : null;
       const current = a.querySelector<HTMLElement>(":scope > .issue-state-icon");

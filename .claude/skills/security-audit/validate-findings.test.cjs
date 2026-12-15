@@ -124,7 +124,7 @@ function assertNoInjectedControlBytes(output) {
   }
 }
 
-function producerShapedFindings() {
+function producerOutputFindings() {
   const demonstrated = confirmed();
   demonstrated.conditions = [{
     kind: "authentication_level",
@@ -162,7 +162,7 @@ test("schema is an actual top-level array with exactly three branches", () => {
 }).catch(failRegistration);
 
 test("accepts a producer-shaped findings document through the CLI", () => {
-  const result = runCli(JSON.stringify(producerShapedFindings()));
+  const result = runCli(JSON.stringify(producerOutputFindings()));
   assert.equal(result.status, 0, cliOutput(result));
   assert.match(result.stdout, /PASS: 3 findings valid/);
 }).catch(failRegistration);
@@ -381,7 +381,7 @@ test("CLI rejects input above the byte limit without an exception trace", () => 
 }).catch(failRegistration);
 
 test("CLI rejects invalid UTF-8 without replacement or an exception trace", () => {
-  const findings = producerShapedFindings();
+  const findings = producerOutputFindings();
   findings[0].execution.payloads = ["INVALID_UTF8"];
   const encoded = Buffer.from(JSON.stringify(findings));
   const marker = Buffer.from("INVALID_UTF8");
@@ -443,7 +443,7 @@ test("does not reflect controls from a failed CLI input path", () => {
 }).catch(failRegistration);
 
 test("CLI rejects lone-surrogate prose without changing payload semantics", () => {
-  const findings = producerShapedFindings();
+  const findings = producerOutputFindings();
   findings[0].title = "\ud800";
   const result = runCli(JSON.stringify(findings));
   const output = cliOutput(result);
@@ -453,7 +453,7 @@ test("CLI rejects lone-surrogate prose without changing payload semantics", () =
 }).catch(failRegistration);
 
 test("CLI rejects Unicode format controls in source paths", () => {
-  const findings = producerShapedFindings();
+  const findings = producerOutputFindings();
   findings[0].trace[0].file = "src/file\u202ename.c";
   const result = runCli(JSON.stringify(findings));
   const output = cliOutput(result);
@@ -488,7 +488,7 @@ test("CLI rejects a symlink without following it", { skip: process.platform === 
   const targetPath = path.join(directory, "target.json");
   const symlinkPath = path.join(directory, "findings.json");
   try {
-    fs.writeFileSync(targetPath, JSON.stringify(producerShapedFindings()));
+    fs.writeFileSync(targetPath, JSON.stringify(producerOutputFindings()));
     fs.symlinkSync(targetPath, symlinkPath);
     const result = spawnSync(process.execPath, [validatorPath, symlinkPath], {
       encoding: "utf8",

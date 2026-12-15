@@ -144,11 +144,11 @@ await mia.getByText("File area", { exact: true }).first().waitFor();
 await sleep(500);
 resume();
 await sleep(800);
-const shape = await moveTo(mia, mia.getByText("File area", { exact: true }).first(), 600);
+const fileAreaBox = await moveTo(mia, mia.getByText("File area", { exact: true }).first(), 600);
 await mia.mouse.down();
 await sleep(120);
 const [dx, dy] = [25, 55];
-await move(mia, shape.x + shape.width / 2 + dx, shape.y + shape.height / 2 + dy, 800);
+await move(mia, fileAreaBox.x + fileAreaBox.width / 2 + dx, fileAreaBox.y + fileAreaBox.height / 2 + dy, 800);
 await mia.mouse.up();
 await sleep(400);
 await mia.mouse.click(1180, 760);
@@ -156,9 +156,9 @@ await jonasCursor;
 await sleep(800);
 cut(4.5);
 // Put the shape back for the next run (not in the video).
-await mia.mouse.move(shape.x + shape.width / 2 + dx, shape.y + shape.height / 2 + dy);
+await mia.mouse.move(fileAreaBox.x + fileAreaBox.width / 2 + dx, fileAreaBox.y + fileAreaBox.height / 2 + dy);
 await mia.mouse.down();
-await move(mia, shape.x + shape.width / 2, shape.y + shape.height / 2, 300);
+await move(mia, fileAreaBox.x + fileAreaBox.width / 2, fileAreaBox.y + fileAreaBox.height / 2, 300);
 await mia.mouse.up();
 await sleep(1500);
 

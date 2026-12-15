@@ -23,7 +23,7 @@ const { command } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { createApiToken } = await import("../modules/auth/api-tokens");
 const { setIssueSyncTransport } = await import("../modules/issues/provider-api");
-const { parseIssueUrl, "issueLinkShape": isIssueLinkCandidate } = await import("../modules/shared/issue-link-url");
+const { parseIssueUrl, isIssueLinkCandidate } = await import("../modules/shared/issue-link-url");
 const { issuePreviews, clearIssuePreviewCache, githubPreview, gitlabPreview, forgejoPreview, plainExcerpt } = await import("../modules/issues/issue-preview");
 const route = await import("../app/api/issue-sync/preview/handler");
 

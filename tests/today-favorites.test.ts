@@ -110,5 +110,5 @@ test("the optimistic overlay adds and removes the Heute favourite at once", () =
 });
 
 test("archives without Heute favourites read as none", () => {
-  assert.deepEqual(archiveSchema.shape.todayFavorites.parse(undefined), []);
+  assert.deepEqual(archiveSchema.pick({ todayFavorites: true }).parse({}).todayFavorites, []);
 });

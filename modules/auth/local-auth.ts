@@ -35,7 +35,7 @@ import { sessionsTable } from "@/modules/platform/db-schema/sessions";
 import { userIdentitiesTable } from "@/modules/platform/db-schema/user-identities";
 import { userTotpTable } from "@/modules/auth/db-schema/user-totp";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { acceptInvites, currentUser, acceptPendingInvites, adminGroup, hash, inviteTokenShape as inviteTokenPattern, rememberPolicy } from "./auth";
+import { acceptInvites, currentUser, acceptPendingInvites, adminGroup, hash, inviteTokenPattern, rememberPolicy } from "./auth";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { acceptInviteLink, inviteLinkOpensSignup, inviteLinkPreview } from "@/modules/workspaces/invite-links";

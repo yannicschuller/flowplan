@@ -7,14 +7,14 @@
 import type { CSSProperties } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 
-export type ViewShape = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart" | "feed" | "form" | "sprint" | "study" | "checklist";
+export type SkeletonViewType = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart" | "feed" | "form" | "sprint" | "study" | "checklist";
 
 const bar = (width: string | number, height?: number, style: CSSProperties = {}) => (
   <span className="sk" style={{ width, ...(!!height && { height }), ...style }} />
 );
 
 // The body of a database view while its data loads (no label, aria-hidden).
-export function ViewShapeBody({ type = "table" }: { type?: ViewShape }) {
+export function ViewSkeletonBody({ type = "table" }: { type?: SkeletonViewType }) {
   switch (type) {
     case "board":
     case "sprint":
@@ -129,11 +129,11 @@ function Frame({ label, className = "", children }: { label: string; className?:
 }
 
 // A database view that is switched to or loads (also inside linked views).
-export function ViewSkeleton({ type }: { type?: ViewShape }) {
+export function ViewSkeleton({ type }: { type?: SkeletonViewType }) {
   const t = useT();
   return (
     <Frame label={t("Ansicht wird geladen …", "Loading view …")} className="skeleton-view">
-      <ViewShapeBody type={type} />
+      <ViewSkeletonBody type={type} />
     </Frame>
   );
 }
@@ -205,26 +205,26 @@ export function SettingsSkeleton() {
 
 // The view a database showed last in this tab, so its placeholder has that
 // shape the next time it opens (only the view type, no content).
-const SHAPE_KEY = "flowplan:view-shape";
-let shapes: Record<string, ViewShape> | null = null;
-function readShapes() {
-  if (shapes) return shapes;
+const VIEW_TYPE_KEY = "flowplan:view-shape";
+let viewTypesByPage: Record<string, SkeletonViewType> | null = null;
+function readViewTypes() {
+  if (viewTypesByPage) return viewTypesByPage;
   try {
-    shapes = JSON.parse(sessionStorage.getItem(SHAPE_KEY) || "{}") || {};
+    viewTypesByPage = JSON.parse(sessionStorage.getItem(VIEW_TYPE_KEY) || "{}") || {};
   } catch {
-    shapes = {};
+    viewTypesByPage = {};
   }
-  return shapes!;
+  return viewTypesByPage!;
 }
-export function rememberViewShape(pageId: string, type: ViewShape) {
-  const all = readShapes();
+export function rememberViewType(pageId: string, type: SkeletonViewType) {
+  const all = readViewTypes();
   if (all[pageId] === type) return;
   all[pageId] = type;
   const keys = Object.keys(all);
   if (keys.length > 200) delete all[keys[0]];
   try {
-    sessionStorage.setItem(SHAPE_KEY, JSON.stringify(all));
+    sessionStorage.setItem(VIEW_TYPE_KEY, JSON.stringify(all));
   } catch {}
 }
-export const viewShapeOf = (pageId: string | null | undefined): ViewShape | undefined =>
-  pageId && typeof window !== "undefined" ? readShapes()[pageId] : undefined;
+export const lastViewTypeOf = (pageId: string | null | undefined): SkeletonViewType | undefined =>
+  pageId && typeof window !== "undefined" ? readViewTypes()[pageId] : undefined;
