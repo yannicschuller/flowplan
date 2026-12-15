@@ -30991,6 +30991,48 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     gap: 4px;
   }
 }
+/* The import's mode (#1175): add, or update by a key column, with the
+   preview of what is updated, added and skipped. */
+.import-mode {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.import-mode legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.import-mode label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.import-mode p {
+  margin: 0;
+}
+.import-mode-update {
+  display: grid;
+  gap: 6px;
+  padding-left: 24px;
+}
+.import-mode-key {
+  flex-wrap: wrap;
+}
+.import-mode-key > span {
+  flex: none;
+}
+.import-mode-preview {
+  display: grid;
+  gap: 2px;
+}
+@media (max-width: 480px) {
+  .import-mode-update {
+    padding-left: 0;
+  }
+}
 /* "Vorhandene Nummern übernehmen?" (#1087): the preview and the choices
    when values become ticket numbers (components/ticket-numbers.tsx). */
 .ticket-takeover {

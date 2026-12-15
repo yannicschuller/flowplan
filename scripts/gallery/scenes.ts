@@ -1769,6 +1769,25 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
     },
   },
+  // Into a database with records (#1175): update existing ones by a key
+  // column, with the preview of what is updated, added and skipped.
+  {
+    id: "database-import-update-by-key",
+    group: "Databases",
+    title: "Import: update by a key column",
+    covers: ["components/import-mapping.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Expenses.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Item,Amount,Paid on\nRent,950,2026-11-02\nPower,52.5,2026-11-05\nRent,900,2026-12-02\n"),
+      });
+      const mapping = dialog(page, "Match the columns");
+      await mapping.getByRole("radio", { name: "Update existing ones (by a key column)" }).check({ timeout: 15_000 });
+      await mapping.getByText(/ updated · /).waitFor({ timeout: 15_000 });
+    },
+  },
   {
     id: "database-view-settings",
     group: "Databases",

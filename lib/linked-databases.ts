@@ -280,6 +280,7 @@ export async function mutateLinkedDatabase(
         "row.update",
         "row.delete",
         "rows.import",
+        "rows.import.match",
         "row.template.save",
         "row.template.default",
         "row.template.delete",

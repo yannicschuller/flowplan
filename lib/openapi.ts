@@ -136,7 +136,7 @@ export const commandActionNames = [
   "row.create", "row.update", "row.delete", "row.move", "row.schedule", "row.access", "row.appearance",
   "row.recurrence", "row.repeat", "row.detachOccurrence", "row.document.sync", "row.document.rescue", "row.snapshot", "row.snapshot.restore",
   "row.template.save", "row.template.default", "row.template.delete", "row.template.apply", "row.trash.restore", "row.trash.purge",
-  "rows.import", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
+  "rows.import", "rows.import.match", "rows.bulk", "rows.transfer", "timeline.cascade", "timeline.link", "timeline.unlink", "timeline.restore",
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
   "notebook.pictures", "notebook.stickers", "notebook.sticker.save", "notebook.sticker.rename", "notebook.sticker.delete", "notebook.sticker.insert", "notebook.templates", "notebook.template.update", "notebook.template.delete",
@@ -2139,6 +2139,15 @@ export const commandActions: ActionDoc[] = [
         .array(z.object({ id: uuid, name: z.string().min(1).max(200), type: z.enum(["text", "number", "date", "checkbox", "url", "id"]), prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional() }))
         .max(80)
         .optional(),
+      match: z
+        .object({
+          fieldId: z.string().max(100).describe("The key property: text, number, date, select, URL, e-mail or phone"),
+          addMissing: z.boolean().optional().describe("Add rows whose key no record has (default true); false skips them"),
+        })
+        .optional()
+        .describe(
+          "#1175 (since 0.14.4): update existing records by a key column instead of only adding. A row whose key (the value of `fieldId`, compared as text without formatting, white space trimmed, letter case counting) matches exactly one record you may change updates that record: the cells the row has are written (an empty value clears it), properties without a cell keep their value. Rows without a match are added (unless `addMissing: false`). Skipped and counted in `skipped`: rows without a key (`noKey`), keys the call has more than once (`duplicateInFile`), keys several records have (`duplicateInDatabase`), records you may only read (`readOnly`) and, with `addMissing: false`, rows without a match (`notAdded`). Records hidden from you are not matched. `contents` and `documents` go only with added records; not with `ticketFloor` (400). The answer adds `updated` (records changed) and `unchanged` (matched, values already so). Changed records run their rules and workflows like an edit. Preview with `rows.import.match`.",
+        ),
       ticketFloor: z
         .number()
         .int()
@@ -2153,6 +2162,30 @@ export const commandActions: ActionDoc[] = [
       imported: z.number().int(),
       newOptions: z.array(z.object({ id: z.string(), name: z.string(), options: z.array(z.string()) })),
       newFields: z.array(z.string()).optional(),
+      updated: z.number().int().optional(),
+      unchanged: z.number().int().optional(),
+      skipped: z
+        .object({ duplicateInFile: z.number().int(), duplicateInDatabase: z.number().int(), noKey: z.number().int(), readOnly: z.number().int(), notAdded: z.number().int() })
+        .optional(),
+    }),
+  },
+  {
+    action: "rows.import.match",
+    summary: "Preview an import that updates records by a key column",
+    description:
+      "#1175 (since 0.14.4): needs edit rights on the database and write access to the key property. For the keys of a file (`keys`, in the form `rows.import` with `match` compares them: text without formatting, white space trimmed; each key once) answers how many match exactly one record you may change (`matched`), one you may only read (`readOnly`), several records (`ambiguous`, the first 10 in `ambiguousKeys`) or none (`missing`). Records hidden from you do not count. Changes nothing.",
+    input: z.object({
+      action: z.literal("rows.import.match"),
+      pageId: uuid.describe("Page ID of the database"),
+      fieldId: z.string().max(100),
+      keys: z.array(z.union([z.string().max(1000), z.number()])).max(100000),
+    }),
+    result: z.object({
+      matched: z.number().int(),
+      readOnly: z.number().int(),
+      ambiguous: z.number().int(),
+      missing: z.number().int(),
+      ambiguousKeys: z.array(z.string()),
     }),
   },
   {

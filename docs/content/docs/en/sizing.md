@@ -44,6 +44,16 @@ When someone changes records, other open tabs fetch only the changed, added and 
 
 Measured with 70,000 records of 12 properties (SQLite): opening a table sends about 14 KB (compressed) instead of about 4 MB, each further 200 records take about 30 ms on the server, and a change reaches the other tabs as about 1.5 KB instead of the whole database.
 
+### Repeating large imports {since=0.14.4}
+
+When you repeat a large import – an order overview of 60,000 rows you are still trying out, say – take the ways in this order:
+
+- **Update by a key column**: in the [CSV or Excel import](/import-export-versions#import) into a database with records, choose **Update existing ones (by a key column)**. The database does not grow; only changed values are written, new rows are added.
+- **Deleting the records and importing again**: deleted records sit in the [trash](/pages-and-spaces#trash) and keep taking space until it is emptied or their period (30 days by default) runs out. The [version history](/import-export-versions#version-history) also keeps the state before the import for as long as versions are kept.
+- **Deleting a whole test database** is the cleanest reset: it goes to the trash with all its records and versions, and **Delete permanently** frees the space at once. So try things out in a database of their own instead of filling the real one several times.
+
+How updating works: the **Key column** is a column that goes into a text, number, date, select, URL, e-mail or phone property. The text is compared without formatting and without spaces at the ends; letter case counts. When a key matches exactly one record, the row changes only that record's mapped properties; its content and other properties stay. An empty cell keeps the value unless **Clear empty cells** is on. Rows without a match become new records as long as **Add new ones** is on. Nothing is guessed: when a key appears more than once in the file or several records have it, those rows are skipped, as are rows without a key and records that are read-only for you; records you may not see do not count as matches. Before, the dialog shows how many records are updated, added and skipped, with the duplicate keys; afterwards a notice says the same. Large files go in steps of 5,000. Ticket numbers and a content column go only into new records. Changed records show “imported” in their activity, rules and workflows run as for a change by hand.
+
 ## Recommendations
 
 Guide values for people active at the same time at peak. Plan memory generously for imports, exports and text recognition of scanned PDFs.

@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Datenbank-Import: Eine CSV- oder Excel-Datei kann bestehende Einträge nach einer Schlüsselspalte (etwa der Bestellnummer) aktualisieren, statt nur neue anzulegen – mit Vorschau und ohne zu raten: doppelte Schlüssel werden genannt und übersprungen.",
+  "en": "Database import: a CSV or Excel file can update existing records by a key column (an order number, say) instead of only adding new ones – with a preview and without guessing: duplicate keys are named and skipped.",
+  "issues": [
+    1175
+  ]
+}
