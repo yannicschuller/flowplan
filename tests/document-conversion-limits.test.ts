@@ -169,8 +169,10 @@ test("htmlJson's time grows in proportion to the number of blocks", () => {
   const time = (n: number) => {
     const html = "<p>w</p>".repeat(n);
     htmlJson(html);
+    // Best of four: a busy CI runner or a collection of the large heap can
+    // slow one run by half, which alone crossed the bound (8x blocks, 11.5x time).
     let best = Infinity;
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       const t0 = performance.now();
       htmlJson(html);
       best = Math.min(best, performance.now() - t0);
