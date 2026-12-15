@@ -45079,7 +45079,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome."
+      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout."
     },
     {
       "from": "tests/browser/content-reports.spec.ts",
