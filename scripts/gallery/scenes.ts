@@ -2903,6 +2903,7 @@ const dialogScenes: Scene[] = [
     id: "add-space",
     group: "Dialogs",
     title: "Add a space",
+    covers: ["modules/app-shell/ui/new-space-dialog.tsx"],
     path: "#home",
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);

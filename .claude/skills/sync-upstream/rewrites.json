@@ -77844,6 +77844,17 @@
         "modules/app-shell/ui/version-history-dialog.tsx"
       ],
       "note": "Untangle (workspace-app): VersionHistoryDialog owns the \"Version history\" dialog (save the current version, list the snapshots, show changes, restore). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to that dialog into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/new-space-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): NewSpaceDialog owns the \"Add space\" dialog (name, look, private, encrypted space with its key setup). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to that dialog into this component."
     }
   ]
 }

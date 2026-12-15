@@ -258,6 +258,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/new-space-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/page-tree-row.tsx": [
    "app-shell",
    "shared"

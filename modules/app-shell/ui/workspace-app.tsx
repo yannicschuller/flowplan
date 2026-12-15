@@ -47,7 +47,7 @@ import {
   notificationUrl,
   type PageLocation,
 } from "@/modules/ui/page-location";
-import { SpaceAppearance, SpaceIcon, SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
+import { SpaceIcon, SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
 import type { OnboardingStep } from "@/modules/onboarding/ui/onboarding";
 import { FindInPage } from "./find-in-page";
@@ -330,7 +330,7 @@ import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
 import { loadCatalog, loadedCatalog } from "@/modules/templates/template-catalog-client";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers, useDecryptedTitles } from "@/modules/auth/ui/e2ee";
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
-import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
+import { encryptTitle, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { conversationTitle, parseChatHash, type ChatPlace } from "@/modules/chat/chat-client";
 import { knownConversation as knownChat } from "@/modules/chat/ui/chat-store";
@@ -479,6 +479,7 @@ import { usePageSelection } from "./use-page-selection";
 import { SaveTemplateDialog } from "./templates/save-template-dialog";
 import { TemplateGallery } from "./templates/template-gallery";
 import { VersionHistoryDialog } from "./version-history-dialog";
+import { NewSpaceDialog } from "./new-space-dialog";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -7892,113 +7893,29 @@ export default function WorkspaceApp({
           onClose={() => setNewWorkspace(false)}
         />
       )}
-      <Modal sheet
-        open={newSpace}
-        onClose={() => setNewSpace(false)}
-        title={t("Bereich hinzufügen", "Add space")}
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (encryptedSpace) {
-              // Keys first: set up or unlock, then the space key is made here.
-              try {
-                const identity = await loadIdentity(boot.user.id);
-                if (identity === undefined) return;
-                if (!identity) return setE2eeDialog("setup");
-                if (!e2eeState.unlocked) return setE2eeDialog("unlock");
-                const id = await createEncryptedSpace({
-                  workspaceId: boot.workspace.id,
-                  name: spaceName,
-                  icon: spaceIcon,
-                  iconColor: spaceColor,
-                  encryptTitles,
-                });
-                setNewSpace(false);
-                setEncryptedSpace(false);
-                await refresh();
-                openSpace(id).catch(backgroundFailure("space key preload"));
-              } catch (error) {
-                notifyError(error);
-              }
-              return;
-            }
-            const r = await act({
-              action: "space.create",
-              workspaceId: boot.workspace.id,
-              name: spaceName,
-              private: privateSpace,
-              icon: spaceIcon,
-              iconColor: spaceColor,
-            });
-            if (r) setNewSpace(false);
-          }}
-        >
-          <label>
-            {t("Name", "Name")}
-            <input
-              autoFocus
-              required
-              value={spaceName}
-              onChange={(e) => setSpaceName(e.target.value)}
-            />
-          </label>
-          <SpaceAppearance
-            icon={spaceIcon}
-            color={spaceColor}
-            onChange={(icon, color) => {
-              setSpaceIcon(icon);
-              setSpaceColor(color);
-            }}
-          />
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={privateSpace}
-              onChange={(e) => setPrivateSpace(e.target.checked)}
-            />
-            {t("Privater Bereich", "Private space")}
-          </label>
-          <p className="muted">
-            {t("Private Bereiche sind nur für dich und ausdrücklich berechtigte Mitglieder sichtbar.", "Private spaces are only visible to you and members with explicit access.")}
-          </p>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              name="encrypted-space"
-              checked={encryptedSpace}
-              onChange={(e) => setEncryptedSpace(e.target.checked)}
-            />
-            <LockKey size={14} /> {t("Verschlüsselter Bereich", "Encrypted space")}
-          </label>
-          {encryptedSpace && (
-            <div className="e2ee-create-note flex flex-col gap-fixed-8">
-              <label className="checkbox-label">
-                <input type="checkbox" checked={encryptTitles} onChange={(e) => setEncryptTitles(e.target.checked)} />
-                {t("Titel verschlüsseln", "Encrypt titles")}
-              </label>
-              <p className="muted">
-                {t(
-                  "Ende-zu-Ende-verschlüsselt: Inhalte, Dateien und auf Wunsch Titel werden im Browser verschlüsselt; der Server und Sicherungen enthalten nur Chiffretext. Sichtbar bleiben Seitenstruktur, Größen, Zeitpunkte und Mitglieder. Nur Dokumente – keine Datenbanken, Kommentare, Suche, KI, Freigabelinks oder Veröffentlichung.",
-                  "End-to-end encrypted: content, files and optionally titles are encrypted in the browser; the server and backups hold only ciphertext. Page structure, sizes, times and members stay visible. Documents only – no databases, comments, search, AI, share links or publishing.",
-                )}
-              </p>
-              <p className="e2ee-warning flex gap-fixed-8 items-start m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] rounded-[theme(--spacing-fixed-8)]">
-                {t(
-                  "Wer Passphrase und Wiederherstellungsschlüssel verliert, verliert den Zugang zu den Daten. Niemand kann sie wiederherstellen.",
-                  "Whoever loses passphrase and recovery key loses access to the data. Nobody can restore it.",
-                )}
-              </p>
-            </div>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={() => setNewSpace(false)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button className="button primary">{t("Bereich erstellen", "Create space")}</button>
-          </div>
-        </form>
-      </Modal>
+      <NewSpaceDialog
+        newSpace={newSpace}
+        setNewSpace={setNewSpace}
+        t={t}
+        encryptedSpace={encryptedSpace}
+        boot={boot}
+        setE2eeDialog={setE2eeDialog}
+        e2eeState={e2eeState}
+        spaceName={spaceName}
+        spaceIcon={spaceIcon}
+        spaceColor={spaceColor}
+        encryptTitles={encryptTitles}
+        setEncryptedSpace={setEncryptedSpace}
+        refresh={refresh}
+        notifyError={notifyError}
+        act={act}
+        privateSpace={privateSpace}
+        setSpaceName={setSpaceName}
+        setSpaceIcon={setSpaceIcon}
+        setSpaceColor={setSpaceColor}
+        setPrivateSpace={setPrivateSpace}
+        setEncryptTitles={setEncryptTitles}
+      />
       <TemplateGallery
         templates={templates}
         setTemplates={setTemplates}
