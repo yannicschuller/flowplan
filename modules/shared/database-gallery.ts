@@ -39,7 +39,7 @@ export function galleryImage(
   fields: Field[],
   authorizedImages: ReadonlySet<string>,
 ): string | undefined {
-  const authorized = (url: unknown): url is string => typeof url === "string" && authorizedImages.has(url);
+  const authorized = <T>(url: T): url is T & string => typeof url === "string" && authorizedImages.has(url);
   if (config.cover === "auto") return [row.cover, row.preview?.image].find(authorized);
   const value =
     config.cover === "record"

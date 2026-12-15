@@ -172,14 +172,14 @@ export function tagColorFrom(raw: z.JSONType | undefined): PageTagColor {
 }
 
 // The text of a value for search, frontmatter and lists; people by name.
-export function propertyText(def: Pick<PagePropertyDef, "type">, value: unknown, people?: (id: string) => string | undefined): string {
+export function propertyText<T>(def: Pick<PagePropertyDef, "type">, value: T, people?: (id: string) => string | undefined): string {
   if (value === null || value === undefined || value === "") return "";
   if (def.type === "checkbox") return value ? "true" : "false";
   if (Array.isArray(value)) return value.map((v) => propertyText({ type: "text" }, v)).filter(Boolean).join(", ");
   if ((def.type === "person" || def.type === "created_by" || def.type === "updated_by") && people) return people(String(value)) ?? "";
   return String(value);
 }
-export const isEmptyValue = (value: unknown) =>
+export const isEmptyValue = <T>(value: T) =>
   value === null || value === undefined || value === "" || value === false || (Array.isArray(value) && !value.length);
 
 // ---- Search tokens ----

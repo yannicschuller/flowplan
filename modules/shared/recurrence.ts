@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { Temporal, hasOffset, isTimed, validDateValue, validZone } from "@/modules/shared/date-values";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -178,7 +179,7 @@ export const repeatSchema = z.object({
   timeZone: z.string().max(100).refine(validZone, "Ungültige Zeitzone.").optional(),
 });
 export type RepeatRule = z.infer<typeof repeatSchema>;
-export function parseRepeat(raw: unknown): RepeatRule | null {
+export function parseRepeat(raw: JsonValue | undefined): RepeatRule | null {
   if (!raw || typeof raw !== "string") return null;
   try {
     const parsed = repeatSchema.safeParse(JSON.parse(raw));

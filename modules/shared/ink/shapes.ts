@@ -34,7 +34,7 @@ export const SHAPE_LIMITS = { corners: 8, starPoints: 12 };
 
 const COLOR = /^#[0-9a-f]{6}$/i;
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const finite = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+const finite = (n: JsonValue | undefined): n is number => typeof n === "number" && Number.isFinite(n);
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const coord = (n: number) => r2(clamp(n, -1e5, 1e5));
 const rad = (deg: number) => (deg * Math.PI) / 180;
@@ -47,13 +47,13 @@ export const normDeg = (deg: number) => {
 
 // A stored shape checked, or undefined when it is unusable (the stroke then
 // stays a plain stroke).
-export function cleanShape(raw: unknown): InkShape | undefined {
+export function cleanShape(raw: JsonValue | undefined): InkShape | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const s = raw as Record<string, JsonValue | undefined>;
   const style: Partial<InkShape> = {};
   if (typeof s.fill === "string" && COLOR.test(s.fill)) style.fill = s.fill.toLowerCase();
   if (s.dash === "dash" || s.dash === "dot") style.dash = s.dash;
-  const flat = (list: unknown, min: number, max: number) => {
+  const flat = (list: JsonValue | undefined, min: number, max: number) => {
     if (!Array.isArray(list) || list.length % 2 || list.length < min * 2 || list.length > max * 2 || !list.every(finite)) return null;
     return list.map(coord);
   };

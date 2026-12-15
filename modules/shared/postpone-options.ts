@@ -40,6 +40,7 @@
 //
 // Pure: no database, no browser – the server validates with it, the menu
 // and tests/postpone-options-1031.test.ts compute with it.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
@@ -86,7 +87,7 @@ export const DEFAULT_POSTPONE_OPTIONS: readonly PostponeOption[] = [
 
 // What a stored value (a JSON text or a list) means: every option once, in
 // the fixed order; an option missing or not readable has its default.
-export function postponeOptionsOf(value: unknown): PostponeOption[] {
+export function postponeOptionsOf(value: JsonValue | readonly PostponeOption[] | undefined): PostponeOption[] {
   let list: unknown = value;
   if (typeof value === "string") {
     try {

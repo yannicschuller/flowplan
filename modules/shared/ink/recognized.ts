@@ -12,7 +12,7 @@ export const RECOGNIZED_LIMITS = {
   convert: 2000,
 };
 
-export function cleanRecognizedText(value: unknown, max = RECOGNIZED_LIMITS.surface): string {
+export function cleanRecognizedText(value: JsonValue | undefined, max = RECOGNIZED_LIMITS.surface): string {
   if (typeof value !== "string") return "";
   return (
     value
@@ -29,7 +29,7 @@ export function cleanRecognizedText(value: unknown, max = RECOGNIZED_LIMITS.surf
 }
 
 // Page key → text (PDF files: one entry per page). Keys like ink page keys.
-export function cleanRecognizedMap(value: unknown, total = RECOGNIZED_LIMITS.file): Record<string, string> {
+export function cleanRecognizedMap(value: JsonValue | undefined, total = RECOGNIZED_LIMITS.file): Record<string, string> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const entries: [string, string][] = [];
   let used = 0;

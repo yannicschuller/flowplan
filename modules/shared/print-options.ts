@@ -8,7 +8,7 @@
 // no database – the dialog (modules/import-export/ui/print-dialog.tsx), the print copy
 // (modules/ui/ui/print-page.ts), the server's print view and the tests use it.
 import { z } from "zod";
-import type { JsonValue } from "@/modules/shared/json-value";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 
 export const PAPER_SIZES = ["auto", "a4", "letter"] as const;
 export const TITLE_SIZES = ["small", "normal", "large"] as const;
@@ -62,7 +62,7 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
 
 // Whatever was stored or sent: each known key that is valid, the default
 // for the rest (an older or newer set of options still reads).
-export function printOptionsOf(value: unknown): PrintOptions {
+export function printOptionsOf(value: JsonValue | undefined): PrintOptions {
   const out: PrintOptions = { ...DEFAULT_PRINT_OPTIONS };
   if (!value || typeof value !== "object") return out;
   const optional = printOptionsSchema.partial();
@@ -79,7 +79,7 @@ export const PRINT_PRESET_LIMITS = { presets: 30, name: 60 };
 export const printPresetSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().trim().min(1).max(PRINT_PRESET_LIMITS.name),
-  options: z.unknown(),
+  options: parsedJson.optional(),
 });
 export type PrintPreset = { id: string; name: string; options: PrintOptions };
 export const printPresetsSchema = z.array(printPresetSchema).max(PRINT_PRESET_LIMITS.presets);
@@ -94,7 +94,7 @@ export const normalizePreset = (preset: z.infer<typeof printPresetSchema>): Prin
   options: printOptionsOf(preset.options),
 });
 // A stored list: unreadable entries are left out.
-export function presetsOf(value: unknown): PrintPreset[] {
+export function presetsOf(value: JsonValue | undefined): PrintPreset[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const out: PrintPreset[] = [];

@@ -1,6 +1,6 @@
 import { foldName } from "@/modules/shared/fold-name";
 
-export function cellText(value: unknown): string {
+export function cellText<T>(value: T): string {
   if (value === null || value === undefined) return "";
   if (Array.isArray(value)) return value.map(cellText).join(", ");
   if (typeof value === "object") return JSON.stringify(value);

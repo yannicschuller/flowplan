@@ -5,6 +5,7 @@
 //
 // Safe for the browser: no server imports.
 
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { z } from "zod";
 
 export const TITLE_LIMITS = {
@@ -24,7 +25,7 @@ export const TITLE_LIMITS = {
 // list marker or "Titel:" in front, no period at the end, at most `max`
 // characters (TITLE_LIMITS.title unless the workflow node "KI: Titel
 // erzeugen" asks for another length; cut at a word).
-export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): string {
+export function cleanTitle(raw: JsonValue | undefined, max: number = TITLE_LIMITS.title): string {
   if (typeof raw !== "string") return "";
   let text = raw
     // Control and direction characters.
@@ -52,15 +53,15 @@ export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): stri
 // model ignores that – as up to TITLE_LIMITS.count different, clean titles,
 // none equal to the current one, each at most `max` characters.
 export function parseTitles(answer: z.JSONType | undefined, current = "", max: number = TITLE_LIMITS.title): string[] {
-  let list: unknown[] = [];
+  let list: JsonValue[] = [];
   const json = typeof answer === "string" ? extractJsonSafe(answer) : answer;
   if (Array.isArray(json)) list = json;
-  else if (json && typeof json === "object" && Array.isArray((json as { titles?: unknown }).titles)) list = (json as { titles: unknown[] }).titles;
+  else if (json && typeof json === "object" && Array.isArray((json as { titles?: unknown }).titles)) list = (json as { titles: JsonValue[] }).titles;
   else if (typeof answer === "string") list = answer.replace(/^```[\w-]*\n?|```$/g, "").split("\n");
   const seen = new Set([current.trim().toLocaleLowerCase()]);
   const titles: string[] = [];
   for (const item of list) {
-    const title = cleanTitle(typeof item === "object" && item ? (item as { title?: unknown }).title : item, max);
+    const title = cleanTitle(typeof item === "object" && item ? (item as { title?: JsonValue }).title : item, max);
     const key = title.toLocaleLowerCase();
     if (!title || seen.has(key)) continue;
     seen.add(key);

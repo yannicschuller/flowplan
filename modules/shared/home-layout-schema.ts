@@ -243,7 +243,7 @@ export function defaultLayout(): HomeLayout {
 // Any stored or received value as a valid layout. Version 0 (before the
 // version field) was a plain list of widgets; a newer version than this
 // code knows falls back to the default instead of losing data on save.
-export function parseLayout(raw: unknown): HomeLayout {
+export function parseLayout(raw: JsonValue | undefined): HomeLayout {
   let value = raw;
   if (typeof value === "string") {
     try {
@@ -254,7 +254,7 @@ export function parseLayout(raw: unknown): HomeLayout {
   }
   if (Array.isArray(value)) value = { version: LAYOUT_VERSION, widgets: value };
   if (!value || typeof value !== "object") return defaultLayout();
-  const input = value as { version?: unknown; widgets?: unknown; appearance?: unknown };
+  const input = value as { version?: JsonValue; widgets?: JsonValue; appearance?: JsonValue };
   if (input.version !== undefined && input.version !== LAYOUT_VERSION) return defaultLayout();
   const widgets: HomeWidget[] = [];
   const ids = new Set<string>();
@@ -275,7 +275,7 @@ export function parseLayout(raw: unknown): HomeLayout {
     appearance: appearance.success ? appearance.data : repairAppearance(input.appearance),
   };
 }
-function parseWidget(item: z.JSONType | undefined): HomeWidget | null {
+function parseWidget(item: JsonValue | undefined): HomeWidget | null {
   const parsed = widgetSchema.safeParse(item);
   if (parsed.success) return parsed.data as HomeWidget;
   if (!item || typeof item !== "object") return null;
@@ -293,7 +293,7 @@ function parseWidget(item: z.JSONType | undefined): HomeWidget | null {
   const config = schema.safeParse(kept);
   return config.success ? ({ id, kind, size, config: config.data } as HomeWidget) : null;
 }
-function repairAppearance(raw: unknown): HomeAppearance {
+function repairAppearance(raw: JsonValue | undefined): HomeAppearance {
   const out = appearanceDefaults();
   if (!raw || typeof raw !== "object") return out;
   const appearanceFields = appearanceSchema.shape;

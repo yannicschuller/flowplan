@@ -7,12 +7,13 @@
 // The ranges nest, so a narrower choice never shows something a wider one
 // hides: overdue ⊂ today ⊂ week ⊂ dated. "Heute" and "Nächste 7 Tage"
 // keep what is overdue, as that is due by then too.
+import { z } from "zod";
 export const DUE_RANGES = ["any", "overdue", "today", "week", "dated", "undated"] as const;
 export type DueRange = (typeof DUE_RANGES)[number];
 
 export const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 // A day as a task or record keeps it, or null for anything else.
-export const isoDayOf = (value: unknown): string | null => (typeof value === "string" && ISO_DAY.test(value) ? value : null);
+export const isoDayOf = z.string().regex(ISO_DAY).nullable().catch(null).parse;
 
 export function addDays(day: string, days: number) {
   const d = new Date(`${day}T00:00:00Z`);

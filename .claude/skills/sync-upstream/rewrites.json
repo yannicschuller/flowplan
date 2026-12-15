@@ -78910,6 +78910,259 @@
         "modules/app-shell/ui/breadcrumb-bar.tsx"
       ],
       "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
+    },
+    {
+      "from": "modules/shared/aliases.ts",
+      "names": [
+        "aliasName",
+        "aliasInput",
+        "aliasList"
+      ],
+      "to": [
+        "modules/shared/aliases.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. aliasList is the zod schema aliasInput: a comma separated string or a list of strings and numbers, other items dropped, trimmed, deduplicated and capped as before."
+    },
+    {
+      "from": "modules/shared/cell-text.ts",
+      "names": [
+        "cellText"
+      ],
+      "to": [
+        "modules/shared/cell-text.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/database-gallery.ts",
+      "names": [
+        "galleryImage"
+      ],
+      "to": [
+        "modules/shared/database-gallery.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/device-prompts.ts",
+      "names": [
+        "clean",
+        "deviceSummaryMarkdown"
+      ],
+      "to": [
+        "modules/shared/device-prompts.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/due-range.ts",
+      "names": [
+        "isoDayOf"
+      ],
+      "to": [
+        "modules/shared/due-range.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. isoDayOf is a zod parse: an ISO day string or null."
+    },
+    {
+      "from": "modules/shared/file-cells.ts",
+      "names": [
+        "fileCell",
+        "fileUrls",
+        "mapFileCell"
+      ],
+      "to": [
+        "modules/shared/file-cells.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. fileUrls is the zod schema fileCell: a string becomes a one-item list (empty string: none), a list keeps its non-empty strings, anything else is []."
+    },
+    {
+      "from": "modules/shared/home-layout-schema.ts",
+      "names": [
+        "parseLayout",
+        "parseWidget",
+        "repairAppearance"
+      ],
+      "to": [
+        "modules/shared/home-layout-schema.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/ink/fonts.ts",
+      "names": [
+        "isInkFont"
+      ],
+      "to": [
+        "modules/shared/ink/fonts.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/ink/model.ts",
+      "names": [
+        "finite",
+        "cleanRec",
+        "cleanItem",
+        "cleanSource",
+        "parseInk"
+      ],
+      "to": [
+        "modules/shared/ink/model.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/ink/recognized.ts",
+      "names": [
+        "cleanRecognizedText",
+        "cleanRecognizedMap"
+      ],
+      "to": [
+        "modules/shared/ink/recognized.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/ink/shapes.ts",
+      "names": [
+        "finite",
+        "cleanShape"
+      ],
+      "to": [
+        "modules/shared/ink/shapes.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/marketplace-handover.ts",
+      "names": [
+        "submitReady",
+        "isSubmitReady",
+        "parseTemplateMessage"
+      ],
+      "to": [
+        "modules/shared/marketplace-handover.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. isSubmitReady checks the message with a zod object schema; parseTemplateMessage is the schema's parse with null as fallback."
+    },
+    {
+      "from": "modules/shared/notebook-paper.ts",
+      "names": [
+        "cleanCustomSize",
+        "cleanPaperImage",
+        "cleanPaper",
+        "fullPaper"
+      ],
+      "to": [
+        "modules/shared/notebook-paper.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/option-colors.ts",
+      "names": [
+        "isOptionColor"
+      ],
+      "to": [
+        "modules/shared/option-colors.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/page-properties.ts",
+      "names": [
+        "propertyText",
+        "isEmptyValue"
+      ],
+      "to": [
+        "modules/shared/page-properties.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/pdf-links.ts",
+      "names": [
+        "PdfDocLike",
+        "linkBox",
+        "pdfName",
+        "resolveDest",
+        "namedTarget",
+        "RawAnnotation",
+        "RawOutline"
+      ],
+      "to": [
+        "modules/shared/pdf-links.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. The destination kind and left coordinate of an explicit destination are read with zod schemas."
+    },
+    {
+      "from": "modules/shared/postpone-options.ts",
+      "names": [
+        "postponeOptionsOf"
+      ],
+      "to": [
+        "modules/shared/postpone-options.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/print-options.ts",
+      "names": [
+        "printOptionsOf",
+        "printPresetSchema",
+        "presetsOf"
+      ],
+      "to": [
+        "modules/shared/print-options.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. A preset's options are parsedJson instead of z.unknown()."
+    },
+    {
+      "from": "modules/shared/recurrence.ts",
+      "names": [
+        "parseRepeat"
+      ],
+      "to": [
+        "modules/shared/recurrence.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/task-status.ts",
+      "names": [
+        "isStoredStatus",
+        "isTaskSymbol",
+        "isContinuedShown"
+      ],
+      "to": [
+        "modules/shared/task-status.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/title-shared.ts",
+      "names": [
+        "cleanTitle",
+        "parseTitles"
+      ],
+      "to": [
+        "modules/shared/title-shared.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/shared/toolbar-layout.ts",
+      "names": [
+        "isToolbarItem",
+        "isGroupableItem",
+        "toolbarLayoutOf",
+        "parsedToolbarLayout"
+      ],
+      "to": [
+        "modules/shared/toolbar-layout.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     }
   ]
 }

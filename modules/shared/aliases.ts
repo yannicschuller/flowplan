@@ -5,6 +5,8 @@
 // mentions find an item by its aliases like by its title.
 import type { Frontmatter } from "@/modules/shared/frontmatter";
 import type { Field } from "./types";
+import { z } from "zod";
+import { anyNumber } from "@/modules/shared/stored-object";
 
 export const MAX_ALIASES = 10;
 export const MAX_ALIAS_LENGTH = 100;
@@ -15,20 +17,24 @@ export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "
 
 // Trimmed, empty ones dropped, duplicates (ignoring case) removed. Lenient:
 // imports pass anything, and a string is split at commas.
-export function aliasList(value: unknown): string[] {
-  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const item of raw) {
-    if (typeof item !== "string" && typeof item !== "number") continue;
-    const alias = String(item).replace(/\s+/g, " ").trim().slice(0, MAX_ALIAS_LENGTH);
-    if (!alias || seen.has(fold(alias))) continue;
-    seen.add(fold(alias));
-    out.push(alias);
-    if (out.length >= MAX_ALIASES) break;
-  }
-  return out;
-}
+const aliasName = z.union([z.string(), anyNumber]).optional().catch(undefined);
+const aliasInput = z
+  .union([z.array(aliasName), z.string().transform((text) => text.split(","))])
+  .catch([])
+  .transform((raw) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      if (item === undefined) continue;
+      const alias = String(item).replace(/\s+/g, " ").trim().slice(0, MAX_ALIAS_LENGTH);
+      if (!alias || seen.has(fold(alias))) continue;
+      seen.add(fold(alias));
+      out.push(alias);
+      if (out.length >= MAX_ALIASES) break;
+    }
+    return out;
+  });
+export const aliasList = aliasInput.parse;
 
 export const aliasField = (fields: Field[]) => fields.find((f) => f.type === "aliases");
 export const recordAliases = (fields: Field[], cells: Record<string, unknown>) => {
