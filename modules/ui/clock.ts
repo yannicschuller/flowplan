@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { displayTime, displayDateTime } from "@/modules/shared/display-date";
 import { DEFAULT_CLOCK, clockHours, clockPrefOf, withClock, type ClockHours, type ClockPref } from "@/modules/shared/clock-pref";
 
@@ -13,9 +14,9 @@ const changed = () => {
 
 // The device's 24-hour setting as an app reports it (null: no app, or an
 // app that does not say).
-export function deviceHours24(host: unknown = typeof window === "undefined" ? undefined : window): boolean | null {
-  const w = host as { FlowplanApp?: { hours24?: unknown }; FlowplanDesktop?: { hours24?: unknown } } | undefined;
-  const value = w?.FlowplanApp?.hours24 ?? w?.FlowplanDesktop?.hours24;
+type ClockHost = Window & { FlowplanApp?: { hours24?: z.JSONType }; FlowplanDesktop?: { hours24?: z.JSONType } };
+export function deviceHours24(host: ClockHost | undefined = typeof window === "undefined" ? undefined : window): boolean | null {
+  const value = host?.FlowplanApp?.hours24 ?? host?.FlowplanDesktop?.hours24;
   return typeof value === "boolean" ? value : null;
 }
 export function clockPref(): ClockPref {
@@ -23,13 +24,13 @@ export function clockPref(): ClockPref {
 }
 // The first bootstrap, before anything renders (no one to tell yet).
 let primed = false;
-export function primeClockPref(value: unknown) {
+export function primeClockPref(value: z.JSONType | undefined) {
   if (primed || value === undefined) return;
   primed = true;
   pref = clockPrefOf(value);
 }
 // Later bootstraps and the settings.
-export function setClockPrefLocal(value: unknown) {
+export function setClockPrefLocal(value: z.JSONType | undefined) {
   primed = true;
   const next = clockPrefOf(value);
   if (next === pref) return;

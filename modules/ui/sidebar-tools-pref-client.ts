@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { listDelta, type ListDelta } from "@/modules/shared/list-delta";
 import { hiddenSidebarToolsOf, sameHiddenSidebarTools, type SidebarToolId } from "@/modules/shared/sidebar-tools-pref";
@@ -14,7 +15,7 @@ const emit = () => listeners.forEach((listener) => listener());
 export function hiddenSidebarTools(): SidebarToolId[] {
   return current;
 }
-function setLocal(value: unknown) {
+function setLocal(value: z.JSONType | readonly SidebarToolId[] | undefined) {
   const next = hiddenSidebarToolsOf(value);
   if (sameHiddenSidebarTools(next, current)) return;
   current = next;
@@ -24,7 +25,7 @@ function setLocal(value: unknown) {
 // without telling anyone (nothing has read it yet), so hidden symbols never
 // flash up.
 let primed = false;
-export function primeHiddenSidebarTools(value: unknown) {
+export function primeHiddenSidebarTools(value: z.JSONType | undefined) {
   if (primed || value === undefined) return;
   primed = true;
   current = hiddenSidebarToolsOf(value);
@@ -32,7 +33,7 @@ export function primeHiddenSidebarTools(value: unknown) {
 // A save on its way wins over a bootstrap loaded meanwhile (it was read
 // before the save).
 let pending = 0;
-export function setHiddenSidebarToolsFromServer(value: unknown) {
+export function setHiddenSidebarToolsFromServer(value: z.JSONType | undefined) {
   if (pending) return;
   primed = true;
   setLocal(value);
@@ -53,7 +54,7 @@ export function saveHiddenSidebarTools<Answer>(next: readonly SidebarToolId[], s
   queue = Promise.allSettled([done]);
   return done
     .then((result) => {
-      const saved = (result as { hidden?: unknown } | null)?.hidden;
+      const saved = (result as { hidden?: z.JSONType } | null)?.hidden;
       if (pending === 1 && saved !== undefined) setLocal(saved);
       return result;
     })

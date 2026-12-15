@@ -30,7 +30,7 @@ export const personalFontSchema = z
   .nullable();
 
 // What a stored value means: anything not on the list is the default.
-export function personalFontOf(value: unknown): PersonalFont {
+export function personalFontOf(value: z.JSONType | undefined): PersonalFont {
   return typeof value === "string" && PERSONAL_FONTS.includes(value) ? value : null;
 }
 

@@ -14,7 +14,7 @@ export const DEFAULT_TEXT_MENU_PREF: TextMenuPref = "computer";
 export const textMenuPrefSchema = z.enum(TEXT_MENU_PREFS);
 
 // What a stored value means: anything unknown is the default.
-export function textMenuPrefOf(value: unknown): TextMenuPref {
+export function textMenuPrefOf(value: z.JSONType | undefined): TextMenuPref {
   return TEXT_MENU_PREFS.find((entry) => entry === value) ?? DEFAULT_TEXT_MENU_PREF;
 }
 

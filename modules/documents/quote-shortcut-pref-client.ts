@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_QUOTE_SHORTCUT, quoteShortcutOf, type QuoteShortcutPref } from "@/modules/shared/quote-shortcut-pref";
 
@@ -9,7 +10,7 @@ let current: QuoteShortcutPref = DEFAULT_QUOTE_SHORTCUT;
 export function quoteShortcut(): QuoteShortcutPref {
   return current;
 }
-export function setQuoteShortcutLocal(value: unknown) {
+export function setQuoteShortcutLocal(value: z.JSONType | undefined) {
   const next = quoteShortcutOf(value);
   if (next === current) return;
   current = next;

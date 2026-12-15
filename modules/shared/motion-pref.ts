@@ -16,7 +16,7 @@ export const DEFAULT_MOTION: MotionPref = "normal";
 export const motionPrefSchema = z.enum(MOTION_PREFS);
 
 // What a stored value means: anything unknown is the default.
-export function motionPrefOf(value: unknown): MotionPref {
+export function motionPrefOf(value: z.JSONType | undefined): MotionPref {
   return value === "reduced" || value === "off" ? value : DEFAULT_MOTION;
 }
 

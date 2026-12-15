@@ -3,6 +3,7 @@
 // days of a month. Pure functions, used by the browser (the sidebar, the day
 // header) and the server (the setting's schema), tested in
 // tests/journal-nav.test.ts.
+import type { z } from "zod";
 
 // How a journal's days appear in the page tree ("Tage in der Seitenleiste"):
 // none – no days; recent – today and the last 7 days (the default);
@@ -12,7 +13,7 @@ export const SIDEBAR_MODES = ["none", "recent", "grouped", "all"] as const;
 export type SidebarMode = (typeof SIDEBAR_MODES)[number];
 export const DEFAULT_SIDEBAR_MODE: SidebarMode = "recent";
 export const RECENT_DAYS = 7;
-export const sidebarMode = (value: unknown): SidebarMode =>
+export const sidebarMode = (value: z.JSONType | undefined): SidebarMode =>
   SIDEBAR_MODES.find((entry) => entry === value) ?? DEFAULT_SIDEBAR_MODE;
 
 export type DayLike = { id: string; journal_date?: string | null };

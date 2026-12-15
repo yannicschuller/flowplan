@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_FORMATTING_TOOLBAR, formattingToolbarOf, type FormattingToolbarPref } from "@/modules/shared/toolbar-pref";
 
@@ -9,7 +10,7 @@ let current: FormattingToolbarPref = DEFAULT_FORMATTING_TOOLBAR;
 export function formattingToolbar(): FormattingToolbarPref {
   return current;
 }
-export function setFormattingToolbarLocal(value: unknown) {
+export function setFormattingToolbarLocal(value: z.JSONType | undefined) {
   const next = formattingToolbarOf(value);
   if (next === current) return;
   current = next;

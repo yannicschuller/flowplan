@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_PAGE_MODE, pageModeOf, resolvePageMode, spacePageModeOf, type PageMode } from "@/modules/shared/page-mode";
 import { pageModeOverrides, usePageModeOverrides, type PageModeOverrides } from "./read-mode";
@@ -14,7 +15,7 @@ const notify = () => listeners.forEach((listener) => listener());
 export function pageModeDefaults(): PageModeDefaults {
   return current;
 }
-export function setPageModeLocal(value: unknown) {
+export function setPageModeLocal(value: z.JSONType | undefined) {
   const personal = pageModeOf(value);
   if (personal === current.personal) return;
   current = { ...current, personal };

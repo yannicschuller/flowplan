@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_START_SCREEN, startScreenOf, type StartScreen } from "@/modules/shared/start-screen";
 
@@ -9,7 +10,7 @@ let known = false;
 export function startScreen(): StartScreen {
   return current;
 }
-export function setStartScreenLocal(value: unknown) {
+export function setStartScreenLocal(value: z.JSONType | undefined) {
   const next = startScreenOf(value);
   const changed = next !== current || !known;
   known = true;

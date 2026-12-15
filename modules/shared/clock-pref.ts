@@ -10,7 +10,7 @@ export const clockPrefSchema = z.enum(CLOCK_PREFS);
 export type ClockHours = 24 | 12 | null;
 
 // What a stored value means: anything unknown is automatic.
-export function clockPrefOf(value: unknown): ClockPref {
+export function clockPrefOf(value: z.JSONType | undefined): ClockPref {
   return value === "24" || value === "12" ? value : DEFAULT_CLOCK;
 }
 

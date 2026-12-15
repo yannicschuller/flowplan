@@ -24,7 +24,7 @@ export const DEFAULT_PAGE_MODE: PageMode = "edit";
 export const pageModeSchema = z.enum(PAGE_MODES);
 
 // What a stored or delivered value means: anything unknown is editing.
-export function pageModeOf(value: unknown): PageMode {
+export function pageModeOf(value: z.JSONType | undefined): PageMode {
   return value === "read" ? "read" : DEFAULT_PAGE_MODE;
 }
 
@@ -33,7 +33,7 @@ export const SPACE_PAGE_MODES = ["personal", "read", "edit"] as const;
 export type SpacePageMode = (typeof SPACE_PAGE_MODES)[number];
 export const spacePageModeSchema = z.enum(SPACE_PAGE_MODES);
 // The stored value of a space (null: as in the personal settings).
-export function spacePageModeOf(value: unknown): PageMode | null {
+export function spacePageModeOf(value: z.JSONType | undefined): PageMode | null {
   return value === "read" || value === "edit" ? value : null;
 }
 // The column's value for a choice.

@@ -17,7 +17,7 @@ export const DEFAULT_NOTIFICATION_SOUND: NotificationSound = "soft";
 export const notificationSoundSchema = z.enum(NOTIFICATION_SOUNDS);
 
 // What a stored value means: anything unknown is the default.
-export function notificationSoundOf(value: unknown): NotificationSound {
+export function notificationSoundOf(value: z.JSONType | undefined): NotificationSound {
   return value === "off" || value === "clear" || value === "bell" ? value : DEFAULT_NOTIFICATION_SOUND;
 }
 

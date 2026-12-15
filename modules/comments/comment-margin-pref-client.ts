@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_COMMENT_MARGIN, commentMarginOf } from "./comment-margin-pref";
 
@@ -10,7 +11,7 @@ let current = DEFAULT_COMMENT_MARGIN;
 export function commentMargin(): boolean {
   return current;
 }
-export function setCommentMarginLocal(value: unknown) {
+export function setCommentMarginLocal(value: z.JSONType | undefined) {
   const next = commentMarginOf(value);
   if (next === current) return;
   current = next;
