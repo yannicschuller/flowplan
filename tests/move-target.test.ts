@@ -443,7 +443,7 @@ const PEXELS = {
     '// The providers are local mocks (tests/pexels-mock.ts), never the network.\nimport { pexelsMock } from "./pexels-mock";\nimport { readFileSync } from "node:fs";\nexport const src = readFileSync("tests/pexels-mock.ts", "utf8");\nexport const lazy = () => import("./pexels-mock.ts");\nexport const other = "tests/pexels-mock-extra.ts";\nexport const m = pexelsMock;\n',
   "tests/helpers/deep.ts": 'export { pexelsMock } from "../pexels-mock";\n',
 };
-const renamedRepo = (files: Record<string, string>, renames: object = RENAMES) => {
+const renamedRepo = (files: Record<string, string>, renames: typeof RENAMES = RENAMES) => {
   const dir = scratchRepo(files, { "lib/image.ts": "media" });
   writeFileSync(path.join(dir, "renames.json"), JSON.stringify(renames));
   return dir;
