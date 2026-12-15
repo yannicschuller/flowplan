@@ -13,6 +13,7 @@ import { setUserTextMenu, userTextMenu } from "./user-text-menu";
 import { setUserPageIcon, userPageIcon } from "./user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "./user-external-link-icon";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "./discovery-panels-server";
+import { setUserDiscoveryFold, userDiscoveryFolds } from "./discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "./user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "./user-google-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "./user-formatting-toolbar";
@@ -554,6 +555,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // The panels below pages and records (#1015, lib/discovery-panels.ts):
     // what applies, the person's own choice and the workspace's default.
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
+    // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, lib/discovery-folds.ts).
+    discoveryFolds: await userDiscoveryFolds(user.id),
     // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Google-Einbettungen immer laden" (#1095, lib/google-embeds-pref.ts).
@@ -1489,6 +1492,11 @@ async function runCommand(
       // default (#1015, lib/discovery-panels.ts).
       case "profile.discoveryPanels":
         result = await setUserDiscoveryPanels(user, b.discoveryPanels);
+        break;
+      // "Verwandte Seiten" or "Verlinkt von" folded below every page (#1201,
+      // lib/discovery-folds.ts).
+      case "profile.discoveryFold":
+        result = await setUserDiscoveryFold(user, b);
         break;
       // What "> " typed at the start of a line creates (#230,
       // lib/quote-shortcut-pref.ts).

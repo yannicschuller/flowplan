@@ -1976,6 +1976,10 @@ function migrate(d: DatabaseSync) {
   // Schema 205 – instance and workspace branding and domain branding
   // profiles (#1127, lib/branding.ts): brandings and branding_assets.
   migrateBranding(d);
+  // "Verwandte Seiten" and "Verlinkt von" folded below pages (#1201,
+  // lib/discovery-folds.ts): users.discovery_folds. An older version
+  // ignores the column and shows both open, so no new number.
+  migrateDiscoveryFolds(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3813,6 +3817,13 @@ export function migrateRowChanges(d: DatabaseSync) {
 // (tests/db-indexes-383.test.ts).
 export function migrateRowOrder(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)");
+}
+// users.discovery_folds (#1201, lib/discovery-folds.ts): which of
+// "Verwandte Seiten" and "Verlinkt von" the person keeps folded below pages
+// ({ related, backlinks } as JSON; NULL: never chosen, both open).
+export function migrateDiscoveryFolds(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "discovery_folds"))
+    d.exec("ALTER TABLE users ADD COLUMN discovery_folds TEXT");
 }
 // Schema 193 – the panels below pages and records (#1015,
 // lib/discovery-panels.ts): users.discovery_panels, the person's own choice
