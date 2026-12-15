@@ -4,7 +4,6 @@ import { useHydrated } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { displayDateTime, setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
-import type { EntryData } from "@/modules/journal/journal-extras";
 import { setCanCreatePages } from "@/modules/workspaces/ui/create-rights";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, type ThemeChoice } from "@/modules/appearance/theme";
@@ -232,7 +231,6 @@ import {
 } from "@/modules/journal/journal-offline";
 import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
-import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
 import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -275,13 +273,7 @@ import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 import "@/modules/app-shell/ui/host-registration";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
-import type {
-  Bootstrap,
-  Page,
-  PageKind,
-  Role,
-  Space,
-} from "@/modules/shared/types";
+import type { Bootstrap, Page, PageKind, Space } from "@/modules/shared/types";
 import { PageExportDialog } from "@/modules/import-export/ui/page-export";
 import { queueNotebookImport } from "@/modules/notebooks/ui/pending-import";
 import { importLimitOf } from "@/modules/import-export/import-limit";
@@ -312,13 +304,12 @@ import {
   showNotice,
   OfflineNotice,
 } from "@/modules/ui/ui/ui";
-import type { DatabaseData } from "@/modules/database-model/database-data";
 import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/documents/ui/move-target-picker";
 import { moveTargets, rememberMoveTarget, withDescendants } from "@/modules/database-model/move-targets";
 import { MetaResolveDialog, moveIntro, ScopeChoice } from "@/modules/documents/ui/meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
-import { JournalView, localDay, localZone, type JournalDay } from "@/modules/journal/ui/journal-view";
+import { JournalView, localDay, localZone } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "@/modules/journal/ui/journal-nav";
 import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
@@ -359,19 +350,9 @@ import { NewPageDialog } from "@/modules/documents/ui/new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "@/modules/files/ui/file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/modules/files/file-page-uploads";
 import { resolveDropped, takeDropped, type Dropped } from "@/modules/files/dropped-files";
-import {
-  FollowButton,
-  ReadersButton,
-  SinceVisitBanner,
-  type Reader,
-  type SinceVisit,
-} from "@/modules/documents/ui/page-activity";
-import {
-  JournalLockScreen,
-  type JournalSettings,
-} from "@/modules/journal/ui/journal-parts";
+import { FollowButton, ReadersButton, SinceVisitBanner, type SinceVisit } from "@/modules/documents/ui/page-activity";
+import { JournalLockScreen } from "@/modules/journal/ui/journal-parts";
 import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
-import type { ShareLink } from "@/modules/publishing/share-links";
 import { loadCatalog, loadedCatalog } from "@/modules/templates/template-catalog-client";
 import { templateCategories, templateKindLabel } from "@/modules/platform/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers, useDecryptedTitles } from "@/modules/auth/ui/e2ee";
@@ -515,82 +496,8 @@ import {
   takeOverDiscoveryChoice,
   startOfflineSetup,
 } from "./background-tasks";
-type DocumentData = Pick<DatabaseData, "comments" | "images" | "rowsWindow"> & {
-  database?: never;
-  rows?: DatabaseData["rows"];
-};
-type PageData = (DatabaseData | DocumentData) & {
-  whiteboard?: { state: string; generation: string };
-  workflow?: import("@/modules/workflows/ui/model").WorkflowState;
-  dashboard?: import("@/modules/home/ui/dashboard-view").DashboardPayload;
-  notebook?: import("@/modules/notebooks/notebook").NotebookPayload;
-  journal?: { days: JournalDay[]; settings?: JournalSettings };
-  journalDay?: {
-    journalId: string;
-    date: string;
-    trackers: JournalSettings["trackers"];
-    options?: { place: boolean; events: boolean; completed?: boolean };
-    entry: EntryData;
-  };
-  // Behind a journal PIN that was not entered yet – or a protected page
-  // whose space this session has not unlocked (#950).
-  locked?: { journalId: string; canReset?: boolean; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
-  // An unlocked protected page (#950): its space, the protected page above
-  // (or itself) and until when the space stays open.
-  protection?: { spaceId: string; rootId: string; until: number | null };
-  // Inside a journal with a PIN: until when it stays unlocked.
-  journalUnlock?: { journalId: string; until: number };
-  // Today's journal day before it exists (modules/journal/journal-days.ts): created by
-  // the first change, until then nothing is stored.
-  // `local`: written offline, kept on this device until the day exists
-  // (#333, modules/journal/journal-offline.ts).
-  draft?: { journalId: string; date: string; local?: boolean };
-  // A page made offline that the server does not have yet (#370,
-  // modules/offline/offline-create.ts): built on this device, its content kept here.
-  offlineNew?: boolean;
-  // A page of an end-to-end encrypted space (modules/screens/ui/encrypted-page.tsx).
-  encrypted?: { spaceId: string; keyVersion: number; encryptTitles: boolean };
-  // Tags and property values (#70, modules/documents/page-properties-server.ts).
-  properties?: import("@/modules/document-model/page-properties").PageMeta;
-  // A draft of a saved page template, for its creator (#461).
-  templateDraft?: TemplateDraftInfo | null;
-  // Whether this person collapsed that bar (#83; null: never chose).
-  propertiesCollapsed?: boolean | null;
-  sinceVisit?: SinceVisit | null;
-  readers?: Reader[];
-  following?: boolean;
-  followers?: number;
-  shareLinks?: ShareLink[];
-  publication?: {
-    includeChildren: boolean;
-    autoChildren?: boolean;
-    count: number;
-    allowCopy?: boolean;
-    externalLinkIcon?: boolean;
-    publishedAt?: string | null;
-    password?: boolean;
-    expiresAt?: number | null;
-  };
-  page: Page;
-  role: Role;
-  html: string;
-  state: string | null;
-  generation: string;
-  backlinks: { id: string; title: string; icon: string; kind?: string; rowId?: string; pageTitle?: string }[];
-  snapshots: {
-    id: string;
-    title: string;
-    created_at: string;
-    kind?: "auto" | "manual" | "unsent";
-  }[];
-  present: { id: string; name: string }[];
-};
-// A database with a missing payload must never open in the document editor.
-function isOpenDatabase(data: PageData): data is PageData & DatabaseData {
-  if (data.page.kind !== "database") return false;
-  if (!data.database) throw new TypeError("Missing database for an open database page");
-  return true;
-}
+import { type PageData, isOpenDatabase } from "./page-data";
+import type { Screen } from "./screen";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -602,31 +509,6 @@ const isTyping = (el: EventTarget | null) =>
 // bare keys there are no shortcut either (the "G" of "G, then T", #967).
 const inKeyWidget = (el: EventTarget | null) =>
   el instanceof Element && !!el.closest('[role="menu"],[role="menubar"],[role="listbox"],[role="combobox"],[role="grid"]');
-type Screen =
-  | "home"
-  | "page"
-  | "trash"
-  | "inbox"
-  | "tasks"
-  | "graph"
-  | "media"
-  | "settings"
-  // Pages by tag (#70, modules/documents/ui/tag-view.tsx): #tags, #tags/<id>.
-  | "tags"
-  // A collection's results (#86, modules/search/ui/collection-view.tsx): #collection/<id>.
-  | "collection"
-  // A space as a library (#329, modules/documents/ui/library-view.tsx):
-  // #library/<space>, a book's contents #library/<space>/<book>; all
-  // shelves with the library search (modules/documents/ui/library-home.tsx): #library.
-  | "library"
-  // Flashcards of all decks (modules/study/ui/screen.tsx): #study.
-  | "study"
-  // A sub-space's overview page (#818, modules/documents/ui/subspace-overview.tsx): #space/<id>.
-  | "subspace"
-  // The chat (#951, modules/chat/ui/): #chat, #chat/<conversation>[/<message>].
-  | "chat"
-  // Scheduled meetings (#953, modules/scheduling/ui/): #meetings, #meeting/<id>.
-  | "meetings";
 // Quick capture: in the iPhone/Android app its own capture sheet – the one
 // of the widgets (flowplan#1042, modules/ui/native-app.ts nativeQuickCapture) –,
 // in browsers and older apps the dialog (modules/capture/ui/quick-capture.tsx).

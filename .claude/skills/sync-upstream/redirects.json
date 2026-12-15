@@ -5363,6 +5363,22 @@
         "takeOverDiscoveryChoice",
         "startOfflineSetup"
       ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/page-data.ts",
+      "names": [
+        "DocumentData",
+        "PageData",
+        "isOpenDatabase"
+      ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/screen.ts",
+      "names": [
+        "Screen"
+      ]
     }
   ],
   "packages": [

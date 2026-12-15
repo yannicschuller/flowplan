@@ -73387,7 +73387,7 @@
         "PageData"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/page-data.ts"
       ],
       "note": "Distinguish complete database payloads from document data shared with offline journal drafts."
     },
