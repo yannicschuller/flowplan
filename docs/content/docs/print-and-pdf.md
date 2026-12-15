@@ -1,6 +1,6 @@
 ---
-keywords: Drucken, PDF, Seitenumbruch, Druckvorlage, Querformat
-new: seitenumbruch 2026-11-12, drucken-in-der-app 2026-11-22
+keywords: Drucken, PDF, PDF-Datei, Seitenumbruch, Druckvorlage, Querformat
+new: seitenumbruch 2026-11-12, drucken-in-der-app 2026-11-22, pdf-datei-herunterladen 2026-12-15
 ---
 
 # Drucken und PDF
@@ -42,6 +42,22 @@ Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern�
 - **Vorlagen des Arbeitsbereichs** legen Eigentümerinnen und Eigentümer an – im Druckfenster (**Speichern für → Für den Arbeitsbereich**) oder unter **Einstellungen → Arbeitsbereich → Druckvorlagen**. Alle Mitglieder und Gäste können sie wählen, aber nicht ändern; im Druckfenster tragen sie das Abzeichen **Arbeitsbereich**. Mit dem Stern wird eine von ihnen zur **Standardvorlage**: Mit ihr beginnt das Druckfenster für alle, die noch nichts gewählt haben.
 - Höchstens 30 Vorlagen je Person und je Arbeitsbereich. Die Vorlagen des Arbeitsbereichs kommen im [Inhaltsarchiv](/import-export-versions#inhaltsarchiv) und im JSON-Export mit; beim Import ergänzen sie die vorhandenen (gleichnamige bleiben, wie sie sind).
 - Für Skripte: `profile.print` (eigene Auswahl und Vorlagen) und `workspace.printPresets` (Vorlagen des Arbeitsbereichs, nur Eigentümer) über `/api/command`; das PDF mit Unterseiten nimmt die Optionen als JSON im Parameter `print` (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
+
+## PDF-Datei herunterladen {since=0.15.0}
+
+**Seitenaktionen → PDF herunterladen** erstellt eine echte PDF-Datei auf dem Server und lädt sie herunter – ohne den Druckdialog des Browsers, in jedem Browser, in der Desktop-App und in den Apps gleich. Vorher fragt dasselbe Fenster nach den [Druckoptionen](#drucken-und-pdf) und Druckvorlagen; **Drucken / PDF** über den Browser bleibt daneben.
+
+- **Eine Seite oder ein Eintrag:** in den Seitenaktionen bzw. bei einem Eintrag unter **⋯ → PDF herunterladen**.
+- **Einträge einer Datenbank:** **Exportieren → PDF (aktuelle Ansicht)** nimmt die Einträge der Ansicht mit ihren Filtern, ihrer Sortierung und der Suche; sind Einträge ausgewählt, heißt der Punkt **PDF der … ausgewählten Einträge**. Jeder Eintrag wird ein Kapitel mit seinen Eigenschaften und seinem Inhalt.
+- **Mit Unterseiten oder ein ganzer Bereich:** **Seitenaktionen → Exportieren → Als PDF-Datei** (mit **Zugängliche Unterseiten einschließen**) bzw. im Export eines Bereichs **Bereich als PDF-Datei**.
+
+Das Layout ist das der Druckansicht: A4 oder US Letter, Seitenzahlen unten in der Mitte, Titelbild, Tags und Eigenschaften nach den Druckoptionen. Bei mehreren Seiten oder Einträgen kommen Titelseite und Inhaltsverzeichnis mit echten Seitenzahlen dazu; Links zwischen den Kapiteln springen im PDF, und das PDF hat Lesezeichen. Überschriften, Listen, Aufgaben, Tabellen, Code mit Hervorhebung, Formeln, Hinweise, Spalten, Fußnoten, Bilder, draw.io- und Sankey-Diagramme und Whiteboards kommen mit.
+
+- Enthalten ist nur, was du lesen darfst – Seiten, Einträge, Eigenschaften und Bilder wie bei den anderen Exporten. Verschlüsselte Bereiche lassen sich so nicht exportieren.
+- Schriften: Libertinus Serif und Liberation Sans (je nach **Schrift für Text** und **Schrift für Überschriften**), DejaVu Sans Mono für Code. Die Schriften des Arbeitsbereichs, Emoji und chinesische, japanische oder koreanische Schriftzeichen haben sie nicht – dafür bleibt **Drucken / PDF** im Browser. Das **Icon** steht nicht in der PDF-Datei.
+- Mermaid-Diagramme erscheinen als Code; Funktionsgraphen, Kennzahlen, Abfragen und eingebettete Seiten als Hinweis; eine Formel, die sich nicht setzen lässt, als Code.
+- Grenzen: 200 Seiten, 1.000 Einträge, 2.500 Seiten im PDF und zwei Minuten je Datei – darüber sagt Flowplan Bescheid.
+- Für Skripte mit einem Lese-Token: `GET /api/export/pdf-file?page=<id>` (dazu `&children=1`, `&row=<id>` oder `&view=<id>&q=<Suche>`) bzw. `?space=<id>`, die Druckoptionen als JSON in `print`; ausgewählte Einträge mit `POST /api/export/pdf-file` und `{"pageId": "…", "rowIds": […]}` (siehe [OpenAPI](/openapi)).
 
 ## Seitenumbruch
 

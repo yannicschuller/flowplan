@@ -54,7 +54,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 **Removing old cover images**: a replaced or removed cover stays selectable under **Change cover → Existing image**. Images nothing in the workspace uses any more carry **Not used** and a **Remove** button: after a confirmation the image goes to the [trash](#trash) under **Deleted files** – as in [Media](/media-and-files#deleting-media), for whoever may edit the page. [Encrypted spaces](/encrypted-spaces) have no covers. {since=0.11.0}
 
-**Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.14.4}
+**Pictures from the image library**: when the [image library](/configuration-integrations#image-library) is set up, **Change cover** has an **Image library** tab for pictures (or **Random** to match the title). {since=0.13.0} Providers: Openverse, Pixabay or Pexels; the attribution shows on the cover. {since=0.15.0}
 
 **On a phone** a page's top bar holds only ☰ (sidebar), the title – fully readable, long titles wrap – and `⋯`. **Follow**, **Favourite** and **Share** head the `⋯` menu with their state, **Reading mode** below. The comments button shows in the bar only with open comments, with their count; otherwise **Comments** is in the menu. The saving cloud appears only offline, while changes are on their way, or after an error.
 

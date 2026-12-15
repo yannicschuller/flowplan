@@ -29,7 +29,7 @@ Right-click the header of a column in a table (on touch screens hold it briefly 
 
 - **Edit property** – like a click on the header.
 - **Sort ascending**, **Sort descending** – the column becomes the view's first sort, other sorts stay after it.
-- **Freeze column** / **Unfreeze column** {since=0.14.4} – keeps it at the left ([Table](/views#table)).
+- **Freeze column** / **Unfreeze column** {since=0.15.0} – keeps it at the left ([Table](/views#table)).
 - **Hide column** – as under **Configure view**; the title column always stays.
 - **Fit width to content** – as wide as the header and the cells shown right now (between 80 and 800 px). So does double-clicking its edge. **Fit all columns** fits every visible one.
 
