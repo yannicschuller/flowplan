@@ -8,13 +8,13 @@ import { api } from "../ui";
 import type { Field } from "@/lib/types";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
 
-export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; title: string }[] };
+export type DatabaseInfo = { fields: Field[]; templates: { id: string; name: string }[]; rows: { id: string; title: string }[]; views: { id: string; name: string }[] };
 const cache = new Map<string, Promise<DatabaseInfo | null>>();
 
 function load(pageId: string) {
   let p = cache.get(pageId);
   if (!p) {
-    p = api<{ database?: { fields: Field[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] }>(`/api/pages/${pageId}`)
+    p = api<{ database?: { fields: Field[]; views?: { id: string; name: string }[] }; rows?: { id: string; cells: Record<string, unknown> }[]; rowTemplates?: { id: string; name: string }[] }>(`/api/pages/${pageId}`)
       .then((d) => {
         if (!d.database) return null;
         const title = d.database.fields[0]?.id || "title";
@@ -22,6 +22,7 @@ function load(pageId: string) {
           fields: d.database.fields,
           templates: (d.rowTemplates || []).map((x) => ({ id: x.id, name: x.name })),
           rows: (d.rows || []).slice(0, 500).map((r) => ({ id: r.id, title: String(r.cells[title] ?? "") })),
+          views: (d.database.views || []).map((v) => ({ id: v.id, name: v.name })),
         };
       })
       .catch(() => {

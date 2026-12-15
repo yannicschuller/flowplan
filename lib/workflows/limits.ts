@@ -13,6 +13,8 @@ const LIMITS = {
   foreachMax: { env: "FLOWPLAN_WORKFLOW_FOREACH_MAX", fallback: 100, min: 1, max: 1000 },
   aiTokensPerDay: { env: "FLOWPLAN_WORKFLOW_AI_TOKENS_PER_DAY", fallback: 100_000, min: 0, max: 100_000_000 },
   mailsPerDay: { env: "FLOWPLAN_WORKFLOW_MAILS_PER_DAY", fallback: 100, min: 0, max: 10_000 },
+  // "PDF erzeugen" (#1207): PDFs per workspace and hour, from all its workflows.
+  pdfsPerHour: { env: "FLOWPLAN_WORKFLOW_PDFS_PER_HOUR", fallback: 60, min: 0, max: 10_000 },
   runDays: { env: "FLOWPLAN_WORKFLOW_RUN_DAYS", fallback: 30, min: 1, max: 365 },
   maxWaitDays: { env: "FLOWPLAN_WORKFLOW_MAX_WAIT_DAYS", fallback: 365, min: 1, max: 3650 },
   activePerWorkspace: { env: "FLOWPLAN_WORKFLOW_ACTIVE_PER_WORKSPACE", fallback: 100, min: 1, max: 10_000 },

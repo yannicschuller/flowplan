@@ -340,6 +340,13 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   title_pattern_syntax: ["Im Muster steht eine geschweifte Klammer zu viel oder zu wenig – Eigenschaften schreibst du als {…}.", "The pattern has a brace too many or too few – write properties as {…}."],
   title_pattern_page: ["Eigenschaften wie {…} gibt es im Muster nur bei Einträgen.", "Properties like {…} only exist in the pattern for records."],
   title_pattern_field: ["Die Eigenschaft „{field}“ aus dem Muster gibt es in der Datenbank nicht.", "The property “{field}” of the pattern does not exist in the database."],
+  no_pdf_source: ["Wähle, woraus das PDF entsteht: eine Seite, Einträge eines vorigen Schritts oder eine Datenbank mit Ansicht.", "Choose what the PDF is made of: a page, records of an earlier step or a database with a view."],
+  no_pdf_view: ["Eine Ansicht der Datenbank wählen.", "Choose a view of the database."],
+  unknown_view: ["Die Ansicht gibt es nicht (mehr).", "The view does not exist (any more)."],
+  pdf_save_record: ["In eine Dateien-Eigenschaft lässt sich nur das PDF eines Eintrags legen – wähle ein Dokument oder „Nur weitergeben“.", "Only the PDF of a record goes into a Files property – choose a document or “Pass on only”."],
+  no_files_field: ["Die Dateien-Eigenschaft wählen, in die das PDF kommt.", "Choose the Files property the PDF goes into."],
+  pdf_template_children: ["PDF-Vorlagen gelten für eine Seite ohne Unterseiten.", "PDF templates apply to a page without sub-pages."],
+  pdf_off: ["PDFs aus Workflows sind auf dieser Instanz abgeschaltet.", "PDFs from workflows are switched off on this instance."],
   no_title_page: ["Die Seite wählen – meist ein Platzhalter auf die Seite eines vorigen Schritts.", "Choose the page – usually a placeholder on the page of an earlier step."],
   title_language: ["Für eine feste Sprache den Sprachcode angeben (z. B. de, en, fr).", "Give the language code for a fixed language (e.g. de, en, fr)."],
 };

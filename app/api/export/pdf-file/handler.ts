@@ -2,7 +2,7 @@ import { z } from "zod";
 import { checkOrigin, HttpError } from "@/lib/auth";
 import { exportNativePdf, type NativePdfSelection } from "@/lib/export-native-pdf";
 import { exportTemplatePdf } from "@/lib/pdf-template-render";
-import { MAX_CHOSEN_ROWS } from "@/lib/export-content";
+import { pdfSelectionChecks, pdfSelectionFields, pdfSelectionOf } from "@/lib/pdf-files";
 import { attachment, exportRoute, jsonBody, selection, uuid } from "@/lib/export-route";
 import { printOptionsFromQuery, printOptionsOf, type PrintOptions } from "@/lib/print-options";
 import type { Identity } from "@/lib/types";
@@ -46,21 +46,7 @@ export const GET = exportRoute(async (user, query, job) => {
   );
 });
 
-const body = z
-  .object({
-    pageId: z.string().uuid().optional(),
-    spaceId: z.string().uuid().optional(),
-    children: z.boolean().default(false),
-    rowId: z.string().uuid().optional(),
-    rowIds: z.array(z.string().uuid()).min(1).max(MAX_CHOSEN_ROWS).optional(),
-    viewId: z.string().min(1).max(64).optional(),
-    query: z.string().max(200).optional(),
-    print: z.unknown().optional(),
-    templateId: z.string().uuid().optional(),
-  })
-  .strict()
-  .refine((o) => !!o.pageId !== !!o.spaceId, { message: "page or space" })
-  .refine((o) => [o.rowId, o.rowIds, o.viewId].filter((x) => x !== undefined).length <= 1, { message: "one of row, rows, view" });
+const body = pdfSelectionChecks(z.object(pdfSelectionFields).strict());
 const MAX_BODY = 64_000;
 
 export const POST = exportRoute(async (user, _query, job, req) => {
@@ -68,7 +54,7 @@ export const POST = exportRoute(async (user, _query, job, req) => {
   const o = body.parse(await jsonBody(req, MAX_BODY));
   return await pdf(
     user,
-    { pageId: o.pageId, spaceId: o.spaceId, children: o.children, rowId: o.rowId, rowIds: o.rowIds, view: o.viewId ? { id: o.viewId, query: o.query || "" } : undefined },
+    pdfSelectionOf(o),
     printOptionsOf(o.print),
     job,
     o.templateId,

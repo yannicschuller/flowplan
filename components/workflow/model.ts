@@ -80,6 +80,9 @@ export type Resources = {
   chatHooks: { id: string; format: string; host: string }[];
   addresses: { id: string; label: string; signed: boolean; senders: string[] }[];
   journals: { id: string; title: string; locked: boolean }[];
+  // "PDF erzeugen" (#1207): templates and print presets to choose from.
+  pdfTemplates?: { id: string; name: string; databaseId: string | null; isDefault: boolean }[];
+  printPresets?: { id: string; name: string; isDefault: boolean }[];
 };
 export type Credential = { id: string; name: string; kind: string; host: string; updatedAt: number; createdBy: Person | null };
 // GET /api/pages/{id} → workflow (lib/workflows/store.ts workflowState).

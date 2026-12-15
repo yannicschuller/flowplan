@@ -6,6 +6,23 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "PDF erzeugen" and POST /api/pdf-files (#1207, lib/workflows/nodes/pdf.ts, lib/pdf-files.ts).
+  "Keine Datenbank gewählt.": "No database chosen.",
+  "Keine Ansicht gewählt.": "No view chosen.",
+  "Keine Einträge angegeben.": "No records given.",
+  "Die Beispieldaten nennen keine echten Einträge.": "The sample data names no real records.",
+  "Die Einträge gibt es nicht (mehr).": "The records do not exist (any more).",
+  "Die Einträge eines PDFs stammen aus einer Datenbank.": "The records of a PDF come from one database.",
+  "In eine Dateien-Eigenschaft lässt sich nur das PDF eines Eintrags legen.": "Only the PDF of a record goes into a Files property.",
+  "Kein Dokument für die Datei angegeben.": "No document given for the file.",
+  "Keine Workflow-Seite.": "No workflow page.",
+  "Die PDF-Vorlage gibt es nicht (mehr).": "The PDF template does not exist (any more).",
+  "PDFs aus Workflows sind auf dieser Instanz abgeschaltet.": "PDFs from workflows are switched off on this instance.",
+  "Die gewählte Druckvorlage gibt es nicht mehr; das PDF nutzt die Standardoptionen.": "The chosen print preset no longer exists; the PDF uses the default options.",
+  "Die Seite liegt in einem verschlüsselten Bereich, dort kann der Server nichts speichern.": "The page is in an encrypted space, where the server cannot store anything.",
+  "Ein Eintrag gehört zu einer Datenbank.": "A record belongs to a database.",
+  "Eine PDF-Datei kommt in ein Dokument oder in die Dateien-Eigenschaft eines Eintrags.": "A PDF file goes into a document or into a record's Files property.",
+  "Diese Dateien-Eigenschaft gibt es nicht mehr.": "This Files property no longer exists.",
   // Renaming a file (#1138, lib/file-rename-server.ts).
   "Bitte gib einen Namen ein.": "Please enter a name.",
   "Der Name darf keine Schrägstriche (/ oder \\) und keine Steuerzeichen enthalten.": "The name can't contain slashes (/ or \\) or control characters.",
@@ -2392,6 +2409,8 @@ const patterns: [RegExp, string][] = [
   [/^Diese Zugangsdaten gelten nur für (.+)\.$/, "This credential only applies to $1."],
   [/^Höchstens (\d+) Empfänger je Schritt\.$/, "At most $1 recipients per step."],
   [/^Höchstens (\d+) E-Mails je Workflow und Tag\.$/, "At most $1 e-mails per workflow and day."],
+  [/^Höchstens (\d+) PDFs je Arbeitsbereich und Stunde aus Workflows\.$/, "At most $1 PDFs per workspace and hour from workflows."],
+  [/^Höchstens (\d+) Einträge in einem PDF\.$/, "At most $1 records in one PDF."],
   [/^Länger als (\d+) Tage warten geht nicht\.$/, "Waiting longer than $1 days is not possible."],
   [/^Weiterleitung auf (.+), der auf dieser Instanz nicht erlaubt ist\.$/, "Redirect to $1, which is not allowed on this instance."],
   [/^„(.+)“ ist keine E-Mail-Adresse\.$/, "“$1” is not an e-mail address."],

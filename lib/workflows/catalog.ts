@@ -333,6 +333,13 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
       "Reads today’s, yesterday’s or a given day of a journal – its text and what was “Completed this day” – for an AI step, for example. Changes nothing.",
     ],
   },
+  "action.pdf.create": {
+    name: ["PDF erzeugen", "Generate PDF"],
+    description: [
+      "Macht ein PDF aus einem Eintrag, einer Seite oder den Einträgen einer Ansicht – im Standardlayout oder mit einer PDF-Vorlage – und legt es als Datei ab: in eine Dateien-Eigenschaft, in ein Dokument oder nur zum Weitergeben.",
+      "Makes a PDF of a record, a page or the records of a view – in the standard layout or with a PDF template – and stores it as a file: in a Files property, in a document or only to pass on.",
+    ],
+  },
   "notify.person": {
     name: ["Person benachrichtigen", "Notify person"],
     description: ["Benachrichtigung in der App, per Push, E-Mail oder Chat-App.", "A notification in the app, by push, email or chat app."],
@@ -405,6 +412,11 @@ const OUT: Record<string, [string, string]> = {
   created: ["Tag neu angelegt", "Day newly created"],
   title: ["Titel", "Title"],
   titleChanged: ["Titel gesetzt", "Title set"],
+  file: ["Datei", "File"],
+  name: ["Name", "Name"],
+  size: ["Größe (Bytes)", "Size (bytes)"],
+  link: ["Link", "Link"],
+  pages: ["Seiten im PDF", "Pages in the PDF"],
 };
 // A journal day's "An diesem Tag erledigt" (#273): "Title (page or database)"
 // each, as the run's person sees the list (lib/workflows/nodes/journal.ts).
@@ -974,6 +986,55 @@ export const NODE_TYPES: NodeSpec[] = [
       { key: "date", label: OUT.date, type: "date" },
       pageOut("journal", OUT.journal),
       { key: "found", label: OUT.found, type: "boolean" },
+    ],
+  }),
+  // "PDF erzeugen" (#1207, lib/workflows/nodes/pdf.ts): the PDF of
+  // "Download PDF" (#1205/#1206) as the run's person, stored as a file.
+  spec({
+    type: "action.pdf.create",
+    category: "pages",
+    icon: "FilePdf",
+    inline: false,
+    config: z.object({
+      // What goes in: a record (empty: the triggering one), a page (with its
+      // sub-pages if asked), records of an earlier step, or a view.
+      source: z.enum(["record", "page", "records", "view"]).default("record"),
+      record: shortTmpl.default(""),
+      page: shortTmpl.default(""),
+      children: z.boolean().default(false),
+      records: shortTmpl.default(""),
+      database: id.optional(),
+      view: z.string().max(64).default(""),
+      // "" the standard layout, else a PDF template (pdf_templates.id).
+      template: z.string().max(60).default(""),
+      // The standard layout's print preset of the workspace ("": its default).
+      preset: z.string().max(64).default(""),
+      // Where the file goes: the record's Files property, a document, or
+      // only the workflow page (to pass on).
+      save: z.enum(["record", "page", "workflow"]).default("record"),
+      field: z.string().max(100).default(""),
+      // save "page": the document (empty: the source page).
+      targetPage: shortTmpl.default(""),
+      // save "record": replace the property's files instead of adding.
+      replace: z.boolean().default(false),
+      // The file name (placeholders; empty: the title, as the download).
+      fileName: shortTmpl.default(""),
+    }),
+    ports: out,
+    outputs: [
+      {
+        key: "file",
+        label: OUT.file,
+        type: "file",
+        children: [
+          { key: "id", label: OUT.id, type: "text" },
+          { key: "name", label: OUT.name, type: "text" },
+          { key: "url", label: OUT.url, type: "text" },
+          { key: "link", label: OUT.link, type: "text" },
+          { key: "size", label: OUT.size, type: "number" },
+        ],
+      },
+      { key: "pages", label: OUT.pages, type: "number" },
     ],
   }),
   /* ---------- Notify ---------- */
