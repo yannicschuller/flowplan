@@ -10286,12 +10286,13 @@
     {
       "from": "modules/documents/link-titles.ts",
       "names": [
-        "followRename"
+        "followRename",
+        "retitleLinks"
       ],
       "to": [
         "modules/documents/link-titles.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); Raw: the two searches of documents and record documents in followRename (sql.instr is the dialect's substring search). Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); Raw: the two searches of documents and record documents in followRename (sql.instr is the dialect's substring search). Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/page-preview.ts",
@@ -10327,12 +10328,13 @@
       "from": "modules/documents/version-history.ts",
       "names": [
         "snapshotChanges",
-        "rowSnapshotChanges"
+        "rowSnapshotChanges",
+        "documentChanges"
       ],
       "to": [
         "modules/documents/version-history.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); Raw: pruneSnapshots (the same statements on snapshots and row_snapshots, named at run time). Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); Raw: pruneSnapshots (the same statements on snapshots and row_snapshots, named at run time). Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/page-review.ts",
@@ -10394,12 +10396,13 @@
       "from": "modules/documents/editor-presence.ts",
       "names": [
         "editorLeft",
-        "editorPresence"
+        "editorPresence",
+        "carriedPresence"
       ],
       "to": [
         "modules/documents/editor-presence.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema and modules/documents/db-schema); Raw: nothing. Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema and modules/documents/db-schema); Raw: nothing. Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/block-links.ts",
@@ -10411,7 +10414,7 @@
       "to": [
         "modules/documents/block-links.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); Raw: the instr() search of linkedBlockIds (dialect SQL). Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); Raw: the instr() search of linkedBlockIds (dialect SQL). Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/related-pages.ts",
@@ -10512,12 +10515,14 @@
         "relinkValues",
         "recordTagNames",
         "usageOutside",
-        "changeScope"
+        "changeScope",
+        "payloadRecordTags",
+        "resolveTemplatePayload"
       ],
       "to": [
         "modules/documents/meta-scope-server.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); nextPosition is a fork helper for the position subquery. Raw: the page lists as one JSON list (sql.jsonValues) in relinkTag, relinkValues and moveForeignMeta, tagDatabasesOf (whole pages, instr()), whole tag/definition/page/space rows (TagRow, DefRow, pageRole, spaceRole), scopeItem and clashesIn (table named at run time). Port an upstream SQL change into the query; the column names are the SQL's. Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening)"
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); nextPosition is a fork helper for the position subquery. Raw: the page lists as one JSON list (sql.jsonValues) in relinkTag, relinkValues and moveForeignMeta, tagDatabasesOf (whole pages, instr()), whole tag/definition/page/space rows (TagRow, DefRow, pageRole, spaceRole), scopeItem and clashesIn (table named at run time). Port an upstream SQL change into the query; the column names are the SQL's. Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/page-properties-server.ts",
@@ -13990,12 +13995,13 @@
     {
       "from": "modules/documents/code-preview.ts",
       "names": [
-        "mountCodePreview"
+        "mountCodePreview",
+        "htmlPreview"
       ],
       "to": [
         "modules/documents/code-preview.ts"
       ],
-      "note": "Untangle math: the LaTeX and Markdown previews load KaTeX with loadMath() (modules/ui/math-render-lazy.ts) instead of their own import(), so formulas elsewhere see it loaded and a failed load is logged."
+      "note": "Untangle math: the LaTeX and Markdown previews load KaTeX with loadMath() (modules/ui/math-render-lazy.ts) instead of their own import(), so formulas elsewhere see it loaded and a failed load is logged. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/ui/ui/pdf-links.css",
@@ -51418,7 +51424,7 @@
       "to": [
         "modules/documents/ui/library-view.tsx"
       ],
-      "note": "Keep rename drafts on refusal, ignore IME Enter and scope cached previews to the reader. BookHeader defines resume, start directly and leaves optional caching to the React Compiler. ChapterHeader defines start directly and leaves optional caching to the React Compiler."
+      "note": "Keep rename drafts on refusal, ignore IME Enter and scope cached previews to the reader. BookHeader defines resume, start directly and leaves optional caching to the React Compiler. ChapterHeader defines start directly and leaves optional caching to the React Compiler. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/ui/link-preview.tsx",
@@ -51484,12 +51490,13 @@
     {
       "from": "modules/documents/ui/page-embed-node.tsx",
       "names": [
-        "PageEmbedNodeView"
+        "PageEmbedNodeView",
+        "EmbedNodeView"
       ],
       "to": [
         "modules/documents/ui/page-embed-node.tsx"
       ],
-      "note": "In PageEmbedNodeView.addInputRules, remove the redundant escape for the opening bracket while still excluding both brackets and newlines from the page name."
+      "note": "In PageEmbedNodeView.addInputRules, remove the redundant escape for the opening bracket while still excluding both brackets and newlines from the page name. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/ui/page-embed-view.tsx",
@@ -51500,7 +51507,7 @@
       "to": [
         "modules/documents/ui/page-embed-view.tsx"
       ],
-      "note": "Invalidate old embed requests when the source changes or becomes unavailable."
+      "note": "Invalidate old embed requests when the source changes or becomes unavailable. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/ui/page-graph.tsx",
@@ -51704,12 +51711,13 @@
     {
       "from": "modules/documents/ui/unlock-watch.ts",
       "names": [
-        "watchUnlock"
+        "watchUnlock",
+        "matchesLock"
       ],
       "to": [
         "modules/documents/ui/unlock-watch.ts"
       ],
-      "note": "Coalesce unlock checks and safely recheck after a failed flush."
+      "note": "Coalesce unlock checks and safely recheck after a failed flush. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/ui/unsent-rescue.ts",
@@ -53850,12 +53858,13 @@
     {
       "from": "modules/documents/code-detect.ts",
       "names": [
-        "RULES"
+        "RULES",
+        "detectLanguage"
       ],
       "to": [
         "modules/documents/code-detect.ts"
       ],
-      "note": "Remove redundant escapes in regular expression character classes without changing matches or captures. Check RULES with satisfies instead of widening it. (anti-slop/no-known-value-widening)"
+      "note": "Remove redundant escapes in regular expression character classes without changing matches or captures. Check RULES with satisfies instead of widening it. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/mcp/mcp.ts",
@@ -73433,12 +73442,15 @@
     {
       "from": "modules/documents/page-properties-server.ts",
       "names": [
-        "pagePropertiesCommand"
+        "pagePropertiesCommand",
+        "convertValue",
+        "metaFrontmatter",
+        "frontmatterMeta"
       ],
       "to": [
         "modules/documents/page-properties-server.ts"
       ],
-      "note": "Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening)"
+      "note": "Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/query-block-export.ts",
@@ -73522,7 +73534,7 @@
       "to": [
         "modules/documents/ui/code-block.tsx"
       ],
-      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes. Check the code view labels with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening)"
+      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes. Check the code view labels with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/ui/code-language-picker.tsx",
@@ -79232,6 +79244,69 @@
       ],
       "to": [
         "modules/app-shell/undo.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/documents/code-lines-plugin.ts",
+      "names": [
+        "lineDecorations"
+      ],
+      "to": [
+        "modules/documents/code-lines-plugin.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/documents/image-markup-edit.ts",
+      "names": [
+        "parseShapes"
+      ],
+      "to": [
+        "modules/documents/image-markup-edit.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/documents/table-read.ts",
+      "names": [
+        "leafText",
+        "readCell",
+        "cellMarkdown"
+      ],
+      "to": [
+        "modules/documents/table-read.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/documents/ui/image-view-node.ts",
+      "names": [
+        "size",
+        "viewedImageNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/image-view-node.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/documents/ui/page-blocks-node.tsx",
+      "names": [
+        "setAttrs"
+      ],
+      "to": [
+        "modules/documents/ui/page-blocks-node.tsx"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/documents/ui/query-block-node.tsx",
+      "names": [
+        "QueryNodeView"
+      ],
+      "to": [
+        "modules/documents/ui/query-block-node.tsx"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }

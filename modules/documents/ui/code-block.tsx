@@ -32,6 +32,7 @@ import { mountCodePreview } from "@/modules/documents/code-preview";
 import { CodeLanguagePicker } from "./code-language-picker";
 import { CodeBlockMenu } from "./code-block-menu";
 import { showToast } from "@/modules/ui/ui/toast";
+import { z } from "zod";
 
 // Code, preview or both side by side (#92): a switch in the toolbar. Editors
 // store their choice in the block; readers switch for themselves.
@@ -73,7 +74,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const [ownView, setOwnView] = useState<CodeView | null>(null);
   const view = editable ? effectiveView(attrs.view, kind, true) : kind ? (ownView ?? effectiveView(attrs.view, kind, false)) : "code";
   const numbersByDefault = useLineNumbersByDefault();
-  const numbered = typeof attrs.lineNumbers === "boolean" ? attrs.lineNumbers : numbersByDefault;
+  const numbered = z.boolean().safeParse(attrs.lineNumbers).data ?? numbersByDefault;
   const first = startLine(attrs.startLine);
   // Long blocks start collapsed (#94): decided when the block appears, so a
   // block does not fold up while someone types it longer.
@@ -81,7 +82,7 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const [ownCollapsed, setOwnCollapsed] = useState<boolean | null>(null);
   const limit = collapsedLines(attrs.collapsedLines);
   const collapsible = lines > limit;
-  const stored = typeof attrs.collapsed === "boolean" ? attrs.collapsed : longAtStart;
+  const stored = z.boolean().safeParse(attrs.collapsed).data ?? longAtStart;
   const collapsed = collapsible && (editable ? stored : (ownCollapsed ?? stored));
   const preId = `${id}-code`;
 
@@ -95,8 +96,8 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const setView = (next: CodeView) => {
     if (!editable) return setOwnView(next);
     // The caret does not stay in code that is hidden now.
-    const pos = typeof getPos === "function" ? getPos() : undefined;
-    if (next === "preview" && typeof pos === "number") {
+    const pos = getPos();
+    if (next === "preview" && pos !== undefined) {
       const { from, to } = editor.state.selection;
       if (from > pos && to < pos + node.nodeSize) editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, pos)));
     }

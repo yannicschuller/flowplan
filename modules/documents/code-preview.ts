@@ -151,7 +151,7 @@ function htmlPreview(element: HTMLElement, text: string, done: (error: string | 
       },
     );
   };
-  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+  const observer = typeof globalThis.ResizeObserver === "function" ? new ResizeObserver(() => {
     clearTimeout(timer);
     timer = setTimeout(fit, 120);
   }) : null;

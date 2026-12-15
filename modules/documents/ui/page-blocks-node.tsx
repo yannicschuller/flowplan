@@ -29,8 +29,8 @@ const takeOpen = () => {
 };
 // Changes an attribute of the node at its place (nothing while reading).
 function setAttrs({ editor, getPos, node }: NodeViewProps, attrs: Record<string, JsonValue | undefined>) {
-  const pos = typeof getPos === "function" ? getPos() : undefined;
-  if (typeof pos !== "number" || !editor.isEditable) return;
+  const pos = getPos();
+  if (pos === undefined || !editor.isEditable) return;
   const at = editor.state.doc.nodeAt(pos);
   if (at?.type !== node.type || Object.entries(attrs).every(([k, v]) => at.attrs[k] === v)) return;
   editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, ...attrs }));

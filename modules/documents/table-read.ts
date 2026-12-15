@@ -8,13 +8,17 @@ import { captionText } from "../document-model/block-captions";
 import type { TableCell } from "@/modules/database-model/table-database";
 import { escapeInline, safeHref, serializeInline, type InlineRun } from "@/modules/shared/inline-markdown";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 function leafText(node: PMNode) {
   if (node.type.name === "hardBreak") return "\n";
   const attrs: Record<string, JsonValue | undefined> = node.attrs;
   if (node.type.name === "mention" && attrs.label) return `@${attrs.label}`;
   for (const key of ["label", "title", "expression"])
-    if (typeof attrs[key] === "string" && attrs[key]) return String(attrs[key]);
+    {
+      const text = z.string().safeParse(attrs[key]).data;
+      if (text) return text;
+    }
   return "";
 }
 
@@ -26,12 +30,14 @@ export function readCell(cell: PMNode): TableCell {
   cell.descendants((node) => {
     // A page link as a chip (#466).
     if (node.type.name === "pageLink") {
-      if (typeof node.attrs.href === "string" && node.attrs.href) links.add(node.attrs.href);
+      const href = z.string().safeParse(node.attrs.href).data;
+      if (href) links.add(href);
       return;
     }
     if (!node.isText || !node.text?.trim()) return;
     const link = node.marks.find((m) => m.type.name === "link");
-    if (link && typeof link.attrs.href === "string") links.add(link.attrs.href);
+    const href = z.string().safeParse(link?.attrs.href).data;
+    if (link && href !== undefined) links.add(href);
     else unlinked = true;
   });
   const href = !unlinked && links.size === 1 ? [...links][0] : undefined;
@@ -57,7 +63,8 @@ function cellMarkdown(cell: PMNode): string {
         if (name === "italic") run.italic = true;
         if (name === "strike") run.strike = true;
         if (name === "code") run.code = true;
-        if (name === "link" && typeof mark.attrs.href === "string") run.href = safeHref(mark.attrs.href);
+        const href = z.string().safeParse(mark.attrs.href).data;
+        if (name === "link" && href !== undefined) run.href = safeHref(href);
       }
       runs.push(run);
     } else if (node.type.name === "pageLink") {
@@ -67,7 +74,8 @@ function cellMarkdown(cell: PMNode): string {
         if (mark.type.name === "italic") run.italic = true;
         if (mark.type.name === "strike") run.strike = true;
       }
-      if (typeof node.attrs.href === "string") run.href = safeHref(node.attrs.href);
+      const href = z.string().safeParse(node.attrs.href).data;
+      if (href !== undefined) run.href = safeHref(href);
       if (run.text) runs.push(run);
     } else if (node.isLeaf) {
       const text = leafText(node);

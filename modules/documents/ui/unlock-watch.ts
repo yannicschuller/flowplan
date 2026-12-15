@@ -13,7 +13,7 @@
 //   channel closed by the server's lock (modules/page-locks/unlock-streams.ts);
 // - "Sperren" in another tab of this browser (modules/page-locks/unlock-signal.ts);
 // - the tab shown again after the time passed (timers sleep in hidden tabs).
-import type { z } from "zod";
+import { z } from "zod";
 import { LOCKED_EVENT, UNLOCK_CHANNEL, type LockedDetail } from "@/modules/page-locks/unlock-signal";
 
 export const FLUSH_LEAD_MS = 5_000;
@@ -32,8 +32,9 @@ export type UnlockWatch = {
 };
 
 export function matchesLock(keys: string[], lock: z.JSONType | undefined) {
-  if (typeof lock !== "string") return false;
-  return keys.includes(lock) || (lock === "protected:*" && keys.some((key) => key.startsWith("protected:")));
+  const key = z.string().safeParse(lock);
+  if (!key.success) return false;
+  return keys.includes(key.data) || (key.data === "protected:*" && keys.some((other) => other.startsWith("protected:")));
 }
 
 export function watchUnlock(w: UnlockWatch): () => void {

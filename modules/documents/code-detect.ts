@@ -170,7 +170,8 @@ export function detectLanguage(text: string): string | null {
   // JSON: when it parses as an object or array, it is JSON.
   if (/^[[{]/.test(code)) {
     try {
-      if (typeof JSON.parse(code) === "object") return "json";
+      JSON.parse(code);
+      return "json";
     } catch {}
   }
   const sample = code.slice(0, 20_000);
