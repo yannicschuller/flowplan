@@ -8,7 +8,7 @@ import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/modules/platform/stale-copy";
 
 // As the server picks it: the chosen language (cookie), else the browser's
 // languages in their order ("fr-FR, en-US" → en-US), else the default.
-type BrowserLanguages = Pick<Navigator, "language" | "languages" | "onLine">;
+type BrowserLanguages = Pick<Navigator, "language" | "onLine"> & { languages?: Navigator["languages"] };
 
 function browserLocale(browser: BrowserLanguages): Locale {
   const cookie = typeof document === "undefined" ? null : document.cookie.match(new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`))?.[1];

@@ -56,7 +56,7 @@ test("the root error page follows the browser's ordered languages, as the app do
 });
 
 test("the root error page in Japanese reads Japanese", () => {
-  const browser = { language: "ja-JP", languages: [], onLine: true };
+  const browser = { language: "ja-JP", onLine: true };
   const html = renderToStaticMarkup(createElement(GlobalError, { error: new Error("x"), retry: () => {}, reset: () => {}, browser }));
   assert.match(html, /<html lang="ja">/);
   assert.match(html, /問題が発生しました。/);

@@ -7274,7 +7274,7 @@
     },
     "tests/ssrf-keepalive.test.ts": {
       "upstream": "b01af21d9242bfb5d0dad4e9b521712e5efe619e",
-      "fork": "7350bf15936d6e54b73f82cb602c60f04cbc8ce5"
+      "fork": "eefbcf89dc0d4e53b1b7731cbe9ba9dba31c4cd3"
     },
     "tests/staging-quota.test.ts": {
       "upstream": "311017072ba3020946e1ae5a9623444a18769e95",

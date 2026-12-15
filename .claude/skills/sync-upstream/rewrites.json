@@ -49410,7 +49410,7 @@
       "to": [
         "tests/ssrf-keepalive.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-test-doubles: the dual-stack name is the real \"localhost\" (::1 and 127.0.0.1) instead of a replaced dns.lookup; a server on each of its addresses alone, so one is always second; skipped where localhost has one address family."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-test-doubles: the dual-stack name is the real \"localhost\" (::1 and 127.0.0.1) instead of a replaced dns.lookup; a server on each of its addresses alone, so one is always second; skipped where localhost has one address family, except on CI, where one family fails the test."
     },
     {
       "from": "tests/storage-overview.test.ts",

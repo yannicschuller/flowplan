@@ -60,7 +60,9 @@ test("safeSend refuses internal IP addresses, which skip the lookup", async () =
 const localhost = await dns.promises.lookup("localhost", { all: true });
 const families = new Set(localhost.map((a) => a.family));
 
-test("a name with an IPv6 and an IPv4 address connects when the server answers on one family only", { skip: families.size < 2 && "localhost has one address family here" }, async () => {
+test("a name with an IPv6 and an IPv4 address connects when the server answers on one family only", { skip: families.size < 2 && !process.env.CI && "localhost has one address family here" }, async () => {
+  // On CI a single family fails instead of skipping, so the check never goes quiet there.
+  assert.equal(families.size, 2, "localhost must resolve to ::1 and 127.0.0.1");
   // "localhost" (::1 and 127.0.0.1), a server on each address alone: one comes
   // second, and every checked address goes to the connection (happy
   // eyeballs), not just the first – which would be refused.
