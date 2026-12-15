@@ -95,7 +95,6 @@ async function fullWay(page: Page, pageId: string, title: string, host: string, 
 
 test("the quick way adds the domain; the whole way checks it and says what it serves", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "instance-wide; one run");
-  test.setTimeout(120_000);
   const { context, page, command } = await adminContext(browser, "domain-wizard");
   try {
     const title = `Handbuch ${Date.now()}`;
@@ -142,24 +141,19 @@ test("phones: the wizard fills the screen without sideways overflow", async ({ b
   }
 });
 
-test("screenshots: before and after, desktop and phone, light and dark", async ({ browser }, info) => {
-  test.skip(!shots || info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "SETUP_WIZARD_SHOTS only");
-  test.setTimeout(300_000);
-  try {
-    for (const device of devices)
-      for (const theme of ["light", "dark"] as const) {
-        const { context, page, command } = await adminContext(browser, `domain-shots-${device.id}-${theme}`, device, theme);
-        try {
-          const title = "Handbuch";
-          const pageId = await publishedPage(command, page, title);
-          await fullWay(page, pageId, title, `docs-${device.id}-${theme}-${Date.now() % 100000}.example.org`, `${device.id}-${theme}`);
-          await command({ action: "domain.remove", pageId });
-        } finally {
-          await context.close();
-        }
+for (const device of devices)
+  for (const theme of ["light", "dark"] as const)
+    test(`screenshots: before and after, ${device.id}, ${theme}`, async ({ browser }, info) => {
+      test.skip(!shots || info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "SETUP_WIZARD_SHOTS only");
+      const { context, page, command } = await adminContext(browser, `domain-shots-${device.id}-${theme}`, device, theme);
+      try {
+        const title = "Handbuch";
+        const pageId = await publishedPage(command, page, title);
+        await fullWay(page, pageId, title, `docs-${device.id}-${theme}-${Date.now() % 100000}.example.org`, `${device.id}-${theme}`);
+        await command({ action: "domain.remove", pageId });
+      } finally {
+        await context.close();
+        rmSync(dnsFile(), { force: true });
       }
-  } finally {
-    rmSync(dnsFile(), { force: true });
-  }
-});
+    });
 

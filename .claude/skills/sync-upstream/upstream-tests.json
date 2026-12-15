@@ -2381,6 +2381,10 @@
       "upstream": "a34869495ce443f71eadb9343fd2e77d42bc17e4",
       "fork": "c2c1c58dc3d6c66265e1e4b7aba175a5d9e3d855"
     },
+    "tests/browser/backup-target-wizard.spec.ts": {
+      "upstream": "76768df143fa38095ebf5f6e8004ebba73527578",
+      "fork": "259cce14bc22e4d497cbdf11054f5d425819fb32"
+    },
     "tests/browser/block-columns.spec.ts": {
       "upstream": "d22616cf2bbf6aeb279afb913d885c06e308ac86",
       "fork": "e7e2908213fa6f0f259bc7a1acca322d2b901837"
@@ -2827,7 +2831,7 @@
     },
     "tests/browser/domain-wizard.spec.ts": {
       "upstream": "cdf752abbc61ac4aecd5ed91f2e956966c6cab4b",
-      "fork": "3a79ebb116fc8d91b9e3fdb240b12c085ddc7b85"
+      "fork": "88660061679b68274c4f855a5174f1dc777c534f"
     },
     "tests/browser/done-strikethrough.spec.ts": {
       "upstream": "ed338c7295807815fd56b17cff3f1d36a6bc1e8a",
@@ -3643,7 +3647,7 @@
     },
     "tests/browser/notebook.spec.ts": {
       "upstream": "f467b9fac7e8b4dadd9c0270520311339fd86984",
-      "fork": "62f9c049e5d9c2ad17da18391f0b9b2b937031e8"
+      "fork": "60b6b1f30001e3ccd2f8be3bb6e1c30f96682244"
     },
     "tests/browser/notes-databases.spec.ts": {
       "upstream": "0df8fff9831f32018ebed0243ff1e3019f9234c0",
@@ -4344,6 +4348,10 @@
     "tests/browser/sprints.spec.ts": {
       "upstream": "cf68d31ce4180c303bf437f876aaa6d492066d7b",
       "fork": "b5522277e3fbdc3b2cde5aeda6ab551553239ae7"
+    },
+    "tests/browser/sso-wizard.spec.ts": {
+      "upstream": "fcc8fc1ece1c09fdd1ddfd95f971f9d2a160ae9e",
+      "fork": "3cbe0b8c85e9cbe4339e396269a2332009a195ca"
     },
     "tests/browser/stale-build.spec.ts": {
       "upstream": "c6ab900ef95bd7bbb46820de57571a34d45e99ea",

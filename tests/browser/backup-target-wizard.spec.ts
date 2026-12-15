@@ -107,7 +107,6 @@ async function walk(page: Page, server: Server, keys: { private: string }, remot
 
 test("the whole way: key, host key, test, schedule and the first backup", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "instance-wide; one run");
-  test.setTimeout(120_000);
   const remote = mkdtempSync(join(tmpdir(), "flowplan-wizard-sftp-"));
   const { server, keys } = await sftpServer(remote);
   const { context, page } = await adminContext(browser, "backup-wizard");
@@ -140,11 +139,10 @@ test("phones: the wizard fills the screen without sideways overflow", async ({ b
   }
 });
 
-test("screenshots: before and after, desktop and phone, light and dark", async ({ browser }, info) => {
-  test.skip(!shots || info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "SETUP_WIZARD_SHOTS only");
-  test.setTimeout(600_000);
-  for (const device of devices)
-    for (const theme of ["light", "dark"] as const) {
+for (const device of devices)
+  for (const theme of ["light", "dark"] as const)
+    test(`screenshots: before and after, ${device.id}, ${theme}`, async ({ browser }, info) => {
+      test.skip(!shots || info.project.name !== "desktop" || !process.env.FLOWPLAN_DATA_DIR, "SETUP_WIZARD_SHOTS only");
       const remote = mkdtempSync(join(tmpdir(), "flowplan-wizard-sftp-"));
       const { server, keys } = await sftpServer(remote);
       const { context, page } = await adminContext(browser, `backup-shots-${device.id}-${theme}`, device, theme);
@@ -155,5 +153,4 @@ test("screenshots: before and after, desktop and phone, light and dark", async (
         await server.close();
         rmSync(remote, { recursive: true, force: true });
       }
-    }
-});
+    });

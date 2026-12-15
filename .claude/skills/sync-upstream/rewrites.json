@@ -39,7 +39,7 @@
       "to": [
         "tests/browser/notebook.spec.ts"
       ],
-      "note": "Wait for the first ink save response before checking its status and persisted sheet version. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the ink request type across bridge capture and search polling and check the returned request."
+      "note": "Wait for the first ink save response before checking its status and persisted sheet version. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the ink request type across bridge capture and search polling and check the returned request. One screenshot test per device and theme instead of one loop under a raised timeout."
     },
     {
       "from": "tests/browser/guest-live-cursors.spec.ts",
@@ -43757,7 +43757,7 @@
       "to": [
         "tests/browser/domain-wizard.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Derive the publishing command signature from adminContext to preserve its input and result contracts."
+      "note": "Use createdResult in Playwright setup to check that page.create and workspace.create return a string ID. Derive the publishing command signature from adminContext to preserve its input and result contracts. One screenshot test per device and theme instead of one loop under a raised timeout."
     },
     {
       "from": "tests/browser/drawing-eink.spec.ts",
@@ -79094,6 +79094,22 @@
         "tests/browser/offline-create-copy.spec.ts"
       ],
       "note": "Waits until the views' preloaded chunks and their imports came instead of sleeping 10 s, and drops test.setTimeout."
+    },
+    {
+      "from": "tests/browser/backup-target-wizard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/backup-target-wizard.spec.ts"
+      ],
+      "note": "One screenshot test per device and theme instead of one loop under a raised timeout."
+    },
+    {
+      "from": "tests/browser/sso-wizard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sso-wizard.spec.ts"
+      ],
+      "note": "One screenshot test per device and theme instead of one loop under a raised timeout."
     }
   ]
 }
