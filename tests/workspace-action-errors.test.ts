@@ -8,7 +8,7 @@ import { isSidebarToolId, setSidebarToolShown } from "../modules/shared/sidebar-
 import { hiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer } from "../modules/ui/sidebar-tools-pref-client";
 import { idempotencyKeyOf, keyed } from "../modules/platform/idempotency-key";
 
-const source = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/background-tasks.ts"].map((file) => readFileSync(file, "utf8")).join("\n");
+const source = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/background-tasks.ts", "modules/app-shell/ui/use-offline-journal.ts"].map((file) => readFileSync(file, "utf8")).join("\n");
 function section(start: string, end: string) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from);
@@ -80,10 +80,11 @@ test("offline journal shares one save, releases a rejected attempt and keeps edi
   const keys: (string | undefined)[] = [];
   let reads = 0;
   let refreshes = 0;
-  const code = section("const offlineFlushes =", "const flushOfflineDayRef =");
+  const code = section("const offlineFlushes =", "// Every entry written offline");
   const flush: (id: string) => Promise<string | null> = runInNewContext(code + "\nflushOfflineDay", {
     useRef: <T>(current: T) => ({ current }), useCallback: <T>(fn: T) => fn,
     currentId: { current: null }, bootRef: { current: { workspace: { id: "workspace" }, user: { id: "user" } } },
+    dataRef: { current: null }, html: { current: "" }, screenRef: { current: null }, openPageRef: { current: assert.fail },
     readOfflineJournal() {
       if (++reads === 1) throw new Error("read failed");
       return entries;

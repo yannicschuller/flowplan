@@ -42,7 +42,7 @@ import { isOfflinePageKind, localPage as localPageOf, localPageChange, offlineTe
 import { isPendingPage, sendPendingNow } from "@/modules/ui/offline-pending";
 import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "@/modules/offline/ui/offline-mark";
 import { STUDY_PENDING, studyPendingFlag } from "@/modules/study/study-pending-flag";
-import { keyed, newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import {
   parsePageLocation,
   pageLocationHash,
@@ -218,18 +218,7 @@ import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
 import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
 import { pageUrl } from "@/modules/offline/offline-plan";
 import { needsServer } from "@/modules/offline/offline-actions";
-import {
-  offlineEntryById,
-  offlineEntryCommand,
-  offlineEntryFor,
-  offlineEntryHasText,
-  offlineJournalKey,
-  parseOfflineJournal,
-  withOfflineEntry,
-  withoutOfflineEntry,
-  type OfflineJournalEntry,
-} from "@/modules/journal/journal-offline";
-import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
+import { offlineEntryById, offlineEntryFor, withOfflineEntry } from "@/modules/journal/journal-offline";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
@@ -499,6 +488,7 @@ import {
 import { type PageData, isOpenDatabase } from "./page-data";
 import type { Screen } from "./screen";
 import { useTemplateFlows } from "./templates/use-template-flows";
+import { useOfflineJournal } from "./use-offline-journal";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -1664,156 +1654,13 @@ export default function WorkspaceApp({
     promise.catch(() => draftCreations.current.delete(key));
     return promise;
   }, [boot.workspace.id, refreshInBackground, notify, t]);
-  // Today's journal entry without a connection (#333, modules/journal/journal-offline.ts):
-  // a page on this device only, whose text is appended to the day once the
-  // connection is back. The list lives in localStorage (per person).
-  const offlineJournalStore = offlineJournalKey(boot.user.id);
-  const readOfflineJournal = useCallback(() => {
-    try {
-      return parseOfflineJournal(localStorage.getItem(offlineJournalStore));
-    } catch {
-      return [];
-    }
-  }, [offlineJournalStore]);
-  const writeOfflineJournal = useCallback(
-    (list: OfflineJournalEntry[]) => {
-      try {
-        if (list.length) localStorage.setItem(offlineJournalStore, JSON.stringify(list));
-        else localStorage.removeItem(offlineJournalStore);
-      } catch {}
-    },
-    [offlineJournalStore],
-  );
+  // For "Retry" on a page that failed to open.
+  const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
   const localeRef = useRef(locale);
   localeRef.current = locale;
-  // The local page as the editor opens it: no stored state, the text kept
-  // in IndexedDB (under its own id and generation) and in the list.
-  const offlineDayData = useCallback((entry: OfflineJournalEntry): PageData => {
-    const b = bootRef.current;
-    const journal = b.pages.find((p) => p.id === entry.journalId);
-    const page: Page = {
-      id: entry.id,
-      workspace_id: b.workspace.id,
-      space_id: journal?.space_id || "",
-      parent_id: entry.journalId,
-      title: journalDayTitle(entry.date, localeRef.current, b.journalDayTitle?.[entry.journalId], b.journalDayTitleCustom?.[entry.journalId]),
-      icon: "day",
-      cover: "",
-      kind: "document",
-      position: -Number(entry.date.replaceAll("-", "")),
-      deleted_at: null,
-      created_by: b.user.id,
-      updated_at: new Date(entry.at).toISOString(),
-      locked: 0,
-      public_token: null,
-      full_width: journal?.full_width || 0,
-      font: journal?.font || "sans",
-      journal_date: entry.date,
-      synced: 0,
-    };
-    return {
-      page,
-      role: "editor",
-      comments: [],
-      snapshots: [],
-      present: [],
-      backlinks: [],
-      images: [],
-      shareLinks: [],
-      draft: { journalId: entry.journalId, date: entry.date, local: true },
-      state: null,
-      html: entry.html,
-      generation: "offline",
-    };
-  }, []);
-  // The editor's text, kept with every change; new text gets a new key.
-  const keepOfflineText = useCallback(
-    (id: string, text: string) => {
-      const list = readOfflineJournal();
-      const entry = offlineEntryById(list, id);
-      if (!entry || entry.html === text) return;
-      writeOfflineJournal(withOfflineEntry(list, { ...entry, html: text, key: crypto.randomUUID(), at: Date.now() }));
-    },
-    [readOfflineJournal, writeOfflineJournal],
-  );
-  // The editor binds IndexedDB for the lifetime of its onHtml callback.
-  // A fresh callback on every status update would reconnect mid-keystroke.
-  const offlineDayId = data?.draft?.local ? data.page.id : null;
-  const setOfflineDayHtml = useCallback(
-    (value: string) => {
-      if (!offlineDayId) return;
-      if (currentId.current === offlineDayId) setHtml(value);
-      keepOfflineText(offlineDayId, value);
-    },
-    [offlineDayId, keepOfflineText, setHtml],
-  );
-  // Once online: the day is created (or found) and gets the text; an open
-  // local page gives way to it. One attempt per entry at a time; a refusal
-  // (not a missing connection) is shown once per visit, the text stays.
-  const offlineFlushes = useRef(new Map<string, Promise<string | null>>());
-  const offlineRefused = useRef(new Set<string>());
-  const flushOfflineDay = useCallback(
-    (id: string) => {
-      const known = offlineFlushes.current.get(id);
-      if (known) return known;
-      // Refused in this visit: the text stays, the next visit asks again.
-      if (offlineRefused.current.has(id)) return Promise.resolve(null);
-      const promise = (async () => {
-        const isOpen = () => currentId.current === id && dataRef.current?.page.id === id;
-        // An open entry: its editor hands on the text at most once a second.
-        if (isOpen()) await new Promise((done) => setTimeout(done, 1200));
-        const open = isOpen();
-        if (open) keepOfflineText(id, html.current);
-        const entry = offlineEntryById(readOfflineJournal(), id);
-        if (!entry) return null;
-        if (!offlineEntryHasText(entry.html)) {
-          // Nothing written: nothing to create (an open one stays for writing).
-          if (!open) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
-          return null;
-        }
-        let result: { dayId?: string; trashed?: boolean };
-        try {
-          result = await api<{ dayId?: string; trashed?: boolean }>(
-            "/api/command",
-            keyed({ workspaceId: bootRef.current.workspace.id, ...offlineEntryCommand(entry, localDay()), zone: localZone() }, entry.key),
-          );
-        } catch (error) {
-          if (!deviceOffline() && !isTransient(error) && !offlineRefused.current.has(id)) {
-            offlineRefused.current.add(id);
-            reportError(error);
-          }
-          return null;
-        }
-        // Text typed while the request ran stays for the next attempt.
-        const now = offlineEntryById(readOfflineJournal(), id);
-        if (now && now.key === entry.key) writeOfflineJournal(withoutOfflineEntry(readOfflineJournal(), id));
-        try {
-          indexedDB.deleteDatabase(`flowplan:${bootRef.current.user.id}:${id}:page:offline`);
-        } catch {}
-        refreshInBackground();
-        if (result.dayId && currentId.current === id && screenRef.current === "page") {
-          notify(t("Dein offline geschriebener Text steht jetzt in der Seite des Tages.", "What you wrote offline is now on the day's page."));
-          runWorkspaceAction(openPageRef.current(result.dayId));
-        }
-        return result.dayId || null;
-      })().finally(() => offlineFlushes.current.delete(id));
-      offlineFlushes.current.set(id, promise);
-      return promise;
-    },
-    [readOfflineJournal, writeOfflineJournal, keepOfflineText, refreshInBackground, notify, t],
-  );
+  const { readOfflineJournal, writeOfflineJournal, offlineDayData, setOfflineDayHtml, flushOfflineDay } = useOfflineJournal({ boot, localeRef, bootRef, data, currentId, setHtml, dataRef, html, refreshInBackground, screenRef, notify, t, openPageRef });
   const flushOfflineDayRef = useRef(flushOfflineDay);
   flushOfflineDayRef.current = flushOfflineDay;
-  // Every entry written offline, as soon as there is a connection again.
-  useSubscription(() => {
-    const flushAll = () => {
-      if (deviceOffline()) return;
-      for (const entry of readOfflineJournal()) runWorkspaceAction(flushOfflineDay(entry.id));
-    };
-    flushAll();
-    window.addEventListener("online", flushAll);
-    return () => window.removeEventListener("online", flushAll);
-  }, [readOfflineJournal, flushOfflineDay]);
   useSubscription(() => {
     if (!hasJournal) return () => {};
     let rolled = "";
@@ -1947,8 +1794,6 @@ export default function WorkspaceApp({
     const template = change.starterTemplate ? (await loadCatalog(CATALOG_LOCALE))[change.starterTemplate] : undefined;
     return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as PageData;
   }, []);
-  // For "Retry" on a page that failed to open.
-  const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
   const openPage = useCallback(
     async (id: string, target?: PageLocation, keepNav = false) => {
       // A book or chapter of a library opens as its overview (#329); its

@@ -77766,6 +77766,17 @@
         "modules/app-shell/ui/templates/use-template-flows.ts"
       ],
       "note": "Untangle (workspace-app): useTemplateFlows owns the template state of the shell: the save-as-template choices (privateTemplate, templateScope, templateSpaceRefs), the template chosen for \"New page\" (starterTemplate, savedTemplate, suggestedTitle), the gallery category and saved-template count, and the chosen template's property fields with their loading. The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/use-offline-journal.ts"
+      ],
+      "note": "Untangle (workspace-app): useOfflineJournal owns today's journal entries written offline (#333): the localStorage list, the local page the editor opens, keeping its text, and creating the day with that text once online. The hook body is the WorkspaceApp block moved and called at the same place; openPageRef (declared just above the call), localeRef and flushOfflineDayRef stay in WorkspaceApp, and the refs the hook receives are listed in its useCallback dependencies. Port those WorkspaceApp changes into the hook."
     }
   ]
 }
