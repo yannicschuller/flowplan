@@ -2462,7 +2462,8 @@ const databaseScenes: Scene[] = [
     },
   },
   // Several frozen columns (#1172) and pages (#1173) of a wide table with
-  // its compact footer (#1174), scrolled sideways: the frozen columns stay.
+  // its compact footer (#1174), scrolled sideways by the Status column: it
+  // has gone under the frozen ones, Amount comes right after them.
   {
     id: "database-table-frozen-pages",
     group: "Databases",
@@ -2470,7 +2471,9 @@ const databaseScenes: Scene[] = [
     covers: ["components/table-pager.tsx"],
     steps: async (page, ctx) => {
       await frozenTable(page, ctx);
-      await page.locator(".data-table-scroll").evaluate((el) => el.scrollBy({ left: 420 }));
+      await page.locator(".data-table-scroll").evaluate((el) => {
+        el.scrollLeft = el.querySelector("th[data-field-id=status]")?.getBoundingClientRect().width ?? 180;
+      });
       await page.waitForTimeout(200);
     },
   },
@@ -3847,7 +3850,9 @@ async function frozenTable(page: Page, ctx: SceneContext) {
       pageId: db,
       cells: { [title]: `T-${4100 + i}`, order: `A-${20260 + i * 7}`, customer: people[i % people.length], status: ["New", "Shipped", "Returned"][i % 3], amount: 40 + ((i * 37) % 260), city: cities[i % cities.length], phone: `+49 30 ${1000 + i * 13}`, notes: i % 4 ? "" : "Call back after delivery" },
     });
-  if (ctx.phone) await page.evaluate(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
+  // Before the app loads (the page is still about:blank here, where
+  // localStorage throws and the scene ended with an empty screenshot).
+  if (ctx.phone) await page.addInitScript(() => localStorage.setItem("flowplan-phone-table", '["*"]'));
   await ctx.open(`#page=${db}`);
   await page.locator(".table-pager").waitFor();
 }

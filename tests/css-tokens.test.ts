@@ -57,6 +57,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/contacts.tsx", ["--contact-hue"], "a contact's hue by name"],
   ["components/database-calendar.tsx", ["--calendar-columns", "--calendar-weekdays"], "the calendar grid"],
   ["components/database-timeline.tsx", ["--bar-left", "--timeline-depth"], "timeline bars"],
+  ["components/database-view.tsx", ["--sticky-left"], "where each frozen column of a table sticks (#1172)"],
   ["components/timeline-frame.tsx", ["--timeline-day", "--timeline-line", "--timeline-line-offset", "--timeline-scroll", "--timeline-week-offset", "--timeline-weekend-color", "--timeline-width"], "the timeline's scale"],
   ["components/file-page-uploads.tsx", ["--upload-share"], "upload progress"],
   ["components/forward-swipe.ts", ["--forward-swipe-x", "--forward-swipe-y"], "a swipe's offset"],
