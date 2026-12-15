@@ -9,7 +9,8 @@ export type FormulaFunction = {
   max: number;
 };
 
-const groups: [string, [string, string, string, string, number, number][]][] = [
+type FormulaEntry = readonly [string, string, string, string, number, number];
+const groups = [
   [
     "Logik und Eigenschaften",
     [
@@ -478,11 +479,15 @@ const groups: [string, [string, string, string, string, number, number][]][] = [
       ],
     ],
   ],
-];
+] as const satisfies readonly (readonly [string, readonly FormulaEntry[]])[];
+type FormulaName = (typeof groups)[number][1][number][0];
+type FormulaCategory = (typeof groups)[number][0];
+type EnglishFormulaTexts = { readonly [Name in FormulaName]: readonly [string, string, string?] };
+type EnglishCategories = { readonly [Category in FormulaCategory]: string };
 
 // English names, descriptions and examples (the browser shows them for English readers).
 // i18n-table: 0 1 2 – English signature, description and example
-const english: Record<string, [string, string, string?]> = {
+const english: EnglishFormulaTexts = {
   abs: ["abs(number)", "Absolute value."],
   sign: ["sign(number)", "Returns -1, 0 or 1."],
   now: ["now()", "Current point in time in UTC."],
@@ -543,7 +548,7 @@ const english: Record<string, [string, string, string?]> = {
   fromTimestamp: ["fromTimestamp(milliseconds)", "Converts Unix milliseconds to a UTC point in time."],
 };
 // i18n-table: values – German name → English name
-const categories: Record<string, string> = {
+const categories: EnglishCategories = {
   "Logik und Eigenschaften": "Logic and properties",
   "Zahlen": "Numbers",
   "Text": "Text",

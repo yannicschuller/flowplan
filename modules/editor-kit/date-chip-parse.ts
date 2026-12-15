@@ -33,11 +33,13 @@ const COMPLETIONS = [
   "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
   "nächste woche", "next week",
 ];
-const PAST: Record<string, number> = { gestern: -1, vorgestern: -2, yesterday: -1, hier: -1, "avant-hier": -2 };
+const PAST = { gestern: -1, vorgestern: -2, yesterday: -1, hier: -1, "avant-hier": -2 };
+const isPastWord = (word: string): word is keyof typeof PAST => Object.hasOwn(PAST, word);
 
 // The date the whole text stands for, or null.
 function whole(text: string, context: DateChipContext): DateChipValue | null {
-  const past = PAST[text.toLocaleLowerCase()];
+  const lower = text.toLocaleLowerCase();
+  const past = isPastWord(lower) ? PAST[lower] : 0;
   if (past) return { date: addDays(context.today, past), time: "", zone: "" };
   const found = tokens(text, { today: context.today, locale: context.locale });
   if (found.length !== 1) return null;

@@ -75,17 +75,16 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
   const build = (level: Item[], parent: PDFRef): PDFRef[] => {
     const refs = level.map(() => ctx.nextRef());
     level.forEach((item, i) => {
-      const dict: Record<string, unknown> = { Title: PDFHexString.fromText(item.title), Parent: parent };
-      if (item.dest) dict.Dest = item.dest;
-      if (item.uri) dict.A = action({ S: "URI", URI: PDFString.of(item.uri) });
-      if (i > 0) dict.Prev = refs[i - 1];
-      if (i < refs.length - 1) dict.Next = refs[i + 1];
-      if (item.kids?.length) {
-        const kids = build(item.kids, refs[i]);
-        dict.First = kids[0];
-        dict.Last = kids[kids.length - 1];
-        dict.Count = kids.length;
-      }
+      const kids = item.kids?.length ? build(item.kids, refs[i]) : [];
+      const dict = {
+        Title: PDFHexString.fromText(item.title),
+        Parent: parent,
+        ...(item.dest && { Dest: item.dest }),
+        ...(!!item.uri && { A: action({ S: "URI", URI: PDFString.of(item.uri) }) }),
+        ...(i > 0 && { Prev: refs[i - 1] }),
+        ...(i < refs.length - 1 && { Next: refs[i + 1] }),
+        ...(kids.length > 0 && { First: kids[0], Last: kids[kids.length - 1], Count: kids.length }),
+      };
       ctx.assign(refs[i], ctx.obj(dict as never));
     });
     return refs;

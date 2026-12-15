@@ -139,6 +139,7 @@ export function slotFor<Id>(others: Id[], index: number): Slot<Id> {
 // or Enter drops it, Escape puts it back.
 export type KeyPosition = { list: number; index: number };
 export type KeyCommand = "drop" | "cancel" | "move" | "none";
+export type KeyStep = { command: KeyCommand; position: KeyPosition };
 
 /**
  * The next position of a record lifted with the keyboard. `sizes[i]` is
@@ -152,7 +153,7 @@ export function keyboardStep(
   key: string,
   sizes: number[],
   across = false,
-): { command: KeyCommand; position: KeyPosition } {
+): KeyStep {
   const clamp = (list: number, index: number) => ({
     list,
     index: Math.max(0, Math.min(index, Math.max(0, (sizes[list] ?? 1) - 1))),

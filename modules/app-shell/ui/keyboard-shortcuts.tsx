@@ -105,7 +105,7 @@ export function actionLabel(action: AnyShortcut, t: T): string {
 }
 
 // i18n-table: 1 – [German, English] pairs
-const editorLabels: Record<string, [string, string]> = {
+const editorLabels = {
   underline: ["Unterstreichen", "Underline"],
   strike: ["Durchstreichen", "Strikethrough"],
   code: ["Code im Text", "Inline code"],
@@ -134,12 +134,12 @@ const editorLabels: Record<string, [string, string]> = {
   blockLink: ["Link zum Block kopieren", "Copy link to block"],
   taskStatus: ["Aufgabe anlegen oder ihren Status wechseln", "Make a task or change its status"],
 };
+const hasEditorLabel = (id: string): id is keyof typeof editorLabels => Object.hasOwn(editorLabels, id);
 function conflictText(conflict: Conflict, t: T) {
   if (conflict.kind === "action")
     return t(`Auch belegt durch „${actionLabel(conflict.with, t)}“.`, `Also used by “${actionLabel(conflict.with, t)}”.`);
   if (conflict.kind === "editor") {
-    const label = editorLabels[conflict.with];
-    const name = label ? t(label[0], label[1]) : "";
+    const name = hasEditorLabel(conflict.with) ? t(editorLabels[conflict.with][0], editorLabels[conflict.with][1]) : "";
     return name
       ? t(`Im Editor schon belegt („${name}“) – dort gilt beides.`, `Already used in the editor (“${name}”) – both apply there.`)
       : t("Im Editor schon belegt – dort gilt beides.", "Already used in the editor – both apply there.");

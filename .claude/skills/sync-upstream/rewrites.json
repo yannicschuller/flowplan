@@ -191,12 +191,14 @@
       "from": "modules/appearance/theme-fonts.ts",
       "names": [
         "bundledFontFaces",
-        "bundledFontFiles"
+        "bundledFontFiles",
+        "DEFAULT_FONTS",
+        "SLOT_CATEGORY"
       ],
       "to": [
         "modules/appearance/theme-fonts.ts"
       ],
-      "note": "Generate bundled font CSS and the asset inventory from the same subset filenames."
+      "note": "Generate bundled font CSS and the asset inventory from the same subset filenames. Check DEFAULT_FONTS and SLOT_CATEGORY with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/capture/ui/inbox-sort.tsx",
@@ -579,7 +581,7 @@
       "to": [
         "tests/accent-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn."
     },
     {
       "from": "tests/account-create.test.ts",
@@ -922,7 +924,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal."
     },
     {
       "from": "tests/browser/offline-app.spec.ts",
@@ -1060,7 +1062,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging."
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging. Type the pong reply as RedisValue."
     },
     {
       "from": "tests/code-blocks.test.ts",
@@ -1383,7 +1385,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal."
     },
     {
       "from": "tests/helpers/migrate-fixture.ts",
@@ -2682,12 +2684,13 @@
     {
       "from": "modules/screens/ui/editor.tsx",
       "names": [
-        "useBlockReferences"
+        "useBlockReferences",
+        "TiptapSession"
       ],
       "to": [
         "modules/screens/ui/editor.tsx"
       ],
-      "note": "The editor hook types remote hits with the block search API response."
+      "note": "The editor hook types remote hits with the block search API response. Name the uploaded file type and check the toolbar button tables with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -3577,12 +3580,13 @@
       "names": [
         "workspaceLinkRules",
         "saveWorkspaceLinkRules",
-        "importLinkRules"
+        "importLinkRules",
+        "MESSAGES"
       ],
       "to": [
         "modules/editor-kit/auto-link-rules.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/offline/offline-changes.ts",
@@ -3667,7 +3671,7 @@
       "to": [
         "modules/app-shell/user-shortcuts.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). sql.forUpdate() is .for(\"update\"). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). sql.forUpdate() is .for(\"update\"). Port an upstream SQL change into the query. Merge changed shortcuts into KeymapOverrides by walking ALL_SHORTCUTS. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/user-sidebar-tools.ts",
@@ -3690,7 +3694,7 @@
       "to": [
         "modules/app-shell/sidebar-state.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query. Return no keys directly when the stored JSON does not parse. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/databases/tag-fields.ts",
@@ -5995,12 +5999,13 @@
     {
       "from": "modules/i18n/i18n-catalogs-server.ts",
       "names": [
-        "loaders"
+        "loaders",
+        "ensureCatalog"
       ],
       "to": [
         "modules/i18n/i18n-catalogs-server.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: a loader for locales/ja.json."
+      "note": "Japanese (ja) UI language, the fork default: a loader for locales/ja.json. Infer the catalog loaders and check the language with an own key guard. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/platform/user-locale.ts",
@@ -6106,12 +6111,14 @@
     {
       "from": "modules/ui/device.ts",
       "names": [
-        "deviceSummary"
+        "deviceSummary",
+        "DEVICE_ERROR_TEXT",
+        "DEVICE_REASON_TEXT"
       ],
       "to": [
         "modules/ui/device.ts"
       ],
-      "note": "Japanese (ja) UI language: deviceSummary resolves the output language once from the original content and passes it to the part prompts, the final prompt and the headings (the condensed parts could be in another language)."
+      "note": "Japanese (ja) UI language: deviceSummary resolves the output language once from the original content and passes it to the part prompts, the final prompt and the headings (the condensed parts could be in another language). Check the device text tables with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/meetings/meetings.ts",
@@ -6238,7 +6245,7 @@
       "to": [
         "modules/shared/prompts.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: ja in the unions, Japanese headings, and guessLanguage tells Japanese (kana) from Chinese. guessLanguage counts kana letters only (not ・ or ー), and kanji with few or no kana are not Chinese when some kana are present or the interface is Japanese (its new locale argument, passed by defaultTranslateTarget, writePrompt and summaryLanguage). Round 2: kana-free text with two or more Chinese-only characters (CHINESE_ONLY, new: simplified forms, 們 這, 吗 呢 吧) is Chinese also under the Japanese interface."
+      "note": "Japanese (ja) UI language, the fork default: ja in the unions, Japanese headings, and guessLanguage tells Japanese (kana) from Chinese. guessLanguage counts kana letters only (not ・ or ー), and kanji with few or no kana are not Chinese when some kana are present or the interface is Japanese (its new locale argument, passed by defaultTranslateTarget, writePrompt and summaryLanguage). Round 2: kana-free text with two or more Chinese-only characters (CHINESE_ONLY, new: simplified forms, 們 這, 吗 呢 吧) is Chinese also under the Japanese interface. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ai/whiteboard.ts",
@@ -6342,7 +6349,7 @@
       "to": [
         "app/api/auth/[action]/handler.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: the sign-in error falls back to DEFAULT_LOCALE instead of \"de\"."
+      "note": "Japanese (ja) UI language, the fork default: the sign-in error falls back to DEFAULT_LOCALE instead of \"de\". Build the OIDC profile in one expression, userinfo over the ID token claims. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "instrumentation.ts",
@@ -10788,7 +10795,7 @@
       "to": [
         "modules/documents/meta-scope-server.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); nextPosition is a fork helper for the position subquery. Raw: the page lists as one JSON list (sql.jsonValues) in relinkTag, relinkValues and moveForeignMeta, tagDatabasesOf (whole pages, instr()), whole tag/definition/page/space rows (TagRow, DefRow, pageRole, spaceRole), scopeItem and clashesIn (table named at run time). Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); nextPosition is a fork helper for the position subquery. Raw: the page lists as one JSON list (sql.jsonValues) in relinkTag, relinkValues and moveForeignMeta, tagDatabasesOf (whole pages, instr()), whole tag/definition/page/space rows (TagRow, DefRow, pageRole, spaceRole), scopeItem and clashesIn (table named at run time). Port an upstream SQL change into the query; the column names are the SQL's. Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/page-properties-server.ts",
@@ -12641,7 +12648,7 @@
       "to": [
         "modules/editor-kit/ui/issue-links.tsx"
       ],
-      "note": "Untangle: no re-export of issue-links-store.tsx (callers import the store's names from it, redirects.json); issueStateDecorations is no longer exported (only this file uses it)."
+      "note": "Untangle: no re-export of issue-links-store.tsx (callers import the store's names from it, redirects.json); issueStateDecorations is no longer exported (only this file uses it). Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/issues/ui/issue-provider.tsx",
@@ -16616,7 +16623,7 @@
       "to": [
         "tests/docker-data-lock.test.ts"
       ],
-      "note": "Flake fix: the fake node sets its TERM trap before it prints FAKE_NODE_SAY. The test sends SIGTERM as soon as it sees that line; with the trap set after the echo, a signal landing between the two killed the shell by the signal (exit -1 instead of FAKE_NODE_TERM_CODE 7). Use guarded spreads to include the Litestream S3 settings and the log file override. Use startsWith for literal string checks in place of anchored regular expressions. no-fixed-sleep: Event-driven until (fs.watch, run output); negative windows count the entrypoint's lock tries (sleep stub) instead of fixed pauses; stubs set their TERM trap before logging."
+      "note": "Flake fix: the fake node sets its TERM trap before it prints FAKE_NODE_SAY. The test sends SIGTERM as soon as it sees that line; with the trap set after the echo, a signal landing between the two killed the shell by the signal (exit -1 instead of FAKE_NODE_TERM_CODE 7). Use guarded spreads to include the Litestream S3 settings and the log file override. Use startsWith for literal string checks in place of anchored regular expressions. no-fixed-sleep: Event-driven until (fs.watch, run output); negative windows count the entrypoint's lock tries (sleep stub) instead of fixed pauses; stubs set their TERM trap before logging. Infer the stubs map from its literal."
     },
     {
       "from": "tests/capture-all-day-1038.test.ts",
@@ -18772,12 +18779,15 @@
     {
       "from": "modules/drawio/drawio-bundle.ts",
       "names": [
-        "DRAWIO_PRECONFIG"
+        "DRAWIO_PRECONFIG",
+        "TYPES",
+        "drawioFilePath",
+        "drawioFileResponse"
       ],
       "to": [
         "modules/drawio/drawio-bundle.ts"
       ],
-      "note": "Generate the bundled editor switches from the frame URL settings."
+      "note": "Generate the bundled editor switches from the frame URL settings. Infer the MIME table, look extensions up through Object.hasOwn and set Cache-Control in the headers literal. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "tests/drawio-offline.test.ts",
@@ -18911,12 +18921,13 @@
     {
       "from": "app/api/[...path]/handler.ts",
       "names": [
-        "handlePOST"
+        "handlePOST",
+        "handleUserGET"
       ],
       "to": [
         "app/api/[...path]/handler.ts"
       ],
-      "note": "Both marketplace upload routes use the handover byte limit."
+      "note": "Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/marketplace/ui/marketplace-signin-receiver.tsx",
@@ -19942,6 +19953,28 @@
         "modules/shared/ink/model.ts"
       ],
       "note": "Accept both a document and the items on one sheet while retaining unique image files in encounter order."
+    },
+    {
+      "from": "modules/shared/ink/fonts.ts",
+      "names": [
+        "INK_FONT_NAMES",
+        "FAMILIES",
+        "ADVANCE"
+      ],
+      "to": [
+        "modules/shared/ink/fonts.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/ink/recognized.ts",
+      "names": [
+        "cleanRecognizedMap"
+      ],
+      "to": [
+        "modules/shared/ink/recognized.ts"
+      ],
+      "note": "Collect the entries and return Object.fromEntries. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/notebooks/ink-export.ts",
@@ -22512,7 +22545,7 @@
       "to": [
         "tests/browser/heading-typing-scroll.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use Command+Right on macOS to reach the line end without scrolling the pane before measuring typing. Type the simulated keyboard handler locally and require it before changing the viewport. Require the editor and scroll pane and distinguish caret elements from text nodes during heading measurements."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use Command+Right on macOS to reach the line end without scrolling the pane before measuring typing. Type the simulated keyboard handler locally and require it before changing the viewport. Require the editor and scroll pane and distinguish caret elements from text nodes during heading measurements. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/onboarding-migration.spec.ts",
@@ -22596,7 +22629,7 @@
       "to": [
         "tests/browser/slash-menu-touch.spec.ts"
       ],
-      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/print-options.spec.ts",
@@ -22628,7 +22661,7 @@
       "to": [
         "tests/browser/keyboard-caret.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Playwright infers the keyboard callback argument types. Type the simulated keyboard handler locally and require it before changing the viewport. Narrow caret nodes and check editor and scroll pane access while preserving missing-selection measurements."
+      "note": "Expect the K-Note display name or fork link in the user interface. Playwright infers the keyboard callback argument types. Type the simulated keyboard handler locally and require it before changing the viewport. Narrow caret nodes and check editor and scroll pane access while preserving missing-selection measurements. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/text-menu-toolbar.spec.ts",
@@ -22750,7 +22783,7 @@
       "to": [
         "tests/browser/new-page-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Verify the sheet and footer both meet the keyboard-resized viewport edge without rounding away a fractional gap. Type the simulated keyboard handler locally and require it before changing the viewport."
+      "note": "Expect the K-Note display name or fork link in the user interface. Verify the sheet and footer both meet the keyboard-resized viewport edge without rounding away a fractional gap. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/workflow-picker-scroll.spec.ts",
@@ -22846,7 +22879,7 @@
       "to": [
         "tests/browser/hide-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport."
+      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/qr-labels.spec.ts",
@@ -37361,7 +37394,7 @@
       "to": [
         "tests/docker-user.test.ts"
       ],
-      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache."
+      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache. Infer the stubs map from its literal."
     },
     {
       "from": "tests/helm-chart.test.ts",
@@ -38160,7 +38193,7 @@
       "to": [
         "tests/browser/settings-start.spec.ts"
       ],
-      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer LINKS from its literal and read it through an Object.hasOwn guard."
     },
     {
       "from": "tests/helpers/numbers-fixture.ts",
@@ -38441,7 +38474,7 @@
       "to": [
         "tests/browser/ipad-keyboard-topbar.spec.ts"
       ],
-      "note": "Check the first line as well as the current line under the shifted iPad top bar, including typing at the start of the document with the keyboard open. Check the simulated keyboard handler and the captured top bar samples in their separate evaluations. Narrow the caret node and require the editor only when selecting a line obscured by the top bar. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Check the first line as well as the current line under the shifted iPad top bar, including typing at the start of the document with the keyboard open. Check the simulated keyboard handler and the captured top bar samples in their separate evaluations. Narrow the caret node and require the editor only when selecting a line obscured by the top bar. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/journal-past-day.spec.ts",
@@ -40560,12 +40593,13 @@
     {
       "from": "scripts/feature-media/run.ts",
       "names": [
-        "main"
+        "main",
+        "LANGUAGE"
       ],
       "to": [
         "scripts/feature-media/run.ts"
       ],
-      "note": "Select the Start release or browser build for media capture."
+      "note": "Select the Start release or browser build for media capture. Check LANGUAGE with satisfies Record<MediaLocale, ...>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "scripts/gallery/run.ts",
@@ -40623,12 +40657,13 @@
     {
       "from": "modules/app-shell/ui/command-palette.tsx",
       "names": [
-        "PaletteOpenOptions"
+        "PaletteOpenOptions",
+        "PaletteBody"
       ],
       "to": [
         "modules/app-shell/ui/command-palette.tsx"
       ],
-      "note": "The palette accepts a callback to restore focus to the mobile search trigger."
+      "note": "The palette accepts a callback to restore focus to the mobile search trigger. Look the saved search type word up in a Map<SearchKind, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
@@ -40806,7 +40841,7 @@
       "to": [
         "modules/documents/ui/table-controls.tsx"
       ],
-      "note": "Focus the caption editor after the table menu closes. Keep coarse pointer detection deferred and attach passive pointermove only on fine input."
+      "note": "Focus the caption editor after the table menu closes. Keep coarse pointer detection deferred and attach passive pointermove only on fine input. Return the table menu views as Partial<TableMenuViews>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/expand-items.ts",
@@ -41135,12 +41170,13 @@
     {
       "from": "modules/i18n/i18n-errors.ts",
       "names": [
-        "exact"
+        "exact",
+        "english"
       ],
       "to": [
         "modules/i18n/i18n-errors.ts"
       ],
-      "note": "Keep the German lookup keys from the backup and Anytype errors and use K-Note in their English messages. Translate the Markdown export errors for a missing comment timestamp and an incomplete version so English readers see the reason export failed."
+      "note": "Keep the German lookup keys from the backup and Anytype errors and use K-Note in their English messages. Translate the Markdown export errors for a missing comment timestamp and an incomplete version so English readers see the reason export failed. Infer the table and look it up through Object.hasOwn, so Object.prototype names are not found. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/mcp/mcp-properties.ts",
@@ -43275,7 +43311,7 @@
       "to": [
         "tests/browser/option-picker.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/pages-to-records.spec.ts",
@@ -45172,7 +45208,7 @@
       "to": [
         "tests/browser/table-mobile-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer the views from their literal."
     },
     {
       "from": "tests/browser/table-scrollbar-hover.spec.ts",
@@ -45318,7 +45354,7 @@
       "to": [
         "modules/calendar/ui/calendar-wizard.tsx"
       ],
-      "note": "Clear the previous ICS test before retrying, show friendly errors for setup and initial sync, and report failed CalDAV cleanup in a toast when closing or replacing a new connection. Abort obsolete status and calendar requests while preserving drafts."
+      "note": "Clear the previous ICS test before retrying, show friendly errors for setup and initial sync, and report failed CalDAV cleanup in a toast when closing or replacing a new connection. Abort obsolete status and calendar requests while preserving drafts. Check the step contents with satisfies Record<CalendarStep, ReactNode>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/calendar/ui/calendar-wizard.tsx",
@@ -46720,7 +46756,7 @@
       "to": [
         "tests/browser/record-sections.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map."
     },
     {
       "from": "tests/browser/record-share.spec.ts",
@@ -48181,12 +48217,14 @@
       "from": "modules/documents/toolbar-format.ts",
       "names": [
         "alignmentAt",
-        "listKindAt"
+        "listKindAt",
+        "ALIGN_SHORTCUTS",
+        "LIST_SHORTCUTS"
       ],
       "to": [
         "modules/documents/toolbar-format.ts"
       ],
-      "note": "Validate alignment and list names with isOneOf, preserving the left alignment fallback."
+      "note": "Validate alignment and list names with isOneOf, preserving the left alignment fallback. Check the shortcut maps with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/drawio/drawio-prefs.ts",
@@ -48292,22 +48330,25 @@
     {
       "from": "modules/i18n/content-report-reasons.ts",
       "names": [
-        "isReportReason"
+        "isReportReason",
+        "REPORT_REASON_TEXTS"
       ],
       "to": [
         "modules/i18n/content-report-reasons.ts"
       ],
-      "note": "Compare the input directly with each entry in REPORT_REASONS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in REPORT_REASONS using strict equality without a cast. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/i18n/save-status.ts",
       "names": [
-        "isSaveStatus"
+        "isSaveStatus",
+        "legacyWords",
+        "saveStatusOf"
       ],
       "to": [
         "modules/i18n/save-status.ts"
       ],
-      "note": "Compare the input directly with each entry in SAVE_STATUSES using strict equality without a cast."
+      "note": "Compare the input directly with each entry in SAVE_STATUSES using strict equality without a cast. Infer the table and look it up through Object.hasOwn, so Object.prototype names are not found. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/import-export/importers/affine-board.ts",
@@ -48453,12 +48494,13 @@
       "from": "modules/shared/home-layout-schema.ts",
       "names": [
         "headerSchema",
-        "parseWidget"
+        "parseWidget",
+        "defaultSizes"
       ],
       "to": [
         "modules/shared/home-layout-schema.ts"
       ],
-      "note": "Use isOneOf for gradient, widget kind and size checks and keep the per-kind size default."
+      "note": "Use isOneOf for gradient, widget kind and size checks and keep the per-kind size default. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/home-layout-schema.ts",
@@ -48494,22 +48536,24 @@
       "from": "modules/shared/notebook-paper.ts",
       "names": [
         "cleanPaper",
-        "cleanPaperImage"
+        "cleanPaperImage",
+        "SHEET_SIZES"
       ],
       "to": [
         "modules/shared/notebook-paper.ts"
       ],
-      "note": "Narrow paper template, size, orientation, color and image fit with isOneOf before using accepted values."
+      "note": "Narrow paper template, size, orientation, color and image fit with isOneOf before using accepted values. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/option-colors.ts",
       "names": [
-        "isOptionColor"
+        "isOptionColor",
+        "fillOptionColors"
       ],
       "to": [
         "modules/shared/option-colors.ts"
       ],
-      "note": "Compare the input directly with each entry in OPTION_COLORS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in OPTION_COLORS using strict equality without a cast. Infer the copied option colours. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/page-icon-pref.ts",
@@ -48554,12 +48598,15 @@
     {
       "from": "modules/shared/task-status.ts",
       "names": [
-        "isContinuedShown"
+        "isContinuedShown",
+        "STATUS_SYMBOL",
+        "statusAttrs",
+        "STATUS_BOX"
       ],
       "to": [
         "modules/shared/task-status.ts"
       ],
-      "note": "Check continuation display values directly against CONTINUED_SHOWN with strict equality."
+      "note": "Check continuation display values directly against CONTINUED_SHOWN with strict equality. Check the status tables with satisfies and name the status attrs type. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/task-status.ts",
@@ -48584,12 +48631,13 @@
     {
       "from": "modules/shared/text-size-pref.ts",
       "names": [
-        "textSizeOf"
+        "textSizeOf",
+        "TEXT_SCALES"
       ],
       "to": [
         "modules/shared/text-size-pref.ts"
       ],
-      "note": "Return the matching text size or its default."
+      "note": "Return the matching text size or its default. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/update-notes-pref.ts",
@@ -49362,7 +49410,7 @@
       "to": [
         "tests/metrics.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause. Type the counted usage with the imported TokenUsage type."
     },
     {
       "from": "tests/processes.test.ts",
@@ -50106,7 +50154,7 @@
       "to": [
         "tests/browser/import-bookstack.spec.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the mocked BookStack items from their literal and answer 404 for a kind they do not own."
     },
     {
       "from": "tests/helpers/fake-redis.ts",
@@ -52270,7 +52318,7 @@
       "to": [
         "modules/documents/ui/code-block-static.ts"
       ],
-      "note": "Keep plain code readable if deferred language highlighting fails."
+      "note": "Keep plain code readable if deferred language highlighting fails. Check the code view names with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/content-manager.tsx",
@@ -52321,7 +52369,7 @@
       "to": [
         "modules/documents/ui/document-block-controls.tsx"
       ],
-      "note": "Handle deferred animation, clipboard, conversion and checklist failures, preserving editor callbacks and cleanup."
+      "note": "Handle deferred animation, clipboard, conversion and checklist failures, preserving editor callbacks and cleanup. Infer the menu views from the typed accumulator. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/image-annotator.tsx",
@@ -52467,12 +52515,14 @@
       "names": [
         "PagePropertyBar",
         "PropertyTypePicker",
-        "PropertyDialog"
+        "PropertyDialog",
+        "TYPE_ICONS",
+        "typeLabel"
       ],
       "to": [
         "modules/documents/ui/page-properties.tsx"
       ],
-      "note": "Scope fold preferences by account, handle failed edits and avoid accepting a property type during composition."
+      "note": "Scope fold preferences by account, handle failed edits and avoid accepting a property type during composition. Check TYPE_ICONS and the labels with satisfies Record<PagePropertyType, ...>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/page-review.tsx",
@@ -52503,18 +52553,20 @@
       "to": [
         "modules/documents/ui/presentation.tsx"
       ],
-      "note": "Reapply the theme during cleanup without returning the theme value."
+      "note": "Reapply the theme during cleanup without returning the theme value. Infer the key steps and test keys with Object.hasOwn instead of in. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/query-block-view.tsx",
       "names": [
         "QueryBlockView",
-        "QuerySettings"
+        "QuerySettings",
+        "columnLabel",
+        "groupLabel"
       ],
       "to": [
         "modules/documents/ui/query-block-view.tsx"
       ],
-      "note": "Scope reads, task changes and settings by page, retire stale requests and recover from failed lookups."
+      "note": "Scope reads, task changes and settings by page, retire stale requests and recover from failed lookups. Read column and group labels from Maps instead of asserting Record<string, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/read-only-document.tsx",
@@ -53061,12 +53113,13 @@
         "PublishDialog",
         "idb",
         "MarketplaceReceiver",
-        "ImportDialog"
+        "ImportDialog",
+        "defaultSummary"
       ],
       "to": [
         "modules/editor-kit/ui/marketplace.tsx"
       ],
-      "note": "Handle native and browser save failures before reporting success, cancel stale handovers, isolate previews and recover after rejected workspace or import operations."
+      "note": "Handle native and browser save failures before reporting success, cancel stale handovers, isolate previews and recover after rejected workspace or import operations. Take a MarketplaceKind and check both summary tables with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/editor-kit/ui/metric-view.ts",
@@ -54084,12 +54137,14 @@
     {
       "from": "modules/app-shell/ui/keyboard-shortcuts.tsx",
       "names": [
-        "KeyboardShortcuts"
+        "KeyboardShortcuts",
+        "editorLabels",
+        "conflictText"
       ],
       "to": [
         "modules/app-shell/ui/keyboard-shortcuts.tsx"
       ],
-      "note": "KeyboardShortcuts captures keydown only while recording and reads the latest sequence step."
+      "note": "KeyboardShortcuts captures keydown only while recording and reads the latest sequence step. Infer the editor labels and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
@@ -54283,7 +54338,7 @@
       "to": [
         "modules/app-shell/ui/workspace-app.tsx"
       ],
-      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations."
+      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations. Name the logout answer type and track a saved template as a boolean. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/notebooks/ui/ink/use-surface-sync.ts",
@@ -54808,7 +54863,7 @@
       "to": [
         "modules/documents/code-detect.ts"
       ],
-      "note": "Remove redundant escapes in regular expression character classes without changing matches or captures."
+      "note": "Remove redundant escapes in regular expression character classes without changing matches or captures. Check RULES with satisfies instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/mcp/mcp.ts",
@@ -56965,12 +57020,13 @@
         "editorScenes",
         "whiteboardScenes",
         "dialogScenes",
-        "phoneDatabase"
+        "phoneDatabase",
+        "excelWorkbook"
       ],
       "to": [
         "scripts/gallery/scenes.ts"
       ],
-      "note": "Use guarded object spreads for translated Anki tags, editor and whiteboard covers, property options and task due dates."
+      "note": "Use guarded object spreads for translated Anki tags, editor and whiteboard covers, property options and task due dates. Keep the Anki deck, field and tag tables in Maps and build the workbook entries in one literal. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "scripts/readme-media/seed.mjs",
@@ -57597,6 +57653,30 @@
         "tests/helpers/workflow-setup.ts"
       ],
       "note": "Constrain act, TestNode, node, workflow, redraft and manual inputs. Infer space, check page IDs in makeDatabase and workflow, and validate raw get and draft responses for existing callers."
+    },
+    {
+      "from": "tests/helpers/office-fixtures.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office-fixtures.ts"
+      ],
+      "note": "Build the pptx package from an inferred literal of fixed parts and a separate map of slide parts, merged in the same key order (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "tests/helpers/pages-fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pages-fixture.ts"
+      ],
+      "note": "Infer the iwa map from its literal (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "tests/helpers/pdf-links.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pdf-links.ts"
+      ],
+      "note": "Build each outline item dictionary as one literal with conditional parts, in the same key order (anti-slop/no-known-value-widening)."
     },
     {
       "from": "tests/workflows-ai-title.test.ts",
@@ -64286,12 +64366,13 @@
         "BY_WORD",
         "EMOJI",
         "cleanTagIcon",
-        "newTagColor"
+        "newTagColor",
+        "tagIconName"
       ],
       "to": [
         "modules/document-model/tag-look.ts"
       ],
-      "note": "Use palette keys for word lookup, retain emoji components and validate icon input before library lookup."
+      "note": "Use palette keys for word lookup, retain emoji components and validate icon input before library lookup. Accept only own library icon names. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/document-model/tag-mention.ts",
@@ -66511,6 +66592,17 @@
         "modules/files/upload-safety.ts"
       ],
       "note": "Look up TIFF field widths by numeric tag with the existing one-byte fallback so unknown fields retain the same erasure range."
+    },
+    {
+      "from": "modules/files/office-text.ts",
+      "names": [
+        "entities",
+        "decode"
+      ],
+      "to": [
+        "modules/shared/xml-entities.ts"
+      ],
+      "note": "Infer the entities and look them up through Object.hasOwn, so &constructor; stays text. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/viewers/drawing-dwg.ts",
@@ -73888,12 +73980,14 @@
     {
       "from": "app/global-error.tsx",
       "names": [
-        "GlobalError"
+        "GlobalError",
+        "JAPANESE",
+        "texts"
       ],
       "to": [
         "app/global-error.tsx"
       ],
-      "note": "Dispatch the browser stale-copy check for each committed error."
+      "note": "Dispatch the browser stale-copy check for each committed error. Infer the Japanese texts and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "app/not-found.tsx",
@@ -73938,12 +74032,13 @@
     {
       "from": "modules/app-shell/optimistic-commands.ts",
       "names": [
-        "applyRowMove"
+        "applyRowMove",
+        "moveRowInView"
       ],
       "to": [
         "modules/app-shell/optimistic-commands.ts"
       ],
-      "note": "Keep the typed row-move API and delegate target handling to moveRowInView."
+      "note": "Keep the typed row-move API and delegate target handling to moveRowInView. Infer the copied group row order. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/optimistic-commands.ts",
@@ -74189,6 +74284,39 @@
       "note": "Release the active transition by identity on either finished outcome and keep skipped transitions quiet."
     },
     {
+      "from": "modules/app-shell/feedback.ts",
+      "names": [
+        "SCREEN_AREAS",
+        "feedbackArea",
+        "formPrefill"
+      ],
+      "to": [
+        "modules/app-shell/feedback.ts"
+      ],
+      "note": "Infer the screen areas and prefill values and look areas up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/app-shell/shortcut-search.ts",
+      "names": [
+        "KEY_ALIASES",
+        "keyTokens"
+      ],
+      "to": [
+        "modules/app-shell/shortcut-search.ts"
+      ],
+      "note": "Infer the key aliases and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/app-shell/workspace-shortcuts.ts",
+      "names": [
+        "FAMILY_ACTION"
+      ],
+      "to": [
+        "modules/app-shell/workspace-shortcuts.ts"
+      ],
+      "note": "Check FAMILY_ACTION with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/appearance/ui/workspace-favicon.tsx",
       "names": [
         "WorkspaceFavicon"
@@ -74339,6 +74467,79 @@
       "note": "Let later Typst jobs proceed after failure while evicting failed renders and returning the original result."
     },
     {
+      "from": "modules/documents/content-labels.ts",
+      "names": [
+        "contentLabelsCss"
+      ],
+      "to": [
+        "modules/documents/content-labels.ts"
+      ],
+      "note": "Infer the CSS variable object. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/document-html.ts",
+      "names": [
+        "numberCaptions"
+      ],
+      "to": [
+        "modules/documents/document-html.ts"
+      ],
+      "note": "Check the caption counters with satisfies Record<CaptionKind, number>. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/page-properties-server.ts",
+      "names": [
+        "pagePropertiesCommand"
+      ],
+      "to": [
+        "modules/documents/page-properties-server.ts"
+      ],
+      "note": "Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/query-block-export.ts",
+      "names": [
+        "columnLabel",
+        "groupLabel"
+      ],
+      "to": [
+        "modules/documents/query-block-export.ts"
+      ],
+      "note": "Read column and group labels from Maps instead of asserting Record<string, string>. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/table-commands.ts",
+      "names": [
+        "tableTypes"
+      ],
+      "to": [
+        "modules/documents/table-commands.ts"
+      ],
+      "note": "Infer the table node types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/toolbar-layout-labels.ts",
+      "names": [
+        "toolbarItemLabels",
+        "toolbarBlockLabels"
+      ],
+      "to": [
+        "modules/documents/toolbar-layout-labels.ts"
+      ],
+      "note": "Check the label maps with satisfies and infer the return types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/date-chip-parse.ts",
+      "names": [
+        "PAST",
+        "whole"
+      ],
+      "to": [
+        "modules/editor-kit/date-chip-parse.ts"
+      ],
+      "note": "Infer the past words and look them up through Object.hasOwn, so @constructor no longer throws. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/documents/ui/block-menu.tsx",
       "names": [
         "Flyout"
@@ -74371,12 +74572,13 @@
     {
       "from": "modules/documents/ui/code-block.tsx",
       "names": [
-        "CodeView"
+        "CodeView",
+        "CodeViewSwitch"
       ],
       "to": [
         "modules/documents/ui/code-block.tsx"
       ],
-      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes."
+      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes. Check the code view labels with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/code-language-picker.tsx",
@@ -74646,7 +74848,7 @@
       "to": [
         "modules/documents/ui/presenter-view.tsx"
       ],
-      "note": "Clamp navigation to the rendered deck, use current slide actions for subscribed keys and release the presenter channel, pagehide handler and clock."
+      "note": "Clamp navigation to the rendered deck, use current slide actions for subscribed keys and release the presenter channel, pagehide handler and clock. Infer the key steps and test keys with Object.hasOwn instead of in. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/query-block-view.tsx",
@@ -74849,6 +75051,26 @@
       "note": "Diagnose prefix application failures only for an active editor without exposing ticket data."
     },
     {
+      "from": "modules/editor-kit/auto-link-active.ts",
+      "names": [
+        "current"
+      ],
+      "to": [
+        "modules/editor-kit/auto-link-active.ts"
+      ],
+      "note": "Name the compiled rule set type. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/editor-kit/task-due-picker.ts",
+      "names": [
+        "pickDate"
+      ],
+      "to": [
+        "modules/editor-kit/task-due-picker.ts"
+      ],
+      "note": "Name the repeat attrs type. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/editor-kit/ui/comment-composer.tsx",
       "names": [
         "CommentComposer"
@@ -74921,12 +75143,13 @@
     {
       "from": "modules/editor-kit/ui/slash-menu.tsx",
       "names": [
-        "SlashMenu"
+        "SlashMenu",
+        "slashGroupLabels"
       ],
       "to": [
         "modules/editor-kit/ui/slash-menu.tsx"
       ],
-      "note": "Compute flat command indices before rendering, measure the mounted menu in its portal and correct its vertical offset in the same layout effect. Track viewport width, defer repositioning until touch release and keep the outside listener attached while calling the current close handler. Remeasure the caret during layout on scroll even when the width and callback identity stay unchanged."
+      "note": "Compute flat command indices before rendering, measure the mounted menu in its portal and correct its vertical offset in the same layout effect. Track viewport width, defer repositioning until touch release and keep the outside listener attached while calling the current close handler. Remeasure the caret during layout on scroll even when the width and callback identity stay unchanged. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/i18n/i18n-catalogs-server.ts",
@@ -74947,6 +75170,17 @@
         "modules/i18n/i18n-catalogs.ts"
       ],
       "note": "Type the optional client catalogue registry on the actual global object."
+    },
+    {
+      "from": "modules/i18n/i18n-labels.ts",
+      "names": [
+        "labels",
+        "translateLabel"
+      ],
+      "to": [
+        "modules/i18n/i18n-labels.ts"
+      ],
+      "note": "Infer the table and look it up through Object.hasOwn, so Object.prototype names are not found. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/notifications/ui/notification-text.tsx",
@@ -75049,6 +75283,18 @@
       "note": "Read native Navigation through the existing feature checks."
     },
     {
+      "from": "modules/settings-kit/settings-sections.ts",
+      "names": [
+        "LEGACY_SECTIONS",
+        "LEGACY_ANCHORS",
+        "parseSettingsHash"
+      ],
+      "to": [
+        "modules/settings-kit/settings-sections.ts"
+      ],
+      "note": "Check the legacy section and anchor tables with satisfies and read them only through own keys. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/settings-kit/ui/fresh-secret.tsx",
       "names": [
         "FreshSecret"
@@ -75129,6 +75375,137 @@
       "note": "Observe lookup failures immediately, rethrow in request order and settle provisional render failures without exposing provisional data."
     },
     {
+      "from": "modules/shared/database-setup.ts",
+      "names": [
+        "databaseSetup",
+        "setupOf",
+        "contactsSetup"
+      ],
+      "to": [
+        "modules/shared/database-setup.ts"
+      ],
+      "note": "Name the database and contacts setup return types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/discovery-panels.ts",
+      "names": [
+        "DiscoveryPanels"
+      ],
+      "to": [
+        "modules/shared/discovery-panels.ts"
+      ],
+      "note": "Write DiscoveryPanels as a closed mapped type over DiscoveryPanel. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/features.ts",
+      "names": [
+        "FEATURE_DEFAULTS",
+        "withFeatureDefaults",
+        "AI_PROVIDER_NAMES",
+        "AI_PROVIDER_NAMES_EN",
+        "AI_DEFAULTS",
+        "AI_REASON_TEXT"
+      ],
+      "to": [
+        "modules/shared/features.ts"
+      ],
+      "note": "Name the FeatureDefaults contract, set derived switches with Object.assign and check the provider and reason tables with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/formula-catalog.ts",
+      "names": [
+        "groups",
+        "english",
+        "categories"
+      ],
+      "to": [
+        "modules/shared/formula-catalog.ts"
+      ],
+      "note": "Keep function names as literal types so every function needs English text. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/issue-link-url.ts",
+      "names": [
+        "FIXED",
+        "parseIssueUrl"
+      ],
+      "to": [
+        "modules/shared/issue-link-url.ts"
+      ],
+      "note": "Infer the fixed hosts and look hostnames up through Object.hasOwn, so Object.prototype names skip no host check. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/limits.ts",
+      "names": [
+        "CAMERA_QUALITY",
+        "SCREEN_QUALITY"
+      ],
+      "to": [
+        "modules/shared/limits.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/notification-sound.ts",
+      "names": [
+        "SOUND_TONES"
+      ],
+      "to": [
+        "modules/shared/notification-sound.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/offline-keep.ts",
+      "names": [
+        "usageBySpace"
+      ],
+      "to": [
+        "modules/shared/offline-keep.ts"
+      ],
+      "note": "Add up usage in a Map and return Object.fromEntries. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/postpone-options.ts",
+      "names": [
+        "postponeOptionsOf"
+      ],
+      "to": [
+        "modules/shared/postpone-options.ts"
+      ],
+      "note": "Return the defaults directly on broken JSON. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/print-options.ts",
+      "names": [
+        "printOptionsOf"
+      ],
+      "to": [
+        "modules/shared/print-options.ts"
+      ],
+      "note": "Set each valid option with Object.assign instead of an assertion. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/recurrence.ts",
+      "names": [
+        "recurrenceLabels"
+      ],
+      "to": [
+        "modules/shared/recurrence.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/row-access-modes.ts",
+      "names": [
+        "rowAccessLabels"
+      ],
+      "to": [
+        "modules/shared/row-access-modes.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/ui/chunked-upload-client.ts",
       "names": [
         "uploadInParts"
@@ -75179,14 +75556,78 @@
       "note": "Serialize preference writes after rejection while propagating failures to callers."
     },
     {
+      "from": "modules/ui/icon-library.ts",
+      "names": [
+        "iconLibrary",
+        "parseLibraryIcon"
+      ],
+      "to": [
+        "modules/ui/icon-library.ts"
+      ],
+      "note": "Infer the icon library and accept only its own symbol names, so Object.prototype names are no icon. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/keymap.ts",
+      "names": [
+        "Keymap",
+        "NAMED",
+        "normalizeKey",
+        "PUNCTUATION_CODES",
+        "eventKey",
+        "allConflicts",
+        "sequenceForEvent",
+        "KEY_LABELS",
+        "PC_KEY_LABELS",
+        "formatCombo",
+        "matchKey"
+      ],
+      "to": [
+        "modules/ui/keymap.ts"
+      ],
+      "note": "Make Keymap a closed mapped type, look key name tables up through Object.hasOwn so Object.prototype names are no key, and name the sequence, match and conflict result types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/pointer-drag.ts",
+      "names": [
+        "keyboardStep"
+      ],
+      "to": [
+        "modules/ui/pointer-drag.ts"
+      ],
+      "note": "Name the keyboard step result type. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/side-panel.ts",
+      "names": [
+        "SIDE_PANEL_WIDTH"
+      ],
+      "to": [
+        "modules/ui/side-panel.ts"
+      ],
+      "note": "Check SIDE_PANEL_WIDTH with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/sidebar-folds.ts",
+      "names": [
+        "owner",
+        "spaceFoldChanges",
+        "legacyFoldChanges"
+      ],
+      "to": [
+        "modules/ui/sidebar-folds.ts"
+      ],
+      "note": "Name the fold owner type and infer the fold change maps from their accumulators. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/ui/ui/ai-model-choice.tsx",
       "names": [
-        "useChoice"
+        "useChoice",
+        "TIER_HINTS"
       ],
       "to": [
         "modules/ui/ui/ai-model-choice.tsx"
       ],
-      "note": "Expire optimistic model selections when the server choice changes."
+      "note": "Expire optimistic model selections when the server choice changes. Check TIER_HINTS with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/ui/block-menu.tsx",
@@ -75311,12 +75752,13 @@
     {
       "from": "modules/ui/ui/library-icons.tsx",
       "names": [
-        "LibraryIcon"
+        "LibraryIcon",
+        "libraryIcons"
       ],
       "to": [
         "modules/ui/ui/library-icons.tsx"
       ],
-      "note": "Guard failed parses before selecting a stable component from the icon registry and preserve missing-icon and SVG behavior."
+      "note": "Guard failed parses before selecting a stable component from the icon registry and preserve missing-icon and SVG behavior. Check the icon components against every library name with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/ui/link-question.tsx",
@@ -75611,12 +76053,13 @@
     {
       "from": "scripts/feature-media/record.ts",
       "names": [
-        "startScreencast"
+        "startScreencast",
+        "glideTo"
       ],
       "to": [
         "scripts/feature-media/record.ts"
       ],
-      "note": "Handle late frame acknowledgements, attempt detach after stop failure and return captured frames after session closure."
+      "note": "Handle late frame acknowledgements, attempt detach after stop failure and return captured frames after session closure. Name the point type. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "scripts/feature-media/run.ts",
@@ -76099,6 +76542,52 @@
       "note": "SearchTagFilter defines matches directly and leaves optional caching to the React Compiler."
     },
     {
+      "from": "modules/documents/ui/format-menus.tsx",
+      "names": [
+        "ALIGN_ICONS",
+        "STYLE_ICONS",
+        "AlignMenu",
+        "HeadingMenu",
+        "LIST_ICONS",
+        "ListMenu"
+      ],
+      "to": [
+        "modules/documents/ui/format-menus.tsx"
+      ],
+      "note": "Check the icon and name maps with satisfies over Alignment, BlockStyle and ListKind keys. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/ui/keep-caret.ts",
+      "names": [
+        "keepCaretAboveKeyboard"
+      ],
+      "to": [
+        "modules/documents/ui/keep-caret.ts"
+      ],
+      "note": "Name the caret box type. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/ui/library-create-dialog.tsx",
+      "names": [
+        "LibraryCreateDialog"
+      ],
+      "to": [
+        "modules/documents/ui/library-create-dialog.tsx"
+      ],
+      "note": "Check the dialog texts with satisfies over the kind. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/ui/toolbar-icons.tsx",
+      "names": [
+        "TOOLBAR_BUTTON_ICONS",
+        "TOOLBAR_BLOCK_ICONS"
+      ],
+      "to": [
+        "modules/documents/ui/toolbar-icons.tsx"
+      ],
+      "note": "Check the toolbar icon maps with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/editor-kit/ui/expand-host.tsx",
       "names": [
         "ExpandHost"
@@ -76107,6 +76596,36 @@
         "modules/editor-kit/ui/expand-host.tsx"
       ],
       "note": "ExpandHost defines close directly and leaves optional caching to the React Compiler."
+    },
+    {
+      "from": "modules/editor-kit/ui/block-captions-view.ts",
+      "names": [
+        "build"
+      ],
+      "to": [
+        "modules/editor-kit/ui/block-captions-view.ts"
+      ],
+      "note": "Check the caption counters with satisfies Record<CaptionKind, number>. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/editor-kit/ui/comment-body.tsx",
+      "names": [
+        "CommentBody"
+      ],
+      "to": [
+        "modules/editor-kit/ui/comment-body.tsx"
+      ],
+      "note": "Infer the block tag map and look node types up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/editor-kit/ui/page-link-icons.tsx",
+      "names": [
+        "iconDecorations"
+      ],
+      "to": [
+        "modules/editor-kit/ui/page-link-icons.tsx"
+      ],
+      "note": "Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/files/ui/file-page-uploads.tsx",
@@ -76216,7 +76735,17 @@
       "to": [
         "modules/ui/ui/emoji-picker.tsx"
       ],
-      "note": "EmojiPicker defines found directly and leaves optional caching to the React Compiler."
+      "note": "EmojiPicker defines found directly and leaves optional caching to the React Compiler. Keep the emoji group names in a Map. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/ui/icon-library-picker.tsx",
+      "names": [
+        "IconLibraryPicker"
+      ],
+      "to": [
+        "modules/ui/ui/icon-library-picker.tsx"
+      ],
+      "note": "Filter library keys through isLibraryIconName. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/settings-kit/ui/settings-ui.tsx",
@@ -76366,7 +76895,7 @@
       "to": [
         "tests/node-web-storage.test.ts"
       ],
-      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the plain values from their literal."
     },
     {
       "from": "tests/browser/android-typing.spec.ts",
@@ -76423,6 +76952,62 @@
         "tests/browser/unconfirmed-deletion.spec.ts"
       ],
       "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "app/calls-media/[file]/route.ts",
+      "names": [
+        "FILES",
+        "GET"
+      ],
+      "to": [
+        "app/calls-media/[file]/route.ts"
+      ],
+      "note": "Infer the served file map from its literal and look URL names up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/libredwg/[...path]/route.ts",
+      "names": [
+        "FILES",
+        "GET"
+      ],
+      "to": [
+        "app/libredwg/[...path]/route.ts"
+      ],
+      "note": "Infer the served file map from its literal and look URL names up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/occt/[file]/route.ts",
+      "names": [
+        "FILES",
+        "GET"
+      ],
+      "to": [
+        "app/occt/[file]/route.ts"
+      ],
+      "note": "Infer the served file map from its literal and look URL names up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/pdfjs/[...path]/route.ts",
+      "names": [
+        "types",
+        "GET"
+      ],
+      "to": [
+        "app/pdfjs/[...path]/route.ts"
+      ],
+      "note": "Infer the extension to content type map and look extensions up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/typst/[file]/route.ts",
+      "names": [
+        "FILES",
+        "TYPES",
+        "GET"
+      ],
+      "to": [
+        "app/typst/[file]/route.ts"
+      ],
+      "note": "Keep the served files in a Map and look the content type up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     }
   ]
 }

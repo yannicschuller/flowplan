@@ -70,7 +70,7 @@ test("no hard-coded brand blue in the style sheets outside the palette and the l
 // Components and libraries whose brand blue is not a control: content and
 // its defaults (whiteboards, plots, demo pages), palettes, e-mails and
 // images without a workspace, the brand itself.
-const CODE_ALLOWED: Record<string, string> = {
+const CODE_ALLOWED = {
   "modules/appearance/workspace-theme.ts": "the palette and the mark",
   "modules/ui/ui/brand-mark.tsx": "the mark's default colours (CSS variables override them)",
   "modules/settings/ui/user/workspace-look.tsx": "Flowplan's own accent as a choice and in the preview",
@@ -95,7 +95,7 @@ function sources(dir: string): string[] {
 test("no hard-coded brand blue in components and libraries outside the listed content and brand places", () => {
   const found: string[] = [];
   for (const file of ["app", "modules"].flatMap(sources)) {
-    if (CODE_ALLOWED[file] || CODE_ALLOWED_DIRS.some((d) => file.startsWith(d))) continue;
+    if (Object.hasOwn(CODE_ALLOWED, file) || CODE_ALLOWED_DIRS.some((d) => file.startsWith(d))) continue;
     readFileSync(file, "utf8")
       .split("\n")
       .forEach((text, i) => {

@@ -164,7 +164,7 @@ async function relinkValues(pageIds: string[], from: DefRow, to: DefRow | null) 
     }
     const source = asDef(from);
     for (const v of values) {
-      let value: unknown = null;
+      let value: Awaited<ReturnType<typeof parsePropertyValue>> = null;
       try {
         value = await parsePropertyValue(target, convertValue(source, target, JSON.parse(v.value)), to.workspace_id);
       } catch {

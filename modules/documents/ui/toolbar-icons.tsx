@@ -65,7 +65,7 @@ import type { ToolbarBlock, ToolbarButton } from "@/modules/shared/toolbar-layou
 
 // Buttons with a single icon; the text style, list, alignment, colour,
 // media width and image tools render as they do in the toolbar.
-export const TOOLBAR_BUTTON_ICONS: Record<Exclude<ToolbarButton, "heading" | "list" | "align" | "mediaWidth" | "imageTools">, () => ReactNode> = {
+export const TOOLBAR_BUTTON_ICONS = {
   undo: () => <ArrowUUpLeft />,
   redo: () => <ArrowUUpRight />,
   bold: () => <TextB />,
@@ -95,12 +95,12 @@ export const TOOLBAR_BUTTON_ICONS: Record<Exclude<ToolbarButton, "heading" | "li
   outline: () => <TreeView />,
   inlineMath: () => <FunctionIcon />,
   addBlock: () => <Plus />,
-};
+} satisfies Record<Exclude<ToolbarButton, "heading" | "list" | "align" | "mediaWidth" | "imageTools">, () => ReactNode>;
 export const IMAGE_TOOL_ICONS = [() => <PencilSimpleLine />, () => <CopySimple />];
 export const ALIGN_PREVIEW_ICON = () => <TextAlignLeft />;
 export const LIST_PREVIEW_ICON = () => <ListDashes />;
 
-export const TOOLBAR_BLOCK_ICONS: Record<ToolbarBlock, ComponentType<{ size?: number }>> = {
+export const TOOLBAR_BLOCK_ICONS = {
   "block:ai": Sparkle,
   "block:text": TextAlignLeft,
   "block:h1": TextHOne,
@@ -138,4 +138,4 @@ export const TOOLBAR_BLOCK_ICONS: Record<ToolbarBlock, ComponentType<{ size?: nu
   "block:synced": ArrowsClockwise,
   "block:synced-insert": ArrowsClockwise,
   "block:workflow-button": PlayCircle,
-};
+} satisfies Record<ToolbarBlock, ComponentType<{ size?: number }>>;

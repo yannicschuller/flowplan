@@ -187,11 +187,12 @@ export function usageBySpace({
   spaceOf: ReadonlyMap<string, string>;
   fileOwner: ReadonlyMap<string, string>;
 }): Record<string, SpaceUsage> {
-  const out: Record<string, SpaceUsage> = {};
+  const usage = new Map<string, SpaceUsage>();
   const add = (space: string | undefined, part: keyof SpaceUsage, size: number) => {
     if (!space) return;
-    out[space] ??= { pages: 0, records: 0, files: 0 };
-    out[space][part] += size;
+    const counted = usage.get(space) ?? { pages: 0, records: 0, files: 0 };
+    counted[part] += size;
+    usage.set(space, counted);
   };
   for (const [key, size] of sizes) {
     const row = rowPage(key);
@@ -210,7 +211,7 @@ export function usageBySpace({
       add(owner ? spaceOf.get(owner) : undefined, "files", size);
     }
   }
-  return out;
+  return Object.fromEntries(usage);
 }
 
 // The page a record answer belongs to, or null.

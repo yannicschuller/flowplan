@@ -67,6 +67,7 @@ import type { Command } from "@tiptap/pm/state";
 
 type Target = { tablePos: number; row: number; column: number };
 type Box = { left: number; top: number; right: number; bottom: number };
+type TableMenuViews = { main: BlockMenuView; color: BlockMenuView };
 type Menu =
   | { kind: TableLine; tablePos: number; index: number; anchor: DOMRect; handle: HTMLElement | null }
   | { kind: "cells"; tablePos: number; rect: Rect; anchor: DOMRect; handle: HTMLElement | null };
@@ -370,7 +371,7 @@ export function TableControls({
       ...BLOCK_COLOR_NAMES.map((name) => entry(`${name}-background`, true)),
     ];
   };
-  const views = (): Record<string, BlockMenuView> => {
+  const views = (): Partial<TableMenuViews> => {
     if (!menu) return {};
     const table = tableAt(editor.state.doc, menu.tablePos);
     if (!table) return {};

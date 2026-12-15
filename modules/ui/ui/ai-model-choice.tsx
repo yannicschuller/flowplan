@@ -19,11 +19,11 @@ type T = (de: string, en: string) => string;
 export type AiModelChoiceInfo = NonNullable<NonNullable<AiStatus["provider"]>["choice"]>;
 
 // i18n-table: 1 – [German, English] pairs
-const TIER_HINTS: Record<ModelTier, readonly [string, string]> = {
+const TIER_HINTS = {
   fast: ["schnell & günstig", "fast & low-cost"],
   balanced: ["ausgewogen", "balanced"],
   strong: ["am stärksten", "most capable"],
-};
+} satisfies Record<ModelTier, readonly [string, string]>;
 export const tierHint = (tier: ModelTier, t: T) => t(TIER_HINTS[tier][0], TIER_HINTS[tier][1]);
 const nameOf = (model: string) => modelDisplayName(model) || model;
 

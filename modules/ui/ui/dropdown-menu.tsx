@@ -414,7 +414,7 @@ export const Content = forwardRef<HTMLDivElement, DropdownMenuContentProps>(func
     if (radixUsingKeyboard()) return el.querySelector<HTMLElement>(':scope [role^="menuitem"]:not([data-disabled])') ?? el;
     return el;
   }, []);
-  const popupProps = { initialFocus } as object;
+  const popupProps = { initialFocus };
   return (
     <Menu.Positioner
       side={side}

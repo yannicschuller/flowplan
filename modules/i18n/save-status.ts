@@ -62,7 +62,7 @@ export function saveStatusLabel(status: SaveStatus, t: T): string {
 
 // Older callers still report the German words; they map to the keys so the
 // label is translated all the same.
-const legacyWords: Record<string, SaveStatus> = {
+const legacyWords = {
   "Laden …": "loading",
   Gespeichert: "saved",
   "Speichern …": "saving",
@@ -77,7 +77,9 @@ const legacyWords: Record<string, SaveStatus> = {
   "Bild wird hochgeladen …": "uploading",
   "Zeichnung wird importiert …": "importing",
   "Änderungen gespeichert": "changes-saved",
-};
+} satisfies Record<string, SaveStatus>;
+const isLegacyWord = (value: string): value is keyof typeof legacyWords => Object.hasOwn(legacyWords, value);
 export function saveStatusOf(value: string): SaveStatus | null {
-  return isSaveStatus(value) ? value : legacyWords[value] || null;
+  if (isSaveStatus(value)) return value;
+  return isLegacyWord(value) ? legacyWords[value] : null;
 }

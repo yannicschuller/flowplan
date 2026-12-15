@@ -31,6 +31,7 @@ export function hasFfmpeg() {
 }
 
 type Frame = { at: number; file: string };
+type Point = { x: number; y: number };
 
 // The screencast of a page: frames as JPEG (quality 92, re-encoded
 // anyway) into `dir`, each with the time Chromium painted it.
@@ -214,8 +215,8 @@ let last = { x: VIEWPORT.width * 0.62, y: VIEWPORT.height * 0.72 };
 export function resetPointer() {
   last = { x: VIEWPORT.width * 0.62, y: VIEWPORT.height * 0.72 };
 }
-export async function glideTo(page: Page, target: Locator | { x: number; y: number }, { ms = 450, dx = 0.5, dy = 0.5 } = {}) {
-  let to: { x: number; y: number };
+export async function glideTo(page: Page, target: Locator | Point, { ms = 450, dx = 0.5, dy = 0.5 } = {}) {
+  let to: Point;
   if ("x" in target) to = target;
   else {
     await target.waitFor({ state: "visible" });

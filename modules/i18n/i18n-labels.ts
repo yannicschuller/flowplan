@@ -4,7 +4,7 @@
 import { currencies } from "./currencies";
 import { translate, type Locale } from "./i18n";
 
-const labels: Record<string, string> = {
+const labels = {
   // relative dates
   Heute: "Today",
   Gestern: "Yesterday",
@@ -155,7 +155,8 @@ const labels: Record<string, string> = {
   "US (09/24/2026)": "US (09/24/2026)",
   "24 Stunden": "24 hours",
   "12 Stunden": "12 hours",
-};
+} satisfies Record<string, string>;
+const hasLabel = (text: string): text is keyof typeof labels => Object.hasOwn(labels, text);
 
 const currencyNames = new Map(
   Object.values(currencies).map(([name, code]) => [`${name} (${code})`, code]),
@@ -164,7 +165,7 @@ const displayNames: Partial<Record<Locale, Intl.DisplayNames>> = {};
 
 export function translateLabel(text: string, locale: Locale) {
   if (locale === "de") return text;
-  if (labels[text]) return translate(locale)(text, labels[text]);
+  if (hasLabel(text)) return translate(locale)(text, labels[text]);
   const code = currencyNames.get(text);
   if (code) {
     const names = (displayNames[locale] ??= new Intl.DisplayNames([locale], { type: "currency" }));

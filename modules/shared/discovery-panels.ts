@@ -21,7 +21,7 @@ import { z } from "zod";
 // (modules/document-model/discovery-panels-server.ts) read it alike.
 export const DISCOVERY_PANELS = ["related", "backlinks", "mentions"] as const;
 export type DiscoveryPanel = (typeof DISCOVERY_PANELS)[number];
-export type DiscoveryPanels = Record<DiscoveryPanel, boolean>;
+export type DiscoveryPanels = { [Panel in DiscoveryPanel]: boolean };
 export const ALL_PANELS_ON: DiscoveryPanels = { related: true, backlinks: true, mentions: true };
 export const ALL_PANELS_OFF: DiscoveryPanels = { related: false, backlinks: false, mentions: false };
 export const LEGACY_HIDDEN_KEY = "flowplan.discovery-panels-hidden";

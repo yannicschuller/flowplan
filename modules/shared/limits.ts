@@ -27,17 +27,17 @@ export const callMode = (people: number, mediaServer = false): CallMode =>
 // applyConstraints and the encoder's ceiling (RTCRtpSender.setParameters).
 // null: no video at all.
 export type VideoQuality = { width: number; height: number; frameRate: number; maxBitrate: number };
-export const CAMERA_QUALITY: Record<CallMode, VideoQuality | null> = {
+export const CAMERA_QUALITY = {
   full: { width: 1280, height: 720, frameRate: 30, maxBitrate: 1_200_000 },
   reduced: { width: 640, height: 360, frameRate: 15, maxBitrate: 350_000 },
   audio: null,
-};
+} satisfies Record<CallMode, VideoQuality | null>;
 // A shared screen: sharp text matters more than motion.
-export const SCREEN_QUALITY: Record<CallMode, VideoQuality | null> = {
+export const SCREEN_QUALITY = {
   full: { width: 1920, height: 1080, frameRate: 15, maxBitrate: 2_000_000 },
   reduced: { width: 1280, height: 720, frameRate: 8, maxBitrate: 800_000 },
   audio: null,
-};
+} satisfies Record<CallMode, VideoQuality | null>;
 export const videoAllowed = (mode: CallMode) => mode !== "audio";
 // Screens shared at once in one room of a call (a main or an added device,
 // a guest): each sharer sends one more video – peer to peer to everyone –,

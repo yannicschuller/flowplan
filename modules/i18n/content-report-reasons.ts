@@ -7,7 +7,7 @@ export const isReportReason = (value: unknown): value is ReportReason =>
   REPORT_REASONS.some((entry) => entry === value);
 
 // The reasons in words, in the order of the form's choice.
-export const REPORT_REASON_TEXTS: Record<ReportReason, { de: string; en: string }> = {
+export const REPORT_REASON_TEXTS = {
   illegal: { de: "Rechtswidriger Inhalt", en: "Illegal content" },
   csam: { de: "Darstellung sexuellen Missbrauchs von Kindern", en: "Child sexual abuse material" },
   copyright: { de: "Urheberrechtsverletzung", en: "Copyright infringement" },
@@ -15,7 +15,7 @@ export const REPORT_REASON_TEXTS: Record<ReportReason, { de: string; en: string 
   privacy: { de: "Persönliche Daten ohne Einwilligung", en: "Personal data without consent" },
   spam: { de: "Spam", en: "Spam" },
   other: { de: "Sonstiges", en: "Other" },
-};
+} satisfies Record<ReportReason, { de: string; en: string }>;
 // A report of child sexual abuse material may be sent without name and
 // e-mail address (DSA Art. 16(2)(c)); every other reason needs both.
 export const anonymousReason = (reason: ReportReason) => reason === "csam";

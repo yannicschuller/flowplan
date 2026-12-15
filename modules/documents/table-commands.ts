@@ -9,7 +9,7 @@
 // same for a header column), as in Notion where the header is the table's
 // setting, not the row's.
 import { Extension } from "@tiptap/core";
-import type { Node as PMNode, NodeType } from "@tiptap/pm/model";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { CellSelection, TableMap, addColumn, addRow, columnIsHeader, removeColumn, removeRow, rowIsHeader, type Rect, type TableRect } from "@tiptap/pm/tables";
 import { blockColor } from "../document-model/block-colors";
@@ -81,7 +81,7 @@ function keepHeaders(tr: Transaction, tablePos: number, headers: { row: boolean;
     if (cell.type !== type) tr.setNodeMarkup(table.start + offset, type, cell.attrs, cell.marks);
   }
 }
-function tableTypes(table: PMNode): { cell: NodeType; header: NodeType } {
+function tableTypes(table: PMNode) {
   const { nodes } = table.type.schema;
   const of = (role: string) => Object.values(nodes).find((type) => type.spec.tableRole === role)!;
   return { cell: of("cell"), header: of("header_cell") };

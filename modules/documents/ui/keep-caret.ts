@@ -12,6 +12,8 @@ import { caretLine, caretScroll, visibleBand } from "@/modules/documents/keyboar
 import { onKeyboardMove, remeasureKeyboard, scrollPane } from "@/modules/ui/ui/keyboard-area";
 import { TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
 
+type CaretBox = { top: number; bottom: number; left: number; right: number };
+
 // Whether it took care of the scrolling (for handleScrollToSelection).
 export function keepCaretAboveKeyboard(view: EditorView) {
   const vv = window.visualViewport;
@@ -24,7 +26,7 @@ export function keepCaretAboveKeyboard(view: EditorView) {
   remeasureKeyboard();
   if (!document.documentElement.classList.contains("keyboard-docked")) return false;
   const head = view.state.selection.head;
-  let caret: { top: number; bottom: number; left: number; right: number };
+  let caret: CaretBox;
   try {
     caret = view.coordsAtPos(head);
   } catch {

@@ -111,13 +111,14 @@ export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id);
 // Features newer than a stored choice: while not set themselves, they take
 // the switch of an older one – who turned the writing assistant off has
 // title suggestions off too.
-export const FEATURE_DEFAULTS: Partial<Record<AiFeature, AiFeature>> = { titles: "write" };
+export type FeatureDefaults = { readonly [Feature in AiFeature]?: AiFeature };
+export const FEATURE_DEFAULTS: FeatureDefaults = { titles: "write" };
 export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>>>(features: T, stored: object | null | undefined): T {
   const next = { ...features };
   for (const [id, from] of Object.entries(FEATURE_DEFAULTS) as [AiFeature, AiFeature][])
     if (!stored || !(id in stored)) {
       if (features[from] === undefined) delete next[id];
-      else (next as Record<AiFeature, boolean>)[id] = features[from];
+      else Object.assign(next, { [id]: features[from] });
     }
   return next;
 }
@@ -135,25 +136,25 @@ export const isAiFeature = (value: unknown): value is AiFeature =>
 // (OpenAI, Mistral, OpenRouter, LM Studio, vLLM, LocalAI …).
 export const AI_PROVIDER_KINDS = ["ollama", "openai", "anthropic", "gemini"] as const;
 export type AiProviderKind = (typeof AI_PROVIDER_KINDS)[number];
-export const AI_PROVIDER_NAMES: Record<AiProviderKind, string> = {
+export const AI_PROVIDER_NAMES = {
   ollama: "Ollama",
   openai: "OpenAI-kompatibel",
   anthropic: "Anthropic",
   gemini: "Google Gemini",
-};
-export const AI_PROVIDER_NAMES_EN: Record<AiProviderKind, string> = {
+} satisfies Record<AiProviderKind, string>;
+export const AI_PROVIDER_NAMES_EN = {
   ollama: "Ollama",
   openai: "OpenAI-compatible",
   anthropic: "Anthropic",
   gemini: "Google Gemini",
-};
+} satisfies Record<AiProviderKind, string>;
 // Suggestions only – any model id can be typed.
-export const AI_DEFAULTS: Record<AiProviderKind, { baseUrl: string; model: string; embeddingModel: string; keyRequired: boolean }> = {
+export const AI_DEFAULTS = {
   ollama: { baseUrl: "http://ollama:11434", model: "llama3.1", embeddingModel: "nomic-embed-text", keyRequired: false },
   openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4.1-mini", embeddingModel: "text-embedding-3-small", keyRequired: false },
   anthropic: { baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5-5", embeddingModel: "", keyRequired: true },
   gemini: { baseUrl: "https://generativelanguage.googleapis.com", model: "gemini-2.5-flash", embeddingModel: "text-embedding-004", keyRequired: true },
-};
+} satisfies Record<AiProviderKind, { baseUrl: string; model: string; embeddingModel: string; keyRequired: boolean }>;
 
 // OpenAI-compatible providers: `reasoning_effort` of the chat requests
 // (#1048). Sent only when set – which values a provider accepts differs by
@@ -182,7 +183,7 @@ export type AiReason =
   | "no-provider"
   | "key-unreadable";
 // i18n-table: 1 – [German, English] pairs
-export const AI_REASON_TEXT: Record<AiReason, readonly [string, string]> = {
+export const AI_REASON_TEXT = {
   "unknown-feature": ["Unbekannte KI-Funktion.", "Unknown AI feature."],
   demo: ["KI ist in der Demo nicht verfügbar.", "AI is not available in the demo."],
   "api-token": ["KI ist mit einem API-Token nicht verfügbar.", "AI is not available with an API token."],
@@ -196,7 +197,7 @@ export const AI_REASON_TEXT: Record<AiReason, readonly [string, string]> = {
   "workspace-off": ["KI ist in diesem Arbeitsbereich ausgeschaltet.", "AI is switched off in this workspace."],
   "no-provider": ["Es ist kein KI-Anbieter eingerichtet.", "No AI provider is set up."],
   "key-unreadable": ["Der gespeicherte API-Schlüssel lässt sich nicht entschlüsseln. Bitte neu eingeben.", "The stored API key cannot be decrypted. Please enter it again."],
-};
+} satisfies Record<AiReason, readonly [string, string]>;
 
 // What the browser learns (bootstrap → ai, GET /api/ai/settings → status).
 export type AiStatus = {

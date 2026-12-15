@@ -11,10 +11,10 @@ type Baseline = { runtime: string[]; type: string[]; moduleCycles: string[][] };
 const result = analyze();
 const baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8")) as Baseline;
 const current = toBaseline(result) as Baseline;
-const RULES: Record<string, string> = {
-  upward: "imports a module of a higher layer",
-  "peer-cycle": "imports a same-layer module that imports it back (a cycle among peers)",
-};
+const RULES = new Map([
+  ["upward", "imports a module of a higher layer"],
+  ["peer-cycle", "imports a same-layer module that imports it back (a cycle among peers)"],
+]);
 const PROCEED =
   "Fix it (move the shared code down a layer, or invert the dependency), or, if it is intended, run `node scripts/modules/boundaries.mjs --write-baseline` and justify the new entry in the commit message.";
 const STALE = "The baseline is stale: run `node scripts/modules/boundaries.mjs --write-baseline` and commit the shorter list.";
@@ -32,7 +32,7 @@ for (const kind of ["runtime", "type"] as const) {
     const known = new Set(baseline[kind]);
     const added = result.violations[kind]
       .filter((v: { edge: string }) => !known.has(v.edge))
-      .map((v: { edge: string; rule: string; fromModule: string; toModule: string }) => `${v.edge}  [${v.rule}: ${v.fromModule} ${RULES[v.rule]} (${v.toModule})]`);
+      .map((v: { edge: string; rule: string; fromModule: string; toModule: string }) => `${v.edge}  [${v.rule}: ${v.fromModule} ${RULES.get(v.rule)} (${v.toModule})]`);
     assert.deepEqual(added, [], `${added.length} new ${label} violation(s):\n  ${added.join("\n  ")}\n${PROCEED}`);
   });
   test(`the ${label} baseline lists only edges that still exist`, () => {

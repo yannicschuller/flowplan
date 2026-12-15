@@ -230,6 +230,9 @@ import { ssoGroupReports } from "@/modules/auth/sso-group-report";
 import { studyAnkiExport, studyExport } from "@/modules/study/study-export";
 import { studyOffline, studyQueue } from "@/modules/study/study-session";
 import { studyDue, studyStats } from "@/modules/study/study-stats";
+
+type ImportFile = { name: string; path: string };
+
 function error(e: unknown) {
   if (e instanceof z.ZodError)
     return Response.json(
@@ -867,7 +870,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 2 && path[0] === "tasks" && path[1] === "all") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid);
-      let filter: unknown = {};
+      let filter: unknown;
       try {
         filter = JSON.parse(url.searchParams.get("filter") || "{}");
       } catch {
@@ -1319,7 +1322,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path[0] === "records") {
       // Records across all databases (My tasks → records).
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
-      let filter: unknown = {};
+      let filter: unknown;
       try {
         filter = JSON.parse(url.searchParams.get("filter") || "{}");
       } catch {
@@ -2622,7 +2625,7 @@ async function handlePOST(
       const staged = form.file ? null : form.fields.get("upload");
       try {
         const { workspaceId, spaceId } = target(form.fields);
-        let file: { name: string; path: string };
+        let file: ImportFile;
         if (staged) {
           const { requireSpace } = await import("@/modules/import-export/importers/write");
           await requireSpace(user, workspaceId, spaceId);

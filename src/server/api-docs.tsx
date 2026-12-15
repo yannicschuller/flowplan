@@ -1,4 +1,3 @@
-import type { ReactNode } from "react"
 import { currentUser } from "@/modules/auth/auth"
 import { serverT } from "@/modules/auth/i18n-server"
 import { apiDocsAllowed } from "@/modules/admin/instance-disclosure"
@@ -138,7 +137,7 @@ async function ApiDocs() {
   const paths = doc.paths as Record<string, Record<string, Json>>
   const operations = Object.entries(paths).flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ path, method, op })))
   const server = (doc.servers as { url: string }[])[0]?.url
-  const labels: Record<string, ReactNode> = {
+  const labels = {
     parameters: t("Parameter", "Parameters"),
     body: t("Anfrage", "Request body"),
     responses: t("Antworten", "Responses"),

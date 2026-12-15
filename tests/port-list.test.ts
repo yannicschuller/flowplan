@@ -74,7 +74,7 @@ const DIFF = lines(
 const FROM = "modules/journal/journal-extras.ts";
 const TO = "modules/workspaces/page-locks.ts";
 // The fork at HEAD: the lock code (with its private helper) lives in TO.
-const FORK_TEXT: Record<string, string> = {
+const FORK_TEXT = {
   [FROM]: lines('import { db } from "@/modules/platform/db";', "export function journalTitle() {", '  return "j";', "}", "export function standalone2() {}"),
   [TO]: lines("async function pageShields(id: string) {", "  return new Set([id]);", "}", "export async function shieldsCover(a: string) {}", 'export const SHIELDED_FILE = "x";'),
 };
@@ -210,7 +210,7 @@ test("fork paths follow modules.json and move.mjs's folder rules", () => {
 test("the declarations the Drizzle pilot re-implemented are recorded as rewritten", async () => {
   const { readFileSync } = await import("node:fs");
   const rewrites = JSON.parse(readFileSync(".claude/skills/sync-upstream/rewrites.json", "utf8")).rewrites;
-  const recorded: Record<string, string[]> = {
+  const recorded = {
     "modules/platform/db.ts": ["statement", "sqliteAll", "NOTIFICATION_INSERT", "notificationParams", "notificationParamIndex", "noteNotificationInsert"],
     "modules/study/study-stats.ts": ["placeholders"],
   };
@@ -359,11 +359,11 @@ test("the database-row and capture-properties cuts classify from the real redire
 test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-names.ts at their upstream origin", async () => {
   const { readFileSync } = await import("node:fs");
   const conf = (name: string) => JSON.parse(readFileSync(`.claude/skills/sync-upstream/${name}`, "utf8"));
-  const forkSets: Record<string, string[]> = {
-    "modules/platform/vector-store.ts": ["ensureVectorStore", "vectorStoreActive"],
-    "modules/platform/vector-names.ts": ["VECTOR_TABLE", "VECTOR_TRIGGER", "VECTOR_FUNCTIONS"],
-  };
-  const fork = { names: (p: string) => (p in forkSets ? new Set(forkSets[p]) : null) };
+  const forkSets = new Map([
+    ["modules/platform/vector-store.ts", ["ensureVectorStore", "vectorStoreActive"]],
+    ["modules/platform/vector-names.ts", ["VECTOR_TABLE", "VECTOR_TRIGGER", "VECTOR_FUNCTIONS"]],
+  ]);
+  const fork = { names: (p: string) => (forkSets.has(p) ? new Set(forkSets.get(p)) : null) };
   const file = "lib/ai/vector-store.ts";
   const names = ["VECTOR_TABLE", "VECTOR_TRIGGER", "VECTOR_FUNCTIONS", "ensureVectorStore", "vectorStoreActive"];
   const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;
@@ -410,11 +410,11 @@ test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-nam
 test("visibleFields/readableDatabase are recorded in modules/record-access/visible-fields.ts at their upstream origin", async () => {
   const { readFileSync } = await import("node:fs");
   const conf = (name: string) => JSON.parse(readFileSync(`.claude/skills/sync-upstream/${name}`, "utf8"));
-  const forkSets: Record<string, string[]> = {
-    "modules/record-access/field-access.ts": ["hiddenFieldsFor", "stripCells"],
-    "modules/record-access/visible-fields.ts": ["visibleFields", "readableDatabase"],
-  };
-  const fork = { names: (p: string) => (p in forkSets ? new Set(forkSets[p]) : null) };
+  const forkSets = new Map([
+    ["modules/record-access/field-access.ts", ["hiddenFieldsFor", "stripCells"]],
+    ["modules/record-access/visible-fields.ts", ["visibleFields", "readableDatabase"]],
+  ]);
+  const fork = { names: (p: string) => (forkSets.has(p) ? new Set(forkSets.get(p)) : null) };
   const file = "lib/field-access.ts";
   const names = ["visibleFields", "readableDatabase", "hiddenFieldsFor"];
   const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;
@@ -459,11 +459,11 @@ test("visibleFields/readableDatabase are recorded in modules/record-access/visib
 test("noteWorkerRun is recorded in modules/platform/worker-run-notes.ts at its upstream origin", async () => {
   const { readFileSync } = await import("node:fs");
   const conf = (name: string) => JSON.parse(readFileSync(`.claude/skills/sync-upstream/${name}`, "utf8"));
-  const forkSets: Record<string, string[]> = {
-    "modules/platform/ops-events.ts": ["recordOpsEvent", "flushOpsEvents"],
-    "modules/platform/worker-run-notes.ts": ["noteWorkerRun"],
-  };
-  const fork = { names: (p: string) => (p in forkSets ? new Set(forkSets[p]) : null) };
+  const forkSets = new Map([
+    ["modules/platform/ops-events.ts", ["recordOpsEvent", "flushOpsEvents"]],
+    ["modules/platform/worker-run-notes.ts", ["noteWorkerRun"]],
+  ]);
+  const fork = { names: (p: string) => (forkSets.has(p) ? new Set(forkSets.get(p)) : null) };
   const file = "lib/ops-events.ts";
   const names = ["noteWorkerRun", "recordOpsEvent", "flushOpsEvents"];
   const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;
@@ -524,17 +524,17 @@ test("the page-lock checks are recorded in modules/workspaces/page-lock-check.ts
   const LOCK = "modules/workspaces/page-locks.ts";
   const TREE = "modules/workspaces/protected-tree.ts";
   const ENCRYPTED = "modules/workspaces/e2ee-encrypted.ts";
-  const forkSets: Record<string, string[]> = {
-    "modules/document-model/journal-options.ts": ["journalSettings"],
-    [LOCK]: ["inPinJournal", "pinJournalPageIds", "PIN_JOURNAL_NOT_SHARED", "shieldsCover", "pageShielded", "SHIELDED_FILE", "lockedPageIds"],
-    "modules/notifications/locked-notification.ts": ["LOCKED_NOTICE", "lockedNotification"],
-    [CHECK]: ["PROTECTED_LOCKED", "PROTECTED_TOKEN", "spaceUnlocked", "unlockedUntil", "settingsRow", "journalUnlockRow", "PageLock", "pageLock", "journalUnlock", "lockingJournal", "journalLocked", "requireUnlocked"],
-    "modules/page-locks/protected-pages.ts": ["spaceProtection", "unlockFor", "unlockSpace"],
-    [TREE]: ["anyProtected", "protectedRoots", "withDescendants", "protectedTreeIds", "lockedProtectedRoots"],
-    "modules/auth/e2ee-server.ts": ["identityOf"],
-    [ENCRYPTED]: ["encryptedPageIds"],
-  };
-  const fork = { names: (p: string) => (p in forkSets ? new Set(forkSets[p]) : null) };
+  const forkSets = new Map([
+    ["modules/document-model/journal-options.ts", ["journalSettings"]],
+    [LOCK, ["inPinJournal", "pinJournalPageIds", "PIN_JOURNAL_NOT_SHARED", "shieldsCover", "pageShielded", "SHIELDED_FILE", "lockedPageIds"]],
+    ["modules/notifications/locked-notification.ts", ["LOCKED_NOTICE", "lockedNotification"]],
+    [CHECK, ["PROTECTED_LOCKED", "PROTECTED_TOKEN", "spaceUnlocked", "unlockedUntil", "settingsRow", "journalUnlockRow", "PageLock", "pageLock", "journalUnlock", "lockingJournal", "journalLocked", "requireUnlocked"]],
+    ["modules/page-locks/protected-pages.ts", ["spaceProtection", "unlockFor", "unlockSpace"]],
+    [TREE, ["anyProtected", "protectedRoots", "withDescendants", "protectedTreeIds", "lockedProtectedRoots"]],
+    ["modules/auth/e2ee-server.ts", ["identityOf"]],
+    [ENCRYPTED, ["encryptedPageIds"]],
+  ]);
+  const fork = { names: (p: string) => (forkSets.has(p) ? new Set(forkSets.get(p)) : null) };
   const classify = (file: string, names: string[]): Item[] => {
     const forkFile = (forkPathOf(file, assigned) as { path: string }).path;
     const decl = (n: number) => (name: string) => `export async function ${name}() {\n  return ${n};\n}`;

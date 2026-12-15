@@ -62,7 +62,7 @@ export const DEFAULT_PAPER: Paper = { template: "lined-college", size: "a4", ori
 
 export const MM = 72 / 25.4;
 // Portrait sizes in points.
-export const SHEET_SIZES: Record<Exclude<PaperSize, "custom">, { width: number; height: number }> = {
+export const SHEET_SIZES = {
   a4: { width: 595.28, height: 841.89 },
   letter: { width: 612, height: 792 },
   a5: { width: 419.53, height: 595.28 },
@@ -71,7 +71,7 @@ export const SHEET_SIZES: Record<Exclude<PaperSize, "custom">, { width: number; 
   square: { width: 595.28, height: 595.28 },
   // 16:9 like a presentation (13.33 × 7.5 in), upright.
   widescreen: { width: 540, height: 960 },
-};
+} satisfies Record<Exclude<PaperSize, "custom">, { width: number; height: number }>;
 // An own size as stored: points within the limits, two decimals.
 export function cleanCustomSize(raw: unknown): PaperCustomSize | null {
   if (!raw || typeof raw !== "object") return null;

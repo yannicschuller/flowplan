@@ -25,6 +25,7 @@ const CHOICES: [string, string, string, string, string][] = [
   ["monthly", "Monatlich", "Monthly", "Monate", "months"],
   ["yearly", "Jährlich", "Yearly", "Jahre", "years"],
 ];
+type TaskRepeatAttrs = { repeat: string | null; due?: string };
 const isWorkweek = (rule: TaskRepeat) => rule.freq === "weekly" && rule.weekdays?.join() === "1,2,3,4,5";
 
 export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
@@ -63,7 +64,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   const saveRule = (rule: TaskRepeat | null) => {
     const node = task();
     if (!node) return;
-    const attrs: Record<string, unknown> = { repeat: rule ? formatTaskRepeat(rule) : null };
+    const attrs: TaskRepeatAttrs = { repeat: rule ? formatTaskRepeat(rule) : null };
     // A recurring task without a date gets its first one.
     if (rule && !node.attrs.due) attrs.due = firstTaskDue(rule, localToday());
     patch(attrs);

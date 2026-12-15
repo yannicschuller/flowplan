@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { textLanguage } from "./i18n";
 import { registerCatalog, registeredCatalog, setCatalogMissingHandler, type Catalog } from "./i18n-catalogs";
 
-const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
+const loaders = {
   fr: () => import("@/locales/fr.json", { with: { type: "json" } }),
   pl: () => import("@/locales/pl.json", { with: { type: "json" } }),
   pt: () => import("@/locales/pt.json", { with: { type: "json" } }),
@@ -25,7 +25,8 @@ const loaders: Record<string, () => Promise<{ default: Catalog }>> = {
   ru: () => import("@/locales/ru.json", { with: { type: "json" } }),
   ja: () => import("@/locales/ja.json", { with: { type: "json" } }),
   "zh-Hant": () => import("@/locales/zh-Hant.json", { with: { type: "json" } }),
-};
+} satisfies Record<string, () => Promise<{ default: Catalog }>>;
+const hasLoader = (lang: string): lang is keyof typeof loaders => Object.hasOwn(loaders, lang);
 export const SERVER_CATALOGS: readonly string[] = Object.keys(loaders);
 
 // One state per process, whichever bundle imports this module.
@@ -37,7 +38,7 @@ const state = (holder.flowplanCatalogLoads ??= { loading: new Map(), warned: new
 // English and unknown languages.
 export function ensureCatalog(locale: string): Promise<Catalog | null> {
   const lang = textLanguage(locale);
-  const loader = Object.hasOwn(loaders, lang) ? loaders[lang] : undefined;
+  const loader = hasLoader(lang) ? loaders[lang] : undefined;
   if (!loader) return Promise.resolve(null);
   let pending = state.loading.get(lang);
   if (!pending) {

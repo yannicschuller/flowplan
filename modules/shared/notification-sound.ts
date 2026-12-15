@@ -24,7 +24,7 @@ export function notificationSoundOf(value: unknown): NotificationSound {
 // One tone: a sine or triangle wave with a quick attack and a soft decay.
 // `start` and `duration` in seconds, `gain` the peak (0–1, kept low).
 export type Tone = { frequency: number; wave: "sine" | "triangle"; start: number; duration: number; gain: number };
-export const SOUND_TONES: Record<Exclude<NotificationSound, "off">, Tone[]> = {
+export const SOUND_TONES = {
   // Sanft: two low, overlapping sine notes going up (E5 → A5).
   soft: [
     { frequency: 659.25, wave: "sine", start: 0, duration: 0.2, gain: 0.05 },
@@ -41,7 +41,7 @@ export const SOUND_TONES: Record<Exclude<NotificationSound, "off">, Tone[]> = {
     { frequency: 2093, wave: "sine", start: 0, duration: 0.28, gain: 0.015 },
     { frequency: 2637, wave: "sine", start: 0, duration: 0.16, gain: 0.008 },
   ],
-};
+} satisfies Record<Exclude<NotificationSound, "off">, Tone[]>;
 // How long a sound lasts, in seconds.
 export const tonesLength = (tones: readonly Tone[]) => Math.max(0, ...tones.map((t) => t.start + t.duration));
 export const soundLength = (sound: Exclude<NotificationSound, "off">) => tonesLength(SOUND_TONES[sound]);

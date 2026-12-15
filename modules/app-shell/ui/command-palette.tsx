@@ -650,8 +650,9 @@ function PaletteBody({
             onClick={() => {
               // The kind and space chosen above become part of the query.
               const chosen = spaceById.get(space);
-              const kinds: Record<string, string> = { document: "document", database: "database", whiteboard: "whiteboard", row: "record" };
-              const extra = [kinds[kind] ? `type:${kinds[kind]}` : "", chosen ? `in:"${chosen.name.replace(/"/g, "")}"` : ""].filter(Boolean).join(" ");
+              const kinds = new Map<SearchKind, string>([["document", "document"], ["database", "database"], ["whiteboard", "whiteboard"], ["row", "record"]]);
+              const typeWord = kinds.get(kind);
+              const extra = [typeWord ? `type:${typeWord}` : "", chosen ? `in:"${chosen.name.replace(/"/g, "")}"` : ""].filter(Boolean).join(" ");
               onSaveCollection(extra ? `${/\bOR\b|\|/.test(query) ? `(${query.trim()})` : query.trim()} ${extra}` : query.trim(), query.trim().slice(0, 120));
               close();
             }}

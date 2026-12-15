@@ -17,14 +17,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ROOT, loadLayers, mask, moduleOf, resolveSpec, scanImports } from "../scripts/modules/boundaries.mjs";
 
-const HOSTS: Record<string, string> = {
+const HOSTS = {
   "modules/screens/ui/editor.tsx": "editor",
   "modules/screens/ui/database-view.tsx": "databaseView",
 };
+const isHost = (file: string): file is keyof typeof HOSTS => Object.hasOwn(HOSTS, file);
 const REGISTRATION = "modules/app-shell/ui/host-registration.ts";
 const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 // import() with a computed argument in the feature layer or below: file → why it may.
-const COMPUTED_IMPORTS: Record<string, string> = {
+const COMPUTED_IMPORTS = {
   "modules/files/pdf-text.ts": "the PDF worker core, plain JavaScript next to the sources that next.config.ts copies into the standalone build (turbopackIgnore); not a module of the app",
   "modules/viewers/ui/viewer2d/parse-worker.ts": "the LibreDWG reader from a URL inside the parse worker (webpackIgnore, turbopackIgnore); not a module of the app",
 };
@@ -96,7 +97,7 @@ function screenLoads() {
     for (const { spec, kind, via } of scanImports(read(file)) as { spec: string | null; kind: string; via: string }[]) {
       if (spec === null || kind !== "runtime") continue;
       const target = resolveSpec(set, file, spec);
-      if (typeof target === "string" && target.startsWith("modules/") && target !== file && rank(target) === SCREENS && (moduleOf(target) !== moduleOf(file) || HOSTS[target] !== undefined))
+      if (typeof target === "string" && target.startsWith("modules/") && target !== file && rank(target) === SCREENS && (moduleOf(target) !== moduleOf(file) || isHost(target)))
         out.set(file, [...(out.get(file) ?? []), { target, via }]);
     }
   }
@@ -117,7 +118,7 @@ test("hosts: no file of the feature layer or below loads a file of the screens l
     if (rank(file) > FEATURE) continue;
     for (const { target, via } of list)
       wrong.push(
-        HOSTS[target]
+        isHost(target)
           ? `${file} loads ${target} (${via}): write loadHost("${HOSTS[target]}") from "@/modules/ui/host-slots" in place of the import() and keep the dynamic()/lazy()/loadView() around it as it is (the loader is registered in ${REGISTRATION}; .claude/skills/sync-upstream/reference.md, "Hosts and slots")`
           : `${file} loads ${target} (${via}), a file of the screens layer above the features: a type or small pure declaration it needs goes into a lower module (redirects.json), a screen into ${REGISTRATION} as a host (docs/architecture/modules.md, "Hosts and slots")`,
       );
@@ -128,7 +129,7 @@ test("hosts: no file of the feature layer or below loads a file of the screens l
 test("hosts: only the registration file and the shell's frame load the hosts", () => {
   // Other files of the screens layer (the database view's tools, the time
   // report) are parts of a host; settings and the shell may show them.
-  const hostLoaders = [...screenLoads()].filter(([, list]) => list.some((l) => HOSTS[l.target])).map(([file]) => file);
+  const hostLoaders = [...screenLoads()].filter(([, list]) => list.some((l) => isHost(l.target))).map(([file]) => file);
   assert.deepEqual(hostLoaders.sort(), [
     REGISTRATION,
     "modules/app-shell/ui/split-pane.tsx",
@@ -182,7 +183,7 @@ test("hosts: no file of the feature layer or below has a computed import() that 
     if (!CODE.test(file) || rank(file) > FEATURE) continue;
     if (computedImports(read(file)).length) found.push(file);
   }
-  const unlisted = found.filter((f) => !COMPUTED_IMPORTS[f]).map(
+  const unlisted = found.filter((f) => !Object.hasOwn(COMPUTED_IMPORTS, f)).map(
     (f) => `${f}: an import() with a computed argument loads a file no check can see; write the specifier as a string literal (a host: loadHost(), "Hosts and slots"), or list the file in COMPUTED_IMPORTS of tests/host-loads.test.ts with the reason`,
   );
   assert.deepEqual(unlisted, []);

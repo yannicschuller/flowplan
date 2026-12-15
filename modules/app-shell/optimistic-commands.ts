@@ -160,7 +160,7 @@ function moveRowInView<D extends PageLike>(data: D, move: Command): D {
     }
     if (view.type === "board" && !move.clearSorts) {
       const columns = groups.map((g) => ({ key: g.key, ids: orderedGroupRows(g.rows, view.groupRowOrder?.[g.key]).map((r) => r.id) }));
-      const next: Record<string, string[]> = { ...view.groupRowOrder };
+      const next = { ...view.groupRowOrder };
       for (const c of columns) if (!next[c.key] && c.ids.length) next[c.key] = c.ids;
       const ids = columns.find((c) => c.key === to.key)!.ids.filter((id) => id !== row.id);
       const at =

@@ -15,7 +15,7 @@ export const cssString = (text: string) =>
 
 export function contentLabelsCss(t: T) {
   const callout = calloutLabels(t);
-  const vars: Record<string, string> = {
+  const vars = {
     "--page-break-label": t("Seitenumbruch", "Page break"),
     "--callout-label-note": callout.note,
     "--callout-label-tip": callout.tip,

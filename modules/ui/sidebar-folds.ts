@@ -22,7 +22,8 @@ const KEY = new RegExp(`^(?:p:${uuid}|so?:${uuid}|g:(?:favorites|collections|nav
 export const isSidebarKey = (key: unknown): key is string => typeof key === "string" && KEY.test(key);
 
 // The page or space a key belongs to (null for groups).
-function owner(key: string): { page?: string; space?: string } {
+type FoldOwner = { page?: string; space?: string };
+function owner(key: string): FoldOwner {
   if (key.startsWith("p:")) return { page: key.slice(2) };
   if (key.startsWith("s:")) return { space: key.slice(2) };
   if (key.startsWith("so:")) return { space: key.slice(3) };
@@ -80,7 +81,7 @@ export function ancestorIds(pages: readonly TreePage[], id: string | null | unde
 
 // "Alle aufklappen" / "Alle zuklappen" for a space: every page of the space
 // that has sub-pages, as changes of their p: keys.
-export function spaceFoldChanges(pages: readonly TreePage[], spaceId: string, open: boolean): Record<string, boolean> {
+export function spaceFoldChanges(pages: readonly TreePage[], spaceId: string, open: boolean) {
   const live = pages.filter((p) => !p.deleted_at);
   const parents = new Set(live.flatMap((p) => (p.parent_id ? [p.parent_id] : [])));
   const changes: Record<string, boolean> = {};
@@ -128,7 +129,7 @@ export function journalFolds(keys: Iterable<string>) {
 
 // What this device folded before #97 (spaces, collections), as changes –
 // taken over once, when the account has nothing stored yet.
-export function legacyFoldChanges(spaces: Iterable<string>, collectionsFolded: boolean): Record<string, boolean> {
+export function legacyFoldChanges(spaces: Iterable<string>, collectionsFolded: boolean) {
   const changes: Record<string, boolean> = {};
   for (const space of spaces) if (isSidebarKey(`s:${space}`)) changes[`s:${space}`] = true;
   if (collectionsFolded) changes["g:collections"] = true;

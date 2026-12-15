@@ -1,10 +1,11 @@
-const entities: Record<string, string> = {
+const entities = {
   amp: "&",
   lt: "<",
   gt: ">",
   quot: '"',
   apos: "'",
-};
+} satisfies Record<string, string>;
+const isEntity = (name: string): name is keyof typeof entities => Object.hasOwn(entities, name);
 // XML text with its entities resolved: the text of Office files for the
 // search index (modules/files/office-text.ts) and the spreadsheet and Office
 // previews (modules/viewers). A reference to no character stays as it is.
@@ -17,5 +18,5 @@ export const decode = (text: string) =>
           : Number(code.slice(1));
       return point <= 0x10ffff ? String.fromCodePoint(point) : match;
     }
-    return entities[code] ?? match;
+    return isEntity(code) ? entities[code] : match;
   });

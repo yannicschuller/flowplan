@@ -4,6 +4,8 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { animationsDone } from "./frame-signals";
 
+type KeyboardViewport = { height: number | null; offsetTop: number };
+
 // Select and multi-select values found by typing (#423): the search opens
 // with the cell, filters (case and accents aside), Enter takes the
 // highlighted option; without a match "„…“ anlegen" adds the option to the
@@ -341,7 +343,7 @@ for (const mode of ["ios", "resize"] as const)
         const real = window.visualViewport;
         if (!real) return;
         const target = new EventTarget();
-        const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
+        const state: KeyboardViewport = { height: null, offsetTop: 0 };
         const fake = new Proxy(target, {
           get(obj, key) {
             if (key === "height") return state.height ?? real.height;

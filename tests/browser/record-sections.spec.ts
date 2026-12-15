@@ -102,10 +102,15 @@ test("record properties are grouped in sections that fold and go away again", as
     await expect.poll(() => arrangement(page)).toEqual({ top: ["Status"], sections: [{ name: "Kontakt", fields: ["Notiz", "Telefon", "E-Mail"] }] });
   }
   const inSection = mobile ? ["Telefon", "E-Mail"] : ["Notiz", "Telefon", "E-Mail"];
-  const ids: Record<string, string> = { Status: "status", Notiz: "note", Telefon: "phone", "E-Mail": "mail" };
+  const ids = new Map([
+    ["Status", "status"],
+    ["Notiz", "note"],
+    ["Telefon", "phone"],
+    ["E-Mail", "mail"],
+  ]);
   await expect
     .poll(async () => (await read()).database.recordLayout.sections?.map((s: { name: string; fields: string[] }) => [s.name, s.fields]))
-    .toEqual([["Kontakt", inSection.map((n) => ids[n])]]);
+    .toEqual([["Kontakt", inSection.map((n) => ids.get(n))]]);
 
   // Fold the section: kept after reloading (this browser).
   await entry.getByRole("button", { name: "Layout anpassen" }).first().click();

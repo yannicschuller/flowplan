@@ -118,22 +118,30 @@ async function publishedDeck(ctx: SceneContext) {
 async function englishAnkiFixture() {
   const { sampleFixture } = await import("../../tests/helpers/anki-fixture");
   const fixture = sampleFixture();
-  const decks: Record<number, string> = { 10: "Spanish", 11: "Spanish::Lesson 1", 20: "Biology" };
-  const fields: Record<number, string[]> = {
-    1: ["<b>hola</b>", "hello<script>alert(1)</script>"],
-    2: ["perro", '<span style="color:red" onclick="x()">dog</span>'],
-    3: ["gato", "cat"],
-    4: ["la casa", "the house", "Mi casa es su casa.", "house", "just for me"],
-    5: ["The {{c1::mitochondria}} are the {{c2::powerhouses::picture}} of the cell. H<sub>2</sub>O", "Cell biology"],
-    6: ['What does the picture show? <img src="cell.png">', 'A cell [sound:cell.mp3] <img src="missing.png">'],
-    7: ["{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2}}", '<img src="cell.png">', "Organelles", "", ""],
-    8: ["Formula?", "\\(E=mc^2\\)"],
-  };
-  const tags: Record<string, string> = { gruss: "greeting", tiere: "animals", zelle: "cell" };
+  const decks = new Map([
+    [10, "Spanish"],
+    [11, "Spanish::Lesson 1"],
+    [20, "Biology"],
+  ]);
+  const fields = new Map([
+    [1, ["<b>hola</b>", "hello<script>alert(1)</script>"]],
+    [2, ["perro", '<span style="color:red" onclick="x()">dog</span>']],
+    [3, ["gato", "cat"]],
+    [4, ["la casa", "the house", "Mi casa es su casa.", "house", "just for me"]],
+    [5, ["The {{c1::mitochondria}} are the {{c2::powerhouses::picture}} of the cell. H<sub>2</sub>O", "Cell biology"]],
+    [6, ['What does the picture show? <img src="cell.png">', 'A cell [sound:cell.mp3] <img src="missing.png">']],
+    [7, ["{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2}}", '<img src="cell.png">', "Organelles", "", ""]],
+    [8, ["Formula?", "\\(E=mc^2\\)"]],
+  ]);
+  const tags = new Map([
+    ["gruss", "greeting"],
+    ["tiere", "animals"],
+    ["zelle", "cell"],
+  ]);
   return {
     ...fixture,
-    decks: fixture.decks.map((d) => ({ ...d, name: decks[d.id] ?? d.name })),
-    notes: fixture.notes.map((n) => ({ ...n, fields: fields[n.id] ?? n.fields, ...(!!n.tags && { tags: n.tags.map((t) => tags[t] ?? t) }) })),
+    decks: fixture.decks.map((d) => ({ ...d, name: decks.get(d.id) ?? d.name })),
+    notes: fixture.notes.map((n) => ({ ...n, fields: fields.get(n.id) ?? n.fields, ...(!!n.tags && { tags: n.tags.map((t) => tags.get(t) ?? t) }) })),
     media: { "cell.png": fixture.media!["zelle.png"], "cell.mp3": fixture.media!["zelle.mp3"], "unused.png": fixture.media!["unbenutzt.png"] },
   };
 }
@@ -149,17 +157,19 @@ async function excelWorkbook(sheets: Record<string, string[][]>) {
   const cell = (ref: string, value: string) =>
     /^-?\d+(\.\d+)?$/.test(value) ? `<c r="${ref}"><v>${value}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${esc(value)}</t></is></c>`;
   const names = Object.keys(sheets);
-  const entries: Record<string, string> = {
+  const entries = {
     "_rels/.rels": xml(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
     "xl/workbook.xml": xml(`<workbook ${ns}><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": xml(
       `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`,
     ),
+    ...Object.fromEntries(
+      Object.values(sheets).map((rows, i) => {
+        const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map((v, c) => cell(`${String.fromCharCode(65 + c)}${r + 1}`, v)).join("")}</row>`).join("");
+        return [`xl/worksheets/sheet${i + 1}.xml`, xml(`<worksheet ${ns}><sheetData>${data}</sheetData></worksheet>`)];
+      }),
+    ),
   };
-  Object.values(sheets).forEach((rows, i) => {
-    const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map((v, c) => cell(`${String.fromCharCode(65 + c)}${r + 1}`, v)).join("")}</row>`).join("");
-    entries[`xl/worksheets/sheet${i + 1}.xml`] = xml(`<worksheet ${ns}><sheetData>${data}</sheetData></worksheet>`);
-  });
   return zip(entries);
 }
 const docPath = (c: SceneContext) => `#page=${c.ids.documentId}`;

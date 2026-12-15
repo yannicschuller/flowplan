@@ -39,7 +39,8 @@ type KnownIssueServer = { provider: IssueProvider; web: string };
 
 const SEGMENT = /^[\w.-]{1,100}$/;
 const NUMBER = /^[1-9]\d{0,9}$/;
-const FIXED: Record<string, IssueProvider> = { "github.com": "github", "gitlab.com": "gitlab", "codeberg.org": "forgejo" };
+const FIXED = { "github.com": "github", "gitlab.com": "gitlab", "codeberg.org": "forgejo" } satisfies Record<string, IssueProvider>;
+const isFixedHost = (hostname: string): hostname is keyof typeof FIXED => Object.hasOwn(FIXED, hostname);
 const PULL_TAIL = new Set(["files", "commits", "checks"]);
 const MR_TAIL = new Set(["diffs", "commits", "pipelines"]);
 
@@ -97,7 +98,7 @@ export function parseIssueUrl(
   // Encoded characters, empty segments ("//") and backslashes are refused.
   if (/%|\\/.test(url.pathname) || /\/\//.test(url.pathname)) return null;
   const segments = url.pathname.replace(/\/$/, "").split("/").slice(1);
-  const fixed = url.port ? undefined : FIXED[hostname];
+  const fixed = url.port || !isFixedHost(hostname) ? undefined : FIXED[hostname];
   if (fixed) {
     const read = readPath(segments, fixed);
     if (!read) return null;

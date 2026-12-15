@@ -17,17 +17,18 @@ import { join } from "node:path";
 export const runtime = "nodejs";
 const JS = "text/javascript; charset=utf-8";
 const WASM = "application/wasm";
-const FILES: Record<string, { path: string[]; type: string }> = {
+const FILES = {
   "vision_wasm_internal.js": { path: ["@mediapipe", "tasks-vision", "wasm", "vision_wasm_internal.js"], type: JS },
   "vision_wasm_internal.wasm": { path: ["@mediapipe", "tasks-vision", "wasm", "vision_wasm_internal.wasm"], type: WASM },
   "rnnoise-worklet.js": { path: ["@sapphi-red", "web-noise-suppressor", "dist", "rnnoise", "workletProcessor.js"], type: JS },
   "rnnoise.wasm": { path: ["@sapphi-red", "web-noise-suppressor", "dist", "rnnoise.wasm"], type: WASM },
   "rnnoise_simd.wasm": { path: ["@sapphi-red", "web-noise-suppressor", "dist", "rnnoise_simd.wasm"], type: WASM },
 };
+const isServedFile = (name: string): name is keyof typeof FILES => Object.hasOwn(FILES, name);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  const entry = Object.hasOwn(FILES, file) ? FILES[file] : null;
+  const entry = isServedFile(file) ? FILES[file] : null;
   if (!entry) return new Response("Not found", { status: 404 });
   try {
     const body = await readFile(join(process.cwd(), "node_modules", ...entry.path));

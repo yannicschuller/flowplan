@@ -16,7 +16,7 @@ const dockerfile = readFileSync("Dockerfile", "utf8");
 const entrypoint = readFileSync("docker/entrypoint.sh", "utf8");
 const helmValues = readFileSync("deploy/helm/flowplan/values.yaml", "utf8");
 
-const stubs: Record<string, string> = {
+const stubs = {
   id: `case "$1" in -u) echo "$FAKE_UID" ;; -g) echo "$FAKE_GID" ;; *) exit 1 ;; esac`,
   // The owner of a path: FAKE_STAGED_OWNER for a staged restore or move,
   // FAKE_OWNER for everything else.

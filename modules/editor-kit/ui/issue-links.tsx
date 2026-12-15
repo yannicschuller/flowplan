@@ -6,7 +6,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Mark, Node as PMNode } from "@tiptap/pm/model";
 import { issueLinkShape } from "@/modules/shared/issue-link-url";
 import type { IssueState } from "@/modules/shared/issue-types";
 import { issuePreviewOf, issueStateElement, subscribeIssueLinks } from "./issue-links-store";
@@ -16,11 +16,11 @@ function issueStateDecorations(doc: PMNode, label: (state: IssueState) => string
   const decorations: Decoration[] = [];
   doc.descendants((block, blockPos) => {
     if (!block.isTextblock) return true;
-    let previous: unknown = null;
+    let previous: Mark | null = null;
     block.forEach((child, offset) => {
       const link = child.isText ? child.marks.find((mark) => mark.type.name === "link") : undefined;
       const href = typeof link?.attrs.href === "string" ? link.attrs.href : null;
-      if (link && href && issueLinkShape(href) && !(previous && (previous as typeof link).eq(link))) {
+      if (link && href && issueLinkShape(href) && !previous?.eq(link)) {
         const result = issuePreviewOf(href);
         if (result && "state" in result) {
           const { state, kind } = result;

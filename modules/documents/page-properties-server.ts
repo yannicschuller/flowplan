@@ -583,7 +583,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       // converted where possible, else removed.
       if (type !== before.type || JSON.stringify(next.options) !== JSON.stringify(before.options))
         for (const v of await orm.select({ page_id: pv.page_id, value: pv.value }).from(pv).where(eq(pv.property_id, next.id))) {
-          let value: unknown = null;
+          let value: Awaited<ReturnType<typeof parsePropertyValue>> = null;
           if (!isComputedProperty(type))
             try {
               value = await parsePropertyValue(next, convertValue(before, next, storedValue(v.value)), b.workspaceId);

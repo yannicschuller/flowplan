@@ -55,7 +55,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
   const navigate = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const at = index;
-    const step: Record<string, number> = {
+    const step = {
       ArrowRight: at + 1,
       ArrowDown: at + 1,
       PageDown: at + 1,
@@ -66,7 +66,8 @@ export function PresenterView({ deckId }: { deckId: string }) {
       Home: 0,
       End: count - 1,
     };
-    if (!(e.key in step) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
+    const isStepKey = (name: string): name is keyof typeof step => Object.hasOwn(step, name);
+    if (!isStepKey(e.key) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button"))) return;
     e.preventDefault();
     go(step[e.key]);
   });

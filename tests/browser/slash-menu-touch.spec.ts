@@ -1,6 +1,8 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { nextFrame } from "./frame-signals";
 
+type KeyboardViewport = { height: number | null; offsetTop: number };
+
 // iOS app: typing "/" in a document with the keyboard open, the block menu
 // could not be scrolled. It was placed against innerHeight: below the caret
 // it lay behind the keyboard and the toolbar docked on it (where a blocker
@@ -20,7 +22,7 @@ async function fakeIosKeyboard(page: Page) {
     const real = window.visualViewport;
     if (!real) return;
     const target = new EventTarget();
-    const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
+    const state: KeyboardViewport = { height: null, offsetTop: 0 };
     const fake = new Proxy(target, {
       get(obj, key) {
         if (key === "height") return state.height ?? real.height;

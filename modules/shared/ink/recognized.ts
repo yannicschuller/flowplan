@@ -29,18 +29,18 @@ export function cleanRecognizedText(value: unknown, max = RECOGNIZED_LIMITS.surf
 
 // Page key → text (PDF files: one entry per page). Keys like ink page keys.
 export function cleanRecognizedMap(value: unknown, total = RECOGNIZED_LIMITS.file): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const entries: [string, string][] = [];
   let used = 0;
   for (const [key, text] of Object.entries(value as Record<string, unknown>)) {
-    if (!/^[\w.-]{1,64}$/.test(key)) continue;
+    if (!/^[\w.-]{1,64}$/.test(key) || key === "__proto__") continue;
     const clean = cleanRecognizedText(text, Math.min(RECOGNIZED_LIMITS.surface, total - used));
     if (!clean) continue;
-    out[key] = clean;
+    entries.push([key, clean]);
     used += clean.length;
     if (used >= total) break;
   }
-  return out;
+  return Object.fromEntries(entries);
 }
 export function parseRecognizedMap(stored: string | null | undefined): Record<string, string> {
   if (!stored) return {};

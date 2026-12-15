@@ -9,11 +9,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const runtime = "nodejs";
-const FILES: Record<string, string> = { "occt-import-js.wasm": "occt-import-js.wasm" };
+const FILES = { "occt-import-js.wasm": "occt-import-js.wasm" };
+const isServedFile = (name: string): name is keyof typeof FILES => Object.hasOwn(FILES, name);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  const name = Object.hasOwn(FILES, file) ? FILES[file] : null;
+  const name = isServedFile(file) ? FILES[file] : null;
   if (!name) return new Response("Not found", { status: 404 });
   try {
     const body = await readFile(join(process.cwd(), "node_modules", "occt-import-js", "dist", name));

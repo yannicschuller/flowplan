@@ -94,9 +94,9 @@ import {
   Barbell,
   type Icon,
 } from "@phosphor-icons/react";
-import { parseLibraryIcon } from "@/modules/ui/icon-library";
+import { parseLibraryIcon, type LibraryIconName } from "@/modules/ui/icon-library";
 
-export const libraryIcons: Record<string, Icon> = {
+export const libraryIcons = {
   House,
   Briefcase,
   Rocket,
@@ -190,7 +190,7 @@ export const libraryIcons: Record<string, Icon> = {
   Wallet,
   Stethoscope,
   Barbell,
-};
+} satisfies Record<LibraryIconName, Icon>;
 export function LibraryIcon({
   value,
   size = 18,

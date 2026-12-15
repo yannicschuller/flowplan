@@ -5,7 +5,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Mark, Node as PMNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
 import { PAGE_CHIP, chipDisplay } from "@/modules/document-model/page-chip";
 import { addImeGuards, androidKeyboard } from "@/modules/document-model/ime-guard";
@@ -71,11 +71,11 @@ export function iconDecorations(doc: PMNode) {
   const decorations: Decoration[] = [];
   doc.descendants((block, blockPos) => {
     if (!block.isTextblock) return true;
-    let previous: unknown = null;
+    let previous: Mark | null = null;
     block.forEach((child, offset) => {
       const link = child.isText ? child.marks.find((mark) => mark.type.name === "link") : undefined;
       const href = typeof link?.attrs.href === "string" ? link.attrs.href : null;
-      if (link && href && !(previous && (previous as typeof link).eq(link))) {
+      if (link && href && !previous?.eq(link)) {
         const name = linkIconFor(href);
         if (name)
           decorations.push(

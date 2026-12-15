@@ -19,11 +19,11 @@ export type SidePanelKind = "record" | "pdf" | "call";
 // Width per kind, dragged at the panel's left edge and kept per device.
 // Never narrower than the minimum, never more than 60 % of the window
 // (on windows where that is less, the minimum wins).
-export const SIDE_PANEL_WIDTH: Record<SidePanelKind, { key: string; fallback: number; min: number }> = {
+export const SIDE_PANEL_WIDTH = {
   record: { key: "flowplan-side-panel-record", fallback: 520, min: 360 },
   pdf: { key: "flowplan-side-panel-pdf", fallback: 560, min: 360 },
   call: { key: "flowplan-side-panel-call", fallback: 380, min: 300 },
-};
+} satisfies Record<SidePanelKind, { key: string; fallback: number; min: number }>;
 export const SIDE_PANEL_MAX_SHARE = 0.6;
 export const sidePanelMax = (kind: SidePanelKind, viewport: number) =>
   Math.max(SIDE_PANEL_WIDTH[kind].min, Math.round(viewport * SIDE_PANEL_MAX_SHARE));

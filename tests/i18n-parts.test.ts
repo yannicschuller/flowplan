@@ -126,10 +126,10 @@ test("the server serves the parts of a language, versioned, and the head of a ro
   // The head's script adds to what is registered.
   const script = await catalogPart("ja", "base.js");
   assert.ok(script && script.type.startsWith("text/javascript"));
-  const sandbox = { flowplanCatalogs: { ja: { kept: "yes" } as Record<string, string> } };
+  const sandbox = { flowplanCatalogs: { ja: { kept: "yes" } } };
   new Function("globalThis", script.body)(sandbox);
   assert.equal(sandbox.flowplanCatalogs.ja.kept, "yes");
-  assert.equal(sandbox.flowplanCatalogs.ja[parts.head.base.find((k) => ja[k])!], ja[parts.head.base.find((k) => ja[k])!]);
+  assert.equal(new Map(Object.entries(sandbox.flowplanCatalogs.ja)).get(parts.head.base.find((k) => ja[k])!), ja[parts.head.base.find((k) => ja[k])!]);
   for (const bad of ["nope.json", "settings.txt", "../x.json", "base"]) assert.equal(await catalogPart("ja", bad), null, bad);
   assert.equal(await catalogPart("de", "base.js"), null);
   assert.equal(await catalogPart("ja-xx", "base.js"), null);

@@ -56,7 +56,7 @@ export const MAX_CHILDREN = 100;
 // highlights, in the same order).
 const NOTION_COLORS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"] as const;
 type NotionColor = (typeof NOTION_COLORS)[number];
-const TEXT_HEX: Record<string, NotionColor> = {
+const TEXT_HEX = {
   "#8b8a92": "gray",
   "#b5703c": "brown",
   "#ec6c0e": "orange",
@@ -66,8 +66,8 @@ const TEXT_HEX: Record<string, NotionColor> = {
   "#8f4ad9": "purple",
   "#d6336c": "pink",
   "#e03131": "red",
-};
-const HIGHLIGHT_HEX: Record<string, NotionColor> = {
+} satisfies Record<string, NotionColor>;
+const HIGHLIGHT_HEX = {
   "#e2e1dd": "gray",
   "#efd9c7": "brown",
   "#ffd8a8": "orange",
@@ -77,25 +77,27 @@ const HIGHLIGHT_HEX: Record<string, NotionColor> = {
   "#e3d3fa": "purple",
   "#fcc9dc": "pink",
   "#ffcaca": "red",
-};
+} satisfies Record<string, NotionColor>;
+const hexColor = (palette: Record<string, NotionColor>, hex: string) => (Object.hasOwn(palette, hex) ? palette[hex] : undefined);
 const isNotionColor = (value: unknown): value is NotionColor => typeof value === "string" && (NOTION_COLORS as readonly string[]).includes(value);
 // A colour as Flowplan stores it (a name or a hex value) as Notion's name.
 export function notionColor(value: unknown, background = false): string | undefined {
   if (typeof value !== "string" || !value) return undefined;
   const key = value.trim().toLowerCase();
-  const name = isNotionColor(key) ? key : key === "teal" ? "green" : (background ? HIGHLIGHT_HEX : TEXT_HEX)[key] || (background ? TEXT_HEX : HIGHLIGHT_HEX)[key];
+  const name = isNotionColor(key) ? key : key === "teal" ? "green" : hexColor(background ? HIGHLIGHT_HEX : TEXT_HEX, key) || hexColor(background ? TEXT_HEX : HIGHLIGHT_HEX, key);
   return name ? (background ? `${name}_background` : name) : undefined;
 }
 
 // Callout kinds (GitHub's alerts) as the emoji Notion shows.
-const CALLOUT_EMOJI: Record<string, string> = { note: "ℹ️", tip: "💡", important: "❗", warning: "⚠️", caution: "🛑" };
+const CALLOUT_EMOJI = { note: "ℹ️", tip: "💡", important: "❗", warning: "⚠️", caution: "🛑" };
+const isCalloutKind = (kind: string): kind is keyof typeof CALLOUT_EMOJI => Object.hasOwn(CALLOUT_EMOJI, kind);
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 // The languages Notion's code block accepts; others are "plain text".
 const CODE_LANGUAGES = new Set(
   "abap,abc,agda,arduino,ascii art,assembly,bash,basic,bnf,c,c#,c++,clojure,coffeescript,coq,css,dart,dhall,diff,docker,ebnf,elixir,elm,erlang,f#,flow,fortran,gherkin,glsl,go,graphql,groovy,haskell,hcl,html,idris,java,javascript,json,julia,kotlin,latex,less,lisp,livescript,llvm ir,lua,makefile,markdown,markup,matlab,mathematica,mermaid,nix,notion formula,objective-c,ocaml,pascal,perl,php,plain text,powershell,prolog,protobuf,purescript,python,r,racket,reason,ruby,rust,sass,scala,scheme,scss,shell,smalltalk,solidity,sql,swift,toml,typescript,vb.net,verilog,vhdl,visual basic,webassembly,xml,yaml,java/c/c++/c#".split(","),
 );
-const LANGUAGE_ALIASES: Record<string, string> = {
+const LANGUAGE_ALIASES = {
   js: "javascript",
   jsx: "javascript",
   ts: "typescript",
@@ -120,9 +122,10 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   wasm: "webassembly",
   vb: "visual basic",
 };
+const isLanguageAlias = (key: string): key is keyof typeof LANGUAGE_ALIASES => Object.hasOwn(LANGUAGE_ALIASES, key);
 export function notionLanguage(value: unknown) {
   const key = typeof value === "string" ? value.trim().toLowerCase() : "";
-  const name = LANGUAGE_ALIASES[key] || key;
+  const name = isLanguageAlias(key) ? LANGUAGE_ALIASES[key] : key;
   return CODE_LANGUAGES.has(name) ? name : "plain text";
 }
 
@@ -244,11 +247,12 @@ function mergeRuns(items: RichText[]) {
   return out;
 }
 
-const block = (type: string, data: Record<string, unknown>, children?: NotionBlock[]): NotionBlock => ({
-  object: "block",
-  type,
-  [type]: children?.length ? { ...data, children } : data,
-});
+const block = (type: string, data: Record<string, unknown>, children?: NotionBlock[]) =>
+  ({
+    object: "block",
+    type,
+    [type]: children?.length ? { ...data, children } : data,
+  }) satisfies NotionBlock;
 const plainText = (node: PmNode): string => (node.text ?? "") + (node.content || []).map(plainText).join("");
 const colorOf = (node: PmNode) => notionColor(node.attrs?.blockColor) || "default";
 
@@ -325,7 +329,8 @@ function nodeBlocks(node: PmNode, ctx: BlockContext): NotionBlock[] {
     }
     case "callout": {
       const { text, children } = textAndChildren(node, ctx);
-      const icon = typeof attrs.icon === "string" && EMOJI.test(attrs.icon) ? attrs.icon : CALLOUT_EMOJI[String(attrs.type || "note")] || CALLOUT_EMOJI.note;
+      const kind = String(attrs.type || "note");
+      const icon = typeof attrs.icon === "string" && EMOJI.test(attrs.icon) ? attrs.icon : isCalloutKind(kind) ? CALLOUT_EMOJI[kind] : CALLOUT_EMOJI.note;
       const color = notionColor(attrs.color, true) || "gray_background";
       return [block("callout", { rich_text: text, icon: { type: "emoji", emoji: icon }, color }, children)];
     }
@@ -427,7 +432,7 @@ export function documentFiles(doc: PmNode): string[] {
 // A block without its children, and the children: the export sends the
 // first and appends the second to the block Notion created. Tables keep
 // their rows (Notion wants them with the table).
-export function splitChildren(one: NotionBlock): { block: NotionBlock; children: NotionBlock[] } {
+export function splitChildren(one: NotionBlock) {
   if (one.type === "table") {
     const data = one.table as { children?: NotionBlock[] };
     const rows = data.children || [];

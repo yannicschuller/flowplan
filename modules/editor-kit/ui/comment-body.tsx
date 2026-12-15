@@ -134,7 +134,7 @@ export function CommentBody({
           <code>{child}</code>
         </pre>
       );
-    const tags: Record<string, string> = {
+    const tags = {
       doc: "div",
       paragraph: "p",
       blockquote: "blockquote",
@@ -142,8 +142,9 @@ export function CommentBody({
       orderedList: "ol",
       listItem: "li",
     };
+    const isBlockTag = (type: string): type is keyof typeof tags => Object.hasOwn(tags, type);
     return createElement(
-      tags[node.type] || "div",
+      isBlockTag(node.type) ? tags[node.type] : "div",
       {
         key: index,
         ...(node.type === "orderedList" && { start: node.attrs?.start }),

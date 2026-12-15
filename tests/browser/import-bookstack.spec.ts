@@ -22,7 +22,7 @@ test.setTimeout(120_000);
 type Mock = { base: string; auth: string[]; close: () => Promise<void> };
 async function startMock(tag: string): Promise<Mock> {
   const mock: Mock = { base: "", auth: [], close: async () => {} };
-  const items: Record<string, Record<string, unknown>[]> = {
+  const items = {
     shelves: [{ id: 1, name: `Handbuch ${tag}`, slug: "handbuch", description_html: "<p>Unser Wissen.</p>", tags: [], books: [{ id: 10 }] }],
     books: [
       { id: 10, name: `Betrieb ${tag}`, slug: "betrieb", description_html: "<p>Wie wir arbeiten.</p>", tags: [{ name: "Team", value: "IT" }] },
@@ -36,6 +36,7 @@ async function startMock(tag: string): Promise<Mock> {
     ],
     attachments: [{ id: 5000, name: "plan.txt", extension: "txt", uploaded_to: 1001, external: false, order: 0, content: Buffer.from("Plan").toString("base64") }],
   };
+  const isListed = (kind: string): kind is keyof typeof items => Object.hasOwn(items, kind);
   const send = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body).replaceAll("BASE", mock.base));
@@ -51,7 +52,9 @@ async function startMock(tag: string): Promise<Mock> {
     if (req.headers.authorization !== `Token ${TOKEN_ID}:${TOKEN_SECRET}`) return send(res, 401, { error: { message: "invalid" } });
     const m = /^\/api\/(shelves|books|chapters|pages|attachments)(?:\/(\d+))?$/.exec(url.pathname);
     if (!m) return send(res, 404, {});
-    const list = items[m[1]];
+    const kind = m[1];
+    if (!isListed(kind)) return send(res, 404, {});
+    const list = items[kind];
     if (!m[2]) {
       const offset = Number(url.searchParams.get("offset") || 0);
       return send(res, 200, { data: list.slice(offset, offset + 500), total: list.length });

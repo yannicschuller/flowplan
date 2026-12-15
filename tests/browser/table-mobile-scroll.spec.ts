@@ -224,7 +224,7 @@ test("on a phone the page never scrolls sideways, only the views' own scrollers 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, database } = await fixture(page);
-  const views: Record<string, { view: Record<string, unknown>; scroller: string }> = {
+  const views = {
     table: { view: { id: "table", name: "Tabelle", type: "table" }, scroller: ".data-table-scroll" },
     board: { view: { id: "board", name: "Board", type: "board", groupBy: "c" }, scroller: ".board" },
     calendar: {

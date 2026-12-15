@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { diffSnapshots as diffUntyped, load, pinLiveAdmin, save, unexpectedErrors, unknownStates } from "../scripts/style-snapshot.mjs";
 
+type SeedSettings = { aiEnabled: unknown; startScreen: unknown; settingsLevel: unknown };
 type Diff = { total: number; error?: string; states: Record<string, { error?: string; changes: { prop: string; paths: string[] }[] }> };
 const diffSnapshots = (a: unknown, b: unknown) => diffUntyped(a as never, b as never) as Diff;
 
@@ -127,7 +128,7 @@ test("the capture segment's prepares leave the settings its states need, in runn
       db.close();
     }
     // The seed's initial settings, mutated by the prepares' commands.
-    const settings: Record<string, unknown> = { aiEnabled: false, startScreen: "home", settingsLevel: "normal" };
+    const settings: SeedSettings = { aiEnabled: false, startScreen: "home", settingsLevel: "normal" };
     let seq = 0;
     const command = async (body: Record<string, unknown>) => {
       if (body.action === "admin.ai") settings.aiEnabled = (body.settings as { enabled?: unknown } | undefined)?.enabled;
@@ -136,7 +137,7 @@ test("the capture segment's prepares leave the settings its states need, in runn
       else if (body.action === "page.create") return { id: `created-${++seq}` };
       return {};
     };
-    const ids: Record<string, unknown> = { workspaceId: "ws", spaceId: "sp", databaseId: "db", aiBase: "http://ai.invalid" };
+    const ids = { workspaceId: "ws", spaceId: "sp", databaseId: "db", aiBase: "http://ai.invalid" };
     const admin = { data, origin: "http://x.invalid" };
     // The runner (style-snapshot.mjs, snap) prepares every state in STATES
     // order and only then skips the ones --only did not name, so a filtered

@@ -342,15 +342,9 @@ async function handleGET(
       });
       const claims = tokens.claims();
       if (!claims) throw new HttpError(400, "ID-Token fehlt.");
-      let profile: Record<string, unknown> = { ...claims };
-      if (c.serverMetadata().userinfo_endpoint) {
-        const info = await oidc.fetchUserInfo(
-          c,
-          tokens.access_token,
-          claims.sub,
-        );
-        profile = { ...profile, ...info };
-      }
+      const profile = c.serverMetadata().userinfo_endpoint
+        ? { ...claims, ...(await oidc.fetchUserInfo(c, tokens.access_token, claims.sub)) }
+        : { ...claims };
       const groups = extractGroups(profile);
       const sso: OidcProfile = {
         issuer: String(claims.iss),

@@ -334,7 +334,7 @@ export function CalendarWizard({
   };
 
   const canGo = (s: CalendarStep) => stepProblems(draft, s).length === 0;
-  const content: Record<CalendarStep, ReactNode> = {
+  const content = {
     kind: <KindStep tiles={tiles} draft={draft} change={change} choose={chooseKind} urlField={urlField} journals={journals} missing={missing} loading={!status && !demo && !loadError} />,
     address:
       draft.kind === "caldav" ? (
@@ -350,7 +350,7 @@ export function CalendarWizard({
     sync: <SyncStep draft={draft} change={change} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} status={status} />,
     place: <PlaceStep draft={draft} change={change} journals={journals} databases={databases} />,
     summary: <Choices draft={draft} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} full />,
-  };
+  } satisfies Record<CalendarStep, ReactNode>;
   const steps: StepDialogStep[] = ids.map((id) => ({
     id,
     label: stepLabel(t, id, draft.kind),

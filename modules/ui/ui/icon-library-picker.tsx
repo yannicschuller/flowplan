@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   iconColors,
   iconLibrary,
+  isLibraryIconName,
   libraryIconValue,
   parseLibraryIcon,
 } from "@/modules/ui/icon-library";
@@ -28,7 +29,7 @@ export function IconLibraryPicker({
   );
   const [query, setQuery] = useState("");
   const term = query.trim().toLocaleLowerCase("de");
-  const names = Object.keys(iconLibrary).filter(
+  const names = Object.keys(iconLibrary).filter(isLibraryIconName).filter(
     (name) =>
       !term ||
       name.toLowerCase().includes(term) ||

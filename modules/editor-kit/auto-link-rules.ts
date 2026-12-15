@@ -13,7 +13,7 @@ import type { AutoLinkRule, Identity } from "@/modules/shared/types";
 
 // The server's (German) message for the first problem of a rule
 // (English in modules/i18n/i18n-errors.ts).
-const MESSAGES: Record<AutoLinkProblem, string> = {
+const MESSAGES = {
   "pattern-empty": "Das Muster fehlt.",
   "pattern-long": "Das Muster ist länger als 200 Zeichen.",
   "pattern-invalid": "Das Muster ist kein gültiger regulärer Ausdruck.",
@@ -24,7 +24,7 @@ const MESSAGES: Record<AutoLinkProblem, string> = {
   "template-scheme": "Die Link-Vorlage muss mit https://, http:// oder mailto: beginnen.",
   "template-unsafe": "Die Link-Vorlage ergibt keine gültige Adresse.",
   "name-long": "Der Name ist länger als 60 Zeichen.",
-};
+} satisfies Record<AutoLinkProblem, string>;
 export const autoLinkProblemMessage = (problem: AutoLinkProblem) => MESSAGES[problem];
 
 // Stored rules; anything unreadable counts as none.

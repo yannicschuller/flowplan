@@ -130,7 +130,7 @@ export function enhanceCodeBlock(code: HTMLElement, isUnmounted: () => boolean) 
     group.className = "code-view-switch";
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", tr("Ansicht", "View"));
-    const names: Record<CodeView, string> = { code: tr("Code", "Code"), preview: tr("Vorschau", "Preview"), split: tr("Geteilt", "Split") };
+    const names = { code: tr("Code", "Code"), preview: tr("Vorschau", "Preview"), split: tr("Geteilt", "Split") } satisfies Record<CodeView, string>;
     for (const option of ["code", "preview", "split"] as CodeView[]) {
       const button = document.createElement("button");
       button.type = "button";

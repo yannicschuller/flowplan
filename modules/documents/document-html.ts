@@ -36,7 +36,7 @@ export function wrapTables(root: HTMLElement) {
 // "Abbildung 1:" in front of the captions of images, tables and code
 // blocks, counted per kind in document order (modules/document-model/block-captions.ts).
 export function numberCaptions(root: HTMLElement) {
-  const counts: Record<CaptionKind, number> = { figure: 0, table: 0, listing: 0 };
+  const counts = { figure: 0, table: 0, listing: 0 } satisfies Record<CaptionKind, number>;
   for (const caption of root.querySelectorAll<HTMLElement>("figure.block-figure > figcaption, table > caption")) {
     if (!caption.textContent?.trim()) continue;
     const kind: CaptionKind =
