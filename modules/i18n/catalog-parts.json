@@ -308,6 +308,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/version-history-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/workspace-app.tsx": [
    "app-shell",
    "shared"

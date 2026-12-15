@@ -1552,6 +1552,7 @@ const editorScenes: Scene[] = [
     id: "version-history",
     group: "Documents & editor",
     title: "Version history",
+    covers: ["modules/app-shell/ui/version-history-dialog.tsx"],
     path: docPath,
     steps: async (page) => {
       await pageAction(page, "Version history");

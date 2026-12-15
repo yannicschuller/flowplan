@@ -2,7 +2,7 @@
 import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
 import { useHydrated } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { displayDateTime, setDisplayTimeZone } from "@/modules/shared/display-date";
+import { setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
 import { setCanCreatePages } from "@/modules/workspaces/ui/create-rights";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -21,7 +21,6 @@ import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, 
 import { currentOS } from "@/modules/shared/device-os";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "@/modules/i18n/ui/i18n";
-import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { OfflineStatus } from "@/modules/offline/ui/offline-status";
 import { SaveStatusBadge, useSaveStatusStore } from "@/modules/documents/ui/save-status-badge";
 import { clearPlaceholders } from "@/modules/files/ui/image-placeholder";
@@ -479,6 +478,7 @@ import { openQuickCapture } from "./open-quick-capture";
 import { usePageSelection } from "./use-page-selection";
 import { SaveTemplateDialog } from "./templates/save-template-dialog";
 import { TemplateGallery } from "./templates/template-gallery";
+import { VersionHistoryDialog } from "./version-history-dialog";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -7782,83 +7782,18 @@ export default function WorkspaceApp({
         onError={notifyError}
       />
       )}
-      <Modal
-        open={history}
-        onClose={() => setHistory(false)}
-        title={t("Versionsverlauf", "Version history")}
-        className="version-history"
-        sheet
-      >
-        {data && (
-          <>
-            <button
-              className="button primary"
-              onClick={() => act({ action: "page.snapshot", pageId })}
-            >
-              <Plus />
-              {t("Aktuelle Version sichern", "Save current version")}
-            </button>
-            <div className="version-list mt-fixed-23">
-              {data.snapshots.map((s) => (
-                <div className="utility-row flex items-center version-row" key={s.id}>
-                  <Clock />
-                  <span className="version-text">
-                    <strong>{s.title}</strong>
-                    <small>
-                      {formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG)}
-                      {" · "}
-                      {s.kind === "manual"
-                        ? t("Manuell gesichert", "Saved manually")
-                        : s.kind === "unsent"
-                          ? t("Konfliktkopie", "Conflict copy")
-                          : t("Automatisch", "Automatic")}
-                    </small>
-                  </span>
-                  <span className="version-actions">
-                  <button
-                    className="button compact"
-                    onClick={() => {
-                      // Replace the history dialog; closing returns to it.
-                      setHistory(false);
-                      setVersionChanges({
-                        id: s.id,
-                        label: displayDateTime(new Date(s.created_at + "Z")),
-                      });
-                    }}
-                  >
-                    {t("Änderungen", "Changes")}
-                  </button>
-                  <button
-                    className="button compact"
-                    disabled={!editable}
-                    onClick={async () => {
-                      // Asked first (#943); the current state is kept as a
-                      // version by the server before it is replaced.
-                      if (!(await confirmDanger(t("Diese Version wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.", "Restore this version? The current state is saved as a version first."), t("Wiederherstellen", "Restore")))) return;
-                      const r = await act({
-                        action: "snapshot.restore",
-                        pageId,
-                        snapshotId: s.id,
-                      });
-                      if (r) {
-                        setEpoch((x) => x + 1);
-                        setHistory(false);
-                        notify(t("Version wiederhergestellt", "Version restored"));
-                      }
-                    }}
-                  >
-                    {t("Wiederherstellen", "Restore")}
-                  </button>
-                  </span>
-                </div>
-              ))}
-              {!data.snapshots.length && (
-                <p className="muted">{t("Noch keine gesicherten Versionen.", "No saved versions yet.")}</p>
-              )}
-            </div>
-          </>
-        )}
-      </Modal>
+      <VersionHistoryDialog
+        history={history}
+        setHistory={setHistory}
+        t={t}
+        data={data}
+        act={act}
+        pageId={pageId}
+        setVersionChanges={setVersionChanges}
+        editable={editable}
+        setEpoch={setEpoch}
+        notify={notify}
+      />
       <LinkPreview members={boot.members} />
       {versionChanges && data && (
         <VersionChanges

@@ -25803,7 +25803,7 @@
         ".version-list"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/version-history-dialog.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -77833,6 +77833,17 @@
         "modules/app-shell/ui/templates/save-template-dialog.tsx"
       ],
       "note": "Untangle (workspace-app): TemplateGallery owns the templates dialog (categories, built-in templates, the marketplace link, saved templates) and SaveTemplateDialog the \"Save template\" dialog (name, private, scope, the space-tags refusal). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to those two dialogs into these components."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/version-history-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): VersionHistoryDialog owns the \"Version history\" dialog (save the current version, list the snapshots, show changes, restore). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to that dialog into this component."
     }
   ]
 }

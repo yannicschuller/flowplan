@@ -430,7 +430,7 @@
   {"from":"app/globals.css","selector":".totp-qr","to":["modules/auth/ui/two-factor.tsx","modules/calendar/ui/caldav-profile.tsx","modules/contacts/ui/contacts.tsx"],"properties":["width","height","max-width"]},
   {"from":"app/globals.css","selector":".tree-filter","to":["modules/app-shell/ui/workspace-app.tsx"],"properties":["position","top","z-index","display","align-items","gap","padding","color","box-shadow"]},
   {"from":"app/globals.css","selector":".update-hint-command","to":["modules/settings/ui/admin/update-hint.tsx"],"properties":["display","gap"]},
-  {"from":"app/globals.css","selector":".utility-row","to":["modules/app-shell/ui/workspace-app.tsx","modules/databases/ui/row-document.tsx","modules/documents/ui/tag-view.tsx","modules/documents/ui/trash-view.tsx","modules/search/ui/collection-view.tsx","modules/templates/ui/saved-templates.tsx"],"properties":["display","align-items"]},
+  {"from":"app/globals.css","selector":".utility-row","to":["modules/app-shell/ui/version-history-dialog.tsx","modules/databases/ui/row-document.tsx","modules/documents/ui/tag-view.tsx","modules/documents/ui/trash-view.tsx","modules/search/ui/collection-view.tsx","modules/templates/ui/saved-templates.tsx"],"properties":["display","align-items"]},
   {"from":"app/globals.css","selector":".velocity-completed","to":["modules/databases/ui/database-sprints.tsx"],"properties":["background"]},
   {"from":"app/globals.css","selector":".velocity-legend","to":["modules/databases/ui/database-sprints.tsx"],"properties":["display","align-items","gap"]},
   {"from":"app/globals.css","selector":".version-compare","to":["modules/document-model/ui/version-changes.tsx"],"properties":["display","flex-direction","align-items","gap","margin-bottom"]},
