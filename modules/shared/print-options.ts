@@ -79,7 +79,7 @@ export const PRINT_PRESET_LIMITS = { presets: 30, name: 60 };
 export const printPresetSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().trim().min(1).max(PRINT_PRESET_LIMITS.name),
-  options: parsedJson.optional(),
+  options: z.custom<JsonValue | undefined>((value) => value === undefined || parsedJson.safeParse(value).success),
 });
 export type PrintPreset = { id: string; name: string; options: PrintOptions };
 export const printPresetsSchema = z.array(printPresetSchema).max(PRINT_PRESET_LIMITS.presets);
