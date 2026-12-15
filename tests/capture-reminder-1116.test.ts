@@ -130,15 +130,19 @@ test("saving a note: the text as typed, no reminder; a moment that passed sets n
 });
 
 test("saving a task into a database: the record's reminder", async () => {
-  const saved = await save({ targetId: dbId, text: "Ship release tomorrow 10:00 !1h", task: true });
+  // An offset the date property's reminder menu lacks (#1136): an ordinary
+  // reminder of the record, as before.
+  const saved = await save({ targetId: dbId, text: "Ship release tomorrow 10:00 !45m", task: true });
   assert.equal(saved.kind, "record");
   const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", saved.rowId!);
   assert.equal(JSON.parse(row!.cells).title, "Ship release");
   const list = await reminders(dbId);
   assert.deepEqual(list.map((r) => [r.row_id, r.note]), [[saved.rowId, "Ship release"]]);
-  assert.equal(Number(list[0].at), berlin(`${TOMORROW}T09:00`));
-  // A record captured as a note keeps the "!".
-  const note = await save({ targetId: dbId, text: "Note tomorrow !1h", task: false });
-  assert.equal(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", note.rowId!))!.cells).title, "Note !1h");
+  assert.equal(Number(list[0].at), berlin(`${TOMORROW}T09:15`));
+  // #1136: a record is the task without "As a task" too – "!1h" reminds of
+  // its date property (tests/capture-reminder-1136.test.ts).
+  const note = await save({ targetId: dbId, text: "Note tomorrow 10:00 !1h", task: false });
+  assert.equal(JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", note.rowId!))!.cells).title, "Note");
   assert.equal((await reminders(dbId)).length, 1);
+  assert.ok(await one("SELECT 1 FROM date_reminders WHERE row_id=? AND field_id='due' AND offset_minutes=60", note.rowId!));
 });

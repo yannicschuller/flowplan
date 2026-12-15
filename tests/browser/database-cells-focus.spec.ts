@@ -221,7 +221,9 @@ test("My tasks shows a record's status in its option's colour (#719)", async ({ 
   // The due date's icon is the app's, not an emoji.
   await expect(row.locator("svg.task-due-icon")).toHaveCount(1);
   await expect(row).not.toContainText("📅");
-  // #1121: the state and the people show their property types' icons too.
+  // #1121: the state shows its property type's icon too; the people do not
+  // (#1135): their avatars say enough.
   await expect(chip.locator('svg.chip-type-icon[aria-hidden="true"]')).toHaveCount(1);
-  await expect(row.locator('.my-record-people > svg.chip-type-icon[aria-hidden="true"]')).toHaveCount(1);
+  await expect(row.locator(".my-record-people .avatar")).toHaveCount(1);
+  await expect(row.locator(".my-record-people svg.chip-type-icon")).toHaveCount(0);
 });

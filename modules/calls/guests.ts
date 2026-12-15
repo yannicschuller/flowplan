@@ -22,7 +22,7 @@
 // the link ends with the call.
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, max, ne, or, sql } from "drizzle-orm";
 import { audit, id as newId, one, run } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { callsTable } from "@/modules/platform/db-schema/calls";
@@ -243,7 +243,11 @@ export async function knock(token: GuestToken, name: Parameters<typeof guestName
     .where(and(guestsOf(host), eq(schedGuestsTable.state, "waiting")));
   if (Number(waiting?.n) >= GUEST_LIMITS.waiting) fail(429, GUEST_TEXTS.full);
   const id = newId();
-  await orm.insert(schedGuestsTable).values({ id, [hostColumn(host)]: host.id, name: shown, state: "waiting", created_at: now, seen_at: now });
+  // The line follows the knocks: two in the same millisecond would tie and
+  // fall back to the random id, so the later one comes one ms after.
+  const [last] = await orm.select({ m: max(schedGuestsTable.created_at) }).from(schedGuestsTable).where(guestsOf(host));
+  const at = Math.max(now, Number(last?.m ?? 0) + 1);
+  await orm.insert(schedGuestsTable).values({ id, [hostColumn(host)]: host.id, name: shown, state: "waiting", created_at: at, seen_at: now });
   // A call's moderators see the waiting room in the call itself (#974).
   if (host.kind === "call") return { guest: id, key: guestKey(id), name: shown };
   const m = host.meeting!;

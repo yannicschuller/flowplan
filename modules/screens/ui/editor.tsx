@@ -109,6 +109,7 @@ import { DEFAULT_DIAGRAM } from "@/modules/document-model/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "@/modules/drawio/ui/drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/modules/drawio/editor-session";
 import { DocumentBlockControls } from "@/modules/documents/ui/document-block-controls";
+import { renameFileAt } from "@/modules/files/ui/file-rename";
 import {
   BlockShortcuts,
   PlainNewLine,
@@ -4490,6 +4491,14 @@ function TiptapSession({
                       if (!editor || editor.isDestroyed) return;
                       editor.chain().focus().setTextSelection({ from, to }).run();
                       requestAi();
+                    }
+                  : undefined
+              }
+              onRenameFile={
+                editable && !draft
+                  ? (pos) => {
+                      const block = editor?.state.doc.nodeAt(pos);
+                      if (block) renameFileAt(String(block.attrs.src || ""), String(block.attrs.title || block.attrs.alt || ""), t).catch(console.error);
                     }
                   : undefined
               }

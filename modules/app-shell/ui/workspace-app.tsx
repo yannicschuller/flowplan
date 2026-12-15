@@ -3601,7 +3601,15 @@ export default function WorkspaceApp({
     setPickedTab(tab);
     storeSidebarTab(tab);
   };
+  // Only when the tab changes: on mount (hydration) the list stays where it
+  // is – someone may have scrolled the server-rendered sidebar already, and
+  // a click on it before hydration is replayed after it (a "…" menu then
+  // opened beside a trigger scrolled out of view).
+  const scrolledTab = useRef<SidebarTab | null>(null);
   useLayoutSync(() => {
+    const previous = scrolledTab.current;
+    scrolledTab.current = sidebarTab;
+    if (previous === null || previous === sidebarTab) return;
     if (treeRoot.current && tabsActive) treeRoot.current.scrollTop = tabScroll.current[sidebarTab] ?? 0;
   }, [sidebarTab, tabsActive]);
   // Opening a conversation from anywhere (a notification, a link, the

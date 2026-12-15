@@ -35,6 +35,7 @@ import * as exportJira from "../export/jira/handler";
 import * as exportPdf from "../export/pdf/handler";
 import * as filesIdHtml from "../files/[id]/html/handler";
 import * as filesIdInk from "../files/[id]/ink/handler";
+import * as filesIdName from "../files/[id]/name/handler";
 import * as filesIdOffice from "../files/[id]/office/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
 import * as filesIdSheet from "../files/[id]/sheet/handler";
@@ -133,6 +134,7 @@ const routes = apiRoutes([
   ["export/pdf", exportPdf],
   ["files/[id]/html", filesIdHtml],
   ["files/[id]/ink", filesIdInk],
+  ["files/[id]/name", filesIdName],
   ["files/[id]/office", filesIdOffice],
   ["files/[id]/office/image", filesIdOfficeImage],
   ["files/[id]/sheet", filesIdSheet],

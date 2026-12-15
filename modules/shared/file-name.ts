@@ -1,6 +1,7 @@
-// A file name safe to store and to put in a download header (cut out of
-// modules/files/upload-safety.ts, which re-exports it, so the appearance's fonts need
-// no import from files).
+// Pure file name helpers, safe to import in the browser (no node: modules).
+// sanitizeFileName: a file name safe to store and to put in a download
+// header; modules/files/upload-safety.ts re-exports it.
+
 // The same name comes out when it goes through again (idempotent): no
 // half of an emoji at the cut (the download's encodeURIComponent would
 // throw), no space before it, no dot after leading spaces (" .htaccess").

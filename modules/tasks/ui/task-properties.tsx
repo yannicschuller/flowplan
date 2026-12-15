@@ -5,7 +5,8 @@
 // dates, numbers, checkboxes – compact below the record's row or card. And
 // "Eigenschaften": which ones each database's records show, per person.
 // Every chip starts with the icon of its property's type (#1121), as in the
-// table's column headers.
+// table's column headers – except people (#1135): their avatars or initials
+// say enough.
 import type { ReactNode } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PropertyChipIcon } from "@/modules/databases/ui/field-type-icon";
@@ -119,7 +120,7 @@ export function TaskPropertyChips({
         const text = valueText(f, v, untitled);
         return (
           <span key={f.id} className="my-task-prop inline-flex items-center gap-1 min-w-0 max-w-full [&_.tag:not(.tag-choice)]:text-xs [&>.chip-type-icon]:text-muted-foreground [&>.chip-type-icon]:opacity-100" title={`${f.name}: ${text}`} data-type={f.type}>
-            <PropertyChipIcon type={f.type} />
+            {v.kind !== "people" && <PropertyChipIcon type={f.type} />}
             {v.kind !== "checkbox" && <span className="sr-only">{f.name}: </span>}
             {chip(f, v)}
           </span>

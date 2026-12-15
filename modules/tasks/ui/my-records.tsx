@@ -272,8 +272,9 @@ export function RecordRow({
         </button>
       )}
       <span className={`my-record-meta flex items-center justify-end gap-2 min-w-0 ${compact ? "row-2 col-[3/-1] justify-self-end flex-wrap" : "row-1 col-3 tasks-narrow:row-2 tasks-narrow:justify-self-end tasks-narrow:flex-wrap"}`}>
-        {/* Each with the icon of its property's type (#1121): the state is a
-            select, the people a person property, the date a date. */}
+        {/* The state with the icon of its property's type (#1121), the date
+            with its calendar; the people without one (#1135): their avatars
+            say enough. */}
         {r.status && !settling && (
           <span className={`${statusChipClass(r)} my-record-status gap-1 max-w-40 overflow-hidden`}>
             <PropertyChipIcon type="select" />
@@ -282,7 +283,6 @@ export function RecordRow({
         )}
         {r.people.length > 0 && (
           <span className={PEOPLE}>
-            <PropertyChipIcon type="person" />
             {r.people.slice(0, 3).map((p) => (
               <Avatar key={p.id} name={p.name} userId={p.id} small />
             ))}

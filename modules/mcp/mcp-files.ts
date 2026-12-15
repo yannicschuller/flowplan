@@ -23,6 +23,7 @@ import { z } from "zod";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { changeablePage } from "./mcp-page-access";
+import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { mimeOf } from "@/modules/import-export/importers/html";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { markdownLink, markdownText } from "@/modules/import-export/markdown";
@@ -60,6 +61,10 @@ export const uploadFileInput = z.object({
   parentId: uuid("asFilePage: the page the new page goes below (default: top level of the space)").optional(),
 });
 type UploadFileArgs = z.infer<typeof uploadFileInput>;
+export const renameFileInput = z.object({
+  fileId: uuid("The file (the id in its address /api/files/<id>)"),
+  name: z.string().trim().min(1).max(255).describe("The new name, without the extension or with the file's own; the extension never changes"),
+});
 
 export const UPLOAD_FILE_DESCRIPTION =
   "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
@@ -208,4 +213,15 @@ export const fileTools: FileTool[] = [
     openWorld: true,
     run: (async (user: Identity, args: UploadFileArgs) => await uploadFile(user, args)),
   },
-] satisfies FileTool<ReturnType<typeof uploadFile>>[];
+  // A new stored name, the extension kept (#1138, modules/databases/file-rename-server.ts).
+  {
+    name: "rename_file",
+    title: "Rename a file",
+    description:
+      "Renames an uploaded file (as Rename in Flowplan): downloads, the media library, search, file cards and exports show the new name. The extension stays – give the name without it, or with the file's own extension (`Booking confirmation` or `Booking confirmation.pdf` for a PDF). Content, id, address and links do not change. Needs edit rights on the file's page (not locked, not encrypted). The file's id is the uuid in its address /api/files/<id>.",
+    input: renameFileInput,
+    write: true,
+    run: async (user: Identity, args: z.infer<typeof renameFileInput>) =>
+      await registeredCommandRunner()(user, { action: "file.rename", fileId: args.fileId, name: args.name }),
+  },
+] satisfies FileTool<Promise<unknown>>[];

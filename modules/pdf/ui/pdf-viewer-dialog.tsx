@@ -14,6 +14,7 @@ import {
   ListBullets,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
+  PencilSimple,
   PencilSimpleLine,
   X,
 } from "@phosphor-icons/react";
@@ -21,6 +22,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
+import { renameFileAsk, useFileRename } from "@/modules/files/ui/file-rename";
 import { useInkShortcuts } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { AnnotateBar, currentPageOf, PAGE_SELECTOR, PdfNotice, scrollToPage, scrollToPlace, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
@@ -51,8 +53,12 @@ const BAR_BUTTON = cn(
   "mr-1.5 flex h-8.5 items-center gap-1.5 rounded-[0.5rem] bg-pdf-button bg-position-[initial] px-3 py-0 text-md font-semibold text-pdf-bar-text hover:bg-pdf-button-hover touch-hover:bg-pdf-button-hover phone-sheet:px-2.25",
 );
 
-export default function PdfViewerDialog({ src, title, page: startPage, onClose }: { src: string; title: string; page?: number; onClose: () => void }) {
+export default function PdfViewerDialog({ src, title: given, page: startPage, onClose }: { src: string; title: string; page?: number; onClose: () => void }) {
   const t = useT();
+  // "Umbenennen" (#1138) for those who may edit the file's page.
+  const renamable = useFileRename(src);
+  const [renamed, setRenamed] = useState<string | null>(null);
+  const title = renamed ?? given;
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const [error, setError] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -198,6 +204,23 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
           <a className={BAR_ICON} href={src} download={title || "document.pdf"} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={18} />
           </a>
+          {renamable?.canRename && (
+            <button
+              type="button"
+              className={BAR_ICON}
+              aria-label={t("Umbenennen", "Rename")}
+              title={t("Umbenennen", "Rename")}
+              onClick={() => {
+                renameFileAsk({ id: renamable.id, name: renamable.name }, t)
+                  .then((name) => {
+                    if (name) setRenamed(name);
+                  })
+                  .catch(console.error);
+              }}
+            >
+              <PencilSimple size={18} />
+            </button>
+          )}
           {annotated && (
             <button
               type="button"

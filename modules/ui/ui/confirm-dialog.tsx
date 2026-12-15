@@ -28,7 +28,10 @@ import { keepKeysGoing, useOutsidePressArmed, useUnmountOnClose } from "@/module
 // "danger": the confirming button red; "ask": the primary one; "prompt": a
 // text field above the buttons, its value the answer (null: cancelled).
 type Kind = "danger" | "ask" | "prompt";
-type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; value: string; maxLength?: number; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
+// A prompt's `suffix`: fixed text after the field (a file's extension,
+// #1138); `check`: what is wrong with the text, shown under the field
+// (the confirming button waits until it is right).
+type Question = { id: number; kind: Kind; text: string; confirm: string; dismiss?: string; value: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
 // The safe button's label: the question's own, else "Abbrechen" – or
 // "Zurück" when the confirming button is already called "Abbrechen".
 export function dismissLabel(confirm: string, dismiss: string | undefined, t: (de: string, en: string) => string) {
@@ -87,11 +90,11 @@ function settle(ok: boolean, answer = "") {
   question.resolve(ok ? answer : null);
 }
 
-function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string): Promise<string | null> {
+function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string, extra: Pick<Question, "suffix" | "check"> = {}): Promise<string | null> {
   // A newer question replaces an open one, which counts as cancelled.
   settle(false);
   return new Promise<string | null>((resolve) => {
-    current = { id: ++serial, kind, text, confirm, dismiss, value, maxLength, resolve, returnTo: focusOrigin() };
+    current = { id: ++serial, kind, text, confirm, dismiss, value, maxLength, ...extra, resolve, returnTo: focusOrigin() };
     // Added while the Escape that asked is still on its way: listeners added
     // to the window then do not hear that one, only the next.
     window.addEventListener("keydown", escape, true);
@@ -116,12 +119,17 @@ export function confirmAsk(text: string, confirm: string, options: { dismiss?: s
 
 // A short text asked for (a name): resolves the trimmed text, or null when
 // cancelled or left empty. The field starts with `value`, selected.
-export function promptText(text: string, options: { value?: string; confirm: string; maxLength?: number }): Promise<string | null> {
+export function promptText(
+  text: string,
+  options: { value?: string; confirm: string; maxLength?: number; suffix?: string; check?: (value: string) => string | null },
+): Promise<string | null> {
   if (!hosts) {
     const answer = typeof window !== "undefined" ? window.prompt(text, options.value ?? "") : null;
     return Promise.resolve(answer?.trim() || null);
   }
-  return ask("prompt", text, options.confirm, options.value ?? "", options.maxLength).then((answer) => answer?.trim() || null);
+  return ask("prompt", text, options.confirm, options.value ?? "", options.maxLength, undefined, { suffix: options.suffix, check: options.check }).then(
+    (answer) => answer?.trim() || null,
+  );
 }
 
 export function ConfirmHost() {
@@ -159,6 +167,9 @@ export function ConfirmHost() {
     if (target?.isConnected) target.focus({ preventScroll: true });
     return false;
   };
+  // Said only once something was typed: an empty start shows no error.
+  const problem = prompt && question?.check && value !== question.value ? question.check(value) : null;
+  const refused = prompt && (!value.trim() || !!question?.check?.(value));
   return (
     // A click beside it (Escape is taken by escape() above): cancelled once
     // the event is over – closed at once, a dialog below would take the
@@ -190,22 +201,32 @@ export function ConfirmHost() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (prompt && !value.trim()) return;
+              if (refused) return;
               settle(true, prompt ? value : "");
             }}
           >
             {prompt ? (
               <>
                 <Dialog.Title render={<label className="confirm-dialog-text [line-height:1.5] whitespace-pre-line wrap-anywhere" htmlFor="confirm-prompt-field" />}>{question?.text}</Dialog.Title>
-                <input
-                  ref={field}
-                  id="confirm-prompt-field"
-                  className="confirm-prompt-field"
-                  value={value}
-                  maxLength={question?.maxLength}
-                  autoComplete="off"
-                  onChange={(e) => question && setDraft({ id: question.id, value: e.target.value })}
-                />
+                <div className={question?.suffix ? "confirm-prompt-row" : undefined}>
+                  <input
+                    ref={field}
+                    id="confirm-prompt-field"
+                    className="confirm-prompt-field"
+                    value={value}
+                    maxLength={question?.maxLength}
+                    autoComplete="off"
+                    aria-invalid={problem ? true : undefined}
+                    aria-describedby={problem ? "confirm-prompt-problem" : undefined}
+                    onChange={(e) => question && setDraft({ id: question.id, value: e.target.value })}
+                  />
+                  {question?.suffix && <span className="confirm-prompt-suffix">{question.suffix}</span>}
+                </div>
+                {problem && (
+                  <p id="confirm-prompt-problem" className="field-error confirm-prompt-problem" role="alert">
+                    {problem}
+                  </p>
+                )}
               </>
             ) : (
               <Dialog.Title render={<p className="confirm-dialog-text [line-height:1.5] whitespace-pre-line wrap-anywhere" />}>{question?.text}</Dialog.Title>
@@ -214,7 +235,7 @@ export function ConfirmHost() {
               <button ref={cancel} type="button" className="button" onClick={() => settle(false)}>
                 {dismissLabel(question?.confirm ?? "", question?.dismiss, t)}
               </button>
-              <button type="submit" className={`button ${question?.kind === "danger" ? "danger-solid" : "primary"}`} disabled={prompt && !value.trim()}>
+              <button type="submit" className={`button ${question?.kind === "danger" ? "danger-solid" : "primary"}`} disabled={refused}>
                 {question?.confirm}
               </button>
             </div>

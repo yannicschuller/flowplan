@@ -6,6 +6,13 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Renaming a file (#1138, modules/databases/file-rename-server.ts).
+  "Bitte gib einen Namen ein.": "Please enter a name.",
+  "Der Name darf keine Schrägstriche (/ oder \\) und keine Steuerzeichen enthalten.": "The name can't contain slashes (/ or \\) or control characters.",
+  "Der Name darf nicht mit einem Punkt beginnen.": "The name can't start with a dot.",
+  "Der Name darf höchstens 200 Zeichen lang sein (mit Endung).": "The name can be at most 200 characters long (with the extension).",
+  "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.": "Files can't be renamed in encrypted spaces.",
+  "Dateien aus dem Chat lassen sich nicht umbenennen.": "Files from the chat can't be renamed.",
   // Branding (#1127, modules/publishing/branding.ts, modules/publishing/brand-images.ts).
   "Höchstens 1 MB.": "At most 1 MB.",
   "Höchstens 2 MB.": "At most 2 MB.",

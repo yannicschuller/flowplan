@@ -11,7 +11,6 @@
 // Loaded only when the board is chosen (modules/tasks/ui/my-tasks.tsx).
 import { useRef, useState, type ReactNode } from "react";
 import { CalendarBlank } from "@phosphor-icons/react";
-import { PropertyChipIcon } from "@/modules/databases/ui/field-type-icon";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar, PageIcon } from "@/modules/ui/ui/ui";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
@@ -209,7 +208,6 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                       {card.workspace}
                       {card.people.length > 0 && (
                         <span className={PEOPLE}>
-                          <PropertyChipIcon type="person" />
                           {card.people.slice(0, 3).map((p) => (
                             <Avatar key={p.id} name={p.name} userId={p.id} small />
                           ))}

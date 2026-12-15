@@ -78580,6 +78580,46 @@
         "tests/browser/sidebar-nav-toggle.spec.ts"
       ],
       "note": "The fork removed the caret that folds the navigation (4de62be92, K-Note UI), so upstream #1109 (centring that caret) does not apply: on a computer the spec checks that the navigation has no .main-nav-toggle and stays unfolded; the phone part is upstream's."
+    },
+    {
+      "from": "app/api/files/[id]/name/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/name/handler.ts",
+      "names": [
+        "GET"
+      ],
+      "to": [
+        "app/api/files/[id]/name/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "tests/capture-reminder-1136.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1136.test.ts"
+      ],
+      "note": "Strict lint: the identity is typed `: Identity` instead of a double cast (no-chained-type-assertions), as in capture-reminder-1116.test.ts."
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "names": [
+        "recordReminder"
+      ],
+      "to": [
+        "modules/capture/desktop-capture.ts"
+      ],
+      "note": "Drizzle: recordReminder's read of the record's cells (upstream #1136) is the query builder (modules/platform/orm.ts) over rowsTable, as desktopCaptureSave's. Port an upstream SQL change into the query; the column names are the SQL's."
     }
   ]
 }
