@@ -12,6 +12,7 @@
 // bar starts collapsed when the page shows more than four properties
 // (modules/document-model/page-properties.ts isBarCollapsed), decided when the page opens so it
 // never folds away while one is filling it in.
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
@@ -70,7 +71,6 @@ import { docsLanguage } from "@/modules/i18n/i18n";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { useLinkedDatabasesOf } from "@/modules/databases/ui/linked-database-registry";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
@@ -216,7 +216,7 @@ export function PagePropertyBar({
     return made?.id ? act({ action: "page.properties", pageId: page.id, addTags: [made.id] }) : null;
   };
   const removeTag = (tagId: string) => act({ action: "page.properties", pageId: page.id, removeTags: [tagId] });
-  const setValue = (def: PagePropertyDef, value: unknown) => act({ action: "page.properties", pageId: page.id, values: { [def.id]: value } });
+  const setValue = (def: PagePropertyDef, value: JsonValue | undefined) => act({ action: "page.properties", pageId: page.id, values: { [def.id]: value } });
   const openTag = (tagId: string) => {
     goToHash(`tags/${tagId}`);
   };
@@ -415,7 +415,7 @@ function PropertyRow({
   meta: PageMeta;
   members: Member[];
   editable: boolean;
-  onChange: (value: unknown) => Promise<CommandAnswer>;
+  onChange: (value: JsonValue | undefined) => Promise<CommandAnswer>;
   onRemove: () => void;
 }) {
   const t = useT();
@@ -449,7 +449,7 @@ function PropertyRow({
             placeholder={t("Leer", "Empty")}
             onChange={(next) => {
               const same = JSON.stringify(next ?? "") === JSON.stringify(value ?? "");
-              return same ? undefined : onChange(next === "" ? null : next);
+              return same ? undefined : onChange(parsedJson.optional().parse(next === "" ? null : next));
             }}
           />
         )}

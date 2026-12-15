@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { defaultToolbarLayout, sameToolbarLayout, toolbarLayoutOf, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts) in the
 // browser: the current layout, set from the bootstrap
@@ -20,7 +21,7 @@ export function toolbarLayoutState(): State {
 }
 // A layout the person chose: their own unless it is the default (then it
 // is stored as none, as on the server).
-export function setToolbarLayoutLocal(value: unknown) {
+export function setToolbarLayoutLocal(value: JsonValue | undefined) {
   const next = toolbarLayoutOf(value, current.standard);
   const custom = !sameToolbarLayout(next, current.standard);
   if (sameToolbarLayout(next, current.layout) && custom === current.custom) return;
@@ -37,7 +38,7 @@ let queue: Promise<unknown> = Promise.resolve();
 // save as its `base`. The server refuses (409) a save made on an older
 // layout than it stores – changed meanwhile in another tab or app.
 let confirmed: ToolbarLayout = fallback.layout;
-function adopt(value: unknown, standard?: unknown, custom?: boolean) {
+function adopt(value: JsonValue | undefined, standard?: JsonValue, custom?: boolean) {
   const nextStandard = toolbarLayoutOf(standard);
   const layout = toolbarLayoutOf(value, nextStandard);
   const nextCustom = custom ?? !sameToolbarLayout(layout, nextStandard);
@@ -46,12 +47,12 @@ function adopt(value: unknown, standard?: unknown, custom?: boolean) {
   current = { layout, standard: nextStandard, custom: nextCustom };
   emit();
 }
-export function setToolbarLayoutFromServer(value: unknown, standard?: unknown, custom?: boolean) {
+export function setToolbarLayoutFromServer(value: JsonValue | undefined, standard?: JsonValue, custom?: boolean) {
   if (pending) return;
   adopt(value, standard, custom);
 }
 // What the server answers: the layout as it now applies.
-export type ToolbarLayoutAnswer = { toolbarLayout?: unknown; standard?: unknown; custom?: boolean } | null | undefined;
+export type ToolbarLayoutAnswer = { toolbarLayout?: JsonValue; standard?: JsonValue; custom?: boolean } | null | undefined;
 export type ToolbarLayoutSave<Answer = CommandAnswer> = {
   // Sends the layout with the base it was made on.
   save: (layout: ToolbarLayout, base: ToolbarLayout) => Promise<Answer>;

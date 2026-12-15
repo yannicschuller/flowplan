@@ -78912,6 +78912,136 @@
       "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
     },
     {
+      "from": "modules/api/api.ts",
+      "names": [
+        "runCommand"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. comment.moves parses b.movedComments with commentMovesInput and calls syncCommentMoves only with a parsed value; an invalid value is skipped as before."
+    },
+    {
+      "from": "modules/comments/inline-comments.ts",
+      "names": [
+        "mentionQuery",
+        "movedThreads",
+        "commentMovesInput",
+        "syncCommentMoves"
+      ],
+      "to": [
+        "modules/comments/inline-comments.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. syncCommentMoves takes the output of commentMovesInput (1 to 500 thread ids, each a cursor), parsed by the caller; mentionQuery is a zod parse (string up to 100 characters, trimmed)."
+    },
+    {
+      "from": "modules/document-model/task-repeat.ts",
+      "names": [
+        "taskRepeatValue"
+      ],
+      "to": [
+        "modules/document-model/task-repeat.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/documents/image-markup-edit.ts",
+      "names": [
+        "isPoint",
+        "validShape",
+        "parseShapes"
+      ],
+      "to": [
+        "modules/documents/image-markup-edit.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/documents/page-properties-server.ts",
+      "names": [
+        "convertValue"
+      ],
+      "to": [
+        "modules/documents/page-properties-server.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/documents/toolbar-layout-client.ts",
+      "names": [
+        "setToolbarLayoutLocal",
+        "adopt",
+        "setToolbarLayoutFromServer",
+        "ToolbarLayoutAnswer"
+      ],
+      "to": [
+        "modules/documents/toolbar-layout-client.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/documents/ui/new-page-dialog.tsx",
+      "names": [
+        "TemplateValues",
+        "TemplatePropertyValues"
+      ],
+      "to": [
+        "modules/documents/ui/new-page-dialog.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. A template property value from the cell input is parsed with parsedJson before it is kept."
+    },
+    {
+      "from": "modules/documents/ui/page-properties.tsx",
+      "names": [
+        "PagePropertyBar",
+        "PropertyRow"
+      ],
+      "to": [
+        "modules/documents/ui/page-properties.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. A property value from the cell input is parsed with parsedJson before the save."
+    },
+    {
+      "from": "modules/documents/ui/read-only-document.tsx",
+      "names": [
+        "decorateDocument"
+      ],
+      "to": [
+        "modules/documents/ui/read-only-document.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/documents/ui/subspace-overview.tsx",
+      "names": [
+        "Cards"
+      ],
+      "to": [
+        "modules/documents/ui/subspace-overview.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/files/ui/file-rename.ts",
+      "names": [
+        "renamableFileId"
+      ],
+      "to": [
+        "modules/files/ui/file-rename.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/instance/instance-settings.ts",
+      "names": [
+        "instanceSettingsSchema"
+      ],
+      "to": [
+        "modules/instance/instance-settings.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. toolbarLayoutDefault reads parsedJson (non-JSON becomes undefined) before storedToolbarLayout."
+    },
+    {
       "from": "modules/shared/aliases.ts",
       "names": [
         "aliasName",
@@ -79161,6 +79291,16 @@
       ],
       "to": [
         "modules/shared/toolbar-layout.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/tasks/cross-records.ts",
+      "names": [
+        "crossRecords"
+      ],
+      "to": [
+        "modules/tasks/cross-records.ts"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     }

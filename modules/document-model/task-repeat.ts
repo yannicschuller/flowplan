@@ -60,7 +60,7 @@ export function parseTaskRepeat(raw: z.JSONType | undefined): TaskRepeat | null 
   return normalizeTaskRepeat(rule);
 }
 // The stored text of a rule given in any form (text or object), or null.
-export function taskRepeatValue(value: unknown): string | null {
+export function taskRepeatValue<T>(value: T): string | null {
   const rule = typeof value === "string" ? parseTaskRepeat(value) : normalizeTaskRepeat(value as Partial<TaskRepeat> | null);
   return rule ? formatTaskRepeat(rule) : null;
 }
