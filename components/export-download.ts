@@ -1,5 +1,5 @@
 "use client";
-// The document exports (app/api/export/*): a Word file or e-book to
+// The document exports (app/api/export/*): a Word file, e-book or PDF to
 // download, the combined print view handed to the print dialog.
 import { serverMessage } from "@/lib/server-message";
 import { flushOpenDocuments } from "@/lib/document-flush";
@@ -8,9 +8,9 @@ import { downloadBlob } from "./ui";
 import { printDocument } from "./print-page";
 import { printOptionsQuery, type PrintOptions } from "@/lib/print-options";
 
-async function fetchExport(url: string) {
+async function fetchExport(url: string, init: RequestInit = {}) {
   await flushOpenDocuments();
-  const response = await fetch(url, { credentials: "same-origin" });
+  const response = await fetch(url, { credentials: "same-origin", ...init });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(serverMessage(body.error) || tr("Export fehlgeschlagen.", "Export failed."));
@@ -20,7 +20,9 @@ async function fetchExport(url: string) {
 // The file name comes from the server (Content-Disposition), the caller's
 // name is the fallback.
 export async function downloadExport(url: string, fallbackName: string) {
-  const response = await fetchExport(url);
+  await saveAnswer(await fetchExport(url), fallbackName);
+}
+async function saveAnswer(response: Response, fallbackName: string) {
   const match = /filename\*=UTF-8''([^;]+)/i.exec(response.headers.get("Content-Disposition") || "");
   let name = fallbackName;
   if (match)
@@ -28,6 +30,20 @@ export async function downloadExport(url: string, fallbackName: string) {
       name = decodeURIComponent(match[1]);
     } catch {}
   downloadBlob(name, await response.blob());
+}
+// "PDF herunterladen" (#1205): the PDF file the server makes, with the
+// print options – a page (with sub-pages), a space, a record, chosen
+// records (in this order) or the records of a view.
+export type PdfTarget =
+  | { pageId: string; children?: boolean; rowId?: string; rowIds?: string[]; viewId?: string; query?: string }
+  | { spaceId: string };
+export async function downloadPdf(target: PdfTarget, options: PrintOptions, fallbackName: string) {
+  const response = await fetchExport("/api/export/pdf-file", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...target, print: options }),
+  });
+  await saveAnswer(response, fallbackName);
 }
 // The combined print view: fetched with the session, then printed – with
 // the print options (#215) in the query.
