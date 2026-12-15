@@ -49,6 +49,7 @@ import { importLinkRules, saveWorkspaceLinkRules, workspaceLinkRules } from "./a
 import { importNavigation, saveWorkspaceNavigation, workspaceNavigation } from "./workspace-navigation-server";
 import { spacesAsShown } from "./workspace-navigation";
 import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, userPrintSettings, workspacePrintPresets } from "./print-settings";
+import { deletePdfTemplate, listPdfTemplates, savePdfTemplate, starterSource, usablePdfTemplate } from "./pdf-templates";
 import { requireDocumentSize } from "./document-size";
 import { patchStillApplies } from "./row-patch";
 import { bannersFor } from "./instance-banners";
@@ -1656,6 +1657,22 @@ async function runCommand(
       // keeps their last choice and their own presets.
       case "workspace.printPresets":
         result = await saveWorkspacePrintPresets(user, wid(), { presets: b.presets, defaultId: b.defaultId });
+        break;
+      // PDF templates (#1206, lib/pdf-templates.ts): the workspace's and a
+      // database's; owners and the database's editors change them.
+      case "pdfTemplate.list":
+        result = { templates: await listPdfTemplates(user, { workspaceId: b.workspaceId, databaseId: b.databaseId, full: b.full === true }), starter: starterSource() };
+        break;
+      case "pdfTemplate.get":
+        // Ids as plain strings: String() of a deeply nested array overflows the stack.
+        if (typeof b.id !== "string" || (b.databaseId != null && typeof b.databaseId !== "string")) throw new HttpError(400, "Ungültige Anfrage.");
+        result = await usablePdfTemplate(user, b.id, b.databaseId || undefined);
+        break;
+      case "pdfTemplate.save":
+        result = await savePdfTemplate(user, b.template);
+        break;
+      case "pdfTemplate.delete":
+        result = await deletePdfTemplate(user, { id: b.id });
         break;
       case "profile.print":
         result = await setUserPrintSettings(user, { options: b.options, presets: b.presets });

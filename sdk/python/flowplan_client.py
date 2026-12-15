@@ -1331,6 +1331,68 @@ CommandWorkspacePrintPresetsResult = TypedDict("CommandWorkspacePrintPresetsResu
     "defaultId": Required[Optional[str]],
 }, total=False)
 
+# List the PDF templates one can choose. The workspace's PDF templates and, with `databaseId`, also that database's (the database's default first). Without `full` the sources are left out. `canEdit`: whether the caller may change the template (workspace templates: owners; database templates: editors of the database). `starter` is the source a new template starts with.
+CommandPdfTemplateList = TypedDict("CommandPdfTemplateList", {
+    "action": Required[Literal["pdfTemplate.list"]],
+    "workspaceId": str,
+    "databaseId": str,
+    "full": bool,
+}, total=False)
+
+CommandPdfTemplateListResult = TypedDict("CommandPdfTemplateListResult", {
+    "templates": Required[list[dict[str, Any]]],
+    "starter": Required[str],
+}, total=False)
+
+# Read one PDF template. With its Typst source. Anyone who may use it reads it.
+CommandPdfTemplateGet = TypedDict("CommandPdfTemplateGet", {
+    "action": Required[Literal["pdfTemplate.get"]],
+    "id": Required[str],
+    "databaseId": str,
+}, total=False)
+
+CommandPdfTemplateGetResult = TypedDict("CommandPdfTemplateGetResult", {
+    "id": Required[str],
+    "workspaceId": Required[str],
+    "databaseId": Required[Optional[str]],
+    "name": Required[str],
+    "source": Required[str],  # Empty in pdfTemplate.list without `full`
+    "logo": Required[str],
+    "isDefault": Required[bool],
+    "version": Required[int],
+    "updatedAt": Required[int],
+    "canEdit": Required[bool],
+}, total=False)
+
+# Create or change a PDF template. Without `id` a new template of the workspace (`workspaceId`) or of a database (`databaseId`); with `id` a change, refused with 409 when `version` is not the stored one. `source` is Typst (at most 200,000 characters), `logo` is "" (none), "workspace" (the workspace's logo) or a file address `/api/files/<id>` (shown only to people who may read that file). `isDefault` makes a database template the database's default. At most 50 templates per workspace. Test a source with POST /api/pdf-templates/preview, use it with `/api/export/pdf-file?template=<id>`.
+CommandPdfTemplateSave = TypedDict("CommandPdfTemplateSave", {
+    "action": Required[Literal["pdfTemplate.save"]],
+    "template": Required[dict[str, Any]],
+}, total=False)
+
+CommandPdfTemplateSaveResult = TypedDict("CommandPdfTemplateSaveResult", {
+    "id": Required[str],
+    "workspaceId": Required[str],
+    "databaseId": Required[Optional[str]],
+    "name": Required[str],
+    "source": Required[str],  # Empty in pdfTemplate.list without `full`
+    "logo": Required[str],
+    "isDefault": Required[bool],
+    "version": Required[int],
+    "updatedAt": Required[int],
+    "canEdit": Required[bool],
+}, total=False)
+
+# Delete a PDF template. Owners for the workspace's templates, editors of the database for a database's.
+CommandPdfTemplateDelete = TypedDict("CommandPdfTemplateDelete", {
+    "action": Required[Literal["pdfTemplate.delete"]],
+    "id": Required[str],
+}, total=False)
+
+CommandPdfTemplateDeleteResult = TypedDict("CommandPdfTemplateDeleteResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
 # Remember the caller's print options and own print presets. For the caller, on all devices. `options` is the last choice in the print dialog (null forgets it); `presets` replaces the caller's own list of presets (at most 30). Either may be left out. Unknown or invalid option values in a preset are replaced by the defaults.
 CommandProfilePrint = TypedDict("CommandProfilePrint", {
     "action": Required[Literal["profile.print"]],
@@ -3808,7 +3870,7 @@ CommandChatShowTypingResult = TypedDict("CommandChatShowTypingResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4419,6 +4481,7 @@ ExportPdfFileQuery = TypedDict("ExportPdfFileQuery", {
     "view": str,  # View ID (the records of this view of the database `page`)
     "q": str,  # Search within the view
     "print": str,  # Print options as JSON
+    "template": str,  # PDF template ID
 }, total=False)
 
 ExportEpubQuery = TypedDict("ExportEpubQuery", {
@@ -5340,12 +5403,16 @@ class FlowplanClient:
         return self._bytes("GET", "/api/export/pdf", query=dict(query) if query else None, headers=headers)
 
     def export_pdf_file(self, query: Optional["ExportPdfFileQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
+        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
         return self._bytes("GET", "/api/export/pdf-file", query=dict(query) if query else None, headers=headers)
 
     def export_pdf_file_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
         """Chosen records (or any PDF selection) as a PDF file — As GET /api/export/pdf-file, with the selection as JSON – for chosen records (`rowIds`, in this order, up to 1000) that do not fit in an address. Reads only, so read tokens may use it. (POST /api/export/pdf-file)"""
         return self._bytes("POST", "/api/export/pdf-file", json_body=body, headers=headers)
+
+    def pdf_template_preview(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
+        """Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview)"""
+        return self._bytes("POST", "/api/pdf-templates/preview", json_body=body, headers=headers)
 
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub)"""
