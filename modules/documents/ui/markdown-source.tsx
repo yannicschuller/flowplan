@@ -56,8 +56,9 @@ export function MarkdownSourceView({
   // Only the latest request counts (a slower earlier one must not replace
   // what is already being edited).
   const ticket = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const mine = ++ticket.current;
+    signal?.addEventListener("abort", () => { ticket.current++; }, { once: true });
     setFailed("");
     setMissing(null);
     try {

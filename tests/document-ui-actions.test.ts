@@ -156,6 +156,25 @@ test("a pending Markdown check cannot apply or close after switching pages", asy
   assert.equal(closed.length, 0);
 });
 
+test("discarding while the Markdown check is pending never applies the draft", async (t) => {
+  const { render, props, closed } = mount(t);
+  const editor = new Editor({ extensions: documentExtensions, content: "<p>Original</p>" });
+  t.after(() => editor.destroy());
+  const slow = Promise.withResolvers<BrowserResponse>();
+  replies.push(markdown, () => slow.promise, async () => win.Response.json({ html: "<p>discarded draft</p>" }));
+  await render(h(MarkdownSourceView, { ...props, editor }));
+  const input = document.querySelector("textarea");
+  assert.ok(input);
+  await edit(input, "discarded draft");
+  await click("Apply");
+  await render(null);
+  await act(async () => slow.resolve(win.Response.json({ missing: [] })));
+  await act(async () => win.happyDOM.waitUntilComplete());
+  assert.equal(calls.length, 2);
+  assert.equal(editor.getText(), "Original");
+  assert.equal(closed.length, 0);
+});
+
 test("password refusal hides echoed input and switching spaces clears both fields", async (t) => {
   const { render, props, errors } = mount(t);
   const load = async () => win.Response.json({ manage: true, set: false });
