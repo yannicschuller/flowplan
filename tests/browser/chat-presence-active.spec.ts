@@ -66,9 +66,11 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     await beaPage.clock.install();
     let hold = true;
     const reports: string[] = [];
+    const firstReport = Promise.withResolvers<void>();
     await beaPage.route("**/api/chat/presence?*", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       reports.push(route.request().url());
+      firstReport.resolve();
       if (hold) return route.abort();
       return route.continue();
     });
@@ -80,7 +82,8 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     // The chat's list is not mounted: nothing of the chat asks for presence.
     await expect(beaPage.locator("[data-chat-nav]")).toHaveCount(0);
     // Opening the workspace is use: reported once – held back here.
-    await expect.poll(() => reports.length, { timeout: 30_000 }).toBe(1);
+    await firstReport.promise;
+    expect(reports).toHaveLength(1);
     expect(reports[0]).toContain(`workspace=${wid}`);
     // Her tab is open (the live stream), but not "in use": away.
     await expect.poll(beaState, { timeout: 30_000 }).toBe("away");

@@ -218,9 +218,8 @@ export type DesktopWindowChrome = {
   material: "mica" | "none";
   restoreLayout: boolean;
 };
-export function desktopApp(host: object | undefined = typeof window === "undefined" ? undefined : window): FlowplanDesktop | undefined {
-  if (host === undefined) return undefined;
-  return (host as { FlowplanDesktop?: FlowplanDesktop }).FlowplanDesktop;
+export function desktopApp(host: (Partial<Window> & { FlowplanDesktop?: FlowplanDesktop }) | undefined = typeof window === "undefined" ? undefined : window): FlowplanDesktop | undefined {
+  return host?.FlowplanDesktop;
 }
 // Passkeys right here in the desktop app's window (#165): only where the app
 // says so – on Windows, where Chromium hands WebAuthn to Windows Hello.

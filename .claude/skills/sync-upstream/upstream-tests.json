@@ -809,6 +809,7 @@
     "tests/calculations.test.ts": "80341d6e1154b75dc0462ddf8b655c28645abdf3",
     "tests/caldav-attendees-1035.test.ts": "5a94226d7fd1995584d0c1c27ec7a6c8611f8359",
     "tests/caldav-profile.test.ts": "26dee69dd4de203d7c9fb0161ee7676958a0ce52",
+    "tests/caldav-server.test-utils.ts": "e425679119993bab53506c56209f09c7b492a143",
     "tests/caldav-token.test.ts": "e858ea5f3d4e84acf12ca36b36c31aa5b21192cf",
     "tests/caldav.test.ts": "b29882f2a18c40fdf228ddb5c4c43e8538d4ca17",
     "tests/calendar-event-text.test.ts": "bfb117554369f62705b880116735f6d3d95b8918",
@@ -1160,10 +1161,14 @@
     "tests/helm-chart.test.ts": "d9899f210d69421a5ed59061daa1ede91155f01f",
     "tests/helpers/affine-large-run.ts": "e338140be9ad42942c6fe561aadf4c15e40a797d",
     "tests/helpers/affine-sample.ts": "206c4758ca4a94e4da71954637a63a229daacf31",
+    "tests/helpers/affine.fixture.ts": "425ef241fd99b3caf435c8778fb0f95a53e3ec90",
+    "tests/helpers/ai.test-utils.ts": "c029ff7520f78a23c47e805a9ace328c813fc122",
+    "tests/helpers/anki.fixture.ts": "ee73f8a6fe498dc2764958b0731a1de7d3b00224",
     "tests/helpers/backend.ts": "a66cd595cd37e5fccb34789d14908094f9d7178f",
     "tests/helpers/cleanup.mjs": "c0199ad2d2765b346681ce920c2108ad8674e247",
     "tests/helpers/cluster-instance.ts": "c8e30959982c5aded42f384ceead666db694beb9",
     "tests/helpers/document-arbitrary.ts": "81ae7316111ff1cb99c7776417770315caa063b3",
+    "tests/helpers/drawing.fixture.ts": "84d2fcb061db08ce5a301b0b65afb747f5ffd6a8",
     "tests/helpers/fake-ldap.ts": "e7f144462dc89c59a60e7fa84627d5a695f376a6",
     "tests/helpers/fake-proc.ts": "7a568c60bdde4d3ad7abcdfa363b9b120bad21e3",
     "tests/helpers/fake-redis.ts": "d8755393b77d3a6936557420a5438d3c6f3a4b9c",
@@ -1175,9 +1180,14 @@
     "tests/helpers/git-http-server.mjs": "9347912500aecdf8c4dcba80cfc6292e75bb1c40",
     "tests/helpers/live-memory.ts": "22f46ea11925671002437186fbbc98be21ed8e10",
     "tests/helpers/lz-string.ts": "8ab966c7d783e1a2a02e38a9a8e96561bc4edb04",
+    "tests/helpers/migrate.fixture.ts": "cae68cb728f6e5e69262410214bdb098b113ca5e",
+    "tests/helpers/model.fixture.ts": "1456ed5cd6cc3224a121afbe2697324fc4e0992d",
     "tests/helpers/move-source-server.ts": "c318d4fdbc0d09e90efdb5744759f37cdf5d950c",
     "tests/helpers/next-request.ts": "676f2ffac88db7394c8795c20abbc0ee59907161",
+    "tests/helpers/numbers.fixture.ts": "7978d5f1400c12688510d9781deacf57af5ac138",
     "tests/helpers/obsidian-vault.ts": "fbefbdb8505f119f9a563cf16969e8a6cd1be95b",
+    "tests/helpers/office.fixture.ts": "c27b1230381319cc18b0bd0581169b2a5534fdf5",
+    "tests/helpers/pages.fixture.ts": "235cd35f158b843a9b9a7919bcdf68f11f43c9ae",
     "tests/helpers/pdf-links.ts": "6388e3af16f6465744c8913cae286d39e448558a",
     "tests/helpers/pdf.ts": "2d2efc260404fe34b46661055d6a1fa15d009b71",
     "tests/helpers/png.ts": "0c87defc4d99952fe60e03650170c1fe5872c350",
@@ -1205,12 +1215,12 @@
     "tests/idempotency.test.ts": "6a500add5cc75121fdc58b5eceba5974fb4064f6",
     "tests/image-comment-anchor.test.ts": "6f8e30e12d0da5cf1ab9b6b77ff303ce9ca6cc26",
     "tests/image-crop.test.ts": "c8006ff221848eec05d86529393a90662a421b6c",
-    "tests/image-library-providers.test.ts": "e8505ad17bcd75d8ff7d6a357ef4d3ba09704e88",
-    "tests/image-library.test.ts": "91c5eebe85d053e9a03edf448bafbde188994598",
+    "tests/image-library-providers.test.ts": "129c2e05cb5245fc1cbe8a05af0ee7668c95bece",
+    "tests/image-library.test.ts": "1b3a658727822ef7e773da0b87b55e03785338d6",
     "tests/image-markup-edit.test.ts": "474c5241ad3fd39145d9b6ec057c43fc9a14b70c",
     "tests/image-markup-view.test.ts": "a45d527f2da9209f281e2071cf6f4d73d24d9ee7",
     "tests/image-placeholders.test.ts": "95fafd3432e53683caebf6cb555bd5dd79268a40",
-    "tests/image-providers-mock.ts": "9e8e85bc515ffd2966da7c0ae558b42ae4509486",
+    "tests/image-providers.test-utils.ts": "75bf8e93be7d9e0a11b9d51cdbab310e478ab3f0",
     "tests/image-size.test.ts": "99c0dabef479443312494083d2e4f51ea4e6f41b",
     "tests/ime-guard.test.ts": "2faa159f99a6d8ed986a15e974c31bf18673fc89",
     "tests/import-anytype-1063.test.ts": "8aa9192dca6d89df2d70f5c6822f60736f6029af",
@@ -1495,6 +1505,7 @@
     "tests/personal-font.test.ts": "3f76e2239e27403f0ed4a40299888dd5f669a20a",
     "tests/personal-look.test.ts": "5769a19d9972d2baf2476b0e61921bcca1e9ee68",
     "tests/personal-tasks.test.ts": "de57f94abcfe767c7f7ccf8114e989a3a0c57b6f",
+    "tests/pexels.test-utils.ts": "3533997a0500cc9ad4021e54eec82a1b9df9661e",
     "tests/pg-backup-copy.test.ts": "08ea167dda89f5b08b72ddf9de6d42f2d78d993c",
     "tests/pg-backup.test.ts": "61d19af36cd892e5aca34a706dbbcafe64ae5607",
     "tests/pg-failover.test.ts": "2839a5f001d922f88a51e58354a3c8d62bb4ca5b",
@@ -1919,18 +1930,7 @@
     "tests/zip-import-batches.test.ts": "ccf4d1c51809c1d48b9f3dd57779874f79e819cc",
     "tests/zip-import-disk.test.ts": "2d938f7f9844aa7e9f0991c3e63738039bd9d087",
     "tests/zip-import.test.ts": "c89f8933050158847e8aca374ebc2c2f6e5a2a87",
-    "tests/zip-names.test.ts": "9e6e4785f22a04a2b1f9f9f9cb895623e2e2df7d",
-    "tests/caldav-server.test-utils.ts": "e425679119993bab53506c56209f09c7b492a143",
-    "tests/helpers/affine.fixture.ts": "425ef241fd99b3caf435c8778fb0f95a53e3ec90",
-    "tests/helpers/ai.test-utils.ts": "c029ff7520f78a23c47e805a9ace328c813fc122",
-    "tests/helpers/anki.fixture.ts": "ee73f8a6fe498dc2764958b0731a1de7d3b00224",
-    "tests/helpers/drawing.fixture.ts": "84d2fcb061db08ce5a301b0b65afb747f5ffd6a8",
-    "tests/helpers/migrate.fixture.ts": "cae68cb728f6e5e69262410214bdb098b113ca5e",
-    "tests/helpers/model.fixture.ts": "1456ed5cd6cc3224a121afbe2697324fc4e0992d",
-    "tests/helpers/numbers.fixture.ts": "7978d5f1400c12688510d9781deacf57af5ac138",
-    "tests/helpers/office.fixture.ts": "c27b1230381319cc18b0bd0581169b2a5534fdf5",
-    "tests/helpers/pages.fixture.ts": "235cd35f158b843a9b9a7919bcdf68f11f43c9ae",
-    "tests/pexels.test-utils.ts": "3533997a0500cc9ad4021e54eec82a1b9df9661e"
+    "tests/zip-names.test.ts": "9e6e4785f22a04a2b1f9f9f9cb895623e2e2df7d"
   },
   "accepted": {
     "tests/about.test.ts": {
@@ -2571,7 +2571,7 @@
     },
     "tests/browser/chat-presence-active.spec.ts": {
       "upstream": "00813ef26ef6704d605b0e0c959c83d6b112ae5d",
-      "fork": "46cb4bf43790652fff3ab86de1b444a22c67fab0"
+      "fork": "bf3f199819a76ff3bcb1372d57f46cbadd6942ec"
     },
     "tests/browser/chat-typing.spec.ts": {
       "upstream": "c979a06673b5539f4185f47a179074897f5d19a3",
@@ -3380,6 +3380,10 @@
     "tests/browser/math-keys.spec.ts": {
       "upstream": "524f14418d33d2f8dcdb22c9b8101ff5b563df1c",
       "fork": "4ae5ef3bc06ceb439c754558298023d7ecb9ed15"
+    },
+    "tests/browser/mcp.spec.ts": {
+      "upstream": "c729f2434a09e3d8877b882610b544f8d74d0fdf",
+      "fork": "fecdfd4aa8fc302b17b0c203d001614abbfef687"
     },
     "tests/browser/media-library.spec.ts": {
       "upstream": "1fc027bfa6c0f8318f990b720c5f6fa059cfd4e5",
@@ -4861,6 +4865,10 @@
       "upstream": "26dee69dd4de203d7c9fb0161ee7676958a0ce52",
       "fork": "db309013f149d249785b2160244813a044c25d49"
     },
+    "tests/caldav-server.test-utils.ts": {
+      "upstream": "e425679119993bab53506c56209f09c7b492a143",
+      "fork": "15f4fe22435062222b6577c616a95c0c517fa496"
+    },
     "tests/caldav-token.test.ts": {
       "upstream": "e858ea5f3d4e84acf12ca36b36c31aa5b21192cf",
       "fork": "1008db3b9b8d534edf533b8c9e3b5804e0ede5c9"
@@ -5761,6 +5769,14 @@
       "upstream": "e338140be9ad42942c6fe561aadf4c15e40a797d",
       "fork": "93b6e7cbd2a4b6101581545b953d767ba43942ef"
     },
+    "tests/helpers/affine.fixture.ts": {
+      "upstream": "425ef241fd99b3caf435c8778fb0f95a53e3ec90",
+      "fork": "73a3e9eb0609ad0f030dbb149ba7fd74b6292720"
+    },
+    "tests/helpers/ai.test-utils.ts": {
+      "upstream": "c029ff7520f78a23c47e805a9ace328c813fc122",
+      "fork": "cda60f41d2e20b0243b804118b8f65d06188ba3e"
+    },
     "tests/helpers/cleanup.mjs": {
       "upstream": "c0199ad2d2765b346681ce920c2108ad8674e247",
       "fork": "21d8cac6e74f5e76ff4feb3cdedeb5240c44fad1"
@@ -5793,6 +5809,14 @@
       "upstream": "9347912500aecdf8c4dcba80cfc6292e75bb1c40",
       "fork": "1140e50038568057906aab29f28eb63761d87e62"
     },
+    "tests/helpers/migrate.fixture.ts": {
+      "upstream": "cae68cb728f6e5e69262410214bdb098b113ca5e",
+      "fork": "3d60e5c334537716066fe88c4f862fffd9306a28"
+    },
+    "tests/helpers/model.fixture.ts": {
+      "upstream": "1456ed5cd6cc3224a121afbe2697324fc4e0992d",
+      "fork": "6c66e02f41a9bb0fe8ae27000a41cb1f6698088a"
+    },
     "tests/helpers/move-source-server.ts": {
       "upstream": "c318d4fdbc0d09e90efdb5744759f37cdf5d950c",
       "fork": "e201e9c6b1ce0c434a0f5772a5e66b4e7188fa50"
@@ -5800,6 +5824,18 @@
     "tests/helpers/next-request.ts": {
       "upstream": "676f2ffac88db7394c8795c20abbc0ee59907161",
       "fork": "4f11cf10d10bac2ab5f01d21660f06437efc5c40"
+    },
+    "tests/helpers/numbers.fixture.ts": {
+      "upstream": "7978d5f1400c12688510d9781deacf57af5ac138",
+      "fork": "db25301d6d06e9be75b6639223254476a602369f"
+    },
+    "tests/helpers/office.fixture.ts": {
+      "upstream": "c27b1230381319cc18b0bd0581169b2a5534fdf5",
+      "fork": "23c68205b04fc489a316965d4d1112612be95f48"
+    },
+    "tests/helpers/pages.fixture.ts": {
+      "upstream": "235cd35f158b843a9b9a7919bcdf68f11f43c9ae",
+      "fork": "414ea46f5632a9e3702cd6f1d27561a0268ee711"
     },
     "tests/helpers/pdf-links.ts": {
       "upstream": "6388e3af16f6465744c8913cae286d39e448558a",
@@ -5886,11 +5922,11 @@
       "fork": "b81484cadaa5211cbd27b89eac32a87064b8e569"
     },
     "tests/image-library-providers.test.ts": {
-      "upstream": "e8505ad17bcd75d8ff7d6a357ef4d3ba09704e88",
+      "upstream": "129c2e05cb5245fc1cbe8a05af0ee7668c95bece",
       "fork": "12a4ea9012561869dfd85b2097dbe50acf7877a7"
     },
     "tests/image-library.test.ts": {
-      "upstream": "91c5eebe85d053e9a03edf448bafbde188994598",
+      "upstream": "1b3a658727822ef7e773da0b87b55e03785338d6",
       "fork": "f82a8e2697b894f343b50f724639778f6b3094c4"
     },
     "tests/image-markup-edit.test.ts": {
@@ -5901,9 +5937,9 @@
       "upstream": "95fafd3432e53683caebf6cb555bd5dd79268a40",
       "fork": "ab38bc3be5dbc050f49f079fe0e4d0c3ae98b0c3"
     },
-    "tests/image-providers-mock.ts": {
-      "upstream": "9e8e85bc515ffd2966da7c0ae558b42ae4509486",
-      "fork": null
+    "tests/image-providers.test-utils.ts": {
+      "upstream": "75bf8e93be7d9e0a11b9d51cdbab310e478ab3f0",
+      "fork": "f7a10254a2939212583e317f074a4b5a7164d033"
     },
     "tests/ime-guard.test.ts": {
       "upstream": "2faa159f99a6d8ed986a15e974c31bf18673fc89",
@@ -6888,6 +6924,10 @@
     "tests/pages-to-records.test.ts": {
       "upstream": "5c222d557fe14de044c074da1c8ecced6bc7e00a",
       "fork": "0ae55d25c3d853365a1a2e8d3aad6f6e177952e7"
+    },
+    "tests/parser-linear-time.test.ts": {
+      "upstream": "4715d8dd45c58119251cfe5c7841ce4b99ab12f4",
+      "fork": "47195bb6981269f941252f73855401069934b560"
     },
     "tests/password-forms.test.ts": {
       "upstream": "30b74f2ce568320aa74947a8ff775f228c788bbe",
@@ -8312,46 +8352,6 @@
     "tests/zip-import.test.ts": {
       "upstream": "c89f8933050158847e8aca374ebc2c2f6e5a2a87",
       "fork": "418cd83b41022af54da554f7e67042d1805a297d"
-    },
-    "tests/browser/mcp.spec.ts": {
-      "upstream": "c729f2434a09e3d8877b882610b544f8d74d0fdf",
-      "fork": "fecdfd4aa8fc302b17b0c203d001614abbfef687"
-    },
-    "tests/caldav-server.test-utils.ts": {
-      "upstream": "e425679119993bab53506c56209f09c7b492a143",
-      "fork": "15f4fe22435062222b6577c616a95c0c517fa496"
-    },
-    "tests/helpers/affine.fixture.ts": {
-      "upstream": "425ef241fd99b3caf435c8778fb0f95a53e3ec90",
-      "fork": "73a3e9eb0609ad0f030dbb149ba7fd74b6292720"
-    },
-    "tests/helpers/ai.test-utils.ts": {
-      "upstream": "c029ff7520f78a23c47e805a9ace328c813fc122",
-      "fork": "cda60f41d2e20b0243b804118b8f65d06188ba3e"
-    },
-    "tests/helpers/migrate.fixture.ts": {
-      "upstream": "cae68cb728f6e5e69262410214bdb098b113ca5e",
-      "fork": "3d60e5c334537716066fe88c4f862fffd9306a28"
-    },
-    "tests/helpers/model.fixture.ts": {
-      "upstream": "1456ed5cd6cc3224a121afbe2697324fc4e0992d",
-      "fork": "6c66e02f41a9bb0fe8ae27000a41cb1f6698088a"
-    },
-    "tests/helpers/numbers.fixture.ts": {
-      "upstream": "7978d5f1400c12688510d9781deacf57af5ac138",
-      "fork": "db25301d6d06e9be75b6639223254476a602369f"
-    },
-    "tests/helpers/office.fixture.ts": {
-      "upstream": "c27b1230381319cc18b0bd0581169b2a5534fdf5",
-      "fork": "23c68205b04fc489a316965d4d1112612be95f48"
-    },
-    "tests/helpers/pages.fixture.ts": {
-      "upstream": "235cd35f158b843a9b9a7919bcdf68f11f43c9ae",
-      "fork": "414ea46f5632a9e3702cd6f1d27561a0268ee711"
-    },
-    "tests/parser-linear-time.test.ts": {
-      "upstream": "4715d8dd45c58119251cfe5c7841ce4b99ab12f4",
-      "fork": "47195bb6981269f941252f73855401069934b560"
     }
   }
 }

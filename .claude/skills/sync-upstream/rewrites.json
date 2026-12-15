@@ -76612,7 +76612,7 @@
       "to": [
         "tests/browser/chat-presence-active.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). no-unsignaled-poll: the first presence report resolves a deferred instead of expect.poll on the recorder; the count is still checked."
     },
     {
       "from": "tests/browser/comment-lock.spec.ts",
@@ -78700,6 +78700,16 @@
         "modules/databases/ui/record-activity.tsx"
       ],
       "note": "Strict lint (2b9293c1f): the activity load is a useAbortableTask instead of a useEffect with a live flag: it is aborted on unmount and when pageId, rowId or the shown mode changes, reloads when refreshKey (now a number) changes, and an error sets failed. Port an upstream change to the loading into loadActivity and the task options."
+    },
+    {
+      "from": "modules/ui/native-app.ts",
+      "names": [
+        "desktopApp"
+      ],
+      "to": [
+        "modules/ui/native-app.ts"
+      ],
+      "note": "no-object-parameters: the host is typed Partial<Window> & { FlowplanDesktop? } instead of object, so no cast is needed."
     }
   ]
 }
