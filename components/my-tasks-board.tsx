@@ -12,7 +12,8 @@
 import { useRef, useState, type ReactNode } from "react";
 import { CalendarBlank } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { Avatar, PageIcon } from "./ui";
+import { PageIcon } from "./ui";
+import { AssigneeChips } from "./my-records";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import type { TaskMenuRow } from "./my-task-menu";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
@@ -32,6 +33,9 @@ export type BoardCard = {
   // In "Alle Arbeitsbereiche": the workspace's label.
   workspace?: ReactNode;
   people: { id: string; name: string }[];
+  // #1131: the people chip opens "Zuweisen …" where the person may change it.
+  onAssign?: (chip: HTMLElement) => void;
+  assignOpen?: boolean;
   // A record's properties (#820, components/task-properties.tsx).
   properties?: ReactNode;
   // Whether its date can be changed (a record needs a due date property).
@@ -183,14 +187,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                         </span>
                       )}
                       {card.workspace}
-                      {card.people.length > 0 && (
-                        <span className="my-record-people">
-                          {card.people.slice(0, 3).map((p) => (
-                            <Avatar key={p.id} name={p.name} userId={p.id} small />
-                          ))}
-                          {card.people.length > 3 && <span className="my-record-more">+{card.people.length - 3}</span>}
-                        </span>
-                      )}
+                      <AssigneeChips people={card.people} disabled={card.busy} onAssign={card.onAssign} open={card.assignOpen} />
                     </div>
                     {card.properties}
                   </li>

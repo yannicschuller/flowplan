@@ -3696,6 +3696,8 @@
   "Change {0} of {1}": "Änderung {0} von {1}",
   "Change {0}'s name": "Namen von {0} ändern",
   "Change answers": "Antworten ändern",
+  "Change assignee": "Zuweisung ändern",
+  "Change assignee ({0})": "Zuweisung ändern ({0})",
   "Change cancelled": "Änderung abgebrochen",
   "Change cancelled.": "Änderung abgebrochen.",
   "Change cover": "Cover ändern",

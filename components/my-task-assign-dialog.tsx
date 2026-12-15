@@ -7,10 +7,14 @@
 // several (a task in a document, a record whose person property has
 // "Mehrere Personen"), else one – picking another then replaces them.
 // Nothing is saved before "Zuweisen".
-import { useEffect, useState } from "react";
+// #1131: opened from a record's people chip (`anchor`), it opens at the
+// chip – below it, or above when there is no room – instead of in the
+// middle; on phones it stays the bottom sheet.
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useT } from "./i18n";
-import { api, Modal } from "./ui";
+import { api, Modal, SHEET_MEDIA } from "./ui";
 import { PeoplePicker, type PickerPerson } from "./people-picker";
+import { anchorPlace } from "@/lib/my-task-menu";
 
 export type AssignItem =
   | { kind: "task"; pageId: string; rowId: string | null; index: number }
@@ -21,6 +25,7 @@ export function MyTaskAssignDialog({
   title,
   items,
   workspaceId,
+  anchor,
   onClose,
   onSave,
 }: {
@@ -28,6 +33,8 @@ export function MyTaskAssignDialog({
   title: string;
   items: AssignItem[];
   workspaceId?: string;
+  // The chip it was opened from (#1131).
+  anchor?: HTMLElement;
   onClose: () => void;
   // The people chosen (none: nobody) and their names; `self` the person
   // choosing (whether the tasks stay theirs). True once saved.
@@ -66,8 +73,42 @@ export function MyTaskAssignDialog({
     }
   };
   const single = items.length === 1;
+  // #1131: the dialog's box (from its opening focus event), placed at the chip.
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!box || !anchor) return;
+    const place = () => {
+      if (window.matchMedia(SHEET_MEDIA).matches || !anchor.isConnected) {
+        box.removeAttribute("data-anchored");
+        return;
+      }
+      const at = anchorPlace(anchor.getBoundingClientRect(), { width: box.offsetWidth, height: box.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+      box.style.setProperty("--assign-left", `${at.left}px`);
+      box.style.setProperty("--assign-top", `${at.top}px`);
+      box.setAttribute("data-anchored", "");
+    };
+    place();
+    // Again once the people have loaded (it grows) and when the window changes.
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    ro?.observe(box);
+    window.addEventListener("resize", place);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [box, anchor]);
   return (
-    <Modal sheet open onClose={() => !busy && onClose()} title={t("Zuweisen", "Assign")} subtitle={title} className="my-task-repeat-dialog my-task-assign-dialog">
+    <Modal
+      sheet
+      open
+      onClose={() => !busy && onClose()}
+      title={t("Zuweisen", "Assign")}
+      subtitle={title}
+      className="my-task-repeat-dialog my-task-assign-dialog"
+      onOpenAutoFocus={(event) => {
+        if (anchor && event.target instanceof HTMLElement) setBox(event.target);
+      }}
+    >
       <form
         className="my-task-assign-form"
         onSubmit={(e) => {
@@ -118,3 +159,4 @@ export function MyTaskAssignDialog({
     </Modal>
   );
 }
+

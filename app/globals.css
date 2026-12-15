@@ -29315,6 +29315,35 @@ h3 .block-reactions {
   margin-left: -6px;
   box-shadow: 0 0 0 2px var(--bg);
 }
+/* #1131: the chip as the button that opens "Zuweisen …". */
+.my-record-people-button {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.my-record-people-button:hover:not(:disabled),
+.my-record-people-button[aria-expanded="true"] {
+  background: var(--hover);
+}
+/* Touch screens: a bigger hit area that leaves the row as high as before
+   and reaches neither up into the gap below the title nor over it – a tap
+   in the middle of the row still opens the record (on narrow rows the
+   title's button spans both lines, the chip sits on the second). */
+@media (pointer: coarse) {
+  .my-record-people-button {
+    position: relative;
+  }
+  .my-record-people-button::after {
+    content: "";
+    position: absolute;
+    inset: 0 -4px -10px;
+  }
+}
 .my-record-more {
   margin-left: 4px;
   color: var(--muted);
@@ -36604,6 +36633,19 @@ tr:hover .row-open-mark,
 .my-task-assign-form {
   display: grid;
   gap: 12px;
+}
+/* #1131: opened from a record's people chip, at the chip (its place from
+   script, components/my-task-assign-dialog.tsx anchorPlace); phones keep
+   the bottom sheet. */
+@media (min-width: 601px) {
+  .modal.my-task-assign-dialog[data-anchored] {
+    inset: auto;
+    left: var(--assign-left);
+    top: var(--assign-top);
+    margin: 0;
+    width: min(420px, calc(100% - 24px));
+    max-height: min(85dvh, calc(100dvh - 24px));
+  }
 }
 @media (max-width: 600px) {
   .my-task-repeat-form .record-repeat-days {
