@@ -912,10 +912,13 @@ kbd,
   overflow: auto;
   flex: 1;
   min-height: 0;
-  /* Entries scrolled into view stay below the sticky filter field. */
-  scroll-padding-top: 46px;
   padding-bottom: 12px;
   overscroll-behavior: contain;
+}
+/* Entries scrolled into view stay below the sticky filter field – only
+   while it shows: the pages filter opens from the toolbar's funnel. */
+.sidebar-scroll:has(> .tree-filter, > .sidebar-panel:not([hidden]) .tree-filter) {
+  scroll-padding-top: 46px;
 }
 .tree-filter {
   margin: 0 10px 8px;

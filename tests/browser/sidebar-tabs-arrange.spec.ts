@@ -131,7 +131,9 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   await expect(tab(/^Seiten/)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Alt+Digit4");
   await expect(tab(/^Aufgaben/)).toHaveAttribute("aria-selected", "true");
-  await expect(tab(/^Aufgaben/)).toHaveAttribute("title", "Aufgaben (Alt + 4)");
+  // The hint follows the device's system: ⌥ on Apple devices (modules/ui/keyboard-hints.ts).
+  const mac = await page.evaluate(() => /Mac|iPhone|iPad|iPod/.test(navigator.platform));
+  await expect(tab(/^Aufgaben/)).toHaveAttribute("title", mac ? "Aufgaben (⌥ 4)" : "Aufgaben (Alt + 4)");
   expect(errors).toEqual([]);
 });
 

@@ -77724,7 +77724,7 @@
       "to": [
         "tests/browser/sidebar-tabs-arrange.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler)."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS."
     },
     {
       "from": "tests/browser/sidebar-tabs.spec.ts",
@@ -77732,7 +77732,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler)."
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork folds the pages filter behind the toolbar's funnel (.tree-filter-toggle), so the spec opens it before typing."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -77740,7 +77740,7 @@
       "to": [
         "tests/browser/sidebar-tap-no-scroll.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded. The desktop case waits for hydration (aside.sidebar:not([inert])): the fork renders the sidebar on the server, and the dev server's late hydration put the scrolled list back to the top."
     },
     {
       "from": "tests/browser/sticky-table-footer.spec.ts",

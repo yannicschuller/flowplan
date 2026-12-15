@@ -4181,15 +4181,15 @@
     },
     "tests/browser/sidebar-tabs-arrange.spec.ts": {
       "upstream": "e9434b407c654a89e631fc8dd4c093710af3f7a7",
-      "fork": "71d4355578ce8c3cb415b8db4cd34e039238fe03"
+      "fork": "91c723414682627ec0dfd5ac037d69fbf3836d58"
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "3ebe0a91abe511f8c2f0626d694b06f6750ec6bb",
-      "fork": "525850249824d4691b5b52812c5747d583e54c5b"
+      "fork": "d12454640efcf4cef04882f611b7a931fa780b92"
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",
-      "fork": "210fa42f7f599ce35dfb4bf2a1cce7c47850a527"
+      "fork": "5cf016bcf483dff5a56e1a69669b6b7816b2c161"
     },
     "tests/browser/sidebar-tap-steady.spec.ts": {
       "upstream": "66161099845c2621da75f07669735a46dd02a4e2",

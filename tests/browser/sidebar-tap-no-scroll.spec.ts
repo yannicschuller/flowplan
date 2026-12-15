@@ -212,6 +212,9 @@ test("desktop: a click on a page near the top of the scrolled list does not move
   await page.setViewportSize({ width: 1280, height: 640 });
   const { ids } = await setUp(page, true);
   await page.goto("/#home");
+  // Hydrated first: the fork renders the sidebar on the server, and its
+  // first layout pass puts a list scrolled before then back to the top.
+  await expect(page.locator("aside.sidebar:not([inert])")).toBeVisible();
   const row = (i: number) => page.locator(`.sidebar .page-nav[data-page-id="${ids[i]}"]`);
   await row(0).scrollIntoViewIfNeeded();
   await scrollUnderFilter(row(0));

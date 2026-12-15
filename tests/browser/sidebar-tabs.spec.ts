@@ -41,6 +41,8 @@ test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, sett
   await expect(pagesPanel).toBeVisible();
 
   // The page filter keeps its text while another tab shows (kept mounted).
+  // The fork folds the field behind the toolbar's funnel.
+  await sidebar.locator(".tree-filter-toggle").click();
   const filter = pagesPanel.getByRole("searchbox", { name: "Seiten filtern" });
   await filter.fill("zzz");
 
