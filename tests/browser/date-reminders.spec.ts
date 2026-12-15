@@ -1,12 +1,8 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 
-test("date reminders are chosen per entry, persist and reach the inbox", async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(150000);
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function setup(page: Page, testInfo: TestInfo) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async <Input extends { action: string }>(data: Input) => {
@@ -40,6 +36,15 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
       { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] },
     ],
   });
+  return { command, read, p };
+}
+
+test("date reminders are chosen per entry and persist", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { command, read, p } = await setup(page, testInfo);
   const soon = new Date(Date.now() + 3 * 3600000)
     .toISOString()
     .replace(/\.\d+Z$/, "Z");
@@ -95,35 +100,42 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
   await day.selectOption({ label: "Keine Erinnerung" });
   await expect.poll(async () => (await read()).reminders.length).toBe(1);
 
-  if (testInfo.project.name === "desktop") {
-    // End to end: the server worker files a due reminder in the inbox.
-    const near = new Date(Date.now() + 15000)
-      .toISOString()
-      .replace(/\.\d+Z$/, "Z");
-    const current = (await read()).rows[0];
-    await command({
-      action: "row.update",
-      pageId: p.id,
-      rowId: row.id,
-      version: current.version,
-      cells: { ...current.cells, due: near, day: "" },
-    });
-    await page.reload();
-    await timed.selectOption({ label: "Zum Zeitpunkt des Termins" });
-    await expect
-      .poll(
-        async () =>
-          (await (await page.request.get("/api/bootstrap")).json())
-            .notifications as { body: string; row_id: string }[],
-        { timeout: 90000, intervals: [3000] },
-      )
-      .toContainEqual(
-        expect.objectContaining({
-          row_id: row.id,
-          body: expect.stringMatching(/^Erinnerung: „Planung“ – Fällig: /),
-        }),
-      );
-  }
+  expect(errors).toEqual([]);
+  await command({ action: "page.delete", pageId: p.id });
+});
+
+test("a due date reminder reaches the inbox", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "One run of the server worker is enough.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { command, p } = await setup(page, testInfo);
+  // End to end: the server worker files a due reminder in the inbox. Due
+  // now, within the grace a reminder set just after its time has: the
+  // worker's next round (every 30 s) files it.
+  const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const row = await command({
+    action: "row.create",
+    pageId: p.id,
+    cells: { title: "Planung", due: now },
+  });
+  await page.goto(`/#page=${p.id}&row=${row.id}`);
+  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  await dialog
+    .getByLabel("Erinnerung für Fällig", { exact: true })
+    .selectOption({ label: "Zum Zeitpunkt des Termins" });
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/api/bootstrap")).json())
+          .notifications as { body: string; row_id: string }[],
+      { timeout: 40_000, intervals: [1000] },
+    )
+    .toContainEqual(
+      expect.objectContaining({
+        row_id: row.id,
+        body: expect.stringMatching(/^Erinnerung: „Planung“ – Fällig: /),
+      }),
+    );
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });
 });

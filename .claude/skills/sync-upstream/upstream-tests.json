@@ -2783,7 +2783,7 @@
     },
     "tests/browser/date-reminders.spec.ts": {
       "upstream": "11e06a240e2ce9d40f7b616b6336cad6fe06cb54",
-      "fork": "7f6c5078dd08b8d0d37d05c940779f915465e6b4"
+      "fork": "f8df2152fc3b51e12613e6be17a9aadfbc4aaaf6"
     },
     "tests/browser/delete-checked.spec.ts": {
       "upstream": "f192430808793d8eebdf6340cc6b2669e08ea249",

@@ -45143,7 +45143,7 @@
       "to": [
         "tests/browser/date-reminders.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits the inbox run into a desktop test of its own whose reminder is due at once, so it waits only for the worker's next 30-second round, and drops test.setTimeout."
     },
     {
       "from": "tests/browser/done-strikethrough.spec.ts",
