@@ -107,6 +107,8 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   await expect(menu.getByRole("menuitem", { name: "Nach links" })).toBeDisabled();
   await menu.getByRole("menuitem", { name: "Nach rechts" }).click();
   expect(await tabNames(page)).toEqual(["chat", "pages", "calendar", "tasks"]);
+  // The moved tab takes the focus in the next frame; then Aufgaben.
+  await expect(tab(/^Seiten/)).toBeFocused();
   await tab(/^Aufgaben/).focus();
   await page.keyboard.press("Alt+ArrowLeft");
   expect(await tabNames(page)).toEqual(["chat", "pages", "tasks", "calendar"]);
@@ -305,12 +307,13 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   // middle before): the drawer's own rows take less than a fifth of 844 px.
   const list = (await sidebar.locator(".sidebar-scroll").boundingBox())!;
   expect(list.y).toBeLessThan(844 / 5);
-  // The filter field is folded until the magnifier opens it, and folds again when left empty.
+  // The filter field is folded until the toolbar's funnel opens it, and the funnel folds it again.
   const field = sidebar.getByRole("searchbox", { name: "Seiten filtern" });
+  const funnel = sidebar.getByRole("button", { name: "Seiten filtern" });
   await expect(field).toBeHidden();
-  await sidebar.getByRole("button", { name: "Seiten filtern" }).tap();
+  await funnel.tap();
   await expect(field).toBeFocused();
-  await field.blur();
+  await funnel.tap();
   await expect(field).toBeHidden();
   // Page rows show no handle and "+" until held.
   const row = sidebar.locator(`.page-nav[data-page-id="${pageId}"]`);

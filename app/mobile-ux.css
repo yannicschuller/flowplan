@@ -1327,14 +1327,12 @@ label.hit-check {
   .sidebar[data-drawer-compact] > .sidebar-top .brand {
     display: none;
   }
+  /* The fork keeps the switcher in the account row beside "Mehr", centred
+     on it: no margin of its own. */
   .sidebar[data-drawer-compact] .workspace-switch {
     align-items: center;
     min-height: 44px;
-    margin: 4px 10px 0;
     padding-block: 0;
-  }
-  .app-shell:not(.keyboard-open, .focus-mode) .sidebar[data-drawer-compact] .workspace-switch {
-    margin-top: calc(4px + var(--safe-top));
   }
   .sidebar[data-drawer-compact] .workspace-switch small {
     display: none;

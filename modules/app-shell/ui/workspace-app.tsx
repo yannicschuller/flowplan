@@ -3577,8 +3577,8 @@ export default function WorkspaceApp({
   };
   // "Als Tabs anzeigen" on a section heading of the stacked sidebar.
   const [stackedMenu, setStackedMenu] = useState<{ x: number; y: number } | null>(null);
-  // The phone's compact drawer: a tab's filter field opened by the magnifier
-  // beside the tabs (folded again when left empty).
+  // The phone's compact drawer: the Chat tab's filter field opened by the
+  // magnifier beside the tabs (folded again when left empty).
   const [drawerFilter, setDrawerFilter] = useState(false);
   // …and the page whose handle and "+" show there after a long press
   // (until the drawer closes or another page is held).
@@ -6379,16 +6379,18 @@ export default function WorkspaceApp({
             onStacked={() => chooseStacked(true)}
             meetings={meetingsShown}
             list={treeRoot}
+            strip={chipNav}
+            // The pages filter has the toolbar's funnel on every device;
+            // the magnifier is the conversations filter's.
             after={
-              chipNav && (sidebarTab === "pages" || sidebarTab === "chat") ? (
+              chipNav && sidebarTab === "chat" ? (
                 <button
                   type="button"
                   className="icon-button sidebar-filter-toggle"
-                  aria-label={sidebarTab === "chat" ? t("Unterhaltungen filtern", "Filter conversations") : t("Seiten filtern", "Filter pages")}
+                  aria-label={t("Unterhaltungen filtern", "Filter conversations")}
                   aria-expanded={drawerFilter}
                   onClick={() => {
                     setDrawerFilter(true);
-                    if (sidebarTab === "pages") setFilterOpen(true);
                     requestAnimationFrame(() => treeRoot.current?.querySelector<HTMLInputElement>(`#${sidebarPanelId(sidebarTab)} .tree-filter input`)?.focus());
                   }}
                 >

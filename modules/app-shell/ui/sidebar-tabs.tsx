@@ -67,6 +67,7 @@ export function SidebarTabBar({
   onLayout,
   onStacked,
   meetings,
+  strip,
   after,
   list,
 }: {
@@ -84,7 +85,9 @@ export function SidebarTabBar({
   onStacked: () => void;
   // Scheduled meetings on: the Calendar tab's dot.
   meetings: boolean;
-  // Beside the row (the phone's compact drawer: the filter's magnifier).
+  // The phone's compact drawer: the row as a slim strip, with `after`
+  // beside it (the Chat tab's magnifier).
+  strip?: boolean;
   after?: ReactNode;
   // The list below the row: it follows a swipe on the row (phones).
   list?: RefObject<HTMLElement | null>;
@@ -300,7 +303,7 @@ export function SidebarTabBar({
   );
   return (
     <>
-      {after ? (
+      {strip || after ? (
         <div className="sidebar-tab-strip">
           {tablist}
           {after}
