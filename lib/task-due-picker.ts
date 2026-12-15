@@ -1,5 +1,7 @@
 // The date picker of a task in the editor (lib/task-due-plugin.ts), loaded
-// on first use: the due date, "Datum entfernen", and whether the task
+// on first use: the due date (typed, or picked in the shared month grid of
+// the date pickers, components/calendar-grid.tsx, #1137), "Datum
+// entfernen", and whether the task
 // repeats (#810, lib/task-repeat.ts) – the choices of a repeating record
 // (components/record-repeat.tsx): daily, every weekday, weekly on chosen
 // days, monthly on the due date's day or the last day, yearly, every N …,
@@ -45,6 +47,11 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   input.value = current || localToday();
   dateRow.append(input);
   box.append(dateRow);
+  // The month: a day picked there is the due date.
+  const month = el("div", "task-due-calendar");
+  box.append(month);
+  let unmountMonth: (() => void) | null = null;
+  let gone = false;
   const rect = anchor.getBoundingClientRect();
   Object.assign(box.style, {
     position: "fixed",
@@ -65,6 +72,10 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   const finish = () => {
     if (done) return;
     done = true;
+    gone = true;
+    // After the click that may have closed it: not while React handles it.
+    const unmount = unmountMonth;
+    setTimeout(() => unmount?.());
     box.remove();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", escape, true);
@@ -213,14 +224,20 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
       finish();
     }
   });
-  // Touch screens: a task with a date gets the popover first, so "Datum
-  // entfernen" and the repeat can be reached – the system picker (a sheet
-  // on Android, a popover on iOS) would cover it and swallow the tap.
-  if (current && typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+  void import("../components/calendar-mount").then(({ mountCalendar }) => {
+    if (gone) return;
+    unmountMonth = mountCalendar(month, {
+      selected: current,
+      today: localToday(),
+      onSelect: (day) => {
+        set(day);
+        finish();
+      },
+    });
+  });
+  // The month replaces the browser's own picker. Touch screens: no focus
+  // in the field, the system picker (a sheet on Android, a popover on iOS)
+  // would cover the popover and swallow the tap.
+  if (typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
   input.focus();
-  try {
-    input.showPicker();
-  } catch {
-    // Older browsers: the visible input remains usable.
-  }
 }
