@@ -34,9 +34,11 @@ import {
   DownloadSimple,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
+  PencilSimple,
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { renameFileAsk, useFileRename } from "./file-rename";
 import {
   DIAGRAM_FIT_MAX,
   actualView,
@@ -103,6 +105,9 @@ export default function ExpandViewer({
   const t = useT();
   const [index, setIndex] = useState(() => Math.min(Math.max(0, initial), items.length - 1));
   const item = items[index];
+  // An uploaded picture's stored name (#1138): "Umbenennen" for those who
+  // may edit its page.
+  const renamable = useFileRename(item?.kind === "image" ? item.src : null);
   const dialog = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
@@ -415,6 +420,8 @@ export default function ExpandViewer({
                   <ArrowSquareOut size={16} />
                 </a>
                 {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => save(item.src, imageFileName(item)))}
+                {renamable?.canRename &&
+                  button(t("Umbenennen", "Rename"), <PencilSimple size={16} />, () => void renameFileAsk({ id: renamable.id, name: renamable.name }, t))}
               </>
             ) : (
               <>
