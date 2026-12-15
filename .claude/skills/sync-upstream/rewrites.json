@@ -11159,7 +11159,7 @@
       "to": [
         "tests/browser/instance-move.spec.ts"
       ],
-      "note": "Tailwind (U4+): the home page's banner is matched as class=\"move-banner …\" (its hook, then utilities), not the exact class=\"move-banner\". Port an upstream edit of that assertion keeping the pattern. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the JSON content type when the request body is defined in Playwright setup. Validate the bootstrap workspace and space IDs before use. Settle response decoding after the move request so a non-JSON reply retains its HTTP status and returns null data. no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Tailwind (U4+): the home page's banner is matched as class=\"move-banner …\" (its hook, then utilities), not the exact class=\"move-banner\". Port an upstream edit of that assertion keeping the pattern. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the JSON content type when the request body is defined in Playwright setup. Validate the bootstrap workspace and space IDs before use. Settle response decoding after the move request so a non-JSON reply retains its HTTP status and returns null data. no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops test.setTimeout; until() polls at most 30 s by default, so a stuck move shows its own message inside the default minute."
     },
     {
       "from": "app/globals.css",
@@ -77485,7 +77485,7 @@
       "to": [
         "tests/browser/unconfirmed-deletion.spec.ts"
       ],
-      "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Drops test.setTimeout and waits at most 30 s for its server, so a failure shows its own message inside the default minute."
     },
     {
       "from": "tests/browser/user-limits.spec.ts",

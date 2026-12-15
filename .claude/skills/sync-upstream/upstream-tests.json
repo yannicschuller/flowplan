@@ -3231,7 +3231,7 @@
     },
     "tests/browser/instance-move.spec.ts": {
       "upstream": "f23596b7d24adafa3e43f63c88f6c380cfb3f3bb",
-      "fork": "359527933bad1b03ba35971f783e1b2d16d0558a"
+      "fork": "44383fb6b9b524d6ef541f8f3b3600fee7be54f9"
     },
     "tests/browser/instance-settings.spec.ts": {
       "upstream": "8ebecf51a1ccc977177893dfb1c12bd3a6876e23",
@@ -4711,7 +4711,7 @@
     },
     "tests/browser/unconfirmed-deletion.spec.ts": {
       "upstream": "e25093cca0424a564b89940a37763332f956e964",
-      "fork": "39f95344b58d7f8aa428a6cf726d4f6118477390"
+      "fork": "8d9ff2fa02ea4d30267c11d9ff6a72f5e9b29767"
     },
     "tests/browser/update-notice.spec.ts": {
       "upstream": "7a0ef72340a2adaeeab28ff571670e61a50e1e30",
