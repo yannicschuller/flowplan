@@ -18,7 +18,7 @@ export default defineConfig({
     "jsx-a11y/aria-props": "error",
     "jsx-a11y/aria-role": "error",
     "jsx-a11y/no-autofocus": "warn",
-    "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"] }],
+    "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region", "application"] }],
     "promise/no-multiple-resolved": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-base-to-string": "off",

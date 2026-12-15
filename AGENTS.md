@@ -33,6 +33,7 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
 
 Gotcha lines from code review (format in [Code review](#code-review)), newest first. Delete a line when its case is fixed in code.
 
+- 2026-12-15 tag and emoji menus (pre-existing, INFERRED): with a tag named `demo :smile`, type `#"demo :smi` so the "#" and ":" menus both open, press ArrowDown, then Enter → the emoji menu handles Enter first and inserts an emoji, though the tag was highlighted and a screen reader names it (`modules/screens/ui/editor.tsx`, key handlers; `modules/ui/ui/use-list-owner.ts`, `useListOwner`).
 - 2026-12-13 toggle undo: on desktop, turn a paragraph into a toggle from the block menu and immediately press Ctrl+Z or Cmd+Z → one toggle sometimes remains after 5 seconds (`modules/documents/ui/document-block-controls.tsx`, `turnItems`).
 - 2026-12-13 collection refresh: load all 523 rows in a collection, then add a matching row → the count sometimes still shows 523 after 20 seconds (`modules/search/ui/collection-view.tsx`, `CollectionView`).
 - 2026-12-13 AFFiNE import (pre-existing, REPRODUCED): import a callout with `backgroundColorName` set to `constructor` → the generated aside’s `data-callout` contains the inherited Object constructor’s function text (`modules/import-export/importers/affine.ts`, `renderBlock`).

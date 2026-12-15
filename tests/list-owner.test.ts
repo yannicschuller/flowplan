@@ -135,3 +135,33 @@ test("the tag picker's listbox: ↓ and Enter pick the highlighted tag, a click 
   })
   assert.deepEqual(picked, ["b", "a"])
 })
+
+function Named({ owner, name, active }: { owner: Element | null, name: string, active: number }) {
+  const list = useRef<HTMLDivElement>(null)
+  useListOwner(owner, list, `${name}-${active}`)
+  return h("div", { ref: list, id: `${name}-list`, role: "listbox" },
+    h("div", { id: `${name}-0`, role: "option" }, "Eins"),
+    h("div", { id: `${name}-1`, role: "option" }, "Zwei"))
+}
+
+test("two lists on one editor: closing them never leaves the editor naming a removed list", async t => {
+  const editor = document.body.appendChild(document.createElement("div"))
+  t.after(() => editor.remove())
+  const { render } = mount(t)
+
+  await render(h("div", null, h(Named, { owner: editor, name: "tags", active: 0 })))
+  await render(h("div", null, h(Named, { owner: editor, name: "tags", active: 0 }), h(Named, { owner: editor, name: "emoji", active: 0 })))
+  assert.equal(editor.getAttribute("aria-controls"), "emoji-list")
+
+  await render(h("div", null, h(Named, { owner: editor, name: "tags", active: 1 }), h(Named, { owner: editor, name: "emoji", active: 0 })))
+  assert.equal(editor.getAttribute("aria-activedescendant"), "tags-1")
+
+  await render(h("div", null, h(Named, { owner: editor, name: "tags", active: 1 })))
+  assert.equal(editor.getAttribute("aria-controls"), "tags-list")
+  assert.equal(editor.getAttribute("aria-activedescendant"), "tags-1")
+
+  await render(h("div", null, h(Named, { owner: editor, name: "tags", active: 1 }), h(Named, { owner: editor, name: "emoji", active: 0 })))
+  await render(null)
+  assert.equal(editor.hasAttribute("aria-controls"), false)
+  assert.equal(editor.hasAttribute("aria-activedescendant"), false)
+})
