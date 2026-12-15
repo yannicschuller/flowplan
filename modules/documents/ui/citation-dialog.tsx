@@ -52,11 +52,11 @@ function CitationForm({
   }, open);
   const items = bibliography.data?.items ?? NO_ITEMS;
   const loaded = bibliography.isSuccess;
-  const openFor = open ? workspaceId : null;
-  const [resetFor, setResetFor] = useState(openFor);
-  if (resetFor !== openFor) {
-    setResetFor(openFor);
-    if (openFor !== null) {
+  const resetKey = JSON.stringify([open, workspaceId]);
+  const [resetSeen, setResetSeen] = useState(resetKey);
+  if (resetSeen !== resetKey) {
+    setResetSeen(resetKey);
+    if (open) {
       setBusy(false);
       setQuery("");
       setLocator("");

@@ -440,12 +440,21 @@ export function TextMenu({
       window.removeEventListener("resize", close);
     };
   }, [place, editor]);
+  const [mathFor, setMathFor] = useState({ place, editor, editable, locale });
+  if (mathFor.place !== place || mathFor.editor !== editor || mathFor.editable !== editable || mathFor.locale !== locale) {
+    setMathFor({ place, editor, editable, locale });
+    setCalc([]);
+    setAnalysis([]);
+    setGraph(null);
+    setArrows(null);
+    const { from, to, empty } = editor ? editor.state.selection : { from: 0, to: 0, empty: true };
+    setLatex(!!place && !!editor && editable && !empty && hasLatexText(editor.state.doc.textBetween(from, to, " ")));
+  }
   const analyzeSelection = useCallback(async () => {
     if (!place || !editor || !editable) return null;
     const { from, to, empty } = editor.state.selection;
     if (empty) return null;
     const text = editor.state.doc.textBetween(from, to, " ");
-    if (hasLatexText(text)) setLatex(true);
     if (text.length > 300 || !/[\d)a-z]\s*[-+−*/×·÷:^²³=]|√|[([][^()[\]]*[;|,][^()[\]]*[)\]]/.test(text)) return null;
     const [{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }] = await Promise.all([loadMathSolve(), loadMathAnalysis()]);
     const arrows = plotVectors(text, locale);
@@ -460,17 +469,7 @@ export function TextMenu({
         : null;
     return { arrows, calc, analysis, graph };
   }, [place, editor, editable, locale]);
-  const clearMath = () => {
-    setCalc([]);
-    setAnalysis([]);
-    setGraph(null);
-    setArrows(null);
-  };
   useAbortableTask(analyzeSelection, {
-    onStart: () => {
-      clearMath();
-      setLatex(false);
-    },
     onSuccess: (found) => {
       if (!found) return;
       setArrows(found.arrows);
@@ -478,7 +477,12 @@ export function TextMenu({
       setAnalysis(found.analysis);
       setGraph(found.graph);
     },
-    onError: clearMath,
+    onError: () => {
+      setCalc([]);
+      setAnalysis([]);
+      setGraph(null);
+      setArrows(null);
+    },
   });
   // Keep the menu on screen – the visible part of it, above the keyboard –
   // also when its content grows (calculations, a narrow phone).

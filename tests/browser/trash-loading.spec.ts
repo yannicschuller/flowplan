@@ -43,14 +43,14 @@ async function ownWorkspace(page: Page) {
 }
 
 async function open(page: Page, rows: unknown[]) {
-  // Records and files answer late.
+  // Records and files answer late (the files: the server's own, none here).
   await page.route("**/api/trash/rows*", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
     await route.fulfill({ json: rows });
   });
   await page.route("**/api/trash/files*", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
-    await route.fulfill({ json: [] });
+    await route.continue();
   });
   if (page.url().endsWith("#trash")) await page.reload();
   else await page.goto("/#trash");

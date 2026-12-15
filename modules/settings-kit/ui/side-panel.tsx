@@ -7,7 +7,7 @@
 // dragged at the left edge and kept per device; on phones it is a bottom
 // sheet that is swiped down to close. Escape and × close it, focus goes
 // back to where it came from. Loaded with its first opening.
-import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffectEvent, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { X } from "@phosphor-icons/react";
@@ -28,6 +28,8 @@ import {
   type SidePanelKind,
   SIDE_DOCK_ROOT,
 } from "@/modules/ui/side-panel";
+
+const noSubscription = () => () => {};
 
 function useViewportWidth() {
   const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : document.documentElement.clientWidth || window.innerWidth));
@@ -78,12 +80,8 @@ export function SidePanel({
 }) {
   const t = useT();
   const headingId = useId();
-  const [root, setRoot] = useState<HTMLElement | null>(null);
-  const [placed, setPlaced] = useState(inline);
-  useLayoutEffect(() => {
-    if (!inline) setRoot(document.getElementById(SIDE_DOCK_ROOT));
-    setPlaced(true);
-  }, [inline]);
+  const root = useSyncExternalStore(noSubscription, () => (inline ? null : document.getElementById(SIDE_DOCK_ROOT)), () => null);
+  const placed = useSyncExternalStore(noSubscription, () => true, () => inline);
   const sheet = useMedia(SIDE_SHEET_MEDIA);
   const viewport = useViewportWidth();
   const [wanted, setWanted] = useState<number | null>(() => readSidePanelWidth(kind));

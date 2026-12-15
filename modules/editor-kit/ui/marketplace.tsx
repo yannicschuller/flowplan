@@ -651,8 +651,8 @@ type ReceiverProps = {
   config: MarketplaceClientConfig | null | undefined;
   // Signed in: the app's bootstrap (workspaces, spaces, pages of the open workspace).
   boot?: Bootstrap;
-  onSwitchWorkspace?: (id: string) => void | Promise<unknown>;
-  onImported?: (result: { kind: string; pageId?: string }) => void | Promise<unknown>;
+  onSwitchWorkspace?: (id: string) => void | Promise<void>;
+  onImported?: (result: { kind: string; pageId?: string }) => void | Promise<void>;
 };
 
 export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImported }: ReceiverProps) {
@@ -819,7 +819,7 @@ function ImportDialog({
 }: {
   pending: Pending;
   boot: Bootstrap;
-  onSwitchWorkspace?: (id: string) => void | Promise<unknown>;
+  onSwitchWorkspace?: (id: string) => void | Promise<void>;
   onClose: (imported?: { kind: string; pageId?: string }) => void | Promise<void>;
 }) {
   const t = useT();

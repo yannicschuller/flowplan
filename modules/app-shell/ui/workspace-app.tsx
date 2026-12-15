@@ -447,6 +447,7 @@ import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // itself loads with the first call (modules/calls/ui/call-host.tsx).
 import { CallButton } from "@/modules/calls/ui/call-button";
 import { CallHost } from "@/modules/calls/ui/call-host";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 // Shown while the parts load (they use the reader's language).
 function Loading({ what }: { what: "document" | "whiteboard" }) {
   const t = useT();
@@ -962,7 +963,7 @@ export default function WorkspaceApp({
   // Record changes and content made without a connection wait on this
   // device (modules/offline/ui/offline-queue.tsx, modules/offline/offline-create.ts); the views
   // show them meanwhile – pages made offline in the sidebar and lists.
-  const refreshRef = useRef<() => Promise<unknown>>(async () => {});
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
   const queueSynced = useCallback(() => refreshRef.current(), []);
   const queueNote = useCallback((text: string, error?: boolean) => showToast({ text, tone: error ? "error" : "info" }), []);
   const offlineQueue = useOfflineQueue({
@@ -1243,7 +1244,7 @@ export default function WorkspaceApp({
     [bulkBusy, setBulkBusy] = useState(false),
     // A move into another space that brings tags or properties of the
     // source space: the step that resolves them (#136).
-    [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<unknown> } | null>(null);
+    [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<CommandAnswer> } | null>(null);
   const lastSelected = useRef<string | null>(null),
     // Ends a page drag by the handle (startTreeHandleDrag) quietly.
     treeHandleEnd = useRef<(() => void) | null>(null),
@@ -1286,6 +1287,19 @@ export default function WorkspaceApp({
   const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
   // Pages of encrypted spaces carry no properties.
   const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace) as { encrypted?: number } | undefined)?.encrypted;
+  const templateFieldsKey = { savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, workspaceId: boot.workspace.id };
+  const [templateFieldsFor, setTemplateFieldsFor] = useState(templateFieldsKey);
+  if (
+    templateFieldsFor.savedTemplate !== savedTemplate ||
+    templateFieldsFor.templateFieldsSpace !== templateFieldsSpace ||
+    templateFieldsFor.templateFieldsMeta !== templateFieldsMeta ||
+    templateFieldsFor.templateSpaceEncrypted !== templateSpaceEncrypted ||
+    templateFieldsFor.workspaceId !== boot.workspace.id
+  ) {
+    setTemplateFieldsFor(templateFieldsKey);
+    setTemplateFields(null);
+    setTemplateValues({});
+  }
   const loadTemplateFields = useCallback(async () => {
     if (!savedTemplate || !templateFieldsSpace || templateSpaceEncrypted) return null;
     try {
@@ -1304,10 +1318,6 @@ export default function WorkspaceApp({
     }
   }, [savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, boot.workspace.id]);
   useAbortableTask(loadTemplateFields, {
-    onStart: () => {
-      setTemplateFields(null);
-      setTemplateValues({});
-    },
     onSuccess: (properties) => {
       if (properties) setTemplateFields(properties);
     },
@@ -2186,9 +2196,9 @@ export default function WorkspaceApp({
     pageId: string;
     value: SinceVisit | null;
   } | null>(null);
-  const [sinceFrom, setSinceFrom] = useState<typeof data | undefined>(undefined);
-  if (sinceFrom !== data) {
-    setSinceFrom(data);
+  const [sinceFor, setSinceFor] = useState<typeof data>(null);
+  if (sinceFor !== data) {
+    setSinceFor(data);
     if (data)
       setSince((current) =>
         current?.pageId === data.page.id && !data.sinceVisit
@@ -4053,7 +4063,7 @@ export default function WorkspaceApp({
   // Moves by drag and drop and of several pages: into another space, the
   // tags and properties of the source space they use are resolved first
   // (page.moveCheck); `run` then moves with the choices.
-  async function movingChecked(pageIds: string[], destination: { spaceId?: string; pageId?: string }, run: (meta?: MetaPlan) => Promise<unknown>): Promise<unknown> {
+  async function movingChecked(pageIds: string[], destination: { spaceId?: string; pageId?: string }, run: (meta?: MetaPlan) => Promise<CommandAnswer>): Promise<CommandAnswer> {
     const spaceOf = (id: string) => boot.pages.find((p) => p.id === id)?.space_id;
     const target = destination.spaceId ?? (destination.pageId ? spaceOf(destination.pageId) : undefined);
     const leaving = pageIds.filter((id) => spaceOf(id) && spaceOf(id) !== target);
@@ -4116,7 +4126,7 @@ export default function WorkspaceApp({
     operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite" | "archive",
     destination?: string,
     meta?: MetaPlan,
-  ): Promise<unknown> {
+  ): Promise<CommandAnswer> {
     if (selectedPages.length > PAGES_BULK_MAX) {
       notifyError(t(`Höchstens ${PAGES_BULK_MAX} Seiten auf einmal.`, `At most ${PAGES_BULK_MAX} pages at a time.`));
       return;
@@ -4396,9 +4406,9 @@ export default function WorkspaceApp({
   const [docListScreen, setDocListScreen] = useState(false);
   // The screen gives way to the drawer and to any other place opened
   // meanwhile (the tab bar, a link).
-  const [drawerSeen, setDrawerSeen] = useState(mobile);
-  if (drawerSeen !== mobile) {
-    setDrawerSeen(mobile);
+  const [docListMobile, setDocListMobile] = useState(mobile);
+  if (docListMobile !== mobile) {
+    setDocListMobile(mobile);
     if (mobile) setDocListScreen(false);
   }
   const [listLocation, setListLocation] = useState({ screen, pageId });

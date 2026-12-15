@@ -59,7 +59,7 @@ export function useWorkspaceSignals(
   userId: string,
   workspaceId: string,
   openPage: RefObject<string | null>,
-  refresh: (only: { boot?: boolean; page?: boolean }) => Promise<unknown>,
+  refresh: (only: { boot?: boolean; page?: boolean }) => Promise<void>,
   notified?: RefObject<() => void>,
   // false while the tab is signed out (the banner): no stream then.
   enabled = true,

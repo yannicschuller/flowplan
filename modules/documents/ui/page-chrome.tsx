@@ -10,8 +10,7 @@
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useState, type ReactNode } from "react";
-import { useHydrated } from "@tanstack/react-router";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
@@ -35,11 +34,13 @@ import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/modul
 import type { Page } from "@/modules/shared/types";
 import { PAGE_KIND_MODULE } from "@/modules/instance/feature-modules";
 import { OnWhiteboards } from "@/modules/whiteboards/ui/on-whiteboards";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
 const AiTitleSuggest = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 type Member = Parameters<typeof PagePropertyBar>[0]["members"][number];
+const noSubscription = () => () => {};
 
 // The classes of the page's <article class="page-content …">.
 export function pageContentClass(
@@ -110,16 +111,15 @@ export function PageHeader({
   const t = useT();
   const iconPlace = usePageIconPref();
   const [suggest, setSuggest] = useState(false);
-  const [dismissed, setDismissed] = useState(true);
+  const [dismissedPage, setDismissedPage] = useState<string | null>(null);
   // A title applied from the popover: the field shows it at once.
   const [applied, setApplied] = useState<{ pageId: string; title: string; n: number } | null>(null);
   const titles = !!aiTitle && !readOnly && !title;
-  const hydrated = useHydrated();
-  const [hintFor, setHintFor] = useState<string | null>(null);
-  if (hydrated && hintFor !== page.id) {
+  const [hintFor, setHintFor] = useState(page.id);
+  if (hintFor !== page.id) {
     setHintFor(page.id);
     setSuggest(false);
-    setDismissed(titleHintDismissed(page.id));
+    setDismissedPage(null);
   }
   useSubscription(() => {
     if (!titles) return () => {};
@@ -128,7 +128,9 @@ export function PageHeader({
     return () => window.removeEventListener("flowplan:suggest-title", open);
   }, [titles, page.id]);
   const shownTitle = applied?.pageId === page.id ? applied.title : page.title;
-  const chip = titles && !!aiTitle?.hasContent && !suggest && !dismissed && !page.journal_date && looksLikeFileName(shownTitle);
+  const hintable = titles && !!aiTitle?.hasContent && !page.journal_date && looksLikeFileName(shownTitle);
+  const storedDismissed = useSyncExternalStore(noSubscription, () => hintable && titleHintDismissed(page.id), () => true);
+  const chip = hintable && !suggest && !storedDismissed && dismissedPage !== page.id;
   return (
     <div className={`document-header relative grid-cols-[auto_minmax(0,_1fr)]${iconPlace === "inline" ? " icon-inline" : ""}`}>
       <button className="large-page-icon" title={t("Seiten-Icon ändern", "Change page icon")} onClick={() => onIcon?.()}>
@@ -165,7 +167,7 @@ export function PageHeader({
             title={t("Hinweis ausblenden", "Hide this hint")}
             onClick={() => {
               dismissTitleHint(page.id);
-              setDismissed(true);
+              setDismissedPage(page.id);
             }}
           >
             <X size={12} />

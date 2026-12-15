@@ -2,23 +2,16 @@
 // (modules/app-shell/edge-swipe.ts), the person's choice in the iOS app and what the page
 // tells the app (modules/app-shell/edge-swipe-pref.ts), and the width of the sidebar over
 // the page, kept apart from the docked width.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { Window } from "happy-dom";
 
-const store = new Map<string, string>();
-const fakeStorage = {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => {
-    store.set(key, String(value));
-    return undefined;
-  },
-  removeItem: (key: string) => {
-    store.delete(key);
-    return undefined;
-  },
-};
+const storageWindow = new Window({ url: "https://flowplan.test/" });
+const store = storageWindow.localStorage;
+after(() => storageWindow.happyDOM.close());
 const fakeWindow = new EventTarget() as EventTarget & { FlowplanApp?: unknown };
-Object.assign(globalThis, { localStorage: fakeStorage, window: fakeWindow });
+for (const [key, value] of Object.entries({ localStorage: store })) Object.assign(globalThis, { [key]: value });
+Object.assign(globalThis, { window: fakeWindow });
 const {
   BACK_EDGE,
   OVERLAY_MAX,
@@ -88,12 +81,12 @@ test("the choice: 'drawer' by default, 'back' is kept; unknown values are the de
   const stop = onEdgeSwipePref(() => calls++);
   setEdgeSwipePref("back");
   assert.equal(edgeSwipePref(), "back");
-  assert.equal(store.get(KEY), "back");
+  assert.equal(store.getItem(KEY), "back");
   setEdgeSwipePref("drawer");
-  assert.equal(store.has(KEY), false);
+  assert.equal(store.getItem(KEY), null);
   assert.equal(calls, 2);
   // Another tab.
-  store.set(KEY, "back");
+  store.setItem(KEY, "back");
   fakeWindow.dispatchEvent(Object.assign(new Event("storage"), { key: KEY }));
   assert.equal(calls, 3);
   assert.equal(edgeSwipePref(), "back");
@@ -134,24 +127,24 @@ test("the choice is offered and reported only to an app (iOS, Android) that take
 });
 
 test("the overlay's width is kept per device, apart from the docked width", () => {
-  assert.equal(readOverlayWidth(fakeStorage), null);
-  store.set(SIDEBAR_WIDTH_KEY, "300");
-  assert.equal(readOverlayWidth(fakeStorage), null);
-  writeOverlayWidth(fakeStorage, 420);
-  assert.equal(store.get(OVERLAY_WIDTH_KEY), "420");
-  assert.equal(readOverlayWidth(fakeStorage), 420);
-  assert.equal(store.get(SIDEBAR_WIDTH_KEY), "300");
+  assert.equal(readOverlayWidth(store), null);
+  store.setItem(SIDEBAR_WIDTH_KEY, "300");
+  assert.equal(readOverlayWidth(store), null);
+  writeOverlayWidth(store, 420);
+  assert.equal(store.getItem(OVERLAY_WIDTH_KEY), "420");
+  assert.equal(readOverlayWidth(store), 420);
+  assert.equal(store.getItem(SIDEBAR_WIDTH_KEY), "300");
   // Within its bounds, also what an older version or a hand stored.
-  writeOverlayWidth(fakeStorage, 10_000);
-  assert.equal(readOverlayWidth(fakeStorage), OVERLAY_MAX);
-  store.set(OVERLAY_WIDTH_KEY, "12");
-  assert.equal(readOverlayWidth(fakeStorage), OVERLAY_MIN);
-  store.set(OVERLAY_WIDTH_KEY, "wide");
-  assert.equal(readOverlayWidth(fakeStorage), null);
+  writeOverlayWidth(store, 10_000);
+  assert.equal(readOverlayWidth(store), OVERLAY_MAX);
+  store.setItem(OVERLAY_WIDTH_KEY, "12");
+  assert.equal(readOverlayWidth(store), OVERLAY_MIN);
+  store.setItem(OVERLAY_WIDTH_KEY, "wide");
+  assert.equal(readOverlayWidth(store), null);
   assert.equal(clampOverlay(333.4), 333);
   // Reset (double tap): the stylesheet's default again.
-  writeOverlayWidth(fakeStorage, null);
-  assert.equal(store.has(OVERLAY_WIDTH_KEY), false);
+  writeOverlayWidth(store, null);
+  assert.equal(store.getItem(OVERLAY_WIDTH_KEY), null);
   // Storage that throws (private mode): no width, no error.
   const broken = { getItem: () => { throw new Error("x"); }, setItem: () => { throw new Error("x"); }, removeItem: () => {} };
   assert.equal(readOverlayWidth(broken), null);

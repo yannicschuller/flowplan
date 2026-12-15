@@ -154,10 +154,10 @@ export function DrawioEditorDialog({
   const [state, setState] = useState<"loading" | "ready" | "saving">("loading");
   const [problem, setProblem] = useState("");
   // Without a connection: draw.io loads only from this device's copy (#454).
-  const [unreachable, setUnreachable] = useState<"" | "online-only" | "not-kept">("");
+  const [offlineAtOpen] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
+  const [unreachable, setUnreachable] = useState<"" | "online-only" | "not-kept">(config && offlineAtOpen && !config.bundled ? "online-only" : "");
   const checkOffline = useCallback(async (): Promise<typeof unreachable | null> => {
-    if (!config || typeof navigator === "undefined" || navigator.onLine) return null;
-    if (!config.bundled) return "online-only";
+    if (!config?.bundled || !offlineAtOpen) return null;
     return (await drawioKeptOffline(config)) ? "" : "not-kept";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

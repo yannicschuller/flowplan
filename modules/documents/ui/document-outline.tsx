@@ -76,7 +76,11 @@ export function useOutline(giveWay = false) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const narrow = useOutlineNarrow(anchor) || giveWay;
   const [popover, setPopover] = useState(false);
-  if (!narrow && popover) setPopover(false);
+  const [narrowSeen, setNarrowSeen] = useState(narrow);
+  if (narrowSeen !== narrow) {
+    setNarrowSeen(narrow);
+    if (!narrow) setPopover(false);
+  }
   return {
     anchorRef: setAnchor,
     buttonRef: setButton,

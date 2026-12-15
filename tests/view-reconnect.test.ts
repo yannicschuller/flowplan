@@ -7,7 +7,7 @@ import { Window } from "happy-dom";
 test("reconnecting while an offline view is retrying starts a fresh import", async () => {
   const win = new Window();
   win.document.documentElement.lang = "en";
-  Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true });
+  for (const [key, value] of Object.entries({ window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })) Object.assign(globalThis, { [key]: value });
   Object.defineProperty(globalThis, "navigator", { value: { onLine: false, userAgent: "test" }, configurable: true });
   const { act, createElement } = await import("react");
   const { createRoot } = await import("react-dom/client");

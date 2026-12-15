@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window({ url: "https://flowplan.test/" });
-Object.assign(globalThis, {
+const browser = {
   window: win,
   document: win.document,
   HTMLElement: win.HTMLElement,
@@ -25,15 +25,12 @@ Object.assign(globalThis, {
   MutationObserver: win.MutationObserver,
   DOMRect: win.DOMRect,
   getComputedStyle: win.getComputedStyle.bind(win),
-  requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
-  cancelAnimationFrame: (handle: number) => clearTimeout(handle),
-  ResizeObserver: class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  },
-});
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+  ResizeObserver: win.ResizeObserver,
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [key, value] of Object.entries(browser)) Object.assign(globalThis, { [key]: value });
 const React = await import("react");
 const { act, createElement: h } = React;
 const { createRoot } = await import("react-dom/client");

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { Window } from "happy-dom";
 import type { Bootstrap } from "../modules/shared/types";
+import type { CommandAnswer } from "../modules/shared/command-answer";
 
 async function workspaceFeatures(t: TestContext) {
   const win = new Window({ url: "https://flowplan.test/" });
@@ -45,7 +46,7 @@ async function workspaceFeatures(t: TestContext) {
     }
   });
   const requests: unknown[] = [];
-  const render = (id: string, role: "owner" | "editor", response?: Promise<unknown>) => act(async () => {
+  const render = (id: string, role: "owner" | "editor", response?: Promise<CommandAnswer>) => act(async () => {
     const workspace = { id, role, name: id, icon: "" };
     const boot: Bootstrap = {
       workspace, workspaces: [workspace], spaces: [], pages: [], favorites: [], members: [], notifications: [],
@@ -74,8 +75,8 @@ async function workspaceFeatures(t: TestContext) {
 
 test("only owners can switch off content, with a count or a generic confirmation on failure", async (t) => {
   const { act, render, toggle, tick, requests, questions } = await workspaceFeatures(t);
-  const first = Promise.withResolvers<unknown>();
-  const second = Promise.withResolvers<unknown>();
+  const first = Promise.withResolvers<CommandAnswer>();
+  const second = Promise.withResolvers<CommandAnswer>();
   await render("first", "editor");
   assert.equal(toggle("whiteboards").disabled, true);
   assert.deepEqual(requests, []);
@@ -104,7 +105,7 @@ test("only owners can switch off content, with a count or a generic confirmation
 
 test("a stalled count or bootstrap unlocks switches after five seconds and ignores a late answer", async (t) => {
   const { act, render, toggle, tick, questions, requests } = await workspaceFeatures(t);
-  const stalled = Promise.withResolvers<unknown>();
+  const stalled = Promise.withResolvers<CommandAnswer>();
   await render("slow", "owner", stalled.promise);
   await tick(4_999);
   assert.equal(toggle("whiteboards").disabled, true);
@@ -121,8 +122,8 @@ test("a stalled count or bootstrap unlocks switches after five seconds and ignor
 
 test("changing workspace starts a fresh wait and ignores the previous response", async (t) => {
   const { act, render, toggle, tick, questions } = await workspaceFeatures(t);
-  const previous = Promise.withResolvers<unknown>();
-  const current = Promise.withResolvers<unknown>();
+  const previous = Promise.withResolvers<CommandAnswer>();
+  const current = Promise.withResolvers<CommandAnswer>();
   await render("previous", "owner", previous.promise);
   await tick(4_000);
   await render("current", "owner", current.promise);
@@ -144,14 +145,14 @@ test("the count timer is cleared on completion, workspace change and unmount", a
     return timer;
   };
   const cleared = (timer: ReturnType<typeof countTimer>) => stop.mock.calls.some((call) => call.arguments[0] === timer);
-  const first = Promise.withResolvers<unknown>();
+  const first = Promise.withResolvers<CommandAnswer>();
   await render("first", "owner", first.promise);
   const loading = countTimer();
   assert.equal(cleared(loading), false);
   await act(async () => first.resolve({ counts: {} }));
   assert.equal(cleared(loading), true);
 
-  const stalled = Promise.withResolvers<unknown>();
+  const stalled = Promise.withResolvers<CommandAnswer>();
   await render("second", "owner", stalled.promise);
   const previous = countTimer();
   assert.equal(cleared(previous), false);

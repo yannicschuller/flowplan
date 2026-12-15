@@ -410,10 +410,9 @@ function PaletteBody({
   const previewItem = activeItem?.kind === "recent" || activeItem?.kind === "result" ? activeItem : null;
   const showPreview = roomForPreview && preview && previewItem;
   // The highlight starts at the top whenever the rows change.
-  const rows = [query, searchResults, kind, space, noDays];
-  const [highlightedRows, setHighlightedRows] = useState(rows);
-  if (rows.some((value, i) => !Object.is(value, highlightedRows[i]))) {
-    setHighlightedRows(rows);
+  const [activeFor, setActiveFor] = useState({ query, searchResults, kind, space, noDays });
+  if (activeFor.query !== query || activeFor.searchResults !== searchResults || activeFor.kind !== kind || activeFor.space !== space || activeFor.noDays !== noDays) {
+    setActiveFor({ query, searchResults, kind, space, noDays });
     setActive(0);
   }
   // The highlighted row stays in view. Only the list scrolls, and only once

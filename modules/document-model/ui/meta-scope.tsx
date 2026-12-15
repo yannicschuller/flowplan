@@ -11,6 +11,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { TagSymbol } from "@/modules/document-model/ui/tag-symbol";
 import { defaultChoice, planFrom, type ForeignMeta, type MetaChoice, type MetaPlan } from "@/modules/document-model/meta-scope";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 type SpaceRef = { id: string; name: string };
 
@@ -151,7 +152,7 @@ export function MetaResolveDialog({
   items: ForeignMeta[];
   target: string;
   confirm: string;
-  onConfirm: (plan: MetaPlan) => Promise<unknown> | unknown;
+  onConfirm: (plan: MetaPlan) => CommandAnswer | Promise<CommandAnswer>;
   onClose: () => void;
 }) {
   const t = useT();

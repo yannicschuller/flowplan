@@ -6,6 +6,7 @@ import { DatePart } from "./date-part";
 import { useEffectEvent, useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 import {
   browserZone,
   dateInZone,
@@ -39,7 +40,7 @@ export default function DateInput({
   // false: no "Jetzt" button (a property's fixed default value, which has
   // its own dynamic "Jetzt" choice, modules/databases/ui/field-default-editor.tsx).
   now?: boolean;
-  onChange: (value: string) => void | Promise<unknown>;
+  onChange: (value: string) => void | Promise<CommandAnswer>;
   commit?: "blur" | "change";
 }) {
   const t = useT();

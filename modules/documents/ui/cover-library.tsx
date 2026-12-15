@@ -53,6 +53,12 @@ export function CoverLibrary({
   const list = useRef<HTMLUListElement>(null);
   const failed = t("Die Bildbibliothek hat nicht geantwortet.", "The image library did not answer.");
 
+  const loadKey = JSON.stringify([pageId, shown.q, shown.page]);
+  const [loadSeen, setLoadSeen] = useState(loadKey);
+  if (loadSeen !== loadKey) {
+    setLoadSeen(loadKey);
+    setLoading(true);
+  }
   const search = useCallback(async (signal: AbortSignal) => {
     const params = new URLSearchParams({ pageId, resultPage: String(shown.page) });
     if (shown.q) params.set("q", shown.q);
@@ -63,7 +69,6 @@ export function CoverLibrary({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, shown.q, shown.page]);
   useAbortableTask(search, {
-    onStart: () => setLoading(true),
     onSuccess: (result) => {
       setPhotos(result.photos);
       setMore(result.more);

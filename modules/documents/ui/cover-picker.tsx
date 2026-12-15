@@ -34,6 +34,7 @@ import { COVER_DRAWING_NAME, inkFromPng, isCoverDrawing } from "@/modules/docume
 import { coverCredit } from "@/modules/ui/cover-credit";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import type { InkDoc } from "@/modules/shared/ink/model";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The drawing canvas, loaded only when "Zeichnen" is chosen.
 const CoverDraw = dynamic(() => import("./cover-draw"), { ssr: false });
@@ -90,7 +91,7 @@ function CoverForm({
   onClose: () => void;
   // Moves the file to the trash (file.delete with unusedOnly); throws on
   // failure. Without it the dialog offers no removal.
-  removeImage?: (fileId: string) => Promise<unknown>;
+  removeImage?: (fileId: string) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const active = useDocumentScope(page.id);
@@ -103,9 +104,9 @@ function CoverForm({
   // between; with a choice made, its base stays and saving says so.
   const live = pageAppearance(page);
   const touched = cover !== base.cover || position !== base.coverPosition;
-  const [seenLive, setSeenLive] = useState({ cover: live.cover, coverPosition: live.coverPosition });
-  if (seenLive.cover !== live.cover || seenLive.coverPosition !== live.coverPosition) {
-    setSeenLive({ cover: live.cover, coverPosition: live.coverPosition });
+  const [liveSeen, setLiveSeen] = useState({ cover: live.cover, coverPosition: live.coverPosition });
+  if (liveSeen.cover !== live.cover || liveSeen.coverPosition !== live.coverPosition) {
+    setLiveSeen({ cover: live.cover, coverPosition: live.coverPosition });
     if (!touched && (live.cover !== base.cover || live.coverPosition !== base.coverPosition)) {
       setBase(live);
       setCover(live.cover);

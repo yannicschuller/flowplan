@@ -328,9 +328,13 @@ function EmbedPicker({
   useLayoutSync(() => {
     if (!pageId) input.current?.focus({ preventScroll: true });
   }, [pageId]);
+  const [outlineFor, setOutlineFor] = useState(chosen);
+  if (outlineFor !== chosen) {
+    setOutlineFor(chosen);
+    setOutline(null);
+  }
   const loadOutline = useCallback(async () => (chosen ? (await fetchEmbed(chosen, "", "", undefined, true)).outline || [] : null), [chosen]);
   useAbortableTask(loadOutline, {
-    onStart: () => setOutline(null),
     onSuccess: (found) => {
       if (found) setOutline(found);
     },

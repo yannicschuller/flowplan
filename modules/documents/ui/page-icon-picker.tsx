@@ -14,6 +14,7 @@ import { hasOwnIcon } from "@/modules/document-model/page-link-icons";
 import type { Page } from "@/modules/shared/types";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 const IconChoice = dynamic(() => loadView(() => import("@/modules/ui/ui/icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
@@ -30,7 +31,7 @@ export function PageIconPicker({
   images: PageImage[];
   onClose: () => void;
   // Runs the command; a falsy result (refused) keeps the dialog open.
-  act: (body: Record<string, unknown>) => Promise<unknown>;
+  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const current = useDocumentScope(open && page ? page.id : "");

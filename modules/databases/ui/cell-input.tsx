@@ -1,5 +1,6 @@
 "use client";
 import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { util } from "zod";
 import { choiceChipClass, optionColor } from "@/modules/database-model/option-colors";
@@ -176,7 +177,7 @@ function CellInputBody({
   members: Pick<MemberProfile, "id" | "name">[];
   related: Record<string, RelationRow[]>;
   disabled?: boolean;
-  onChange: (v: Row["cells"][string]) => void | ReturnType<CommandRunner>;
+  onChange: (v: Row["cells"][string]) => void | Promise<CommandAnswer>;
 }) {
   const t = useT();
   const sprints = useSprints();

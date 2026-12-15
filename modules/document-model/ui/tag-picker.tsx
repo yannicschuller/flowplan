@@ -17,6 +17,7 @@ import { tagLabel, tagPath } from "@/modules/shared/tag-paths";
 import { rankTags } from "../tag-suggest";
 import { foldName } from "@/modules/shared/fold-name";
 import { PAGE_TAG_COLORS, type PageTag, type PageTagColor, type WorkspaceTaxonomy } from "@/modules/document-model/page-properties";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // A tag as a coloured chip, with its icon (#948); with `onOpen` a button
 // to its view. A deep path shows shortened ("…/Skin/Eczema", #1045), whole
@@ -73,7 +74,7 @@ export function TagPicker({
 }: {
   taxonomy: Pick<WorkspaceTaxonomy, "tags" | "createTags">;
   exclude: string[];
-  onPick: (ref: string, scope?: "workspace", color?: PageTagColor) => Promise<unknown> | unknown;
+  onPick: (ref: string, scope?: "workspace", color?: PageTagColor) => CommandAnswer | Promise<CommandAnswer>;
   onClose: () => void;
   createScopes?: { spaceName?: string; workspace: boolean };
   spaces?: { id: string; name: string }[];

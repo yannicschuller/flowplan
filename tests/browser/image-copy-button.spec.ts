@@ -33,16 +33,9 @@ async function imagePage(page: import("@playwright/test").Page) {
   return { pageId, src: (await upload.json()).url as string };
 }
 
-fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page }) => {
+fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page, baseURL }) => {
   test.setTimeout(150_000);
-  await page.addInitScript(() => {
-    const w = Object.assign(window, { __copied: new Array<string>() });
-    Object.assign(window, { ClipboardItem: class { constructor(public items: Record<string, Blob>) {} } });
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { write: async (items: { items: Record<string, Blob> }[]) => { w.__copied.push(...Object.keys(items[0].items)); }, writeText: async () => {} },
-    });
-  });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   const { pageId, src } = await imagePage(page);
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -58,12 +51,10 @@ fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page }
   const image = editor.locator("img").first();
   await expect(image).toBeVisible();
   await image.click();
+  await page.evaluate(() => navigator.clipboard.writeText("before the copy"));
   await page.getByRole("toolbar", { name: "Textformatierung" }).getByRole("button", { name: "Bild kopieren" }).click();
   await expect(page.getByText("Bild kopiert")).toBeVisible();
-  expect(await page.evaluate(() => {
-    const w: Window & { __copied?: string[] } = window;
-    return w.__copied;
-  })).toEqual(["image/png"]);
+  expect(await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types))).toEqual(["image/png"]);
 });
 
 test("pinch-to-zoom is off in the app and stays on in the browser", async ({ page, browser }) => {

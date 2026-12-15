@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ChatCircle, Quotes } from "@phosphor-icons/react";
@@ -17,6 +17,7 @@ import { cn } from "@/modules/ui/cn";
 import { COMMENT, COMMENT_MAIN } from "./comment-parts";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The replies and the reply field of a text comment (#450): loaded with the
 // first text comment shown here.
@@ -43,7 +44,7 @@ export function CommentHub({
   comments: Comment[];
   textComments: boolean;
   canResolve: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: Record<string, unknown>) => Promise<CommandAnswer>;
   time: (value: string) => string;
 }) {
   const t = useT();
@@ -51,13 +52,20 @@ export function CommentHub({
     [kind, setKind] = useState<"all" | "page" | "text">("all"),
     [status, setStatus] = useState<"open" | "resolved" | "all">("open"),
     [error, setError] = useState("");
-  const load = useCallback(async () => {
-    if (!textComments) return setThreads([]);
-    try {
-      setThreads(await api<InlineThread[]>(threadsUrl(pageId)));
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const [threadsFor, setThreadsFor] = useState({ pageId, textComments });
+  if (threadsFor.pageId !== pageId || threadsFor.textComments !== textComments) {
+    setThreadsFor({ pageId, textComments });
+    if (!textComments) setThreads([]);
+  }
+  const latestThreadLoad = useRef(0);
+  const load = useCallback(() => {
+    const run = ++latestThreadLoad.current;
+    if (!textComments) return Promise.resolve();
+    return api<InlineThread[]>(threadsUrl(pageId))
+      .then((list) => {
+        if (run === latestThreadLoad.current) setThreads(list);
+      })
+      .catch((e) => setError((e as Error).message));
   }, [pageId, textComments]);
   useAbortableTask(load, { onError: (e) => setError(e.message) });
   useSubscription(() => (textComments ? watchThreads(pageId, undefined, () => void load()) : () => {}), [load, pageId, textComments]);

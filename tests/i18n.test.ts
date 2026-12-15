@@ -108,24 +108,20 @@ test("notifications are shown in the reader's language", async () => {
   assert.equal(englishMessage("Heute fällig: Bericht (Plan) („Woche“)"), "Due today: Bericht (Plan) (“Woche”)");
 });
 
-test("server catalogues load on first use: English before, the language after, once", async () => {
+test("server catalogues load on first use: English before, the language after, once", async (t) => {
   const { ensureCatalog, catalogScript } = await import("../modules/i18n/i18n-catalogs-server");
   const { registeredCatalog } = await import("../modules/i18n/i18n-catalogs");
   // Nothing loaded at start (cleanup.mjs only sets up the loader) …
   assert.equal(registeredCatalog("zh"), undefined);
   // … a synchronous text before the catalogue is English, not an error …
-  const warn = console.warn;
-  const warned: string[] = [];
-  console.warn = (...args: unknown[]) => {
-    warned.push(args.join(" "));
-    return undefined;
-  };
+  const warnings = t.mock.method(console, "warn");
   try {
     assert.equal(translate("zh")("Anmelden", "Sign in"), "Sign in");
     translate("zh")("Abmelden", "Sign out");
   } finally {
-    console.warn = warn;
+    warnings.mock.restore();
   }
+  const warned = warnings.mock.calls.map((call) => call.arguments.join(" "));
   assert.equal(warned.length, 1, "logged once");
   assert.match(warned[0], /"zh"/);
   // … and the miss loads it; ensureCatalog hands out the same one.

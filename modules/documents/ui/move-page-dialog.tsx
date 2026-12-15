@@ -98,11 +98,14 @@ export function MovePageDialog({
     };
   }, [open, known]);
   const foreign = workspaceId !== currentWorkspace;
+  const otherKey = JSON.stringify([open, foreign, workspaceId]);
+  const [otherSeen, setOtherSeen] = useState(otherKey);
+  if (otherSeen !== otherKey) {
+    setOtherSeen(otherKey);
+    if (open && foreign) setOther(null);
+  }
   const loadOther = useCallback(async () => (open && foreign ? api<Place>(`/api/bootstrap?workspace=${workspaceId}`) : null), [open, foreign, workspaceId]);
   useAbortableTask(loadOther, {
-    onStart: () => {
-      if (open && foreign) setOther(null);
-    },
     onSuccess: (b) => {
       if (!b) return;
       setOther({ spaces: b.spaces, pages: b.pages });
@@ -147,6 +150,11 @@ export function MovePageDialog({
   // A space of the chosen workspace (its spaces may still be loading).
   const spaceReady = !!place?.spaces.some((s) => s.id === spaceId && !s.deleted_at);
   const parentDatabase = parents.find((p) => p.id === parentId && p.kind === "database");
+  const [recordsFor, setRecordsFor] = useState({ open, parentDatabase });
+  if (recordsFor.open !== open || recordsFor.parentDatabase !== parentDatabase) {
+    setRecordsFor({ open, parentDatabase });
+    setRecords(null);
+  }
   const loadRecords = useCallback(async () => {
     if (!open || !parentDatabase) return null;
     // The records the person may edit (only those take sub-pages).
@@ -158,7 +166,6 @@ export function MovePageDialog({
       .sort((a, b) => a.title.localeCompare(b.title));
   }, [open, parentDatabase]);
   useAbortableTask(loadRecords, {
-    onStart: () => setRecords(null),
     onSuccess: (rows) => {
       if (rows) setRecords(rows);
     },

@@ -391,7 +391,7 @@ async function renameTagBranch(user: Identity, workspaceId: string, renames: Bra
 }
 
 // `write` is the command's page check (editor rights, journal PIN, lock).
-export async function pagePropertiesCommand(user: Identity, action: string, input: Record<string, unknown>, write: () => (Page) | Promise<Page>): Promise<unknown> {
+export async function pagePropertiesCommand(user: Identity, action: string, input: Record<string, unknown>, write: () => (Page) | Promise<Page>) {
   switch (action) {
     // { pageId, tags?: [id or name], addTags?, removeTags?, values?: { id or name: value | null } }
     case "page.properties": {
@@ -608,7 +608,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
   throw new HttpError(400, "Unbekannte Aktion.");
 }
 // A value of one type as the next type would take it (text ↔ select …).
-export function convertValue(from: PagePropertyDef, to: PagePropertyDef, value: unknown): unknown {
+export function convertValue(from: PagePropertyDef, to: PagePropertyDef, value: unknown): PageMeta["values"][string] {
   if (from.type === to.type) return value;
   if (to.type === "multiselect") return Array.isArray(value) ? value : [String(value)];
   if (Array.isArray(value)) return to.type === "select" ? value[0] : value.join(", ");

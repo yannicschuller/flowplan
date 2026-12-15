@@ -52,7 +52,7 @@ let baseline = 0;
 let mapped = 0;
 let rejected = false;
 if (target === "modules/ai/settings.ts") {
-  const saveInstanceAi = mod.saveInstanceAi as (user: unknown, raw: unknown) => Promise<unknown>;
+  const saveInstanceAi = mod.saveInstanceAi as (user: unknown, raw: unknown) => Promise<object>;
   try {
     await saveInstanceAi({ id: `${actor}-nonadmin`, isAdmin: false, groups: [] }, { settings: { enabled: false, provider: null } });
   } catch {

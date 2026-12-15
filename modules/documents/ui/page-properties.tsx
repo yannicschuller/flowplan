@@ -69,8 +69,9 @@ import type { Field, Page, User } from "@/modules/shared/types";
 import { docsLanguage } from "@/modules/i18n/i18n";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { useLinkedDatabasesOf } from "@/modules/databases/ui/linked-database-registry";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
-type Act = (b: Record<string, unknown>) => Promise<unknown>;
+type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
 
 export const TYPE_ICONS: Record<PagePropertyType, Icon> = {
@@ -181,12 +182,6 @@ export function PagePropertyBar({
   const chevronRef = useRef<HTMLButtonElement>(null);
   const propertyTrigger = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<"summary" | "chevron" | null>(null);
-  const [shownPage, setShownPage] = useState(page.id);
-  if (shownPage !== page.id) {
-    setShownPage(page.id);
-    setAdded([]);
-    setTagging(false);
-  }
   useLayoutSync(() => {
     const target = fold.collapsed ? summaryRef.current : chevronRef.current;
     if (focusAfter.current !== (fold.collapsed ? "summary" : "chevron")) return;
@@ -196,8 +191,11 @@ export function PagePropertyBar({
   const ready = !!taxonomy && !!meta;
   const visibleCount = ready ? visibleProperties(taxonomy.properties, meta.values).length : 0;
   const stored = sessionChoices.get(choiceKey) ?? collapsedChoice ?? null;
-  if (fold.pageId !== page.id) setFold({ pageId: page.id, collapsed: null, moved: false });
-  else if (ready && (fold.collapsed === null || (!fold.moved && fold.choice !== stored)))
+  if (fold.pageId !== page.id) {
+    setFold({ pageId: page.id, collapsed: null, moved: false });
+    setAdded([]);
+    setTagging(false);
+  } else if (ready && (fold.collapsed === null || (!fold.moved && fold.choice !== stored)))
     setFold({ ...fold, collapsed: isBarCollapsed(stored, visibleCount), choice: stored });
   if (!taxonomy || !meta) return null;
   const tags = meta.tags.map((tid) => everything!.tags.find((x) => x.id === tid)).filter((x): x is PageTag => !!x);
@@ -416,7 +414,7 @@ function PropertyRow({
   meta: PageMeta;
   members: Member[];
   editable: boolean;
-  onChange: (value: unknown) => Promise<unknown>;
+  onChange: (value: unknown) => Promise<CommandAnswer>;
   onRemove: () => void;
 }) {
   const t = useT();

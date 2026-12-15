@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { Window } from "happy-dom";
 import { BUILD_HEADER, BUILD_META, CHECK_EVENT, CHECK_GAP, FRESH_PARAM, HEAL_KEY, HEAL_WINDOW, RETURN_GAP, STALE_BUILD_EVENT, STALE_CHUNK_EVENT, START_WINDOW, healStep, noticeBuild, selfHealScript } from "../modules/platform/stale-copy";
 
 test("the page reloads once when its files are gone, then shows a message", () => {
@@ -469,13 +470,17 @@ test("#182: in the desktop app the reload clears the window's HTTP cache first",
   assert.equal(p.replaced.length, 1);
 });
 
-test("#182: the app's answers name the server's build", () => {
+test("#182: the app's answers name the server's build", async () => {
   const events: string[] = [];
-  const saved = { document: globalThis.document, window: globalThis.window };
-  Object.assign(globalThis, {
-    document: { querySelector: (selector: string) => (selector === `meta[name="${BUILD_META}"]` ? { content: "A" } : null) },
-    window: { dispatchEvent: (event: Event) => events.push(event.type) },
-  });
+  const win = new Window({ url: "https://flowplan.test/" });
+  const meta = win.document.createElement("meta");
+  meta.setAttribute("name", BUILD_META);
+  meta.setAttribute("content", "A");
+  win.document.head.appendChild(meta);
+  for (const type of [CHECK_EVENT, STALE_BUILD_EVENT, STALE_CHUNK_EVENT]) win.addEventListener(type, (event) => events.push(event.type));
+  const browser = { document: win.document, window: win, Event: win.Event };
+  const saved = Object.keys(browser).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  for (const [key, value] of Object.entries(browser)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   try {
     const answer = (build: string | null) => ({ get: (name: string) => (name === BUILD_HEADER ? build : null) });
     noticeBuild(answer("A"));
@@ -484,7 +489,11 @@ test("#182: the app's answers name the server's build", () => {
     noticeBuild(answer("B"));
     assert.deepEqual(events, [STALE_BUILD_EVENT]);
   } finally {
-    Object.assign(globalThis, saved);
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await win.happyDOM.close();
   }
   assert.match(readFileSync("modules/ui/ui/ui.tsx", "utf8"), /noticeBuild\(r\.headers\);\n  let data;/);
   for (const file of ["app/error.tsx", "app/global-error.tsx", "modules/ui/ui/view-fallback.tsx"])

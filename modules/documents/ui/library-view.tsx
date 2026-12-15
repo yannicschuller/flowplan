@@ -37,6 +37,7 @@ import {
   type LibraryEntry,
 } from "@/modules/document-model/library";
 import type { Page, Space } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 type Hit = { id: string; rowId?: string; title: string; pageTitle?: string; icon: string; kind: string; snippet: string };
 type T = ReturnType<typeof useT>;
@@ -91,7 +92,7 @@ export default function LibraryView({
   // "Wer sieht dieses Buch?": the book page's sharing.
   onShareBook?: (pageId: string) => void;
   // Renames a book or chapter (#421): its page's title.
-  onRename?: (pageId: string, title: string) => Promise<unknown>;
+  onRename?: (pageId: string, title: string) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const books = useMemo(() => libraryBooks(pages, space.id), [pages, space.id]);
@@ -264,7 +265,7 @@ function BookHeader({
   visits: { pageId: string; seenAt: number }[];
   clock: number | null;
   onShare?: () => void;
-  onRename?: (pageId: string, title: string) => Promise<unknown>;
+  onRename?: (pageId: string, title: string) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -324,7 +325,7 @@ function ChapterHeader({
   chapter: LibraryChapter<Page>;
   space: Space;
   pages: Page[];
-  onRename?: (pageId: string, title: string) => Promise<unknown>;
+  onRename?: (pageId: string, title: string) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const start = useMemo(() => firstPage(pages, space.id, chapter.page.id), [pages, space.id, chapter.page.id]);
@@ -357,7 +358,7 @@ function ChapterHeader({
 // The title of a book or chapter, renamed in place (#421): the pencil (for
 // those who may edit) turns it into a field; Enter or leaving it saves, Esc
 // keeps the old title. An empty title is not saved.
-function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageId: string, title: string) => Promise<unknown>; label: string }) {
+function LibraryTitle({ page, onRename, label }: { page: Page; onRename?: (pageId: string, title: string) => Promise<CommandAnswer>; label: string }) {
   const t = useT();
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -438,13 +439,17 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
   const key = JSON.stringify([useQuerySession()?.accountId, page.workspace_id, page.id]);
   const [text, setText] = useState(() => texts.get(key) ?? null);
   // The kept one at once, the current one (edited meanwhile?) after it.
+  const [textFor, setTextFor] = useState(key);
+  if (textFor !== key) {
+    setTextFor(key);
+    setText(texts.get(key) ?? null);
+  }
   const loadText = useCallback(async (signal: AbortSignal) => {
     const r = await fetch(`/api/pages/${page.id}`, { signal });
     const data: { html?: string; encrypted?: unknown } | null = r.ok ? await r.json() : null;
     return { key, value: data ? { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted } : null };
   }, [key, page.id]);
   useAbortableTask(loadText, {
-    onStart: () => setText(texts.get(key) ?? null),
     onSuccess: ({ key: loadedKey, value }) => {
       if (!value) {
         texts.delete(loadedKey);

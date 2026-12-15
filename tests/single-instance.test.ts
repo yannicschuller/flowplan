@@ -28,7 +28,7 @@ test("SQLite, or cluster mode: no lock, no warning", { skip: onPostgres && "Post
   assert.equal(guard.singleInstanceHeld(), false);
 });
 
-test("PostgreSQL without cluster mode: the second instance warns until the first one stops", { skip: !onPostgres && "needs PostgreSQL" }, async () => {
+test("PostgreSQL without cluster mode: the second instance warns until the first one stops", { skip: !onPostgres && "needs PostgreSQL" }, async (t) => {
   assert.equal(guard.singleInstanceGuarded(), true);
   process.env.FLOWPLAN_CLUSTER = "1";
   assert.equal(guard.singleInstanceGuarded(), false, "cluster mode has its leader instead");
@@ -39,17 +39,14 @@ test("PostgreSQL without cluster mode: the second instance warns until the first
   try {
     await first.query("SELECT pg_advisory_lock(hashtextextended($1,0))", [guard.singleInstanceLockKey()]);
     const errors: string[] = [];
-    const error = console.error;
-    console.error = (line: string) => {
-      errors.push(String(line));
-      return undefined;
-    };
+    const firstCheck = t.mock.method(console, "error");
     let held: boolean;
     try {
       held = await guard.checkSingleInstance();
     } finally {
-      console.error = error;
+      firstCheck.mock.restore();
     }
+    errors.push(...firstCheck.mock.calls.map((call) => String(call.arguments[0])));
     assert.equal(held, false);
     assert.match(errors.join("\n"), /ANOTHER FLOWPLAN INSTANCE IS RUNNING AGAINST THIS DATABASE WITHOUT CLUSTER MODE/);
     assert.match(errors.join("\n"), /FLOWPLAN_CLUSTER=1/);
@@ -60,29 +57,21 @@ test("PostgreSQL without cluster mode: the second instance warns until the first
     assert.deepEqual((await systemOverview()).secondInstances.map((i) => i.instance), ["second-one"]);
     const since = seen[0].since;
     // Checked again: still waiting, the same start, logged only once.
-    console.error = (line: string) => {
-      errors.push(String(line));
-      return undefined;
-    };
+    const secondCheck = t.mock.method(console, "error");
     const before = errors.length;
     try {
       assert.equal(await guard.checkSingleInstance(), false);
     } finally {
-      console.error = error;
+      secondCheck.mock.restore();
     }
+    errors.push(...secondCheck.mock.calls.map((call) => String(call.arguments[0])));
     assert.equal(errors.length, before, "not logged on every check");
     assert.equal((await guard.secondInstances())[0].since, since);
     // A record not renewed for two minutes is of an instance that is gone.
     assert.deepEqual(await guard.secondInstances(Date.now() + guard.SINGLE_INSTANCE_STALE_MS + 1000), []);
     // The first instance stops: the lock is taken, the warning ends.
     await first.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [guard.singleInstanceLockKey()]);
-    const log = console.log;
-    console.log = () => {};
-    try {
-      assert.equal(await guard.checkSingleInstance(), true);
-    } finally {
-      console.log = log;
-    }
+    assert.equal(await guard.checkSingleInstance(), true);
     assert.equal(guard.singleInstanceHeld(), true);
     assert.deepEqual(await guard.secondInstances(), []);
     // Now the other one cannot get it …

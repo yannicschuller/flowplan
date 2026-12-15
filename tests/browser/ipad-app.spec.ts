@@ -7,9 +7,13 @@ import { test, expect, type Page } from "@playwright/test";
 type Calls = { shortcuts: { action: string; title: string; input: string; modifiers: string[]; hidden?: boolean }[][]; windows: string[] };
 
 async function asIPadApp(page: Page) {
+  // The bridge alone leaves Mod bound to the runner's OS (device-os.ts): Chromium reports iPadOS.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setUserAgentOverride", {
+    userAgent: await page.evaluate(() => navigator.userAgent),
+    userAgentMetadata: { platform: "iPadOS", platformVersion: "18.0", architecture: "", model: "iPad", mobile: false },
+  });
   await page.addInitScript(() => {
-    // The bridge alone leaves Mod bound to the runner's OS (device-os.ts).
-    Object.defineProperty(navigator, "userAgentData", { value: { platform: "iPadOS" } });
     const calls: Calls = { shortcuts: [], windows: [] };
     Object.assign(window, { __app: calls });
     const bridge = {

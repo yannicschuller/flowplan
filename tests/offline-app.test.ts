@@ -22,8 +22,21 @@ import { refreshOffline, setOfflineBudget, setOfflineKeep, storeApp } from "../m
 import { offlineMarker } from "../modules/ui/offline-marker";
 import { appCopyHolds } from "../modules/offline/offline-assets";
 import { GB } from "../modules/shared/offline-keep";
+import { pageOrigin } from "./helpers/page-origin";
 
 const ORIGIN = "https://flowplan.example";
+
+function installGlobals(window: EventTarget, fetch: Awaited<ReturnType<typeof pageOrigin>>["fetch"]) {
+  const before = ["window", "fetch"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  Object.assign(globalThis, { window });
+  Object.defineProperty(globalThis, "fetch", { configurable: true, writable: true, value: fetch });
+  return () => {
+    for (const [key, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  };
+}
 
 class WorkerScope extends EventTarget {
   location = { origin: ORIGIN };
@@ -267,9 +280,8 @@ test("pictures of the copy that fail to load are shown from it", async (t) => {
 
 test("the app's files are stored through the app's bridge like into Cache Storage", async () => {
   const bridge = new FakeBridge();
-  const saved = { window: globalThis.window, fetch: globalThis.fetch };
-  Object.assign(globalThis, { window: Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true }) });
-  globalThis.fetch = async (path) => new Response(`body of ${String(path)}`);
+  const server = await pageOrigin((path) => new Response(`body of ${path}`));
+  const restore = installGlobals(Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true }), server.fetch);
   try {
     await bridge.put("flowplan-static-B1", "/_next/static/chunks/shared.js", await responseEntry(new Response("shared")));
     const app = await storeApp(
@@ -281,7 +293,8 @@ test("the app's files are stored through the app's bridge like into Cache Storag
     assert.equal(entryResponse((await bridge.match("flowplan-static-B2", "/_next/static/chunks/shared.js"))!).status, 200);
     assert.equal(await entryResponse((await bridge.match(null, "/_next/static/chunks/editor.js"))!).text(), "body of /_next/static/chunks/editor.js");
   } finally {
-    Object.assign(globalThis, saved);
+    restore();
+    await server.close();
   }
 });
 
@@ -291,19 +304,17 @@ test("the app's files are stored through the app's bridge like into Cache Storag
 // of a copy that stands still while the settings jump back.
 test("a refresh through the app's bridge, and a device without room for it", async () => {
   const bridge = new FakeBridge();
-  const saved = { window: globalThis.window, fetch: globalThis.fetch };
-  Object.assign(globalThis, { window: Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true }) });
   const space = "5a1e3c2d-0000-4000-8000-000000000001";
   const page = "5a1e3c2d-0000-4000-8000-0000000000a1";
-  globalThis.fetch = async (input) => {
-    const path = String(input);
+  const server = await pageOrigin((path) => {
     if (path.startsWith("/api/bootstrap")) return Response.json({ user: { id: "u1" }, workspace: { id: "w1" }, spaces: [{ id: space }], pages: [{ id: page, space_id: space, parent_id: null }] });
     if (path.startsWith("/api/offline/changes")) return Response.json({ now: "2026-11-22T10:00:00.000Z", full: true, pages: [page], changed: [], rows: {}, study: [] });
     if (path === "/api/offline/assets") return Response.json({ build: "B9", version: "0.11.0", files: [{ path: "/_next/static/chunks/editor.js", size: 10 }], bytes: 10 });
     if (path === `/api/pages/${page}`) return Response.json({ page: { id: page }, html: "<p>Hallo</p>" });
     if (path === "/") return new Response("<html></html>", { headers: { "content-type": "text/html" } });
     return new Response(`body of ${path}`);
-  };
+  });
+  const restore = installGlobals(Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true }), server.fetch);
   try {
     await bridge.put("flowplan-settings", "/__flowplan-offline", await responseEntry(Response.json({ user: "u1", since: 1, workspace: "w1" })));
     // With room: the storage per space and this build's files.
@@ -328,7 +339,8 @@ test("a refresh through the app's bridge, and a device without room for it", asy
     assert.equal(marker.budget, GB);
     assert.deepEqual(marker.keep, [{ kind: "space", id: space }]);
   } finally {
-    Object.assign(globalThis, saved);
+    restore();
+    await server.close();
   }
 });
 

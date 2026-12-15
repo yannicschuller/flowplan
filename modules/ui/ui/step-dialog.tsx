@@ -30,6 +30,7 @@ import { ArrowLeft, CheckCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "./ui";
 import { confirmDanger } from "./confirm-dialog";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 export type StepDialogStep = {
   // Stable id (data-step on the step's section).
@@ -53,7 +54,7 @@ export type StepDialogProps = {
   title: string;
   steps: StepDialogStep[];
   // Called by the primary button when it submits, and by Enter.
-  onSubmit: () => void | Promise<unknown>;
+  onSubmit: () => void | Promise<CommandAnswer>;
   // Closes the dialog (after the question when `dirty`).
   onClose: () => void;
   // The primary button's label where it submits (default "Fertig").

@@ -2,22 +2,14 @@
 // modules/document-model/discovery-panels-prefs.ts): what applies comes with the bootstrap –
 // the person's choice, else the workspace's default, else on – and this
 // device's "off" from before 0.14.1 becomes the account's choice once.
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { Window } from "happy-dom";
 
-const store = new Map<string, string>();
-const fakeStorage = {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => {
-    store.set(key, String(value));
-    return undefined;
-  },
-  removeItem: (key: string) => {
-    store.delete(key);
-    return undefined;
-  },
-};
-Object.assign(globalThis, { localStorage: fakeStorage });
+const win = new Window({ url: "https://flowplan.test/" });
+const store = win.localStorage;
+for (const [key, value] of Object.entries({ localStorage: store })) Object.assign(globalThis, { [key]: value });
+after(() => win.happyDOM.close());
 const prefs = await import("../modules/document-model/discovery-panels-prefs");
 const { ALL_PANELS_ON, ALL_PANELS_OFF, LEGACY_HIDDEN_KEY } = await import("../modules/shared/discovery-panels");
 
@@ -36,7 +28,7 @@ const recorder = (fail = false) => {
 
 test("the device's old off holds from the first bootstrap and is taken over once for all three panels", async () => {
   assert.equal(LEGACY_HIDDEN_KEY, "flowplan.discovery-panels-hidden");
-  store.set(LEGACY_HIDDEN_KEY, "true");
+  store.setItem(LEGACY_HIDDEN_KEY, "true");
   const boot = { shown: on, own: null, workspace: on };
   prefs.primeDiscoveryPanels(boot);
   assert.deepEqual(prefs.discoveryPanels(), off, "nothing loads before the save");
@@ -45,24 +37,24 @@ test("the device's old off holds from the first bootstrap and is taken over once
   const failing = recorder(true);
   await prefs.takeOverDeviceChoice(failing.mutate, boot);
   assert.equal(failing.calls.length, 1);
-  assert.equal(store.get(LEGACY_HIDDEN_KEY), "true");
+  assert.equal(store.getItem(LEGACY_HIDDEN_KEY), "true");
   assert.deepEqual(prefs.discoveryPanels(), off);
 
   const { calls, mutate } = recorder();
   await prefs.takeOverDeviceChoice(mutate, boot);
   assert.deepEqual(calls, [{ action: "profile.discoveryPanels", discoveryPanels: off }]);
-  assert.equal(store.has(LEGACY_HIDDEN_KEY), false, "removed after the save");
+  assert.equal(store.getItem(LEGACY_HIDDEN_KEY), null, "removed after the save");
   await prefs.takeOverDeviceChoice(mutate, boot);
   assert.equal(calls.length, 1, "only once");
 });
 
 test("a choice the account already has is kept; the old key just goes", async () => {
-  store.set(LEGACY_HIDDEN_KEY, "true");
+  store.setItem(LEGACY_HIDDEN_KEY, "true");
   const { calls, mutate } = recorder();
   const boot = { shown: on, own: on, workspace: on };
   await prefs.takeOverDeviceChoice(mutate, boot);
   assert.equal(calls.length, 0);
-  assert.equal(store.has(LEGACY_HIDDEN_KEY), false);
+  assert.equal(store.getItem(LEGACY_HIDDEN_KEY), null);
   prefs.setDiscoveryPanelsFromServer(boot);
   assert.deepEqual(prefs.discoveryPanels(), on);
 });

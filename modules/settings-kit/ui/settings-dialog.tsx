@@ -287,7 +287,7 @@ export function SettingsBlock({ children, className = "" }: { children: ReactNod
 
 // The choice shown at once, before the server answered (and back to the
 // stored one if it refused).
-function usePending<V>(value: V, onPick: (value: V) => unknown): [V, (value: V) => void] {
+function usePending<V, R>(value: V, onPick: (value: V) => R): [V, (value: V) => void] {
   const [pending, setPending] = useState<{ value: V } | null>(null);
   const pick = (next: V) => {
     setPending({ value: next });
@@ -297,7 +297,7 @@ function usePending<V>(value: V, onPick: (value: V) => unknown): [V, (value: V) 
 }
 
 // A choice as cards: a radio with its title and one line of explanation.
-export function ChoiceCards<V extends string>({
+export function ChoiceCards<V extends string, R = void>({
   name,
   label,
   value,
@@ -311,7 +311,7 @@ export function ChoiceCards<V extends string>({
   label: string;
   value: V;
   options: { value: V; title: ReactNode; hint?: ReactNode; disabled?: boolean }[];
-  onPick: (value: V) => unknown;
+  onPick: (value: V) => R;
   disabled?: boolean;
   // Two columns on wide screens (short hints).
   compact?: boolean;
@@ -334,7 +334,7 @@ export function ChoiceCards<V extends string>({
 }
 
 // A segmented choice (the settings' look, app/globals.css .segmented).
-export function Segmented<V extends string>({
+export function Segmented<V extends string, R = void>({
   name,
   label,
   value,
@@ -346,7 +346,7 @@ export function Segmented<V extends string>({
   label: string;
   value: V;
   options: { value: V; title: string }[];
-  onPick: (value: V) => unknown;
+  onPick: (value: V) => R;
   disabled?: boolean;
 }) {
   const [shown, pick] = usePending(value, onPick);

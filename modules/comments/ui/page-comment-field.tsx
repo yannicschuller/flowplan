@@ -9,6 +9,7 @@ import { useState, type DragEvent } from "react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { takeDropped, type Dropped } from "@/modules/files/dropped-files";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 const PageCommentForm = dynamic(() => loadView(() => import("./page-comment-form")), { ssr: false });
 
@@ -21,7 +22,7 @@ export function PageCommentField({
 }: {
   pageId: string;
   rowId?: string;
-  act: (body: Record<string, unknown>) => Promise<unknown>;
+  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
   placeholder: string;
   submitLabel?: string;
 }) {

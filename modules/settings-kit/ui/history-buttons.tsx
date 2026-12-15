@@ -50,9 +50,9 @@ function HistoryButton({
   const listed = places ? places.some((p) => !p.current) : !noStep;
   const disabled = noStep && !listed;
   const label = direction === "back" ? t("Zurück", "Back") : t("Vorwärts", "Forward");
-  const [wasDisabled, setWasDisabled] = useState(disabled);
-  if (wasDisabled !== disabled) {
-    setWasDisabled(disabled);
+  const [disabledSeen, setDisabledSeen] = useState(disabled);
+  if (disabledSeen !== disabled) {
+    setDisabledSeen(disabled);
     if (disabled) setOpen(false);
   }
   const go = () => {

@@ -388,6 +388,12 @@ export function KeyboardShortcuts({
     [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const { mac } = useKeyboardHints();
+  const [recordingSeen, setRecordingSeen] = useState(recording);
+  if (recordingSeen !== recording) {
+    setRecordingSeen(recording);
+    setFirstStep(null);
+    setRefused(false);
+  }
   const [openSeen, setOpenSeen] = useState(open);
   if (openSeen !== open) {
     setOpenSeen(open);
@@ -396,12 +402,6 @@ export function KeyboardShortcuts({
       setPending(null);
       setQuery("");
     }
-  }
-  const [recorded, setRecorded] = useState(recording);
-  if (recorded !== recording) {
-    setRecorded(recording);
-    setFirstStep(null);
-    setRefused(false);
   }
   const map = resolveKeymap(overrides);
   // `next` null: "Alle zurücksetzen" – the whole set goes back to the defaults.

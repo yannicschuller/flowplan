@@ -152,25 +152,14 @@ test("a read-only statement whose connection broke runs once more on a new one; 
   const { db, pool } = fakeDb();
   let calls = 0;
   pool.answer = (text) => (text.startsWith("SELECT") && calls++ === 0 ? failure("ECONNRESET", "read ECONNRESET") : { rows: [{ n: 7 }], rowCount: 1 });
-  const warn = console.warn;
-  console.warn = () => {};
-  try {
-    assert.deepEqual(await db.one("SELECT 7 AS n"), { n: 7 });
-  } finally {
-    console.warn = warn;
-  }
+  assert.deepEqual(await db.one("SELECT 7 AS n"), { n: 7 });
   assert.deepEqual(pool.sent.map((s) => s.client), [1, 2], "the second try on a new connection");
   assert.deepEqual(pool.dropped, [1]);
   assert.equal(pool.sent[0].query_timeout, 125_000, "each query has the client-side limit");
   // Only once: a second failure reaches the caller.
   pool.answer = () => failure("57P01", "terminating connection due to administrator command");
   pool.sent = [];
-  console.warn = () => {};
-  try {
-    await assert.rejects(db.one("SELECT 1"), /administrator command/);
-  } finally {
-    console.warn = warn;
-  }
+  await assert.rejects(db.one("SELECT 1"), /administrator command/);
   assert.equal(pool.sent.length, 2);
 });
 
@@ -223,7 +212,7 @@ test("a transaction whose BEGIN meets a dead connection starts on a fresh one", 
   );
 });
 
-test("after a failover (25006 on the old primary) every older connection is dropped at its next use", async () => {
+test("after a failover (25006 on the old primary) every older connection is dropped at its next use", async (t) => {
   const { db, pool } = fakeDb();
   // Three connections open to the server that will turn read-only.
   await Promise.all([
@@ -243,17 +232,13 @@ test("after a failover (25006 on the old primary) every older connection is drop
   assert.equal(pool.created.length, 3);
   const old = new Set(pool.created.map((c) => c.id));
   pool.answer = (text, client) => (old.has(client.id) && text.startsWith("UPDATE") ? failure("25006", "cannot execute UPDATE in a read-only transaction") : undefined);
-  const warn = console.warn;
-  const warned: string[] = [];
-  console.warn = (line: string) => {
-    warned.push(line);
-    return undefined;
-  };
+  const warnings = t.mock.method(console, "warn");
   try {
     await assert.rejects(db.run("UPDATE t SET a=1"), /read-only/);
   } finally {
-    console.warn = warn;
+    warnings.mock.restore();
   }
+  const warned = warnings.mock.calls.map((call) => String(call.arguments[0]));
   assert.equal(pool.sent.filter((s) => s.text.startsWith("UPDATE")).length, 1, "a write is not repeated");
   assert.match(warned.join("\n"), /read-only \(25006/);
   pool.sent = [];
@@ -268,14 +253,9 @@ test("after a failover (25006 on the old primary) every older connection is drop
   // Inside a transaction too: the connection goes, the failover is noted.
   const { db: db2, pool: pool2 } = fakeDb();
   pool2.answer = (text) => (text.startsWith("INSERT") ? failure("25006") : undefined);
-  console.warn = () => {};
-  try {
-    await assert.rejects(db2.tx(async () => {
-      await db2.run("INSERT INTO t(a) VALUES(1)");
-    }));
-  } finally {
-    console.warn = warn;
-  }
+  await assert.rejects(db2.tx(async () => {
+    await db2.run("INSERT INTO t(a) VALUES(1)");
+  }));
   assert.deepEqual(pool2.dropped, [1]);
 });
 
@@ -301,13 +281,11 @@ test("PostgreSQL: a connection the server ended is replaced, a SELECT on it runs
   const real = createPostgresDb(process.env.DATABASE_URL!, { schema: postgresSchema(), max: 2, queryTimeout: 30_000, keepAlive: 10_000 });
   const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
-  const warn = console.warn;
   try {
     const before = await real.one<{ pid: number }>("SELECT pg_backend_pid() AS pid");
     await admin.query("SELECT pg_terminate_backend($1)", [before!.pid]);
     // Whether the pool noticed already or the read meets the dead
     // connection (and runs again): it answers.
-    console.warn = () => {};
     const after = await real.one<{ pid: number }>("SELECT pg_backend_pid() AS pid");
     assert.notEqual(after!.pid, before!.pid);
     // A read-only transaction (a standby) answers 25006: the connection goes.
@@ -325,7 +303,6 @@ test("PostgreSQL: a connection the server ended is replaced, a SELECT on it runs
     const next = await real.one<{ pid: number }>("SELECT pg_backend_pid() AS pid");
     assert.notEqual(next!.pid, pid, "not the read-only connection again");
   } finally {
-    console.warn = warn;
     await admin.end();
     await real.close();
   }

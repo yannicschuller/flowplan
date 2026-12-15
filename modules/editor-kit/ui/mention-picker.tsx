@@ -180,9 +180,9 @@ export function MentionPicker({
   const activeFound = items.findIndex((item) => item.key === active);
   const index = Math.max(0, activeFound);
   const optionId = (i: number) => `${listId}-option-${i}`;
-  const [searched, setSearched] = useState({ open, query });
-  if (searched.open !== open || searched.query !== query) {
-    setSearched({ open, query });
+  const [activeFor, setActiveFor] = useState({ open, query });
+  if (activeFor.open !== open || activeFor.query !== query) {
+    setActiveFor({ open, query });
     setActive(null);
   }
   const gone = active !== null && activeFound < 0;

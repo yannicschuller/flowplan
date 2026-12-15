@@ -54,7 +54,7 @@ export function dismissToast(id?: number) {
   emit();
 }
 // "… gelöscht · Rückgängig": undo() takes the change back.
-export function showUndo(message: string, undo: () => void | Promise<unknown>) {
+export function showUndo<R>(message: string, undo: () => R) {
   let used = false;
   return showToast({
     text: message,

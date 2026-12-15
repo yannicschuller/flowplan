@@ -46,7 +46,7 @@ test("leaving a page does not redraw its text in place", async ({ page }, info) 
     const seen = { attached: 0, detached: 0 };
     Object.assign(window, { __inserted: seen });
     for (const method of ["insertBefore", "appendChild"] as const) {
-      const original = dom[method] as (...args: unknown[]) => unknown;
+      const original = dom[method] as (...args: unknown[]) => Node;
       Object.assign(dom, {
         [method]: function (this: Node, ...args: unknown[]) {
           if (this.isConnected) seen.attached++;
