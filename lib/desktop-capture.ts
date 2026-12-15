@@ -56,6 +56,7 @@ import { yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import { reminderToken, reminderWallTime, type ReminderToken } from "./task-reminder-parse";
 import { contentLocale } from "./content-locale";
+import { clockHours, languageHours, regionalHours24, withClock, type ClockHours } from "./clock-pref";
 import { transcribe, transcriptionEnabled } from "./transcribe";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { MAX_SHORTHAND_OPTIONS, allDayRange, parseCapture, type CaptureMember, type CaptureProperty } from "./capture-parse";
@@ -285,12 +286,15 @@ function chipType(kind: string, field: { id: string } | null, properties: readon
   const property = field ? properties.find((p) => p.id === field.id) : undefined;
   return property?.type ?? KIND_TYPES[kind] ?? "text";
 }
-// The chip: when, as My tasks shows it ("15:00" today, else with the day).
-function reminderChip(token: ReminderToken, wall: string, today: string, locale?: string, property?: { name: string } | null): PreviewChip {
+// The chip: when, as My tasks shows it ("15:00" today, else with the day),
+// in the person's clock (#1134, lib/clock-pref.ts) like the date chip the
+// app words itself: "Tue, Dec 15, 08:00" with 24 hours.
+function reminderChip(token: ReminderToken, wall: string, today: string, locale: string | undefined, hours: ClockHours, property?: { name: string } | null): PreviewChip {
   const at = new Date(`${wall}:00Z`);
   const lang = locale || contentLocale();
-  const time = new Intl.DateTimeFormat(lang, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(at);
-  const label = wall.slice(0, 10) === today ? time : `${new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(at)} ${time}`;
+  const clock = hours ?? languageHours(lang);
+  const time = { hour: "2-digit", minute: "2-digit" } as const;
+  const label = new Intl.DateTimeFormat(lang, withClock({ timeZone: "UTC", ...(wall.slice(0, 10) === today ? {} : { weekday: "short", day: "numeric", month: "short" }), ...time }, clock)).format(at);
   return {
     id: reminderChipId(token),
     kind: "reminder",
@@ -338,9 +342,21 @@ export const previewSchema = z.object({
   // the text names none); the desktop app's "As a task" saves without.
   dueToday: z.boolean().default(false),
   locale: z.enum(["de", "en", "fr"]).optional(),
+  // The device's clock (true: 24 hours), for a person whose "Uhrzeit" is
+  // automatic (#1134): the reminder chip shows it.
+  hours24: z.boolean().optional(),
 });
 
-export async function capturePreview(user: Identity, raw: unknown) {
+// The clock the reminder chip shows (#1134): the person's setting; on
+// "automatic" the app's (`hours24`, where it sends it), else the regional
+// format its languages name (Accept-Language "en-DK", "en-GB": 24 hours,
+// "en-US": 12; lib/clock-pref.ts regionalHours24), else the language's.
+async function previewClock(user: Identity, input: { locale?: string; hours24?: boolean }, acceptLanguage?: string | null): Promise<ClockHours> {
+  const { userClock } = await import("./user-clock");
+  const tags = (acceptLanguage || "").split(",").map((part) => part.split(";")[0].trim()).filter(Boolean);
+  return clockHours(await userClock(user.id), input.hours24 ?? null, regionalHours24(input.locale || contentLocale(), tags));
+}
+export async function capturePreview(user: Identity, raw: unknown, acceptLanguage?: string | null) {
   const input = previewSchema.parse(raw);
   const { page, journal, properties } = await resolveTarget(user, input.targetId, input.today, false);
   const task = input.task || (await ownTaskPage(user, page));
@@ -385,7 +401,7 @@ export async function capturePreview(user: Identity, raw: unknown) {
         type: chipType(c.kind, c.field, context.properties),
       })),
       // #1116: "🔔 Erinnerung: 15:00", removable like the others.
-      ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale, dateReminder)] : []),
+      ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale, await previewClock(user, input, acceptLanguage), dateReminder)] : []),
     ],
     // #1122: the headings "#" may name in a page or the journal's day (for
     // suggestions while typing "#"); left out for a database.

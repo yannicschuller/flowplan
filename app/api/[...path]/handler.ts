@@ -2208,7 +2208,7 @@ async function handlePOST(
     if (path.length === 2 && path[0] === "capture") {
       if (path[1] === "preview") {
         const text = await readTextLimited(req, 100_000);
-        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}")), { headers: { "Cache-Control": "no-store" } });
+        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}"), req.headers.get("accept-language")), { headers: { "Cache-Control": "no-store" } });
       }
       if (path[1] === "undo") return NextResponse.json(await captureUndo(user, await req.json()));
       if (path[1] === "save") {
