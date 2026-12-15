@@ -70,7 +70,7 @@ export type PublicationMetadata = {
   description?: string;
   robots: { index: boolean; follow: boolean };
   referrer: "no-referrer";
-  icons?: { icon: string };
+  icons?: { icon: string; apple?: string };
   alternates?: { canonical: string };
   openGraph?: { type: string; siteName: string; title: string; description?: string; url?: string; images?: { url: string; alt: string }[] };
   twitter?: { card: string; title: string; description?: string; images?: string[] };

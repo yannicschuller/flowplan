@@ -134,7 +134,7 @@ export async function PublishedPage(props: PublishedPageProps) {
       <main className="public-page share-gate">
         <a href="/" className="public-brand flex items-center gap-fixed-8 [font-weight:700]">
           {/* The host's or the instance's own logo (#1127), else K-Note's name. */}
-          <PublicBrandLogo logo={(await requestBrand())?.logo ?? null} alt={t("Startseite", "Home")} /> <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
+          {PublicBrandLogo({ logo: (await requestBrand())?.logo ?? null, alt: t("Startseite", "Home") })} <span className="muted">/ {t("Geteilte Seite", "Shared page")}</span>
         </a>
         <section className="share-gate-card max-w-fixed-420 m-[10vh_auto_0] p-fixed-28 [background:var(--surface)]">
           {state === "expired" ? (
