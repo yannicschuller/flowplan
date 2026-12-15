@@ -237,7 +237,7 @@ export function documentTypst(html: string, context: TypstContext): string {
       case "mermaidBlock":
         return `#raw(${typstString(String(node.attrs.source || ""))}, block: true)`;
       case "functionPlot":
-        return placeholder(ct("Funktionsgraph (nur in Flowplan)", "Function plot (only in Flowplan)"));
+        return placeholder(ct("Funktionsgraph (nur in K-Note)", "Function plot (only in K-Note)"));
       case "flowDiagram": {
         const svg = flowSourceSvg(String(node.attrs.source || ""), { unit: String(node.attrs.unit || ""), locale: localeTag(contentLocale()), t: ct, fixedSize: true });
         return `#fp-picture(${typstString(context.svg(svg))})`;
@@ -247,11 +247,11 @@ export function documentTypst(html: string, context: TypstContext): string {
         return svg ? `#fp-picture(${typstString(context.svg(svg))})` : placeholder(ct("draw.io-Diagramm", "draw.io diagram"));
       }
       case "metricBlock":
-        return placeholder(ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"));
+        return placeholder(ct("Kennzahl (nur in K-Note)", "Metric (only in K-Note)"));
       case "pageEmbed":
-        return placeholder(ct("Eingebettete Seite (nur in Flowplan)", "Embedded page (only in Flowplan)"));
+        return placeholder(ct("Eingebettete Seite (nur in K-Note)", "Embedded page (only in K-Note)"));
       case "queryBlock":
-        return placeholder(ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"));
+        return placeholder(ct("Abfrage (nur in K-Note)", "Query (only in K-Note)"));
       case "tocBlock":
       case "subPages":
       case "recentPages":
