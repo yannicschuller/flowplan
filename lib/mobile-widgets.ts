@@ -1309,6 +1309,8 @@ const builders: { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => 
   reading: async (ctx, config) => (await import("./mobile-widget-kinds")).readingData(ctx, config),
   metric: async (ctx, config) => (await import("./mobile-widget-kinds")).metricData(ctx, config),
   deadline: async (ctx, config) => (await import("./mobile-widget-kinds")).deadlineData(ctx, config),
+  inbox: async (ctx, config) => (await import("./mobile-widget-kinds")).inboxData(ctx, config),
+  status: async (ctx, config) => (await import("./mobile-widget-kinds")).statusData(ctx, config),
 };
 export async function widgetData<K extends WidgetKind>(ctx: Context, kind: K, config: unknown, limit = kind === "tasks" || kind === "pinned" ? LIST_WIDGET_BYTES : MAX_WIDGET_BYTES) {
   const parsed = widgetConfigs[kind].parse(config ?? {}) as WidgetConfig<K>;
@@ -1318,11 +1320,13 @@ export async function widgetData<K extends WidgetKind>(ctx: Context, kind: K, co
 // Each widget answers on its own: one that fails (a page gone, no access)
 // does not take the others with it. Every answer carries the colours of the
 // workspace its content belongs to (lib/mobile-widget-theme.ts).
-export async function widgetsData(user: Identity, input: unknown, now = Date.now()) {
+// `host`: the request's host, for the instance branding's accent (a
+// domain profile's own, lib/branding.ts).
+export async function widgetsData(user: Identity, input: unknown, now = Date.now(), host: string | null = null) {
   const request = dataRequestSchema.parse(input);
   const ctx = widgetContext(user, request.today, request.zone, now);
   const locale = contentLocale();
-  const themeFor = await widgetThemes(user);
+  const themeFor = await widgetThemes(user, host);
   return {
     at: now,
     today: ctx.today,
@@ -1432,7 +1436,11 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
         modes: [
           { id: "favorites", name: t("Favoriten", "Favorites") },
           { id: "page", name: t("Seite oder Ansicht", "Page or view") },
+          { id: "recent", name: t("Zuletzt geöffnet", "Recently opened") },
         ],
+        // Rows (config `max`) and shown properties of a view (`properties`).
+        max: MAX_ITEMS,
+        maxProperties: 3,
         pages: (await readablePages(user, ["document", "database", "journal", "whiteboard", "dashboard", "notebook"])).filter((p) => !p.journal_date).map(listedPage),
         database: await databaseDetail(),
       };
@@ -1477,6 +1485,8 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
     case "reading":
     case "metric":
     case "deadline":
+    case "inbox":
+    case "status":
       return await (await import("./mobile-widget-kinds")).kindOptions(user, kind, pageId);
   }
 }
