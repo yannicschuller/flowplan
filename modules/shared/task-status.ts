@@ -20,7 +20,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const STORED_STATUSES = ["progress", "cancelled", "deferred"] as const;
 export type StoredStatus = (typeof STORED_STATUSES)[number];
 
-export const STATUS_SYMBOL: Record<TaskStatus, string> = { open: " ", progress: "/", done: "x", cancelled: "-", deferred: ">" };
+export const STATUS_SYMBOL = { open: " ", progress: "/", done: "x", cancelled: "-", deferred: ">" } satisfies Record<TaskStatus, string>;
 
 type Attrs = { checked?: unknown; status?: unknown; symbol?: unknown } | null | undefined;
 
@@ -42,7 +42,8 @@ export function taskStatusOf(attrs: Attrs): TaskStatus {
 export const taskSymbolOf = (attrs: Attrs): string | null =>
   taskStatusOf(attrs) === "open" && isTaskSymbol(attrs?.symbol) ? attrs!.symbol : null;
 // The attributes that give a task this state (an unknown symbol goes).
-export function statusAttrs(status: TaskStatus): { checked: boolean; status: StoredStatus | null; symbol: null } {
+export type TaskStatusAttrs = { checked: boolean; status: StoredStatus | null; symbol: null };
+export function statusAttrs(status: TaskStatus): TaskStatusAttrs {
   return {
     checked: status === "done" || status === "cancelled",
     status: isStoredStatus(status) ? status : null,
@@ -106,7 +107,7 @@ export function statusName(t: T, status: TaskStatus) {
 }
 // A box to put in front of a task's text where no checkbox can be (plain
 // text exports): ☐ ◐ ☑ ☒ ➔.
-export const STATUS_BOX: Record<TaskStatus, string> = { open: "☐", progress: "◐", done: "☑", cancelled: "☒", deferred: "➔" };
+export const STATUS_BOX = { open: "☐", progress: "◐", done: "☑", cancelled: "☒", deferred: "➔" } satisfies Record<TaskStatus, string>;
 
 // A journal task copied on to a later day (#469, journal option "Offene
 // Aufgaben: kopieren"): the original stays on its day, closed as cancelled

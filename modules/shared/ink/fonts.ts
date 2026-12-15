@@ -9,29 +9,29 @@ export const INK_FONTS: InkFont[] = ["sans", "serif", "mono", "caveat", "patrick
 export const isInkFont = (value: unknown): value is InkFont => typeof value === "string" && (INK_FONTS as string[]).includes(value);
 
 // The face's own name (shown as is, in the face itself).
-export const INK_FONT_NAMES: Record<InkFont, string> = {
+export const INK_FONT_NAMES = {
   sans: "Instrument Sans",
   serif: "Instrument Serif",
   mono: "JetBrains Mono",
   caveat: "Caveat",
   patrick: "Patrick Hand",
-};
+} satisfies Record<InkFont, string>;
 
 const DEFAULT_FAMILY = "Helvetica, Arial, sans-serif";
 // CSS font-family lists, with fallbacks for places without Flowplan's fonts
 // (an exported SVG opened on its own, EPUB readers).
-const FAMILIES: Record<InkFont, string> = {
+const FAMILIES = {
   sans: `"Instrument Sans", Helvetica, Arial, sans-serif`,
   serif: `"Instrument Serif", Georgia, "Times New Roman", serif`,
   mono: `"JetBrains Mono", Menlo, Consolas, monospace`,
   caveat: `Caveat, "Segoe Print", "Bradley Hand", cursive`,
   patrick: `"Patrick Hand", "Comic Sans MS", "Chalkboard SE", cursive`,
-};
+} satisfies Record<InkFont, string>;
 export const inkFontFamily = (font?: InkFont | null) => (font && FAMILIES[font]) || DEFAULT_FAMILY;
 
 // Average advance of a character in em, for the rough text box (selection,
 // hits) – there are no font metrics on the server.
-const ADVANCE: Record<InkFont, number> = { sans: 0.53, serif: 0.46, mono: 0.6, caveat: 0.42, patrick: 0.47 };
+const ADVANCE = { sans: 0.53, serif: 0.46, mono: 0.6, caveat: 0.42, patrick: 0.47 } satisfies Record<InkFont, number>;
 export const inkFontAdvance = (font?: InkFont | null) => (font && ADVANCE[font]) || 0.55;
 
 // PDF exports use the standard PDF fonts (no font embedding): the nearest

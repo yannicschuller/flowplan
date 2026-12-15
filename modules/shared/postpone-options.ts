@@ -92,7 +92,7 @@ export function postponeOptionsOf(value: unknown): PostponeOption[] {
     try {
       list = JSON.parse(value);
     } catch {
-      list = null;
+      return postponeOptionsOf([]);
     }
   }
   const given = new Map<string, PostponeOption>();

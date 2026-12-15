@@ -94,7 +94,7 @@ export function fillOptionColors(fields: Field[]): boolean {
     const own = (option: string) => optionColor(f, option);
     if (options.every(own)) continue;
     const taken = takenColors(options, Object.fromEntries(options.map((o) => [o, own(o)])));
-    const colors: Record<string, OptionColor> = { ...f.optionColors };
+    const colors = { ...f.optionColors };
     options.forEach((option, i) => {
       if (own(option)) return;
       colors[option] = placeColor(option, i, taken);

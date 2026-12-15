@@ -171,24 +171,24 @@ export function PublishButton({ config, source, className = "button compact", la
   );
 }
 
-const defaultSummary = (kind: string, title: string) => {
-  const de: Record<string, string> = {
+const defaultSummary = (kind: MarketplaceKind, title: string) => {
+  const de = {
     document: `Dokumentvorlage „${title}“.`,
     database: `Datenbankvorlage „${title}“.`,
     workflow: `Workflow „${title}“.`,
     whiteboard: `Whiteboard-Vorlage „${title}“.`,
     appearance: "Erscheinungsbild für einen Arbeitsbereich: Akzentfarbe, Hintergrund und Schriften.",
     "link-rules": "Regeln für automatische Links.",
-  };
-  const en: Record<string, string> = {
+  } satisfies Record<MarketplaceKind, string>;
+  const en = {
     document: `Document template “${title}”.`,
     database: `Database template “${title}”.`,
     workflow: `Workflow “${title}”.`,
     whiteboard: `Whiteboard template “${title}”.`,
     appearance: "Appearance for a workspace: accent colour, background and typefaces.",
     "link-rules": "Rules for automatic links.",
-  };
-  return { de: de[kind] ?? "", en: en[kind] ?? "" };
+  } satisfies Record<MarketplaceKind, string>;
+  return { de: de[kind], en: en[kind] };
 };
 
 export function PublishDialog({ config, source, onClose }: { config: MarketplaceClientConfig; source: PublishSource; onClose: () => void }) {

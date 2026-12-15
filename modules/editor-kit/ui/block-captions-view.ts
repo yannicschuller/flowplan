@@ -27,7 +27,7 @@ type Slot = HTMLDivElement & {
 function build(doc: PMNode): CaptionState {
   const widgets: Decoration[] = [];
   const numbers: CaptionState["numbers"] = new Map();
-  const counts: Record<CaptionKind, number> = { figure: 0, table: 0, listing: 0 };
+  const counts = { figure: 0, table: 0, listing: 0 } satisfies Record<CaptionKind, number>;
   doc.descendants((node, pos) => {
     const kind = CAPTION_KINDS[node.type.name];
     if (kind && captionText(node.attrs.caption)) numbers.set(pos, { kind, number: ++counts[kind] });

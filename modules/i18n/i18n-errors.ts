@@ -5,7 +5,7 @@ import { PAGE_LOCALE } from "./locale-tag";
 import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
-const exact: Record<string, string> = {
+const exact = {
   // A scheduled backup whose process was killed (modules/admin/scheduled-backup.ts).
   "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.":
     "Aborted: the K-Note process was ended during the backup (often too little memory). Next try in an hour.",
@@ -2177,7 +2177,7 @@ const exact: Record<string, string> = {
   "Ein Verbinder braucht from und to.": "A connector needs from and to.",
   "from und to gibt es nur bei Verbindern.": "Only connectors have from and to.",
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
-};
+} satisfies Record<string, string>;
 const patterns: [RegExp, string][] = [
   // A ZIP entry that cannot be read (modules/import-export/zip-errors.ts, #1088).
   [/^Beschädigtes ZIP-Archiv: Der Eintrag „(.+)“ steht nicht dort, wo das Inhaltsverzeichnis ihn angibt\.$/s, "Damaged ZIP archive: the entry “$1” is not where the table of contents places it."],
@@ -2693,7 +2693,7 @@ export function englishMessage(message: string): string {
 // `locale` only sets the notation of numbers in the values (GERMAN_NUMBERS);
 // the text is English.
 function english(message: string, locale: Locale): string {
-  if (exact[message]) return exact[message];
+  if (Object.hasOwn(exact, message)) return exact[message];
   const note = ATTACHMENT_NOTE.exec(message);
   if (note)
     return `${english(message.slice(0, note.index), locale)} · 📎 ${note[1]} ${note[1] === "1" ? "attachment" : "attachments"}`;

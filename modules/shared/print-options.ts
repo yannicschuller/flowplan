@@ -67,7 +67,7 @@ export function printOptionsOf(value: unknown): PrintOptions {
   const shape = printOptionsSchema.shape;
   for (const key of Object.keys(shape) as (keyof PrintOptions)[]) {
     const parsed = shape[key].safeParse((value as Record<string, unknown>)[key]);
-    if (parsed.success) (out as Record<string, unknown>)[key] = parsed.data;
+    if (parsed.success) Object.assign(out, { [key]: parsed.data });
   }
   return out;
 }

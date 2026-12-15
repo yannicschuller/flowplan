@@ -40,9 +40,7 @@ const built = new Map<string, Promise<LocaleParts | null>>();
 const version = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 12);
 
 function slice(catalog: Catalog, keys: readonly string[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const key of keys) if (catalog[key]) out[key] = catalog[key];
-  return out;
+  return Object.fromEntries(keys.filter((key) => catalog[key]).map((key) => [key, catalog[key]]));
 }
 // Whether the parts file was written for the catalogue's texts (every
 // catalogue has every key, pnpm run i18n; scripts/i18n-parts.mjs textsVersion).

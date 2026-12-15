@@ -10,6 +10,8 @@ import type { Field, View } from "@/modules/shared/types";
 import { studySettingsSchema } from "@/modules/shared/study-schema";
 
 export type Translate = (de: string, en: string) => string;
+export type DatabaseSetup = { fields: Field[]; views: View[]; recordLayout?: object; settings?: object };
+export type ContactsSetup = { fields: Field[]; views: View[]; recordLayout: object };
 // The fixed property ids of contacts databases (modules/contacts/contacts.ts).
 export const CONTACT_FIELDS = {
   title: "title",
@@ -116,12 +118,12 @@ export function flashcardsSetup(tr: Translate) {
 }
 // A new database of a kind: its options with their colours (#868), also
 // for a database made offline (modules/offline/offline-local-database.ts).
-export function databaseSetup(kind: DatabaseKind, tr: Translate): { fields: Field[]; views: View[]; recordLayout?: object; settings?: object } {
+export function databaseSetup(kind: DatabaseKind, tr: Translate): DatabaseSetup {
   const setup = setupOf(kind, tr);
   colorOptions(setup.fields);
   return setup;
 }
-function setupOf(kind: DatabaseKind, tr: Translate): { fields: Field[]; views: View[]; recordLayout?: object; settings?: object } {
+function setupOf(kind: DatabaseKind, tr: Translate): DatabaseSetup {
   if (kind === "flashcards") return flashcardsSetup(tr);
   if (kind === "documents")
     return {
@@ -146,7 +148,7 @@ function setupOf(kind: DatabaseKind, tr: Translate): { fields: Field[]; views: V
     };
   return { fields: defaultFields(tr), views: defaultViews(tr) };
 }
-export function contactsSetup(tr: Translate): { fields: Field[]; views: View[]; recordLayout: object } {
+export function contactsSetup(tr: Translate): ContactsSetup {
   return {
     fields: [
       { id: F.title, name: "Name", type: "text" },

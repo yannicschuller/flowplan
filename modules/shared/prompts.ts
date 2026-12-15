@@ -296,7 +296,7 @@ export function writePrompt(request: WriteRequest): AiRunInput {
 
 export type SummaryKind = "page" | "record" | "database" | "transcript" | "journal";
 
-export const SUMMARY_HEADINGS: Record<TextLanguage, { summary: string; points: string; tasks: string; none: string }> = {
+export const SUMMARY_HEADINGS = {
   pl: { summary: "Podsumowanie", points: "Najważniejsze informacje", tasks: "Otwarte zadania", none: "Brak" },
   pt: { summary: "Resumo", points: "Pontos principais", tasks: "Tarefas pendentes", none: "Nenhuma" },
   de: { summary: "Zusammenfassung", points: "Kernpunkte", tasks: "Offene Aufgaben", none: "Keine" },
@@ -305,7 +305,7 @@ export const SUMMARY_HEADINGS: Record<TextLanguage, { summary: string; points: s
   zh: { summary: "总结", points: "要点", tasks: "待办事项", none: "无" },
   ru: { summary: "Краткое содержание", points: "Ключевые моменты", tasks: "Открытые задачи", none: "Нет" },
   ja: { summary: "要約", points: "要点", tasks: "未完了のタスク", none: "なし" },
-};
+} satisfies Record<TextLanguage, { summary: string; points: string; tasks: string; none: string }>;
 
 const KIND_TEXT = {
   page: "a page (document)",
@@ -383,7 +383,7 @@ export function summaryPrompt(request: SummaryRequest): AiRunInput {
 // completed tasks, trackers and open tasks as a narrative review – in the
 // person's interface language (a review is read like the interface, also
 // when days are written in another language).
-export const JOURNAL_SUMMARY_HEADINGS: Record<TextLanguage, { highlights: string; overview: string; open: string; none: string }> = {
+export const JOURNAL_SUMMARY_HEADINGS = {
   pl: { highlights: "Najważniejsze wydarzenia i osiągnięcia", overview: "Przegląd chronologiczny", open: "Otwarte sprawy i kolejne kroki", none: "Brak" },
   pt: { highlights: "Destaques e conquistas", overview: "Resumo cronológico", open: "Pontos em aberto e próximos passos", none: "Nenhum" },
   de: { highlights: "Höhepunkte & Erfolge", overview: "Chronologischer Überblick", open: "Offene Punkte & nächste Schritte", none: "Keine" },
@@ -392,7 +392,7 @@ export const JOURNAL_SUMMARY_HEADINGS: Record<TextLanguage, { highlights: string
   zh: { highlights: "亮点与成就", overview: "时间线概览", open: "待办与后续", none: "无" },
   ru: { highlights: "Главное и достижения", overview: "Хронологический обзор", open: "Открытые вопросы и дальнейшие шаги", none: "Нет" },
   ja: { highlights: "ハイライトと成果", overview: "時系列の概要", open: "未完了の項目と次のステップ", none: "なし" },
-};
+} satisfies Record<TextLanguage, { highlights: string; overview: string; open: string; none: string }>;
 
 export function journalSummaryPrompt(request: { content: string; title?: string; period: string; language: TextLanguage; partial?: boolean; note?: string }): AiRunInput {
   const h = JOURNAL_SUMMARY_HEADINGS[request.language];

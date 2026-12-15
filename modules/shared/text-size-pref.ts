@@ -24,12 +24,12 @@ export const DEFAULT_TEXT_SIZE: TextSize = "normal";
 export const textSizeSchema = z.enum(TEXT_SIZES);
 
 // The factor of each choice.
-export const TEXT_SCALES: Record<TextSize, number> = {
+export const TEXT_SCALES = {
   small: 0.9,
   normal: 1,
   large: 1.125,
   "x-large": 1.25,
-};
+} satisfies Record<TextSize, number>;
 
 // What a stored value means: anything unknown is the default.
 export function textSizeOf(value: unknown): TextSize {

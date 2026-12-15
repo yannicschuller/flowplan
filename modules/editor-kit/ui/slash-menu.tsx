@@ -19,7 +19,7 @@ export type SlashItem = SlashCommand & {
 };
 
 type T = (de: string, en: string) => string;
-export const slashGroupLabels = (t: T): Record<SlashGroup, string> => ({
+export const slashGroupLabels = (t: T) => ({
   recent: t("Zuletzt verwendet", "Recently used"),
   ai: t("KI", "AI"),
   text: t("Text", "Text"),
@@ -30,7 +30,7 @@ export const slashGroupLabels = (t: T): Record<SlashGroup, string> => ({
   database: t("Datenbank & Einbettungen", "Database & embeds"),
   extensions: t("Erweiterungen", "Extensions"),
   advanced: t("Weitere", "More"),
-});
+}) satisfies Record<SlashGroup, string>;
 
 // The block menu next to the caret: sections of blocks that follow typing
 // after "/", arrow keys move across the sections, Enter chooses. From the

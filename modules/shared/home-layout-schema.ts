@@ -145,7 +145,7 @@ export const widgetConfigs = {
 export type WidgetConfig<K extends HomeWidgetKind> = z.infer<(typeof widgetConfigs)[K]>;
 
 // The size a widget gets when it is added.
-export const defaultSizes: Record<HomeWidgetKind, WidgetSize> = {
+export const defaultSizes = {
   greeting: "full",
   recent: "full",
   quick: "full",
@@ -168,7 +168,7 @@ export const defaultSizes: Record<HomeWidgetKind, WidgetSize> = {
   instance: "s",
   myActivity: "m",
   study: "s",
-};
+} satisfies Record<HomeWidgetKind, WidgetSize>;
 
 const widgetId = z.string().regex(/^[a-z0-9-]{1,40}$/i);
 const widgetOption = (kind: HomeWidgetKind) =>

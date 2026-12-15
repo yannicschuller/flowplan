@@ -24,7 +24,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // that stalls must not keep the screen waiting for good.
 const ATTEMPT_MS = 15_000;
 export async function fetchPart(url: string, { timeoutMs = ATTEMPT_MS, delays = [0, 500, 2000] } = {}): Promise<Catalog> {
-  let failure: unknown;
+  let failure: Error | undefined;
   // A short hiccup is tried again; the offline copy's service worker answers
   // from its cache (public/sw.js).
   for (const delay of delays) {
@@ -36,7 +36,7 @@ export async function fetchPart(url: string, { timeoutMs = ATTEMPT_MS, delays = 
       if (response.ok) return (await response.json()) as Catalog;
       failure = new Error(`HTTP ${response.status}`);
     } catch (error) {
-      failure = error;
+      failure = error instanceof Error ? error : new Error(String(error));
     } finally {
       clearTimeout(timer);
     }

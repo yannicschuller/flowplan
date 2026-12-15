@@ -3580,12 +3580,13 @@
       "names": [
         "workspaceLinkRules",
         "saveWorkspaceLinkRules",
-        "importLinkRules"
+        "importLinkRules",
+        "MESSAGES"
       ],
       "to": [
         "modules/editor-kit/auto-link-rules.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/offline/offline-changes.ts",
@@ -5998,12 +5999,13 @@
     {
       "from": "modules/i18n/i18n-catalogs-server.ts",
       "names": [
-        "loaders"
+        "loaders",
+        "ensureCatalog"
       ],
       "to": [
         "modules/i18n/i18n-catalogs-server.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: a loader for locales/ja.json."
+      "note": "Japanese (ja) UI language, the fork default: a loader for locales/ja.json. Infer the catalog loaders and check the language with an own key guard. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/platform/user-locale.ts",
@@ -6243,7 +6245,7 @@
       "to": [
         "modules/shared/prompts.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: ja in the unions, Japanese headings, and guessLanguage tells Japanese (kana) from Chinese. guessLanguage counts kana letters only (not ・ or ー), and kanji with few or no kana are not Chinese when some kana are present or the interface is Japanese (its new locale argument, passed by defaultTranslateTarget, writePrompt and summaryLanguage). Round 2: kana-free text with two or more Chinese-only characters (CHINESE_ONLY, new: simplified forms, 們 這, 吗 呢 吧) is Chinese also under the Japanese interface."
+      "note": "Japanese (ja) UI language, the fork default: ja in the unions, Japanese headings, and guessLanguage tells Japanese (kana) from Chinese. guessLanguage counts kana letters only (not ・ or ー), and kanji with few or no kana are not Chinese when some kana are present or the interface is Japanese (its new locale argument, passed by defaultTranslateTarget, writePrompt and summaryLanguage). Round 2: kana-free text with two or more Chinese-only characters (CHINESE_ONLY, new: simplified forms, 們 這, 吗 呢 吧) is Chinese also under the Japanese interface. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ai/whiteboard.ts",
@@ -12646,7 +12648,7 @@
       "to": [
         "modules/editor-kit/ui/issue-links.tsx"
       ],
-      "note": "Untangle: no re-export of issue-links-store.tsx (callers import the store's names from it, redirects.json); issueStateDecorations is no longer exported (only this file uses it)."
+      "note": "Untangle: no re-export of issue-links-store.tsx (callers import the store's names from it, redirects.json); issueStateDecorations is no longer exported (only this file uses it). Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/issues/ui/issue-provider.tsx",
@@ -19951,6 +19953,28 @@
         "modules/shared/ink/model.ts"
       ],
       "note": "Accept both a document and the items on one sheet while retaining unique image files in encounter order."
+    },
+    {
+      "from": "modules/shared/ink/fonts.ts",
+      "names": [
+        "INK_FONT_NAMES",
+        "FAMILIES",
+        "ADVANCE"
+      ],
+      "to": [
+        "modules/shared/ink/fonts.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/ink/recognized.ts",
+      "names": [
+        "cleanRecognizedMap"
+      ],
+      "to": [
+        "modules/shared/ink/recognized.ts"
+      ],
+      "note": "Collect the entries and return Object.fromEntries. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/notebooks/ink-export.ts",
@@ -41146,12 +41170,13 @@
     {
       "from": "modules/i18n/i18n-errors.ts",
       "names": [
-        "exact"
+        "exact",
+        "english"
       ],
       "to": [
         "modules/i18n/i18n-errors.ts"
       ],
-      "note": "Keep the German lookup keys from the backup and Anytype errors and use K-Note in their English messages. Translate the Markdown export errors for a missing comment timestamp and an incomplete version so English readers see the reason export failed."
+      "note": "Keep the German lookup keys from the backup and Anytype errors and use K-Note in their English messages. Translate the Markdown export errors for a missing comment timestamp and an incomplete version so English readers see the reason export failed. Infer the table and look it up through Object.hasOwn, so Object.prototype names are not found. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/mcp/mcp-properties.ts",
@@ -48305,22 +48330,25 @@
     {
       "from": "modules/i18n/content-report-reasons.ts",
       "names": [
-        "isReportReason"
+        "isReportReason",
+        "REPORT_REASON_TEXTS"
       ],
       "to": [
         "modules/i18n/content-report-reasons.ts"
       ],
-      "note": "Compare the input directly with each entry in REPORT_REASONS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in REPORT_REASONS using strict equality without a cast. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/i18n/save-status.ts",
       "names": [
-        "isSaveStatus"
+        "isSaveStatus",
+        "legacyWords",
+        "saveStatusOf"
       ],
       "to": [
         "modules/i18n/save-status.ts"
       ],
-      "note": "Compare the input directly with each entry in SAVE_STATUSES using strict equality without a cast."
+      "note": "Compare the input directly with each entry in SAVE_STATUSES using strict equality without a cast. Infer the table and look it up through Object.hasOwn, so Object.prototype names are not found. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/import-export/importers/affine-board.ts",
@@ -48466,12 +48494,13 @@
       "from": "modules/shared/home-layout-schema.ts",
       "names": [
         "headerSchema",
-        "parseWidget"
+        "parseWidget",
+        "defaultSizes"
       ],
       "to": [
         "modules/shared/home-layout-schema.ts"
       ],
-      "note": "Use isOneOf for gradient, widget kind and size checks and keep the per-kind size default."
+      "note": "Use isOneOf for gradient, widget kind and size checks and keep the per-kind size default. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/home-layout-schema.ts",
@@ -48507,22 +48536,24 @@
       "from": "modules/shared/notebook-paper.ts",
       "names": [
         "cleanPaper",
-        "cleanPaperImage"
+        "cleanPaperImage",
+        "SHEET_SIZES"
       ],
       "to": [
         "modules/shared/notebook-paper.ts"
       ],
-      "note": "Narrow paper template, size, orientation, color and image fit with isOneOf before using accepted values."
+      "note": "Narrow paper template, size, orientation, color and image fit with isOneOf before using accepted values. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/option-colors.ts",
       "names": [
-        "isOptionColor"
+        "isOptionColor",
+        "fillOptionColors"
       ],
       "to": [
         "modules/shared/option-colors.ts"
       ],
-      "note": "Compare the input directly with each entry in OPTION_COLORS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in OPTION_COLORS using strict equality without a cast. Infer the copied option colours. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/page-icon-pref.ts",
@@ -48567,12 +48598,15 @@
     {
       "from": "modules/shared/task-status.ts",
       "names": [
-        "isContinuedShown"
+        "isContinuedShown",
+        "STATUS_SYMBOL",
+        "statusAttrs",
+        "STATUS_BOX"
       ],
       "to": [
         "modules/shared/task-status.ts"
       ],
-      "note": "Check continuation display values directly against CONTINUED_SHOWN with strict equality."
+      "note": "Check continuation display values directly against CONTINUED_SHOWN with strict equality. Check the status tables with satisfies and name the status attrs type. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/task-status.ts",
@@ -48597,12 +48631,13 @@
     {
       "from": "modules/shared/text-size-pref.ts",
       "names": [
-        "textSizeOf"
+        "textSizeOf",
+        "TEXT_SCALES"
       ],
       "to": [
         "modules/shared/text-size-pref.ts"
       ],
-      "note": "Return the matching text size or its default."
+      "note": "Return the matching text size or its default. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/shared/update-notes-pref.ts",
@@ -53078,12 +53113,13 @@
         "PublishDialog",
         "idb",
         "MarketplaceReceiver",
-        "ImportDialog"
+        "ImportDialog",
+        "defaultSummary"
       ],
       "to": [
         "modules/editor-kit/ui/marketplace.tsx"
       ],
-      "note": "Handle native and browser save failures before reporting success, cancel stale handovers, isolate previews and recover after rejected workspace or import operations."
+      "note": "Handle native and browser save failures before reporting success, cancel stale handovers, isolate previews and recover after rejected workspace or import operations. Take a MarketplaceKind and check both summary tables with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/editor-kit/ui/metric-view.ts",
@@ -66558,6 +66594,17 @@
       "note": "Look up TIFF field widths by numeric tag with the existing one-byte fallback so unknown fields retain the same erasure range."
     },
     {
+      "from": "modules/files/office-text.ts",
+      "names": [
+        "entities",
+        "decode"
+      ],
+      "to": [
+        "modules/shared/xml-entities.ts"
+      ],
+      "note": "Infer the entities and look them up through Object.hasOwn, so &constructor; stays text. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/viewers/drawing-dwg.ts",
       "names": [
         "Raw",
@@ -74482,6 +74529,17 @@
       "note": "Check the label maps with satisfies and infer the return types. (anti-slop/no-known-value-widening)"
     },
     {
+      "from": "modules/documents/date-chip-parse.ts",
+      "names": [
+        "PAST",
+        "whole"
+      ],
+      "to": [
+        "modules/editor-kit/date-chip-parse.ts"
+      ],
+      "note": "Infer the past words and look them up through Object.hasOwn, so @constructor no longer throws. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/documents/ui/block-menu.tsx",
       "names": [
         "Flyout"
@@ -74993,6 +75051,26 @@
       "note": "Diagnose prefix application failures only for an active editor without exposing ticket data."
     },
     {
+      "from": "modules/editor-kit/auto-link-active.ts",
+      "names": [
+        "current"
+      ],
+      "to": [
+        "modules/editor-kit/auto-link-active.ts"
+      ],
+      "note": "Name the compiled rule set type. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/editor-kit/task-due-picker.ts",
+      "names": [
+        "pickDate"
+      ],
+      "to": [
+        "modules/editor-kit/task-due-picker.ts"
+      ],
+      "note": "Name the repeat attrs type. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/editor-kit/ui/comment-composer.tsx",
       "names": [
         "CommentComposer"
@@ -75065,12 +75143,13 @@
     {
       "from": "modules/editor-kit/ui/slash-menu.tsx",
       "names": [
-        "SlashMenu"
+        "SlashMenu",
+        "slashGroupLabels"
       ],
       "to": [
         "modules/editor-kit/ui/slash-menu.tsx"
       ],
-      "note": "Compute flat command indices before rendering, measure the mounted menu in its portal and correct its vertical offset in the same layout effect. Track viewport width, defer repositioning until touch release and keep the outside listener attached while calling the current close handler. Remeasure the caret during layout on scroll even when the width and callback identity stay unchanged."
+      "note": "Compute flat command indices before rendering, measure the mounted menu in its portal and correct its vertical offset in the same layout effect. Track viewport width, defer repositioning until touch release and keep the outside listener attached while calling the current close handler. Remeasure the caret during layout on scroll even when the width and callback identity stay unchanged. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/i18n/i18n-catalogs-server.ts",
@@ -75091,6 +75170,17 @@
         "modules/i18n/i18n-catalogs.ts"
       ],
       "note": "Type the optional client catalogue registry on the actual global object."
+    },
+    {
+      "from": "modules/i18n/i18n-labels.ts",
+      "names": [
+        "labels",
+        "translateLabel"
+      ],
+      "to": [
+        "modules/i18n/i18n-labels.ts"
+      ],
+      "note": "Infer the table and look it up through Object.hasOwn, so Object.prototype names are not found. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/notifications/ui/notification-text.tsx",
@@ -75283,6 +75373,137 @@
         "modules/shared/resolve-ahead.ts"
       ],
       "note": "Observe lookup failures immediately, rethrow in request order and settle provisional render failures without exposing provisional data."
+    },
+    {
+      "from": "modules/shared/database-setup.ts",
+      "names": [
+        "databaseSetup",
+        "setupOf",
+        "contactsSetup"
+      ],
+      "to": [
+        "modules/shared/database-setup.ts"
+      ],
+      "note": "Name the database and contacts setup return types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/discovery-panels.ts",
+      "names": [
+        "DiscoveryPanels"
+      ],
+      "to": [
+        "modules/shared/discovery-panels.ts"
+      ],
+      "note": "Write DiscoveryPanels as a closed mapped type over DiscoveryPanel. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/features.ts",
+      "names": [
+        "FEATURE_DEFAULTS",
+        "withFeatureDefaults",
+        "AI_PROVIDER_NAMES",
+        "AI_PROVIDER_NAMES_EN",
+        "AI_DEFAULTS",
+        "AI_REASON_TEXT"
+      ],
+      "to": [
+        "modules/shared/features.ts"
+      ],
+      "note": "Name the FeatureDefaults contract, set derived switches with Object.assign and check the provider and reason tables with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/formula-catalog.ts",
+      "names": [
+        "groups",
+        "english",
+        "categories"
+      ],
+      "to": [
+        "modules/shared/formula-catalog.ts"
+      ],
+      "note": "Keep function names as literal types so every function needs English text. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/issue-link-url.ts",
+      "names": [
+        "FIXED",
+        "parseIssueUrl"
+      ],
+      "to": [
+        "modules/shared/issue-link-url.ts"
+      ],
+      "note": "Infer the fixed hosts and look hostnames up through Object.hasOwn, so Object.prototype names skip no host check. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/limits.ts",
+      "names": [
+        "CAMERA_QUALITY",
+        "SCREEN_QUALITY"
+      ],
+      "to": [
+        "modules/shared/limits.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/notification-sound.ts",
+      "names": [
+        "SOUND_TONES"
+      ],
+      "to": [
+        "modules/shared/notification-sound.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/offline-keep.ts",
+      "names": [
+        "usageBySpace"
+      ],
+      "to": [
+        "modules/shared/offline-keep.ts"
+      ],
+      "note": "Add up usage in a Map and return Object.fromEntries. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/postpone-options.ts",
+      "names": [
+        "postponeOptionsOf"
+      ],
+      "to": [
+        "modules/shared/postpone-options.ts"
+      ],
+      "note": "Return the defaults directly on broken JSON. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/print-options.ts",
+      "names": [
+        "printOptionsOf"
+      ],
+      "to": [
+        "modules/shared/print-options.ts"
+      ],
+      "note": "Set each valid option with Object.assign instead of an assertion. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/recurrence.ts",
+      "names": [
+        "recurrenceLabels"
+      ],
+      "to": [
+        "modules/shared/recurrence.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/shared/row-access-modes.ts",
+      "names": [
+        "rowAccessLabels"
+      ],
+      "to": [
+        "modules/shared/row-access-modes.ts"
+      ],
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/chunked-upload-client.ts",
@@ -76375,6 +76596,36 @@
         "modules/editor-kit/ui/expand-host.tsx"
       ],
       "note": "ExpandHost defines close directly and leaves optional caching to the React Compiler."
+    },
+    {
+      "from": "modules/editor-kit/ui/block-captions-view.ts",
+      "names": [
+        "build"
+      ],
+      "to": [
+        "modules/editor-kit/ui/block-captions-view.ts"
+      ],
+      "note": "Check the caption counters with satisfies Record<CaptionKind, number>. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/editor-kit/ui/comment-body.tsx",
+      "names": [
+        "CommentBody"
+      ],
+      "to": [
+        "modules/editor-kit/ui/comment-body.tsx"
+      ],
+      "note": "Infer the block tag map and look node types up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/editor-kit/ui/page-link-icons.tsx",
+      "names": [
+        "iconDecorations"
+      ],
+      "to": [
+        "modules/editor-kit/ui/page-link-icons.tsx"
+      ],
+      "note": "Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/files/ui/file-page-uploads.tsx",

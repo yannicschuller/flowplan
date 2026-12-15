@@ -24,12 +24,12 @@ export const recurrenceSchema = z
   })
   .refine((r) => !(r.until && r.count), "Entweder Enddatum oder Anzahl.");
 export type Recurrence = z.infer<typeof recurrenceSchema>;
-export const recurrenceLabels: Record<Recurrence["freq"], [string, string]> = {
+export const recurrenceLabels = {
   daily: ["Täglich", "Tage"],
   weekly: ["Wöchentlich", "Wochen"],
   monthly: ["Monatlich", "Monate"],
   yearly: ["Jährlich", "Jahre"],
-};
+} satisfies Record<Recurrence["freq"], [string, string]>;
 const units = {
   daily: "days",
   weekly: "weeks",
