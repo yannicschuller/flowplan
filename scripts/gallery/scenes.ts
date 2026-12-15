@@ -1772,6 +1772,33 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Print QR labels");
     },
   },
+  // A database's PDF templates (#1206): list, Typst source, preview.
+  {
+    id: "database-pdf-templates",
+    group: "Databases",
+    title: "PDF templates",
+    covers: ["components/pdf-template-editor.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await button(page, "Export").click();
+      await menu(page).getByRole("menuitem", { name: "PDF templates …", exact: true }).click();
+      await waitDialog(page, "PDF templates");
+      // The preview of the starter template with sample data.
+      await page.locator(".pdf-template-page").first().waitFor({ timeout: 20_000 }).catch(() => {});
+    },
+  },
+  // "Download PDF" of a view's records with the template choice (#1205, #1206).
+  {
+    id: "database-pdf-download",
+    group: "Databases",
+    title: "Download PDF (view)",
+    path: dbPath,
+    steps: async (page) => {
+      await button(page, "Export").click();
+      await menu(page).getByRole("menuitem", { name: "PDF (current view)", exact: true }).click();
+      await waitDialog(page, "Download PDF");
+    },
+  },
   // The chart view's settings in two groups, Data and Appearance.
   {
     id: "database-chart-settings",
