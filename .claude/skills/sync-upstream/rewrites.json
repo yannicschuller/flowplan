@@ -24976,7 +24976,7 @@
         ".main-nav-label"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/sidebar/main-nav.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -77878,6 +77878,18 @@
         "modules/app-shell/ui/page-selection/bulk-move-dialog.tsx"
       ],
       "note": "Untangle (workspace-app): PageSelectionBar owns the bar above the page tree while pages are selected (count, limit, move, delete, more actions) and BulkMoveDialog the dialog that moves the selected pages (target search, pages or database records). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes the selection state as props. Port upstream changes to them into these components."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx",
+        "modules/app-shell/ui/sidebar/main-nav.tsx"
+      ],
+      "note": "Untangle (workspace-app): SidebarToolbar owns the row at the top of the sidebar (filter, inbox, new page, close navigation) and MainNav the main navigation below it (search, ask AI, home, meetings, library, inbox, my tasks). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to them into these components."
     }
   ]
 }

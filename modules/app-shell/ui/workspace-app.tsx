@@ -97,7 +97,6 @@ import {
   ArrowDown,
   CheckSquare,
   Plus,
-  MagnifyingGlass,
   House,
   Bell,
   Star,
@@ -120,8 +119,6 @@ import {
   ArrowRight,
   FileText,
   Table,
-  Tray,
-  NotePencil,
   Lock,
   Copy,
   DownloadSimple,
@@ -477,6 +474,8 @@ import { NewSpaceDialog } from "./new-space-dialog";
 import { PageContextMenu } from "./page-context-menu";
 import { BulkMoveDialog } from "./page-selection/bulk-move-dialog";
 import { PageSelectionBar } from "./page-selection/page-selection-bar";
+import { MainNav } from "./sidebar/main-nav";
+import { SidebarToolbar } from "./sidebar/sidebar-toolbar";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -4864,138 +4863,37 @@ export default function WorkspaceApp({
         onClick={() => setMobile(false)}
       />
       <aside className="sidebar" inert={!hydrated} tabIndex={mobile ? -1 : undefined} aria-label={mobile ? t("Navigation", "Navigation") : undefined}>
-        <div className="sidebar-toolbar flex items-center flex-none gap-(--action-gap)">
-          <button
-            ref={filterToggle}
-            type="button"
-            className="icon-button tree-filter-toggle"
-            aria-label={t("Seiten filtern", "Filter pages")}
-            title={t("Seiten filtern", "Filter pages")}
-            aria-expanded={filterOpen}
-            aria-controls={filterOpen ? "sidebar-filter" : undefined}
-            onClick={() => {
-              if (filterOpen) setTreeFilter("");
-              setFilterOpen(!filterOpen);
-            }}
-          >
-            <FunnelSimple size={17} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-button sidebar-inbox"
-            aria-label={t("Posteingang öffnen", "Open inbox")}
-            title={t("Posteingang öffnen", "Open inbox")}
-            {...inboxAction}
-          >
-            <Tray size={19} aria-hidden="true" />
-          </button>
-          {canCreate && (
-            <button
-              type="button"
-              className="icon-button sidebar-new-page"
-              aria-label={t("Neue Seite", "New page")}
-              title={t("Neue Seite", "New page")}
-              onClick={newPageFromNavigation}
-            >
-              <NotePencil size={19} aria-hidden="true" />
-            </button>
-          )}
-          <button
-            type="button"
-            className="icon-button sidebar-hide"
-            aria-label={t("Navigation schließen", "Close navigation")}
-            title={t("Navigation schließen", "Close navigation")}
-            onClick={() => {
-              setMobile(false);
-              if (!isPhoneLayout()) chooseCollapsed(true);
-            }}
-          >
-            <SidebarSimple size={19} />
-          </button>
-        </div>
-        <nav className="main-nav" aria-label={t("Navigation", "Navigation")}>
-          <button onClick={() => openSearch()}>
-            <MagnifyingGlass size={19} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Suchen", "Search")}</span>
-            {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
-          </button>
-          {canAsk && (
-            <button onClick={() => openAsk("")}>
-              <Sparkle size={19} />
-              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("KI fragen", "Ask AI")}</span>
-            </button>
-          )}
-          <button
-            className={screen === "home" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "home" ? "page" : undefined}
-            data-open-place=""
-            onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("home", openModeOf(e))) && go("home")}
-            onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("home", openModeOf(e))}
-          >
-            <House size={19} weight={screen === "home" ? "fill" : "regular"} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Startseite", "Home")}</span>
-          </button>
-          {/* Scheduled meetings (#953): only while switched on. */}
-          {meetingsShown && (
-            <button className={screen === "meetings" ? "nav-tab selected" : "nav-tab"} aria-current={screen === "meetings" ? "page" : undefined} onClick={() => go("meetings")}>
-              <CalendarCheck size={19} />
-              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meetings", "Meetings")}</span>
-            </button>
-          )}
-          {/* The library (#329): only with a space shown as a library. */}
-          {hasLibrary && (
-            <button
-              className={screen === "library" && !libraryPlace ? "selected" : ""}
-              data-open-place=""
-              aria-current={screen === "library" && !libraryPlace ? "page" : undefined}
-              onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace(LIBRARY_HOME, openModeOf(e))) && openLibraryHome()}
-              onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace(LIBRARY_HOME, openModeOf(e))}
-            >
-              <Books size={19} />
-              <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Bibliothek", "Library")}</span>
-            </button>
-          )}
-          <button
-            className={screen === "inbox" ? "selected" : ""}
-            aria-current={screen === "inbox" ? "page" : undefined}
-            {...inboxAction}
-          >
-            <Bell size={19} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Posteingang", "Inbox")}</span>
-            {unreadNotifications > 0 && (
-              <span className="notification-count rounded-control">
-                  {unreadNotifications}
-              </span>
-            )}
-          </button>
-          {/* Hidden by the workspace (#564) – while open, it stays. */}
-          {(placeShown("tasks") || screen === "tasks") && (
-          <button
-            className={screen === "tasks" ? "selected" : ""}
-            aria-current={screen === "tasks" ? "page" : undefined}
-            data-open-place=""
-            onClick={(e) => !(tabs.on && openModeOf(e) !== "here" && tabs.openPlace("tasks", openModeOf(e))) && go("tasks")}
-            onAuxClick={(e) => e.button === 1 && tabs.on && tabs.openPlace("tasks", openModeOf(e))}
-          >
-            <CheckSquare size={19} />
-            <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Meine Aufgaben", "My tasks")}</span>
-            {/* Given to me by others since I last opened My tasks (#208). */}
-            {!!boot.newTasks && screen !== "tasks" && (
-              <span
-                className="notification-count rounded-control new-tasks"
-                title={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-                aria-label={boot.newTasks === 1 ? t("1 neue Aufgabe für dich", "1 new task for you") : t(`${boot.newTasks} neue Aufgaben für dich`, `${boot.newTasks} new tasks for you`)}
-              >
-                {boot.newTasks > 99 ? "99+" : boot.newTasks}
-              </span>
-            )}
-            {!!boot.dueTasks && (
-              <span className="notification-count rounded-control" title={t("Heute fällig oder überfällig", "Due today or overdue")}>
-                {boot.dueTasks}
-              </span>
-            )}
-          </button>
-          )}
-        </nav>
+        <SidebarToolbar
+          filterToggle={filterToggle}
+          t={t}
+          filterOpen={filterOpen}
+          setTreeFilter={setTreeFilter}
+          setFilterOpen={setFilterOpen}
+          inboxAction={inboxAction}
+          canCreate={canCreate}
+          newPageFromNavigation={newPageFromNavigation}
+          setMobile={setMobile}
+          chooseCollapsed={chooseCollapsed}
+        />
+        <MainNav
+          t={t}
+          openSearch={openSearch}
+          keyHints={keyHints}
+          mac={mac}
+          canAsk={canAsk}
+          openAsk={openAsk}
+          screen={screen}
+          tabs={tabs}
+          go={go}
+          meetingsShown={meetingsShown}
+          hasLibrary={hasLibrary}
+          libraryPlace={libraryPlace}
+          openLibraryHome={openLibraryHome}
+          inboxAction={inboxAction}
+          unreadNotifications={unreadNotifications}
+          placeShown={placeShown}
+          boot={boot}
+        />
         <div className="sidebar-scroll" ref={treeRoot}>
           {filterOpen && (
             <div className="tree-filter position-sticky top-[0] z-4 flex items-center gap-fixed-7 p-[0_theme(--spacing-fixed-9)] text-muted-foreground [box-shadow:0_theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_calc(-1*theme(--spacing-fixed-6))_var(--sidebar)]" id="sidebar-filter">

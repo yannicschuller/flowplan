@@ -297,6 +297,14 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/sidebar/main-nav.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/split-edge.tsx": [
    "app-shell"
   ],
