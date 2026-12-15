@@ -132,6 +132,18 @@ export type WidgetConfigDeadline = {
   index?: number;
 };
 
+/** Configuration of a `inbox` widget. */
+export type WidgetConfigInbox = {
+  filter?: "all" | "mentions";
+  max?: number;
+};
+
+/** Configuration of a `status` widget. */
+export type WidgetConfigStatus = {
+  show?: "health" | "backup" | "disk" | "database" | "quota" | "errors" | "live";
+  metric?: string;
+};
+
 export type WidgetActionCaptureNote = {
   action: "capture.note";
   targetId: string;
@@ -245,6 +257,26 @@ export type WidgetActionMeetingNote = {
   journalId?: string;
 };
 
+export type WidgetActionInboxRead = {
+  action: "inbox.read";
+  id: string;
+  read?: boolean;
+};
+
+export type WidgetActionInboxReadAll = {
+  action: "inbox.readAll";
+  filter?: "all" | "mentions";
+};
+
+export type WidgetActionDeadlineDone = {
+  action: "deadline.done";
+  pageId: string;
+  rowId?: string;
+  taskKey?: string;
+  index?: number;
+  done?: boolean;
+};
+
 /** Up to 16 widgets in one request. `config` follows the WidgetConfig schema of its `kind` (e.g. WidgetConfigTasks); `today` and `zone` are the phone's day and IANA time zone, `lang` de, en or fr. */
 export type WidgetDataRequest = {
   today?: string;
@@ -252,7 +284,7 @@ export type WidgetDataRequest = {
   lang?: string;
   widgets: ({
     id?: string;
-    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline";
+    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status";
     config?: Record<string, unknown>;
   })[];
 };
@@ -265,25 +297,31 @@ export type WidgetDataResponse = {
   widgets: ({
     /** The `id` sent with the widget */
     id: string | null;
-    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline";
+    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status";
     ok: boolean;
     /** The widget's data: at most 10 items and about 2048 bytes (`truncated: true` when shortened). Pages behind a journal PIN answer `locked: true`, end-to-end encrypted ones `encrypted: true`, without content. */
     data?: Record<string, unknown>;
     /** HTTP status of a widget that failed (403, 404 …) */
     status?: number;
     error?: string;
-    /** The colours of the workspace the widget's content belongs to (person-wide widgets: the workspace used last): its accent for light and dark mode and the text colour on it, contrast-checked like the web app; Flowplan's own colours for a workspace without an accent or a person who chose Flowplan's look. */
+    /** The colours of the workspace the widget's content belongs to (person-wide widgets: the workspace used last): its accent for light and dark mode and the text colour on it, contrast-checked like the web app; Flowplan's own colours (the app's Flowplan blue) for a workspace without an accent or a person who chose Flowplan's look. `instance` (#1147): the instance branding's accent on the request's host, derived the same way, or null without one. A refused refresh (401, 429 …) carries `theme` next to `error` as well. */
     theme?: {
       workspaceId: string | null;
       accent: string;
       accentDark: string;
       onAccent: string;
       onAccentDark: string;
+      instance?: {
+        accent: string;
+        accentDark: string;
+        onAccent: string;
+        onAccentDark: string;
+      } | null;
     };
   })[];
 };
 
-export type WidgetAction = WidgetActionCaptureNote | WidgetActionCaptureTask | WidgetActionCaptureUpload | WidgetActionCaptureShare | WidgetActionTaskComplete | WidgetActionHabitCheck | WidgetActionJournalTrack | WidgetActionTimerStart | WidgetActionTimerStop | WidgetActionFocusStart | WidgetActionFocusStop | WidgetActionMentionRead | WidgetActionMentionReadAll | WidgetActionMeetingNote;
+export type WidgetAction = WidgetActionCaptureNote | WidgetActionCaptureTask | WidgetActionCaptureUpload | WidgetActionCaptureShare | WidgetActionTaskComplete | WidgetActionHabitCheck | WidgetActionJournalTrack | WidgetActionTimerStart | WidgetActionTimerStop | WidgetActionFocusStart | WidgetActionFocusStop | WidgetActionMentionRead | WidgetActionMentionReadAll | WidgetActionMeetingNote | WidgetActionInboxRead | WidgetActionInboxReadAll | WidgetActionDeadlineDone;
 
 /** Every error answer. `error` is a sentence in the reader's language (German by default, English with Accept-Language). */
 export type ErrorResponse = {
@@ -8258,7 +8296,7 @@ export class FlowplanClient {
   }
 
   /** What a widget instance can be configured to — The choices for the configuration screen of one widget kind (targets, databases, views, calendars, journals, forms …), only what the person may see; with `pageId` also the views and properties of that database. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/widgets/options) */
-  async widgetOptions(query: { kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline"; pageId?: string; lang?: string }, options?: RequestOptions): Promise<{
+  async widgetOptions(query: { kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status"; pageId?: string; lang?: string }, options?: RequestOptions): Promise<{
     kind: string;
     [key: string]: unknown;
   }> {
@@ -8273,7 +8311,7 @@ export class FlowplanClient {
     return this.json<WidgetDataResponse>("POST", `/api/mobile/widgets/data`, { json: body }, options);
   }
 
-  /** What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions read, create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action) */
+  /** What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action) */
   async widgetAction(body: WidgetAction, options?: RequestOptions): Promise<{
     ok: boolean;
     action: string;

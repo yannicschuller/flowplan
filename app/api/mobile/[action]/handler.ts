@@ -1,7 +1,7 @@
 import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { ZodError } from "zod";
 import { activeUser, checkOrigin, cookieName, hash, HttpError, refuseWhileReadOnly } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
@@ -18,6 +18,7 @@ import {
   unregisterMobileDevice,
 } from "@/lib/mobile-devices";
 import { isInstanceAdmin, mobileAdminSummary, widgetUpdate } from "@/lib/mobile-admin";
+import { widgetThemes } from "@/lib/mobile-widget-theme";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,8 @@ export const dynamic = "force-dynamic";
 // GET  /api/mobile/summary     in the background, with the device token
 // GET  /api/mobile/admin-summary  likewise, for the administrators' widgets
 //                              (lib/mobile-admin.ts): 403 for everyone else
+// Both carry `theme` (#1147, lib/mobile-widget-theme.ts): the person's
+// workspace accent and the instance branding's (`theme.instance`).
 function failure(e: unknown) {
   const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
   return NextResponse.json(
@@ -53,16 +56,17 @@ async function handleGET(req: Request, { params }: { params: Promise<{ action: s
   try {
     const { action } = await params;
     if (action !== "summary" && action !== "admin-summary") throw new HttpError(404, "Nicht gefunden");
-    const user = await identityFromDeviceToken((await headers()).get("authorization"));
+    const user = await identityFromDeviceToken(req.headers.get("authorization"));
     if (!user) throw new HttpError(401, "Bitte melde dich an.");
+    const theme = async () => await (await widgetThemes(user, req.headers.get("host")))(null);
     if (action === "admin-summary") {
       // Checked on every call: the admin group of the device's session now.
       if (!isInstanceAdmin(user)) throw new HttpError(403, "Administrator-Gruppe erforderlich.");
       // The stored result of the update check: GitHub is asked in the background (#1055).
-      return NextResponse.json(await mobileAdminSummary(Date.now(), await widgetUpdate()), { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ ...(await mobileAdminSummary(Date.now(), await widgetUpdate())), theme: await theme() }, { headers: { "Cache-Control": "no-store" } });
     }
     const query = new URL(req.url).searchParams;
-    return NextResponse.json(await mobileSummary(user, query.get("today"), query.get("zone")), {
+    return NextResponse.json({ ...(await mobileSummary(user, query.get("today"), query.get("zone"))), theme: await theme() }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {

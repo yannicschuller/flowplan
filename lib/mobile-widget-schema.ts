@@ -26,6 +26,10 @@ export const widgetKinds = [
   "reading",
   "metric",
   "deadline",
+  // #1147: the inbox (all notifications or mentions) and the instance's
+  // state for its administrators (the legacy admin widgets as one kind).
+  "inbox",
+  "status",
 ] as const;
 export type WidgetKind = (typeof widgetKinds)[number];
 
@@ -115,6 +119,14 @@ export const widgetConfigs = {
   deadline: z
     .object({ pageId: uuid, rowId: uuid.optional(), taskKey: z.string().min(1).max(64).optional(), index: z.number().int().min(0).max(5000).optional() })
     .refine((c) => !!c.rowId || !!c.taskKey, { message: "rowId or taskKey" }),
+  // Unread inbox notifications, newest first: all of them or mentions only.
+  inbox: z.object({ filter: z.enum(["all", "mentions"]).default("all"), max: z.number().int().min(1).max(MAX_ITEMS).default(5) }),
+  // One view of the instance's state (administrators only); `metric` names
+  // the live number for show "live" (unknown names: "activeNow").
+  status: z.object({
+    show: z.enum(["health", "backup", "disk", "database", "quota", "errors", "live"]).default("health"),
+    metric: z.string().max(40).optional(),
+  }),
 } satisfies Record<WidgetKind, z.ZodType>;
 export type WidgetConfig<K extends WidgetKind> = z.infer<(typeof widgetConfigs)[K]>;
 
@@ -150,6 +162,10 @@ export const widgetActions = [
   "mention.read",
   "mention.readAll",
   "meeting.note",
+  // #1147
+  "inbox.read",
+  "inbox.readAll",
+  "deadline.done",
 ] as const;
 export type WidgetAction = (typeof widgetActions)[number];
 
@@ -222,4 +238,13 @@ export const actionSchemas = {
     zone: z.string().max(100).optional(),
     journalId: uuid.optional(),
   }),
+  // One inbox notification read (or unread again), any kind.
+  "inbox.read": z.object({ id: z.string().min(1).max(100), read: z.boolean().default(true) }),
+  // Every unread notification of the inbox read, or only the mentions.
+  "inbox.readAll": z.object({ filter: z.enum(["all", "mentions"]).default("all") }),
+  // The deadline widget's record or document task done (or open again):
+  // its configuration as the widget has it.
+  "deadline.done": z
+    .object({ pageId: uuid, rowId: uuid.optional(), taskKey: z.string().min(1).max(64).optional(), index: z.number().int().min(0).max(5000).optional(), done: z.boolean().default(true) })
+    .refine((c) => !!c.rowId || !!c.taskKey, { message: "rowId or taskKey" }),
 } satisfies Record<WidgetAction, z.ZodType>;
