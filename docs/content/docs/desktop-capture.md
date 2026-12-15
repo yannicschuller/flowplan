@@ -68,12 +68,12 @@ Was ein Chip übernimmt, verschwindet aus dem Titel. Ein **×** am Chip lässt d
 | Schlagwort | `#kunde` | Option einer Mehrfachauswahl (zuerst „Tags“), wenn es sie gibt |
 | Überschrift | `#routinen`, `#morgen-routine` | in eine Seite oder ein Journal: ans Ende des Abschnitts dieser Überschrift (**Unter: Routinen**), Groß-/Kleinschreibung und Akzente egal, Leerzeichen als `-`; sonst Text {since=0.14.3} |
 | Person | `@anna` | Personen-Eigenschaft (zuerst „Zuständig“) – Vorname, Name ohne Leerzeichen oder E-Mail-Name, wenn genau eine Person passt |
-| Erinnerung | `!`, `!30m`, `!1h`, `!1d` | Erinnerung zur Fälligkeit einer Aufgabe oder so lange vorher {since=0.14.3} |
+| Erinnerung | `!`, `!30m`, `!1h`, `!1d` | Erinnerung zur Fälligkeit einer Aufgabe oder so lange vorher {since=0.14.3}; in eine Datenbank auch ohne „Als Aufgabe“ an der Datumseigenschaft, wie **Erinnerung (Start)** im Eintrag {since=0.14.4} |
 | Priorität | `!hoch`, `!dringend`, `!niedrig` · `!high`, `!urgent`, `!low` · `!haute`, `!basse` · `!1`–`!4`, `!!!`, `!!` | Option einer Auswahl „Priorität“ (oder mit Prioritäts-Optionen) |
 | Verknüpfter Eintrag | `>094 - Højkant`, `>Højkant`, `>Projekt: 094 - Højkant` | ein Eintrag einer Relation, den du lesen darfst {since=0.13.0} |
 
 - Fällig wird die erste Datums-Eigenschaft (zuerst eine namens „Fällig“, „Due“, „Échéance“ …). Eine Uhrzeit gilt in der Zeitzone deines Computers, auch wenn der Eintrag erst später aus der Warteschlange gesendet wird.
-- `#27` ist eine Nummer, kein Schlagwort; `name@example.org` bleibt eine E-Mail-Adresse; ein Ausrufezeichen am Satzende bleibt eines.
+- `#27` ist eine Nummer, kein Schlagwort; `name@example.org` bleibt eine E-Mail-Adresse; ein Ausrufezeichen am Satzende bleibt eines, `!` und `!30m` nie Priorität.
 - Ohne Verbindung zeigt das Fenster keine Chips; die Kürzel werden beim Senden ausgewertet – mit dem Tag und der Zeitzone des Erfassens.
 - Die Kürzel liest der Server (eine Stelle für alle Apps).
 

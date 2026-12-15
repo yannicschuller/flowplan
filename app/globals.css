@@ -29311,12 +29311,6 @@ h3 .block-reactions {
   display: inline-flex;
   align-items: center;
 }
-.my-record-people > .chip-type-icon {
-  margin-right: 4px;
-  color: var(--muted);
-  font-size: 12px;
-  opacity: 1;
-}
 .my-record-people .avatar + .avatar {
   margin-left: -6px;
   box-shadow: 0 0 0 2px var(--bg);
