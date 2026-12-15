@@ -55,12 +55,7 @@ Gut zu wissen:
 
 ### Nächster Termin, Zuletzt geöffnet, Kennzahl eines Dashboards und Frist {since=0.11.0}
 
-Diese Teile brauchen Flowplan ab 0.11.0 auf dem Server; ältere zeigen *Dieses Widget braucht ein neueres Flowplan auf deiner Instanz* (**Heute** zeigt dann keinen nächsten Termin):
-
-- der **nächste Termin** im kleinen Widget **Heute** und **Beitreten**,
-- **Seiten** mit *Zuletzt geöffnet* (mit Lesefortschritt der Bücher aus der [Bibliothek](/library)),
-- **Kennzahl** mit einem Dashboard als Quelle (Verlauf als Linie und Veränderung zum Vortag),
-- **Frist**.
+Der nächste Termin im kleinen **Heute** mit **Beitreten**, *Zuletzt geöffnet* in **Seiten** (mit Büchern der [Bibliothek](/library)), **Kennzahl** aus einem Dashboard und **Frist** brauchen Flowplan ab 0.11.0; ältere Server zeigen *Dieses Widget braucht ein neueres Flowplan auf deiner Instanz*.
 
 - **Beitreten** gibt es nur für Links bekannter Videodienste – Zoom, Microsoft Teams, Google Meet, Webex, Jitsi Meet und Whereby – im Ort, in einer Link- oder Text-Eigenschaft oder in der Beschreibung des Termins (dort landen sie bei synchronisierten Google- und Microsoft-Kalendern). Eigene Dienste (etwa BigBlueButton oder ein eigenes Jitsi) trägt die Administration als Hostnamen in `MEETING_HOSTS` ein, mehrere durch Kommas getrennt: `MEETING_HOSTS=bbb.example.org,meet.example.org`. Andere Links bekommen nie einen Beitreten-Knopf.
 - **Lesefortschritt:** Bei Büchern der Bibliothek zählt die Seite, die du zuletzt gelesen hast, gemessen an allen Seiten des Buchs.
@@ -69,21 +64,7 @@ Diese Teile brauchen Flowplan ab 0.11.0 auf dem Server; ältere zeigen *Dieses W
 
 ### Weniger Widgets
 
-Aus 14 einstellbaren Widgets sind weniger geworden:
-
-- **Datenbank-Zähler** ist jetzt eine Quelle der **Kennzahl** (Quelle *Datenbank*),
-- **Weiterlesen** ist *Zuletzt geöffnet* im Widget **Seiten** (vorher *Seite und Favoriten*),
-- **Nächster Termin** ist das kleine Widget **Heute**,
-- **Erwähnungen** und **Formular-Eingänge** gibt es nicht mehr; **Heute** zeigt stattdessen die Zahl der ungelesenen Erwähnungen.
-
-Widgets, die schon auf deinem Bildschirm sind, bleiben:
-
-::: tabs
-== iPhone und iPad
-*Datenbank-Zähler*, *Weiterlesen* und *Nächster Termin* funktionieren mit ihren Einstellungen weiter; in der Galerie stehen sie als „(alt)“ (iOS kann sie dort nicht ausblenden). *Erwähnungen* und *Formular-Eingänge* verschwinden mit dem Update.
-== Android
-Alle fünf funktionieren weiter, stehen aber nicht mehr in der Widget-Auswahl.
-:::
+**Datenbank-Zähler** ist eine Quelle der **Kennzahl**, **Weiterlesen** ist *Zuletzt geöffnet* in **Seiten**, **Nächster Termin** das kleine **Heute**; **Erwähnungen** und **Formular-Eingänge** gibt es nicht mehr (**Heute** zählt die ungelesenen Erwähnungen). Schon platzierte Widgets laufen weiter – auf dem iPhone als „(alt)“ in der Galerie (außer *Erwähnungen* und *Formular-Eingänge*), auf Android ohne Eintrag in der Widget-Auswahl.
 
 ### Sperrbildschirm (iPhone und iPad)
 
@@ -105,6 +86,14 @@ In den Einstellungen jedes Widgets:
 #### Sofort aktuell auf dem iPhone
 
 Ab iOS 26 sagt die Instanz deinen iPhones Bescheid, sobald sich etwas ändert, das deine Widgets zeigen könnten – neue Mitteilungen, Aufgaben, Einträge und Seiten in deinen Arbeitsbereichen, Zeiterfassung, Fokus, Lernkarten, Dashboards. Die Widgets laden sich dann neu. Damit iOS mitspielt, sammelt die Instanz Änderungen etwa 30 Sekunden und schickt **höchstens alle 5 Minuten einen Push pro Gerät**; ändert sich nichts, kommt auch keiner. Der Push geht wie die Mitteilungen über das [Push-Relay](/configuration-ai-push) und enthält **keine Inhalte** – nur das Signal zum Neuladen; die Daten holt das Widget selbst von deiner Instanz. Ohne Push-Relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) bleibt es bei der Aktualisierung im Hintergrund.
+
+### Instanzfarbe, Posteingang und Instanzstatus {since=0.14.4}
+
+- **Farbe:** Die Akzentfarbe des [Brandings der Instanz](/workspace-appearance#branding-der-instanz) (oder eines Domain-Profils) ist die Standardfarbe, auch abgemeldeter Widgets; ohne sie die des Arbeitsbereichs. Sonst überall ein Flowplan-Blau (#4146e6, dunkel #8f93ff).
+- **Posteingang:** ungelesene Mitteilungen oder Erwähnungen, 1–10 Zeilen, einzeln oder alle als gelesen markierbar.
+- **Instanzstatus:** die [Widgets für Administratoren](#widgets-fuer-administratoren) in einem.
+- **Frist** hakt ihren Eintrag oder ihre Aufgabe ab. **Aufgaben** und **Seiten** zeigen 1–10 Zeilen.
+- **Android** lädt Widgets nach Änderungen neu (höchstens alle 2 Minuten), per verschlüsseltem Signal ohne Inhalt über das [Push-Relay](/configuration-ai-push).
 
 ## Widgets für Administratoren
 
