@@ -2431,7 +2431,7 @@ const databaseScenes: Scene[] = [
     steps: async (page) => {
       await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
       await page.locator(".cell-popover .date-calendar-toggle").click();
-      await page.locator(".cell-popover .calendar-day.selected").waitFor();
+      await page.locator(".cell-popover .dp-day.selected").waitFor();
     },
   },
   // "Wrap cells" (#638): long notes and several tags on more than one line,
@@ -3688,7 +3688,7 @@ const mobileScenes: Scene[] = [
       await waitDialog(page, "Record");
       await button(page, /^Due: .*, change$/).click();
       await waitDialog(page, /Due/);
-      await page.locator(".phone-date .calendar-day.selected").waitFor();
+      await page.locator(".phone-date .dp-day.selected").waitFor();
     },
   },
   {

@@ -1,10 +1,10 @@
-/* The shared date picker (#1137, components/calendar-grid.tsx and
+/* The shared date picker (#1137, components/dp-grid.tsx and
    components/date-picker.tsx): the month grid with its header, today, the
    picked day and a range, the optional time row and the foot. Light and
    dark through the app's tokens; the look follows the reference of the
    issue (a quiet grid, the picked day filled with the accent, today
    tinted). Callers size it through --calendar-cell. */
-.calendar {
+.dp-calendar {
   --calendar-cell: 34px;
   display: grid;
   gap: 4px;
@@ -13,34 +13,34 @@
   font-size: var(--text-md);
   color: var(--text);
 }
-.calendar-head {
+.dp-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px;
 }
-.calendar-head .calendar-nav {
+.dp-head .dp-nav {
   width: 28px;
   height: 28px;
   padding: 0;
   justify-content: center;
   border-radius: 7px;
 }
-.calendar-head .calendar-nav:hover:not(:disabled) {
+.dp-head .dp-nav:hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
 }
-.calendar-head .calendar-nav:disabled {
+.dp-head .dp-nav:disabled {
   opacity: 0.4;
   cursor: default;
 }
-.calendar-title {
+.dp-title {
   display: grid;
   justify-items: center;
   min-width: 0;
   text-align: center;
 }
-.calendar-title strong {
+.dp-title strong {
   font-size: var(--text-md-plus);
   font-weight: 600;
   text-transform: capitalize;
@@ -49,17 +49,17 @@
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.calendar-title small {
+.dp-title small {
   color: var(--muted);
   font-size: var(--text-xs-plus);
   font-weight: 400;
 }
-.calendar-grid {
+.dp-grid {
   border-collapse: separate;
   border-spacing: 0 2px;
   table-layout: fixed;
 }
-.calendar-grid th {
+.dp-grid th {
   width: var(--calendar-cell);
   padding: 2px 0;
   color: var(--muted);
@@ -70,31 +70,31 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.calendar-grid td {
+.dp-grid td {
   width: var(--calendar-cell);
   height: var(--calendar-cell);
   padding: 0;
   text-align: center;
 }
 /* A range: the days between on a band, its ends filled. */
-.calendar-grid td.in-range {
+.dp-grid td.in-range {
   background: var(--blue-light);
 }
-.calendar-grid td.range-start {
+.dp-grid td.range-start {
   border-radius: 8px 0 0 8px;
 }
-.calendar-grid td.range-end {
+.dp-grid td.range-end {
   border-radius: 0 8px 8px 0;
 }
-.calendar-grid tr td.in-range:first-child {
+.dp-grid tr td.in-range:first-child {
   border-top-left-radius: 8px;
   border-bottom-left-radius: 8px;
 }
-.calendar-grid tr td.in-range:last-child {
+.dp-grid tr td.in-range:last-child {
   border-top-right-radius: 8px;
   border-bottom-right-radius: 8px;
 }
-.calendar-day {
+.dp-day {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -109,37 +109,37 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.calendar-day:hover:not([aria-disabled="true"]) {
+.dp-day:hover:not([aria-disabled="true"]) {
   background: var(--hover);
 }
-.calendar-day.outside {
+.dp-day.outside {
   color: var(--muted);
   opacity: 0.6;
 }
-.calendar-day.today {
+.dp-day.today {
   background: var(--surface);
   border-color: var(--border);
   color: var(--accent-strong);
   font-weight: 600;
 }
-.calendar-day.selected,
-.calendar-day.selected:hover:not([aria-disabled="true"]) {
+.dp-day.selected,
+.dp-day.selected:hover:not([aria-disabled="true"]) {
   background: var(--blue);
   border-color: var(--blue);
   color: var(--on-accent);
   font-weight: 600;
   opacity: 1;
 }
-.calendar-day[aria-disabled="true"] {
+.dp-day[aria-disabled="true"] {
   color: var(--muted);
   opacity: 0.45;
   cursor: default;
 }
-.calendar-day:focus-visible {
+.dp-day:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-.calendar-gap {
+.dp-gap {
   pointer-events: none;
 }
 
@@ -251,7 +251,7 @@
 }
 /* Narrow places (a phone, the sidebar): smaller days. */
 @media (max-width: 380px) {
-  .calendar {
+  .dp-calendar {
     --calendar-cell: 32px;
   }
 }
@@ -261,6 +261,6 @@
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
-.task-due-calendar .calendar {
+.task-due-calendar .dp-calendar {
   margin: 0 auto;
 }

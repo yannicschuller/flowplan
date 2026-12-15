@@ -43553,35 +43553,35 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 /* The shared month grid (components/calendar-grid.tsx, #1137) with the
    journal's marks: days with an entry tinted, a past day without one
    dashed on hover (a tap creates it, #288), the open day filled. */
-.journal-month-picker .calendar,
-.journal-month-picker .calendar-grid {
+.journal-month-picker .dp-calendar,
+.journal-month-picker .dp-grid {
   width: 100%;
 }
-.journal-month-picker .calendar-day {
+.journal-month-picker .dp-day {
   color: var(--muted);
 }
-.journal-month-picker .calendar-day.has-entry {
+.journal-month-picker .dp-day.has-entry {
   background: var(--blue-light);
   color: var(--text);
   font-weight: 600;
 }
-.journal-month-picker .calendar-day.has-entry:hover {
+.journal-month-picker .dp-day.has-entry:hover {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
 }
-.journal-month-picker .calendar-day.can-create:hover {
+.journal-month-picker .dp-day.can-create:hover {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
   color: var(--text);
 }
-.journal-month-picker .calendar-day[aria-disabled="true"] {
+.journal-month-picker .dp-day[aria-disabled="true"] {
   opacity: 0.6;
 }
-.journal-month-picker .calendar-day.selected {
+.journal-month-picker .dp-day.selected {
   background: var(--blue);
   border-color: var(--blue);
   color: var(--on-accent);
 }
-.journal-month-picker .calendar-day.today:not(.selected) {
+.journal-month-picker .dp-day.today:not(.selected) {
   border-color: var(--blue);
   color: var(--accent-strong);
 }

@@ -140,20 +140,20 @@ export function CalendarGrid({
   };
 
   return (
-    <div className={`calendar${className ? ` ${className}` : ""}`}>
-      <div className="calendar-head">
-        <button type="button" className="icon-button calendar-nav" disabled={!canBefore} aria-label={t("Vorheriger Monat", "Previous month")} title={t("Vorheriger Monat", "Previous month")} onClick={() => toMonth(-1)}>
+    <div className={`dp-calendar${className ? ` ${className}` : ""}`}>
+      <div className="dp-head">
+        <button type="button" className="icon-button dp-nav" disabled={!canBefore} aria-label={t("Vorheriger Monat", "Previous month")} title={t("Vorheriger Monat", "Previous month")} onClick={() => toMonth(-1)}>
           <CaretLeft size={15} aria-hidden="true" />
         </button>
-        <div className="calendar-title" aria-live="polite">
+        <div className="dp-title" aria-live="polite">
           <strong>{monthName}</strong>
           {headerExtra}
         </div>
-        <button type="button" className="icon-button calendar-nav" disabled={!canAfter} aria-label={t("Nächster Monat", "Next month")} title={t("Nächster Monat", "Next month")} onClick={() => toMonth(1)}>
+        <button type="button" className="icon-button dp-nav" disabled={!canAfter} aria-label={t("Nächster Monat", "Next month")} title={t("Nächster Monat", "Next month")} onClick={() => toMonth(1)}>
           <CaretRight size={15} aria-hidden="true" />
         </button>
       </div>
-      <table ref={table} role="grid" className="calendar-grid" aria-label={label ?? monthName} onKeyDown={key}>
+      <table ref={table} role="grid" className="dp-grid" aria-label={label ?? monthName} onKeyDown={key}>
         <thead>
           <tr>
             {weekdayOrder(weekStart).map((n) => (
@@ -167,13 +167,13 @@ export function CalendarGrid({
           {weeks.map((week) => (
             <tr key={week[0].day}>
               {week.map(({ day, outside }) => {
-                if (outside && outsideDays === "hide") return <td key={day} role="gridcell" className="calendar-gap" />;
+                if (outside && outsideDays === "hide") return <td key={day} role="gridcell" className="dp-gap" />;
                 const state = dayState?.(day);
                 const disabled = !!state?.disabled || !inBounds(day, min, max);
                 const part = range ? rangePart(day, range) : selected === day ? "single" : null;
                 const chosen = part === "single" || part === "start" || part === "end";
                 const classes = [
-                  "calendar-day",
+                  "dp-day",
                   outside && "outside",
                   day === today && "today",
                   chosen && "selected",

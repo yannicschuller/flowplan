@@ -1108,32 +1108,32 @@
 }
 /* The shared month grid (components/calendar-grid.tsx, #1137), at the
    size of a finger: the whole width, 44 px targets. */
-.phone-date-month .calendar {
+.phone-date-month .dp-calendar {
   --calendar-cell: 44px;
   width: 100%;
 }
-.phone-date-month .calendar-head .calendar-nav {
+.phone-date-month .dp-head .dp-nav {
   width: 44px;
   height: 44px;
 }
-.phone-date-month .calendar-title strong {
+.phone-date-month .dp-title strong {
   font-size: 15px;
 }
-.phone-date-month .calendar-grid {
+.phone-date-month .dp-grid {
   width: 100%;
 }
-.phone-date-month .calendar-grid th {
+.phone-date-month .dp-grid th {
   width: auto;
   font-size: 12px;
   font-weight: 600;
 }
-.phone-date-month .calendar-day {
+.phone-date-month .dp-day {
   max-width: 44px;
   border-radius: 999px;
   font-size: 15px;
 }
-.phone-date-month .calendar-grid td.range-start,
-.phone-date-month .calendar-grid td.range-end {
+.phone-date-month .dp-grid td.range-start,
+.phone-date-month .dp-grid td.range-end {
   border-radius: 999px;
 }
 .phone-date-chip:focus-visible {
