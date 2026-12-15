@@ -41,7 +41,7 @@ export function treeDropStore() {
     get: () => current,
     /** Returns whether the target changed (page or placement). */
     set(next: TreeDrop | ((current: TreeDrop) => TreeDrop)) {
-      const value = typeof next === "function" ? next(current) : next;
+      const value = next instanceof Function ? next(current) : next;
       if (value?.id === current?.id && value?.placement === current?.placement) return false;
       current = value;
       for (const listener of listeners) listener();

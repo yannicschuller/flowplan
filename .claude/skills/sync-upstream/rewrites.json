@@ -22880,12 +22880,13 @@
     {
       "from": "modules/app-shell/ui/page-tree-row.tsx",
       "names": [
-        "PageTreeRow"
+        "PageTreeRow",
+        "treeDropStore"
       ],
       "to": [
         "modules/app-shell/ui/page-tree-row.tsx"
       ],
-      "note": "Page rows support expanding eligible empty pages and expose an actions button. Preserve their keyboard and focus behavior when porting tree changes."
+      "note": "Page rows support expanding eligible empty pages and expose an actions button. Preserve their keyboard and focus behavior when porting tree changes. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/screens/ui/database-view.tsx",
@@ -47071,12 +47072,14 @@
     {
       "from": "modules/app-shell/frame-tabs.ts",
       "names": [
-        "isGroupColor"
+        "isGroupColor",
+        "groupName",
+        "restore"
       ],
       "to": [
         "modules/app-shell/frame-tabs.ts"
       ],
-      "note": "Compare the input directly with each entry in GROUP_COLORS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in GROUP_COLORS using strict equality without a cast. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/auth/sign-in-ways.ts",
@@ -53147,12 +53150,13 @@
     {
       "from": "modules/app-shell/ui/sidebar-folds-state.ts",
       "names": [
-        "useSidebarFolds"
+        "useSidebarFolds",
+        "readCache"
       ],
       "to": [
         "modules/app-shell/ui/sidebar-folds-state.ts"
       ],
-      "note": "useSidebarFolds removes pagehide handling and flushes pending writes together."
+      "note": "useSidebarFolds removes pagehide handling and flushes pending writes together. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/app-shell/ui/start-gate.tsx",
@@ -53326,7 +53330,7 @@
       "to": [
         "modules/app-shell/ui/workspace-app.tsx"
       ],
-      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations. Name the logout answer type and track a saved template as a boolean. (anti-slop/no-known-value-widening)"
+      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations. Name the logout answer type and track a saved template as a boolean. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/notebooks/ui/ink/use-surface-sync.ts",
@@ -72976,12 +72980,14 @@
       "from": "modules/app-shell/optimistic-commands.ts",
       "names": [
         "applyRowMove",
-        "moveRowInView"
+        "moveRowInView",
+        "str",
+        "commandOverlay"
       ],
       "to": [
         "modules/app-shell/optimistic-commands.ts"
       ],
-      "note": "Keep the typed row-move API and delegate target handling to moveRowInView. Infer the copied group row order. (anti-slop/no-known-value-widening)"
+      "note": "Keep the typed row-move API and delegate target handling to moveRowInView. Infer the copied group row order. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/app-shell/optimistic-commands.ts",
@@ -73177,12 +73183,13 @@
     {
       "from": "modules/app-shell/ui/split-pane.tsx",
       "names": [
-        "SplitPane"
+        "SplitPane",
+        "SplitDivider"
       ],
       "to": [
         "modules/app-shell/ui/split-pane.tsx"
       ],
-      "note": "Keep reload stable through a per-pane request controller that commits the page ID, displayed data, cache policy and change handler together. Ignore stale page responses, preserve the displayed copy and retry interval on transient failures, release the external reload ref on cleanup and retain the last change handler for pending completions. Run mutations through the pane controller and use a module-level error handler."
+      "note": "Keep reload stable through a per-pane request controller that commits the page ID, displayed data, cache policy and change handler together. Ignore stale page responses, preserve the displayed copy and retry interval on transient failures, release the external reload ref on cleanup and retain the last change handler for pending completions. Run mutations through the pane controller and use a module-level error handler. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/app-shell/ui/start-gate.tsx",
@@ -73221,12 +73228,16 @@
       "names": [
         "SCREEN_AREAS",
         "feedbackArea",
-        "formPrefill"
+        "formPrefill",
+        "cleanDiagnostic",
+        "cleanVersion",
+        "cleanCommit",
+        "param"
       ],
       "to": [
         "modules/app-shell/feedback.ts"
       ],
-      "note": "Infer the screen areas and prefill values and look areas up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+      "note": "Infer the screen areas and prefill values and look areas up through Object.hasOwn. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/app-shell/shortcut-search.ts",
@@ -79189,6 +79200,38 @@
       ],
       "to": [
         "modules/ui/unlock-signal.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/app-shell/document-list.ts",
+      "names": [
+        "docListPrefsOf"
+      ],
+      "to": [
+        "modules/app-shell/document-list.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/app-shell/split-tree.ts",
+      "names": [
+        "parseTree"
+      ],
+      "to": [
+        "modules/app-shell/split-tree.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/app-shell/undo.ts",
+      "names": [
+        "str",
+        "undoFor",
+        "unschedulePlan"
+      ],
+      "to": [
+        "modules/app-shell/undo.ts"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }

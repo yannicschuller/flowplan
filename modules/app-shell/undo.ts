@@ -8,6 +8,8 @@
 // their new version then. A change someone else made to the same values in
 // between makes the server refuse the undo instead of overwriting it.
 import { cellText } from "@/modules/shared/cell-text";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { isEmptyValue } from "@/modules/database-model/empty-value";
 import { tr } from "@/modules/i18n/locale-tag";
 import { subtree, type Command, type PageLike } from "./optimistic-commands";
@@ -25,7 +27,7 @@ export type UndoPlan = {
 };
 
 const title = (page?: Pick<Page, "title">) => page?.title?.trim() || tr("Ohne Titel", "Untitled");
-const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+const str = (value: unknown) => z.string().safeParse(value).data;
 
 // Where a page sits in the tree, as a page.move that puts it back there.
 // Tags and properties a move into another space mapped or copied go back
@@ -160,8 +162,9 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
           message: tr(`${rowsLabel(ids.length)} in den Papierkorb gelegt`, `${rowsLabel(ids.length)} moved to the trash`),
           commands: () => ids.map((id) => ({ action: "row.trash.restore", trashId: id })),
         };
-      if (b.operation === "update" && b.cells && typeof b.cells === "object" && data?.rows) {
-        const fieldIds = Object.keys(b.cells as object);
+      const changed = storedObject.safeParse(b.cells).data;
+      if (b.operation === "update" && changed && data?.rows) {
+        const fieldIds = Object.keys(changed);
         const old = new Map(
           data.rows
             .filter((r) => ids.includes(r.id))
@@ -174,7 +177,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
               action: "row.update",
               pageId,
               rowId,
-              version: versionAfter(now, pageId, rowId, previous.version, b.cells as Record<string, unknown>),
+              version: versionAfter(now, pageId, rowId, previous.version, changed),
               cells: previous.cells,
             })),
         };
@@ -184,10 +187,11 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
     case "row.update": {
       // A date (or another value) removed from a record.
       const rowId = str(b.rowId);
-      if (!pageId || !rowId || !data?.rows || !data.database || !b.cells || typeof b.cells !== "object") return null;
+      const changed = storedObject.safeParse(b.cells).data;
+      if (!pageId || !rowId || !data?.rows || !data.database || !changed) return null;
       const row = data.rows.find((r) => r.id === rowId);
       if (!row) return null;
-      const cleared = Object.entries(b.cells as Record<string, unknown>).filter(([fieldId, value]) => {
+      const cleared = Object.entries(changed).filter(([fieldId, value]) => {
         const field = data.database!.fields.find((f) => f.id === fieldId);
         return field?.type === "date" && isEmptyValue(value) && !isEmptyValue(row.cells[fieldId]);
       });
@@ -219,7 +223,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
         commands: (now) => {
           const after = now.data?.page.id === pageId ? now.data.rows?.find((r) => r.id === rowId) : undefined;
           const filled = row && after ? Object.keys(after.cells).filter((key) => isEmptyValue(row.cells[key]) && !isEmptyValue(after.cells[key])) : [];
-          const emptied = (value: unknown) => (Array.isArray(value) ? [] : typeof value === "string" ? "" : typeof value === "boolean" ? false : null);
+          const emptied = (value: unknown) => (Array.isArray(value) ? [] : z.string().safeParse(value).success ? "" : z.boolean().safeParse(value).success ? false : null);
           return [
             { action: "row.snapshot.restore", pageId, rowId, snapshotId },
             ...(row && after && filled.length
@@ -334,7 +338,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
           const rows = now.data?.page.id === pageId ? now.data.rows || [] : [];
           const date = (cells: Record<string, unknown> | undefined, id?: string) => {
             const v = id ? cells?.[id] : undefined;
-            return typeof v === "string" ? v : null;
+            return str(v) ?? null;
           };
           const back = rows
             .filter((r) => old.has(r.id))
@@ -364,10 +368,11 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       };
     }
     case "comment.resolve": {
-      if (!pageId || !b.resolved || typeof b.commentId !== "string") return null;
+      const commentId = str(b.commentId);
+      if (!pageId || !b.resolved || commentId === undefined) return null;
       return {
         message: tr("Kommentar erledigt", "Comment resolved"),
-        commands: () => [{ action: "comment.resolve", pageId, commentId: b.commentId, resolved: false }],
+        commands: () => [{ action: "comment.resolve", pageId, commentId, resolved: false }],
       };
     }
     default:
@@ -398,7 +403,7 @@ function unschedulePlan(b: Command, data: PageLike | null): UndoPlan | null {
   if (!start) return null;
   const value = (id?: string) => {
     const v = id ? row.cells[id] : undefined;
-    return typeof v === "string" ? v : null;
+    return str(v) ?? null;
   };
   const was = { start: value(start.id), end: end ? value(end.id) : null };
   // Nothing was scheduled: nothing to take back.
