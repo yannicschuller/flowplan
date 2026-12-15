@@ -7,7 +7,7 @@
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { audit, id, one, onTransactionRollback, run, transaction } from "./db";
+import { all, audit, id, one, onTransactionRollback, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { command } from "./api";
 import { ct } from "./content-locale";
@@ -433,6 +433,38 @@ async function readAllMentions(user: Identity) {
   return { changed: Number(changed) };
 }
 
+// ---- Inbox (#1147) ----
+
+async function readInbox(user: Identity, input: z.infer<(typeof actionSchemas)["inbox.read"]>) {
+  if (!(await one("SELECT 1 FROM notifications WHERE id=? AND user_id=? AND push_only IS NULL", input.id, user.id)))
+    throw new HttpError(404, ct("Benachrichtigung nicht gefunden.", "Notification not found."));
+  await command(writerOf(user), { action: "notification.mark", notificationId: input.id, read: input.read });
+  return { read: input.read };
+}
+async function readAllInbox(user: Identity, input: z.infer<(typeof actionSchemas)["inbox.readAll"]>) {
+  const { inboxFilter } = await import("./mobile-widget-kinds");
+  const ids = (await all<{ id: string }>(`SELECT id FROM notifications WHERE user_id=? AND push_only IS NULL AND read_at IS NULL${inboxFilter(input.filter)} LIMIT 5000`, user.id)).map((n) => n.id);
+  let changed = 0;
+  // As the inbox's "mark read" (notification.bulk, at most 500 at once).
+  for (let i = 0; i < ids.length; i += 500)
+    changed += Number(((await command(writerOf(user), { action: "notification.bulk", notificationIds: ids.slice(i, i + 500), op: "read" })) as { changed: number }).changed);
+  return { changed };
+}
+
+// ---- Deadline done (#1147) ----
+
+// The deadline widget's record or document task, done (or open again) as
+// "task.complete" does it.
+async function deadlineDone(user: Identity, input: z.infer<(typeof actionSchemas)["deadline.done"]>) {
+  if (input.taskKey) {
+    const { deadlineTaskIndex } = await import("./mobile-widget-kinds");
+    const index = await deadlineTaskIndex(input.pageId, input.rowId, input.taskKey, input.index);
+    if (index === null) throw new HttpError(404, ct("Aufgabe nicht gefunden.", "Task not found."));
+    return await completeTask(user, { source: "doc", pageId: input.pageId, rowId: input.rowId ?? null, index, key: input.taskKey, done: input.done });
+  }
+  return await completeTask(user, { source: "row", pageId: input.pageId, rowId: input.rowId, done: input.done });
+}
+
 // ---- Meeting notes ----
 
 async function meetingNote(user: Identity, input: z.infer<(typeof actionSchemas)["meeting.note"]>) {
@@ -502,6 +534,15 @@ export async function widgetAction(
       break;
     case "meeting.note":
       result = await meetingNote(user, body);
+      break;
+    case "inbox.read":
+      result = await readInbox(user, body);
+      break;
+    case "inbox.readAll":
+      result = await readAllInbox(user, body);
+      break;
+    case "deadline.done":
+      result = await deadlineDone(user, body);
       break;
   }
   return { ok: true, action, ...result };

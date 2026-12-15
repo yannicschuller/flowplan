@@ -143,6 +143,18 @@ WidgetConfigDeadline = TypedDict("WidgetConfigDeadline", {
     "index": int,
 }, total=False)
 
+# Configuration of a `inbox` widget.
+WidgetConfigInbox = TypedDict("WidgetConfigInbox", {
+    "filter": Literal["all", "mentions"],
+    "max": int,
+}, total=False)
+
+# Configuration of a `status` widget.
+WidgetConfigStatus = TypedDict("WidgetConfigStatus", {
+    "show": Literal["health", "backup", "disk", "database", "quota", "errors", "live"],
+    "metric": str,
+}, total=False)
+
 WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
     "action": Required[Literal["capture.note"]],
     "targetId": Required[str],
@@ -256,6 +268,26 @@ WidgetActionMeetingNote = TypedDict("WidgetActionMeetingNote", {
     "journalId": str,
 }, total=False)
 
+WidgetActionInboxRead = TypedDict("WidgetActionInboxRead", {
+    "action": Required[Literal["inbox.read"]],
+    "id": Required[str],
+    "read": bool,
+}, total=False)
+
+WidgetActionInboxReadAll = TypedDict("WidgetActionInboxReadAll", {
+    "action": Required[Literal["inbox.readAll"]],
+    "filter": Literal["all", "mentions"],
+}, total=False)
+
+WidgetActionDeadlineDone = TypedDict("WidgetActionDeadlineDone", {
+    "action": Required[Literal["deadline.done"]],
+    "pageId": Required[str],
+    "rowId": str,
+    "taskKey": str,
+    "index": int,
+    "done": bool,
+}, total=False)
+
 # Up to 16 widgets in one request. `config` follows the WidgetConfig schema of its `kind` (e.g. WidgetConfigTasks); `today` and `zone` are the phone's day and IANA time zone, `lang` de, en or fr.
 WidgetDataRequest = TypedDict("WidgetDataRequest", {
     "today": str,
@@ -271,7 +303,7 @@ WidgetDataResponse = TypedDict("WidgetDataResponse", {
     "widgets": Required[list[dict[str, Any]]],
 }, total=False)
 
-WidgetAction = Union["WidgetActionCaptureNote", "WidgetActionCaptureTask", "WidgetActionCaptureUpload", "WidgetActionCaptureShare", "WidgetActionTaskComplete", "WidgetActionHabitCheck", "WidgetActionJournalTrack", "WidgetActionTimerStart", "WidgetActionTimerStop", "WidgetActionFocusStart", "WidgetActionFocusStop", "WidgetActionMentionRead", "WidgetActionMentionReadAll", "WidgetActionMeetingNote"]
+WidgetAction = Union["WidgetActionCaptureNote", "WidgetActionCaptureTask", "WidgetActionCaptureUpload", "WidgetActionCaptureShare", "WidgetActionTaskComplete", "WidgetActionHabitCheck", "WidgetActionJournalTrack", "WidgetActionTimerStart", "WidgetActionTimerStop", "WidgetActionFocusStart", "WidgetActionFocusStop", "WidgetActionMentionRead", "WidgetActionMentionReadAll", "WidgetActionMeetingNote", "WidgetActionInboxRead", "WidgetActionInboxReadAll", "WidgetActionDeadlineDone"]
 
 # Every error answer. `error` is a sentence in the reader's language (German by default, English with Accept-Language).
 ErrorResponse = TypedDict("ErrorResponse", {
@@ -4475,7 +4507,7 @@ CustomDomainAllowedQuery = TypedDict("CustomDomainAllowedQuery", {
 }, total=False)
 
 WidgetOptionsQuery = TypedDict("WidgetOptionsQuery", {
-    "kind": Required[Literal["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "focus", "meeting", "jobs", "incident", "study", "event", "reading", "metric", "deadline"]],  # Widget kind
+    "kind": Required[Literal["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "focus", "meeting", "jobs", "incident", "study", "event", "reading", "metric", "deadline", "inbox", "status"]],  # Widget kind
     "pageId": str,  # A database for its views and properties
     "lang": str,  # Language of the titles (de, en, fr); the profile's language wins
 }, total=False)
@@ -5451,7 +5483,7 @@ class FlowplanClient:
         return self._json("POST", "/api/mobile/widgets/data", json_body=body, headers=headers)
 
     def widget_action(self, body: "WidgetAction", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions read, create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
+        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
         return self._json("POST", "/api/mobile/widgets/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def intent_pages(self, query: Optional["IntentPagesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
