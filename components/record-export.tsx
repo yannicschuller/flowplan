@@ -38,6 +38,7 @@ export function DatabaseExportMenu({
   contentColumn,
   onPdf,
   selected = 0,
+  onPdfTemplates,
 }: {
   pageId: string;
   title: string;
@@ -53,6 +54,8 @@ export function DatabaseExportMenu({
   // (`selected`: how many).
   onPdf?: () => void;
   selected?: number;
+  // "PDF-Vorlagen …" (#1206): the database's templates, for its editors.
+  onPdfTemplates?: () => void;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -115,6 +118,12 @@ export function DatabaseExportMenu({
               {selected ? t(`PDF der ${selected} ausgewählten Einträge`, `PDF of the ${selected} selected records`) : t("PDF (aktuelle Ansicht)", "PDF (current view)")}
             </Dropdown.Item>
           )}
+          {onPdfTemplates && (
+            <Dropdown.Item className="dropdown-item" onSelect={onPdfTemplates}>
+              <FilePdf />
+              {t("PDF-Vorlagen …", "PDF templates …")}
+            </Dropdown.Item>
+          )}
           {onQrLabels && (
             <>
               <Dropdown.Separator className="dropdown-separator" />
@@ -170,7 +179,13 @@ export function useRecordExportItems({ pageId, rowId, title, printRoot, onError,
       id: "pdf",
       icon: <FilePdf />,
       label: t("PDF herunterladen", "Download PDF"),
-      run: () => requestPrint({ kind: "page", download: true, run: (options) => downloadPdf({ pageId, rowId }, options, `${exportName(title)}.pdf`) }),
+      run: () =>
+        requestPrint({
+          kind: "page",
+          download: true,
+          templates: { databaseId: pageId },
+          run: (options, templateId) => downloadPdf({ pageId, rowId }, options, `${exportName(title)}.pdf`, templateId),
+        }),
     },
     ...(onQr ? [{ id: "qr", icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr }] : []),
     // A reminder of this record for oneself (#810).
