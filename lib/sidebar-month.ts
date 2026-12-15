@@ -2,21 +2,16 @@
 // components/sidebar-calendar.tsx): the weeks of a month as rows of seven
 // days (YYYY-MM-DD, null outside the month), starting on Monday or Sunday
 // as the language does (lib/i18n.ts weekStart).
+import { monthWeeks, type WeekStart } from "./date-grid";
+
 export type MonthGrid = { year: number; month: number; weeks: (string | null)[][] };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-// month: 1 … 12.
-export function monthGrid(year: number, month: number, weekStart: "monday" | "sunday" = "monday"): MonthGrid {
-  const first = new Date(Date.UTC(year, month - 1, 1));
-  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  // 0 = Sunday … 6 = Saturday; the empty cells before the 1st.
-  const lead = weekStart === "sunday" ? first.getUTCDay() : (first.getUTCDay() + 6) % 7;
-  const cells: (string | null)[] = Array.from({ length: lead }, () => null);
-  for (let d = 1; d <= days; d++) cells.push(`${year}-${pad(month)}-${pad(d)}`);
-  while (cells.length % 7) cells.push(null);
-  const weeks: (string | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+// month: 1 … 12. The weeks of the shared date pickers (lib/date-grid.ts,
+// #1137), the days of the months around as gaps.
+export function monthGrid(year: number, month: number, weekStart: WeekStart = "monday"): MonthGrid {
+  const weeks = monthWeeks(`${year}-${pad(month)}`, weekStart).map((week) => week.map((cell) => (cell.outside ? null : cell.day)));
   return { year, month, weeks };
 }
 // The month before or after (step -1 / 1).
