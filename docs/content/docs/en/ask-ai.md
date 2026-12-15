@@ -69,4 +69,4 @@ Below a page and in a database record, **Related pages** shows up to eight pages
 
 Only what you may read is shown – no private spaces of others, no hidden records, nothing from the trash or locked journals.
 
-Below a page, the arrow before **Related pages · 3** folds and unfolds the list, like **Unlinked mentions**. Open is the default; Flowplan remembers your choice for all pages in your account, on all devices. Below a record's properties the choice is per database. {since=0.14.4}
+Below a page, the arrow before **Related pages · 3** folds and unfolds the list, like **Unlinked mentions**. Open is the default; Flowplan remembers your choice for all pages in your account, on all devices. Below a record's properties the choice is per database. {since=0.15.0}

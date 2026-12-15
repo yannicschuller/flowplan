@@ -14,7 +14,7 @@ Ein Link auf eine Seite, einen Eintrag oder einen Block (aus `/Seite`, `@` oder 
 
 Links auf Seiten und Einträge bleiben gültig, auch wenn sie umbenannt oder verschoben werden. Steht im Link der alte Titel, wird er beim Umbenennen durch den neuen ersetzt – in allen Dokumenten und Einträgen, die du bearbeiten darfst; ein Link mit eigenem Text behält ihn. Das Ziel zeigt alle Links darauf unter **Verlinkt von** (Seiten) bzw. **Verknüpft von** (Einträge). Dort stehen auch Einträge, in deren Text der Link steht. Wer einen verlinkenden Eintrag oder seine Seite nicht lesen darf, sieht ihn dort nicht.
 
-Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste zu und wieder auf, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Offen ist der Standard; deine Wahl gilt für alle Seiten und bleibt in deinem Konto, auch nach dem Neuladen und auf anderen Geräten. {since=0.14.4}
+Der Pfeil vor **Verlinkt von · 4** unter einer Seite klappt die Liste zu und wieder auf, wie bei **Verwandte Seiten** und **Nicht verlinkte Erwähnungen**. Offen ist der Standard; deine Wahl gilt für alle Seiten und bleibt in deinem Konto, auch nach dem Neuladen und auf anderen Geräten. {since=0.15.0}
 
 Ein Link auf eine Seite oder einen Eintrag zeigt vor dem Text das Icon des Ziels: sein Emoji, sein Symbol oder sein eigenes Bild – ohne eigenes Icon das Zeichen seiner Art (Dokument, Datenbank, Whiteboard, Eintrag). Ändert jemand das Icon, ändert es sich in allen Links mit, wie der Titel beim Umbenennen. Das gilt auch im Lesemodus, in Kommentaren, auf veröffentlichten Seiten, in der Vorschau beim Darüberfahren, in der `@`-Liste, unter **Verlinkt von**, bei **Verwandte Seiten** und in der Suche. Ein Link auf einen Block behält sein Absatzzeichen, solange die Seite kein eigenes Icon hat. Für Seiten und Einträge, die du nicht lesen darfst, zeigt der Link nur das allgemeine Link-Zeichen. Beim Drucken erscheinen die Icons mit; Markdown-Exporte enthalten nur den Linktext.
 
@@ -38,7 +38,7 @@ Ein Klick auf den Baustein (oder <kbd>Enter</kbd>, wenn er markiert ist) öffnet
 
 Gespeichert wird ein eindeutiger Wert: der Tag, mit Uhrzeit samt Zeitzone. Die Suche findet ihn als ISO-Datum (`2026-12-24`); beim Kopieren als Text und im Markdown-Export steht er so da (`2026-12-24`, mit Uhrzeit `2026-12-24T14:00+01:00`). Über [MCP](/mcp-blocks) lautet er `:date[2026-12-24T14:00+01:00]{zone=Europe/Berlin}` – so geschrieben wird er auch beim Markdown-Import wieder ein Baustein. Im Lesemodus und auf veröffentlichten Seiten erscheint er im Format der lesenden Person. Erinnerungen an einen Datums-Baustein gibt es nicht; dafür gibt es [Erinnerungen an Seiten](/tasks-in-documents#erinnerungen-an-seiten).
 
-### Datum im Kalender wählen {since=0.14.4}
+### Datum im Kalender wählen {since=0.15.0}
 
 Alle kleinen Datumsauswahlen zeigen denselben Kalender: einen Monat mit den Wochentagen in der Reihenfolge deiner Sprache, Pfeile zum vorigen und nächsten Monat, heute hervorgehoben und den gewählten Tag in der Akzentfarbe. In **Datum ändern** und bei **Datum wählen …** in [Meine Aufgaben](/tasks-in-documents) steht er gleich offen, im Datumsfeld einer Eigenschaft öffnet ihn **Kalender**. In Filtern, bei **Erinnern …** und bei **+ Datum** einer Aufgabe öffnet ihn das Kalendersymbol oder ein Klick auf das Feld; bei „zwischen“ wählst du im Filter mit zwei Klicks Anfang und Ende. Tippen im Feld geht weiter, auf dem Telefon auch die Auswahl des Systems.
 

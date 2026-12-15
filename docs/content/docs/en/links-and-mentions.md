@@ -14,7 +14,7 @@ A link to a page, record or block (from `/page`, `@` or pasted) is one piece of 
 
 Links to pages and records stay valid even if they are renamed or moved. A link that shows the old title gets the new one on a rename – in all documents and records you may edit; a link with its own text keeps it. The target lists all links to it under **Linked from** – including records whose text contains the link. Records and pages you may not read do not appear there.
 
-Below a page, the arrow before **Linked from · 4** folds and unfolds the list, as for **Related pages** and **Unlinked mentions**. Open is the default; your choice applies to all pages and stays in your account, after a reload and on other devices. {since=0.14.4}
+Below a page, the arrow before **Linked from · 4** folds and unfolds the list, as for **Related pages** and **Unlinked mentions**. Open is the default; your choice applies to all pages and stays in your account, after a reload and on other devices. {since=0.15.0}
 
 A link to a page or record shows the target's icon in front of its text: its emoji, symbol or own picture – without one, the sign of its kind (document, database, whiteboard, record). When someone changes the icon, every link follows, just as the title does on a rename. This also applies in reading mode, comments, published pages, the hover preview, the `@` list, **Linked from**, **Related pages** and search. A link to a block keeps its paragraph mark unless the page has its own icon. For pages and records you may not read, the link shows only the general link sign. Printing includes the icons; Markdown exports contain only the link text.
 
@@ -38,7 +38,7 @@ A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change da
 
 What is stored is an unambiguous value: the day, with a time together with its time zone. Search finds it as an ISO date (`2026-12-24`); copied as text and in the Markdown export it reads like that (`2026-12-24`, with a time `2026-12-24T14:00+01:00`). Over [MCP](/mcp-blocks) it is `:date[2026-12-24T14:00+01:00]{zone=Europe/Berlin}` – written like that, the Markdown import turns it back into a chip. In reading mode and on published pages it appears in the reader's format. A date chip has no reminder; use [reminders for pages](/tasks-in-documents#reminders-for-pages) for that.
 
-### Picking a date in the calendar {since=0.14.4}
+### Picking a date in the calendar {since=0.15.0}
 
 Every small date picker shows the same calendar: a month with the weekdays in your language's order, arrows to the previous and next month, today highlighted and the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is open right away; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.
 
