@@ -4173,6 +4173,10 @@ export type CommandPageReminderListResult = {
     /** The page's title, or the record's */
     title: string;
     icon: string;
+    /** Its task is done: it waits and does not go out */
+    paused?: boolean;
+    /** It belongs to a task in the page's or record's document (its note is the task's text) */
+    task?: boolean;
   })[];
 };
 

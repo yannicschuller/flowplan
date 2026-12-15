@@ -3697,6 +3697,8 @@
   "Change {0} of {1}": "Изменение {0} из {1}",
   "Change {0}'s name": "Изменить имя пользователя {0}",
   "Change answers": "Изменить ответы",
+  "Change assignee": "Изменить назначение",
+  "Change assignee ({0})": "Изменить назначение ({0})",
   "Change cancelled": "Изменение отменено",
   "Change cancelled.": "Изменение отменено.",
   "Change cover": "Изменить обложку",

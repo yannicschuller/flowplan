@@ -3697,6 +3697,8 @@
   "Change {0} of {1}": "Change {0} of {1}",
   "Change {0}'s name": "Change {0}'s name",
   "Change answers": "Change answers",
+  "Change assignee": "Change assignee",
+  "Change assignee ({0})": "Change assignee ({0})",
   "Change cancelled": "Change cancelled",
   "Change cancelled.": "Change cancelled.",
   "Change cover": "Change cover",

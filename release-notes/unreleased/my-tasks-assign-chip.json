@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Meine Aufgaben: Ein Klick auf die Personen eines Eintrags öffnet „Zuweisen …“ direkt an der Zeile – in der Liste, auf dem Board und im Widget der Startseite; mit der Tastatur heißt der Knopf „Zuweisung ändern“. Nur wo du die Zuweisung ändern darfst.",
+  "en": "My tasks: clicking a record's people opens “Assign …” right at the row – in the list, on the board and in the Home widget; for the keyboard the button is called “Change assignee”. Only where you may change the assignee.",
+  "issues": [
+    1131
+  ]
+}
