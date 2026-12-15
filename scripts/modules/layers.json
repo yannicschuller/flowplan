@@ -83,7 +83,7 @@
     {
       "name": "shell",
       "modules": {
-        "app-shell": "the client frame: sidebar, routing, dialogs, device panel layout (ui/use-workspace-layout.ts) and the centred page (ui/use-center-page.ts); may import anything, including settings; registers the host screens and their slots (ui/host-registration.ts, imported by ui/workspace-app.tsx)"
+        "app-shell": "the client frame: sidebar, routing, dialogs, device panel layout (ui/use-workspace-layout.ts) and the centred page (ui/use-center-page.ts); WorkspaceApp (ui/workspace-app.tsx) keeps the state and passes it to its parts: the sidebar's (ui/sidebar/), the page selection's (ui/page-selection/), the templates' (ui/templates/), the dialogs, the page menu, the breadcrumb, the palette's commands (ui/palette-actions.ts), the hooks ui/use-offline-journal.ts, ui/use-file-page-drops.ts, ui/use-doc-list-place.tsx, and the lazy views (ui/lazy-views.tsx); may import anything, including settings; registers the host screens and their slots (ui/host-registration.ts, imported by ui/workspace-app.tsx)"
       }
     },
     {
