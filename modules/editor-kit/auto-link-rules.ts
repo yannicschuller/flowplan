@@ -51,6 +51,11 @@ const normalize = (rule: AutoLinkRuleInput): AutoLinkRule => ({
 
 // Owners replace the whole list; every rule must be valid.
 export const linkRulesInput = z.array(autoLinkRuleSchema);
+// Link rules in a backup or archive: one rule that is not JSON (a number
+// like 1e400 reads as Infinity) becomes null, so importLinkRules drops and
+// counts that rule instead of the whole import failing; anything else that
+// is not JSON counts as one dropped entry.
+export const linkRulesImport = z.union([z.array(z.json().catch(null)), z.json()]).catch(false).optional();
 export async function saveWorkspaceLinkRules(user: Identity, workspaceId: string, input: AutoLinkRuleInput[]) {
   await requireMember(user, workspaceId, "owner");
   if (input.length > AUTO_LINK_LIMITS.rules) throw new HttpError(400, "Höchstens 50 Regeln.");

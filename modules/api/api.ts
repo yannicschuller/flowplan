@@ -56,7 +56,7 @@ import { moduleOffIn, refuseWorkspaceOffCommand, requireModuleIn, setWorkspaceMo
 import { featureContentCounts } from "@/modules/feature-modules/feature-content";
 import { deleteWorkspaceFont, fontNameSchema, importLook, renameWorkspaceFont, saveWorkspaceTheme, setPersonalLook, setPlainLook, userLook, workspaceLook } from "@/modules/appearance/workspace-fonts";
 import { personalLookPatchSchema, personalLookSchema, workspaceThemeSchema } from "@/modules/appearance/workspace-theme";
-import { importLinkRules, linkRulesInput, saveWorkspaceLinkRules, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
+import { importLinkRules, linkRulesImport, linkRulesInput, saveWorkspaceLinkRules, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
 import { importNavigation, saveWorkspaceNavigation, workspaceNavigation } from "@/modules/workspaces/workspace-navigation-server";
 import { spacesAsShown } from "@/modules/workspaces/workspace-navigation";
 import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, userPrintSettings, workspacePrintPresets } from "@/modules/import-export/print-settings";
@@ -1532,7 +1532,7 @@ async function runCommand(
             format: z.literal("flowplan-1"),
             // Look and link rules (#196, #202): exports from before have
             // none; checked like the ZIP archive's further down.
-            workspace: z.object({ theme: z.unknown().optional(), linkRules: z.json().optional(), printPresets: z.unknown().optional(), navigation: z.unknown().optional() }).optional(),
+            workspace: z.object({ theme: z.unknown().optional(), linkRules: linkRulesImport, printPresets: z.unknown().optional(), navigation: z.unknown().optional() }).optional(),
             pages: z
               .array(
                 z.object({

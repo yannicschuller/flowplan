@@ -3,7 +3,7 @@ import { spacePageModeOf } from "@/modules/shared/page-mode";
 import { OVERVIEWS, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
 import { exportNavigation, importNavigation } from "@/modules/workspaces/workspace-navigation-server";
 import { exportLook, FONT_LIMITS, importLook, storedTheme } from "@/modules/appearance/workspace-fonts";
-import { importLinkRules, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
+import { importLinkRules, linkRulesImport, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
 import { registeredChatArchive } from "./archive-chat";
 import { importPrintPresets, workspacePrintPresets } from "./print-settings";
 import { importWorkflow, workflowArchive, workflowArchiveSchema } from "@/modules/workflows/archive";
@@ -288,7 +288,7 @@ export const archiveSchema = z.object({
   // The workspace's automatic link rules (#202, modules/editor-kit/auto-link-rules.ts),
   // checked rule by rule on import (importLinkRules). Archives from before
   // have none; an older Flowplan ignores the key (zod strips it).
-  linkRules: z.json().optional(),
+  linkRules: linkRulesImport,
   // The workspace's print presets (#215, modules/import-export/print-settings.ts), checked
   // preset by preset on import (importPrintPresets).
   printPresets: z.unknown().optional(),

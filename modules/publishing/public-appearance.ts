@@ -40,7 +40,10 @@ export const publicAppearanceSchema = z
 export type PublicAppearanceChange = z.infer<typeof publicAppearanceSchema>;
 export const PUBLIC_ICON_INLINE_CLASS = "public-icon-inline";
 
-const storedFields = z.looseObject({ pageIcon: z.json().optional(), font: z.json().optional(), strikeDoneTasks: z.json().optional() });
+// A field that is not JSON (1e400 reads as Infinity) reads as null, which
+// each reader turns into its default, as before; the other fields stay.
+const storedField = z.json().catch(null).optional();
+const storedFields = z.looseObject({ pageIcon: storedField, font: storedField, strikeDoneTasks: storedField });
 // What a stored value means: each known field as stored, anything missing
 // or unknown from `fallback` (the creator's settings, or the default).
 export function publicAppearanceOf(stored: string | PublicAppearanceChange | null | undefined, fallback: PublicAppearance = DEFAULT_PUBLIC_APPEARANCE): PublicAppearance {
