@@ -78912,6 +78912,77 @@
       "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
     },
     {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "handleUserGET"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "app/api/admin/instance-move/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/instance-move/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "app/api/ai/[...path]/handler.ts",
+      "names": [
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/ai/[...path]/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "app/api/auth/[action]/handler.ts",
+      "names": [
+        "rememberChoice",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/auth/[action]/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. wantsRemember is the zod schema rememberChoice (an object whose remember is true), same result."
+    },
+    {
+      "from": "app/api/clipper/[action]/handler.ts",
+      "names": [
+        "answer"
+      ],
+      "to": [
+        "app/api/clipper/[action]/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "app/api/mcp/handler.ts",
+      "names": [
+        "reply"
+      ],
+      "to": [
+        "app/api/mcp/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "app/api/report/handler.ts",
+      "names": [
+        "tokenLike"
+      ],
+      "to": [
+        "app/api/report/handler.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
       "from": "modules/api/api.ts",
       "names": [
         "runCommand"

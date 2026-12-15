@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
     const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
     const action = z.enum(["prepare", "revoke", "unfreeze", "redirect", "start", "resume", "preflight", "final", "apply", "cancel"]).parse(body.action);
-    const reply = (data: unknown) => Response.json(data, { headers });
+    const reply = (data: JsonValue | undefined) => Response.json(data, { headers });
     switch (action) {
       case "prepare": {
         await requireStepUp(user, req, body.password, await requestLocale());

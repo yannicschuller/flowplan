@@ -32,7 +32,7 @@ function fromForm(text: string) {
   };
 }
 const statusOf = (cause: unknown) => (cause instanceof z.ZodError || cause instanceof SyntaxError ? 400 : cause instanceof HttpError ? cause.status : serverError(cause));
-const tokenLike = (v: unknown) => (typeof v === "string" && /^[\w-]{1,80}$/.test(v) ? v : undefined);
+const tokenLike = (v: JsonValue | undefined) => (typeof v === "string" && /^[\w-]{1,80}$/.test(v) ? v : undefined);
 
 export const POST = withRequestLocale(async (req: Request) => {
   const plain = (req.headers.get("content-type") || "").startsWith("application/x-www-form-urlencoded");

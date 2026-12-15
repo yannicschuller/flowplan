@@ -187,7 +187,7 @@ async function finishSsoSignIn(userId: string, sso: OidcProfile, remember: boole
 // A first SSO sign-in waiting to be connected to an existing account.
 const LINK_COOKIE = "flowplan_link";
 // "Stay signed in on this device" from the sign-in form.
-const wantsRemember = (input: unknown) => !!input && typeof input === "object" && (input as { remember?: unknown }).remember === true;
+const rememberChoice = z.object({ remember: z.literal(true) });
 import { addressKey, clientAddress } from "@/modules/platform/client-address";
 import { unlockSpaceWithPasskey } from "@/modules/page-locks/protected-pages";
 import { groupsClaimMissing, groupsClaimName, recordSsoGroups } from "@/modules/auth/sso-group-report";
@@ -559,13 +559,13 @@ async function handlePOST(
       // OIDC_LINKED_SSO_ONLY: an account connected to SSO signs in there.
       await refuseSsoOnly(userId, locale);
       // With an authenticator app, a code follows (action "totp-login").
-      const next = await afterPassword(userId, wantsRemember(input), locale);
+      const next = await afterPassword(userId, rememberChoice.safeParse(input).success, locale);
       if ("pending" in next) {
         await rememberPending(next.pending);
         return Response.json({ ok: true, twoFactor: true });
       }
       // In the app with its device key: as long as the app's (modules/auth/app-devices.ts).
-      await signIn(userId, groups, wantsRemember(input), await provesApp({ via: "form", userId, input, agent }));
+      await signIn(userId, groups, rememberChoice.safeParse(input).success, await provesApp({ via: "form", userId, input, agent }));
       return Response.json({ ok: true });
     }
     if (action === "totp-login") {
@@ -630,12 +630,12 @@ async function handlePOST(
       const { userId, groups } = await passkeyLogin(await takeChallengeCookie(), input, clientAddress(req.headers), locale);
       await refuseSsoOnly(userId, locale);
       // A code from the app follows only if the person asked for it.
-      const next = await afterPasskey(userId, wantsRemember(input));
+      const next = await afterPasskey(userId, rememberChoice.safeParse(input).success);
       if ("pending" in next) {
         await rememberPending(next.pending);
         return Response.json({ ok: true, twoFactor: true });
       }
-      await signIn(userId, groups, wantsRemember(input), await provesApp({ via: "form", userId, input, agent }));
+      await signIn(userId, groups, rememberChoice.safeParse(input).success, await provesApp({ via: "form", userId, input, agent }));
       return Response.json({ ok: true });
     }
     // ---- A passkey added in the app's sign-in sheet (modules/auth/app-passkey.ts):
