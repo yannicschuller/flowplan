@@ -27319,7 +27319,7 @@
       "to": [
         "modules/app-shell/ui/frame-tabs.tsx",
         "modules/app-shell/ui/sidebar-tools.tsx",
-        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx",
         "modules/workspaces/ui/subspace-menu.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
@@ -77855,6 +77855,17 @@
         "modules/app-shell/ui/new-space-dialog.tsx"
       ],
       "note": "Untangle (workspace-app): NewSpaceDialog owns the \"Add space\" dialog (name, look, private, encrypted space with its key setup). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps the state and passes it as props. Port upstream changes to that dialog into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx"
+      ],
+      "note": "Untangle (workspace-app): PageContextMenu owns the context menu of a page in the sidebar and the document list (open in a tab, a split, a window or the center, focus in the tree, favorite, share, duplicate, move, export, lock, delete, and the menu for several selected pages). Its JSX was moved verbatim out of WorkspaceApp, except that the tree branch is passed as branchId (branchRef.current read by WorkspaceApp) instead of the ref. Port upstream changes to that menu into this component."
     }
   ]
 }
