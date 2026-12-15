@@ -63,6 +63,9 @@ export type PageReminder = {
   icon: string;
   // Its task is done (#1025): it waits and does not go out.
   paused?: boolean;
+  // #1132: it belongs to a task in the page's or record's document (its
+  // note is that task's text) – the task's bell shows it, not the record's.
+  task?: boolean;
 };
 type Stored = {
   id: string;
@@ -97,9 +100,10 @@ async function titleOf(page: Page, rowId: string | null) {
   const cells = row ? (JSON.parse(row.cells || "{}") as Record<string, unknown>) : {};
   return (fields[0] && cellText(cells[fields[0].id]).slice(0, 200)) || "";
 }
-function shape(r: Stored, title: string, icon: string, paused = false): PageReminder {
+function shape(r: Stored, title: string, icon: string, paused = false, task = false): PageReminder {
   return {
     ...(paused ? { paused: true } : {}),
+    ...(task ? { task: true } : {}),
     id: r.id,
     pageId: r.page_id,
     rowId: r.row_id || null,
@@ -153,7 +157,7 @@ export async function setPageReminder(user: Identity, input: unknown, now = Date
       now,
     );
   }
-  return { reminder: shape(stored, await titleOf(page, rowId), page.icon || "") };
+  return { reminder: shape(stored, await titleOf(page, rowId), page.icon || "", false, !!(await tasksOfReminder(stored)).length) };
 }
 
 // Command "pageReminder.delete": only the person's own.
@@ -194,7 +198,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done)));
+    reminders.push(shape(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }
@@ -215,16 +219,22 @@ const asNote = (text: string) => text.slice(0, PAGE_REMINDER_NOTE_MAX).trim();
 // the record's document with the note as its text: done when every task
 // with that text is closed (done or cancelled). Otherwise, for a record:
 // done by its database's done rule. A page without such a task: never.
+// The tasks in the page's or the record's document a reminder belongs to:
+// those whose text is its note (none: a reminder of the page or record).
+export async function tasksOfReminder(reminder: Pick<Stored, "page_id" | "row_id" | "note">, cache: DoneCache = doneCache()) {
+  const note = reminder.note.trim();
+  if (!note) return [];
+  const rowId = reminder.row_id || "";
+  const key = `${reminder.page_id}\u0000${rowId}`;
+  if (!cache.tasks.has(key))
+    cache.tasks.set(key, await all<{ text: string; checked: number }>("SELECT text,checked FROM doc_tasks WHERE page_id=? AND row_id=?", reminder.page_id, rowId));
+  return cache.tasks.get(key)!.filter((t) => asNote(t.text) === note);
+}
+
 export async function reminderPaused(reminder: Pick<Stored, "page_id" | "row_id" | "note">, cache: DoneCache = doneCache()) {
   const rowId = reminder.row_id || null;
-  const note = reminder.note.trim();
-  if (note) {
-    const key = `${reminder.page_id}\u0000${rowId || ""}`;
-    if (!cache.tasks.has(key))
-      cache.tasks.set(key, await all<{ text: string; checked: number }>("SELECT text,checked FROM doc_tasks WHERE page_id=? AND row_id=?", reminder.page_id, rowId || ""));
-    const tasks = cache.tasks.get(key)!.filter((t) => asNote(t.text) === note);
-    if (tasks.length) return tasks.every((t) => Number(t.checked) === 1);
-  }
+  const tasks = await tasksOfReminder(reminder, cache);
+  if (tasks.length) return tasks.every((t) => Number(t.checked) === 1);
   if (!rowId) return false;
   if (!cache.rules.has(reminder.page_id)) {
     const db = await one<{ fields: string; settings: string | null }>("SELECT fields,settings FROM databases WHERE page_id=?", reminder.page_id);
