@@ -1,0 +1,9 @@
+{
+  "section": "features",
+  "de": "PDF herunterladen: Seiten, Einträge, ausgewählte Einträge, die Einträge einer Ansicht und ganze Bereiche als echte PDF-Datei vom Server – ohne Druckdialog, überall gleich, mit den Druckoptionen und Druckvorlagen, Titelseite, Inhaltsverzeichnis, Seitenzahlen, Bildern und Formeln.",
+  "en": "Download PDF: pages, records, selected records, a view's records and whole spaces as a real PDF file from the server – no print dialog, the same everywhere, with the print options and presets, title page, table of contents, page numbers, pictures and formulas.",
+  "issues": [
+    1203,
+    1205
+  ]
+}

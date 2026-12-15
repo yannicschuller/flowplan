@@ -3,6 +3,8 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { createPortal } from "react-dom";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { layerHost } from "./layer-host";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import {
   canonicalLanguage,
   codeLanguages,
@@ -35,7 +37,10 @@ export function CodeLanguagePicker({
     [query, setQuery] = useState(""),
     [active, setActive] = useState(0),
     [recents, setRecents] = useState<string[]>([]),
-    [place, setPlace] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+    // `scroll`: the containers around the button when it was measured; the
+    // list moves with them from there in the same frame (#1189).
+    [place, setPlace] = useState<{ top: number; left: number; width: number; up: boolean; scroll: ScrollSnapshot } | null>(null);
+  useFollowScroll(panel, open ? place?.scroll : null);
   const current = canonicalLanguage(value) || "plaintext";
   const imported = !isKnownLanguage(value);
   const all = useMemo(() => codeLanguages(), []);
@@ -58,7 +63,7 @@ export function CodeLanguagePicker({
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
     const below = window.innerHeight - rect.bottom;
     const up = below < 320 && rect.top > below;
-    setPlace({ top: up ? rect.top - 4 : rect.bottom + 4, left, width, up });
+    setPlace({ top: up ? rect.top - 4 : rect.bottom + 4, left, width, up, scroll: scrollSnapshot(button.current) });
   };
   const show = () => {
     if (disabled) return;
@@ -211,7 +216,7 @@ export function CodeLanguagePicker({
           </div>,
           // Inside a dialog (a record) the list stays in it: the dialog's
           // focus trap would otherwise take the focus from the search.
-          button.current?.closest<HTMLElement>("[role=dialog]") || document.body,
+          layerHost(button.current),
         )}
     </>
   );
