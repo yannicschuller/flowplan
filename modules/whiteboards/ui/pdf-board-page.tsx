@@ -18,6 +18,7 @@
 // pixels (board-export.ts), have them too – unless the element hides them
 // (`hideInk`, the button in its bar). Saving ink in the viewer shows the
 // new ink here at once (PDF_INK_EVENT).
+import type { JsonValue } from "@/modules/shared/json-value";
 import { useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { CaretLeft, CaretRight, FilePdf, Highlighter } from "@phosphor-icons/react";
@@ -56,7 +57,7 @@ function loadInk(src: string): Promise<Ink | null> {
       try {
         const response = await fetch(`${src}/ink`, { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) return null;
-        const data: { doc?: unknown; version?: number } = await response.json();
+        const data: { doc?: JsonValue; version?: number } = await response.json();
         const { parseInk } = await import("@/modules/shared/ink/model");
         return { doc: parseInk(data.doc), version: Number(data.version) || 0 };
       } catch {

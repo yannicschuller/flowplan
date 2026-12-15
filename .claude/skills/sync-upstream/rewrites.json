@@ -79073,6 +79073,26 @@
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     },
     {
+      "from": "modules/import-export/archive.ts",
+      "names": [
+        "archiveSchema"
+      ],
+      "to": [
+        "modules/import-export/archive.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. The home layout is parsedJson instead of z.unknown()."
+    },
+    {
+      "from": "modules/import-export/print-settings.ts",
+      "names": [
+        "printSettings"
+      ],
+      "to": [
+        "modules/import-export/print-settings.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
       "from": "modules/instance/instance-settings.ts",
       "names": [
         "instanceSettingsSchema"
@@ -79081,6 +79101,71 @@
         "modules/instance/instance-settings.ts"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. toolbarLayoutDefault reads parsedJson (non-JSON becomes undefined) before storedToolbarLayout."
+    },
+    {
+      "from": "modules/notebooks/ink/recognition.ts",
+      "names": [
+        "recognitionDetail",
+        "boxCoords",
+        "recognizedLine",
+        "parseRecognition"
+      ],
+      "to": [
+        "modules/notebooks/ink/recognition.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. A recognized line and its box are read with zod schemas (recognizedLine, boxCoords); a line without text or four numeric box values is skipped as before."
+    },
+    {
+      "from": "modules/notebooks/notebook-library.ts",
+      "names": [
+        "stickerItems"
+      ],
+      "to": [
+        "modules/notebooks/notebook-library.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. Sticker items are parsedJson instead of z.unknown()."
+    },
+    {
+      "from": "modules/notebooks/notebook-organize.ts",
+      "names": [
+        "trashSchema"
+      ],
+      "to": [
+        "modules/notebooks/notebook-organize.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. Paper in the trash record is parsedJson instead of z.unknown()."
+    },
+    {
+      "from": "modules/notebooks/notebook.ts",
+      "names": [
+        "notebookCommand",
+        "notebookArchiveSchema"
+      ],
+      "to": [
+        "modules/notebooks/notebook.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. Paper settings in commands and archives are parsedJson instead of z.unknown()."
+    },
+    {
+      "from": "modules/notebooks/page-ink-store.ts",
+      "names": [
+        "InkInput",
+        "recognitionInput"
+      ],
+      "to": [
+        "modules/notebooks/page-ink-store.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/pdf/ink-store.ts",
+      "names": [
+        "inkInput"
+      ],
+      "to": [
+        "modules/pdf/ink-store.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -79425,6 +79510,16 @@
       ],
       "to": [
         "modules/ui/unreadable-file.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/whiteboards/ui/pdf-board-page.tsx",
+      "names": [
+        "loadInk"
+      ],
+      "to": [
+        "modules/whiteboards/ui/pdf-board-page.tsx"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     }

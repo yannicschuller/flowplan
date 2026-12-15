@@ -12,6 +12,7 @@
 //     sheet: JSON {id, paper, background, title, bookmark, links, tapes, ink, recognized}
 //     – a deleted sheet with its ink, restorable for TRASH_DAYS days (its
 //     ink versions go with the deletion).
+import { parsedJson } from "@/modules/shared/json-value";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -169,7 +170,7 @@ export async function trashSheets(user: Identity, page: Page, ids: string[], now
 }
 const trashSchema = z.object({
   id: sheetId,
-  paper: z.unknown().optional(),
+  paper: parsedJson.optional(),
   background: z.unknown().optional(),
   title: z.string().optional(),
   bookmark: z.boolean().optional(),

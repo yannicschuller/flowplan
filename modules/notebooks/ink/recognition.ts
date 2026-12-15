@@ -20,6 +20,7 @@
 // (boxes in the same pt coordinates). Used for search (the text is saved
 // with the ink, modules/shared/ink/recognized.ts) and for "Convert to text" on a lasso
 // selection. Safe for the server: no DOM access at import time.
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { nativeApp } from "@/modules/ui/native-app";
 import type { PageSize } from "@/modules/shared/ink/coords";
@@ -50,8 +51,10 @@ export function recognitionRequest(id: string, size: PageSize, items: InkItem[])
 }
 
 // The app's answer, checked: text only, boxes of four finite numbers.
-const recognitionDetail = z.custom<{ id?: unknown; text?: unknown; lines?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const recognitionDetail = z.custom<{ id?: JsonValue; text?: JsonValue; lines?: JsonValue }>((value) => z.util.isObject(value) || Array.isArray(value));
 const requestId = z.string().min(1);
+const boxCoords = z.array(z.number());
+const recognizedLine = z.object({ text: parsedJson.optional(), box: parsedJson.optional() });
 const isBox = (coords: number[]): coords is InkRecognitionLine["box"] => coords.length === 4;
 export function parseRecognition(detail: Parameters<typeof recognitionDetail.safeParse>[0]): InkRecognitionResult | null {
   const value = recognitionDetail.safeParse(detail).data;
@@ -61,10 +64,10 @@ export function parseRecognition(detail: Parameters<typeof recognitionDetail.saf
   const lines: InkRecognitionLine[] = [];
   if (Array.isArray(value.lines))
     for (const raw of value.lines.slice(0, 500)) {
-      const line: { text?: unknown; box?: unknown } | null = raw;
+      const line = recognizedLine.safeParse(raw).data;
       const text = cleanRecognizedText(line?.text, RECOGNIZED_LIMITS.convert);
-      const box = Array.isArray(line?.box) ? line.box.slice(0, 4) : [];
-      if (!text || !box.every(Number.isFinite)) continue;
+      const box = boxCoords.safeParse(Array.isArray(line?.box) ? line.box.slice(0, 4) : []).data;
+      if (!text || !box) continue;
       const rounded = box.map(r2);
       if (isBox(rounded)) lines.push({ text, box: rounded });
     }

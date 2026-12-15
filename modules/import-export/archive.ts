@@ -1,3 +1,4 @@
+import { parsedJson } from "@/modules/shared/json-value";
 import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown";
 import { spacePageModeOf } from "@/modules/shared/page-mode";
 import { OVERVIEWS, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
@@ -270,7 +271,7 @@ export const archiveSchema = z.object({
     })
     .optional(),
   // The exporter's start page of the workspace (modules/shared/home-layout-schema.ts).
-  home: z.unknown().optional(),
+  home: parsedJson.optional(),
   // The workspace's look (#196, modules/appearance/workspace-fonts.ts): its theme and the
   // faces its owners uploaded (fonts/<id>). Taken over on import by an owner
   // into a workspace with Flowplan's own look. Checked there like the

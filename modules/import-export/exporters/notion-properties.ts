@@ -33,9 +33,9 @@ export type PropertyContext = {
 export const optionName = (value: string) => value.replaceAll(",", " ").replace(/\s+/g, " ").trim().slice(0, 100);
 const text = (value: string): RichText[] =>
   value ? Array.from({ length: Math.ceil(value.length / MAX_TEXT) }, (_, i) => ({ type: "text" as const, text: { content: value.slice(i * MAX_TEXT, (i + 1) * MAX_TEXT) } })).slice(0, 100) : [];
-const list = (value: unknown): string[] =>
+const list = (value: JsonValue | undefined): string[] =>
   (Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value]).map((v) => String(v)).filter(Boolean);
-const textOf = (value: unknown): string => {
+const textOf = (value: JsonValue | undefined): string => {
   if (value === null || value === undefined) return "";
   if (Array.isArray(value)) return value.map(textOf).filter(Boolean).join(", ");
   if (typeof value === "object") {
@@ -131,7 +131,7 @@ function numberFormat(format: string | undefined) {
 
 // Notion wants a date or an ISO date-time with an offset; a local time
 // without one is taken as it reads.
-function dateValue(value: unknown) {
+function dateValue(value: JsonValue | undefined) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
   // SQLite timestamps of created/edited time: "YYYY-MM-DD HH:MM:SS" in UTC.
   const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(value) ? `${value.replace(" ", "T")}Z` : value;
@@ -139,7 +139,7 @@ function dateValue(value: unknown) {
 }
 
 // A record's cell as Notion's property value; undefined: leave it empty.
-export function propertyValue(field: Field, value: unknown, ctx: PropertyContext, first = false): Json | undefined {
+export function propertyValue(field: Field, value: JsonValue | undefined, ctx: PropertyContext, first = false): Json | undefined {
   if (first) return { title: text(textOf(value)) };
   switch (field.type) {
     case "text":
@@ -200,7 +200,7 @@ export function propertyValue(field: Field, value: unknown, ctx: PropertyContext
 
 // A relation cell as Notion's relation (the second pass, once every record
 // has its Notion page).
-export function relationValue(value: unknown, ctx: PropertyContext) {
+export function relationValue(value: JsonValue | undefined, ctx: PropertyContext) {
   const ids = list(value)
     .map((rowId) => {
       const page = ctx.record(rowId);
