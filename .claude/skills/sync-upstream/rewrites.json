@@ -39996,12 +39996,13 @@
     {
       "from": "scripts/gallery/run.ts",
       "names": [
-        "ensureBuild"
+        "ensureBuild",
+        "main"
       ],
       "to": [
         "scripts/gallery/run.ts"
       ],
-      "note": "Check freshness against the packaged server entry."
+      "note": "Check freshness against the packaged server entry. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "scripts/quality-check.mjs",
@@ -56122,23 +56123,25 @@
     {
       "from": "scripts/loadtest/run.mjs",
       "names": [
-        "heavyLoop"
+        "heavyLoop",
+        "(module scope)"
       ],
       "to": [
         "scripts/loadtest/run.mjs"
       ],
-      "note": "Use guarded object spreads for the error field on failed heavy job samples."
+      "note": "Use guarded object spreads for the error field on failed heavy job samples. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "scripts/gallery/site.ts",
       "names": [
         "processShots",
-        "compareWithPrevious"
+        "compareWithPrevious",
+        "loadPrevious"
       ],
       "to": [
         "scripts/gallery/site.ts"
       ],
-      "note": "Use guarded object spreads for screenshot errors and the note about failed comparisons."
+      "note": "Use guarded object spreads for screenshot errors and the note about failed comparisons. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "scripts/check-fast.mjs",
@@ -75029,12 +75032,13 @@
     {
       "from": "scripts/feature-media/demos.ts",
       "names": [
-        "DEMOS"
+        "DEMOS",
+        "button"
       ],
       "to": [
         "scripts/feature-media/demos.ts"
       ],
-      "note": "Retain default paper when template setup fails and preserve recording outcomes through channel and template cleanup."
+      "note": "Retain default paper when template setup fails and preserve recording outcomes through channel and template cleanup. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "scripts/feature-media/demos.ts",
@@ -75120,12 +75124,14 @@
     {
       "from": "scripts/gallery/scenes.ts",
       "names": [
-        "dialogScenes"
+        "dialogScenes",
+        "dialog",
+        "button"
       ],
       "to": [
         "scripts/gallery/scenes.ts"
       ],
-      "note": "Keep property setup sequential and tolerate existing properties."
+      "note": "Keep property setup sequential and tolerate existing properties. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "scripts/gallery/scenes.ts",
@@ -75165,7 +75171,7 @@
       "to": [
         "scripts/gallery/seed.ts"
       ],
-      "note": "Retain default settings and a usable journal when expert mode or day rollover fails."
+      "note": "Retain default settings and a usable journal when expert mode or day rollover fails. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "scripts/gallery/site.ts",
@@ -77785,12 +77791,15 @@
     {
       "from": "scripts/release-notes.mjs",
       "names": [
-        "mergeFragments"
+        "mergeFragments",
+        "checkItem",
+        "checkNotes",
+        "checkFragment"
       ],
       "to": [
         "scripts/release-notes.mjs"
       ],
-      "note": "no-useless-fallback-in-spread: spreads notes directly (null spreads to nothing)."
+      "note": "no-useless-fallback-in-spread: spreads notes directly (null spreads to nothing). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/home-track-undo.spec.ts",
@@ -79488,6 +79497,71 @@
       ],
       "to": [
         "app/api/report/handler.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "scripts/db-migrate.mjs",
+      "names": [
+        "toPg",
+        "canonical",
+        "pgBatches"
+      ],
+      "to": [
+        "scripts/db-migrate.mjs"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "scripts/generate-sdk.mjs",
+      "names": [
+        "tsType",
+        "tsObject",
+        "pyType",
+        "pyLiteral"
+      ],
+      "to": [
+        "scripts/generate-sdk.mjs"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "scripts/i18n.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/i18n.mjs"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "scripts/processes.mjs",
+      "names": [
+        "supervise"
+      ],
+      "to": [
+        "scripts/processes.mjs"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "scripts/site-media/ai-mock.mjs",
+      "names": [
+        "answer"
+      ],
+      "to": [
+        "scripts/site-media/ai-mock.mjs"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "scripts/site-media/handwriting.mjs",
+      "names": [
+        "glyph"
+      ],
+      "to": [
+        "scripts/site-media/handwriting.mjs"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }

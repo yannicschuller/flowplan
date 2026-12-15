@@ -18,10 +18,10 @@ import type { JsonValue } from "../../modules/shared/json-value";
 
 // ------------------------------------------------------------------ helpers
 
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: typeof name === "string" });
+const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name, exact: !(name instanceof RegExp) });
 const waitDialog = (page: Page, name: string | RegExp) => dialog(page, name).first().waitFor();
 const menu = (page: Page) => page.getByRole("menu").last();
-const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
+const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: !(name instanceof RegExp) });
 const editor = (page: Page) => page.getByLabel("Document content", { exact: true });
 // Until no part of the page is still loading – no "Opening document …" or
 // "Opening whiteboard …" (the skeleton) left on screen.

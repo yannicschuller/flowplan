@@ -21,6 +21,7 @@ import * as Y from "yjs";
 import { pinLiveAdmin } from "./style-snapshot-admin.mjs";
 import { seedAccount } from "./production-server.mjs";
 import { registerCatalog, translateCatalog } from "../modules/i18n/i18n-catalogs.ts";
+import { z } from "zod";
 
 // The same moment as the visual tests: Thursday, 15 October 2026, 09:30 in Berlin.
 export const FIXED_TIME = new Date("2026-10-15T09:30:00+02:00");
@@ -963,7 +964,7 @@ function startAiMock(spaceId) {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
       const messages = body.messages || [];
       const system = messages.find((m) => m.role === "system")?.content || "";
-      const prompt = messages.filter((m) => m.role !== "system").map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
+      const prompt = messages.filter((m) => m.role !== "system").map((m) => z.string().safeParse(m.content).data ?? JSON.stringify(m.content)).join("\n");
       const handle = (title) => new RegExp(`(p\\d+) \\w+ „${title}[^“]*“`).exec(prompt)?.[1] || "";
       let answer = AI_TEXT;
       if (system.startsWith("You plan changes in Flowplan"))

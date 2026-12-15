@@ -47,6 +47,7 @@ import { createGunzip, createGzip } from "node:zlib";
 import { finished } from "node:stream/promises";
 import { launchChromium } from "./chromium.mjs";
 import { startProductionServer } from "./production-server.mjs";
+import { z } from "zod";
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const DESKTOP = { viewport: { width: 1280, height: 800 } };
@@ -148,10 +149,11 @@ export function unknownStates(only, states) {
 async function snap(opts) {
   const { seedSnapshot, startServices, STATES, FIXED_TIME, settle, shownErrors } = await import("./style-snapshot-states.mjs");
   if (opts.only === true) throw new Error("--only needs state names: a,b");
-  const unknown = typeof opts.only === "string" ? unknownStates(opts.only, STATES) : [];
+  const onlyNames = z.string().safeParse(opts.only).data;
+  const unknown = onlyNames === undefined ? [] : unknownStates(onlyNames, STATES);
   if (unknown.length) throw new Error(`--only: no state ${unknown.map((n) => JSON.stringify(n)).join(", ")}; states: ${STATES.map((s) => s.name).join(", ")}`);
-  const only = typeof opts.only === "string" ? new Set(opts.only.split(",")) : null;
-  const distDir = typeof opts.dist === "string" ? opts.dist : "dist";
+  const only = onlyNames === undefined ? null : new Set(onlyNames.split(","));
+  const distDir = z.string().safeParse(opts.dist).data ?? "dist";
   const build = buildInfo(distDir);
   const head = git(["rev-parse", "HEAD"]);
   const stale = staleBuild(build, head);
@@ -444,7 +446,7 @@ function printDiff(a, b, max) {
 const opts = import.meta.main ? args(process.argv.slice(2)) : { _: [] };
 const [command, ...files] = opts._;
 if (command === "snap") {
-  if (typeof opts.out !== "string") throw new Error("snap needs --out <file.json.gz>");
+  if (!z.string().safeParse(opts.out).success) throw new Error("snap needs --out <file.json.gz>");
   const result = await snap(opts);
   await save(opts.out, result);
   const failed = Object.entries(result.states).filter(([, s]) => s.error);

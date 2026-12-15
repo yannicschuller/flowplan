@@ -21,6 +21,7 @@ import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from 
 import { join } from "node:path";
 import { scanSources } from "./i18n-extract.mjs";
 import { catalogParts, committedParts, PARTS_FILE, partsJson } from "./i18n-parts.mjs";
+import { z } from "zod";
 
 const root = new URL("..", import.meta.url).pathname;
 const localesDir = join(root, "locales");
@@ -59,7 +60,7 @@ console.log(`${sorted.length} texts in the code.`);
 for (const name of catalogs) {
   const path = join(localesDir, name);
   const current = JSON.parse(readFileSync(path, "utf8"));
-  const next = Object.fromEntries(sorted.map((k) => [k, typeof current[k] === "string" ? current[k] : ""]));
+  const next = Object.fromEntries(sorted.map((k) => [k, z.string().safeParse(current[k]).data ?? ""]));
   const obsolete = Object.keys(current).filter((k) => !keys.has(k));
   const missing = sorted.filter((k) => !next[k]);
   // Placeholders must survive the translation.
