@@ -95,6 +95,8 @@ import { showToast } from "./toast";
 import { safeCollisionPadding, safeInsets } from "./safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/lib/text-menu-placement";
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
+import { inView, keepInside } from "@/lib/scroll-follow";
+import { anchorLayer, clipLayer, placeIn, releaseLayer } from "./scroll-follow";
 
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 // For a selection: x its middle, y its top, bottom its bottom. `touch`: for
@@ -392,18 +394,13 @@ export function TextMenu({
     document.addEventListener("keydown", key);
     document.addEventListener("keydown", typing);
     // A selection menu follows its text (also the one a long press opened,
-    // #917); the right-click menu closes.
+    // #917) – its layer moves with the document while it scrolls, so a
+    // scroll only checks its side and whether its text is still in view;
+    // the right-click menu closes.
     const moved = () => {
       if ((place.mode !== "selection" && !place.touch) || !editor) return close();
-      const { from, to, empty } = editor.state.selection;
-      if (empty) return close();
-      const start = editor.view.coordsAtPos(from);
-      const end = editor.view.coordsAtPos(to);
-      const y = Math.min(start.top, end.top);
-      const x = (start.left + end.right) / 2;
-      const bottom = Math.max(start.bottom, end.bottom);
-      if (Math.abs(y - place.y) > 1 || Math.abs(x - place.x) > 1 || Math.abs(bottom - (place.bottom ?? bottom)) > 1)
-        setPlace({ x, y, bottom, mode: place.mode, ...(place.touch ? { touch: true } : {}) });
+      if (editor.state.selection.empty) return close();
+      measureRef.current();
     };
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", close);
@@ -448,23 +445,44 @@ export function TextMenu({
     };
   }, [place, editor, editable, locale]);
   // Keep the menu on screen – the visible part of it, above the keyboard –
-  // also when its content grows (calculations, a narrow phone).
-  const [shift, setShift] = useState({ x: 0, y: 0 });
-  const shiftRef = useRef(shift);
-  shiftRef.current = shift;
+  // also when its content grows (calculations, a narrow phone). It sits in
+  // a layer that moves with the document while it scrolls, so the browser
+  // moves it with the text in the same frame (#1186,
+  // components/scroll-follow.ts); a scroll only checks whether it has to
+  // change sides or hide (measureRef).
+  const [below, setBelow] = useState(false);
+  const measureRef = useRef<() => void>(() => {});
+  const outerRef = useRef<HTMLDivElement>(null);
+  const shown = !!place;
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    if (shown && outer) return () => releaseLayer(outer);
+  }, [shown]);
   useLayoutEffect(() => {
     const el = menu.current;
-    if (!place || !el) {
-      setShift((s) => (s.x || s.y ? { x: 0, y: 0 } : s));
+    const outer = outerRef.current;
+    const layer = el?.parentElement;
+    if (!place || !el || !outer || !layer) {
+      setBelow(false);
+      measureRef.current = () => {};
       return;
     }
     const measure = () => {
+      const centered = place.mode === "selection" || !!place.touch;
+      const live = centered && !!editor && !editor.isDestroyed && !editor.state.selection.empty;
+      // Where the selection is now (the document may have scrolled since).
+      let anchor = { x: place.x, y: place.y, bottom: place.bottom ?? place.y };
+      if (live) {
+        const { from, to } = editor.state.selection;
+        const start = editor.view.coordsAtPos(from);
+        const end = editor.view.coordsAtPos(to);
+        anchor = { x: (start.left + end.right) / 2, y: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) };
+      }
       // Where the menu sits without a shift, from its layout size: the
       // opening animation scales it, so its on-screen box would mislead.
       const rect = { width: el.offsetWidth, height: el.offsetHeight };
-      const centered = place.mode === "selection" || !!place.touch;
-      const left = centered ? place.x - rect.width / 2 : place.x + 2;
-      const top = centered ? place.y - rect.height - GAP : place.y + 2;
+      const left = centered ? anchor.x - rect.width / 2 : anchor.x + 2;
+      const top = centered ? anchor.y - rect.height - GAP : anchor.y + 2;
       const vv = window.visualViewport;
       // Clear of the safe areas (#708), like the toolbar's menus.
       const safe = safeInsets();
@@ -472,51 +490,55 @@ export function TextMenu({
       const minY = (vv?.offsetTop ?? 0) + safe.top + 8;
       const maxX = (vv?.width ?? window.innerWidth) - safe.right - 8;
       let maxY = (vv ? vv.offsetTop + vv.height : window.innerHeight) - safe.bottom - 8;
-      const x = left < minX || rect.width > maxX - minX ? minX - left : left + rect.width > maxX ? maxX - left - rect.width : 0;
+      const x = keepInside(left, rect.width, minX, maxX);
+      let y = 0;
+      const around = editor && !editor.isDestroyed ? surroundings(editor) : null;
       // A selection made by touch (#917): below its handles, or above the
       // system's selection bar – never over the selected text.
-      if (place.touch && editor && !editor.isDestroyed) {
-        const around = surroundings(editor);
-        const bottom = place.bottom ?? place.y;
-        if (around.toolbar && around.toolbar.top >= bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
+      if (place.touch && around) {
+        if (around.toolbar && around.toolbar.top >= anchor.bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
         let minTop = Math.max(minY, around.minTop);
-        for (const bar of [...around.bars, ...(around.toolbar && around.toolbar.bottom <= place.y ? [around.toolbar] : [])])
-          if (bar.bottom <= place.y) minTop = Math.max(minTop, bar.bottom + 8);
-        const y = touchMenuTop({ selection: { top: place.y, bottom }, height: rect.height, minTop, maxBottom: maxY }) - top;
-        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
-        return;
+        for (const bar of [...around.bars, ...(around.toolbar && around.toolbar.bottom <= anchor.y ? [around.toolbar] : [])])
+          if (bar.bottom <= anchor.y) minTop = Math.max(minTop, bar.bottom + 8);
+        y = touchMenuTop({ selection: { top: anchor.y, bottom: anchor.bottom }, height: rect.height, minTop, maxBottom: maxY }) - top;
+      } else if (place.mode !== "selection" || !around) {
+        y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
+      } else {
+        // Above the selection, or below it where above would cover the
+        // toolbar, a bar at the top or leave the visible area (#210).
+        // A toolbar docked at the bottom (on the phone's keyboard) ends the
+        // room below.
+        if (around.toolbar && around.toolbar.top >= anchor.bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
+        const side = textMenuSide({
+          selection: { top: anchor.y, bottom: anchor.bottom },
+          menu: { left: left + x, width: rect.width, height: rect.height },
+          gap: GAP,
+          minTop: Math.max(minY, around.minTop),
+          toolbar: around.toolbar,
+          bars: around.bars,
+        });
+        const at = side === "above" ? top : anchor.bottom + GAP;
+        // Below and too tall for the room left: moved up as far as needed.
+        const fit = side === "below" && at + rect.height > maxY ? Math.max(maxY - at - rect.height, minY - at) : 0;
+        y = at - top + fit;
       }
-      if (place.mode !== "selection" || !editor || editor.isDestroyed) {
-        const y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
-        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
-        return;
-      }
-      // Above the selection, or below it where above would cover the
-      // toolbar, a bar at the top or leave the visible area (#210).
-      const around = surroundings(editor);
-      const bottom = place.bottom ?? place.y;
-      // A toolbar docked at the bottom (on the phone's keyboard) ends the
-      // room below.
-      if (around.toolbar && around.toolbar.top >= bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
-      const side = textMenuSide({
-        selection: { top: place.y, bottom },
-        menu: { left: left + x, width: rect.width, height: rect.height },
-        gap: GAP,
-        minTop: Math.max(minY, around.minTop),
-        toolbar: around.toolbar,
-        bars: around.bars,
-      });
-      const at = side === "above" ? top : bottom + GAP;
-      // Below and too tall for the room left: moved up as far as needed.
-      const fit = side === "below" && at + rect.height > maxY ? Math.max(maxY - at - rect.height, minY - at) : 0;
-      const y = at - top + fit;
-      if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
+      // The anchor point: the selection's middle and top (CSS translate
+      // centres the menu above it), a right click's point.
+      placeIn(outer, el, { x: anchor.x + x, y: anchor.y + y });
+      clipLayer(outer, { left: left + x, top: top + y, right: left + x + rect.width, bottom: top + y + rect.height });
+      // Its selection scrolled out of view: hidden until it is back.
+      el.toggleAttribute("data-out", live && !inView(anchor.y, anchor.bottom, { top: Math.max(minY, around?.minTop ?? minY), bottom: maxY }));
+      setBelow(centered && y > 0);
     };
+    measureRef.current = measure;
+    // The layer starts from the current scroll offset; scrolling moves it.
+    anchorLayer(outer, layer, editor && !editor.isDestroyed ? editor.view.dom : outer);
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(el);
     window.visualViewport?.addEventListener("resize", measure);
     return () => {
+      measureRef.current = () => {};
       observer?.disconnect();
       window.visualViewport?.removeEventListener("resize", measure);
     };
@@ -701,445 +723,446 @@ export function TextMenu({
     </div>
   );
   return (
-    <div
-      ref={menu}
-      // Below the selection it unfolds from its top edge (app/globals.css).
-      className={`text-menu ${place.mode}${(place.mode === "selection" || place.touch) && shift.y > 0 ? " below" : ""}${place.touch ? " touch" : ""}`}
-      role="menu"
-      aria-label={t("Textmenü", "Text menu")}
-      style={{
-        left: place.x + shift.x,
-        top: place.y + shift.y,
-      }}
-      onMouseDown={(e) => {
-        if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
-      }}
-    >
-      {editable && place.mode === "context" && spelling && (
-        <div className="text-menu-calc text-menu-spelling" role="group" aria-label={t("Rechtschreibung", "Spelling")}>
-          {spelling.suggestions.length ? (
-            spelling.suggestions.map((suggestion) => (
+    // In the layer that moves with the document (components/scroll-follow.ts).
+    <div ref={outerRef} className="scroll-follow">
+      <div className="scroll-follow-layer">
+        <div
+          ref={menu}
+          // Below the selection it unfolds from its top edge (app/globals.css).
+          className={`text-menu ${place.mode}${below ? " below" : ""}${place.touch ? " touch" : ""}`}
+          role="menu"
+          aria-label={t("Textmenü", "Text menu")}
+          onMouseDown={(e) => {
+            if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
+          }}
+        >
+          {editable && place.mode === "context" && spelling && (
+            <div className="text-menu-calc text-menu-spelling" role="group" aria-label={t("Rechtschreibung", "Spelling")}>
+              {spelling.suggestions.length ? (
+                spelling.suggestions.map((suggestion) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    role="menuitem"
+                    title={t(`„${spelling.word}“ ersetzen`, `Replace “${spelling.word}”`)}
+                    onClick={run(() => {
+                      // Only if the word is still there (the text may have changed).
+                      if (editor.state.doc.textBetween(spelling.from, spelling.to) !== spelling.word) return;
+                      // Typed over the word: its marks (bold, a link) stay.
+                      editor.view.dispatch(editor.state.tr.insertText(suggestion, spelling.from, spelling.to));
+                      editor.commands.focus();
+                    })}
+                  >
+                    <TextAa size={15} />
+                    <strong>{suggestion}</strong>
+                  </button>
+                ))
+              ) : (
+                <span className="text-menu-note">{t("Keine Vorschläge", "No suggestions")}</span>
+              )}
+              <button type="button" role="menuitem" onClick={run(() => void desktopApp()?.spelling?.addWord(spelling.word))}>
+                <BookOpen size={15} />
+                <span>{t("Zum Wörterbuch hinzufügen", "Add to dictionary")}</span>
+              </button>
+            </div>
+          )}
+          {editable && block !== null && userId && (
+            <div className="text-menu-reactions" role="group" aria-label={t("Auf den Absatz reagieren", "React to the paragraph")}>
+              {reactions.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={mine.has(emoji)}
+                  aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
+                  className={mine.has(emoji) ? "active" : ""}
+                  onClick={run(() => setReactions(editor.view, block, emoji, userId))}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          {editable && (
+            <div className={`text-menu-format${full ? " full" : ""}`} role="group" aria-label={t("Formatieren", "Format")}>
+              {full &&
+                current &&
+                subMenu({
+                  label: t(`Umwandeln in: ${currentLabel}`, `Turn into: ${currentLabel}`),
+                  title: t("Umwandeln in", "Turn into"),
+                  className: "text-menu-turn-button",
+                  trigger: (
+                    <>
+                      <span>{currentLabel}</span>
+                      <CaretDown size={11} weight="bold" aria-hidden />
+                    </>
+                  ),
+                  children: (
+                    <>
+                      <Dropdown.Label className="text-menu-sub-label">{t("Umwandeln in", "Turn into")}</Dropdown.Label>
+                      {turnLabels.map(([kind, label, icon]) => subItem(label, icon, () => turnInto(kind), sameKind(kind, current.kind)))}
+                      <Dropdown.Item
+                        className="dropdown-item text-menu-sub-item"
+                        onSelect={() => {
+                          const at = currentTextBlock(editor.state);
+                          if (at) chain().command(({ tr }) => blockToMath(tr, at.pos)).run();
+                          close();
+                        }}
+                      >
+                        <MathOperations size={16} />
+                        <span>{t("Formel", "Block equation")}</span>
+                      </Dropdown.Item>
+                    </>
+                  ),
+                })}
+              {mark("bold", t("Fett", "Bold"), <TextB size={16} />, () => editor.chain().focus().toggleBold().run())}
+              {mark("italic", t("Kursiv", "Italic"), <TextItalic size={16} />, () => editor.chain().focus().toggleItalic().run())}
+              {marks.has("underline") &&
+                mark("underline", t("Unterstrichen", "Underline"), <TextUnderline size={16} />, () => editor.chain().focus().toggleUnderline().run())}
+              {marks.has("strike") &&
+                mark("strike", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough size={16} />, () => editor.chain().focus().toggleStrike().run())}
+              {mark("code", "Code", <Code size={16} />, () => editor.chain().focus().toggleCode().run())}
+              {marks.has("highlight") &&
+                mark("highlight", t("Markieren", "Highlight"), <HighlighterCircle size={16} />, () => editor.chain().focus().toggleHighlight().run())}
+              {full &&
+                subMenu({
+                  label: t("Text- und Hintergrundfarbe", "Text and background colour"),
+                  title: t("Farbe", "Colour"),
+                  trigger: <Palette size={16} />,
+                  children: (
+                    <div className="color-menu">
+                      <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
+                      <div className="color-swatches">
+                        {textColors.map(([name, color]) => (
+                          <Dropdown.Item
+                            key={color}
+                            className="color-swatch"
+                            aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
+                            title={name}
+                            style={{ color }}
+                            onSelect={() => {
+                              chain().setTextColor(color).run();
+                              close();
+                            }}
+                          >
+                            A
+                          </Dropdown.Item>
+                        ))}
+                      </div>
+                      <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
+                      <div className="color-swatches">
+                        {highlightColors.map(([name, color]) => (
+                          <Dropdown.Item
+                            key={color}
+                            className="color-swatch"
+                            aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
+                            title={name}
+                            style={{ background: color }}
+                            onSelect={() => {
+                              chain().setHighlight({ color }).run();
+                              close();
+                            }}
+                          >
+                            A
+                          </Dropdown.Item>
+                        ))}
+                      </div>
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={() => {
+                          chain().unsetTextColor().unsetHighlight().run();
+                          close();
+                        }}
+                      >
+                        {t("Farben entfernen", "Remove colours")}
+                      </Dropdown.Item>
+                    </div>
+                  ),
+                })}
+              <button type="button" aria-label="Link" title="Link" onClick={run(onLink)}>
+                <LinkSimple size={16} />
+              </button>
+              {full && tools && (
+                <button
+                  type="button"
+                  aria-label={t("Inline-Formel", "Inline formula")}
+                  title={t("Inline-Formel", "Inline formula")}
+                  onClick={run(() => tools.inlineMath())}
+                >
+                  <FunctionIcon size={16} />
+                </button>
+              )}
+              {full && (
+                <button
+                  type="button"
+                  aria-label={t("Formatierung entfernen", "Clear formatting")}
+                  title={t("Formatierung entfernen", "Clear formatting")}
+                  onClick={run(() => {
+                    let c = chain();
+                    for (const name of CLEARED_MARKS) if (editor.schema.marks[name]) c = c.unsetMark(name);
+                    c.run();
+                  })}
+                >
+                  <TextTSlash size={16} />
+                </button>
+              )}
+              {full &&
+                tools &&
+                subMenu({
+                  label: t("Weitere Formatierungen", "More formatting"),
+                  trigger: <DotsThree size={16} weight="bold" />,
+                  children: (
+                    <>
+                      {subItem(t("Hochgestellt", "Superscript"), <TextSuperscript size={16} />, () => chain().toggleSuperscript().run(), editor.isActive("superscript"))}
+                      {subItem(t("Tiefgestellt", "Subscript"), <TextSubscript size={16} />, () => chain().toggleSubscript().run(), editor.isActive("subscript"))}
+                      {subItem(t("Verdecken (Spoiler)", "Hide (spoiler)"), <EyeSlash size={16} />, () => chain().toggleMark("spoiler").run(), editor.isActive("spoiler"))}
+                      {editor.schema.marks.cloze &&
+                        (editor.isActive("cloze")
+                          ? subItem(t("Lücke entfernen", "Remove cloze"), <Cards size={16} />, () => chain().unsetCloze().run(), true)
+                          : (
+                            <>
+                              {subItem(t("Als Lücke (neue Nummer)", "As cloze (new number)"), <Cards size={16} />, () => chain().setCloze().run())}
+                              {subItem(t("Als Lücke (gleiche Nummer wie vorige)", "As cloze (same number as before)"), <Cards size={16} />, () => chain().setCloze({ same: true }).run())}
+                            </>
+                          ))}
+                      <Dropdown.Separator className="dropdown-separator" />
+                      {subItem(t("Linksbündig", "Align left"), <TextAlignLeft size={16} />, () => chain().unsetTextAlign().run())}
+                      {subItem(t("Zentrieren", "Centre"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
+                      {subItem(t("Rechtsbündig", "Align right"), <TextAlignRight size={16} />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }))}
+                      <Dropdown.Separator className="dropdown-separator" />
+                      {subItem(t("Block nach oben", "Move block up"), <ArrowUp size={16} />, () => tools.moveBlock(-1))}
+                      {subItem(t("Block nach unten", "Move block down"), <ArrowDown size={16} />, () => tools.moveBlock(1))}
+                      <Dropdown.Separator className="dropdown-separator" />
+                      {subItem(
+                        tools.suggesting ? t("Vorschlagen beenden", "Stop suggesting") : t("Vorschlagen", "Suggest"),
+                        <PencilLine size={16} />,
+                        () => tools.setSuggesting(!tools.suggesting),
+                        tools.suggesting,
+                      )}
+                      {subItem(t("Autoren anzeigen", "Show authors"), <UsersThree size={16} />, () => tools.setAuthors(!tools.authors), tools.authors)}
+                      {subItem(t("Inhaltsverzeichnis", "Table of contents"), <TreeView size={16} />, () => tools.outline())}
+                    </>
+                  ),
+                })}
+            </div>
+          )}
+          {editable && place.mode === "context" && !full && (
+            <div className="text-menu-format text-menu-turn" role="group" aria-label={t("Umwandeln in", "Turn into")}>
+              {(
+                [
+                  ["paragraph", t("Text", "Text"), <TextT key="t" size={16} />, () => true, (c) => c],
+                  ["h1", t("Überschrift 1", "Heading 1"), <TextHOne key="1" size={16} />, () => editor.isActive("heading", { level: 1 }), (c) => c.setHeading({ level: 1 })],
+                  ["h2", t("Überschrift 2", "Heading 2"), <TextHTwo key="2" size={16} />, () => editor.isActive("heading", { level: 2 }), (c) => c.setHeading({ level: 2 })],
+                  ["h3", t("Überschrift 3", "Heading 3"), <TextHThree key="3" size={16} />, () => editor.isActive("heading", { level: 3 }), (c) => c.setHeading({ level: 3 })],
+                  ["bullet", t("Aufzählung", "Bulleted list"), <ListBullets key="b" size={16} />, () => editor.isActive("bulletList"), (c) => c.toggleBulletList()],
+                  ["ordered", t("Nummerierte Liste", "Numbered list"), <ListNumbers key="o" size={16} />, () => editor.isActive("orderedList"), (c) => c.toggleOrderedList()],
+                  ["task", t("Aufgabe", "Task"), <CheckSquare key="k" size={16} />, () => editor.isActive("taskList"), (c) => c.toggleTaskList()],
+                  ["quote", t("Zitat", "Quote"), <Quotes key="q" size={16} />, () => editor.isActive("blockquote"), (c) => c.toggleBlockquote()],
+                  ["code", t("Codeblock", "Code block"), <CodeBlock key="c" size={16} />, () => editor.isActive("codeBlock"), (c) => c.setCodeBlock()],
+                ] as [string, string, React.ReactNode, () => boolean, (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>][]
+              ).map(([key, label, icon, isActive, apply]) => {
+                const plain = !["heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock"].some((n) => editor.isActive(n));
+                const active = key === "paragraph" ? plain : isActive();
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    aria-label={t(`Umwandeln in ${label}`, `Turn into ${label}`)}
+                    title={label}
+                    className={active ? "active" : ""}
+                    onClick={run(() => {
+                      if (active && key !== "paragraph") return;
+                      // Out of the current type first (list, quote, heading), then into the new one.
+                      apply(editor.chain().focus().clearNodes()).run();
+                    })}
+                  >
+                    {icon}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {editable && latex && (
+            <div className="text-menu-calc" role="group" aria-label={t("Formeln", "Formulas")}>
               <button
-                key={suggestion}
                 type="button"
                 role="menuitem"
-                title={t(`„${spelling.word}“ ersetzen`, `Replace “${spelling.word}”`)}
+                title={t("\\[ … \\] und \\( … \\) als Formeln darstellen", "Show \\[ … \\] and \\( … \\) as formulas")}
                 onClick={run(() => {
-                  // Only if the word is still there (the text may have changed).
-                  if (editor.state.doc.textBetween(spelling.from, spelling.to) !== spelling.word) return;
-                  // Typed over the word: its marks (bold, a link) stay.
-                  editor.view.dispatch(editor.state.tr.insertText(suggestion, spelling.from, spelling.to));
-                  editor.commands.focus();
+                  const { from, to } = editor.state.selection;
+                  const tr = latexToFormulas(editor.state, from, to);
+                  if (tr) editor.view.dispatch(tr);
                 })}
               >
-                <TextAa size={15} />
-                <strong>{suggestion}</strong>
+                <MathOperations size={15} />
+                <span>{t("In Formeln umwandeln", "Turn into formulas")}</span>
               </button>
-            ))
-          ) : (
-            <span className="text-menu-note">{t("Keine Vorschläge", "No suggestions")}</span>
+            </div>
           )}
-          <button type="button" role="menuitem" onClick={run(() => void desktopApp()?.spelling?.addWord(spelling.word))}>
-            <BookOpen size={15} />
-            <span>{t("Zum Wörterbuch hinzufügen", "Add to dictionary")}</span>
-          </button>
-        </div>
-      )}
-      {editable && block !== null && userId && (
-        <div className="text-menu-reactions" role="group" aria-label={t("Auf den Absatz reagieren", "React to the paragraph")}>
-          {reactions.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={mine.has(emoji)}
-              aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
-              className={mine.has(emoji) ? "active" : ""}
-              onClick={run(() => setReactions(editor.view, block, emoji, userId))}
-            >
-              {emoji}
-            </button>
-          ))}
-        </div>
-      )}
-      {editable && (
-        <div className={`text-menu-format${full ? " full" : ""}`} role="group" aria-label={t("Formatieren", "Format")}>
-          {full &&
-            current &&
-            subMenu({
-              label: t(`Umwandeln in: ${currentLabel}`, `Turn into: ${currentLabel}`),
-              title: t("Umwandeln in", "Turn into"),
-              className: "text-menu-turn-button",
-              trigger: (
-                <>
-                  <span>{currentLabel}</span>
-                  <CaretDown size={11} weight="bold" aria-hidden />
-                </>
-              ),
-              children: (
-                <>
-                  <Dropdown.Label className="text-menu-sub-label">{t("Umwandeln in", "Turn into")}</Dropdown.Label>
-                  {turnLabels.map(([kind, label, icon]) => subItem(label, icon, () => turnInto(kind), sameKind(kind, current.kind)))}
-                  <Dropdown.Item
-                    className="dropdown-item text-menu-sub-item"
-                    onSelect={() => {
-                      const at = currentTextBlock(editor.state);
-                      if (at) chain().command(({ tr }) => blockToMath(tr, at.pos)).run();
-                      close();
-                    }}
-                  >
-                    <MathOperations size={16} />
-                    <span>{t("Formel", "Block equation")}</span>
-                  </Dropdown.Item>
-                </>
-              ),
-            })}
-          {mark("bold", t("Fett", "Bold"), <TextB size={16} />, () => editor.chain().focus().toggleBold().run())}
-          {mark("italic", t("Kursiv", "Italic"), <TextItalic size={16} />, () => editor.chain().focus().toggleItalic().run())}
-          {marks.has("underline") &&
-            mark("underline", t("Unterstrichen", "Underline"), <TextUnderline size={16} />, () => editor.chain().focus().toggleUnderline().run())}
-          {marks.has("strike") &&
-            mark("strike", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough size={16} />, () => editor.chain().focus().toggleStrike().run())}
-          {mark("code", "Code", <Code size={16} />, () => editor.chain().focus().toggleCode().run())}
-          {marks.has("highlight") &&
-            mark("highlight", t("Markieren", "Highlight"), <HighlighterCircle size={16} />, () => editor.chain().focus().toggleHighlight().run())}
-          {full &&
-            subMenu({
-              label: t("Text- und Hintergrundfarbe", "Text and background colour"),
-              title: t("Farbe", "Colour"),
-              trigger: <Palette size={16} />,
-              children: (
-                <div className="color-menu">
-                  <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
-                  <div className="color-swatches">
-                    {textColors.map(([name, color]) => (
-                      <Dropdown.Item
-                        key={color}
-                        className="color-swatch"
-                        aria-label={t(`Textfarbe ${name}`, `Text colour ${name}`)}
-                        title={name}
-                        style={{ color }}
-                        onSelect={() => {
-                          chain().setTextColor(color).run();
-                          close();
-                        }}
-                      >
-                        A
-                      </Dropdown.Item>
-                    ))}
-                  </div>
-                  <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
-                  <div className="color-swatches">
-                    {highlightColors.map(([name, color]) => (
-                      <Dropdown.Item
-                        key={color}
-                        className="color-swatch"
-                        aria-label={t(`Hintergrund ${name}`, `Background ${name}`)}
-                        title={name}
-                        style={{ background: color }}
-                        onSelect={() => {
-                          chain().setHighlight({ color }).run();
-                          close();
-                        }}
-                      >
-                        A
-                      </Dropdown.Item>
-                    ))}
-                  </div>
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => {
-                      chain().unsetTextColor().unsetHighlight().run();
-                      close();
-                    }}
-                  >
-                    {t("Farben entfernen", "Remove colours")}
-                  </Dropdown.Item>
-                </div>
-              ),
-            })}
-          <button type="button" aria-label="Link" title="Link" onClick={run(onLink)}>
-            <LinkSimple size={16} />
-          </button>
-          {full && tools && (
-            <button
-              type="button"
-              aria-label={t("Inline-Formel", "Inline formula")}
-              title={t("Inline-Formel", "Inline formula")}
-              onClick={run(() => tools.inlineMath())}
-            >
-              <FunctionIcon size={16} />
-            </button>
+          {bulk.length > 0 && (
+            <div className="text-menu-calc text-menu-tasks" role="group" aria-label={t("Aufgaben", "Tasks")}>
+              <button type="button" role="menuitem" disabled={!canBulkTasks(editor.state.doc, bulk, "open")} onClick={run(() => setAllTasks("open"))}>
+                <Square size={15} />
+                <span>{t("Alle als offen markieren", "Mark all as open")}</span>
+              </button>
+              <button type="button" role="menuitem" disabled={!canBulkTasks(editor.state.doc, bulk, "done")} onClick={run(() => setAllTasks("done"))}>
+                <CheckSquareOffset size={15} />
+                <span>{t("Alle abhaken", "Check all")}</span>
+              </button>
+              <button type="button" role="menuitem" className="danger" disabled={!canDeleteChecked(editor.state.doc, bulk)} onClick={run(() => void deleteChecked())}>
+                <ListChecks size={15} />
+                <span>{t("Erledigte löschen", "Delete checked items")}</span>
+              </button>
+            </div>
           )}
-          {full && (
-            <button
-              type="button"
-              aria-label={t("Formatierung entfernen", "Clear formatting")}
-              title={t("Formatierung entfernen", "Clear formatting")}
-              onClick={run(() => {
-                let c = chain();
-                for (const name of CLEARED_MARKS) if (editor.schema.marks[name]) c = c.unsetMark(name);
-                c.run();
-              })}
-            >
-              <TextTSlash size={16} />
-            </button>
+          {(calc.length > 0 || analysis.length > 0 || graph || arrows) && (
+            <div className="text-menu-calc" role="group" aria-label={t("Rechnen", "Calculate")}>
+              {graph && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  title={t("Funktionsgraph unter dem Absatz einfügen", "Insert a function graph below the paragraph")}
+                  onClick={run(() => {
+                    const $to = editor.state.doc.resolve(to);
+                    const after = $to.after(Math.max(1, $to.depth));
+                    editor
+                      .chain()
+                      .insertContentAt(after, { type: "functionPlot", attrs: { plot: JSON.stringify({ functions: [{ expr: graph, color: "#3b3fd8" }] }) } })
+                      .run();
+                  })}
+                >
+                  <ChartLine size={15} />
+                  <span>{t("Graph zeichnen", "Draw graph")}</span>
+                  <strong>{`f(x) = ${graph}`}</strong>
+                </button>
+              )}
+              {arrows && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  title={t("Die Vektoren unter dem Absatz zeichnen", "Draw the vectors below the paragraph")}
+                  onClick={run(() => {
+                    const $to = editor.state.doc.resolve(to);
+                    const after = $to.after(Math.max(1, $to.depth));
+                    const colors = ["#3b3fd8", "#e03131", "#2f9e44", "#f08c00", "#9c36b5", "#1098ad"];
+                    editor
+                      .chain()
+                      .insertContentAt(after, { type: "functionPlot", attrs: { plot: JSON.stringify({ functions: arrows.map((expr, i) => ({ expr, color: colors[i % colors.length] })) }) } })
+                      .run();
+                  })}
+                >
+                  <ChartLine size={15} />
+                  <span>{t("Vektoren zeichnen", "Draw vectors")}</span>
+                  <strong>{arrows.length === 1 ? arrows[0] : t(`${arrows.length} Pfeile`, `${arrows.length} arrows`)}</strong>
+                </button>
+              )}
+              {calc.map(calcRow)}
+              {analysis.length > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="text-menu-calc-group"
+                  aria-expanded={analysisOpen}
+                  title={t("Ableitungen, Kurvendiskussion, Integrale, Grenzwerte", "Derivatives, curve analysis, integrals, limits")}
+                  onClick={() => setAnalysisOpen((open) => !open)}
+                >
+                  {analysisOpen ? <CaretDown size={15} /> : <CaretRight size={15} />}
+                  <span>{t("Analysis", "Calculus")}</span>
+                  <strong>{analysis.length}</strong>
+                </button>
+              )}
+              {analysisOpen && analysis.map(calcRow)}
+            </div>
           )}
-          {full &&
-            tools &&
-            subMenu({
-              label: t("Weitere Formatierungen", "More formatting"),
-              trigger: <DotsThree size={16} weight="bold" />,
-              children: (
-                <>
-                  {subItem(t("Hochgestellt", "Superscript"), <TextSuperscript size={16} />, () => chain().toggleSuperscript().run(), editor.isActive("superscript"))}
-                  {subItem(t("Tiefgestellt", "Subscript"), <TextSubscript size={16} />, () => chain().toggleSubscript().run(), editor.isActive("subscript"))}
-                  {subItem(t("Verdecken (Spoiler)", "Hide (spoiler)"), <EyeSlash size={16} />, () => chain().toggleMark("spoiler").run(), editor.isActive("spoiler"))}
-                  {editor.schema.marks.cloze &&
-                    (editor.isActive("cloze")
-                      ? subItem(t("Lücke entfernen", "Remove cloze"), <Cards size={16} />, () => chain().unsetCloze().run(), true)
-                      : (
-                        <>
-                          {subItem(t("Als Lücke (neue Nummer)", "As cloze (new number)"), <Cards size={16} />, () => chain().setCloze().run())}
-                          {subItem(t("Als Lücke (gleiche Nummer wie vorige)", "As cloze (same number as before)"), <Cards size={16} />, () => chain().setCloze({ same: true }).run())}
-                        </>
-                      ))}
-                  <Dropdown.Separator className="dropdown-separator" />
-                  {subItem(t("Linksbündig", "Align left"), <TextAlignLeft size={16} />, () => chain().unsetTextAlign().run())}
-                  {subItem(t("Zentrieren", "Centre"), <TextAlignCenter size={16} />, () => chain().setTextAlign("center").run(), editor.isActive({ textAlign: "center" }))}
-                  {subItem(t("Rechtsbündig", "Align right"), <TextAlignRight size={16} />, () => chain().setTextAlign("right").run(), editor.isActive({ textAlign: "right" }))}
-                  <Dropdown.Separator className="dropdown-separator" />
-                  {subItem(t("Block nach oben", "Move block up"), <ArrowUp size={16} />, () => tools.moveBlock(-1))}
-                  {subItem(t("Block nach unten", "Move block down"), <ArrowDown size={16} />, () => tools.moveBlock(1))}
-                  <Dropdown.Separator className="dropdown-separator" />
-                  {subItem(
-                    tools.suggesting ? t("Vorschlagen beenden", "Stop suggesting") : t("Vorschlagen", "Suggest"),
-                    <PencilLine size={16} />,
-                    () => tools.setSuggesting(!tools.suggesting),
-                    tools.suggesting,
-                  )}
-                  {subItem(t("Autoren anzeigen", "Show authors"), <UsersThree size={16} />, () => tools.setAuthors(!tools.authors), tools.authors)}
-                  {subItem(t("Inhaltsverzeichnis", "Table of contents"), <TreeView size={16} />, () => tools.outline())}
-                </>
-              ),
-            })}
-        </div>
-      )}
-      {editable && place.mode === "context" && !full && (
-        <div className="text-menu-format text-menu-turn" role="group" aria-label={t("Umwandeln in", "Turn into")}>
-          {(
-            [
-              ["paragraph", t("Text", "Text"), <TextT key="t" size={16} />, () => true, (c) => c],
-              ["h1", t("Überschrift 1", "Heading 1"), <TextHOne key="1" size={16} />, () => editor.isActive("heading", { level: 1 }), (c) => c.setHeading({ level: 1 })],
-              ["h2", t("Überschrift 2", "Heading 2"), <TextHTwo key="2" size={16} />, () => editor.isActive("heading", { level: 2 }), (c) => c.setHeading({ level: 2 })],
-              ["h3", t("Überschrift 3", "Heading 3"), <TextHThree key="3" size={16} />, () => editor.isActive("heading", { level: 3 }), (c) => c.setHeading({ level: 3 })],
-              ["bullet", t("Aufzählung", "Bulleted list"), <ListBullets key="b" size={16} />, () => editor.isActive("bulletList"), (c) => c.toggleBulletList()],
-              ["ordered", t("Nummerierte Liste", "Numbered list"), <ListNumbers key="o" size={16} />, () => editor.isActive("orderedList"), (c) => c.toggleOrderedList()],
-              ["task", t("Aufgabe", "Task"), <CheckSquare key="k" size={16} />, () => editor.isActive("taskList"), (c) => c.toggleTaskList()],
-              ["quote", t("Zitat", "Quote"), <Quotes key="q" size={16} />, () => editor.isActive("blockquote"), (c) => c.toggleBlockquote()],
-              ["code", t("Codeblock", "Code block"), <CodeBlock key="c" size={16} />, () => editor.isActive("codeBlock"), (c) => c.setCodeBlock()],
-            ] as [string, string, React.ReactNode, () => boolean, (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>][]
-          ).map(([key, label, icon, isActive, apply]) => {
-            const plain = !["heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock"].some((n) => editor.isActive(n));
-            const active = key === "paragraph" ? plain : isActive();
-            return (
+          <div className="text-menu-actions" role="group">
+            {editable && ai !== "hidden" && onAi && (
               <button
-                key={key}
                 type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                aria-label={t(`Umwandeln in ${label}`, `Turn into ${label}`)}
-                title={label}
-                className={active ? "active" : ""}
+                role="menuitem"
+                className="text-menu-ai"
+                aria-disabled={ai === "blocked" || undefined}
+                title={ai === "blocked" ? aiHint : t("KI-Schreibassistent", "AI writing assistant") + keyHints.suffix("Mod+J")}
+                onClick={() => {
+                  if (ai === "blocked") return;
+                  close();
+                  onAi();
+                }}
+              >
+                <Sparkle size={15} weight="fill" /> {t("KI", "AI")}
+              </button>
+            )}
+            {task && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  // The picker opens where the menu was (read before it closes).
+                  pickTaskDue(editor.view, e.currentTarget);
+                  close();
+                }}
+              >
+                <CalendarBlank size={15} /> {task.node.attrs.due ? t("Fälligkeit ändern", "Change due date") : t("Fälligkeit", "Due date")}
+              </button>
+            )}
+            {comments && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={run(() => editor.view.dom.dispatchEvent(new CustomEvent("comment-create")))}
+              >
+                <ChatCircle size={15} /> {t("Kommentieren", "Comment")}
+              </button>
+            )}
+            {editable && editor.can().openFootnote() && (
+              <button
+                type="button"
+                role="menuitem"
+                title={t("Fußnote einfügen", "Insert footnote") + keyHints.suffix("Mod+Alt+F")}
+                onClick={run(() => editor.commands.openFootnote())}
+              >
+                <Note size={15} /> {t("Fußnote", "Footnote")}
+              </button>
+            )}
+            {!empty && (
+              <button
+                type="button"
+                role="menuitem"
                 onClick={run(() => {
-                  if (active && key !== "paragraph") return;
-                  // Out of the current type first (list, quote, heading), then into the new one.
-                  apply(editor.chain().focus().clearNodes()).run();
+                  // Feedback like "Copy result" above (#707); no clipboard at
+                  // all (an insecure context) counts as a failure.
+                  const text = editor.state.doc.textBetween(from, to, "\n");
+                  const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"));
+                  void write
+                    .then(() => showToast({ text: t("Kopiert", "Copied") }))
+                    .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
                 })}
               >
-                {icon}
+                <Copy size={15} /> {t("Kopieren", "Copy")}
               </button>
-            );
-          })}
+            )}
+            {!empty && cards !== "hidden" && onCards && (
+              <button
+                type="button"
+                role="menuitem"
+                aria-disabled={cards === "blocked" || undefined}
+                // Short on the button ("Lernkarten"), the full action for screen
+                // readers – the name still contains the visible label.
+                aria-label={t("Lernkarten erstellen", "Create flashcards")}
+                title={cards === "blocked" ? aiHint : t("Lernkarten aus der Auswahl mit KI erstellen", "Create flashcards from the selection with AI")}
+                onClick={() => {
+                  if (cards === "blocked") return;
+                  const text = editor.state.doc.textBetween(from, to, "\n");
+                  close();
+                  onCards(text);
+                }}
+              >
+                <Cards size={15} /> {t("Lernkarten", "Flashcards")}
+              </button>
+            )}
+          </div>
         </div>
-      )}
-      {editable && latex && (
-        <div className="text-menu-calc" role="group" aria-label={t("Formeln", "Formulas")}>
-          <button
-            type="button"
-            role="menuitem"
-            title={t("\\[ … \\] und \\( … \\) als Formeln darstellen", "Show \\[ … \\] and \\( … \\) as formulas")}
-            onClick={run(() => {
-              const { from, to } = editor.state.selection;
-              const tr = latexToFormulas(editor.state, from, to);
-              if (tr) editor.view.dispatch(tr);
-            })}
-          >
-            <MathOperations size={15} />
-            <span>{t("In Formeln umwandeln", "Turn into formulas")}</span>
-          </button>
-        </div>
-      )}
-      {bulk.length > 0 && (
-        <div className="text-menu-calc text-menu-tasks" role="group" aria-label={t("Aufgaben", "Tasks")}>
-          <button type="button" role="menuitem" disabled={!canBulkTasks(editor.state.doc, bulk, "open")} onClick={run(() => setAllTasks("open"))}>
-            <Square size={15} />
-            <span>{t("Alle als offen markieren", "Mark all as open")}</span>
-          </button>
-          <button type="button" role="menuitem" disabled={!canBulkTasks(editor.state.doc, bulk, "done")} onClick={run(() => setAllTasks("done"))}>
-            <CheckSquareOffset size={15} />
-            <span>{t("Alle abhaken", "Check all")}</span>
-          </button>
-          <button type="button" role="menuitem" className="danger" disabled={!canDeleteChecked(editor.state.doc, bulk)} onClick={run(() => void deleteChecked())}>
-            <ListChecks size={15} />
-            <span>{t("Erledigte löschen", "Delete checked items")}</span>
-          </button>
-        </div>
-      )}
-      {(calc.length > 0 || analysis.length > 0 || graph || arrows) && (
-        <div className="text-menu-calc" role="group" aria-label={t("Rechnen", "Calculate")}>
-          {graph && (
-            <button
-              type="button"
-              role="menuitem"
-              title={t("Funktionsgraph unter dem Absatz einfügen", "Insert a function graph below the paragraph")}
-              onClick={run(() => {
-                const $to = editor.state.doc.resolve(to);
-                const after = $to.after(Math.max(1, $to.depth));
-                editor
-                  .chain()
-                  .insertContentAt(after, { type: "functionPlot", attrs: { plot: JSON.stringify({ functions: [{ expr: graph, color: "#3b3fd8" }] }) } })
-                  .run();
-              })}
-            >
-              <ChartLine size={15} />
-              <span>{t("Graph zeichnen", "Draw graph")}</span>
-              <strong>{`f(x) = ${graph}`}</strong>
-            </button>
-          )}
-          {arrows && (
-            <button
-              type="button"
-              role="menuitem"
-              title={t("Die Vektoren unter dem Absatz zeichnen", "Draw the vectors below the paragraph")}
-              onClick={run(() => {
-                const $to = editor.state.doc.resolve(to);
-                const after = $to.after(Math.max(1, $to.depth));
-                const colors = ["#3b3fd8", "#e03131", "#2f9e44", "#f08c00", "#9c36b5", "#1098ad"];
-                editor
-                  .chain()
-                  .insertContentAt(after, { type: "functionPlot", attrs: { plot: JSON.stringify({ functions: arrows.map((expr, i) => ({ expr, color: colors[i % colors.length] })) }) } })
-                  .run();
-              })}
-            >
-              <ChartLine size={15} />
-              <span>{t("Vektoren zeichnen", "Draw vectors")}</span>
-              <strong>{arrows.length === 1 ? arrows[0] : t(`${arrows.length} Pfeile`, `${arrows.length} arrows`)}</strong>
-            </button>
-          )}
-          {calc.map(calcRow)}
-          {analysis.length > 0 && (
-            <button
-              type="button"
-              role="menuitem"
-              className="text-menu-calc-group"
-              aria-expanded={analysisOpen}
-              title={t("Ableitungen, Kurvendiskussion, Integrale, Grenzwerte", "Derivatives, curve analysis, integrals, limits")}
-              onClick={() => setAnalysisOpen((open) => !open)}
-            >
-              {analysisOpen ? <CaretDown size={15} /> : <CaretRight size={15} />}
-              <span>{t("Analysis", "Calculus")}</span>
-              <strong>{analysis.length}</strong>
-            </button>
-          )}
-          {analysisOpen && analysis.map(calcRow)}
-        </div>
-      )}
-      <div className="text-menu-actions" role="group">
-        {editable && ai !== "hidden" && onAi && (
-          <button
-            type="button"
-            role="menuitem"
-            className="text-menu-ai"
-            aria-disabled={ai === "blocked" || undefined}
-            title={ai === "blocked" ? aiHint : t("KI-Schreibassistent", "AI writing assistant") + keyHints.suffix("Mod+J")}
-            onClick={() => {
-              if (ai === "blocked") return;
-              close();
-              onAi();
-            }}
-          >
-            <Sparkle size={15} weight="fill" /> {t("KI", "AI")}
-          </button>
-        )}
-        {task && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              // The picker opens where the menu was (read before it closes).
-              pickTaskDue(editor.view, e.currentTarget);
-              close();
-            }}
-          >
-            <CalendarBlank size={15} /> {task.node.attrs.due ? t("Fälligkeit ändern", "Change due date") : t("Fälligkeit", "Due date")}
-          </button>
-        )}
-        {comments && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={run(() => editor.view.dom.dispatchEvent(new CustomEvent("comment-create")))}
-          >
-            <ChatCircle size={15} /> {t("Kommentieren", "Comment")}
-          </button>
-        )}
-        {editable && editor.can().openFootnote() && (
-          <button
-            type="button"
-            role="menuitem"
-            title={t("Fußnote einfügen", "Insert footnote") + keyHints.suffix("Mod+Alt+F")}
-            onClick={run(() => editor.commands.openFootnote())}
-          >
-            <Note size={15} /> {t("Fußnote", "Footnote")}
-          </button>
-        )}
-        {!empty && (
-          <button
-            type="button"
-            role="menuitem"
-            onClick={run(() => {
-              // Feedback like "Copy result" above (#707); no clipboard at
-              // all (an insecure context) counts as a failure.
-              const text = editor.state.doc.textBetween(from, to, "\n");
-              const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"));
-              void write
-                .then(() => showToast({ text: t("Kopiert", "Copied") }))
-                .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
-            })}
-          >
-            <Copy size={15} /> {t("Kopieren", "Copy")}
-          </button>
-        )}
-        {!empty && cards !== "hidden" && onCards && (
-          <button
-            type="button"
-            role="menuitem"
-            aria-disabled={cards === "blocked" || undefined}
-            // Short on the button ("Lernkarten"), the full action for screen
-            // readers – the name still contains the visible label.
-            aria-label={t("Lernkarten erstellen", "Create flashcards")}
-            title={cards === "blocked" ? aiHint : t("Lernkarten aus der Auswahl mit KI erstellen", "Create flashcards from the selection with AI")}
-            onClick={() => {
-              if (cards === "blocked") return;
-              const text = editor.state.doc.textBetween(from, to, "\n");
-              close();
-              onCards(text);
-            }}
-          >
-            <Cards size={15} /> {t("Lernkarten", "Flashcards")}
-          </button>
-        )}
       </div>
     </div>
   );

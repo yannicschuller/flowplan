@@ -13712,14 +13712,23 @@ details[data-heading] > summary {
   max-width: calc(100vw - 16px);
   max-height: min(70dvh, 520px);
 }
+/* Placed by script (components/block-menu.tsx), in the layer that moves
+   with the document while it scrolls (#1187, .scroll-follow). */
+.block-menu {
+  position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+}
+/* A level opened below its entry (#253) scrolls in the room left there
+   (over .dropdown's own limit). */
+.block-menu.block-menu-flyout[style*="--float-max-height"] {
+  max-height: var(--float-max-height);
+}
 .block-menu-items {
   display: grid;
 }
 /* The block menu's parts (#238): a wrapper for the menu and its flyouts, the
    search field, headings inside a level, the shortcut of an entry. */
-.block-menu-root {
-  display: contents;
-}
 .block-menu:has(> .block-menu-search) {
   width: 290px;
 }
@@ -25176,6 +25185,12 @@ h3 .block-reactions {
 /* Text menu (components/text-menu.tsx): after selecting or on right click. */
 .text-menu {
   position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+  /* Its natural width wherever it is placed (a containing block narrower
+     than the menu would wrap it), never wider than the screen. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -25210,6 +25225,62 @@ h3 .block-reactions {
 }
 .text-menu.context.touch.below {
   transform-origin: top center;
+}
+/* Hidden while its selection is out of view (#1186). */
+.text-menu[data-out] {
+  visibility: hidden;
+}
+
+/* Menus that move with their text while the document scrolls, in the same
+   frame (#1186, #1187, components/scroll-follow.ts): fixed over the window,
+   cut to the scroll container's visible height; in it a layer moved by
+   what the document scrolled since the menu was placed – by a scroll-driven
+   animation where the browser has them (the browser moves it while it
+   scrolls), else by script (--follow-y). Its transform makes the layer the
+   containing block of the fixed menus in it. Not a motion effect: it stays
+   with reduced motion. */
+.scroll-follow {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  clip-path: inset(var(--follow-clip-top, 0px) 0 var(--follow-clip-bottom, 0px) 0);
+}
+.scroll-follow-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform: translateY(var(--follow-y, 0px));
+}
+.scroll-follow-layer > * {
+  pointer-events: auto;
+}
+[data-follow-scroll] {
+  scroll-timeline: --follow-scroll block;
+}
+/* A menu outside its scroll container (in a dialog's layer) finds the
+   timeline on their common ancestor. */
+[data-follow-scope] {
+  timeline-scope: --follow-scroll;
+}
+/* A table's stuck header and footer may follow the same scroll container. */
+[data-follow-scroll][data-sticky-table-scroll] {
+  scroll-timeline: --sticky-table-scroll block, --follow-scroll block;
+}
+.scroll-follow-layer[data-driven] {
+  animation: scroll-follow linear both !important;
+  animation-timeline: --follow-scroll !important;
+  animation-range: 0px 100000px !important;
+}
+@keyframes scroll-follow {
+  from {
+    transform: translateY(var(--follow-from, 0px));
+  }
+  to {
+    transform: translateY(calc(var(--follow-from, 0px) - 100000px));
+  }
 }
 .text-menu-reactions,
 .text-menu-format {

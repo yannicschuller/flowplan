@@ -15,11 +15,16 @@
 // (typing filters, ↵ runs the first hit) and, with a mouse, opens its
 // levels as flyouts beside the entry instead of in place; on phones the
 // levels stay in place. Entries can show their keyboard shortcut.
+//
+// The menu and its flyouts sit in a layer that moves with the document
+// while it scrolls (#1187, components/scroll-follow.ts): the browser moves
+// them with their block in the same frame.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, Check, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, SHEET_MEDIA } from "./ui";
 import { safeInsets } from "./safe-area";
+import { anchorLayer, clipLayer, placeIn, releaseLayer } from "./scroll-follow";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export type BlockMenuItem =
@@ -132,33 +137,51 @@ export function BlockMenu({
   const back = view !== initial ? () => setView(initial) : null;
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
-  // Desktop: beside the handle (or below the button), inside the window.
+  // Desktop: beside the handle (or below the button), inside the window –
+  // in a layer that moves with the document while it scrolls, in the same
+  // frame (#1187, components/scroll-follow.ts).
+  useLayoutEffect(() => {
+    const outer = root.current;
+    if (!phone && outer) return () => releaseLayer(outer);
+  }, [phone]);
   useLayoutEffect(() => {
     if (phone) return;
     const position = () => {
       const el = menu.current;
-      if (!el) return;
+      const outer = root.current;
+      const layer = el?.parentElement;
+      if (!el || !outer || !layer) return;
       const safe = safeInsets();
       const width = el.offsetWidth,
         height = el.offsetHeight;
+      let at: { left: number; top: number; leftward?: boolean };
       if (placement === "below") {
         const box = owner?.isConnected ? owner.getBoundingClientRect() : anchor;
         const left = Math.max(8 + safe.left, Math.min(box.right - width, window.innerWidth - width - 8 - safe.right));
         let top = box.bottom + 4;
         if (top + height > window.innerHeight - 8 - safe.bottom && box.top - height - 4 >= 8 + safe.top) top = box.top - height - 4;
-        setPlace({ left, top: Math.max(8 + safe.top, top) });
-        return;
+        at = { left, top: Math.max(8 + safe.top, top) };
+      } else {
+        const right = anchor.right + 6,
+          before = anchor.left - width - 6;
+        const fitsRight = right + width <= window.innerWidth - 8 - safe.right,
+          fitsLeft = before >= 8 + safe.left;
+        const leftward = placement === "before" ? fitsLeft || !fitsRight : !fitsRight;
+        const left = Math.max(8 + safe.left, leftward ? before : right);
+        const top = Math.max(8 + safe.top, Math.min(anchor.top - 4, window.innerHeight - height - 8 - safe.bottom));
+        at = { left, top, leftward };
       }
-      const right = anchor.right + 6,
-        before = anchor.left - width - 6;
-      const fitsRight = right + width <= window.innerWidth - 8 - safe.right,
-        fitsLeft = before >= 8 + safe.left;
-      const leftward = placement === "before" ? fitsLeft || !fitsRight : !fitsRight;
-      const left = Math.max(8 + safe.left, leftward ? before : right);
-      const top = Math.max(8 + safe.top, Math.min(anchor.top - 4, window.innerHeight - height - 8 - safe.bottom));
-      setPlace({ left, top, leftward });
+      placeIn(outer, el, { x: at.left, y: at.top });
+      clipLayer(outer, { left: at.left, top: at.top, right: at.left + width, bottom: at.top + height });
+      setPlace((last) => (last && last.left === at.left && last.top === at.top && last.leftward === at.leftward ? last : at));
     };
+    // The layer starts from the current scroll offset; scrolling moves it.
+    // Its handle or button tells which scroll container it follows.
+    const outer = root.current;
+    const layer = menu.current?.parentElement;
+    if (outer && layer) anchorLayer(outer, layer, owner?.isConnected ? owner : outer);
     position();
+    // Below a button it changes sides as the page scrolls.
     if (placement !== "below") return;
     window.addEventListener("scroll", position, true);
     return () => window.removeEventListener("scroll", position, true);
@@ -425,46 +448,48 @@ export function BlockMenu({
       </Modal>
     );
   return (
-    <div ref={root} className="block-menu-root">
-      <div
-        ref={menu}
-        data-layer=""
-        data-flyout-level="0"
-        className={`dropdown record-menu block-menu ${className}`}
-        role="menu"
-        aria-label={label || current.title}
-        tabIndex={-1}
-        style={{ position: "fixed", left: place?.left ?? -9999, top: place?.top ?? 0 }}
-      >
-        {!back && searchField}
-        {!back && heading && !searching && (
-          <div className="block-menu-heading block-menu-kind" role="presentation">
-            {heading}
-          </div>
-        )}
-        {back && (
-          <button type="button" className="block-menu-back" onClick={back}>
-            <CaretLeft size={13} aria-hidden />
-            <span>{current.title}</span>
-          </button>
-        )}
-        {list}
-        {content}
+    // In the layer that moves with the document (components/scroll-follow.ts).
+    <div ref={root} className="block-menu-root scroll-follow">
+      <div className="scroll-follow-layer">
+        <div
+          ref={menu}
+          data-layer=""
+          data-flyout-level="0"
+          className={`dropdown record-menu block-menu ${className}`}
+          role="menu"
+          aria-label={label || current.title}
+          tabIndex={-1}
+        >
+          {!back && searchField}
+          {!back && heading && !searching && (
+            <div className="block-menu-heading block-menu-kind" role="presentation">
+              {heading}
+            </div>
+          )}
+          {back && (
+            <button type="button" className="block-menu-back" onClick={back}>
+              <CaretLeft size={13} aria-hidden />
+              <span>{current.title}</span>
+            </button>
+          )}
+          {list}
+          {content}
+        </div>
+        {side &&
+          !searching &&
+          open.map((flyout, index) => {
+            const level = views[flyout.view];
+            if (!level) return null;
+            return (
+              <Fragment key={`${index}-${flyout.view}`}>
+                <Flyout entry={flyout.entry} leftward={!!place?.leftward} level={index + 1} title={level.title} className={className} onKeyDown={keys(index + 1, closeFlyout(index + 1))}>
+                  {items(level.items, flyout.view, index + 1)}
+                  {level.note && <p className="block-menu-note">{level.note}</p>}
+                </Flyout>
+              </Fragment>
+            );
+          })}
       </div>
-      {side &&
-        !searching &&
-        open.map((flyout, index) => {
-          const level = views[flyout.view];
-          if (!level) return null;
-          return (
-            <Fragment key={`${index}-${flyout.view}`}>
-              <Flyout entry={flyout.entry} leftward={!!place?.leftward} level={index + 1} title={level.title} className={className} onKeyDown={keys(index + 1, closeFlyout(index + 1))}>
-                {items(level.items, flyout.view, index + 1)}
-                {level.note && <p className="block-menu-note">{level.note}</p>}
-              </Flyout>
-            </Fragment>
-          );
-        })}
     </div>
   );
 }
@@ -490,10 +515,14 @@ function Flyout({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number; maxHeight?: number } | null>(null);
+  // In its menu's layer (#1187), which may have moved since the menu was
+  // placed: placeIn() writes the place in the layer's coordinates.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    const layer = el?.parentElement;
+    const outer = layer?.parentElement;
+    if (!el || !layer || !outer) return;
+    el.style.removeProperty("--float-max-height");
     const safe = safeInsets();
     const width = el.offsetWidth,
       height = el.offsetHeight;
@@ -502,6 +531,11 @@ function Flyout({
     const fitsRight = right + width <= window.innerWidth - 8 - safe.right,
       fitsLeft = before >= 8 + safe.left;
     const bottom = window.innerHeight - 8 - safe.bottom;
+    const setPlace = (at: { left: number; top: number; maxHeight?: number }) => {
+      if (at.maxHeight !== undefined) el.style.setProperty("--float-max-height", `${at.maxHeight}px`);
+      placeIn(outer, el, { x: at.left, y: at.top });
+      clipLayer(outer, { left: at.left, top: at.top, right: at.left + width, bottom: at.top + Math.min(height, at.maxHeight ?? height) });
+    };
     const beside = (left: number) =>
       setPlace({ left: Math.max(8 + safe.left, left), top: Math.max(8 + safe.top, Math.min(entry.top - 6, bottom - height)) });
     if (!leftward) return beside(fitsRight ? right : before);
@@ -525,7 +559,6 @@ function Flyout({
       role="menu"
       aria-label={title}
       tabIndex={-1}
-      style={{ position: "fixed", left: place?.left ?? -9999, top: place?.top ?? 0, maxHeight: place?.maxHeight }}
     >
       <div className="block-menu-items" onKeyDown={onKeyDown}>
         {children}
