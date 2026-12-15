@@ -36,6 +36,12 @@ Ein Klick auf den Baustein (oder <kbd>Enter</kbd>, wenn er markiert ist) öffnet
 
 Gespeichert wird ein eindeutiger Wert: der Tag, mit Uhrzeit samt Zeitzone. Die Suche findet ihn als ISO-Datum (`2026-12-24`); beim Kopieren als Text und im Markdown-Export steht er so da (`2026-12-24`, mit Uhrzeit `2026-12-24T14:00+01:00`). Über [MCP](/mcp-blocks) lautet er `:date[2026-12-24T14:00+01:00]{zone=Europe/Berlin}` – so geschrieben wird er auch beim Markdown-Import wieder ein Baustein. Im Lesemodus und auf veröffentlichten Seiten erscheint er im Format der lesenden Person. Erinnerungen an einen Datums-Baustein gibt es nicht; dafür gibt es [Erinnerungen an Seiten](/tasks-in-documents#erinnerungen-an-seiten).
 
+### Datum im Kalender wählen {since=0.15.0}
+
+Alle kleinen Datumsauswahlen zeigen denselben Kalender: einen Monat mit den Wochentagen in der Reihenfolge deiner Sprache, Pfeile zum vorigen und nächsten Monat, heute hervorgehoben und den gewählten Tag in der Akzentfarbe. In **Datum ändern** und bei **Datum wählen …** in [Meine Aufgaben](/tasks-in-documents) steht er gleich offen, im Datumsfeld einer Eigenschaft öffnet ihn **Kalender**. In Filtern, bei **Erinnern …** und bei **+ Datum** einer Aufgabe öffnet ihn das Kalendersymbol oder ein Klick auf das Feld; bei „zwischen“ wählst du im Filter mit zwei Klicks Anfang und Ende. Tippen im Feld geht weiter, auf dem Telefon auch die Auswahl des Systems.
+
+Mit der Tastatur: <kbd>Alt</kbd>+<kbd>↓</kbd> im Datumsfeld öffnet den Kalender. Die Pfeiltasten wandern um einen Tag oder eine Woche, <kbd>Bild ↑</kbd>/<kbd>Bild ↓</kbd> um einen Monat (mit <kbd>Umschalt</kbd> um ein Jahr), <kbd>Pos1</kbd>/<kbd>Ende</kbd> zum Anfang und Ende der Woche; <kbd>Enter</kbd> oder die Leertaste wählt, <kbd>Esc</kbd> schließt.
+
 ### Links ins Web setzen {since=0.11.6}
 
 **Link** in der Formatierungsleiste öffnet ein Fenster mit **Text** und **Adresse**. Mit markiertem Text steht die Markierung im Feld Text; steht die Schreibmarke in einem Link, zeigt es dessen ganzen Text und seine Adresse, sodass du beides ändern kannst. Ohne Markierung fügt ein leerer Text die Adresse selbst ein. Nur die Adresse zu ändern lässt den Text stehen, ein geänderter Text behält Formatierungen wie Fett. Speichern ist ein Schritt zum Rückgängigmachen, <kbd>Esc</kbd> bricht ab.

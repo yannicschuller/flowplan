@@ -915,7 +915,9 @@ test("answers stay small: at most 10 items and 2 KB per widget (4 KB for the tas
   assert.ok(bytes(capped) <= W.MAX_WIDGET_BYTES);
   assert.equal(capped.truncated, true);
   // Every kind answers within the limit for this busy account.
-  const all_ = await widgets(O, W.widgetKinds.filter((k) => !["incident", "counter", "forms", "metric", "deadline"].includes(k)).map((kind) => ({ kind, config: {} })));
+  // (In requests of at most 16 widgets: there are more kinds than that.)
+  const kinds = W.widgetKinds.filter((k) => !["incident", "status", "cockpit", "counter", "forms", "metric", "deadline"].includes(k)).map((kind) => ({ kind, config: {} }));
+  const all_ = [...(await widgets(O, kinds.slice(0, W.MAX_WIDGETS))), ...(await widgets(O, kinds.slice(W.MAX_WIDGETS)))];
   for (const w of all_) {
     assert.equal(w.ok, true, `${w.kind}: ${w.error}`);
     assert.ok(bytes(w.data) <= (w.kind === "tasks" || w.kind === "pinned" ? W.LIST_WIDGET_BYTES : W.MAX_WIDGET_BYTES), `${w.kind}: ${bytes(w.data)}`);

@@ -54,7 +54,7 @@ Ein Klick auf das Symbol einer Seite öffnet die Auswahl für Emoji, Symbol oder
 
 **Alte Coverbilder entfernen**: Ein ersetztes oder entferntes Cover bleibt unter **Cover ändern → Vorhandenes Bild** wählbar. Bilder, die nirgends im Arbeitsbereich mehr vorkommen, tragen dort **Nicht verwendet** und den Knopf **Entfernen**: Nach einer Rückfrage landet das Bild im [Papierkorb](#papierkorb) unter **Gelöschte Dateien** – wie in den [Medien](/media-and-files#medien-loeschen), für alle, die die Seite bearbeiten dürfen. In [verschlüsselten Bereichen](/encrypted-spaces) gibt es keine Cover. {since=0.11.0}
 
-**Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.14.4}
+**Bilder aus der Bildbibliothek**: Ist die [Bildbibliothek](/configuration-integrations#bildbibliothek) eingerichtet, sucht **Cover ändern** im Reiter **Bildbibliothek** Bilder (oder **Zufällig** passend zum Titel). {since=0.13.0} Anbieter: Openverse, Pixabay oder Pexels; die Namensnennung steht auf dem Cover. {since=0.15.0}
 
 **Auf dem Telefon** hat die obere Leiste einer Seite nur ☰ (Seitenleiste), den Titel – ganz lesbar, lange Titel brechen um – und `⋯`. **Folgen** (Glocke), **Favorit** (Stern) und **Teilen** stehen oben im Menü `⋯` mit ihrem Zustand, darunter **Lesemodus**. Der Kommentar-Knopf steht nur bei offenen Kommentaren in der Leiste, mit Anzahl; sonst ist **Kommentare** im Menü. Die Wolke des Speicherstands zeigt sich nur offline, während Änderungen unterwegs sind oder bei einem Fehler.
 
