@@ -61,7 +61,7 @@ Filters are kept per device. The database picker, search and **Save as view** si
 
 **Several at once:** {since=0.14.0} ++Ctrl/⌘++-click selects tasks, ++Shift++-click a range; on phones, **Select** in a task's menu. The bar below sets the due date, ticks off, assigns, moves or deletes them all; dragging one moves all. Locked ones are skipped; **Undo** reverts all.
 
-**Assign:** {since=0.14.3} **Assign …** in the menu gives a task to people who may see it, replacing the previous ones; they are notified as in the editor. Records set their first person property, several only with [Several people](/database-properties#several-people). A task you give away leaves your list; **Undo** brings it back.
+**Assign:** {since=0.14.3} **Assign …** in the menu gives a task to people who may see it, replacing the previous ones; they are notified as in the editor. Records set their first person property, several only with [Several people](/database-properties#several-people). A task you give away leaves your list; **Undo** brings it back. For records, clicking the people in the row opens **Assign …** too, if you may change them. {since=0.14.4}
 
 **Ticked off too soon?** {since=0.14.1} **Undo** or ++⌘ Z++ (++Ctrl Z++) brings back the last one ticked off, again the one before – records with their previous status. Not while typing.
 
