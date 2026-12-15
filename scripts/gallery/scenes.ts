@@ -2809,6 +2809,7 @@ const dialogScenes: Scene[] = [
     id: "save-as-template",
     group: "Dialogs",
     title: "Save as template",
+    covers: ["modules/app-shell/ui/templates/save-template-dialog.tsx"],
     path: docPath,
     steps: async (page) => {
       await pageAction(page, "Save as template");
@@ -2819,6 +2820,7 @@ const dialogScenes: Scene[] = [
     id: "templates",
     group: "Dialogs",
     title: "Templates",
+    covers: ["modules/app-shell/ui/templates/template-gallery.tsx"],
     path: "#home",
     steps: async (page, ctx) => {
       await sidebarTool(page, ctx, "Templates");

@@ -638,7 +638,7 @@
   {"from":"app/globals.css","selector":".public-calendar-entry","to":["modules/publishing/ui/public-calendar-grid.tsx"],"properties":["padding","text-decoration","overflow","text-overflow","white-space"]},
   {"from":"app/globals.css","selector":".template-card","to":["src/routes/templates.index.tsx"],"properties":["display","gap","padding","text-decoration"]},
   {"from":"app/globals.css","selector":".instance-announcement","to":["modules/app-shell/ui/workspace-app.tsx"],"properties":["background","color","font-size","border-bottom"]},
-  {"from":"app/globals.css","selector":".template-grid","to":["modules/app-shell/ui/workspace-app.tsx","modules/workflows/ui/start.tsx"],"properties":["display","gap"]},
+  {"from":"app/globals.css","selector":".template-grid","to":["modules/app-shell/ui/templates/template-gallery.tsx","modules/workflows/ui/start.tsx"],"properties":["display","gap"]},
   {"from":"app/globals.css","selector":".row-title-typed","to":["modules/screens/ui/record-title-editors.tsx"],"properties":["min-width","display"]},
   {"from":"app/globals.css","selector":".row-property","to":["modules/databases/ui/record-recurrence.tsx","modules/databases/ui/record-repeat.tsx","modules/screens/ui/database-view.tsx"],"properties":["font-weight"]},
   {"from":"app/globals.css","selector":".row-property-name","to":["modules/databases/ui/record-recurrence.tsx","modules/databases/ui/record-repeat.tsx","modules/screens/ui/database-view.tsx"],"properties":["min-width"]},

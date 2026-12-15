@@ -287,6 +287,14 @@
   "modules/app-shell/ui/start-gate.tsx": [
    "app-shell"
   ],
+  "modules/app-shell/ui/templates/save-template-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/templates/template-gallery.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/use-doc-list-place.tsx": [
    "shared"
   ],

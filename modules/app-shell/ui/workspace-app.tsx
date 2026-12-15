@@ -19,7 +19,6 @@ import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
 import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/modules/ui/native-app";
 import { currentOS } from "@/modules/shared/device-os";
-import { isSpaceRefsRefusal } from "@/modules/shared/template-rules";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -174,7 +173,6 @@ import {
   CloudCheck,
   ListChecks,
   LockKey,
-  Storefront,
 } from "@phosphor-icons/react";
 import { SidebarMore, SidebarToolsPopover, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
 import { FeedbackSheetPart, feedbackEntries, HelpMenu } from "./help-menu";
@@ -210,7 +208,7 @@ import { pageUrl } from "@/modules/offline/offline-plan";
 import { needsServer } from "@/modules/offline/offline-actions";
 import { offlineEntryById, offlineEntryFor, withOfflineEntry } from "@/modules/journal/journal-offline";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
-import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
+import { MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -284,7 +282,7 @@ import {
 } from "@/modules/ui/ui/ui";
 import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
 import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/documents/ui/move-target-picker";
-import { MetaResolveDialog, moveIntro, ScopeChoice } from "@/modules/documents/ui/meta-scope";
+import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
 import { JournalView, localDay, localZone } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "@/modules/journal/ui/journal-nav";
@@ -331,7 +329,6 @@ import { FollowButton, ReadersButton, SinceVisitBanner, type SinceVisit } from "
 import { JournalLockScreen } from "@/modules/journal/ui/journal-parts";
 import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
 import { loadCatalog, loadedCatalog } from "@/modules/templates/template-catalog-client";
-import { templateCategories, templateKindLabel } from "@/modules/platform/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers, useDecryptedTitles } from "@/modules/auth/ui/e2ee";
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
@@ -411,7 +408,6 @@ import {
   DatabaseView,
   CollectionEditor,
   WorkspaceWizard,
-  SavedTemplates,
   ImportWizard,
   StudyAnkiImport,
   ItemQrDialog,
@@ -481,6 +477,8 @@ import { useDocListPlace } from "./use-doc-list-place";
 import { paletteActions } from "./palette-actions";
 import { openQuickCapture } from "./open-quick-capture";
 import { usePageSelection } from "./use-page-selection";
+import { SaveTemplateDialog } from "./templates/save-template-dialog";
+import { TemplateGallery } from "./templates/template-gallery";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -8066,189 +8064,46 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      <Modal sheet
-        open={templates}
-        onClose={() => {
-          setTemplates(false);
-          // Opened from the "New page" dialog: back to it.
-          if (templatesFor) {
-            setTemplatesFor(null);
-            setCreate(true);
-          }
-        }}
-        title={t("Vorlagen", "Templates")}
-      >
-        <p className="muted">
-          {t("Starte mit einer Struktur oder verwende deine gespeicherten Vorlagen.", "Start with a structure or use your saved templates.")}
-        </p>
-        <nav className="template-categories" aria-label={t("Kategorien", "Categories")}>
-          {[
-            ["all", t("Alle", "All")],
-            ...(savedTemplateCount ? [["mine", t("Eigene Vorlagen", "My templates")]] : []),
-            ...Object.entries(templateCategories).map(([id, label]) => [id, t(label)]),
-          ].map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={shownCategory === id ? "selected" : ""}
-              aria-pressed={shownCategory === id}
-              onClick={() => setGalleryCategory(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-        {shownCategory !== "mine" && (
-          <div className="template-grid display-grid gap-fixed-15">
-            {Object.entries(catalogNow())
-              .filter(([, template]) => shownCategory === "all" || template.category === shownCategory)
-              .map(([templateKey, template]) => (
-                <button
-                  key={templateKey}
-                  // Offline: templates whose content comes with the app (#370).
-                  disabled={!online && !offlineTemplate(templateKey, template)}
-                  title={!online && !offlineTemplate(templateKey, template) ? offlineNoteText() : undefined}
-                  onClick={() => {
-                    setTemplates(false);
-                    // From the "New page" dialog the page keeps its place
-                    // and the name typed there (#213).
-                    newPageFromTemplate({ starter: templateKey, name: template.name, kind: template.kind }, templatesFor?.spaceId ?? currentSpaceId, templatesFor?.parent ?? null, !!templatesFor);
-                    setTemplatesFor(null);
-                  }}
-                >
-                  <span className="template-emoji text-[length:theme(--spacing-fixed-24)] [line-height:1] mb-fixed-4" aria-hidden="true">
-                    {template.icon}
-                  </span>
-                  <strong>{template.name}</strong>
-                  <small>{template.description}</small>
-                  <small className="template-meta">
-                    {templateKindLabel(t, template)} · {t(templateCategories[template.category])}
-                  </small>
-                </button>
-              ))}
-          </div>
-        )}
-        {/* The Flowplan Marketplace for more (modules/editor-kit/ui/marketplace.tsx); nothing when it is off. */}
-        <MarketplaceLink config={boot.workspace.guest ? null : boot.instance?.marketplace} className="template-more">
-          <Storefront aria-hidden /> {t("Mehr Vorlagen im Marketplace", "More templates in the marketplace")}
-          <ArrowSquareOut aria-hidden />
-        </MarketplaceLink>
-        {!online ? (
-          <p className="muted" role="note">
-            {t("Gespeicherte Vorlagen und der Marketplace gehen nur mit Verbindung – du bist gerade offline.", "Saved templates and the marketplace need a connection – you're offline right now.")}
-          </p>
-        ) : (
-        <SavedTemplates
-          workspaceId={boot.workspace.id}
-          canCreate={canCreate}
-          isAdmin={!!boot.user.isAdmin}
-          trashDays={boot.trashDays}
-          onError={notifyError}
-          onCount={setSavedTemplateCount}
-          // The space a new page goes to – the "New page" dialog's, else the
-          // current one (#317): its templates and the workspace's first;
-          // others bring their space's tags along (#136).
-          spaceId={templatesFor?.spaceId ?? (currentSpaceId || undefined)}
-          spaces={liveSpaces}
-          manageWorkspace={!!boot.taxonomy?.manage}
-          marketplace={boot.workspace.guest ? null : boot.instance?.marketplace}
-          // The "New page" dialog with the template chosen: the name first
-          // (#213), then the page.
-          onUse={async (t, meta) => {
-            setTemplates(false);
-            newPageFromTemplate({ saved: t.id, name: t.name, kind: t.kind, meta }, templatesFor?.spaceId ?? currentSpaceId, templatesFor?.parent ?? null, !!templatesFor);
-            setTemplatesFor(null);
-          }}
-          // "Inhalt bearbeiten" (#461): the template's draft opens as a page.
-          onOpenDraft={(id) => {
-            setTemplates(false);
-            setTemplatesFor(null);
-            appCache().delete(pageKey(id));
-            runWorkspaceAction(openPage(id));
-          }}
-          // "Aus Seite ersetzen …" (#461): the pages to choose from.
-          pages={activePages}
-        />
-        )}
-      </Modal>
-      <Modal sheet
-        open={templateName}
-        onClose={() => setTemplateName(false)}
-        title={t("Vorlage speichern", "Save template")}
-      >
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const body = {
-              action: "template.save",
-              pageId,
-              name: templateTitle || data?.page.title,
-              private: privateTemplate,
-              ...(templateScope === "workspace" && { spaceId: null, ...(!!templateSpaceRefs && { spaceMeta: "remove" }) }),
-            };
-            let saved = false;
-            try {
-              saved = !!(await mutate(body));
-            } catch (error) {
-              // A workspace template with tags of this space: say which, and
-              // offer to save it without them.
-              const message = (error as Error).message;
-              if (templateScope === "workspace" && !templateSpaceRefs && isSpaceRefsRefusal(error)) {
-                setTemplateSpaceRefs(message);
-                return;
-              }
-              notifyError(error);
-            }
-            if (saved) {
-              setTemplateName(false);
-              setTemplateSpaceRefs("");
-              notify(t("Vorlage gespeichert", "Template saved"));
-            }
-          }}
-        >
-          <label>
-            {t("Name", "Name")}
-            <input
-              autoFocus
-              value={templateTitle}
-              onChange={(e) => setTemplateTitle(e.target.value)}
-              placeholder={data?.page.title}
-            />
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={privateTemplate}
-              onChange={(e) => setPrivateTemplate(e.target.checked)}
-            />
-            {t("Nur für mich sichtbar", "Only visible to me")}
-          </label>
-          {data?.page && (
-            <ScopeChoice
-              value={templateScope === "workspace" ? null : data.page.space_id}
-              spaceId={data.page.space_id}
-              spaceName={boot.spaces.find((sp) => sp.id === data.page.space_id)?.name}
-              workspaceAllowed={privateTemplate || !!boot.taxonomy?.manage}
-              onChange={(next) => {
-                setTemplateScope(next ? "space" : "workspace");
-                setTemplateSpaceRefs("");
-              }}
-            />
-          )}
-          {templateSpaceRefs && (
-            <p className="callout" role="alert">
-              {templateSpaceRefs}{" "}
-              {t("„Speichern“ speichert die Vorlage ohne sie.", "“Save” saves the template without them.")}
-            </p>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={() => setTemplateName(false)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button className="button primary">{t("Speichern", "Save")}</button>
-          </div>
-        </form>
-      </Modal>
+      <TemplateGallery
+        templates={templates}
+        setTemplates={setTemplates}
+        templatesFor={templatesFor}
+        setTemplatesFor={setTemplatesFor}
+        setCreate={setCreate}
+        t={t}
+        savedTemplateCount={savedTemplateCount}
+        shownCategory={shownCategory}
+        setGalleryCategory={setGalleryCategory}
+        online={online}
+        newPageFromTemplate={newPageFromTemplate}
+        currentSpaceId={currentSpaceId}
+        boot={boot}
+        canCreate={canCreate}
+        notifyError={notifyError}
+        setSavedTemplateCount={setSavedTemplateCount}
+        liveSpaces={liveSpaces}
+        openPage={openPage}
+        activePages={activePages}
+      />
+      <SaveTemplateDialog
+        templateName={templateName}
+        setTemplateName={setTemplateName}
+        t={t}
+        pageId={pageId}
+        templateTitle={templateTitle}
+        data={data}
+        privateTemplate={privateTemplate}
+        templateScope={templateScope}
+        templateSpaceRefs={templateSpaceRefs}
+        mutate={mutate}
+        setTemplateSpaceRefs={setTemplateSpaceRefs}
+        notifyError={notifyError}
+        notify={notify}
+        setTemplateTitle={setTemplateTitle}
+        setPrivateTemplate={setPrivateTemplate}
+        boot={boot}
+        setTemplateScope={setTemplateScope}
+      />
       {subspaceMenu && subspaceMenuView(subspaceMenu)}
       {pageMenu && (
         <Dropdown.Root
