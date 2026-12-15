@@ -296,9 +296,9 @@ function parseWidget(item: unknown): HomeWidget | null {
 function repairAppearance(raw: unknown): HomeAppearance {
   const out = appearanceDefaults();
   if (!raw || typeof raw !== "object") return out;
-  const shape = appearanceSchema.shape;
-  for (const key of Object.keys(shape) as (keyof HomeAppearance)[]) {
-    const parsed = shape[key].safeParse((raw as Record<string, JsonValue | undefined>)[key]);
+  const appearanceFields = appearanceSchema.shape;
+  for (const key of Object.keys(appearanceFields) as (keyof HomeAppearance)[]) {
+    const parsed = appearanceFields[key].safeParse((raw as Record<string, JsonValue | undefined>)[key]);
     if (parsed.success) (out as Record<keyof HomeAppearance, HomeAppearance[keyof HomeAppearance]>)[key] = parsed.data;
   }
   return out;

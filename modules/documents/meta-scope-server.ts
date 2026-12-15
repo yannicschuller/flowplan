@@ -394,7 +394,7 @@ async function clashesIn(item: ScopeItem, target: string | null) {
 }
 
 // "meta.usage": what changing the scope would meet.
-export async function metaUsage(user: Identity, input: object) {
+export async function metaUsage(user: Identity, input: { workspaceId?: unknown; kind?: unknown; id?: unknown; spaceId?: unknown }) {
   const b = z.object({ workspaceId: uuid, kind: z.enum(["tag", "property"]), id: uuid, spaceId: uuid.nullable() }).parse(input);
   await requireMember(user, b.workspaceId);
   if (!(await canManageTaxonomy(user, b.workspaceId))) throw new HttpError(403, "Den Geltungsbereich ändern nur Eigentümer des Arbeitsbereichs.");
@@ -408,7 +408,7 @@ export async function metaUsage(user: Identity, input: object) {
 // "tag.scope" / "property.scope": { workspaceId, tagId | propertyId,
 // spaceId (null: whole workspace), resolve?: "block" | "copy" | "remove",
 // mergeSameName? }.
-export async function changeScope(user: Identity, kind: MetaKind, input: object) {
+export async function changeScope(user: Identity, kind: MetaKind, input: { workspaceId?: unknown; tagId?: unknown; propertyId?: unknown; spaceId?: unknown; resolve?: unknown; mergeSameName?: unknown }) {
   const b = z
     .object({
       workspaceId: uuid,

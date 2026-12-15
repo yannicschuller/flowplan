@@ -392,7 +392,7 @@ async function renameTagBranch(user: Identity, workspaceId: string, renames: Bra
 }
 
 // `write` is the command's page check (editor rights, journal PIN, lock).
-export async function pagePropertiesCommand(user: Identity, action: string, input: object, write: () => (Page) | Promise<Page>) {
+export async function pagePropertiesCommand(user: Identity, action: string, input: Record<string, unknown>, write: () => (Page) | Promise<Page>) {
   switch (action) {
     // { pageId, tags?: [id or name], addTags?, removeTags?, values?: { id or name: value | null } }
     case "page.properties": {

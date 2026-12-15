@@ -44,7 +44,7 @@ const unsentTitle = (device: string | undefined) => {
 };
 
 // A page's document (the page checked for writing by the caller).
-export async function rescuePageDocument(user: Identity, page: Page, body: object): Promise<Rescued> {
+export async function rescuePageDocument(user: Identity, page: Page, body: { update?: unknown; device?: unknown }): Promise<Rescued> {
   if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
   const b = input.parse(body);
   const [existing] = (await orm
@@ -78,7 +78,7 @@ export async function rescuePageDocument(user: Identity, page: Page, body: objec
 }
 
 // A record's document.
-export async function rescueRowDocument(user: Identity, pageId: string, rowId: string, body: object): Promise<Rescued> {
+export async function rescueRowDocument(user: Identity, pageId: string, rowId: string, body: { update?: unknown; device?: unknown }): Promise<Rescued> {
   const b = input.parse(body);
   const { row, page } = await requireRow(user, pageId, rowId, true);
   const previous = await ensureRowDocument(row, true);
