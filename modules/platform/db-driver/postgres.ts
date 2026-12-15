@@ -353,7 +353,10 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
       try {
         if (txOptions.lock) await onTx(root, { text: "SELECT pg_advisory_xact_lock(hashtextextended($1,0))", values: [txOptions.lock] }, "");
         const result = await dbContext.als.run(root, fn);
-        await dbContext.als.run(root, async () => dbContext.hooks.beforeCommit?.(txOptions.actor));
+        await dbContext.als.run(root, async () => {
+          await dbContext.hooks.beforeCommit?.(txOptions.actor);
+          await dbContext.hooks.drainActivity?.();
+        });
         await onTx(root, { text: "COMMIT" }, "COMMIT");
         committed = true;
         if (root.wrote) noteCommitted();

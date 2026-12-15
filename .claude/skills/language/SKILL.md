@@ -21,7 +21,7 @@ Ask only what isn't clear: script/variant (e.g. zh-Hans vs zh-Hant, pt-BR vs pt-
 | Desktop | `flowplan-desktop/strings.js` (one entry per language), locale mapping, spell-check list `settings.js` (only languages Chromium has a Hunspell dictionary for) | `pnpm test` (string-table test) |
 | Store listings | `flowplan-app/store/app-store/<locale>/`, `store/google-play/<locale>/`, screenshots via `pnpm run screenshots` + `pnpm run store:images` | `pnpm test` (store limits) |
 | Website | `flowplan-website` copy files | its checks |
-| Docs | `flowplan-docs` is DE + EN only – mention the new language where languages are listed (`languages.md` DE/EN) |  |
+| Docs | `docs/content/docs` of `flowplan` is DE + EN (single pages in `fr/`, `zh/`) – mention the new language where languages are listed (`languages.md` DE/EN) |  |
 | OCR | `flowplan/lib/ocr.ts` `OCR_LANGUAGES`, `@tesseract.js-data/<code>`, `next.config.ts` `outputFileTracingIncludes` | `tests/ocr-*.test.ts` |
 
 ## 3. Translate well

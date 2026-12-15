@@ -64,7 +64,7 @@ import { BlockGaps } from "@/modules/editor-kit/block-gaps";
 import { TextTurnShortcut, turnIntoText } from "@/modules/documents/block-turn";
 import { EditableCodeBlock } from "@/modules/documents/ui/code-block";
 import { BlockCaptions } from "@/modules/editor-kit/ui/block-captions-view";
-import { embedProvider } from "@/modules/document-model/embed-providers";
+import { embedOpenUrl, embedProvider } from "@/modules/document-model/embed-providers";
 import { guestCursors } from "@/modules/publishing/guest-cursors";
 import { PageLinkIcons } from "@/modules/editor-kit/ui/page-link-icons";
 export type GuestUpload = { url: string; name: string; mime: string };
@@ -188,6 +188,13 @@ export default function SharedEditor({
                     ];
                   const provider =
                     kind === "embed" ? embedProvider(src || "") : undefined;
+                  // Click-to-load embeds (#1095) stay their card with the link.
+                  if (provider?.consent)
+                    return [
+                      "div",
+                      { "data-consent-embed": src, class: "consent-embed consent-embed-static" },
+                      ["a", { href: embedOpenUrl(src), target: "_blank", rel: "noopener noreferrer" }, provider.name],
+                    ];
                   if (provider)
                     return [
                       "iframe",

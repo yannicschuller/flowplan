@@ -7,7 +7,7 @@
 import { AuthNotice, authRefusal } from "./auth-action";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/browser";
 import type { ReactNode } from "react";
-import { BrandMark } from "@/modules/ui/ui/brand-mark";
+import { BrandLogo, useBrand } from "@/modules/ui/ui/brand-logo";
 import { AuthLayout } from "./auth-layout";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { LanguageSwitch } from "@/modules/ui/ui/language-switch";
@@ -75,15 +75,17 @@ export function AuthScreen({
   screen: string;
   signedOut?: boolean;
 }) {
+  // A domain profile's name over the instance's (#1127).
+  const shownName = useBrand().name || instanceName;
   return (
     <AuthLayout instanceName={instanceName} signedOut={signedOut}>
       <div className="login-column flex w-full auth-screen" data-screen={screen}>
         <header className="login-head">
           <span className="login-head-mark">
-            <BrandMark size={72} />
+            <BrandLogo size={72} />
           </span>
           <h1 data-long={title.length > LONG_TITLE ? "" : undefined}>{title}</h1>
-          {instanceName && <p className="login-instance">{instanceName}</p>}
+          {shownName && <p className="login-instance">{shownName}</p>}
           {intro}
         </header>
         {children && <div className="login-body display-grid gap-fixed-10 pt-fixed-28">{children}</div>}

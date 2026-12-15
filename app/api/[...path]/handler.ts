@@ -39,8 +39,10 @@ import { backendDiagnostics, installMethod } from "@/modules/admin/diagnostics";
 import { offlineChanges, parseSince } from "@/modules/offline/offline-changes";
 import { offlineAssets } from "@/modules/offline/offline-assets-server";
 import { notificationFeed } from "@/modules/notifications/notification-feed";
+import { notificationAction } from "@/modules/notifications/notification-actions";
 import { INBOX_PAGE, inboxNotifications } from "@/modules/notifications/notification-inbox";
 import { avatarFor, deleteAvatar, uploadAvatar } from "@/modules/auth/avatars";
+import { workspaceIconOf } from "@/modules/workspaces/workspace-icon-file";
 import { mediaLibrary } from "@/modules/files/media-library";
 import { resolveEmbed } from "@/modules/document-model/oembed";
 import { instanceSettings } from "@/modules/instance/instance-settings";
@@ -176,6 +178,7 @@ import { whiteboardRowCards } from "@/modules/whiteboards/whiteboard-cards";
 import { relationGraphFor, relationGraphProperties } from "@/modules/whiteboards/whiteboard-relation-graph-server";
 import { RELATION_GRAPH_MAX_DEPTH, RELATION_GRAPH_MAX_NODES, relationGraphSpecSchema } from "@/modules/whiteboards/whiteboard-relation-graph";
 import { boardBacklinks } from "@/modules/whiteboards/whiteboard-backlinks";
+import { rowActivity } from "@/modules/databases/row-activity";
 import { transcribe } from "@/modules/transcription/transcribe";
 import { requireTokenAi } from "@/modules/ai/token-access";
 import { journalDate } from "@/modules/journal/journal";
@@ -230,6 +233,8 @@ import { ssoGroupReports } from "@/modules/auth/sso-group-report";
 import { studyAnkiExport, studyExport } from "@/modules/study/study-export";
 import { studyOffline, studyQueue } from "@/modules/study/study-session";
 import { studyDue, studyStats } from "@/modules/study/study-stats";
+import { zoneFromCookies } from "@/modules/shared/person-day";
+
 function error(e: unknown) {
   if (e instanceof z.ZodError)
     return Response.json(
@@ -594,11 +599,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // right away while nothing its last answer was read from was written
     // since (modules/platform/kept-answers.ts), else after building it.
     if (path[0] === "bootstrap") {
-      const wid = url.searchParams.get("workspace") || undefined;
-      const key = `bootstrap\n${wid ?? ""}\n${contentLocale()}\n${JSON.stringify(user)}`;
+      const wid = url.searchParams.get("workspace") || undefined,
+        // The person's time zone for "today" of the task count (#1112).
+        zone = zoneFromCookies(req.headers.get("cookie"));
+      const key = `bootstrap\n${wid ?? ""}\n${zone ?? ""}\n${contentLocale()}\n${JSON.stringify(user)}`;
       const unchanged = keptNotModified(key, req.headers.get("if-none-match"));
       if (unchanged) return unchanged;
-      const tracked = await trackedAnswer(() => bootstrap(user, wid));
+      const tracked = await trackedAnswer(() => bootstrap(user, wid, zone));
       return keepAnswer(key, tracked, bootstrapResponse(req, tracked.value));
     }
     // Offline copies on a device: readable pages and what changed since.
@@ -752,6 +759,25 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const page = await requirePage(user, z.uuid().parse(path[1]));
       await requireUnlocked(user, page);
       return Response.json({ mentions: await unlinkedMentions(user, page) }, { headers: { "Cache-Control": "no-store" } });
+    }
+    // "Antwort an Anfragende" for the record's comment box (#1093,
+    // modules/capture/requester-mail.ts): whether it is offered, to whom, and whether
+    // this person may send one.
+    if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "requester") {
+      const { requesterStatus } = await import("@/modules/capture/requester-mail");
+      return Response.json(await requesterStatus(user, z.uuid().parse(path[1]), z.uuid().parse(path[3])), { headers: { "Cache-Control": "no-store" } });
+    }
+    // The record's activity (#1091, modules/databases/row-activity.ts): newest first,
+    // ?before=<next of the last page>&limit=1..200.
+    if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "activity") {
+      const limit = url.searchParams.get("limit");
+      return Response.json(
+        await rowActivity(user, z.uuid().parse(path[1]), z.uuid().parse(path[3]), {
+          before: url.searchParams.get("before"),
+          limit: limit === null ? undefined : z.coerce.number().int().min(1).max(200).parse(limit),
+        }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     if (path.length === 5 && path[0] === "pages" && path[2] === "rows" && path[4] === "unlinked") {
       const page = await requirePage(user, z.uuid().parse(path[1]));
@@ -1092,12 +1118,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           view: params.get("view") || undefined,
           query: params.get("q") || undefined,
           columns: (params.get("columns") || "").split(",").filter(Boolean).slice(0, 500),
+          content: params.get("content") === "1",
         });
         const encoder = new TextEncoder();
         const chunks = out.chunks();
         const body = new ReadableStream<Uint8Array>({
-          pull(controller) {
-            const next = chunks.next();
+          async pull(controller) {
+            const next = await chunks.next();
             if (next.done) controller.close();
             else controller.enqueue(encoder.encode(next.value));
           },
@@ -1738,7 +1765,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         feedback: await feedbackStatus(),
         // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
         marketplaceOrigin: marketplaceOrigin(),
-        // The image library's Pexels key (#831): where it comes from, never the key.
+        // The image library (#831, #1128): provider and where its keys come from, never a key.
         imageLibrary: await imageLibraryAdminView(),
         // How long sessions last, and what the environment would give (#133).
         sessionPolicy: await sessionSettings(),
@@ -1835,6 +1862,22 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean);
       if (ids.length > MAX_PLACEHOLDER_IDS) throw new HttpError(400, "Ungültige Eingabe.");
       return Response.json({ placeholders: await placeholdersFor(user, ids) }, { headers: { "Cache-Control": "private, no-store" } });
+    }
+    // A workspace's uploaded symbol as an image (the desktop app's instance
+    // rail, modules/workspaces/desktop-identity.ts): for its members and guests. The address
+    // carries the version (?v=), so it is kept for long.
+    if (path.length === 2 && path[0] === "workspace-icon") {
+      const file = await workspaceIconOf(user, path[1]);
+      return new Response(new Uint8Array(file.data), {
+        headers: {
+          "Content-Type": file.mime,
+          "Content-Length": String(file.data.length),
+          "Cache-Control": "private, max-age=604800, immutable",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
+      });
     }
     // A face uploaded for a workspace's look (#196): for its members and guests.
     if (path.length === 2 && path[0] === "workspace-fonts") return fontResponse(await workspaceFontFile(path[1], { user }));
@@ -1990,6 +2033,15 @@ async function handlePOST(
       );
     }
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+    // The buttons on the desktop app's system notifications (flowplan-desktop
+    // 1.5.0): "done", "tomorrow", "reply" and "read" on one of the person's
+    // notifications, with the session of its profile – what the phone's
+    // buttons do with the device token (POST /api/mobile/notifications,
+    // modules/notifications/notification-actions.ts), without approvals.
+    if (path.length === 2 && path[0] === "notifications" && path[1] === "action") {
+      const [body] = await Promise.allSettled([req.json()]);
+      return Response.json(await notificationAction(user, body.status === "fulfilled" ? body.value : null), { headers: { "Cache-Control": "no-store" } });
+    }
     // Workflows (#168, modules/workflows/rest.ts): the commands as REST routes.
     if (path[0] === "workflows" || path[0] === "workflow-runs" || path[0] === "workflow-approvals") {
       const answer = await workflowPost(user, path, await req.json().catch(() => ({})));

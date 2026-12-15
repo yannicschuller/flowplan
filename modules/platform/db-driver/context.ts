@@ -34,13 +34,18 @@ export type TxScope = (Transaction & { backend: "sqlite" }) | PostgresTransactio
 // What is added to every transaction of both drivers (registered by the
 // modules that provide it, so the drivers need not import the features): the
 // relation sync before the commit (modules/database-model/relation-sync.ts
-// registers itself where it loads; the opening asserts it), the upload
+// registers itself where it loads; the opening asserts it), the records'
+// activity drained into row_activity after it (#1091,
+// modules/databases/row-activity.ts registers itself where it loads; without it
+// the queue waits for the next read or the retention job), the upload
 // cleanup after it and what the first use of the database does (PostgreSQL: a
 // staged restore, the object storage queue; both: the data steps of
 // modules/api/data-steps.ts) – the last two registered by
 // modules/platform/db.ts.
 export type DbHooks = {
   beforeCommit?: (actor: TxOptions["actor"]) => Promise<void>;
+  // Never throws: the activity is never a reason to fail the commit.
+  drainActivity?: () => Promise<void>;
   afterCommit?: () => Promise<void>;
   afterRollback?: () => void;
   open?: (backend: "sqlite" | "postgres") => Promise<void>;

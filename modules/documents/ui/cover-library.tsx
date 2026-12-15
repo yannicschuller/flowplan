@@ -1,6 +1,6 @@
 "use client";
-// "Bildbibliothek" in the cover dialog (#831, modules/files/image-library.ts): photos
-// from Pexels – search, "Zufällig" (one matching the title, else a random
+// "Bildbibliothek" in the cover dialog (#831, #1128, modules/files/image-library.ts):
+// pictures from the instance's provider (Pexels, Pixabay or Openverse) – search, "Zufällig" (one matching the title, else a random
 // one) and pages of results. Everything through this server: thumbnails
 // come from /api/image-library/thumb, a chosen photo is stored as a file of
 // the page with its attribution, then chosen like an upload. Loaded only
@@ -13,7 +13,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { ApiError, needsConnection } from "@/modules/ui/ui/ui";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { CoverCredit } from "@/modules/ui/cover-credit";
-import type { LibraryPhoto } from "@/modules/files/image-library";
+import type { LibraryPhoto, ProviderId } from "@/modules/files/image-library";
 import type { PlaceholderInfo } from "@/modules/files/image-placeholders";
 
 export type LibraryPick = { id: string; url: string; name: string; mime: string; credit: CoverCredit; placeholder?: PlaceholderInfo };
@@ -47,8 +47,9 @@ export function CoverLibrary({
   const [shown, setShown] = useState({ q: "", page: 1 });
   const [photos, setPhotos] = useState<LibraryPhoto[]>([]);
   const [more, setMore] = useState(false);
+  const [provider, setProvider] = useState<ProviderId | null>(null);
   const [loading, setLoading] = useState(true);
-  const [choosing, setChoosing] = useState<number | null>(null);
+  const [choosing, setChoosing] = useState<number | string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const failed = t("Die Bildbibliothek hat nicht geantwortet.", "The image library did not answer.");
 
@@ -64,13 +65,14 @@ export function CoverLibrary({
       try {
         const params = new URLSearchParams({ pageId, resultPage: String(shown.page) });
         if (shown.q) params.set("q", shown.q);
-        const result = await json<{ photos: LibraryPhoto[]; more: boolean }>(
+        const result = await json<{ photos: LibraryPhoto[]; more: boolean; provider?: ProviderId }>(
           await fetch(`/api/image-library/search?${params}`, { signal: controller.signal, cache: "no-store" }),
           failed,
         );
         if (controller.signal.aborted) return;
         setPhotos(result.photos);
         setMore(result.more);
+        if (result.provider) setProvider(result.provider);
         onError("");
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -169,20 +171,24 @@ export function CoverLibrary({
             : t("Keine Fotos gefunden.", "No photos found.")}
       </p>
       <ul className="cover-library-grid [list-style:none] m-[0] p-fixed-4 display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-140),_1fr))] gap-fixed-10 max-h-fixed-320 overflow-y-auto overscroll-contain" ref={list} tabIndex={-1} aria-label={t("Fotos", "Photos")} aria-busy={loading}>
-        {photos.map((photo) => (
-          <li key={photo.id}>
-            <button
-              type="button"
-              className="cover-library-pick relative block w-full p-[0] overflow-hidden"
-              aria-label={photo.alt ? `${photo.alt} – ${photo.credit.author}` : t(`Foto von ${photo.credit.author}`, `Photo by ${photo.credit.author}`)}
-              aria-busy={choosing === photo.id}
-              onClick={() => choose(photo)}
-            >
-              <img src={photo.thumbnail} alt="" loading="lazy" />
-              <span className="cover-library-author absolute left-[0] right-[0] bottom-[0] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] [background:theme(--color-cover-credit)] text-cover-white [font-size:var(--text-sm)] text-left whitespace-nowrap overflow-hidden text-ellipsis">{photo.credit.author}</span>
-            </button>
-          </li>
-        ))}
+        {photos.map((photo) => {
+          // Openverse's works may have no known creator: their title instead.
+          const byline = photo.credit.author || photo.credit.title || photo.credit.license || "";
+          return (
+            <li key={photo.id}>
+              <button
+                type="button"
+                className="cover-library-pick relative block w-full p-[0] overflow-hidden"
+                aria-label={photo.alt ? `${photo.alt} – ${byline}` : t(`Bild von ${byline}`, `Image by ${byline}`)}
+                aria-busy={choosing === photo.id}
+                onClick={() => choose(photo)}
+              >
+                <img src={photo.thumbnail} alt="" loading="lazy" />
+                <span className="cover-library-author absolute left-[0] right-[0] bottom-[0] p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-6)] [background:theme(--color-cover-credit)] text-cover-white [font-size:var(--text-sm)] text-left whitespace-nowrap overflow-hidden text-ellipsis">{byline}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <div className="cover-library-footer flex flex-wrap items-center justify-between gap-fixed-8">
         <div className="cover-library-pages inline-flex items-center gap-fixed-6">
@@ -194,13 +200,34 @@ export function CoverLibrary({
             <CaretRight size={16} aria-hidden />
           </button>
         </div>
-        <p className="cover-library-source muted">
-          {t("Fotos von", "Photos provided by")}{" "}
-          <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">
-            Pexels
-          </a>
-        </p>
+        {provider && <ProviderNote provider={provider} t={t} />}
       </div>
     </div>
+  );
+}
+
+// Where the pictures come from, as the providers ask to say.
+function ProviderNote({ provider, t }: { provider: ProviderId; t: (de: string, en: string) => string }) {
+  const link = (href: string, name: string) => (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {name}
+    </a>
+  );
+  return (
+    <p className="cover-library-source muted">
+      {provider === "pexels" ? (
+        <>
+          {t("Fotos von", "Photos provided by")} {link("https://www.pexels.com", "Pexels")}
+        </>
+      ) : provider === "pixabay" ? (
+        <>
+          {t("Bilder von", "Images provided by")} {link("https://pixabay.com", "Pixabay")}
+        </>
+      ) : (
+        <>
+          {t("Frei lizenzierte Werke über", "Openly licensed works via")} {link("https://openverse.org", "Openverse")}
+        </>
+      )}
+    </p>
   );
 }

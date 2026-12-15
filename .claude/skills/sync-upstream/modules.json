@@ -949,7 +949,7 @@
   "lib/brand-images.ts": "publishing",
   "lib/brand-svg.ts": "publishing",
   "lib/branding-css.ts": "publishing",
-  "lib/branding-hosts.ts": "publishing",
+  "lib/branding-hosts.ts": "instance",
   "lib/branding.ts": "publishing",
   "lib/build-info.ts": "platform",
   "lib/bulk-limits.ts": "shared",

@@ -4874,7 +4874,7 @@
     },
     "tests/clock.test.ts": {
       "upstream": "56cc855404eaca155df3d5f97f540703403c6b4f",
-      "fork": "08be6a378ed8d11f17cad45b5e5932e4c59c2003"
+      "fork": "64a7a9705dd190ee184c0f273f49a8ec6a186a17"
     },
     "tests/cluster-runtime.test.ts": {
       "upstream": "aa4c56526656cdbb12444bd8b02cb5675ff562c7",

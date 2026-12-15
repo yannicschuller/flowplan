@@ -36,6 +36,8 @@ import { applyPortableMeta } from "./record-hooks";
 import { isTagField } from "@/modules/shared/tag-field";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { localUpload, publishUpload } from "@/modules/platform/storage";
+import { rememberOrigin } from "./page-to-record-values";
+import type { OriginField } from "./page-record-values";
 
 // Values the database computes (or that only make sense inside it) do not
 // become text.
@@ -62,7 +64,10 @@ export async function pageTargets(user: Identity, workspaceId: string): Promise<
   ];
 }
 
-type Property = { name: string; text: string; html: string };
+// `origin`: what moving the page back into a database restores (#1098,
+// modules/databases/page-to-record-values.ts) – the property, its type and the value as
+// listed (a relation with the records listed, not hidden ones).
+type Property = { name: string; text: string; html: string; origin: OriginField };
 // The record's properties as readable text (and HTML with links).
 async function recordProperties(user: Identity, database: Page, fields: Field[], cells: Row["cells"]): Promise<Property[]> {
   const out: Property[] = [];
@@ -74,6 +79,7 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
     const list = Array.isArray(value) ? value : [value];
     if (!list.length) continue;
     let parts: { text: string; html: string }[] = [];
+    let listed: unknown = value;
     if (field.type === "checkbox") {
       const text = value === true ? ct("Ja", "Yes") : ct("Nein", "No");
       parts = [{ text, html: escaped(text) }];
@@ -99,9 +105,10 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
       const hidden = await hiddenRowIds(user, related);
       const relatedFields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", related.id))?.fields || "[]");
       const titleField = relatedFields[0]?.id || "title";
-      parts = (await mapAsync(list, async (rid) => (hidden.has(String(rid)) ? undefined : (await one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE id=? AND page_id=?", String(rid), related.id)))))
-        .filter((r): r is { id: string; cells: string } => !!r)
-        .map((r) => {
+      const rows = (await mapAsync(list, async (rid) => (hidden.has(String(rid)) ? undefined : (await one<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE id=? AND page_id=?", String(rid), related.id)))))
+        .filter((r): r is { id: string; cells: string } => !!r);
+      listed = rows.map((r) => r.id);
+      parts = rows.map((r) => {
           const text = cellText(JSON.parse(r.cells)[titleField]) || ct("Ohne Titel", "Untitled");
           return { text, html: link(`/#page=${related.id}&row=${r.id}`, text) };
         });
@@ -123,7 +130,13 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
       parts = text ? [{ text, html: escaped(text) }] : [];
     }
     if (!parts.length) continue;
-    out.push({ name: field.name, text: parts.map((p) => p.text).join(", "), html: parts.map((p) => p.html).join(", ") });
+    const text = parts.map((p) => p.text).join(", ");
+    out.push({
+      name: field.name,
+      text,
+      html: parts.map((p) => p.html).join(", "),
+      origin: { id: field.id, name: field.name, type: field.type, text, value: listed, ...(field.type === "relation" ? { relationPage: field.relationPage } : {}) },
+    });
   }
   return out;
 }
@@ -287,6 +300,14 @@ export async function recordToPage(
     return next === d ? null : next;
   });
   if (result) publish.push(result.publish);
+  // The listed values, for moving the page back (#1098); files as the
+  // page's copies.
+  if (options.keepProperties && plan.properties.length)
+    await rememberOrigin(
+      pageId,
+      database.id,
+      plan.properties.map((p) => ({ ...p.origin, value: JSON.parse(swap(JSON.stringify(p.origin.value ?? null))) })),
+    );
   for (const comment of comments) {
     if (swap(comment.body) !== comment.body) await run("UPDATE comments SET body=? WHERE id=?", swap(comment.body), comment.id);
     if (comment.rich_body && swap(comment.rich_body) !== comment.rich_body) await run("UPDATE comments SET rich_body=? WHERE id=?", swap(comment.rich_body), comment.id);

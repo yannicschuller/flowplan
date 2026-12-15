@@ -628,6 +628,7 @@ Benachrichtigungen. Kein Direktschreiben an `rows`/`documents` vorbei.
 | `action.record.update` | Eintrag (Standard: Auslöser-Eintrag; sonst Platzhalter auf Eintrag/ID), Werte je Feld; „nur leere Felder“ | `record`, `before` | ja, nur Auslöser-Eintrag |
 | `action.record.find` | Datenbank, Filtergruppe (Operatoren aus `filterOperators`, Werte mit Platzhaltern), Sortierung, Grenze (1–100) | `records` (Liste), `first`, `count` | nein |
 | `action.record.template` | Vorlage, Modus `empty`/`append` | `record` | ja |
+| `action.record.reply` (#1092) | Eintrag (Standard: Auslöser-Eintrag), Text mit Platzhaltern. Geht über `comment.create` mit `kind: "external_reply"` als ausführende Person (`modules/capture/requester-mail.ts`: Eingangsadresse mit „Antworten an Anfragende“, Bearbeitungsrecht, Lesen der Anfragenden-Eigenschaft, Grenzen); ohne Adresse im Eintrag übersprungen (Warnung); die Prüfung warnt ohne Eingangsadresse mit Antworten | `record`, `sent` (Anzahl) | nein |
 | `action.page.create` | Elternseite, Titel, Typ (Dokument), Inhalt (Blöcke) oder Seitenvorlage, Tags | `page` | nein |
 | `action.page.append` | Zielseite; Position: Ende / Anfang / unter Überschrift „…“ (erste passende, sonst Ende); Blöcke: Absatz, Überschrift, Aufzählung, Aufgabe, Link-Karte, Trennlinie; „nicht doppelt“ (überspringen, wenn ein Link auf dieselbe Seite schon da ist) | `page`, `appended` (Anzahl) | nein |
 | `action.page.tag` | Seite, hinzufügen/entfernen, Tags | `page` | nein |

@@ -26,6 +26,7 @@ import { PgPreparedQuery } from "drizzle-orm/pg-core";
 import { drizzle, type RemoteCallback } from "drizzle-orm/pg-proxy";
 import { database, type Param } from "./db-driver";
 import { code, next, tuple } from "./sql-scan";
+import { RECORD_WRITE, activityScope } from "./row-activity-context";
 
 type Built = { toSQL(): Query };
 
@@ -73,9 +74,24 @@ export const orm = drizzle(async (sql, params, method) => {
   const [text, values] = statement(sql, params);
   // "all": a query with fields (select, returning), read by position;
   // "execute": a write without RETURNING or raw orm.execute(sql`…`).
-  if (method === "all") return { rows: await database().values(text, ...values) };
-  return { rows: await database().all(text, ...values) };
+  const query = async () => ({ rows: method === "all" ? await database().values(text, ...values) : await database().all(text, ...values) });
+  // A record write of an import, an automation, a restore …: its notes for
+  // the activity (#1091) say so, as with run() in modules/platform/db.ts.
+  const scope = RECORD_WRITE.test(text) ? activityScope() : undefined;
+  return scope ? await stampedRecordWrite(scope, query) : await query();
 });
+async function stampedRecordWrite<T>(scope: NonNullable<ReturnType<typeof activityScope>>, query: () => Promise<T>): Promise<T> {
+  const before = Number((await database().one<{ n: number | null }>("SELECT MAX(id) n FROM row_activity_queue"))?.n ?? 0);
+  const result = await query();
+  await database().run(
+    "UPDATE row_activity_queue SET via=?,editor=CASE WHEN ? THEN ? ELSE editor END WHERE id>? AND via IS NULL",
+    JSON.stringify(scope.via),
+    scope.by === undefined ? 0 : 1,
+    scope.by ?? null,
+    before,
+  );
+  return result;
+}
 
 // A statement prepared once, on its first use, for hot paths where building
 // the SQL each time costs more than running it: `const q = prepared(() =>
@@ -93,7 +109,9 @@ export function prepared<T>(build: () => T): () => T {
 export async function changes(query: Built): Promise<number> {
   const { sql, params } = query.toSQL();
   const [text, values] = statement(sql, params);
-  return (await database().run(text, ...values)).changes;
+  const write = () => database().run(text, ...values);
+  const scope = RECORD_WRITE.test(text) ? activityScope() : undefined;
+  return (scope ? await stampedRecordWrite(scope, write) : await write()).changes;
 }
 
 // ---- PostgreSQL SQL from Drizzle on SQLite (tests and the browser build) ----

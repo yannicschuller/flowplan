@@ -1,0 +1,55 @@
+# The documentation's content lives in docs/ of this repository; the site
+# (docs.flowplan.org) is built and deployed by yannicschuller/flowplan-docs,
+# which fetches docs/ at build time. When docs/ changes on main, this asks
+# flowplan-docs to build and deploy again: a repository_dispatch of type
+# "flowplan-docs-content" with the commit (client_payload.ref), so the site
+# is built from exactly that commit.
+#
+# Needs the repository secret DOCS_DEPLOY_TOKEN: a fine-grained personal
+# access token with access to yannicschuller/flowplan-docs only, permission
+# "Contents: Read and write" (what the dispatches API requires; GitHub has
+# no narrower one for repository_dispatch). Without it the job says so and
+# passes. Manual run: Actions → Docs deploy → Run workflow.
+#
+# A push made with a workflow's own token starts no workflow: anything that
+# commits to docs/ that way must send this dispatch itself.
+name: Docs deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/content/**"
+      - "docs/public/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-deploy
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    if: github.repository == 'yannicschuller/flowplan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask flowplan-docs to deploy
+        env:
+          TOKEN: ${{ secrets.DOCS_DEPLOY_TOKEN }}
+          REF: ${{ github.sha }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::DOCS_DEPLOY_TOKEN is not set: flowplan-docs was not asked to deploy."
+            exit 0
+          fi
+          body=$(jq -nc --arg ref "$REF" '{event_type: "flowplan-docs-content", client_payload: {ref: $ref}}')
+          curl -fsS --retry 3 --max-time 30 -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/yannicschuller/flowplan-docs/dispatches \
+            -d "$body"
+          echo "Dispatched flowplan-docs-content for $REF."

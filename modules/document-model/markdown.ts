@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DOMOutputSpec, Mark, Node } from "@tiptap/pm/model";
+import { embedOpenUrl, embedProvider } from "@/modules/document-model/embed-providers";
 import { tabTitle } from "@/modules/document-model/tabs-commands";
 import { tabsMarkdown, type MarkdownTab } from "@/modules/document-model/tabs-markdown";
 import { calloutType, documentSchema, toggleHeading } from "@/modules/document-model/document-schema";
@@ -21,7 +22,9 @@ import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "@/modules/document-model/block-colors";
 import { badgeText } from "@/modules/document-model/page-blocks-node";
 import { embedSyntax } from "@/modules/document-model/page-embed";
-import { KEPT_DIRECTIVE, columnsDepth, formatAttributes, keepKey } from "./markdown-directives";
+import { columnsDepth, formatAttributes } from "./markdown-directives";
+import { HEX_COLOR, highlightColorByHex, textColorByHex } from "@/modules/shared/text-colors";
+import { queryDirectiveAttributes } from "./query-block-directive";
 import { TAG_MENTION, isTagId, tagMentionText } from "@/modules/document-model/tag-mention";
 import { recentConfig, subPagesConfig, tocLevel } from "@/modules/document-model/page-blocks";
 import { chipIso, cleanDateChip } from "@/modules/document-model/date-chip";
@@ -143,6 +146,30 @@ function wrapMark(text: string, delimiter: string, close = delimiter) {
   return match[2]
     ? match[1] + delimiter + match[2] + close + match[3]
     : text;
+}
+// Text and highlight colours for MCP (#1101), in the bracketed span of
+// modules/document-model/markdown-directives.ts: a palette colour by name ({.color-red},
+// {.highlight-gray}), any other "#rrggbb" as such ({color=#123456},
+// {highlight=#e2e1dd}). The marks it writes, or null: a highlight without
+// colour stays <mark>, a colour that is no hex is not written (the update
+// names it as lost, modules/mcp/mcp.ts).
+function colorSpan(node: Node): { attributes: string; marks: readonly Mark[] } | null {
+  const classes: string[] = [],
+    pairs: string[] = [],
+    marks: Mark[] = [];
+  for (const mark of node.marks) {
+    const color = String(mark.attrs.color || "").toLowerCase();
+    if (!HEX_COLOR.test(color) || (mark.type.name !== "textColor" && mark.type.name !== "highlight")) continue;
+    const kind = mark.type.name === "textColor" ? "color" : "highlight";
+    const name = kind === "color" ? textColorByHex(color) : highlightColorByHex(color);
+    if (name) classes.push(`.${kind}-${name}`);
+    else pairs.push(`${kind}=${color}`);
+    marks.push(mark);
+  }
+  // Text colour first, then the highlight: one form for the same colours.
+  const order = (part: string) => (/^\.?color/.test(part) ? 0 : 1);
+  const parts = [...classes.sort((a, b) => order(a) - order(b)), ...pairs.sort((a, b) => order(a) - order(b))];
+  return marks.length ? { attributes: `{${parts.join(" ")}}`, marks } : null;
 }
 // "**Note:**text" is no bold in Markdown: a delimiter between punctuation
 // inside and a letter outside does not open or close. There the marks are
@@ -489,18 +516,36 @@ export function htmlToMarkdown(
           .join("");
     }
     if (!node.isText) {
+      // Text and highlight colours as one bracketed span around each run
+      // of neighbours that share them (#1101): [text]{.highlight-red}.
+      const spans: (ReturnType<typeof colorSpan> | null)[] = [];
+      node.forEach((child) => spans.push(directives ? colorSpan(child) : null));
       let result = "";
-      node.forEach((child, _offset, index) => {
-        const previous = index > 0 ? edge(node.child(index - 1), true) : "",
-          next = index < node.childCount - 1 ? edge(node.child(index + 1), false) : "";
-        const piece = inline(child, inTable, previous, next, result.slice(-1));
+      for (let index = 0; index < node.childCount; ) {
+        const span = spans[index];
+        let piece: string;
+        if (span) {
+          const nodes: Node[] = [];
+          while (index < node.childCount && spans[index]?.attributes === span.attributes) {
+            const child = node.child(index);
+            nodes.push(child.mark(child.marks.filter((mark) => !spans[index]!.marks.includes(mark))));
+            index++;
+          }
+          piece = `[${inline(node.type.create(node.attrs, nodes), inTable)}]${span.attributes}`;
+        } else {
+          const child = node.child(index);
+          const previous = index > 0 ? (spans[index - 1] ? "}" : edge(node.child(index - 1), true)) : "",
+            next = index < node.childCount - 1 ? (spans[index + 1] ? "[" : edge(node.child(index + 1), false)) : "";
+          piece = inline(child, inTable, previous, next, result.slice(-1));
+          index++;
+        }
         // "!" or "^" right before a link would make it an image or an
         // inline footnote ("^[…]"): escaped there.
         if (piece[0] === "[" && /[!^]$/.test(result)) result = result.slice(0, -1) + "\\" + result.slice(-1);
         // ":badge" right before a link would read as a directive (#920).
         if (directives && piece[0] === "[" && /:[a-z]+$/.test(result)) result = result.replace(/:([a-z]+)$/, "\\:$1");
         result += piece;
-      });
+      }
       return result;
     }
     const isCode = node.marks.some((mark) => mark.type.name === "code");
@@ -515,6 +560,8 @@ export function htmlToMarkdown(
     // ("**a**<strong>[b](…)</strong>"), which the import reads.
     return /^[*~]/.test(marked) && marked[0] === glued ? wrapMarks(node, text, before, after, true) : marked;
   }
+  // A mark as HTML: for MCP with the spaces at its edges inside (#1101).
+  const wrapTag = (text: string, tag: string) => (directives ? `<${tag}>${text}</${tag}>` : wrapMark(text, `<${tag}>`, `</${tag}>`));
   function wrapMarks(node: Node, text: string, before: string, after: string, allHtml = false) {
     // What a delimiter has inside it, as far as needsHtmlMarks goes: the
     // text with the links, HTML and other delimiters around it
@@ -526,12 +573,18 @@ export function htmlToMarkdown(
       runChar = "";
     for (const mark of node.marks) {
       const char = DELIMITERS.get(mark.type.name),
-        html = allHtml || needsHtmlMarks(char && char === runChar ? run : result, before, after),
+        // Spaces at the edges stay outside "**" (Markdown reads no bold
+        // there); for MCP (#1101) they stay inside, as HTML, so a round
+        // trip does not split the marks around them.
+        html = allHtml || needsHtmlMarks(char && char === runChar ? run : result, before, after) || (!!char && directives && /^\s|\s$/.test(result)),
         inside = result;
-      if (mark.type.name === "bold") result = html ? wrapMark(result, "<strong>", "</strong>") : wrapMark(result, "**");
-      if (mark.type.name === "italic") result = html ? wrapMark(result, "<em>", "</em>") : wrapMark(result, "*");
-      if (mark.type.name === "strike") result = html ? wrapMark(result, "<s>", "</s>") : wrapMark(result, "~~");
+      if (mark.type.name === "bold") result = html ? wrapTag(result, "strong") : wrapMark(result, "**");
+      if (mark.type.name === "italic") result = html ? wrapTag(result, "em") : wrapMark(result, "*");
+      if (mark.type.name === "strike") result = html ? wrapTag(result, "s") : wrapMark(result, "~~");
       if (mark.type.name === "underline") result = `<u>${result}</u>`;
+      // MCP (#1101): superscript and subscript as the HTML the import reads.
+      if ((mark.type.name === "superscript" || mark.type.name === "subscript") && directives)
+        result = `<${mark.type.name === "superscript" ? "sup" : "sub"}>${result}</${mark.type.name === "superscript" ? "sup" : "sub"}>`;
       if (mark.type.name === "highlight" && !(source && mark.attrs.color)) result = `<mark>${result}</mark>`;
       if (mark.type.name === "link") {
         const url = context.url(String(mark.attrs.href || ""));
@@ -629,12 +682,18 @@ export function htmlToMarkdown(
         const title = context.embed?.(page)?.title || "";
         return `::embed${title ? label(title) : ""}${formatAttributes({ page, section: String(attrs.sectionId || ""), heading: String(attrs.heading || "") })}`;
       }
-      // Blocks Markdown cannot write yet: a placeholder that keeps them.
+      // Synced, query and linked database blocks (#920, phase 2): what
+      // names them, written back they stay (modules/mcp/mcp-blocks.ts).
       case "syncedBlock":
-      case "queryBlock":
+        return `::synced${formatAttributes({ id: String(attrs.pageId || "") })}`;
+      case "queryBlock": {
+        const query = queryDirectiveAttributes(String(attrs.config || ""));
+        return `::query${query.label ? label(query.label) : ""}${formatAttributes(query.attrs)}`;
+      }
       case "linkedDatabase": {
-        const title = node.type.name === "linkedDatabase" ? context.linked(String(attrs.source || ""))?.title || "" : "";
-        return `::${KEPT_DIRECTIVE[node.type.name]}${title ? label(title) : ""}${formatAttributes({ keep: keepKey(node) })}`;
+        const source = String(attrs.source || "");
+        const title = context.linked(source)?.title || "";
+        return `::database${title ? label(title) : ""}${formatAttributes({ id: String(attrs.id || ""), source, compact: attrs.compact === true ? "true" : "", width: attrs.fullWidth === true ? "full" : "" })}`;
       }
       default:
         return null;
@@ -697,6 +756,9 @@ export function htmlToMarkdown(
           : `${markdownText(alt)} ${ct("(nicht verfügbar)", "(not available)")}` + (caption ? ` – ${markdownText(caption)}` : "");
       }
       case "media": {
+        // A click-to-load embed (#1095): the original at Google, not the player.
+        const consent = node.attrs.kind === "embed" ? embedProvider(String(node.attrs.src || "")) : undefined;
+        if (consent?.consent) return markdownLink(String(node.attrs.title || consent.name), embedOpenUrl(String(node.attrs.src)));
         const url = context.url(String(node.attrs.src || "")),
           title = String(
             node.attrs.title ||

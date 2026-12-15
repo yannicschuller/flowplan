@@ -1,11 +1,32 @@
 # The browser specs (tests/browser, Playwright) against a production build,
-# on demand (Actions → Browser specs → Run workflow) and every night on main.
-# Apart from CI so they do not turn the required run red; a failed run lists
+# on every pull request and push to main – a required check: the job
+# "browser" passes only when every shard did – plus by hand (Actions →
+# Browser specs → Run workflow) and every night on main. A failed run lists
 # the failed specs with file and line in its summary.
+#
+# The nightly run (and a manual one with "nightly") runs every spec twice
+# (--repeat-each=2, one retry each) and writes a flake report: per test how
+# often it passed at once, passed only on the retry, or failed – in the
+# summary, as the artifact "flake-report", and in the one open issue
+# "Flaky browser specs" when a spec was flaky (scripts/flake-report.mjs).
+#
+# On a pull request that touches the interface, the job "screenshots" also
+# renders the UI gallery's scenes of the changed files from the same build
+# (scripts/gallery/pr-scenes.ts); pr-screenshots.yml posts them on the pull
+# request.
 name: Browser specs
 
 on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
   workflow_dispatch:
+    inputs:
+      nightly:
+        description: Every spec twice with a flake report, as at night
+        type: boolean
+        default: false
   schedule:
     # Nightly on the default branch (main), off the full hour.
     - cron: "23 2 * * *"
@@ -13,15 +34,19 @@ on:
 permissions:
   contents: read
 
-# A newer run of the same branch – by hand or the nightly one – cancels the
-# one still running.
+# A newer push to a pull request (or branch) cancels its run still going;
+# runs on main are never cancelled – each commit of main keeps its own
+# group, so every one gets its result.
 concurrency:
-  group: browser-${{ github.ref }}
-  cancel-in-progress: true
+  group: browser-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   # The specs run in German, which the fork does not offer (modules/i18n/i18n.ts).
   NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: de
+  # The nightly mode: the schedule, or by hand with "nightly".
+  NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly == true }}
+  SHARDS: "12"
 
 jobs:
   # Only this build enables the test sign-in (modules/platform/e2e-build.ts).
@@ -59,22 +84,24 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  browser:
-    # Desktop and phone, split over 8 runners (public repository: GitHub's
-    # runners cost nothing; 4 took up to 30 min, the slowest shard deciding).
-    # On each runner Playwright
-    # starts 2 servers of the build, one per worker, each with its own port
-    # (3000, 3001) and data directory (/tmp/flowplan-inline-e2e.ciw0, …w1): the
-    # specs share the demo account and instance settings of their server,
-    # so a worker runs them one after another, as before on a runner of its
-    # own (tests/browser/test-servers.ts).
+  shard:
+    # Desktop and phone, split over 12 runners (public repository: GitHub's
+    # runners cost nothing; 4 took up to 30 min, 8 about 15 – the slowest
+    # shard deciding). Each runner takes the one build of the job "build".
+    # On each runner Playwright starts 2 servers of the build, one per
+    # worker, each with its own port (3000, 3001) and data directory
+    # (/tmp/flowplan-inline-e2e.ciw0, …w1): the specs share the demo account
+    # and instance settings of their server, so a worker runs them one after
+    # another, as before on a runner of its own (tests/browser/test-servers.ts).
+    # The shard count is SHARDS above; keep the matrix in step.
+    name: browser shard ${{ matrix.shard }}
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       # Two workers on the runner's four cores: a third one made the specs
       # faster again locally, but tripled the flaky ones (busy CPU).
@@ -89,36 +116,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      # Playwright, and the app modules some specs import.
-      - run: pnpm install --frozen-lockfile
-      # Playwright's Chromium (~/.cache/ms-playwright) is kept between runs:
-      # the key changes with Playwright's version in the lockfile.
-      - id: playwright
-        if: runner.environment == 'github-hosted'
-        run: echo "version=$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        if: runner.environment == 'github-hosted'
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      # GitHub's runners download Chromium (as in the test job: the browser
-      # from Playwright's CDN, its Ubuntu packages best-effort); the own
-      # runner downloads nothing and uses the Chromium installed there
-      # (/opt/pw-browsers/chromium).
-      - name: Install Chromium
-        if: runner.environment == 'github-hosted'
-        run: |
-          pnpm exec playwright install chromium
-          printf 'Acquire::Retries "1";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-timeouts > /dev/null
-          timeout 300 pnpm exec playwright install-deps chromium || echo "::warning::Chromium's Ubuntu packages could not be installed (Ubuntu mirrors unreachable?); using what the runner image has"
-      - name: Installed Chromium
-        if: runner.environment != 'github-hosted'
-        run: echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/chromium
       - uses: actions/download-artifact@v8
         with:
           name: e2e-build
@@ -126,31 +124,21 @@ jobs:
       - run: tar -xf "$RUNNER_TEMP/e2e-build.tar"
       # Playwright starts the servers (playwright.config.ts). One retry: a
       # spec that passes on the second attempt is reported as flaky, not as
-      # passed. e2ee.spec.ts needs a data directory of its own (next step).
-      # The JSON report feeds the summary of failed specs below.
+      # passed. At night every spec runs twice. e2ee.spec.ts runs in a job
+      # of its own (below). The JSON report feeds the summary of failed
+      # specs and the flake report.
       - name: Browser specs
         env:
-          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/browser-results.json
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/reports/browser-${{ matrix.shard }}.json
+          SHARD: ${{ matrix.shard }}
         run: |
+          repeat=""
+          if [ "$NIGHTLY" = true ]; then repeat="--repeat-each=2"; fi
           pnpm exec playwright test $(ls tests/browser/*.spec.ts | grep -v '/e2ee\.spec\.ts$') \
-            --shard=${{ matrix.shard }}/8 --retries=1 --trace=retain-on-failure --reporter=list,json
-      # The end-to-end encryption spec on a server of its own: its own data
-      # directory (/tmp/flowplan-e2ee-e2e.*).
-      - name: E2EE spec
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        env:
-          TEST_SERVERS: "1"
-          TEST_BASE_URL: http://127.0.0.1:3100
-          FLOWPLAN_DATA_DIR: /tmp/flowplan-e2ee-e2e.ci
-          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/e2ee-results.json
-        # Its own output directory: Playwright empties it at the start, and
-        # test-results holds the failures of the step before.
-        run: pnpm exec playwright test tests/browser/e2ee.spec.ts --retries=1 --trace=retain-on-failure --output=test-results-e2ee --reporter=list,json
+            --shard="$SHARD/$SHARDS" --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
       - name: Failed specs in the summary
         if: failure()
-        run: |
-          node scripts/playwright-summary.mjs "$RUNNER_TEMP/browser-results.json" "Browser specs, shard ${{ matrix.shard }}/8" >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ matrix.shard }}" = 1 ]; then node scripts/playwright-summary.mjs "$RUNNER_TEMP/e2ee-results.json" "E2EE spec" >> "$GITHUB_STEP_SUMMARY"; fi
+        run: node scripts/playwright-summary.mjs "$RUNNER_TEMP/reports/browser-${{ matrix.shard }}.json" "Browser specs, shard ${{ matrix.shard }}/$SHARDS" >> "$GITHUB_STEP_SUMMARY"
       - name: Server logs
         if: failure()
         run: |
@@ -163,7 +151,187 @@ jobs:
         if: failure()
         with:
           name: browser-results-${{ matrix.shard }}
-          path: |
-            test-results
-            test-results-e2ee
+          path: test-results
+          if-no-files-found: ignore
+      # The JSON reports for the flake report.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.NIGHTLY == 'true' }}
+        with:
+          name: browser-report-${{ matrix.shard }}
+          path: ${{ runner.temp }}/reports
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The end-to-end encryption spec on a server of its own: its own data
+  # directory (/tmp/flowplan-e2ee-e2e.*).
+  e2ee:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_SERVERS: "1"
+      TEST_BASE_URL: http://127.0.0.1:3100
+      TEST_EXPECT_TIMEOUT_MS: "10000"
+      FLOWPLAN_DATA_DIR: /tmp/flowplan-e2ee-e2e.ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/chromium
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-build
+          path: ${{ runner.temp }}
+      - run: tar -xf "$RUNNER_TEMP/e2e-build.tar"
+      - name: E2EE spec
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/reports/e2ee.json
+        run: |
+          repeat=""
+          if [ "$NIGHTLY" = true ]; then repeat="--repeat-each=2"; fi
+          pnpm exec playwright test tests/browser/e2ee.spec.ts --retries=1 $repeat --trace=retain-on-failure --reporter=list,json
+      - name: Failed specs in the summary
+        if: failure()
+        run: node scripts/playwright-summary.mjs "$RUNNER_TEMP/reports/e2ee.json" "E2EE spec" >> "$GITHUB_STEP_SUMMARY"
+      - name: Server logs
+        if: failure()
+        run: |
+          for log in /tmp/flowplan-*-e2e.ci*.log; do
+            echo "::group::$log"
+            tail -n 300 "$log"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-results-e2ee
+          path: test-results
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.NIGHTLY == 'true' }}
+        with:
+          name: browser-report-e2ee
+          path: ${{ runner.temp }}/reports
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The required check: one name for all shards and the E2EE spec.
+  browser:
+    needs: [build, shard, e2ee]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All shards passed
+        env:
+          BUILD: ${{ needs.build.result }}
+          SHARD: ${{ needs.shard.result }}
+          E2EE: ${{ needs.e2ee.result }}
+        run: |
+          echo "build: $BUILD, shards: $SHARD, e2ee: $E2EE"
+          test "$BUILD" = success && test "$SHARD" = success && test "$E2EE" = success
+
+  # The nightly flake report: per test how often it passed at once, on the
+  # retry or failed, over both repeats of every shard; flaky ones go into
+  # the one open issue "Flaky browser specs".
+  flake-report:
+    needs: [shard, e2ee]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly == true) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/flake-report.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: browser-report-*
+          path: ${{ runner.temp }}/reports
+          merge-multiple: true
+      - name: Report and issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/flake-report.mjs "$RUNNER_TEMP/reports" --json "$RUNNER_TEMP/flake-report.json" --issue >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: flake-report
+          path: ${{ runner.temp }}/flake-report.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # Screenshots of the scenes a pull request touches (desktop and phone,
+  # light and dark), from the same build; pr-screenshots.yml (workflow_run,
+  # with write access) posts them as one comment on the pull request. No
+  # interface file changed: nothing is rendered.
+  screenshots:
+    needs: build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: scenes
+        name: Scenes of the changed files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
+          node --import tsx scripts/gallery/pr-scenes.ts < "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/scenes.json"
+          cat "$RUNNER_TEMP/scenes.json"
+          echo "ids=$(node -p 'require(process.argv[1]).scenes.join(",")' "$RUNNER_TEMP/scenes.json")" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/chromium
+        if: steps.scenes.outputs.ids != ''
+        with:
+          npm-ci: "false"
+      - uses: actions/download-artifact@v8
+        if: steps.scenes.outputs.ids != ''
+        with:
+          name: e2e-build
+          path: ${{ runner.temp }}
+      - name: Render the scenes
+        if: steps.scenes.outputs.ids != ''
+        env:
+          IDS: ${{ steps.scenes.outputs.ids }}
+        run: |
+          tar -xf "$RUNNER_TEMP/e2e-build.tar"
+          pnpm run gallery -- --dist dist-e2e --scene "$IDS" --out "$RUNNER_TEMP/gallery" --concurrency 2 || echo "::warning::Some scenes failed; their cards show the error."
+      - name: Pack for the comment
+        if: steps.scenes.outputs.ids != ''
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pr-screenshots"
+          cp "$RUNNER_TEMP"/gallery/shots/*.png "$RUNNER_TEMP/pr-screenshots/" 2>/dev/null || true
+          node -e '
+            const [scenes, out, pr, sha] = process.argv.slice(1);
+            const s = require(scenes);
+            require("fs").writeFileSync(out, JSON.stringify({ pr: Number(pr), sha, scenes: s.scenes, files: s.files, dropped: s.dropped }, null, 2));
+          ' "$RUNNER_TEMP/scenes.json" "$RUNNER_TEMP/pr-screenshots/screenshots.json" "$PR" "$HEAD"
+          ls -l "$RUNNER_TEMP/pr-screenshots"
+      - uses: actions/upload-artifact@v7
+        if: steps.scenes.outputs.ids != ''
+        with:
+          name: pr-screenshots
+          path: ${{ runner.temp }}/pr-screenshots
+          retention-days: 14
           if-no-files-found: ignore

@@ -220,6 +220,13 @@ export async function startRetentionWorker(featureTasks: readonly (() => Promise
     if (await workersPaused()) return;
     try {
       await pruneSnapshots();
+      // The records' activity (#1091): as long as the versions.
+      await (await import("@/modules/databases/row-activity")).pruneRowActivity(await retentionDays());
+      // Requester addresses of solved records, the review list of inbound
+      // addresses and their sender counts (#1093, modules/capture/requester-mail.ts).
+      const requesters = await import("@/modules/databases/requester-records");
+      await requesters.clearSolvedRequesters();
+      await requesters.pruneInboundReview();
       // Pages, spaces, records and templates after the trash period (#123).
       await expireTrash();
       // Drafts of template contents left alone (#461, modules/documents/trash.ts).

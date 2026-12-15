@@ -1,7 +1,11 @@
 // Embeds on whiteboards and the checks for every newer element property.
 // Videos and pages come only from the providers of modules/document-model/embed-providers.ts
-// (YouTube via youtube-nocookie, Vimeo, Loom, Spotify, Figma, CodePen) –
-// the same list the Content Security Policy allows as frames (proxy.ts).
+// (YouTube via youtube-nocookie, Vimeo, Loom, Spotify, Figma, CodePen,
+// Google Drive and Docs) – the same list the Content Security Policy allows
+// as frames (proxy.ts). Google's (#1095) say that loading contacts Google,
+// load right away only with the person's "always load" and are only a link
+// while the administrators switched Google embeds off
+// (modules/whiteboards/ui/embed-item.tsx, modules/document-model/embed-consent.ts).
 // The board shows a preview first and loads the player only on a click, in
 // a sandboxed frame. PDFs are files of the workspace, drawn with pdf.js.
 // Every other web page becomes a link card (#455): an embed with the

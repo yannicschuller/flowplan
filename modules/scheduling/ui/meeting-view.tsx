@@ -15,6 +15,7 @@ import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { meetingListed, meetingLive } from "@/modules/scheduling/sidebar-month";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { joinCall } from "@/modules/calls/ui/call-store";
@@ -92,6 +93,23 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
       latest.current++;
     };
   }, [load]);
+  // A meeting's call started or ended (#1126): the list asks again, so a
+  // meeting whose call runs past its end stays with "Beitreten" – and goes
+  // once the call is over. A moment later: several changes come together.
+  useSubscription(() => {
+    let soon = 0;
+    const changed = (e: Event) => {
+      const keys: unknown = e instanceof CustomEvent ? e.detail : null;
+      if (Array.isArray(keys) && !keys.some((k) => typeof k === "string" && k.startsWith("meeting:"))) return;
+      window.clearTimeout(soon);
+      soon = window.setTimeout(load, 1000);
+    };
+    window.addEventListener("flowplan:calls-changed", changed);
+    return () => {
+      window.clearTimeout(soon);
+      window.removeEventListener("flowplan:calls-changed", changed);
+    };
+  }, [load]);
   // The clock is state the render reads, so the list's "live" marks and the
   // ended meetings follow the time (the compiler caches a bare Date.now()).
   const [now, setNow] = useState(Date.now);
@@ -105,7 +123,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
     };
   }, []);
   const polls = (items ?? []).filter((i) => i.status === "poll");
-  const upcoming = (items ?? []).filter((i) => i.status === "scheduled" && i.end > now);
+  const upcoming = (items ?? []).filter((i) => meetingListed(i, now));
   const any = polls.length + upcoming.length > 0;
   const callsShown = moduleShownIn(hidden, "calls");
   const split = !!selected && any;
@@ -116,7 +134,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
     else days.push({ label, items: [i] });
   }
   const item = (i: MeetingListItem) => {
-    const live = i.status === "scheduled" && (i.call || (i.start <= now && now < i.end));
+    const live = meetingLive(i, now);
     const meta = [
       i.people === 1 ? t("1 Person", "1 person") : t(`${i.people} Personen`, `${i.people} people`),
       ...(i.series ? [t("Serie", "Series")] : []),
@@ -142,7 +160,10 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             )}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate">{i.title}</span>
+            <span className="truncate">
+              {live && <span className="mr-1.5 text-xs font-semibold text-ok">{t("Läuft", "Live")}</span>}
+              {i.title}
+            </span>
             <small className="text-sm font-normal text-muted-foreground">{i.status === "poll" ? t("Abstimmung läuft", "Poll running") : meta.join(" · ")}</small>
           </span>
         </button>
@@ -381,7 +402,8 @@ function MeetingDetailView({
     await navigator.clipboard.writeText(m.guest.url);
     showToast({ text: t("Link kopiert.", "Link copied.") });
   };
-  const status = m.status === "poll" ? "poll" : m.running ? "running" : "scheduled";
+  // Its call runs on past the planned end (#1126): still "Läuft gerade".
+  const status = m.status === "poll" ? "poll" : m.running || m.callRunning ? "running" : "scheduled";
   const admittedGuests = m.waiting.filter((g) => g.state !== "waiting");
   return (
     <div className="mv flex max-w-190 min-w-0 flex-col gap-4 at-sheet:[&_:is(input,select):not(.mv-link-field)]:text-[1rem]">

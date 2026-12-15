@@ -6,7 +6,7 @@ export type { ToolPanel } from "@/modules/screens/ui/tool-panel";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus, Palette, CaretRight, Check, LockSimple, EnvelopeSimple } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "@/modules/calendar/ui/calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "@/modules/issues/ui/issue-sync-database";
@@ -15,6 +15,7 @@ import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { mentionColorCandidates, mentionColorField } from "@/modules/document-model/mention-colors";
+import { commentsLockedBy } from "@/modules/databases/comment-lock";
 import type { Database, Page, User } from "@/modules/shared/types";
 
 // The dialogs load with the first one opened (modules/screens/ui/database-tool-panels.tsx);
@@ -76,6 +77,20 @@ export function DatabaseTools<Result>({
   const colorMentions = (field: string | null) => {
     act({ action: "database.settings", settings: { mentionColor: field } }).catch(reportDatabaseError);
   };
+  // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+  // modules/databases/comment-lock.ts): for whoever may change the database's settings.
+  const commentsLocked = commentsLockedBy(settings);
+  // "Adressen von Anfragenden löschen" (#1093, modules/capture/requester-mail.ts): for
+  // databases with an e-mail property, N days after a record is done.
+  const retention = settings.requesterRetentionDays;
+  const retentionShown = editable && (retention !== undefined || database.fields.some((f) => f.type === "email"));
+  const retentionChoices: [number | null, string][] = [
+    [null, t("Nie", "Never")],
+    [30, t("Nach 30 Tagen", "After 30 days")],
+    [90, t("Nach 90 Tagen", "After 90 days")],
+    [180, t("Nach 180 Tagen", "After 180 days")],
+    [365, t("Nach einem Jahr", "After one year")],
+  ];
   return (
     <>
       {/* Opening the menu fetches the dialogs, so one chosen opens at once. */}
@@ -105,6 +120,56 @@ export function DatabaseTools<Result>({
                       {[{ id: "", name: t("Ohne Farbe", "No colour") }, ...colorChoices].map((f) => (
                         <Dropdown.RadioItem key={f.id} value={f.id} className="dropdown-item">
                           <span>{f.name}</span>
+                          <Dropdown.ItemIndicator className="dropdown-hint">
+                            <Check size={14} aria-hidden />
+                          </Dropdown.ItemIndicator>
+                        </Dropdown.RadioItem>
+                      ))}
+                    </Dropdown.RadioGroup>
+                  </Dropdown.SubContent>
+                </Dropdown.Portal>
+              </Dropdown.Sub>
+            )}
+            {editable && (
+              <Dropdown.CheckboxItem
+                className="dropdown-item"
+                checked={commentsLocked}
+                title={t(
+                  "Gilt für Kommentare zu Einträgen. Was gesendet ist, bleibt fest – auch nach dem Ausschalten und wenn der Eintrag die Datenbank verlässt.",
+                  "For comments on records. What was sent stays locked, also after switching this off and when the record leaves the database.",
+                )}
+                onCheckedChange={(on) => act({ action: "database.settings", settings: { lockComments: on === true ? true : null } }).catch(reportDatabaseError)}
+              >
+                <LockSimple />
+                <span>{t("Kommentare nach dem Absenden nicht mehr änderbar", "Comments can't be changed after sending")}</span>
+                <Dropdown.ItemIndicator className="dropdown-hint">
+                  <Check size={14} aria-hidden />
+                </Dropdown.ItemIndicator>
+              </Dropdown.CheckboxItem>
+            )}
+            {retentionShown && (
+              <Dropdown.Sub>
+                <Dropdown.SubTrigger
+                  className="dropdown-item page-menu-sub-trigger"
+                  title={t(
+                    "Gilt für Einträge, die per E-Mail kamen: so lange nach „Erledigt“ werden die Adresse der anfragenden Person und ihre Antwortadresse gelöscht. Gesendete E-Mails bleiben gesendet.",
+                    "For records that came in by e-mail: this long after “done” the requester's address and its reply address are deleted. E-mails already sent stay sent.",
+                  )}
+                >
+                  <EnvelopeSimple />
+                  <span>{t("Adressen von Anfragenden löschen", "Delete requester addresses")}</span>
+                  {retention && <small className="dropdown-hint">{t(`${retention} Tage`, `${retention} days`)}</small>}
+                  <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                </Dropdown.SubTrigger>
+                <Dropdown.Portal>
+                  <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                    <Dropdown.RadioGroup
+                      value={String(retention ?? "")}
+                      onValueChange={(value) => act({ action: "database.settings", settings: { requesterRetentionDays: value ? Number(value) : null } }).catch(reportDatabaseError)}
+                    >
+                      {retentionChoices.map(([days, label]) => (
+                        <Dropdown.RadioItem key={label} value={days ? String(days) : ""} className="dropdown-item">
+                          <span>{label}</span>
                           <Dropdown.ItemIndicator className="dropdown-hint">
                             <Check size={14} aria-hidden />
                           </Dropdown.ItemIndicator>

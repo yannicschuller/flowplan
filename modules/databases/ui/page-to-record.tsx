@@ -9,7 +9,8 @@
 // whiteboard, notebook, journal, dashboard or workflow stays a page below a
 // new record. Opened from "Seitenaktionen" and by dragging a page from the
 // sidebar onto a database (then with that database chosen). Several
-// selected pages at once (#926): PagesToRecords below.
+// selected pages at once (#926): PagesToRecords below. Both show which
+// property values the chosen database takes (#1098, PropertyValues).
 import { databaseError, validationError } from "./database-action";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useEffectEvent, useRef, useState } from "react";
@@ -27,6 +28,7 @@ export type FileFieldValue = { fileField?: string; createFileField?: boolean } |
 
 type Plan = {
   title: string;
+  workspaceId?: string;
   mode: "document" | "file" | "subpage";
   // `shown`: the record's document shows the file too (#930).
   file: { name: string; mime: string; shown?: boolean } | null;
@@ -41,6 +43,68 @@ type Plan = {
 
 function fileOptions(database: Plan["databases"][number]): FileFieldOptions {
   return { fileFields: database.fileFields ?? [], canAddFileField: !!database.canAddFileField };
+}
+
+// Which property values the chosen database takes (#1098): the page's
+// properties and the list "In Seite umwandeln" left at the top of its
+// text, matched by name. What does not fit stays as a list "Weitere
+// Eigenschaften" at the top of the record's text (or on a page that stays
+// a page).
+type ValuesPreview = { matched: { name: string; field: string }[]; unmatched: { name: string }[] };
+function PropertyValues({ workspaceId, pageIds, databaseId, staysPage }: { workspaceId: string; pageIds: string[]; databaseId: string; staysPage: boolean }) {
+  const t = useT();
+  const [preview, setPreview] = useState<{ key: string; values: ValuesPreview } | null>(null);
+  const key = `${databaseId}:${pageIds.join(",")}`;
+  // Asked again only when the database or the pages change (`key`), not
+  // for a new array of the same pages.
+  const load = useEffectEvent((forKey: string, live: () => boolean) => {
+    const show = (values: ValuesPreview) => {
+      if (live()) setPreview({ key: forKey, values });
+    };
+    api<{ properties?: ValuesPreview }>("/api/command", { action: "pages.toRecordsPlan", workspaceId, pageIds, databaseId })
+      .then((p) => show(p.properties ?? { matched: [], unmatched: [] }))
+      .catch(() => show({ matched: [], unmatched: [] }));
+  });
+  useSubscription(() => {
+    let live = !!databaseId;
+    if (live) load(key, () => live);
+    return () => {
+      live = false;
+    };
+  }, [key, databaseId]);
+  const values = preview?.key === key ? preview.values : null;
+  if (!values || (!values.matched.length && !values.unmatched.length)) return null;
+  const names = (list: string[]) => list.join(", ");
+  return (
+    <div className="page-to-record-values" role="note">
+      <p>
+        <strong>
+          {t(
+            `${values.matched.length} Eigenschaft(en) werden übernommen, ${values.unmatched.length} passen nicht.`,
+            `${values.matched.length} property value(s) come along, ${values.unmatched.length} don't fit.`,
+          )}
+        </strong>
+      </p>
+      <ul className="page-to-record-summary">
+        {values.matched.length > 0 && (
+          <li>
+            {t("Übernommen:", "Coming along:")} {names(values.matched.map((m) => (m.name.trim().toLocaleLowerCase() === m.field.trim().toLocaleLowerCase() ? m.name : `${m.name} → ${m.field}`)))}
+          </li>
+        )}
+        {values.unmatched.length > 0 && (
+          <li>
+            {t("Passen nicht:", "Don't fit:")} {names(values.unmatched.map((u) => u.name))}.{" "}
+            {staysPage
+              ? t("Sie bleiben Eigenschaften der Seite.", "They stay properties of the page.")
+              : t(
+                  "Sie bleiben als Liste „Weitere Eigenschaften“ oben im Text des Eintrags erhalten.",
+                  "They stay as a list “Other properties” at the top of the record's text.",
+                )}
+          </li>
+        )}
+      </ul>
+    </div>
+  );
 }
 
 // The value a database's options start with.
@@ -281,6 +345,7 @@ function PageToRecordBody({
             </Select>
           </label>
           {plan.mode === "file" && chosen?.fileFields && <FileFieldPicker options={fileOptions(chosen)} value={fileField} onChange={setFileField} />}
+          {plan.workspaceId && target && <PropertyValues workspaceId={plan.workspaceId} pageIds={[pageId]} databaseId={target} staysPage={plan.mode === "subpage"} />}
           {plan.mode !== "subpage" && plan.subpages > 0 && (
             <p className="muted small">
               {t(
@@ -502,6 +567,7 @@ function PagesToRecordsBody({
             </Select>
           </label>
           {files > 0 && chosen?.fileFields && <FileFieldPicker options={fileOptions(chosen)} value={fileField} onChange={setFileField} />}
+          {target && count > 0 && <PropertyValues workspaceId={workspaceId} pageIds={plan.pages.map((p) => p.id)} databaseId={target} staysPage={others === count} />}
           {files > 0 && chosen?.fileFields && !fileField && (
             <p className="muted small">{t("Ohne Dateien-Eigenschaft werden die Datei-Seiten übersprungen.", "Without a Files property the file pages are skipped.")}</p>
           )}

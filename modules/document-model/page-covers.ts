@@ -40,7 +40,7 @@ export async function pageImages(pageId: string): Promise<PageImage[]> {
       pageId,
       // With the files used here from the media library (#947, modules/files/file-links.ts).
       await orm
-        .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, provider: c.provider, author: c.author, author_url: c.author_url, source_url: c.source_url })
+        .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, provider: c.provider, author: c.author, author_url: c.author_url, source_url: c.source_url, title: c.title, license: c.license, license_url: c.license_url })
         .from(f)
         .leftJoin(c, eq(c.file_id, f.id))
         .where(and(pageFilesOf(pageId), isNull(f.deleted_at)))

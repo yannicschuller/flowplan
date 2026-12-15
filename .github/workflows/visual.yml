@@ -1,93 +1,56 @@
 # Visual regression tests (tests/visual): screenshots of key screens
-# compared with the committed baselines. Screens differ a little between
-# machines, so the baselines are made on GitHub's ubuntu-latest runner, where
-# the job runs – on demand (Actions → Visual regression → Run workflow) or
-# for the owner's pushes to main. After an intended change: run it by hand
-# with "update" – the new baselines come as the artifact "visual-baselines"
-# and as a commit on the branch visual-baselines, to merge into main.
+# compared with the committed baselines – a required check ("visual") on
+# every pull request and push to main. Screens differ a little between
+# machines, so the baselines are made on GitHub's ubuntu-latest runner,
+# where the job runs.
+#
+# After an intended change: run it by hand (Actions → Visual regression →
+# Run workflow) on the pull request's branch with "update". The new
+# baselines come as the artifact "visual-baselines" and as a commit on that
+# branch (pushed with FLOWPLAN_BOT_TOKEN, so the checks run again; see
+# regen.yml). Run on main, or without the token, they go to the branch
+# visual-baselines instead, to merge with a pull request.
 name: Visual regression
 
 on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
   workflow_dispatch:
     inputs:
       update:
-        description: Make new baselines (artifact "visual-baselines") instead of comparing
+        description: Make new baselines (commit on this branch, artifact "visual-baselines") instead of comparing
         type: boolean
         default: false
-  push:
-    branches: [main]
 
 permissions:
   contents: read
 
+# As in ci.yml: a newer push cancels a pull request's run; runs on main are
+# never cancelled.
 concurrency:
-  group: visual-${{ github.ref }}
-  cancel-in-progress: true
+  group: visual-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # The baselines are German, one French (upstream's screens.spec.ts); the
+  # fork offers neither (modules/i18n/i18n.ts).
+  NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: de,fr
 
 jobs:
   visual:
-    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: ${{ !inputs.update }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      # The baselines are German, one French (upstream's screens.spec.ts); the
-      # fork offers neither (modules/i18n/i18n.ts).
-      NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES: de,fr
-    # Write access only for "update": it pushes the branch visual-baselines.
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           # No token left in .git on the runner.
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Playwright's Chromium (~/.cache/ms-playwright) is kept between runs:
-      # the key changes with Playwright's version in the lockfile.
-      - id: playwright
-        run: echo "version=$(node -p "require('./node_modules/playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
-      - name: Install Chromium
-        # The browser itself comes from Playwright's CDN. Its system packages
-        # come from Ubuntu, whose hosts GitHub's runners sometimes cannot
-        # resolve for hours (Nov 2026: azure.archive, archive and security
-        # .ubuntu.com all "Temporary failure resolving"). The runner image
-        # already has the libraries; only extra fonts were missing then. So
-        # the packages are tried once, bounded in time, and a failure is a
-        # warning; missing fonts would then show up as screenshot differences.
-        run: |
-          pnpm exec playwright install chromium
-          printf 'Acquire::Retries "1";\nAcquire::http::Timeout "15";\nAcquire::https::Timeout "15";\n' | sudo tee /etc/apt/apt.conf.d/80-ci-timeouts > /dev/null
-          timeout 300 pnpm exec playwright install-deps chromium || echo "::warning::Chromium's Ubuntu packages could not be installed (Ubuntu mirrors unreachable?); using what the runner image has"
+      - uses: ./.github/actions/chromium
       - run: pnpm run build
       - run: pnpm run test:visual
-        if: ${{ !inputs.update }}
-      - run: pnpm run test:visual:update
-        if: ${{ inputs.update }}
-      - uses: actions/upload-artifact@v7
-        if: ${{ inputs.update }}
-        with:
-          name: visual-baselines
-          path: tests/visual/__screenshots__
-      - name: Baselines as a commit on the branch visual-baselines
-        if: ${{ inputs.update }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B visual-baselines
-          git add tests/visual/__screenshots__
-          git commit -m "Visual baselines from ubuntu-latest" || { echo "Baselines unchanged."; exit 0; }
-          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" visual-baselines
       # The differences of a failed comparison.
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -95,3 +58,48 @@ jobs:
           name: visual-differences
           path: test-results
           if-no-files-found: ignore
+
+  # New baselines, by hand: only the repository owner.
+  baselines:
+    if: ${{ inputs.update && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Write access: the fallback pushes the branch visual-baselines.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/chromium
+      - run: pnpm run build
+      - run: pnpm run test:visual:update
+      - uses: actions/upload-artifact@v7
+        with:
+          name: visual-baselines
+          path: tests/visual/__screenshots__
+      - name: Commit the baselines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOT_TOKEN: ${{ secrets.FLOWPLAN_BOT_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/visual/__screenshots__
+          git commit -q -F - <<MSG || { echo "Baselines unchanged."; exit 0; }
+          Visual baselines from ubuntu-latest
+
+          Co-Authored-By: anhdd-kuro <13819766+anhdd-kuro@users.noreply.github.com>
+          Co-Authored-By: Claude <noreply@anthropic.com>
+          MSG
+          # A pull request's branch: onto it, with the bot's token so the
+          # checks run again. main is never pushed to.
+          if [ "$BRANCH" != main ] && [ -n "$BOT_TOKEN" ]; then
+            git push "https://x-access-token:${BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BRANCH"
+            echo "New baselines committed to $BRANCH." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git checkout -q -B visual-baselines
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" visual-baselines
+          echo "New baselines on the branch visual-baselines – merge it with a pull request." >> "$GITHUB_STEP_SUMMARY"

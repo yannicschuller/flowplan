@@ -187,7 +187,9 @@ export async function addPersonalTask(user: Identity, raw: Parameters<CommandRun
 // page or record (modules/notifications/page-reminders.ts) with the task's text as it shows in
 // My tasks as its note. None when the moment has passed (the answer's
 // `reminder` is null then).
-async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: string | null; target?: string }, wall: string, zone: string | undefined) {
+// Also quick capture's tasks (#1116, modules/capture/desktop-capture.ts), with `note`
+// the task's text when it is known.
+export async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: string | null; target?: string; note?: string }, wall: string, zone: string | undefined) {
   const timeZone = zone && validZone(zone) ? zone : "UTC";
   let at: number;
   try {
@@ -196,8 +198,9 @@ async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: s
     return null;
   }
   if (at < Date.now()) return null;
-  let note = "";
-  if (added.target === "database" && added.rowId) {
+  let note = added.note || "";
+  if (note) note = note.trim();
+  else if (added.target === "database" && added.rowId) {
     // A record: its title.
     const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, added.rowId)).limit(1);
     const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, added.pageId)).limit(1);
@@ -380,10 +383,13 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
 // someone who may open the page; otherwise it stays in the text.
 type ShorthandContext = { today: string; locale?: "de" | "en" | "fr" };
 
-// A document: the task's due date and its assignee.
-async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext) {
+// A document: the task's due date and its assignee; with `headings` (the
+// capture sheet, #1122) "#word" names a heading of the page the task goes
+// under – not for "Aufgabe hinzufügen" in My tasks.
+async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext, headings = false) {
   const people = await members(page.workspace_id);
-  const context = { today: input.today, locale: input.locale, task: true, members: people };
+  const { pageHeadingTitles } = await import("./page-headings");
+  const context = { today: input.today, locale: input.locale, task: true, members: people, ...(headings ? { headings: await pageHeadingTitles(page.id) } : {}) };
   let parsed = parseCapture(written, context);
   // The member "@name" could not be given the task to (the client says why).
   let unassigned: string | null = null;
@@ -422,7 +428,7 @@ async function databaseShorthand(user: Identity, db: Page, written: string, inpu
 }
 
 export async function targetShorthand(user: Identity, page: Page, written: string, input: ShorthandContext) {
-  return page.kind === "database" ? (await databaseShorthand(user, page, written, input)).parsed : (await pageShorthand(user, page, written, input)).parsed;
+  return page.kind === "database" ? (await databaseShorthand(user, page, written, input)).parsed : (await pageShorthand(user, page, written, input, true)).parsed;
 }
 
 // Into the own page "Aufgaben" – or, from the mobile apps' capture sheet
@@ -430,12 +436,13 @@ export async function targetShorthand(user: Identity, page: Page, written: strin
 async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => void)[], into?: Page) {
   const { page, created, spaceCreated } = into ? { page: into, created: false, spaceCreated: false } : await ensurePersonalTaskPage(user, input.workspaceId);
   const { text: written, rule } = repeatInText(input.text);
-  const { parsed, assignee, unassigned } = await pageShorthand(user, page, written, input);
+  const { parsed, assignee, unassigned } = await pageShorthand(user, page, written, input, !!into);
   const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
   const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : rule ? firstTaskDue(rule, input.today) : null;
   const repeat = rule ? formatTaskRepeat(rule) : null;
   const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, repeat, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
-  const changed = (await rewriteDocument(page.id, null, user.id, (doc) => appendTask(doc, rewriteSchema(), item)))!;
+  // "#Heading" (#1122): at the end of that heading's section.
+  const changed = (await rewriteDocument(page.id, null, user.id, (doc) => appendTask(doc, rewriteSchema(), item, "", { under: parsed.heading?.word })))!;
   await syncDocTasks(user, page, null, changed.ydoc);
   await recordPageEdit(user, page.id);
   afterCommit.push(changed.publish);

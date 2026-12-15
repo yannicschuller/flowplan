@@ -12,6 +12,7 @@ import {
   At,
   Bell,
   BellSlash,
+  CalendarBlank,
   CalendarCheck,
   CaretDown,
   CaretRight,
@@ -69,6 +70,7 @@ const categoryIcon = {
   comment: ChatCircle,
   task: CheckSquare,
   share: Stamp,
+  meeting: CalendarBlank,
   security: ShieldWarning,
   system: Wrench,
 } satisfies Record<NotificationCategory, Icon>;
@@ -101,6 +103,8 @@ const TONES = {
   comment: "text-accent-strong bg-blue-light",
   task: "text-inbox-green bg-inbox-green-bg",
   share: "text-inbox-violet bg-inbox-violet-bg",
+  // Meetings (#1121) keep the plain face, as upstream's inbox.css has no tone for them.
+  meeting: "text-secondary-text bg-surface",
   security: "text-inbox-amber bg-inbox-amber-bg",
   system: "text-secondary-text bg-surface",
 } satisfies Record<NotificationCategory, string>;

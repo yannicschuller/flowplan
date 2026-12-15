@@ -20,21 +20,15 @@
 // addresses of the app and of the public pages and the public APIs (the
 // sign-in check of modules/auth/auth.ts reads them): used by proxy.ts, the
 // server and the browser.
-import { PUBLIC_API, appOrigin, isPublicApiPath, publicPagesOrigin } from "@/modules/instance/public-origin";
+import { PUBLIC_API, appOrigin, isPublicApiPath, publicPagesHost, publicPagesOrigin, requestHost } from "@/modules/instance/public-origin";
 // Re-exported for the importers of this file.
-export { PUBLIC_API, appOrigin, isPublicApiPath, publicPagesOrigin };
+export { PUBLIC_API, appOrigin, isPublicApiPath, publicPagesHost, publicPagesOrigin, requestHost };
 
 export const PUBLIC_HOST_HEADER = "x-flowplan-public-host";
 // The public address for the browser (app/layout.tsx), read by
 // clientPublicBase().
 export const PUBLIC_PAGES_META = "flowplan-public-pages";
 
-export function publicPagesHost(env: Record<string, string | undefined> = process.env): string | null {
-  const own = publicPagesOrigin(env);
-  return own ? new URL(own).hostname.toLowerCase() : null;
-}
-// The host of a Host header, without port and final dot.
-export const requestHost = (host: string | null | undefined) => (host || "").toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
 // Whether a request came in on the address for public pages.
 export const onPublicHost = (host: string | null | undefined, env: Record<string, string | undefined> = process.env) => {
   const own = publicPagesHost(env);
@@ -47,8 +41,13 @@ export const publicBase = (env: Record<string, string | undefined> = process.env
 export const PUBLIC_PAGE = /^\/(share|forms)\/[^/]+(\/.*)?$|^\/report$/;
 // Build output and files every page needs (fonts, icons, the PDF viewer,
 // Typst, the 3D and DWG viewers, translations).
+// The pictures of a branding (#1127, /api/branding/<id>/<slot>): public,
+// for reading, on every host.
+export const BRANDING_ASSET = /^\/api\/branding\/[\w-]{1,64}\/[\w-]{1,32}$/;
+export const isBrandingAssetRead = (path: string, method: string) => (method === "GET" || method === "HEAD") && BRANDING_ASSET.test(path);
+// The pictures of a branding too.
 const ASSET =
-  /^\/(assets\/|fonts\/|icons\/|stickers\/|pdfjs\/|typst\/|occt\/|libredwg\/|i18n\/)|^\/(fonts\.css|icon\.svg|favicon\.ico|opengraph-image|manifest\.webmanifest)$/;
+  /^\/(assets\/|fonts\/|icons\/|stickers\/|pdfjs\/|typst\/|occt\/|libredwg\/|i18n\/)|^\/(fonts\.css|icon\.svg|favicon\.ico|opengraph-image|manifest\.webmanifest)$|^\/api\/branding\/[\w-]{1,64}\/[\w-]{1,32}$/;
 
 export type PublicHostRoute = { kind: "next" } | { kind: "robots" } | { kind: "app" } | { kind: "notFound" };
 // What the public host does with a request.

@@ -40,7 +40,7 @@ import { useOfflineMarker } from "./use-offline-keep";
 import { refreshProblem, storageText } from "./offline-messages";
 import { offlineUnsupportedReason } from "@/modules/ui/native-app";
 import { appOfflineBridge, isStorageRefusal } from "@/modules/ui/offline-store";
-import { budgetChoices, defaultBudget, isKept, type KeepItem, type SpaceUsage } from "@/modules/shared/offline-keep";
+import { defaultBudget, isKept, shownBudgetChoices, type KeepItem, type SpaceUsage } from "@/modules/shared/offline-keep";
 import type { Page, Space } from "@/modules/shared/types";
 
 // Settings → Offline & Geräte. Opt-in per device: the copies contain the
@@ -410,8 +410,8 @@ export function OfflineSettings({
               label={t("Speicherbudget", "Storage budget")}
               description={withWait(
                 t(
-                  `Für Eintragsinhalte und Dateien auf diesem Gerät – zuerst für das, was du offline behältst. Standard hier: ${bytes(defaultBudget(platform))}. Der freie Platz des Geräts begrenzt es zusätzlich.`,
-                  `For record contents and files on this device – first for what you keep offline. Default here: ${bytes(defaultBudget(platform))}. The device's free space limits it as well.`,
+                  `Für Eintragsinhalte und Dateien auf diesem Gerät – zuerst für das, was du offline behältst. Standard hier: ${bytes(defaultBudget(platform, marker.desktopLimit))}. Der freie Platz des Geräts begrenzt es zusätzlich.`,
+                  `For record contents and files on this device – first for what you keep offline. Default here: ${bytes(defaultBudget(platform, marker.desktopLimit))}. The device's free space limits it as well.`,
                 ),
                 true,
               )}
@@ -424,7 +424,7 @@ export function OfflineSettings({
                 disabled={busy}
                 onChange={(e) => { budget(Number(e.currentTarget.value)).catch(unsaved); }}
               >
-                {budgetChoices(platform).map((choice) => (
+                {shownBudgetChoices(platform, limit).map((choice) => (
                   <option key={choice} value={choice}>
                     {bytes(choice)}
                   </option>

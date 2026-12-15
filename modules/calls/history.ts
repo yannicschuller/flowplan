@@ -316,7 +316,7 @@ export async function callLog(user: Identity, input: { workspaceId: string | nul
   return { entries, missed };
 }
 // A channel's name (none when encrypted), or the other people of a direct conversation.
-async function conversationTitle(channelId: string, self: string) {
+export async function conversationTitle(channelId: string, self: string) {
   const [c] = await orm
     .select({ kind: chatChannelsTable.kind, name: chatChannelsTable.name, name_cipher: chatChannelsTable.name_cipher, general: chatChannelsTable.general })
     .from(chatChannelsTable)

@@ -258,6 +258,15 @@ export async function saveFormSubmission(
       await orm.update(rowsTable).set({ cells: JSON.stringify(cells) }).where(eq(rowsTable.id, rid));
     }
   }
+  // Replies to requesters (#1093): the address given in the form's
+  // requester question counts as known – the person sent it themselves.
+  const requester = await import("@/modules/databases/requester-records");
+  const reply = await requester.replyConfig(pageId, fields);
+  const given = reply ? requester.requesterAddresses(result.cells[reply.field.id]) : [];
+  if (reply && given.length) {
+    await requester.ensureThread(rid, pageId, reply.address.id);
+    await requester.noteKnownRequesters(rid, pageId, reply.address.id, given, "form");
+  }
   // A sent answer replaces the person's saved draft.
   if (user) await orm.delete(formDraftsTable).where(and(eq(formDraftsTable.page_id, pageId), eq(formDraftsTable.user_id, user.id)));
   await notifyTeam(page, config, rid);

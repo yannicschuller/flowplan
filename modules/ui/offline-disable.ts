@@ -6,6 +6,7 @@
 // removed while it runs, so there is one counter, here.
 import { DATA_CACHE, OFFLINE_CHANGED, OFFLINE_MARKER, SETTINGS_CACHE, isDrawioCache, isStaticCache } from "@/modules/ui/offline-store";
 import { browserSupported, offlineSupported, store } from "@/modules/ui/offline-marker";
+import { desktopApp } from "@/modules/ui/native-app";
 
 export const PERIODIC_SYNC_TAG = "flowplan-offline";
 
@@ -45,4 +46,17 @@ export async function disableOffline() {
   await Promise.allSettled([unregisterPeriodicSync()]);
   await notifyWorker();
   window.dispatchEvent(new Event(OFFLINE_CHANGED));
+  reportDesktopOff();
+}
+// The desktop app's "Available offline" (desktop 1.5.0) hears that the copy
+// is gone, as reportDesktopOffline(null) in modules/offline/ui/offline.ts
+// would say it; nothing in a browser or an older app.
+function reportDesktopOff() {
+  const bridge = desktopApp()?.offline;
+  if (bridge?.version !== 1 || typeof bridge.report !== "function") return;
+  try {
+    bridge.report({ enabled: false, keep: [] });
+  } catch (error) {
+    console.warn("Desktop offline report failed", error);
+  }
 }

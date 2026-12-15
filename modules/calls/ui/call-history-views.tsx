@@ -21,10 +21,13 @@ import { SettingsGroup } from "@/modules/settings-kit/ui/settings-dialog";
 import { hint, SUBTLE } from "./call-parts";
 
 // A meeting's attendance: one line per person and stay.
+// The name takes the room; the times stay compact beside it.
 const ATTENDANCE = [
-  "w-full border-collapse text-sm",
-  "[&_td]:border-b [&_td]:border-b-border [&_td]:pt-1 [&_td]:pr-2 [&_td]:pb-1 [&_td]:pl-0 [&_td]:text-left [&_td]:whitespace-nowrap",
-  "[&_th]:border-b [&_th]:border-b-border [&_th]:pt-1 [&_th]:pr-2 [&_th]:pb-1 [&_th]:pl-0 [&_th]:text-left [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground",
+  "w-full border-collapse text-sm tabular-nums",
+  "[&_td]:border-b [&_td]:border-b-border [&_td]:px-0 [&_td]:py-[0.4375rem] [&_td]:text-left [&_td]:whitespace-nowrap",
+  "[&_th]:border-b [&_th]:border-b-border [&_th]:px-0 [&_th]:py-[0.4375rem] [&_th]:pt-0.5 [&_th]:text-left [&_th]:text-xs-plus [&_th]:font-medium [&_th]:whitespace-nowrap [&_th]:text-muted-foreground",
+  "[&_th+th]:w-[1%] [&_th+th]:pl-6 [&_td+td]:w-[1%] [&_td+td]:pl-6 [&_th:last-child]:text-right [&_td:last-child]:text-right",
+  "[&_tbody_tr:last-child_td]:border-b-0",
   "[&_td:first-child]:wrap-anywhere [&_td:first-child]:whitespace-normal",
 ].join(" ");
 
@@ -51,9 +54,9 @@ export function MeetingAttendance({ meetingId }: { meetingId: string }) {
   return (
     <SettingsGroup title={t("Anwesenheit", "Attendance")}>
       {calls.map((c) => (
-        <section key={c.callId} className="flex min-w-0 flex-col gap-1 overflow-x-auto" aria-label={t(`Anruf am ${day(c.startedAt)}`, `Call on ${day(c.startedAt)}`)}>
+        <section key={c.callId} className="flex min-w-0 flex-col gap-1.5 overflow-x-auto px-4 pt-2 pb-1 [&+&]:pt-3" aria-label={t(`Anruf am ${day(c.startedAt)}`, `Call on ${day(c.startedAt)}`)}>
           <p className="m-0 text-sm">
-            <strong>{day(c.startedAt)}</strong>
+            <strong className="font-semibold">{day(c.startedAt)}</strong>
             <span className={SUBTLE}>{c.endedAt ? ` · ${durationText(t, (c.endedAt - c.startedAt) / 1000)}` : t(" · läuft", " · running")}</span>
           </p>
           <table className={ATTENDANCE}>
@@ -81,7 +84,7 @@ export function MeetingAttendance({ meetingId }: { meetingId: string }) {
           </table>
         </section>
       ))}
-      <p className={hint("subtle")}>{t("Nur du und wer das Meeting bearbeiten darf, sehen diese Liste.", "Only you and whoever may edit the meeting see this list.")}</p>
+      <p className="m-0 px-4 pt-1 pb-3.5 text-xs-plus text-muted-foreground">{t("Nur du und wer das Meeting bearbeiten darf, sehen diese Liste.", "Only you and whoever may edit the meeting see this list.")}</p>
     </SettingsGroup>
   );
 }

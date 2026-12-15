@@ -38,6 +38,8 @@ import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-sty
 import { SharedInteractions } from "./shared-interactions";
 import { PublicThemeToggle } from "./public-theme-toggle";
 import { truncateTitle } from "@/modules/publishing/public-nav";
+import { publicBranding } from "@/modules/publishing/publication-meta";
+import { cn } from "@/modules/ui/cn";
 import type { Field, Row } from "@/modules/shared/types";
 
 const empty = (value: Row["cells"][string]) =>
@@ -142,6 +144,8 @@ export async function renderPublicRecord(scope: RecordScope) {
     </>
   );
   const look = await shareAppearance(token);
+  // The workspace's own logo, else the host's or the instance's (#1127).
+  const branding = await publicBranding(page.workspace_id);
   const date = (value: number | string | null | undefined) => {
     if (!value) return "";
     const timestamp = textCell.safeParse(value);
@@ -153,8 +157,8 @@ export async function renderPublicRecord(scope: RecordScope) {
       {/* The sharer's font, icon placement and done tasks (#526). */}
       <PersonalFontStyle font={look.font} />
       <header className="public-header">
-        <a href="/" className="public-brand flex items-center gap-fixed-8 [font-weight:700]">
-          K-Note{" "}
+        <a href="/" className={cn("public-brand flex items-center gap-fixed-8 [font-weight:700]", !!branding.logo && "public-logo")}>
+          {branding.logo ? <img src={branding.logo} alt={branding.own ? branding.workspaceName : "K-Note"} /> : "K-Note"}{" "}
           <span className="muted">
             / {scope.publication ? t("Veröffentlichter Eintrag", "Published record") : t("Geteilter Eintrag", "Shared record")}
           </span>

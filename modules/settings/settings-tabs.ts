@@ -20,6 +20,7 @@ export const SECTION_TABS = {
     section: "general",
     tabs: [
       { id: "basics", anchors: ["instance", "version"] },
+      { id: "brand", anchors: ["branding", "branding-logo", "branding-icon", "branding-background", "branding-app-name", "branding-profiles"] },
       { id: "features", anchors: ["modules-off", "instance-feature-assistant", "modules-default"] },
       { id: "new-accounts", anchors: ["editor", "toolbar-layout-default", "starter"] },
       { id: "calls", anchors: ["calls-media"] },
@@ -85,6 +86,7 @@ export const SECTION_TABS = {
           "text-size",
           "page-icon",
           "external-link-icon",
+          "google-embeds",
           "discovery",
           "discovery-related",
           "discovery-backlinks",
@@ -92,7 +94,7 @@ export const SECTION_TABS = {
           "edge-swipe",
         ],
       },
-      { id: "navigation", anchors: ["sidebar", "sidebar-tools", "start", "start-screen", "page-open", "page-mode"] },
+      { id: "navigation", anchors: ["sidebar", "sidebar-tabs", "sidebar-tools", "start", "start-screen", "page-open", "page-mode"] },
       {
         id: "editing",
         anchors: [

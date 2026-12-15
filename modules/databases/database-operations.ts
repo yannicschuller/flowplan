@@ -225,7 +225,8 @@ export async function bulkRows(
             (rid: string) => mapping.get(rid) || rid,
           );
       const rid = mapping.get(row.id)!;
-      await run(
+      // "Dupliziert von …" in the copy's activity (#1091).
+      await withRowActivity({ k: "duplicate", from: row.id }, () => run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,icon,cover,recurrence,access,repeat) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         rid,
         pageId,
@@ -238,7 +239,7 @@ export async function bulkRows(
         row.recurrence || "",
         row.access || "inherit",
         row.repeat || "",
-      );
+      ));
       // Copies keep the record permissions of their original.
       await run(
         "INSERT INTO row_grants(row_id,user_id,group_id,role) SELECT ?,user_id,group_id,role FROM row_grants WHERE row_id=?",
@@ -273,3 +274,4 @@ import { isTagField } from "./tag-fields";
 import { mapAsync } from "@/modules/shared/each-async";
 import { copyRecordInk, rekeyInkBlocks } from "@/modules/document-model/page-ink-surfaces";
 import { newDrawBlockId } from "@/modules/document-model/draw-block-node";
+import { withRowActivity } from "@/modules/platform/row-activity-context";

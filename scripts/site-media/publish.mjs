@@ -1,7 +1,8 @@
 // Writes the screenshots (MEDIA_DIR/shots) as WebP and the encoded clips
-// (MEDIA_DIR/demos) into the docs and the website:
+// (MEDIA_DIR/demos) into the docs (docs/ of this repository; DOCS names
+// another directory) and the website:
 //
-//   DOCS=../flowplan-docs WEBSITE=../flowplan-website node scripts/site-media/publish.mjs
+//   WEBSITE=../flowplan-website node scripts/site-media/publish.mjs
 //
 // A WebP that replaces a file starts at quality 82 and steps down until it
 // is no heavier than the old one (pages must not get slower). Then, in the
@@ -44,7 +45,7 @@ for (const [shot, list] of Object.entries(TARGETS)) {
   const src = join(shots, `${shot}.png`);
   if (!existsSync(src)) continue;
   for (const [repo, path] of Array.isArray(list[0]) ? list : [list]) {
-    const root = process.env[repo];
+    const root = repo === "DOCS" ? process.env.DOCS || new URL("../../docs", import.meta.url).pathname : process.env[repo];
     if (!root) continue;
     const dest = join(root, path);
     const before = existsSync(dest) ? statSync(dest).size : null;

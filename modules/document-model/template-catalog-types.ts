@@ -21,8 +21,16 @@ export type CatalogPage = {
   views: View[];
   rows?: CatalogRow[];
   settings?: Record<string, z.JSONType>;
+  // The database's form (modules/database-model/form-settings.ts formConfigSchema), enabled
+  // for members only – publishing it stays the person's choice (#1092).
+  form?: Record<string, z.JSONType>;
 };
-export type CatalogTemplate = {
+// A workflow page a template of several pages creates below its start page
+// (#1092): a draft – nothing runs until someone activates it. A record
+// trigger's `database: "@<key>"` names a database of the template. `Graph`:
+// the workflow graph (modules/templates/template-catalog.ts names it).
+export type CatalogWorkflow<Graph = unknown> = { key: string; name: string; graph: Graph };
+export type CatalogTemplate<Graph = unknown> = {
   name: string;
   category: Exclude<TemplateCategory, "">;
   description: string;
@@ -48,4 +56,5 @@ export type CatalogTemplate = {
   // example records is filled in from the front side (modules/api/starter-templates.ts).
   pages?: CatalogPage[];
   links?: [string, string][];
+  workflows?: CatalogWorkflow<Graph>[];
 };

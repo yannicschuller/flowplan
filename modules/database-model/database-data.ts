@@ -68,6 +68,8 @@ export type DatabaseData = {
   // A linked view in a record's content (#649): the record it sits in, for
   // "Relation = this record" (modules/database-model/this-record.ts).
   thisRecord?: ThisRecord;
+  // An embedded view (modules/databases/linked-databases.ts): the source database's version.
+  sourceVersion?: number;
   // A large database (modules/databases/row-delta.ts, modules/databases/ui/row-window.ts): the
   // records' cursor; `rowsPaged` when the page came without records, and
   // what the view loaded into `rows` since.

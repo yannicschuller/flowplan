@@ -17,6 +17,10 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
 - Add file routes under `src/routes/` and SSR-only projections under `src/server/`. Keep feature UI and data access in their existing modules. Generate the route tree with `pnpm build` or `pnpm dev`.
 - Preserve request isolation in `app/http-entry.ts` and `src/router.tsx`, including the CSP nonce, session cookies and QueryClient. Test the packaged runtime with `pnpm test:contracts` after a build.
 
+## Documentation (`docs/`)
+
+The documentation of docs.flowplan.org lives in this repository: pages in `docs/content/docs` (German) and `docs/content/docs/en` (English, same file names; single pages in `fr/`, `zh/`), data in `docs/content/*.json` (`reference.json`, `anchor-map.json`, `screenshots.json`) and images in `docs/public/screenshots`. Change them in the same commit as the code they describe, German and English, with the version marker of the next server release (`{since=X.Y.Z}`; syntax and building blocks in the flowplan-docs README). Then `pnpm run regen:docs` (the in-app help `modules/ai/help-docs.json` and `docs/content/reference.json`) and commit the result with it; `tests/docs-content.test.ts` checks links, anchors, markers, screenshots and the reference data. The website itself (rendering, search, navigation in `lib/docs.ts`) is [flowplan-docs](https://github.com/yannicschuller/flowplan-docs): it fetches `docs/` at build time, and a push to `main` that touches `docs/` deploys it (`.github/workflows/docs-deploy.yml`). `docs/architecture`, `docs/specs` and the other Markdown files directly in `docs/` are internal design notes, not part of the site.
+
 ## Code review
 
 - OCR lists the files and rules, codegraph impact finds callers outside the diff. Name it in every review brief.
@@ -33,6 +37,7 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
 
 Gotcha lines from code review (format in [Code review](#code-review)), newest first. Delete a line when its case is fixed in code.
 
+- 2026-12-15 template package import slot: a new entry point calls `importTemplate` with a marketplace package (a `.flowplan-template` renamed to `.flowplan-template.zip`, #1097) without loading `modules/marketplace/marketplace-package.ts` (the API route, `marketplace-check` and `marketplace-package` load it today) → the import fails loudly with `PackageImportNotRegisteredError` naming the file, a request answers HTTP 500 (`modules/templates/template-exchange.ts`, `registerPackageImport`).
 - 2026-12-15 editor authors (pre-existing, INFERRED): turn on "Show authors", then turn it off before the author request returns → the late answer applies the author highlights again while the toggle shows off (`modules/screens/ui/editor.tsx`, author loader).
 - 2026-12-15 comment hub (pre-existing, INFERRED): a comment refresh is in flight, a thread is resolved and the refresh after it returns first → the older answer lands last and lists the resolved thread as open again (`modules/comments/ui/comment-hub.tsx`, comment loader).
 

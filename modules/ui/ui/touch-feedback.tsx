@@ -8,6 +8,8 @@
 //   controls shrink around their centre, rows dim – nothing moves
 //   sideways (#377). The idea of the drag handles' data-drag-pressing
 //   (modules/ui/ui/pointer-drag.ts), for everything a finger can press.
+// - a tap on a row of a list with a roving tab stop (the page tree) moves
+//   the focus there without scrolling the list (#1100), see installTapFocus.
 // - a light haptic tick in the iPhone/Android app when a checkbox or a
 //   task is ticked (modules/ui/native-app.ts).
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -20,6 +22,7 @@ import {
   PRESS_FLASH_MS,
   PRESS_RELEASE_MS,
   ROW,
+  TAP_FOCUS_ROW,
   movedBeyondSlop,
   pressKind,
   type PressKind,
@@ -135,6 +138,42 @@ export function installTouchPress(): () => void {
   };
 }
 
+// A tap on a row of the page tree (or another list with a roving tab
+// stop) focuses it the way a script does, with preventScroll – not the
+// browser's own focus of the mouse events that follow a tap (#1100). WebKit
+// (iOS, the app's web view) does not focus a tapped button but its nearest
+// focusable ancestor, here the row (tabindex), and may scroll what it
+// focuses into view against the list's scroll-padding (the sticky filter
+// field): a list scrolled a little jumped under the finger. Only for touch
+// and pen: a mouse's press on a row may start the browser's own drag of it,
+// which preventing the mousedown would stop. Runs after the page's own
+// handlers (window, bubbling): a press that opened a menu already kept the
+// focus where it was (preventDefault, modules/app-shell/ui/workspace-app.tsx).
+export function installTapFocus(): () => void {
+  let byFinger = false;
+  const down = (e: PointerEvent) => {
+    byFinger = e.pointerType === "touch" || e.pointerType === "pen";
+  };
+  const mouseDown = (e: MouseEvent) => {
+    const finger = byFinger;
+    byFinger = false;
+    if (!finger || e.button !== 0 || e.defaultPrevented) return;
+    const target = e.target;
+    if (!(target instanceof Element) || target.closest(NO_PRESS)) return;
+    if (target instanceof HTMLElement && target.isContentEditable) return;
+    const row = target.closest<HTMLElement>(TAP_FOCUS_ROW);
+    if (!row) return;
+    e.preventDefault();
+    if (document.activeElement !== row) row.focus({ preventScroll: true });
+  };
+  window.addEventListener("pointerdown", down, { capture: true, passive: true });
+  window.addEventListener("mousedown", mouseDown);
+  return () => {
+    window.removeEventListener("pointerdown", down, true);
+    window.removeEventListener("mousedown", mouseDown);
+  };
+}
+
 // A ticked checkbox or task (the editor's task items are checkboxes too)
 // ticks in the hand; switches and unticking stay quiet.
 export function installTickHaptics(): () => void {
@@ -152,8 +191,10 @@ export function TouchFeedback() {
   useSubscription(() => {
     const stopPress = installTouchPress();
     const stopTicks = installTickHaptics();
+    const stopFocus = installTapFocus();
     return () => {
       stopPress();
+      stopFocus();
       stopTicks();
     };
   }, []);

@@ -90,7 +90,7 @@ export const isNotificationSubtype = <T>(value: T): value is T & NotificationSub
   notificationSubtypes.some((entry) => entry === value);
 
 // The groups of the inbox: what concerns you most first.
-export const notificationCategories = ["share", "task", "mention", "comment", "security", "system"] as const;
+export const notificationCategories = ["share", "meeting", "task", "mention", "comment", "security", "system"] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 export function notificationCategory(kind: string | null | undefined, subtype?: string | null): NotificationCategory {
   if (subtype === "assignment" || subtype === "task_due") return "task";
@@ -107,8 +107,9 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "reminder":
     case "page_reminder":
       return "task";
+    // Scheduled meetings: a group of their own, not among the shares.
     case "meeting":
-      return "share";
+      return "meeting";
     case "share":
     case "share_request":
       return "share";

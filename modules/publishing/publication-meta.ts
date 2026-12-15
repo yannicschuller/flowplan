@@ -9,11 +9,14 @@ import { customHostFor, publicationHost, renderedTheme } from "./custom-domains"
 import { eq } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
+import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { imageFileId } from "@/modules/ui/page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
 import { recordScope, recordTitle } from "./record-share";
 import { htmlText } from "@/modules/search/search-index";
 import { publicBase } from "./public-pages";
+import { requestBrand, workspaceBrand } from "./branding";
+import { DEFAULT_APP_NAME } from "./web-manifest";
 
 // How long the excerpt of a link preview may be (#531): about what
 // messengers and social networks show under the title.
@@ -80,7 +83,11 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
   // app's /share addresses stay out of search engines.
   try {
     const record = await recordScope(token);
-    if (record && !pageId) return { ...base, title: recordTitle(record) || record.page.title };
+    if (record && !pageId) {
+      // The workspace's own icon in the tab (#1127).
+      const icon = (await publicBranding(record.page.workspace_id)).icon;
+      return { ...base, title: recordTitle(record) || record.page.title, ...(icon ? { icons: { icon } } : {}) };
+    }
     // A sub-page of the record (#231): its title, never indexed.
     if (record) {
       const sub = await publicPage(token, pageId);
@@ -102,6 +109,11 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
     try {
       favicon = (await renderedTheme(token, root.id)).favicon;
     } catch {}
+  // The workspace's own icon and name (#1127, modules/publishing/branding.ts) on its
+  // shared links and publications; else the host's or the instance's
+  // (the layout's icons), else K-Note's.
+  const branding = await publicBranding(root.workspace_id);
+  favicon ??= branding.icon ?? undefined;
   const customHost = await requestCustomHost(token);
   const host = customHost || (isPublication ? (await publicationHost(root.id)) : null);
   const path = page.id === root.id ? "/" : `/${page.id}`;
@@ -109,29 +121,67 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
   // The page's own preview for messengers and social networks (#531); a
   // private share link keeps the general one of the layout.
   const preview = isPublication ? await publicationPreview(token, context).catch(() => ({ description: undefined, image: undefined })) : null;
-  const images = preview?.image ? [{ url: preview.image, alt: title }] : undefined;
+  // Without a cover: the workspace's (or the host's, the instance's) icon.
+  const origin = customHost ? `https://${customHost}` : publicBase();
+  const image = preview?.image ?? (branding.previewImage ? `${origin}${branding.previewImage}` : undefined);
+  const images = image ? [{ url: image, alt: title }] : undefined;
   return {
     ...base,
     title,
     ...(!!preview?.description && { description: preview.description }),
-    ...(!!favicon && { icons: { icon: favicon } }),
+    ...(!!favicon && { icons: { icon: favicon, ...(!!branding.appleIcon && { apple: branding.appleIcon }) } }),
     ...(!!host && { alternates: { canonical: `https://${host}${path}` } }),
     ...(!!preview && {
       openGraph: {
         type: "article",
-        siteName: "K-Note",
+        siteName: branding.siteName,
         title,
         ...(!!preview.description && { description: preview.description }),
         ...(!!customHost && { url: `https://${customHost}${path}` }),
         ...(!!images && { images }),
       },
       twitter: {
-        card: images ? "summary_large_image" : "summary",
+        card: preview.image ? "summary_large_image" : "summary",
         title,
         ...(!!preview.description && { description: preview.description }),
         ...(!!images && { images: images.map((i) => i.url) }),
       },
     }),
     ...(!!customHost && { metadataBase: new URL(`https://${customHost}`), robots: { index: true, follow: true } }),
+  };
+}
+
+// What a public page of a workspace shows of branding (#1127): the
+// workspace's own icon and name, else the host's or the instance's icon
+// and name, else K-Note's. Never fails a page.
+export async function publicBranding(workspaceId: string) {
+  const [own, host, workspace] = await Promise.all([
+    workspaceBrand(workspaceId).catch((error: unknown) => {
+      console.warn("Public branding: workspace brand failed", error);
+      return null;
+    }),
+    requestBrand(),
+    orm
+      .select({ name: workspacesTable.name })
+      .from(workspacesTable)
+      .where(eq(workspacesTable.id, workspaceId))
+      .limit(1)
+      .then((rows) => rows[0])
+      .catch((error: unknown) => {
+        console.warn("Public branding: workspace name failed", error);
+        return undefined;
+      }),
+  ]);
+  const icons = own?.icons ?? null;
+  return {
+    // The tab: only the workspace's own (the layout already names the host's).
+    icon: icons ? (icons.svg ?? icons.png32) : null,
+    appleIcon: icons?.png180 ?? null,
+    previewImage: (icons ?? host?.icons)?.png512 ?? null,
+    logo: own?.logo ?? host?.logo ?? null,
+    // The workspace's name with its own branding; else the host's or the instance's.
+    siteName: (own && workspace?.name) || host?.name || host?.appName || DEFAULT_APP_NAME,
+    workspaceName: workspace?.name ?? "",
+    own: !!own,
   };
 }

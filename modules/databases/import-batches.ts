@@ -11,6 +11,9 @@
 //   matches the next batch's values to them (letter case aside), so none is
 //   made twice. The limit of new options (IMPORT_NEW_OPTIONS_LIMIT) holds
 //   for the whole file: countNewOptions checks it before the first batch.
+// - The records' content (#1096, `contents`: the text of the column that
+//   goes into the record's content) goes with its records and counts
+//   towards a batch's bytes.
 // - A batch that fails stops the import: the batches before it stay, the
 //   outcome names how many records came in and which ones failed. Cancel
 //   stops before the next batch (the one under way still completes).
@@ -33,6 +36,9 @@ export const IMPORT_MAX_FILE_BYTES = 50 * 1024 * 1024;
 // by rows.import per call (modules/databases/database-operations.ts) and here for a whole
 // file.
 export const IMPORT_NEW_OPTIONS_LIMIT = 100;
+// Characters of one record's content from a column (#1096): rows.import
+// refuses longer ones, the import names the record before it starts.
+export const IMPORT_CONTENT_MAX = 100_000;
 
 type Cells = Row["cells"];
 export type NewOptions = { id: string; name: string; options: string[] }[];
@@ -59,12 +65,13 @@ const utf8Length = (text: string) => {
 // The batches as [from, to) index ranges: at most `rows` records and about
 // `bytes` of JSON each; a single larger record goes alone (the server
 // decides about it).
-export function importBatches(records: readonly Cells[], rows = IMPORT_BATCH_ROWS, bytes = IMPORT_BATCH_BYTES): [number, number][] {
+// `contents`: the records' content, counted with them.
+export function importBatches(records: readonly Cells[], rows = IMPORT_BATCH_ROWS, bytes = IMPORT_BATCH_BYTES, contents?: readonly (string | null)[]): [number, number][] {
   const out: [number, number][] = [];
   let from = 0,
     size = 0;
   records.forEach((cells, i) => {
-    const own = utf8Length(JSON.stringify(cells)) + 1;
+    const own = utf8Length(JSON.stringify(cells)) + 1 + (contents ? utf8Length(JSON.stringify(contents[i] ?? null)) + 1 : 0);
     if (i > from && (i - from >= rows || size + own > bytes)) {
       out.push([from, i]);
       from = i;
@@ -110,11 +117,12 @@ function mergeOptions(into: NewOptions, added: NewOptions | undefined) {
   return into;
 }
 
-// Sends the records batch by batch. `send` gets the batch's records and,
-// with the first one only, the new properties; it throws when the server
-// refuses the batch.
+// Sends the records batch by batch. `send` gets the batch's records (and
+// their content) and, with the first one only, the new properties; it
+// throws when the server refuses the batch.
 export async function importInBatches({
   records,
+  contents,
   newFields,
   send,
   onProgress,
@@ -123,8 +131,9 @@ export async function importInBatches({
   bytes = IMPORT_BATCH_BYTES,
 }: {
   records: readonly Cells[];
+  contents?: readonly (string | null)[];
   newFields?: readonly Field[];
-  send: (batch: { rows: Cells[]; newFields?: Field[] }) => Promise<BatchAnswer>;
+  send: (batch: { rows: Cells[]; contents?: (string | null)[]; newFields?: Field[] }) => Promise<BatchAnswer>;
   onProgress?: (progress: ImportProgress) => void;
   signal?: AbortSignal;
   rows?: number;
@@ -133,12 +142,17 @@ export async function importInBatches({
   const total = records.length;
   const outcome: BatchOutcome = { imported: 0, total, newOptions: [] };
   onProgress?.({ done: 0, total });
-  for (const [from, to] of importBatches(records, rows, bytes)) {
+  for (const [from, to] of importBatches(records, rows, bytes, contents)) {
     if (signal?.aborted) return { ...outcome, cancelled: true };
     const first = from === 0;
     let answer: BatchAnswer;
     try {
-      answer = await send({ rows: records.slice(from, to), ...(first && !!newFields?.length && { newFields: [...newFields] }) });
+      const content = contents?.slice(from, to);
+      answer = await send({
+        rows: records.slice(from, to),
+        ...(content?.some((c) => c !== null) && { contents: content.map((c) => c ?? null) }),
+        ...(first && !!newFields?.length && { newFields: [...newFields] }),
+      });
     } catch (e) {
       return { ...outcome, failed: { from: from + 1, to, message: errorText(e) } };
     }

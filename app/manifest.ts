@@ -1,37 +1,23 @@
 import { cookies, headers } from "@/modules/platform/http-context";
 import { LOCALE_COOKIE, pickLocale, translate } from "@/modules/i18n/i18n";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
+import { brandFor } from "@/modules/publishing/branding";
+import { webManifest } from "@/modules/publishing/web-manifest";
 
 // The web app manifest in the reader's language: name, description and the
-// shortcuts of the installed app (long press on its icon).
+// shortcuts of the installed app (long press on its icon). Name, short
+// name, colour and icons follow the branding of the request's host
+// (#1127, modules/publishing/branding.ts, modules/publishing/web-manifest.ts). The answer depends on the
+// host: src/server/resources.ts adds Vary: Host, and as a dynamic route it is not kept by
+// shared caches; each host is its own origin for the browser and its
+// service worker anyway.
 export default async function manifest() {
-  const locale = pickLocale((await cookies()).get(LOCALE_COOKIE)?.value, (await headers()).get("accept-language"));
+  const head = await headers();
+  const locale = pickLocale((await cookies()).get(LOCALE_COOKIE)?.value, head.get("accept-language"));
   await ensureCatalog(locale);
-  const t = translate(locale);
-  const icon = [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }];
-  return {
-    name: "K-Note",
-    short_name: "K-Note",
-    description: t("Dein Arbeitsbereich für Notizen und Projekte", "Your workspace for notes and projects"),
-    start_url: "/",
-    display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#0069c4",
-    icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-    ],
-    id: "/",
-    scope: "/",
-    shortcuts: [
-      { name: t("Erfassen", "Capture"), short_name: t("Erfassen", "Capture"), description: t("Ein Eintrag in deiner Datenbank zum Erfassen", "A record in your capture database"), url: "/#capture", icons: icon },
-      { name: t("Neue Seite", "New page"), short_name: t("Neue Seite", "New page"), url: "/#new", icons: icon },
-      { name: t("Suchen", "Search"), short_name: t("Suchen", "Search"), url: "/#search", icons: icon },
-    ],
-    share_target: {
-      action: "/share-target",
-      method: "GET",
-      params: { title: "title", text: "text", url: "url" },
-    },
-  };
+  const brand = await brandFor(head.get("host")).catch((error: unknown) => {
+    console.warn("Manifest: branding failed, using the default", error);
+    return null;
+  });
+  return webManifest(translate(locale), brand);
 }

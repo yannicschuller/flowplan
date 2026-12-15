@@ -16,7 +16,8 @@ import type { CrossFilter, RecordStatuses } from "@/modules/tasks/cross-records"
 import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/modules/tasks/my-task-properties";
 import type { TaskMenuRow } from "./my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
-import { PEOPLE, PEOPLE_MORE, RECORD_ROW, RECORD_ROW_COMPACT, ROW_CHECK, TASK_REPEAT } from "./task-classes";
+import { DUE_CHIP_HIT, PEOPLE, PEOPLE_MORE, RECORD_ROW, RECORD_ROW_COMPACT, ROW_CHECK, TASK_REPEAT } from "./task-classes";
+import { PropertyChipIcon } from "@/modules/databases/ui/field-type-icon";
 import { parseTaskRepeat, taskRepeatText } from "@/modules/document-model/task-repeat";
 
 export type TaskRecord = {
@@ -88,8 +89,9 @@ export const statusChipClass = (r: Pick<TaskRecord, "status" | "statusColor">) =
   choiceChipClass({ type: "select", optionColors: r.statusColor ? { [r.status]: r.statusColor } : undefined }, r.status);
 
 // One record among the tasks: the box ticks it off (its status or checkbox,
-// as the widgets do), the title opens it; its database, status, due date
-// and people follow.
+// as the widgets do), the title opens it; its database, status, people and
+// due date follow, then the bell – the date last and the bell in its own
+// grid column, as in a task's row, so both line up (#1110).
 //
 // #962: with `editTitle`, a double click on the title (mouse and pen)
 // edits it in place. A single click on the title then opens the record
@@ -115,6 +117,8 @@ export function RecordRow({
   onSource,
   bell,
   compact = false,
+  onDue,
+  dueOpen,
   children,
 }: {
   record: TaskRecord;
@@ -139,10 +143,15 @@ export function RecordRow({
   editTitle?: TitleEditing;
   // "In Seite verschieben …" (#969): only when the person may move it.
   onSource?: () => void;
-  // Its reminder's bell (#973, modules/tasks/ui/task-bell.tsx).
+  // Its reminder's bell (#973, modules/tasks/ui/task-bell.tsx): a child of the
+  // row, in the column of a task's bell (#1110).
   bell?: ReactNode;
   // The start page's widget (#1029): the narrow arrangement at every width.
   compact?: boolean;
+  // #1118: the date chip opens the row's "Verschieben nach …" with "Datum
+  // entfernen" – only where the person may change the date.
+  onDue?: (button: HTMLElement) => void;
+  dueOpen?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -170,7 +179,7 @@ export function RecordRow({
   const repeats = rule ? taskRepeatText(rule, t) : "";
   // Two lines at most; while edited in place, the field beside the key.
   const heading = (name: ReactNode) => (
-    <span className={`my-record-title my-task-text ${editTitle?.editing ? RECORD_TITLE_EDITING : RECORD_TITLE}`}>
+    <span className={`my-record-title my-task-text ${editTitle?.editing ? RECORD_TITLE_EDITING : RECORD_TITLE} ${compact ? "row-1 col-[1/-1] self-start" : "tasks-narrow:row-1 tasks-narrow:col-[1/-1] tasks-narrow:self-start"}`}>
       {r.rowIcon && <PageIcon name={r.rowIcon} size={15} className="mr-1.25 align-[-0.125rem]" />}
       {r.key && (
         <>
@@ -185,6 +194,11 @@ export function RecordRow({
       )}
     </span>
   );
+  // #1110: narrow (and in the widget) the title and database stay one
+  // button over both lines that lays them into the row's columns (subgrid):
+  // the database below the title where a task's page starts.
+  const main = compact ? RECORD_MAIN_COMPACT : RECORD_MAIN;
+  const below = compact ? "row-2 col-1 justify-self-start min-w-0" : "tasks-narrow:row-2 tasks-narrow:col-1 tasks-narrow:justify-self-end tasks-narrow:min-w-0";
   // #969: the database's label opens "In Seite verschieben …" (click or right click).
   const pickTarget = onSource
     ? (e: MouseEvent) => {
@@ -196,7 +210,7 @@ export function RecordRow({
     : undefined;
   const database = (
     <span
-      className={`my-record-db inline-flex items-center gap-1.25 max-w-full text-secondary-text text-sm [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>:is(svg,img,span:first-child)]:shrink-0 ${onSource ? " my-task-source cursor-pointer rounded-[0.25rem] hover-any:text-primary hover-any:underline hover-any:underline-offset-2" : ""}`}
+      className={`my-record-db inline-flex items-center gap-1.25 max-w-full text-secondary-text text-sm [&>span]:overflow-hidden [&>span]:text-ellipsis [&>span]:whitespace-nowrap [&>:is(svg,img,span:first-child)]:shrink-0 ${onSource ? " my-task-source cursor-pointer rounded-[0.25rem] hover-any:text-primary hover-any:underline hover-any:underline-offset-2" : ""}${workspace ? "" : ` ${below}`}`}
       title={onSource ? t("In Seite verschieben …", "Move to page …") : undefined}
       onClick={pickTarget}
       onContextMenu={pickTarget}
@@ -206,7 +220,7 @@ export function RecordRow({
     </span>
   );
   const where = workspace ? (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-[0.1875rem] max-w-full min-w-0">
+    <span className={`flex flex-wrap items-center gap-x-2 gap-y-[0.1875rem] max-w-full min-w-0 ${below}`}>
       {database}
       {workspace}
     </span>
@@ -223,14 +237,14 @@ export function RecordRow({
     >
       <input
         type="checkbox"
-        className={`${ROW_CHECK} [align-self:start] mt-[calc((1.4em-1rem)/2)]`}
+        className={`${ROW_CHECK} [align-self:start] mt-[calc((1.4em-1rem)/2)] ${compact ? "row-1 col-1 mr-0" : "tasks-narrow:row-1 tasks-narrow:col-1 tasks-narrow:mr-[0.4375rem]"}`}
         aria-label={t(`${title} erledigt`, `${title} completed`)}
         checked={checked}
         disabled={busy}
         onChange={(e) => onToggle(e.target.checked)}
       />
       {editTitle?.editing ? (
-        <div className={`my-record-editing ${RECORD_MAIN} w-full`}>
+        <div className={`my-record-main my-record-editing ${main} w-full`}>
           {heading(
             <TaskTitleEdit
               value={r.title}
@@ -244,7 +258,7 @@ export function RecordRow({
       ) : (
         <button
           type="button"
-          className={RECORD_MAIN}
+          className={`my-record-main ${main}`}
           onClick={click}
           onDoubleClick={(e) => {
             if (!onTitle(e)) return;
@@ -257,24 +271,48 @@ export function RecordRow({
           {where}
         </button>
       )}
-      <span className={`flex items-center justify-end gap-2 min-w-0 ${compact ? "col-2 flex-wrap" : "records-narrow:col-2 records-narrow:flex-wrap"}`}>
-        {r.status && !settling && <span className={`${statusChipClass(r)} my-record-status max-w-40 overflow-hidden text-ellipsis`}>{r.status}</span>}
-        {r.due && (
-          <span className={`task-due task-due-${dueState(r.due, checked)} m-0`}>
-            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
-            {dueLabel(r.due)}
+      <span className={`my-record-meta flex items-center justify-end gap-2 min-w-0 ${compact ? "row-2 col-[3/-1] justify-self-end flex-wrap" : "row-1 col-3 tasks-narrow:row-2 tasks-narrow:justify-self-end tasks-narrow:flex-wrap"}`}>
+        {/* Each with the icon of its property's type (#1121): the state is a
+            select, the people a person property, the date a date. */}
+        {r.status && !settling && (
+          <span className={`${statusChipClass(r)} my-record-status gap-1 max-w-40 overflow-hidden`}>
+            <PropertyChipIcon type="select" />
+            <span className="min-w-0 overflow-hidden text-ellipsis">{r.status}</span>
           </span>
         )}
         {r.people.length > 0 && (
           <span className={PEOPLE}>
+            <PropertyChipIcon type="person" />
             {r.people.slice(0, 3).map((p) => (
               <Avatar key={p.id} name={p.name} userId={p.id} small />
             ))}
             {r.people.length > 3 && <span className={PEOPLE_MORE}>+{r.people.length - 3}</span>}
           </span>
         )}
-        {bell}
+        {r.due &&
+          (onDue ? (
+            <button
+              type="button"
+              className={`task-due task-due-${dueState(r.due, checked)} ${DUE_CHIP_HIT}`}
+              data-due-chip=""
+              aria-haspopup="menu"
+              aria-expanded={dueOpen || undefined}
+              aria-label={t(`Fälligkeit von ${title}: ${dueLabel(r.due)}`, `Due date of ${title}: ${dueLabel(r.due)}`)}
+              title={t("Datum ändern oder entfernen", "Change or remove the date")}
+              disabled={busy}
+              onClick={(e) => onDue(e.currentTarget)}
+            >
+              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+              {dueLabel(r.due)}
+            </button>
+          ) : (
+            <span className={`task-due task-due-${dueState(r.due, checked)} m-0`}>
+              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
+              {dueLabel(r.due)}
+            </span>
+          ))}
       </span>
+      {bell}
       {properties}
       {children}
     </li>
@@ -282,8 +320,13 @@ export function RecordRow({
 }
 
 // The record's main part (a button; a block while its title is edited).
-const RECORD_MAIN =
-  "display-grid grid-cols-[minmax(0,1fr)] justify-stretch [justify-items:start] gap-[0.1875rem] min-w-0 p-0 text-foreground text-left focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2";
+// Narrow, and always in the start page's widget (#1110), it spans both
+// lines and lays the title and the database into the row's columns, with
+// the row's gaps (RECORD_ROW, RECORD_ROW_COMPACT in task-classes.ts).
+const RECORD_MAIN_BASE =
+  "display-grid justify-stretch [justify-items:start] min-w-0 p-0 text-foreground text-left focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2";
+const RECORD_MAIN = `${RECORD_MAIN_BASE} grid-cols-[minmax(0,1fr)] gap-[0.1875rem] tasks-narrow:row-start-1 tasks-narrow:row-end-3 tasks-narrow:col-[2/-1] tasks-narrow:grid-cols-subgrid tasks-narrow:grid-rows-subgrid tasks-narrow:gap-x-1.5 tasks-narrow:gap-y-2 tasks-narrow:items-center`;
+const RECORD_MAIN_COMPACT = `${RECORD_MAIN_BASE} row-start-1 row-end-3 col-[2/-2] grid-cols-subgrid grid-rows-subgrid gap-x-2 gap-y-0.5 items-center`;
 const RECORD_TITLE_BASE = "max-w-full overflow-hidden [-webkit-box-orient:vertical] font-medium leading-[1.4] wrap-anywhere";
 const RECORD_TITLE = `${RECORD_TITLE_BASE} [display:-webkit-box] [-webkit-line-clamp:2] [line-clamp:2]`;
 const RECORD_TITLE_EDITING = `${RECORD_TITLE_BASE} flex items-baseline gap-1.25 w-full [-webkit-line-clamp:none] [line-clamp:none] [&>textarea]:flex-auto`;

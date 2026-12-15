@@ -87,7 +87,7 @@ export async function loadView(user: Identity, page: Page, viewKey?: string, now
     shown,
     views,
     view,
-    rows: queryRows(await visibleRows(user, page, rows), fields, view, "", related, relatedSchemas, now),
+    rows: queryRows(await visibleRows(user, page, rows), fields, view, "", related, relatedSchemas, now, { me: user.id }),
     settings: parse(raw.settings, undefined),
   };
 }

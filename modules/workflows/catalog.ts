@@ -291,6 +291,13 @@ const NODE_TEXT = {
     name: ["Vorlage anwenden", "Apply template"],
     description: ["Wendet eine Eintragsvorlage auf einen Eintrag an.", "Applies a record template to a record."],
   },
+  "action.record.reply": {
+    name: ["Antwort an Anfragende", "Reply to requester"],
+    description: [
+      "Schickt der anfragenden Person eines Eintrags eine Antwort per E-Mail – wie „Antwort an Anfragende“ im Kommentarfeld, als die Person, die den Workflow aktiviert hat. Braucht eine E-Mail-Eingangsadresse mit „Antworten an Anfragende“.",
+      "Sends the requester of a record a reply by e-mail – like “Reply to requester” in the comment box, as the person who activated the workflow. Needs an inbound e-mail address with “Replies to requesters”.",
+    ],
+  },
   "action.page.create": {
     name: ["Seite anlegen", "Create page"],
     description: [
@@ -804,6 +811,23 @@ export const NODE_TYPES: NodeSpec[] = [
     }),
     ports: out,
     outputs: [recordOut(), { key: "before", label: OUT.before, type: "object" }],
+  }),
+  // "Antwort an Anfragende" (#1092): a reply comment that goes out by
+  // e-mail (modules/capture/requester-mail.ts), through comment.create as the runner –
+  // the same rights, limits and mail as in the comment box.
+  spec({
+    type: "action.record.reply",
+    category: "records",
+    icon: "ChatTeardropText",
+    inline: false,
+    config: z.object({
+      // Empty: the triggering record; else a placeholder or a record id.
+      record: shortTmpl.default(""),
+      // Plain text with placeholders; empty is caught by the check ("no_reply_text").
+      message: z.string().max(5_000).default(""),
+    }),
+    ports: out,
+    outputs: [recordOut(), { key: "sent", label: OUT.sent, type: "number" }],
   }),
   spec({
     type: "action.record.find",

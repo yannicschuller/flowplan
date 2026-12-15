@@ -51,6 +51,8 @@ export async function updateDatabaseSettings(user: Identity, page: Page, fields:
     if ("mentionColor" in patch) throw new HttpError(400, "Erwähnungen lassen sich nur nach einer Auswahl-Eigenschaft färben.");
     delete next.mentionColor;
   }
+  // A switch is stored only while on (#1090: lockComments).
+  if (next.lockComments === false) delete next.lockComments;
   // Rules replaced by a workflow stay as they were (only removing them is
   // possible); nobody marks a rule as replaced but the server.
   next.automations = next.automations?.map((a) => {

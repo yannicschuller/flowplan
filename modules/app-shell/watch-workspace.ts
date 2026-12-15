@@ -9,6 +9,8 @@ import type { Identity } from "@/modules/shared/types";
 registerChatModules({
   readableChats: async () => (await import("@/modules/chat/chat-access")).readableChats,
   chatCalls: async () => await import("@/modules/chat/chat-calls"),
+  // A meeting's readers (#953), also on an instance that has not loaded them yet.
+  meetingCalls: async () => await import("@/modules/calls/call-context"),
 });
 
 // A tab of `user` follows `workspaceId`; returns the function that stops it.

@@ -217,6 +217,7 @@ export function registerCallReaders(kind: string, readers: CallReaders) {
 type ChatModules = {
   readableChats?: () => Promise<(user: Identity, workspaceId: string, channelIds: string[]) => Promise<string[]>>;
   chatCalls?: () => Promise<object>;
+  meetingCalls?: () => Promise<object>;
 };
 const chatModules = (hub.flowplanLiveChat ??= {});
 export function registerChatModules(modules: ChatModules) {
@@ -445,6 +446,8 @@ async function readableCalls(listener: Listener, keys: string[], pages: Page[]) 
   }
   // The chat's conversations register their readers when first needed.
   if ((byKind.has("channel") || byKind.has("direct")) && !callReaders.has("channel")) await chatModule("chatCalls")();
+  // A meeting's readers (#953), also on an instance that has not loaded them yet.
+  if (byKind.has("meeting") && !callReaders.has("meeting")) await chatModule("meetingCalls")();
   for (const [kind, ids] of byKind) {
     const readers = callReaders.get(kind);
     if (readers) for (const id of await readers(listener.user, ids, listener.workspaceId)) out.push(`${kind}:${id}`);

@@ -120,6 +120,8 @@ const includes = [
   "modules/platform/workers/*.mjs",
   "modules/platform/db-driver/postgres-schema.json",
   "release-notes/*.json",
+  // …and the next release's fragments, until the release collects them.
+  "release-notes/unreleased/*.json",
   "node_modules/emojibase-data/en/{data,shortcodes/iamcal,shortcodes/github}.json",
   "node_modules/emojibase-data/de/{data,messages,shortcodes/cldr}.json",
   "node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.mjs",

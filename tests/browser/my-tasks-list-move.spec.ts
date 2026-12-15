@@ -99,11 +99,22 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
     await expect(row(page, "Ohne Datum", moved)).not.toHaveClass(/dragging/);
     await expect.poll(dueOnServer).toBe(null);
     // Ohne Datum → Später, a group still empty: it shows while dragging.
-    await expect(group(page, "Später")).toHaveCount(0);
-    await drag(page, row(page, "Ohne Datum", moved), () => group(page, "Später"));
+    // The demo account is shared by the specs (and by this spec's retry):
+    // tasks of others may already fill a group, so "empty" is checked where
+    // it is – an empty group to drop in is .drop-only.
+    const laterEmpty = (await group(page, "Später").count()) === 0;
+    await drag(
+      page,
+      row(page, "Ohne Datum", moved),
+      () => group(page, "Später"),
+      async () => {
+        if (laterEmpty) await expect(group(page, "Später")).toHaveClass(/\bdrop-only\b/);
+      },
+    );
     await expect(row(page, "Später", moved)).toBeVisible();
     await expect.poll(dueOnServer).toBe(shift(today, 8));
     // Within its own group nothing changes: no target, the empty places go again.
+    const nextEmpty = (await group(page, "Nächste 7 Tage").count()) === 0;
     const own = row(page, "Später", moved);
     await expect(own).toHaveAttribute("draggable", "true");
     const box = (await own.locator(".my-task-text").boundingBox())!;
@@ -111,9 +122,12 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
     await page.mouse.down();
     await page.mouse.move(box.x + 30, box.y + box.height / 2 + 6, { steps: 4 });
     await expect(group(page, "Nächste 7 Tage")).toBeVisible();
+    if (nextEmpty) await expect(group(page, "Nächste 7 Tage")).toHaveClass(/\bdrop-only\b/);
     await expect(group(page, "Später")).not.toHaveClass(/\bover\b/);
     await page.mouse.up();
-    await expect(group(page, "Nächste 7 Tage")).toHaveCount(0);
+    await expect(page.locator(".my-tasks-group.drop-only")).toHaveCount(0);
+    if (nextEmpty) await expect(group(page, "Nächste 7 Tage")).toHaveCount(0);
+    await expect(row(page, "Später", moved)).not.toHaveClass(/dragging/);
     await expect.poll(dueOnServer).toBe(shift(today, 8));
 
     // From the keyboard: "Verschieben nach …" → Heute. The button is

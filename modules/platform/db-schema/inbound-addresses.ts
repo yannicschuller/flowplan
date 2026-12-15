@@ -15,4 +15,7 @@ export const inboundAddressesTable = pgTable("inbound_addresses", {
   last_received_at: bigint({ mode: "number" }),
   last_error: text(),
   received: bigint({ mode: "number" }).notNull().default(sql`0`),
+  replies: bigint({ mode: "number" }).notNull().default(sql`0`),
+  requester_field: text(),
+  replies_unknown: bigint({ mode: "number" }).notNull().default(sql`0`),
 });

@@ -6,6 +6,7 @@
 // Configured providers come first, followed by the password form when available.
 import { AuthNotice, authMessage, authRefusal } from "./auth-action";
 import { useHydrated } from "@tanstack/react-router";
+import { useBrand } from "@/modules/ui/ui/brand-logo";
 import { formReturnPath, loginReturnPath } from "@/modules/ui/page-location";
 import { z } from "zod/mini";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
@@ -145,6 +146,8 @@ export default function Login({
 }: Props) {
   const t = useT();
   const hydrated = useHydrated();
+  // A domain profile's name over the instance's (#1127, modules/publishing/branding.ts).
+  const brandName = useBrand().name;
   // The password form: accounts with e-mail and password, or the LDAP directory.
   const passwordForm = localLogin || ldap;
   const [mode, setMode] = useState<Mode>(initialMode || (firstAccount ? "register" : "signin"));
@@ -629,7 +632,7 @@ export default function Login({
             {entering ? (busy === "register" ? t("Konto wird erstellt …", "Creating account …") : t("Anmeldung läuft …", "Signing in …")) : ""}
           </p>
           <h1 className="auth-login-heading">{title.join(" ")}</h1>
-          {(instanceName || !firstAccount) && <p className="login-instance auth-login-subheading">{instanceName || "K-Note"}</p>}
+          {(brandName || instanceName || !firstAccount) && <p className="login-instance auth-login-subheading">{brandName || instanceName || "K-Note"}</p>}
           {restoring ? null : mode === "register" && firstAccount ? (
             <p>
               {t(

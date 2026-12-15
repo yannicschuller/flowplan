@@ -22,6 +22,7 @@ export default function PageCommentForm({
   submitLabel,
   initialText = "",
   initialFiles,
+  extra,
 }: {
   pageId: string;
   rowId?: string;
@@ -30,6 +31,9 @@ export default function PageCommentForm({
   // What was typed, dropped or pasted into the field before.
   initialText?: string;
   initialFiles?: Dropped;
+  // More fields of the command: "Antwort an Anfragende" (#1093) sends
+  // `kind: "external_reply"`.
+  extra?: Record<string, unknown>;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ body: string; content: CommentNode | null }>({ body: initialText, content: null });
@@ -41,12 +45,12 @@ export default function PageCommentForm({
         e.preventDefault();
         if (!ready) return;
         const sent = draft;
-        const scope = commentSendScope(pageId, rowId);
+        const scope = `${commentSendScope(pageId, rowId)}${extra?.kind ? `:${String(extra.kind)}` : ""}`;
         const content = sent.content || plainCommentContent(sent.body);
         setDraft({ body: "", content: null });
         const result = await act(
           keyed(
-            { action: "comment.create", pageId, ...(!!rowId && { rowId }), body: sent.body, content },
+            { action: "comment.create", pageId, ...(!!rowId && { rowId }), ...extra, body: sent.body, content },
             draftKey(scope, JSON.stringify(content)),
           ),
         );

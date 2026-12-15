@@ -1,0 +1,114 @@
+---
+keywords: end-to-end, e2e, encryption, password, private, protected page, protection password, lock a page
+---
+
+# Encrypted spaces
+
+An encrypted space is meant for journals, passwords and other confidential notes. Content, files and – if you choose – titles are encrypted and decrypted in your browser. The server – and with it the operators, backups and the storage provider – only sees ciphertext.
+
+## What is protected – and what is not
+
+| | Encrypted |
+| --- | --- |
+| Text of the documents | yes |
+| Files and images in the documents | yes, including file name and type |
+| Page titles | only with **Encrypt titles** when creating the space |
+| Page structure, icons, times, sizes | no |
+| Name of the space and who is a member | no |
+
+The encryption protects against reading along on the server and in backups. It does **not** protect against a server that deliberately serves modified program code: a web app runs the code the server sends. If you do not trust the operator of an instance at all, do not edit confidential data on that instance.
+
+## Set up your keys
+
+With your first encrypted space – or under **Settings → Account & security → End-to-end encryption** – you set up your keys:
+
+::: steps
+
+1. Choose a **passphrase** (at least 10 characters, ideally a whole sentence). It is not your sign-in password and never leaves your browser.
+2. Keep the **recovery key** safe: 52 characters in groups of four, to **Download** or **Print**. Setup only completes once you confirm you have stored it safely.
+
+:::
+
+> [!WARNING]
+> whoever loses the passphrase **and** the recovery key loses access to their encrypted data. Neither the administrators nor the operator can restore it – the server never saw the keys.
+
+Under **Settings → Account & security → End-to-end encryption** you can change the passphrase and create a new recovery key (the old one stops working). Only if both are lost: **Reset keys …** at the very bottom, in the **Danger zone**. Afterwards a member has to give you access to each encrypted space again.
+
+## Unlock and automatic locking
+
+Encrypted pages first show **Unlock**. With the passphrase (or the recovery key plus a new passphrase) you decrypt your keys – only in this browser tab and only in memory. Reloading, **Lock now** or a period without activity (15 minutes by default, adjustable to 5, 15, 30 or 60) locks again. No readable copy stays on the device; that is why encrypted pages cannot be edited offline.
+
+## Create a space
+
+**Add space** → name → tick **Encrypted space**, optionally **Encrypt titles** → **Create space**. An encrypted space is always private. In the sidebar it carries a green lock.
+
+Encrypted spaces hold **documents only**. Databases, whiteboards, dashboards and journals are not possible here (yet) – write a journal as documents, e.g. one page per month.
+
+## Members
+
+The lock next to the space name (or **Members** on a page) opens **Members and keys**:
+
+- **Add**: owners of the space or of the workspace give a member the key (**Give key**). This works only while unlocked, and only for people who have already set up their own keys. New members also read all older content.
+- **Remove** or **Leave space**: the space gets a new key right away; the removed person cannot read new content. **What they could decrypt before, they may have kept** – old content is not re-encrypted. Whoever is removed from the workspace loses the keys as well.
+
+## What does not work in encrypted spaces
+
+Everything that would need the server to read the content is switched off here and refused by the server:
+
+- Search, AI, previews, "Related pages" and unlinked mentions
+- Comments and text comments, mentions with notifications
+- Share links, sharing single pages and publishing
+- Version history, templates, duplicating, moving to other spaces (in or out)
+- [Tags and page properties](/page-tags#tags-and-properties)
+- Export as PDF, DOCX, EPUB, server-side Markdown, Git export
+- Webhooks only receive the page ID, MCP clients only metadata
+
+## Export and backup
+
+The editor offers two ways:
+
+- **Markdown (decrypted)**: the browser turns the page into Markdown and saves the file – the plaintext does not pass through the server.
+- **Encrypted archive**: all pages of the space as ciphertext, plus your encrypted space keys and your key secured with passphrase and recovery key. Without passphrase or recovery key it is unreadable.
+
+Regular instance backups also contain encrypted spaces only as ciphertext.
+
+## Protected pages {since=0.13.4}
+
+Not every confidential page needs an encrypted space. A **protected page** sits in a normal space and opens only with the space's **protection password** or a passkey – much like locked notes on the iPhone. Databases, whiteboards and everything else work there as usual.
+
+> [!WARNING]
+> Protected pages protect against prying eyes but are **not encryption**: the server stores the content in plain text, and anyone with access to the server or its backups can read it. For real encryption use an [encrypted space](#create-a-space).
+
+### Set a protection password
+
+Under **Manage space → Protection password**, whoever manages the space – its owner and the workspace's owners – sets a password of at least 8 characters. Changing and removing it needs the current password; after a change every other session is locked again. Once the password is removed, every protected page of the space is open again.
+
+### Protect a page
+
+Anyone who may edit a page chooses **Protect page** in the page menu or in the sidebar's context menu. This works for documents, databases, whiteboards, notebooks and dashboards and covers everything below: sub-pages, records and their documents. In the sidebar the page carries a lock, its title stays visible. **Remove protection** works only while the space is unlocked.
+
+Protecting a page revokes every share link and publication of the page and the pages below it and switches off public forms of its databases. New ones cannot be created – not even while the space is unlocked.
+
+### Unlock
+
+A protected page first shows **This page is protected**. With the protection password or **Unlock with passkey** the whole space opens for this session – in this browser or this app, not on your other devices. It stays open until no protected page was opened for 15 minutes, or until you choose **Lock now** in the page menu.
+
+The passkey has to recognise you: Face ID, Touch ID, Windows Hello, a fingerprint or the device PIN. A security key that only checks for a touch does not do. You add a passkey under **Settings → Account & security → Passkeys**. In the app for iPhone, iPad and Android only the password works, because its window offers no passkeys; the desktop app offers the passkey where its window can use passkeys (Windows Hello, Touch ID in newer versions for the Mac), otherwise only the password as well.
+
+After five wrong passwords there is a five-minute pause, after twenty in a day it stops until the next day. When someone enters a wrong password five times, the space's owner and the person who set the password are notified.
+
+If the password is forgotten, workspace owners remove it on the lock screen with **Reset protection password**. They confirm this once more – with their password, a code from the authenticator app, a passkey or a fresh sign-in. The reset is recorded in the activity log and the security log, and whoever set the password is notified.
+
+### What stays locked
+
+While the space is not unlocked, the server delivers none of the content: not the page, nor its sub-pages, records and files, no previews, backlinks, comments, versions or exports, no content archive and no duplicating. Always – even while unlocked:
+
+- Search finds protected pages only by their title. Text, records, comments and files never go into the search index.
+- The AI does not read them, nor do workflows; notifications about them show no text.
+- API tokens and MCP get nothing of them: they cannot unlock and receive “This page is protected”.
+- The offline copy on the device does not contain them.
+- They can only be moved to a space with a protection password, and copies of protected pages are protected again.
+
+## Technical details
+
+X25519 key pairs, AES-256-GCM, PBKDF2-SHA256 with 600,000 iterations for the passphrase, all through the browser's WebCrypto interface (current versions of Chrome, Edge, Firefox and Safari). The full design with the threat model is in [`docs/e2ee-design.md`](https://github.com/yannicschuller/flowplan/blob/main/docs/e2ee-design.md).

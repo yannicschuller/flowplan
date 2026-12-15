@@ -2,12 +2,18 @@
 // Settings → Allgemein (workspace) → "E-Mail-Eingang": addresses that turn incoming
 // mail into pages or records (modules/capture/inbound-mail.ts). Owners create them with
 // a target, allowed senders and an optional signing key, copy the webhook
-// URL (or the IMAP address), rotate the token and remove them.
+// URL (or the IMAP address), rotate the token and remove them. #1093: the
+// allow-list takes whole domains and, explicitly, everyone (limits per
+// sender, the sender check, a review list); a database target can switch
+// on replies to requesters (the sender goes into the requester property,
+// records answer by e-mail; only to addresses that wrote in, unless
+// "Antworten auch an neu eingetragene Adressen" is on). Held-back mail waits below its address for an
+// owner to approve or reject it.
 import { displayDateTime } from "@/modules/shared/display-date";
 import { useCallback, useRef, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { ArrowsClockwise, Copy, EnvelopeSimple, Plus, Trash } from "@phosphor-icons/react";
+import { ArrowsClockwise, Check, Copy, EnvelopeSimple, PencilSimple, Plus, Trash, X } from "@phosphor-icons/react";
 import { tr } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { Page } from "@/modules/shared/types";
@@ -30,16 +36,34 @@ type Address = {
   lastReceivedAt: number | null;
   lastError: string | null;
   received: number;
+  everyone?: boolean;
+  replies?: boolean;
+  requesterField?: string | null;
+  requesterFieldId?: string | null;
+  repliesUnknown?: boolean;
+  emailFields?: { id: string; name: string }[];
+  review?: { id: string; kind: "new" | "answer"; reason: "auth" | "requester"; sender: string; subject: string; receivedAt: number }[];
 };
-type Listing = { imap: boolean; domain: string; addresses: Address[] };
+type Listing = { imap: boolean; domain: string; replyMail?: boolean; addresses: Address[] };
 
 const when = (ms: number | null) =>
   ms ? displayDateTime(new Date(ms)) : tr("noch nie", "never yet");
 
 type InboundProps = { workspaceId: string; pages: Page[]; onError: (message: string) => void };
 type InboundAction =
-  | { action: "inbound.save"; pageId: string; label: string; senders: string[]; secret?: string }
-  | { action: "inbound.rotate" | "inbound.delete"; id: string };
+  | {
+      action: "inbound.save";
+      id?: string;
+      pageId: string;
+      label: string;
+      senders: string[];
+      secret?: string;
+      replies: boolean;
+      requesterField?: string | null;
+      repliesUnknown?: boolean;
+    }
+  | { action: "inbound.rotate" | "inbound.delete"; id: string }
+  | { action: "inbound.review"; id: string; review: string; decision: "approve" | "reject" };
 
 export function InboundMailSettings(props: InboundProps) {
   return <WorkspaceAddresses key={props.workspaceId} {...props} />;
@@ -52,6 +76,12 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
   const [label, setLabel] = useState("");
   const [senders, setSenders] = useState("");
   const [secret, setSecret] = useState("");
+  const [everyone, setEveryone] = useState(false);
+  const [replies, setReplies] = useState(false);
+  const [requesterField, setRequesterField] = useState("");
+  const [repliesUnknown, setRepliesUnknown] = useState(false);
+  // The address being changed (null: a new one).
+  const [editing, setEditing] = useState<Address | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [reload, setReload] = useState(0);
@@ -59,7 +89,7 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
   const pending = useRef(false);
   const liveErrorRef = useLiveRef(onError);
   const targets = pages.filter((p) => p.workspace_id === workspaceId && !p.deleted_at && !p.synced && !p.journal_date && (p.kind === "document" || p.kind === "database" || p.kind === "workflow"));
-  const canCreate = !!data && targets.some((p) => p.id === pageId) && !!senders.trim();
+  const canCreate = !!data && targets.some((p) => p.id === pageId) && (!!senders.trim() || everyone);
   const load = useCallback((signal: AbortSignal) =>
     api<Listing>(`/api/inbound-mail?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
   useAbortableTask(load, {
@@ -88,12 +118,7 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
     try {
       await api("/api/command", { workspaceId, ...body });
       if (!liveErrorRef.current) return;
-      if (body.action === "inbound.save") {
-        setLabel("");
-        setSenders("");
-        setSecret("");
-        setAdding(false);
-      }
+      if (body.action === "inbound.save") reset();
       refresh();
     } catch (error) {
       pending.current = false;
@@ -109,6 +134,31 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
     }
   }
   const unexpectedError = () => liveErrorRef.current?.(friendlyError(null));
+  const reset = () => {
+    setLabel("");
+    setSenders("");
+    setSecret("");
+    setEveryone(false);
+    setReplies(false);
+    setRequesterField("");
+    setRepliesUnknown(false);
+    setEditing(null);
+    setAdding(false);
+  };
+  const edit = (a: Address) => {
+    setEditing(a);
+    setPageId(a.pageId);
+    setLabel(a.label);
+    setSenders(a.senders.filter((x) => x !== "*").join(", "));
+    setSecret("");
+    setEveryone(!!a.everyone);
+    setReplies(!!a.replies);
+    setRequesterField(a.requesterFieldId || "");
+    setRepliesUnknown(!!a.repliesUnknown);
+    setAdding(true);
+  };
+  const targetKind = targets.find((p) => p.id === pageId)?.kind;
+  const emailFields = editing && editing.pageId === pageId ? editing.emailFields || [] : [];
   const form = (
     <form
       method="post"
@@ -119,10 +169,13 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
         if (!canCreate) return;
         act({
           action: "inbound.save",
+          ...(!!editing && { id: editing.id }),
           pageId,
           label: label.trim(),
-          senders: senders.split(/[\s,;]+/).filter(Boolean),
+          senders: [...(everyone ? ["*"] : []), ...senders.split(/[\s,;]+/).filter(Boolean)],
           ...(!!secret.trim() && { secret: secret.trim() }),
+          replies: targetKind === "database" && replies,
+          ...(targetKind === "database" && replies && { requesterField: requesterField || null, repliesUnknown }),
         }).catch(unexpectedError);
       }}
     >
@@ -144,20 +197,76 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
       </div>
       <div className="ws-field display-grid gap-fixed-6 min-w-0">
         <label htmlFor="inbound-senders">{t("Erlaubte Absender", "Allowed senders")}</label>
-        <input disabled={busy} id="inbound-senders" required value={senders} onChange={(e) => setSenders(e.target.value)} placeholder="firma.de, ada@example.org" aria-describedby="inbound-senders-hint" />
-        <small id="inbound-senders-hint">{t("Adressen oder Domains, durch Komma getrennt.", "Addresses or domains, separated by commas.")}</small>
+        <input disabled={busy} id="inbound-senders" required={!everyone} value={senders} onChange={(e) => setSenders(e.target.value)} placeholder="@firma.de, ada@example.org" aria-describedby="inbound-senders-hint" />
+        <small id="inbound-senders-hint">{t("Adressen oder ganze Domains (@firma.de), durch Komma getrennt.", "Addresses or whole domains (@company.com), separated by commas.")}</small>
       </div>
+      <label className="ws-check">
+        <input type="checkbox" disabled={busy} checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />
+        <span>
+          {t("Alle Absender annehmen", "Accept every sender")}
+          <small>
+          {t(
+            "Für eine öffentliche Support-Adresse. Jeder Absender hat eigene Limits; E-Mails ohne bestandene Absenderprüfung (SPF/DKIM) landen zur Prüfung unten bei der Adresse. Absender aus der Liste kommen ohne Prüfung durch.",
+            "For a public support address. Each sender has its own limits; e-mails without a passed sender check (SPF/DKIM) wait for review below the address. Senders on the list get in without review.",
+          )}
+          </small>
+        </span>
+      </label>
+      {targetKind === "database" && (
+        <>
+          <label className="ws-check">
+            <input type="checkbox" disabled={busy} checked={replies} onChange={(e) => setReplies(e.target.checked)} />
+            <span>
+            {t("Antworten an Anfragende", "Replies to requesters")}
+            <small>
+            {t(
+              "Die Absenderadresse kommt in eine E-Mail-Eigenschaft. Wer einen Eintrag bearbeiten darf, kann im Kommentarfeld „Antwort an Anfragende“ wählen: Der Kommentar geht per E-Mail an diese Adresse, die Antwort kommt als Kommentar zurück.",
+              "The sender's address goes into an e-mail property. Whoever may edit a record can choose “Reply to requester” in the comment box: the comment goes by e-mail to that address, the answer comes back as a comment.",
+            )}
+            {data && !data.replyMail && ` ${t("Dafür braucht die Instanz den E-Mail-Versand (SMTP) und INBOUND_MAIL_DOMAIN.", "This needs outgoing mail (SMTP) and INBOUND_MAIL_DOMAIN on the instance.")}`}
+            </small>
+            </span>
+          </label>
+          {replies && (
+            <div className="ws-field display-grid gap-fixed-6 min-w-0">
+              <label htmlFor="inbound-requester">{t("Eigenschaft für die anfragende Person", "Property for the requester")}</label>
+              <Select id="inbound-requester" disabled={busy} value={requesterField} onChange={(e) => setRequesterField(e.target.value)}>
+                <option value="">{t("„Anfragende Person“ (wird angelegt, falls nötig)", "“Requester” (created if needed)")}</option>
+                {emailFields.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          {replies && (
+            <label className="ws-check">
+              <input type="checkbox" disabled={busy} checked={repliesUnknown} onChange={(e) => setRepliesUnknown(e.target.checked)} />
+              <span>
+                {t("Antworten auch an neu eingetragene Adressen", "Replies also to newly entered addresses")}
+                <small>
+                  {t(
+                    "Sonst gehen Antworten nur an Adressen, die schon an diese Adresse geschrieben oder ein Formular der Datenbank abgeschickt haben. Die erste Antwort an jede neu eingetragene Adresse steht im Audit-Log.",
+                    "Otherwise replies only go to addresses that already wrote to this address or sent a form of the database. The first reply to each newly entered address is noted in the audit log.",
+                  )}
+                </small>
+              </span>
+            </label>
+          )}
+        </>
+      )}
       <div className="ws-field display-grid gap-fixed-6 min-w-0">
         <label htmlFor="inbound-secret">{t("Signaturschlüssel (optional)", "Signing key (optional)")}</label>
         <input disabled={busy} id="inbound-secret" value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" aria-describedby="inbound-secret-hint" />
         <small id="inbound-secret-hint">{t("Für die HMAC-Prüfung des Webhooks.", "For the HMAC check of the webhook.")}</small>
       </div>
       <div className="ws-form-actions">
-        <button type="button" className="button" onClick={() => setAdding(false)} disabled={busy}>
+        <button type="button" className="button" onClick={reset} disabled={busy}>
           {t("Abbrechen", "Cancel")}
         </button>
         <button className="button primary" disabled={busy || !canCreate}>
-          {t("Adresse anlegen", "Create address")}
+          {editing ? t("Speichern", "Save") : t("Adresse anlegen", "Create address")}
         </button>
       </div>
     </form>
@@ -214,8 +323,10 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
                   {data.imap && a.email && <code>{a.webhookUrl}</code>}
                   <small>
                     {(a.target.kind === "database" ? t("Datenbank", "Database") : a.target.kind === "workflow" ? t("Workflow", "Workflow") : t("Seite", "Page")) + `: ${a.target.title || t("Ohne Titel", "Untitled")} · `}
-                    {t("Absender", "Senders")}: {a.senders.join(", ")}
+                    {t("Absender", "Senders")}: {[...(a.everyone ? [t("alle", "everyone")] : []), ...a.senders.filter((x) => x !== "*")].join(", ")}
                     {a.signed ? ` · ${t("signiert", "signed")}` : ""}
+                    {a.replies ? ` · ${t("Antworten an Anfragende", "Replies to requesters")}${a.requesterField ? ` (${a.requesterField})` : ""}` : ""}
+                    {a.repliesUnknown ? ` · ${t("auch an neu eingetragene Adressen", "also to newly entered addresses")}` : ""}
                   </small>
                   <small>
                     {t(`${a.received} empfangen, zuletzt ${when(a.lastReceivedAt)}`, `${a.received} received, last ${when(a.lastReceivedAt)}`)}
@@ -223,6 +334,9 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
                   </small>
                 </div>
                 <span className="ws-item-controls min-w-0">
+                  <button type="button" className="icon-button" title={t("Bearbeiten", "Edit")} aria-label={t("E-Mail-Eingang bearbeiten", "Edit inbound address")} disabled={busy} onClick={() => edit(a)}>
+                    <PencilSimple size={18} />
+                  </button>
                   <button type="button" className="icon-button" title={t("Adresse kopieren", "Copy address")} aria-label={t("Adresse kopieren", "Copy address")} disabled={busy} onClick={() => copy(address).catch(unexpectedError)}>
                     <Copy size={18} />
                   </button>
@@ -255,6 +369,35 @@ function WorkspaceAddresses({ workspaceId, pages, onError }: InboundProps) {
                     <Trash size={18} />
                   </button>
                 </span>
+                {!!a.review?.length && (
+                  <div className="inbound-review col-start-2 -col-end-1 display-grid gap-1 text-sm [&>small]:text-secondary-text">
+                    <strong>{t(`Zur Prüfung (${a.review.length})`, `For review (${a.review.length})`)}</strong>
+                    <small>{t("Zurückgehaltene E-Mails, 14 Tage lang. Annehmen legt sie ab, als wären sie durchgekommen; Ablehnen verwirft sie.", "Held-back e-mails, for 14 days. Approving files them as if they had passed; rejecting drops them.")}</small>
+                    <ul className="mx-0 mt-1 mb-0 list-none p-0" aria-label={t("Zur Prüfung", "For review")}>
+                      {a.review.map((r) => (
+                        <li key={r.id} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-border px-0 py-1.5">
+                          <span className="display-grid min-w-0 shrink grow basis-55 wrap-anywhere [&_small]:text-secondary-text">
+                            <span>{r.sender}</span>
+                            <small>
+                              {r.subject || t("(ohne Betreff)", "(no subject)")} · {when(r.receivedAt)} ·{" "}
+                              {r.reason === "requester"
+                                ? t("Antwort von jemand anderem als der anfragenden Person", "Answer from someone other than the requester")
+                                : r.kind === "answer"
+                                  ? t("Antwort, Absenderprüfung fehlgeschlagen", "Answer, sender check failed")
+                                  : t("Absenderprüfung nicht bestanden", "Sender check not passed")}
+                            </small>
+                          </span>
+                          <button type="button" className="button compact" disabled={busy} onClick={() => act({ action: "inbound.review", id: a.id, review: r.id, decision: "approve" }).catch(unexpectedError)}>
+                            <Check aria-hidden /> {t("Annehmen", "Approve")}
+                          </button>
+                          <button type="button" className="button compact" disabled={busy} onClick={() => act({ action: "inbound.review", id: a.id, review: r.id, decision: "reject" }).catch(unexpectedError)}>
+                            <X aria-hidden /> {t("Ablehnen", "Reject")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </li>
             );
           })}

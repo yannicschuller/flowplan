@@ -67,7 +67,11 @@ import "@/app/database-phone.css"
 import "@/app/block-display.css"
 import "@/app/home-tasks-widget.css"
 import "@/app/postpone-options.css"
+import "@/app/consent-embed.css"
 import "@/app/checklist-view.css"
+import "@/app/record-activity.css"
+import "@/app/desktop-chrome.css"
+import "@/app/branding.css"
 import { translate } from "@/modules/i18n/i18n"
 import { LocaleProvider } from "@/modules/i18n/ui/i18n"
 import { PdfViewerHost } from "@/modules/pdf/ui/pdf-viewer"
@@ -95,8 +99,10 @@ import type { QueryClient } from "@tanstack/react-query"
 import { loadDocument } from "../server/document"
 import AppError from "@/app/error"
 import { BrandMark } from "@/modules/ui/ui/brand-mark"
+import { BrandProvider } from "@/modules/ui/ui/brand-logo"
 import { HistoryBackLink } from "@/modules/app-shell/ui/history-back-link"
 const readDocument = createServerOnlyFn(loadDocument)
+const DEFAULT_CLIENT_BRAND = { name: "", logo: null, appName: "K-Note" }
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: () => readDocument(),
   staleTime: Infinity,
@@ -111,28 +117,50 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
         { name: "description", content: data?.description },
 
-        { name: "application-name", content: "K-Note" },
+        { name: "application-name", content: data?.appName },
         { name: "apple-mobile-web-app-capable", content: "yes" },
-        { name: "apple-mobile-web-app-title", content: "K-Note" },
+        { name: "apple-mobile-web-app-title", content: data?.appName },
         { name: "apple-mobile-web-app-status-bar-style", content: "default" },
         { name: "theme-color", media: "(prefers-color-scheme: light)", content: "#ffffff" },
         { name: "theme-color", media: "(prefers-color-scheme: dark)", content: "#202020" },
         { property: "og:type", content: "website" },
-        { property: "og:site_name", content: "K-Note" },
+        { property: "og:site_name", content: data?.siteName },
         { property: "og:title", content: data?.title },
         { property: "og:description", content: data?.description },
         { property: "og:locale", content: data?.langTag },
-        { property: "og:image", content: data?.origin + "/opengraph-image" },
-        { name: "twitter:card", content: "summary_large_image" },
+        // With an own icon (#1127) the preview shows it instead of K-Note's picture.
+        ...(data?.icons
+          ? [
+              { property: "og:image", content: data.origin + data.icons.png512 },
+              { property: "og:image:width", content: "512" },
+              { property: "og:image:height", content: "512" },
+              { property: "og:image:alt", content: data.appName },
+              { name: "twitter:card", content: "summary" },
+              { name: "twitter:image", content: data.origin + data.icons.png512 },
+            ]
+          : [
+              { property: "og:image", content: data?.origin + "/opengraph-image" },
+              { name: "twitter:card", content: "summary_large_image" },
+              { name: "twitter:image", content: data?.origin + "/opengraph-image" },
+            ]),
         { name: "twitter:title", content: data?.title },
         { name: "twitter:description", content: data?.description },
-        { name: "twitter:image", content: data?.origin + "/opengraph-image" },
       ],
       links: [
         { rel: "manifest", href: "/manifest.webmanifest" },
-        { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
-        { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
-        { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+        // The host's or the instance's own icon (#1127), else K-Note's.
+        ...(data?.icons
+          ? [
+              ...(data.icons.svg ? [{ rel: "icon", type: "image/svg+xml", href: data.icons.svg }] : []),
+              { rel: "icon", type: "image/png", sizes: "32x32", href: data.icons.png32 },
+              { rel: "icon", type: "image/png", sizes: "192x192", href: data.icons.png192 },
+              { rel: "apple-touch-icon", href: data.icons.png180 },
+            ]
+          : [
+              { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
+              { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
+              { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
+            ]),
       ],
     }
   },
@@ -256,6 +284,7 @@ function Document({ children }: { children: React.ReactNode }) {
         {/* The labels the style sheets draw (page break, callouts) in the
             page's language, from the translations (modules/documents/content-labels.ts). */}
         <style data-content-labels="" dangerouslySetInnerHTML={{ __html: contentLabelsCss(translate(locale)) }} />
+        {data?.brandCss && <style data-branding="" dangerouslySetInnerHTML={{ __html: data.brandCss }} />}
       </head>
       <body
         ref={(element) => {
@@ -263,6 +292,7 @@ function Document({ children }: { children: React.ReactNode }) {
         }}
       >
         <LocaleProvider locale={locale}>
+          <BrandProvider brand={data?.clientBrand ?? DEFAULT_CLIENT_BRAND}>
           <NativeAppZoomLock />
           {/* Press feedback under a finger and ticks in the app (#777). */}
           <TouchFeedback />
@@ -279,6 +309,7 @@ function Document({ children }: { children: React.ReactNode }) {
           {/* Copy buttons on a plain-http instance (#62). */}
           <ClipboardFallback />
           <ConfirmHost />
+          </BrandProvider>
         </LocaleProvider>
         <Scripts />
       </body>

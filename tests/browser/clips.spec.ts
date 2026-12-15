@@ -41,6 +41,7 @@ test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×",
   const boot = await (await page.request.get("/api/bootstrap")).json();
   restore = await switchOn(page.request, boot.workspace.id, ["chat"]);
   await page.goto(`${origin}/#home`);
+  await page.getByRole("tab", { name: /^Chat/ }).click(); // the sidebar's Chat tab (#1082)
   const nav = page.locator("[data-chat-nav]");
   await expect(nav).toBeVisible({ timeout: 60_000 });
   await nav.getByRole("link", { name: /^Allgemein/ }).first().click();

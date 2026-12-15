@@ -705,6 +705,44 @@ const pages: Scene[] = [
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
+  // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
+  // or meetings on); on phones in the slide-out sidebar.
+  {
+    id: "sidebar-tab-pages",
+    group: "Pages",
+    title: "Sidebar – Pages tab",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Pages" }).click();
+    },
+  },
+  {
+    id: "sidebar-tab-chat",
+    group: "Pages",
+    title: "Sidebar – Chat tab with filter and “Unread first”",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Chat" }).click();
+      await page.locator("aside.sidebar [data-chat-nav]").waitFor();
+    },
+  },
+  {
+    id: "sidebar-tab-calendar",
+    group: "Pages",
+    title: "Sidebar – Calendar tab: month, today, meetings",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling"] });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar .sidebar-month-grid").waitFor();
+      await page.waitForFunction(() => !document.querySelector("aside.sidebar .sidebar-calendar")?.textContent?.includes("Loading"), undefined, { timeout: 15_000 });
+    },
+  },
   { id: "tasks", group: "Pages", title: "My tasks", path: "#tasks" },
   // "Filters" (#612): a panel below the chip on larger screens, the bottom
   // sheet on phones – the same choices.
@@ -1354,6 +1392,25 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #1095: Google Docs and Drive embeds show a card first (click-to-load,
+    // modules/editor-kit/ui/consent-embed.tsx) – nothing of Google loads.
+    id: "google-embed-card",
+    group: "Documents & editor",
+    title: "Google embed before loading",
+    covers: ["modules/editor-kit/ui/consent-embed.tsx"],
+    steps: async (page, ctx) => {
+      const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      await editorWith(
+        page,
+        ctx,
+        `<p>Quarterly planning</p><div class="consent-embed" data-consent-embed="${doc}" data-title="Roadmap 2027"><a href="${doc}">Roadmap 2027</a></div><div class="consent-embed" data-consent-embed="${sheet}"><a href="${sheet}">Google Sheets</a></div>`,
+        "Planning",
+      );
+      await page.locator(".consent-embed-card").nth(1).waitFor();
+    },
+  },
+  {
     // #804: cropping a picture of a document, the right edge dragged in.
     id: "image-crop",
     group: "Documents & editor",
@@ -1609,6 +1666,8 @@ const databaseScenes: Scene[] = [
       ["chart", "Chart"],
       ["feed", "Feed"],
       ["checklist", "Checklist"],
+      // The form designer – the docs' page on forms shows it (flowplan-docs#914).
+      ["form", "Form"],
     ] as const
   ).map(
     ([id, name]): Scene => ({
@@ -1693,7 +1752,8 @@ const databaseScenes: Scene[] = [
     },
   },
   // A CSV whose columns the database does not have (#779): where each
-  // column goes – a property, a new one, or nowhere. Nothing is imported.
+  // column goes – a property, a new one, the records' content (#1096) or
+  // nowhere. Nothing is imported.
   {
     id: "database-import-mapping",
     group: "Databases",
@@ -1704,7 +1764,7 @@ const databaseScenes: Scene[] = [
       await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
         name: "Expenses.csv",
         mimeType: "text/csv",
-        buffer: Buffer.from("Item,Amount,Paid on,Done,Receipt\nRent,950,2026-11-02,yes,https://example.org/rent\nPower,52.5,2026-11-05,no,\n"),
+        buffer: Buffer.from('Item,Amount,Paid on,Done,Receipt,Content\nRent,950,2026-11-02,yes,https://example.org/rent,"Paid by transfer\nReceipt in the folder"\nPower,52.5,2026-11-05,no,,\n'),
       });
       await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
     },
@@ -1901,6 +1961,96 @@ const databaseScenes: Scene[] = [
     path: recordPath,
     steps: async (page) => {
       await waitDialog(page, "Record");
+    },
+  },
+  // The record's activity beside its comments (#1091): "Alles" shows the
+  // changes (old → new) and a comment, grouped by day.
+  {
+    id: "record-activity",
+    group: "Databases",
+    title: "Record – comments and activity",
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Launch plan" });
+      const read = async () => (await ctx.api.get(`/api/pages/${db}`)).json();
+      const { database } = await read();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          ...database.fields,
+          { id: "state", name: "State", type: "select", options: ["Planned", "In progress", "Done"], optionColors: { Planned: "gray", "In progress": "blue", Done: "green" } },
+          { id: "due", name: "Due", type: "date" },
+          { id: "notes", name: "Notes", type: "text" },
+        ],
+        views: database.views,
+      });
+      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Press release", state: "Planned" } });
+      const update = async (cells: Record<string, unknown>) => {
+        const version = (await read()).rows.find((r: { id: string }) => r.id === row.id).version;
+        await ctx.command({ action: "row.update", pageId: db, rowId: row.id, version, cells });
+      };
+      await update({ state: "In progress", due: "2026-11-20" });
+      await ctx.command({ action: "comment.create", pageId: db, rowId: row.id, body: "Draft is in the shared folder." });
+      await update({ notes: "Quotes from the beta testers still missing; ask the support team for two short statements before Friday." });
+      await ctx.open(`#page=${db}&row=${row.id}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.getByRole("button", { name: "All", exact: true }).click();
+      await record.locator(".record-feed-day .activity-entry").first().waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // Replies to requesters by e-mail (#1093): a record that came in through
+  // an inbound address with replies on – "Intern | Antwort an Anfragende"
+  // above its comment box; and the address in the settings with its
+  // review list (a mail from an unlisted sender of an "everyone" address).
+  {
+    id: "record-requester-reply",
+    group: "Databases",
+    title: "Record – reply to requester",
+    covers: ["modules/comments/ui/record-comment-box.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Service desk" });
+      const { workspaceId } = ctx.ids;
+      await ctx.command({ action: "inbound.save", workspaceId, pageId: db, label: "Support", senders: ["*", "@customer.example"], replies: true });
+      const listing = await (await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)).json();
+      const address = listing.addresses.find((a: { pageId: string }) => a.pageId === db);
+      await ctx.api.post(`/api/inbound-mail/${address.token}`, {
+        headers: { origin: ctx.origin },
+        data: { from: "Kim <kim@customer.example>", to: "support@example.test", subject: "Printer on floor 2 is offline", text: "Hello, the printer on floor 2 has been offline since this morning.", messageId: `<gallery-${db}@customer.example>` },
+      });
+      // An unlisted sender without a passed sender check waits for review.
+      await ctx.api.post(`/api/inbound-mail/${address.token}`, {
+        headers: { origin: ctx.origin },
+        data: { from: "new.customer@elsewhere.example", to: "support@example.test", subject: "Question about my invoice", text: "Hi, …", messageId: `<gallery-review-${db}@elsewhere.example>` },
+      });
+      const { rows } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({ action: "comment.create", pageId: db, rowId: rows[0].id, body: "Checked: the network cable was unplugged. Will reply to Kim." });
+      await ctx.open(`#page=${db}&row=${rows[0].id}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".record-comment-kind").waitFor();
+      await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "inbound-mail-review",
+    group: "Settings",
+    title: "Inbound e-mail – replies and review list",
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Support inbox" });
+      const { workspaceId } = ctx.ids;
+      await ctx.command({ action: "inbound.save", workspaceId, pageId: db, label: "Support inbox", senders: ["*", "@customer.example"], replies: true });
+      const listing = await (await ctx.api.get(`/api/inbound-mail?workspace=${workspaceId}`)).json();
+      const address = listing.addresses.find((a: { pageId: string }) => a.pageId === db);
+      await ctx.api.post(`/api/inbound-mail/${address.token}`, {
+        headers: { origin: ctx.origin },
+        data: { from: "unknown@elsewhere.example", to: "support@example.test", subject: "Urgent: your account", text: "…", messageId: `<gallery-settings-${db}@elsewhere.example>` },
+      });
+      await ctx.open("#settings/workspace");
+      await page.locator(".inbound-review").first().waitFor();
+      await page.locator(".inbound-review").first().scrollIntoViewIfNeeded();
     },
   },
   // A property of the record opened for editing (#519): the panel below

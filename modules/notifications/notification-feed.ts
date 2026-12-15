@@ -8,7 +8,10 @@
 // 1.4.4, #955) also the chat's notifications that go to push only (direct
 // messages, mentions, channels set to all messages) – never a call's ring,
 // which the window shows itself – and whether the person is silenced now
-// (do not disturb, quiet hours: `quiet`).
+// (do not disturb, quiet hours: `quiet`). Each item names its `subtype`
+// (modules/platform/notification-kinds.ts: "assignment", "task_due", "chat_mention" …)
+// and the `actions` the desktop app may offer as buttons (0.14.3,
+// POST /api/notifications/action).
 import { and, count, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -25,6 +28,7 @@ import { notificationHooks } from "./notification-hooks";
 import { LOCKED_NOTICE, lockedNotification } from "./locked-notification";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
+import { categoryActions, notificationCategory } from "./notification-targets";
 
 const LIMIT = 50;
 // Without `since`: the latest few, enough for an app to know what is old.
@@ -46,6 +50,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
     .select({
       id: n.id,
       kind: n.kind,
+      subtype: n.subtype,
       body: n.body,
       page_id: n.page_id,
       row_id: n.row_id,
@@ -108,15 +113,20 @@ export async function notificationFeed(user: Identity, since: number | null, opt
           detail = cellText(values[fields[0]?.id || "title"]).trim();
         }
       }
+      // Buttons only on what can be read: nothing but "read" on a page or
+      // record gone or hidden, or behind a journal PIN.
+      const actions = gone || secret ? (["read"] as const) : categoryActions(await notificationCategory(n, true));
       return {
         id: n.id,
         kind: n.kind,
+        subtype: n.subtype || null,
         text: localizedMessage(secret ? LOCKED_NOTICE : n.body || "", locale).slice(0, 300),
         detail: detail.slice(0, 120),
         url: gone ? "/#inbox" : notificationUrl(n),
         createdAt: toIso(n.created_at),
         read: !!n.read_at,
         push: !!n.push && !gone,
+        actions: [...actions],
       };
     }),
   };

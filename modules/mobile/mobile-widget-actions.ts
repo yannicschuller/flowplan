@@ -7,7 +7,6 @@
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { Fragment } from "@tiptap/pm/model";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { audit, id, onTransactionRollback, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
@@ -26,6 +25,7 @@ import { doneRule, writableDueField } from "@/modules/database-model/database-se
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { cleanHtml, escaped, htmlState } from "@/modules/document-model/document-server";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
+import { appendTask as appendTaskItem, taskItemJson } from "@/modules/tasks/task-append";
 import { indexPageTasks, syncDocTasks } from "@/modules/tasks/doc-tasks";
 import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { pageModule, requireModule } from "@/modules/feature-modules/instance-modules";
@@ -118,13 +118,11 @@ export async function subPage(writer: Identity, target: Page, title: string, htm
   return created.id;
 }
 
-// A task at the end of a document, as if typed there.
+// A task at the end of a document, as if typed there: into the task list
+// the document ends with, else a new one (#1111, modules/tasks/task-append.ts).
 async function appendTask(writer: Identity, page: Page, text: string, due?: string) {
-  const node = rewriteSchema().nodeFromJSON({
-    type: "taskList",
-    content: [{ type: "taskItem", attrs: { checked: false, ...(!!due && { due }) }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] }],
-  });
-  const result = (await rewriteDocument(page.id, null, writer.id, (doc) => doc.type.create(doc.attrs, doc.content.append(Fragment.from(node)), doc.marks)))!;
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due });
+  const result = (await rewriteDocument(page.id, null, writer.id, (doc) => appendTaskItem(doc, rewriteSchema(), item)))!;
   await syncDocTasks(writer, page, null, result.ydoc);
   await recordPageEdit(writer, page.id);
   await audit(writer.id, "task.create", page.id);
@@ -385,8 +383,10 @@ async function trackJournal(user: Identity, input: z.infer<(typeof actionSchemas
 // ---- Timer and focus ----
 
 async function startTimer(user: Identity, input: z.infer<(typeof actionSchemas)["timer.start"]>) {
-  await registeredCommandRunner()(writerOf(user), { action: "time.start", ...input });
-  return { timer: await runningTimer(user) };
+  const { entryId } = z.object({ entryId: z.string() }).parse(await registeredCommandRunner()(writerOf(user), { action: "time.start", ...input }));
+  // #1107: the new entry's id, so the start page (and any client) can offer
+  // "Rückgängig" with time.undoStart like a view or the record does (#1030).
+  return { timer: await runningTimer(user), entryId };
 }
 async function stopTimer(user: Identity) {
   const t = timeEntriesTable;
@@ -512,6 +512,8 @@ type WidgetActionResult = {
   dayId?: string;
   value?: Awaited<ReturnType<typeof trackJournal>>["value"];
   timer?: Awaited<ReturnType<typeof runningTimer>>;
+  // The started time entry (#1107): the start page's undo stops it.
+  entryId?: string;
   focus?: Awaited<ReturnType<typeof focusState>>;
   read?: boolean;
   changed?: number;
