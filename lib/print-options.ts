@@ -75,6 +75,8 @@ export function printOptionsOf(value: unknown): PrintOptions {
 // ---- Presets ----
 
 export const PRINT_PRESET_LIMITS = { presets: 30, name: 60 };
+// Records in one PDF file (#1205): chosen one by one or through a view.
+export const PDF_MAX_RECORDS = 1000;
 export const printPresetSchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().trim().min(1).max(PRINT_PRESET_LIMITS.name),

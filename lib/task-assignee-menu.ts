@@ -3,6 +3,7 @@
 // Another person is given the task with "@" in its line.
 import { tr } from "./locale-tag";
 import { withoutTaskAssignee } from "./task-assignee";
+import { followScroll, stopFollowing } from "./scroll-follow";
 import type { EditorView } from "@tiptap/pm/view";
 
 export function assigneeMenu(view: EditorView, pos: number, userId: string, name: string, anchor: HTMLElement) {
@@ -33,6 +34,7 @@ export function assigneeMenu(view: EditorView, pos: number, userId: string, name
   const finish = (refocus: boolean) => {
     if (done) return;
     done = true;
+    stopFollowing(box);
     box.remove();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", escape, true);
@@ -55,6 +57,8 @@ export function assigneeMenu(view: EditorView, pos: number, userId: string, name
     finish(true);
   });
   document.body.append(box);
+  // Moves with the task while the page scrolls (#1189).
+  followScroll(box, anchor);
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("keydown", escape, true);
   remove.focus();

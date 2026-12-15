@@ -10,7 +10,7 @@ import { exportName } from "@/lib/export-name";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { downloadBlob, Modal } from "./ui";
-import { downloadExport, epubUrl, pdfUrl, printExport } from "./export-download";
+import { downloadExport, downloadPdf, epubUrl, pdfUrl, printExport } from "./export-download";
 import { requestPrint } from "./print-dialog";
 
 type SpaceChoice = { id: string; name: string };
@@ -34,6 +34,13 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
         const url = pdfUrl({ spaceId });
         onClose();
         requestPrint({ kind: "book", run: (options) => printExport(url, options) });
+        return;
+      }
+      if (format === "pdf-file") {
+        // The print options, then the PDF file from the server (#1205).
+        const name = `${exportName(space.name)}.pdf`;
+        onClose();
+        requestPrint({ kind: "book", download: true, run: (options) => downloadPdf({ spaceId }, options, name) });
         return;
       }
       if (format === "epub") {
@@ -80,6 +87,7 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
           <Select aria-label={t("Exportformat", "Export format")} value={format} disabled={busy} onChange={(event) => setFormat(event.target.value)}>
             <option value="zip">{t("Bereich als Markdown (.zip)", "Space as Markdown (.zip)")}</option>
             <option value="pdf">{t("Bereich als PDF", "Space as PDF")}</option>
+            <option value="pdf-file">{t("Bereich als PDF-Datei", "Space as PDF file")}</option>
             <option value="epub">{t("Bereich als E-Book (EPUB)", "Space as e-book (EPUB)")}</option>
           </Select>
         </label>
@@ -95,6 +103,11 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
                 "Ein ZIP mit allen Seiten und Datenbanken des Bereichs, die du lesen darfst – jede Seite der obersten Ebene in einem eigenen Ordner, mit Anhängen und relativen Links. Private Einträge und Journale mit PIN anderer bleiben draußen.",
                 "One ZIP with all pages and databases of the space you may read – every top-level page in a folder of its own, with attachments and relative links. Other people's private records and PIN-locked journals stay out.",
               )
+            : format === "pdf-file"
+              ? t(
+                  "Eine PDF-Datei, die der Server erstellt – ohne Druckdialog: Deckblatt, Inhaltsverzeichnis und jede Seite des Bereichs als Kapitel. Enthalten ist, was du lesen darfst – höchstens 200 Seiten.",
+                  "A PDF file made by the server – no print dialog: a cover, a table of contents and every page of the space as a chapter. It holds what you may read – at most 200 pages.",
+                )
             : format === "pdf"
               ? t(
                   "Eine Druckansicht mit Deckblatt, Inhaltsverzeichnis und jeder Seite des Bereichs als Kapitel, die der Druckdialog als PDF sichert. Enthalten ist, was du lesen darfst – höchstens 200 Seiten.",
@@ -131,7 +144,9 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
                 : t("Export wird erstellt …", "Creating export …")
               : format === "pdf"
                 ? t("Drucken / PDF", "Print / PDF")
-                : t("Herunterladen", "Download")}
+                : format === "pdf-file"
+                  ? t("Weiter", "Continue")
+                  : t("Herunterladen", "Download")}
           </button>
         </div>
       </form>

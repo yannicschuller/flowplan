@@ -72,21 +72,21 @@ The mail server must support plus addressing (`inbox+anything@…` is delivered 
 | `PLUGIN_ALLOWED_ORIGINS` | *empty* | HTTPS origins owners may register [block extensions](/plugins) from, comma-separated (e.g. `https://plugins.example.org`). Without it only when the administration switches on **Block extensions from any HTTPS address**. The origins are also added to the `frame-src` of the Content Security Policy. |
 | `GIPHY_API_KEY` / `TENOR_API_KEY` | *empty* | Key for the [GIF search on whiteboards](/whiteboards#images-icons-and-records) at GIPHY or Tenor (if both are set, GIPHY wins). Without a key the **GIFs** tab is hidden. Searches run through the server; chosen GIFs up to 8 MB are stored on the server. |
 | `PEXELS_API_KEY` | *empty* | Pexels key for the covers' [image library](#image-library). A key saved under **Settings → Instance → Extensions & domains** takes precedence. {since=0.13.0} |
-| `PIXABAY_API_KEY` | *empty* | Pixabay key for the [image library](#image-library). {since=0.14.4} |
-| `OPENVERSE_CLIENT_ID` / `OPENVERSE_CLIENT_SECRET` | *empty* | Optional Openverse credentials for the [image library](#image-library) (higher limits). {since=0.14.4} |
+| `PIXABAY_API_KEY` | *empty* | Pixabay key for the [image library](#image-library). {since=0.15.0} |
+| `OPENVERSE_CLIENT_ID` / `OPENVERSE_CLIENT_SECRET` | *empty* | Optional Openverse credentials for the [image library](#image-library) (higher limits). {since=0.15.0} |
 | `EXPORT_GIT_*` | *empty* | Deprecated: the Git export of the whole instance, see [Push into a Git repository](/markdown-git-export#push-into-a-git-repository). Keeps working; the Git export of spaces is the better choice. |
 
 ### Image library {since=0.13.0}
 
-People pick pictures as [covers](/pages-and-spaces#page-actions) for pages and records from the provider chosen under **Settings → Instance → Extensions & domains → Image library**: {since=0.14.4}
+People pick pictures as [covers](/pages-and-spaces#page-actions) for pages and records from the provider chosen under **Settings → Instance → Extensions & domains → Image library**: {since=0.15.0}
 
-- **Openverse:** openly licensed works (CC0, Public Domain Mark, CC BY, CC BY-SA), no key needed – the default without a Pexels key. Title, creator and licence show on the cover. {since=0.14.4}
-- **Pixabay:** with a free key from [pixabay.com/api/docs](https://pixabay.com/api/docs/). {since=0.14.4}
+- **Openverse:** openly licensed works (CC0, Public Domain Mark, CC BY, CC BY-SA), no key needed – the default without a Pexels key. Title, creator and licence show on the cover. {since=0.15.0}
+- **Pixabay:** with a free key from [pixabay.com/api/docs](https://pixabay.com/api/docs/). {since=0.15.0}
 - **Pexels:** an existing key keeps working; **Automatic** then stays with Pexels.
 
 Keys are stored encrypted, never sent to a browser. The switch **Image library in the cover dialog** turns it off; then, or without the chosen provider's key, the tab is gone and the API answers 404.
 
-- **Outbound connections:** only the provider's hosts with fixed address patterns, no redirects, time and size limits: `api.pexels.com`, `images.pexels.com`; `pixabay.com`, `cdn.pixabay.com`; `api.openverse.org`, plus `live.staticflickr.com` and `upload.wikimedia.org` for a work's original (otherwise Openverse's copy). {since=0.14.4}
+- **Outbound connections:** only the provider's hosts with fixed address patterns, no redirects, time and size limits: `api.pexels.com`, `images.pexels.com`; `pixabay.com`, `cdn.pixabay.com`; `api.openverse.org`, plus `live.staticflickr.com` and `upload.wikimedia.org` for a work's original (otherwise Openverse's copy). {since=0.15.0}
 - **Privacy:** browsers load even the thumbnails from Flowplan, never from the provider, which only learns the search words and the instance's key.
 - **Storage:** a chosen picture is stored like an upload (quota, upload limit of at most 15 MB, type check, no metadata), with its attribution.
 - **Limits:** per person 30 searches a minute (300 an hour), 400 thumbnails and 20 pictures in 10 minutes; results are cached (Pexels 10 minutes, Openverse an hour, Pixabay 24 hours).

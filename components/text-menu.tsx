@@ -95,6 +95,7 @@ import { showToast } from "./toast";
 import { safeCollisionPadding, safeInsets } from "./safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/lib/text-menu-placement";
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
+import { followScroll, inView, keepInside, stopFollowing } from "@/lib/scroll-follow";
 
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 // For a selection: x its middle, y its top, bottom its bottom. `touch`: for
@@ -392,18 +393,13 @@ export function TextMenu({
     document.addEventListener("keydown", key);
     document.addEventListener("keydown", typing);
     // A selection menu follows its text (also the one a long press opened,
-    // #917); the right-click menu closes.
+    // #917) – it moves with the document while it scrolls
+    // (lib/scroll-follow.ts), so a scroll only places it again (its side,
+    // whether its text is still in view); the right-click menu closes.
     const moved = () => {
       if ((place.mode !== "selection" && !place.touch) || !editor) return close();
-      const { from, to, empty } = editor.state.selection;
-      if (empty) return close();
-      const start = editor.view.coordsAtPos(from);
-      const end = editor.view.coordsAtPos(to);
-      const y = Math.min(start.top, end.top);
-      const x = (start.left + end.right) / 2;
-      const bottom = Math.max(start.bottom, end.bottom);
-      if (Math.abs(y - place.y) > 1 || Math.abs(x - place.x) > 1 || Math.abs(bottom - (place.bottom ?? bottom)) > 1)
-        setPlace({ x, y, bottom, mode: place.mode, ...(place.touch ? { touch: true } : {}) });
+      if (editor.state.selection.empty) return close();
+      measureRef.current();
     };
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", close);
@@ -448,23 +444,35 @@ export function TextMenu({
     };
   }, [place, editor, editable, locale]);
   // Keep the menu on screen – the visible part of it, above the keyboard –
-  // also when its content grows (calculations, a narrow phone).
-  const [shift, setShift] = useState({ x: 0, y: 0 });
-  const shiftRef = useRef(shift);
-  shiftRef.current = shift;
+  // also when its content grows (calculations, a narrow phone). From each
+  // place it moves with the document while it scrolls, so the browser moves
+  // it with the text in the same frame (#1186, lib/scroll-follow.ts); a
+  // scroll places it again (measureRef): its side, whether it hides.
+  const [below, setBelow] = useState(false);
+  const measureRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const el = menu.current;
     if (!place || !el) {
-      setShift((s) => (s.x || s.y ? { x: 0, y: 0 } : s));
+      setBelow(false);
+      measureRef.current = () => {};
       return;
     }
     const measure = () => {
+      const centered = place.mode === "selection" || !!place.touch;
+      const live = centered && !!editor && !editor.isDestroyed && !editor.state.selection.empty;
+      // Where the selection is now (the document may have scrolled since).
+      let anchor = { x: place.x, y: place.y, bottom: place.bottom ?? place.y };
+      if (live) {
+        const { from, to } = editor.state.selection;
+        const start = editor.view.coordsAtPos(from);
+        const end = editor.view.coordsAtPos(to);
+        anchor = { x: (start.left + end.right) / 2, y: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) };
+      }
       // Where the menu sits without a shift, from its layout size: the
       // opening animation scales it, so its on-screen box would mislead.
       const rect = { width: el.offsetWidth, height: el.offsetHeight };
-      const centered = place.mode === "selection" || !!place.touch;
-      const left = centered ? place.x - rect.width / 2 : place.x + 2;
-      const top = centered ? place.y - rect.height - GAP : place.y + 2;
+      const left = centered ? anchor.x - rect.width / 2 : anchor.x + 2;
+      const top = centered ? anchor.y - rect.height - GAP : anchor.y + 2;
       const vv = window.visualViewport;
       // Clear of the safe areas (#708), like the toolbar's menus.
       const safe = safeInsets();
@@ -472,53 +480,60 @@ export function TextMenu({
       const minY = (vv?.offsetTop ?? 0) + safe.top + 8;
       const maxX = (vv?.width ?? window.innerWidth) - safe.right - 8;
       let maxY = (vv ? vv.offsetTop + vv.height : window.innerHeight) - safe.bottom - 8;
-      const x = left < minX || rect.width > maxX - minX ? minX - left : left + rect.width > maxX ? maxX - left - rect.width : 0;
+      const x = keepInside(left, rect.width, minX, maxX);
+      let y = 0;
+      const around = editor && !editor.isDestroyed ? surroundings(editor) : null;
       // A selection made by touch (#917): below its handles, or above the
       // system's selection bar – never over the selected text.
-      if (place.touch && editor && !editor.isDestroyed) {
-        const around = surroundings(editor);
-        const bottom = place.bottom ?? place.y;
-        if (around.toolbar && around.toolbar.top >= bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
+      if (place.touch && around) {
+        if (around.toolbar && around.toolbar.top >= anchor.bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
         let minTop = Math.max(minY, around.minTop);
-        for (const bar of [...around.bars, ...(around.toolbar && around.toolbar.bottom <= place.y ? [around.toolbar] : [])])
-          if (bar.bottom <= place.y) minTop = Math.max(minTop, bar.bottom + 8);
-        const y = touchMenuTop({ selection: { top: place.y, bottom }, height: rect.height, minTop, maxBottom: maxY }) - top;
-        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
-        return;
+        for (const bar of [...around.bars, ...(around.toolbar && around.toolbar.bottom <= anchor.y ? [around.toolbar] : [])])
+          if (bar.bottom <= anchor.y) minTop = Math.max(minTop, bar.bottom + 8);
+        y = touchMenuTop({ selection: { top: anchor.y, bottom: anchor.bottom }, height: rect.height, minTop, maxBottom: maxY }) - top;
+      } else if (place.mode !== "selection" || !around) {
+        y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
+      } else {
+        // Above the selection, or below it where above would cover the
+        // toolbar, a bar at the top or leave the visible area (#210).
+        // A toolbar docked at the bottom (on the phone's keyboard) ends the
+        // room below.
+        if (around.toolbar && around.toolbar.top >= anchor.bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
+        const side = textMenuSide({
+          selection: { top: anchor.y, bottom: anchor.bottom },
+          menu: { left: left + x, width: rect.width, height: rect.height },
+          gap: GAP,
+          minTop: Math.max(minY, around.minTop),
+          toolbar: around.toolbar,
+          bars: around.bars,
+        });
+        const at = side === "above" ? top : anchor.bottom + GAP;
+        // Below and too tall for the room left: moved up as far as needed.
+        const fit = side === "below" && at + rect.height > maxY ? Math.max(maxY - at - rect.height, minY - at) : 0;
+        y = at - top + fit;
       }
-      if (place.mode !== "selection" || !editor || editor.isDestroyed) {
-        const y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
-        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
-        return;
-      }
-      // Above the selection, or below it where above would cover the
-      // toolbar, a bar at the top or leave the visible area (#210).
-      const around = surroundings(editor);
-      const bottom = place.bottom ?? place.y;
-      // A toolbar docked at the bottom (on the phone's keyboard) ends the
-      // room below.
-      if (around.toolbar && around.toolbar.top >= bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
-      const side = textMenuSide({
-        selection: { top: place.y, bottom },
-        menu: { left: left + x, width: rect.width, height: rect.height },
-        gap: GAP,
-        minTop: Math.max(minY, around.minTop),
-        toolbar: around.toolbar,
-        bars: around.bars,
-      });
-      const at = side === "above" ? top : bottom + GAP;
-      // Below and too tall for the room left: moved up as far as needed.
-      const fit = side === "below" && at + rect.height > maxY ? Math.max(maxY - at - rect.height, minY - at) : 0;
-      const y = at - top + fit;
-      if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
+      // The anchor point: the selection's middle and top (CSS translate
+      // centres the menu above it), a right click's point.
+      el.style.setProperty("--float-x", `${Math.round((anchor.x + x) * 4) / 4}px`);
+      el.style.setProperty("--float-y", `${Math.round((anchor.y + y) * 4) / 4}px`);
+      // From there it moves with the text while the document scrolls.
+      followScroll(el, editor && !editor.isDestroyed ? editor.view.dom : null);
+      // Its selection scrolled out of view: hidden until it is back.
+      el.toggleAttribute("data-out", live && !inView(anchor.y, anchor.bottom, { top: Math.max(minY, around?.minTop ?? minY), bottom: maxY }));
+      setBelow(centered && y > 0);
     };
+    measureRef.current = measure;
+    // A new place (its mode decides its own translate): following anew.
+    stopFollowing(el);
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(el);
     window.visualViewport?.addEventListener("resize", measure);
     return () => {
+      measureRef.current = () => {};
       observer?.disconnect();
       window.visualViewport?.removeEventListener("resize", measure);
+      stopFollowing(el);
     };
   }, [place, editor]);
   if (!editor || !place) return null;
@@ -704,13 +719,9 @@ export function TextMenu({
     <div
       ref={menu}
       // Below the selection it unfolds from its top edge (app/globals.css).
-      className={`text-menu ${place.mode}${(place.mode === "selection" || place.touch) && shift.y > 0 ? " below" : ""}${place.touch ? " touch" : ""}`}
+      className={`text-menu ${place.mode}${below ? " below" : ""}${place.touch ? " touch" : ""}`}
       role="menu"
       aria-label={t("Textmenü", "Text menu")}
-      style={{
-        left: place.x + shift.x,
-        top: place.y + shift.y,
-      }}
       onMouseDown={(e) => {
         if (!(e.target as HTMLElement).closest("input")) e.preventDefault();
       }}

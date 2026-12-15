@@ -336,6 +336,8 @@ const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: f
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
 const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
+// The database's PDF templates (#1206), loaded when opened.
+const PdfTemplateEditor = dynamic(() => loadView(() => import("./pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/lib/database";
 import { useAppliedSearch } from "./use-applied-search";
 import { parseTitleInput, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "@/lib/title-input";
@@ -367,7 +369,10 @@ import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
 import { useRowWindow, type RowsUpdate } from "./row-window";
 import type { RowWindowInfo } from "./page-rows";
-import { downloadExport } from "./export-download";
+import { downloadExport, downloadPdf } from "./export-download";
+import { requestPrint } from "./print-dialog";
+import { exportName } from "@/lib/export-name";
+import { PDF_MAX_RECORDS } from "@/lib/print-options";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -907,6 +912,7 @@ function DatabaseViewBody({
   // selection), or the view's when none are given (#448).
   const [recordQr, setRecordQr] = useState<{ id: string; title: string } | null>(null);
   const [qrLabels, setQrLabels] = useState<{ rowIds: string[] | null } | null>(null);
+  const [pdfTemplates, setPdfTemplates] = useState(false);
   // "Vorlage anwenden" on an existing record (components/apply-template.tsx);
   // a template opened for editing (its draft record and the template).
   const [applyTo, setApplyTo] = useState<string | null>(null);
@@ -4965,6 +4971,29 @@ function DatabaseViewBody({
             title={page.title}
             onError={onError}
             onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
+            // A PDF file from the server (#1205): the selected records, else
+            // the view's – in the order shown when every record is loaded
+            // (also grouped), else filtered, sorted and searched on the server.
+            selected={selection.size}
+            onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
+            onPdf={
+              data.sourceVersion === undefined
+                ? () => {
+                    const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
+                    const target = selection.size
+                      ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
+                      : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
+                        ? { pageId: page.id, rowIds: shownIds }
+                        : { pageId: page.id, viewId: view.id, query: appliedQuery };
+                    requestPrint({
+                      kind: "book",
+                      download: true,
+                      templates: { workspaceId: page.workspace_id, databaseId: page.id },
+                      run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
+                    });
+                  }
+                : undefined
+            }
             // The records' content as a column (#1096): read by the server
             // with the reader's rights – not in an embedded view, whose
             // views the source database does not have.
@@ -9179,6 +9208,14 @@ function DatabaseViewBody({
           rowId={recordQr.id}
           title={recordQr.title}
           onClose={() => setRecordQr(null)}
+        />
+      )}
+      {pdfTemplates && (
+        <PdfTemplateEditor
+          workspaceId={page.workspace_id}
+          databaseId={page.id}
+          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
+          onClose={() => setPdfTemplates(false)}
         />
       )}
       {qrLabels && (
