@@ -5,7 +5,8 @@
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Graph, MagnifyingGlass } from "@phosphor-icons/react";
 import { api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -127,17 +128,11 @@ function WorkspaceGraph({
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      const next = await api<{ nodes: Node[]; edges: Edge[] }>(`/api/graph?workspace=${workspaceId}&days=${days}`);
-      if (live) setGraph(next);
-    };
-    load().catch((e) => { if (live) onError(documentError(e)); });
-    return () => {
-      live = false;
-    };
-  }, [workspaceId, onError, days]);
+  const loadGraph = useCallback(
+    () => api<{ nodes: Node[]; edges: Edge[] }>(`/api/graph?workspace=${workspaceId}&days=${days}`),
+    [workspaceId, days],
+  );
+  useAbortableTask(loadGraph, { onSuccess: setGraph, onError: (e) => onError(documentError(e)) });
   const edges = (graph?.edges || []).filter((e) => parents || e.kind === "link");
   const nodes = useMemo(() => {
     if (!graph) return [];

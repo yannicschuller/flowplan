@@ -8,6 +8,7 @@
 // <!-- flowplan:block N … --> and come back unchanged; a marker removed from
 // the text removes its block, after asking.
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { documentError, documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useCallback, useRef, useState } from "react";
@@ -55,8 +56,9 @@ export function MarkdownSourceView({
   // Only the latest request counts (a slower earlier one must not replace
   // what is already being edited).
   const ticket = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const mine = ++ticket.current;
+    signal?.addEventListener("abort", () => { ticket.current++; }, { once: true });
     setFailed("");
     setMissing(null);
     try {
@@ -70,12 +72,13 @@ export function MarkdownSourceView({
       if (mine === ticket.current) setFailed(documentError(error));
     }
   }, [editor, pageId]);
-  useSubscription(() => {
-    setBusy(false);
-    setSource(null);
-    load().catch(documentFailed);
-    return () => { ticket.current++; };
-  }, [load]);
+  useAbortableTask(load, {
+    onStart: () => {
+      setBusy(false);
+      setSource(null);
+    },
+    onError: documentFailed,
+  });
   // Changes of others arrive in the (hidden) editor meanwhile.
   useSubscription(() => {
     if (!source) return () => {};

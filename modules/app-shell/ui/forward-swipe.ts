@@ -11,9 +11,9 @@
 // (FlowplanApp.forwardState): on Android it then keeps a strip of the right
 // edge from the system's back gesture.
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { useEffect } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { atRightEdge, CHEVRON, FORWARD_EDGE, forwardCommits, forwardSwipeOn, forwardTravel } from "@/modules/ui/forward-swipe";
-import { edgeSwipePref, onEdgeSwipePref } from "@/modules/ui/edge-swipe-pref";
+import { edgeSwipePref, onEdgeSwipePref as subscribeEdgeSwipePref } from "@/modules/ui/edge-swipe-pref";
 import { goForward, historySteps, subscribeHistory } from "@/modules/settings-kit/history-nav";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { nativeApp } from "@/modules/ui/native-app";
@@ -38,8 +38,8 @@ function env() {
 
 export function useForwardSwipe(drawerOpen: boolean) {
   const openRef = useLiveRef(drawerOpen);
-  useEffect(() => {
-    if (!nativeApp()) return;
+  useSubscription(() => {
+    if (!nativeApp()) return () => {};
     // The app learns whether the right edge goes forward (once per change).
     let reported: boolean | null = null;
     const report = () => {
@@ -54,7 +54,7 @@ export function useForwardSwipe(drawerOpen: boolean) {
     };
     report();
     const unHistory = subscribeHistory(report);
-    const unPref = onEdgeSwipePref(report);
+    const unPref = subscribeEdgeSwipePref(report);
 
     let start: { x: number; y: number; t: number } | null = null;
     let dragging = false;

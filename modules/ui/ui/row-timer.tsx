@@ -17,7 +17,8 @@
 // – shows "Timer gestartet: … · Rückgängig" (offerUndoStart).
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useInterval } from "@/modules/ui/ui/browser-effects";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "./use-abortable-task";
 import { Play, Stop } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "./ui";
@@ -89,11 +90,12 @@ export function useRunningTimer(enabled: boolean, reload?: unknown) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [enabled]);
-  useEffect(() => {
-    if (enabled) refresh().catch((error) => {
-      throw error;
-    });
-  }, [enabled, reload]);
+  const refreshRunning = useCallback(async () => {
+    if (enabled) await refresh();
+  }, [enabled]);
+  const [reloadRound, setReloadRound] = useState({ reload, round: 0 });
+  if (reloadRound.reload !== reload) setReloadRound({ reload, round: reloadRound.round + 1 });
+  useAbortableTask(refreshRunning, { reload: reloadRound.round, onError: console.error });
   return running;
 }
 

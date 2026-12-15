@@ -8,7 +8,7 @@
 // one landscape page each through the usual print path.
 import { enterFullscreen, leaveFullscreen } from "@/modules/shared/fullscreen";
 import { prefersReducedMotion } from "@/modules/ui/motion";
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Sun, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -118,6 +118,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     return () => {
       document.removeEventListener("fullscreenchange", change);
       leaveFullscreen();
+      applyTheme();
     };
   }, []);
   // The look of the slides: the page's colours change along, and come back.
@@ -125,7 +126,6 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     syncThemeColor();
   }, [dark]);
-  useEffect(() => () => { applyTheme(); }, []);
   // Keys win over the app's own shortcuts while presenting.
   useSubscription(() => {
     const key = (e: KeyboardEvent) => {

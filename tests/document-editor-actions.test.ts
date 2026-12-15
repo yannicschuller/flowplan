@@ -23,7 +23,7 @@ function section(start: string, end: string) {
 }
 const handlers = section("const actionFailed =", "const keyHints =");
 const base64 = section("function bytesTo64(", "// Headings and blocks");
-const leave = section("const persistOnLeave =", "useEffect(");
+const leave = section("const persistOnLeave =", "useSubscription(");
 const syncCode = section("const applyRemote =", "const lastChecked =");
 
 function documentSession() {

@@ -7,7 +7,8 @@
 // between the drawer and the page. Opening a page keeps the list as it is.
 import { useHydrated } from "@tanstack/react-router";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowLeft, Lock, LockKey, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon, SIDEBAR_EMOJI } from "@/modules/ui/ui/ui";
@@ -124,16 +125,19 @@ export function DocumentList({
   const entries = placeEntries(index, place, prefs.deep);
   // Re-rendered once previews arrive.
   const [loaded, setLoaded] = useState(0);
-  useEffect(() => {
+  const loadMissingExcerpts = useCallback(async () => {
     const documents = entries.map((e) => e.page).filter((p) => p.kind === "document" && !p.offline && !encryptedSpaces.has(p.space_id));
-    if (!documents.some((p) => excerptOf(p) === undefined)) return;
-    let live = true;
-    const showExcerpts = () => live && setLoaded((n) => n + 1);
-    loadExcerpts(documents).then(showExcerpts, showExcerpts);
-    return () => {
-      live = false;
-    };
+    if (!documents.some((p) => excerptOf(p) === undefined)) return false;
+    await loadExcerpts(documents);
+    return true;
   }, [entries, encryptedSpaces]);
+  const showExcerpts = () => setLoaded((n) => n + 1);
+  useAbortableTask(loadMissingExcerpts, {
+    onSuccess: (asked) => {
+      if (asked) showExcerpts();
+    },
+    onError: showExcerpts,
+  });
   const shown = sortEntries(filterEntries(entries, query, (id) => (loaded < 0 ? undefined : excerpts.get(id)?.text)), prefs, locale);
   const list = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLInputElement>(null);

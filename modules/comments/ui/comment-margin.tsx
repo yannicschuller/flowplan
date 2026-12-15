@@ -31,6 +31,11 @@ import { cn } from "@/modules/ui/cn";
 import { COMPACT_FIRST_ACTIONS, outsideCard } from "./comment-parts";
 
 const GAP = 8;
+function whenFontsReady(place: () => void) {
+  document.fonts?.ready.then(place).catch((error) => {
+    throw error;
+  });
+}
 // A card: placed by script (--card-top), shown once placed; the open one
 // lifts above the others with its thread.
 const CARD = cn(
@@ -130,9 +135,7 @@ export default function CommentMargin({
     dom.addEventListener("load", again, true);
     dom.addEventListener("scroll", again, true);
     window.addEventListener("resize", again);
-    document.fonts?.ready.then(again).catch((error) => {
-      throw error;
-    });
+    whenFontsReady(again);
     return () => {
       cancelAnimationFrame(frame.current);
       observer?.disconnect();

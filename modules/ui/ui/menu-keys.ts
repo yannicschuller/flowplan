@@ -6,7 +6,7 @@
 // last, Escape closes it and gives the focus back to its button (#770).
 // Keys it handles don't reach the shortcuts around it (the whiteboard's).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
+import { useEffectEvent, useRef, type KeyboardEvent, type RefObject } from "react";
 import { nextMenuIndex, type MenuOrientation } from "@/modules/ui/menu-keys";
 
 const ITEMS = "[role^='menuitem']:not([aria-disabled='true']):not(:disabled)";
@@ -42,9 +42,9 @@ export function useMenuKeys<T extends HTMLElement = HTMLElement>({
   dismissOnOutside?: boolean;
 }) {
   const menu = useRef<T | null>(null);
-  const live = useRef({ close, trigger });
-  useEffect(() => {
-    live.current = { close, trigger };
+  const closeIfAway = useEffectEvent((target: Node) => {
+    if (menu.current?.contains(target) || trigger.current?.contains(target)) return;
+    close();
   });
   useLayoutSync(() => {
     if (open && autoFocus) focusMenu(menu.current);
@@ -65,8 +65,7 @@ export function useMenuKeys<T extends HTMLElement = HTMLElement>({
     // Capture: the whiteboard's bars stop pointerdown from bubbling.
     const away = (event: PointerEvent) => {
       const target = event.target as Node | null;
-      if (!target || menu.current?.contains(target) || live.current.trigger.current?.contains(target)) return;
-      live.current.close();
+      if (target) closeIfAway(target);
     };
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);

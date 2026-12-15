@@ -4,7 +4,8 @@ import { UnreadableFile } from "@/modules/ui/unreadable-file";
 import { postUpload } from "@/modules/ui/upload-progress";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ArrowClockwise, ArrowCounterClockwise, Crop, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
@@ -136,40 +137,33 @@ function CoverForm({
     // "Mediathek": an image of any page this person reads (#947).
     [tab, setTab] = useState<"own" | "media" | "library">("own"),
     [library, setLibrary] = useState(false);
-  useEffect(() => {
-    let live = true;
-    libraryEnabled().then((enabled) => live && setLibrary(enabled)).catch(() => live && setLibrary(false));
-    return () => {
-      live = false;
-    };
-  }, []);
+  const readLibraryEnabled = useCallback(() => libraryEnabled(), []);
+  useAbortableTask(readLibraryEnabled, { onSuccess: setLibrary, onError: () => setLibrary(false) });
   const canRemove = !!removeImage;
-  useEffect(() => {
-    if (!canRemove) return;
-    const controller = new AbortController();
-    (async () => {
-      const found: Usage = new Map();
-      for (let offset = 0, call = 0; call < USAGE_CALLS; call++) {
-        const response = await fetch(
-          `/api/media?${new URLSearchParams({ workspace: page.workspace_id, page: page.id, kind: "image", offset: String(offset) })}`,
-          { signal: controller.signal, cache: "no-store" },
-        );
-        if (controller.signal.aborted) return;
-        if (!response.ok) {
-          setUsage(new Map());
-          return;
-        }
-        const data: { items: MediaItem[]; total: number } = await response.json();
-        for (const item of data.items) found.set(item.id, { unused: item.unused, canDelete: item.canDelete });
-        offset += data.items.length;
-        if (!data.items.length || offset >= data.total) break;
-      }
-      if (!controller.signal.aborted) setUsage(found);
-    })().catch(() => {
-      if (!controller.signal.aborted) setUsage(new Map());
-    });
-    return () => controller.abort();
-  }, [canRemove, page.id, page.workspace_id, usageRound]);
+  const loadUsage = useCallback(async (signal: AbortSignal) => {
+    if (!canRemove) return null;
+    const found: Usage = new Map();
+    for (let offset = 0, call = 0; call < USAGE_CALLS; call++) {
+      const response = await fetch(
+        `/api/media?${new URLSearchParams({ workspace: page.workspace_id, page: page.id, kind: "image", offset: String(offset) })}`,
+        { signal, cache: "no-store" },
+      );
+      if (signal.aborted) return null;
+      if (!response.ok) return new Map<string, Pick<MediaItem, "unused" | "canDelete">>();
+      const data: { items: MediaItem[]; total: number } = await response.json();
+      for (const item of data.items) found.set(item.id, { unused: item.unused, canDelete: item.canDelete });
+      offset += data.items.length;
+      if (!data.items.length || offset >= data.total) break;
+    }
+    return found;
+  }, [canRemove, page.id, page.workspace_id]);
+  useAbortableTask(loadUsage, {
+    reload: usageRound,
+    onSuccess: (found) => {
+      if (found) setUsage(found);
+    },
+    onError: () => setUsage(new Map()),
+  });
   const existing = [
     ...new Map(
       [...uploads, ...images]

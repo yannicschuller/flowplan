@@ -2,7 +2,8 @@
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentFailed, useDocumentScope } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { MetaResolution, moveIntro } from "./meta-scope";
@@ -103,23 +104,19 @@ export function MovePageDialog({
     setOtherSeen(otherKey);
     if (open && foreign) setOther(null);
   }
-  useEffect(() => {
-    if (!open || !foreign) return;
-    let alive = true;
-    api<Place>(`/api/bootstrap?workspace=${workspaceId}`).then((b) => {
-      if (!alive) return;
+  const loadOther = useCallback(async () => (open && foreign ? api<Place>(`/api/bootstrap?workspace=${workspaceId}`) : null), [open, foreign, workspaceId]);
+  useAbortableTask(loadOther, {
+    onSuccess: (b) => {
+      if (!b) return;
       setOther({ spaces: b.spaces, pages: b.pages });
       setSpaceId(b.spaces.find((s) => !s.deleted_at)?.id || "");
       setParentId("");
-    }).catch((error) => {
-      if (!alive) return;
+    },
+    onError: (error) => {
       setOther({ spaces: [], pages: [] });
       documentFailed(error);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [open, foreign, workspaceId]);
+    },
+  });
   const place = foreign ? other : current;
   // The page cannot go below itself or one of its own sub pages.
   const excluded = useMemo(() => (page ? withDescendants(current.pages, [page.id]) : new Set<string>()), [page, current.pages]);
@@ -158,26 +155,22 @@ export function MovePageDialog({
     setRecordsFor({ open, parentDatabase });
     setRecords(null);
   }
-  useEffect(() => {
-    if (!open || !parentDatabase) return;
-    let alive = true;
+  const loadRecords = useCallback(async () => {
+    if (!open || !parentDatabase) return null;
     // The records the person may edit (only those take sub-pages).
-    api<{ rows: { id: string; cells: Record<string, unknown>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`)
-      .then((d) => {
-        if (!alive) return;
-        const title = d.database.fields[0]?.id || "title";
-        setRecords(
-          d.rows
-            .filter((r) => r.role !== "viewer")
-            .map((r) => ({ id: r.id, title: cellText(r.cells[title]) }))
-            .sort((a, b) => a.title.localeCompare(b.title)),
-        );
-      })
-      .catch(() => alive && setRecords([]));
-    return () => {
-      alive = false;
-    };
+    const d = await api<{ rows: { id: string; cells: Record<string, unknown>; role?: string }[]; database: { fields: Field[] } }>(`/api/pages/${parentDatabase.id}`);
+    const title = d.database.fields[0]?.id || "title";
+    return d.rows
+      .filter((r) => r.role !== "viewer")
+      .map((r) => ({ id: r.id, title: cellText(r.cells[title]) }))
+      .sort((a, b) => a.title.localeCompare(b.title));
   }, [open, parentDatabase]);
+  useAbortableTask(loadRecords, {
+    onSuccess: (rows) => {
+      if (rows) setRecords(rows);
+    },
+    onError: () => setRecords([]),
+  });
   type Destination = { spaceId: string; parentId: string; rowId: string };
   const chosen: Destination = { spaceId, parentId, rowId: parentDatabase ? rowId : "" };
   const move = async (meta?: MetaPlan, to: Destination = chosen) => {

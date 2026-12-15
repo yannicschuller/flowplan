@@ -4,7 +4,7 @@
 // delete, and how long things stay (Administration → Aufbewahrung, modules/documents/trash.ts).
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentFailed, useDocumentScope } from "./document-action";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
 import type { Bootstrap, Page, Space } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
@@ -303,20 +303,21 @@ function RowTrash({
   const load = useCallback((signal?: AbortSignal) => {
     api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`, undefined, {}, signal)
       .then((result) => {
-        if (!signal?.aborted) setEntries(result);
+        if (signal?.aborted) return;
+        setEntries(result);
+        onCount(result.length);
       })
       .catch(() => {
-        if (!signal?.aborted) setEntries([]);
+        if (signal?.aborted) return;
+        setEntries([]);
+        onCount(0);
       });
-  }, [workspaceId]);
+  }, [workspaceId, onCount]);
   useSubscription(() => {
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
-  useEffect(() => {
-    if (entries) onCount(entries.length);
-  }, [entries, onCount]);
   if (!entries?.length) return null;
   return (
     <section className="row-trash" aria-label={t("Gelöschte Einträge", "Deleted records")}>
@@ -396,20 +397,21 @@ function FileTrash({
   const load = useCallback((signal?: AbortSignal) => {
     api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal)
       .then((result) => {
-        if (!signal?.aborted) setEntries(result);
+        if (signal?.aborted) return;
+        setEntries(result);
+        onCount(result.length);
       })
       .catch(() => {
-        if (!signal?.aborted) setEntries([]);
+        if (signal?.aborted) return;
+        setEntries([]);
+        onCount(0);
       });
-  }, [workspaceId]);
+  }, [workspaceId, onCount]);
   useSubscription(() => {
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();
   }, [load]);
-  useEffect(() => {
-    if (entries) onCount(entries.length);
-  }, [entries, onCount]);
   async function confirmPurge() {
     if (!purging) return;
     setBusy(true);

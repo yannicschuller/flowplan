@@ -4,7 +4,9 @@
 // embed mode in a dialog. Saving there asks draw.io for the picture
 // (xmlsvg export), cleans it (modules/document-model/drawio-svg.ts) and writes diagram and
 // picture into the block in one step – undo takes it back.
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { Editor } from "@tiptap/core";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -121,6 +123,12 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
   });
 }
 
+function preloadDrawioCleaner() {
+  import("@/modules/document-model/drawio-svg").catch(() => {
+    if (navigator.onLine) console.debug("Diagram cleaner preload failed");
+  });
+}
+
 export function DrawioEditorDialog({
   editor,
   target,
@@ -150,25 +158,27 @@ export function DrawioEditorDialog({
   // Without a connection: draw.io loads only from this device's copy (#454).
   const [offlineAtOpen] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
   const [unreachable, setUnreachable] = useState<"" | "online-only" | "not-kept">(config && offlineAtOpen && !config.bundled ? "online-only" : "");
-  useEffect(() => {
-    if (!config?.bundled || !offlineAtOpen) return;
-    drawioKeptOffline(config).then((kept) => setUnreachable(kept ? "" : "not-kept")).catch((error) => {
-      throw error;
-    });
+  const checkOffline = useCallback(async (): Promise<typeof unreachable | null> => {
+    if (!config?.bundled || !offlineAtOpen) return null;
+    return (await drawioKeptOffline(config)) ? "" : "not-kept";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useAbortableTask(checkOffline, {
+    onSuccess: (found) => {
+      if (found !== null) setUnreachable(found);
+    },
+    onError: console.error,
+  });
   // The diagram as it was when the dialog opened (modules/editor-kit/node-target.ts).
   const [opened] = useState(() => (editor ? openedNode(editor.state, target) : null));
   const modified = useRef(false);
   const closeFromListener = useEffectEvent(onClose);
 
-  useEffect(() => {
-    if (!config) return;
+  useSubscription(() => {
+    if (!config) return () => {};
     // The picture's cleaning is loaded while draw.io opens, not on saving –
     // a connection lost meanwhile does not stop the save.
-    import("@/modules/document-model/drawio-svg").catch(() => {
-      if (navigator.onLine) console.debug("Diagram cleaner preload failed");
-    });
+    preloadDrawioCleaner();
     const origin = config.origin;
     let saving: string | null = null;
     // A fast Escape or backdrop click can beat the iframe's asynchronous

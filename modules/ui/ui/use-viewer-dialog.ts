@@ -7,20 +7,17 @@
 // dialog opened by the viewer, e.g. the flashcards). The dialog element
 // takes the returned ref and tabIndex={-1}.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useEffect, useRef } from "react";
+import { useEffectEvent, useRef } from "react";
 
 export function useViewerDialog<T extends HTMLElement = HTMLDivElement>(onKey: (event: KeyboardEvent) => void) {
   const dialog = useRef<T>(null);
-  const keyRef = useRef(onKey);
-  useEffect(() => {
-    keyRef.current = onKey;
-  });
+  const onDialogKey = useEffectEvent(onKey);
   useSubscription(() => {
     const active = document.activeElement;
     const opener = active instanceof HTMLElement && active !== document.body ? active : null;
     const el = dialog.current;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-    const key = (event: KeyboardEvent) => keyRef.current(event);
+    const key = (event: KeyboardEvent) => onDialogKey(event);
     document.addEventListener("keydown", key);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";

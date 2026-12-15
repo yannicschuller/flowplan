@@ -1,12 +1,13 @@
 "use client";
-import { documentError, documentFailed } from "./document-action";
+import { documentError } from "./document-action";
 import { ApiError } from "@/modules/ui/ui/ui";
 import { serverMessage } from "@/modules/i18n/server-message";
 // A synced block inside a document: the content of its synced page, edited
 // right here with its own live editor. Changes show up on every page that
 // shows the block.
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { loadHost } from "@/modules/ui/host-slots";
@@ -45,34 +46,28 @@ function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewP
   const [loaded, setData] = useState<{ value: Loaded; userId: string } | null>(null);
   const data = loaded?.userId === context.userId && loaded.value.page.id === pageId ? loaded.value : null;
   const [error, setError] = useState("");
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
-        const body = await response.json();
-        if (!response.ok)
-          throw new ApiError(
-            response.status === 404
-              ? t("Dieser synchronisierte Block wurde gelöscht.", "This synced block was deleted.")
-              : response.status === 403
-                ? t("Du hast keinen Zugriff auf diesen synchronisierten Block.", "You have no access to this synced block.")
-                : serverMessage(body.error) || t("Nicht verfügbar", "Not available"),
-            response.status,
-          );
-        if (alive) {
-          setData({ value: body, userId: context.userId });
-          setError("");
-        }
-      } catch (e) {
-        if (alive) setError(documentError(e));
-      }
-    };
-    load().catch(documentFailed);
-    return () => {
-      alive = false;
-    };
-  }, [pageId, context.userId, t]);
+  const userId = context.userId;
+  const loadSynced = useCallback(async (): Promise<{ value: Loaded; userId: string }> => {
+    const response = await fetch(`/api/pages/${pageId}`, { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok)
+      throw new ApiError(
+        response.status === 404
+          ? t("Dieser synchronisierte Block wurde gelöscht.", "This synced block was deleted.")
+          : response.status === 403
+            ? t("Du hast keinen Zugriff auf diesen synchronisierten Block.", "You have no access to this synced block.")
+            : serverMessage(body.error) || t("Nicht verfügbar", "Not available"),
+        response.status,
+      );
+    return { value: body, userId };
+  }, [pageId, userId, t]);
+  useAbortableTask(loadSynced, {
+    onSuccess: (result) => {
+      setData(result);
+      setError("");
+    },
+    onError: (e) => setError(documentError(e)),
+  });
   const others = Math.max(0, (data?.syncedUsage?.count || 1) - 1);
   // Live: reading mode switches the host editor without drawing this again.
   const hostEditable = useEditorEditable(editor);

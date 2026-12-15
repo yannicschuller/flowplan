@@ -5,7 +5,8 @@
 // inserts; on phones the row scrolls sideways. Loaded with the emoji data
 // the first time a ":" trigger shows.
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useEffectEvent, useEffect, useId, useRef, useState, useMemo } from "react";
+import { useCallback, useEffectEvent, useId, useRef, useState, useMemo } from "react";
+import { useAbortableTask } from "./use-abortable-task";
 import { createPortal } from "react-dom";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { loadEmojiEntries, type EmojiEntry } from "@/modules/ui/emoji-data";
@@ -32,25 +33,21 @@ export default function EmojiSuggestMenu({
   const [recents, setRecents] = useState(readEmojiRecents);
   const [tone] = useState(readEmojiTone);
   const [entries, setEntries] = useState<EmojiEntry[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const loaded = (list: EmojiEntry[]) => {
-      if (!alive) return;
-      setEntries(list);
-      // Keep shortcode completion available after the row closes.
-      controller.setShortcodes(
-        (query) => exactEmoji(list, query, tone),
-        (emoji) => {
-          const entry = list.find((e) => e.emoji === emoji);
-          if (entry) setRecents(rememberEmoji(entry));
-        },
-      );
-    };
-    loadEmojiEntries(locale).then(loaded).catch(() => loaded([]));
-    return () => {
-      alive = false;
-    };
-  }, [locale, controller, tone]);
+  const loadEntries = useCallback(() => loadEmojiEntries(locale), [locale]);
+  const [controllerRound, setControllerRound] = useState({ controller, round: 0 });
+  if (controllerRound.controller !== controller) setControllerRound({ controller, round: controllerRound.round + 1 });
+  const loaded = (list: EmojiEntry[]) => {
+    setEntries(list);
+    // Keep shortcode completion available after the row closes.
+    controller.setShortcodes(
+      (query) => exactEmoji(list, query, tone),
+      (emoji) => {
+        const entry = list.find((e) => e.emoji === emoji);
+        if (entry) setRecents(rememberEmoji(entry));
+      },
+    );
+  };
+  useAbortableTask(loadEntries, { reload: controllerRound.round, onSuccess: loaded, onError: () => loaded([]) });
   const items = useMemo(() => entries ? rankEmojis(entries, trigger.query, { recents, tone }) : [], [entries, trigger.query, recents, tone]);
   const [active, setActive] = useState(0);
   const [activeQuery, setActiveQuery] = useState(trigger.query);

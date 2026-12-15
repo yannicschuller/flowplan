@@ -17,7 +17,7 @@ import "@/modules/app-shell/ui/drawer-swipe.css";
 import { useEffectEvent } from "react";
 import { canScrollBack, sidewaysBoxes } from "@/modules/app-shell/sideways-scroll";
 import { OPEN_EDGE, drawerSwipeApplies, openFrom } from "@/modules/ui/edge-swipe";
-import { edgeSwipePref, onEdgeSwipePref, reportEdgeSwipe } from "@/modules/ui/edge-swipe-pref";
+import { edgeSwipePref, onEdgeSwipePref as subscribeEdgeSwipePref, reportEdgeSwipe } from "@/modules/ui/edge-swipe-pref";
 import { nativeApp, nativeHaptic } from "@/modules/ui/native-app";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 
@@ -59,7 +59,7 @@ export function useDrawerSwipe(
     };
     // The app learns which way the edge goes, now and on every change.
     reportEdgeSwipe();
-    const unPref = onEdgeSwipePref(() => reportEdgeSwipe());
+    const unPref = subscribeEdgeSwipePref(() => reportEdgeSwipe());
     const applies = () =>
       drawerSwipeApplies({
         phone: phone.matches,

@@ -10,7 +10,8 @@
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
-import { useEffect, useId, useState, useMemo } from "react";
+import { useCallback, useId, useState, useMemo } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -443,26 +444,23 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
     setTextFor(key);
     setText(texts.get(key) ?? null);
   }
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/pages/${page.id}`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { html?: string; encrypted?: unknown } | null) => {
-        if (controller.signal.aborted) return;
-        if (!data) {
-          texts.delete(key);
-          setText(null);
-          return;
-        }
-        const value = { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted };
-        texts.set(key, value);
-        setText(value);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setText(texts.get(key) ?? null);
-      });
-    return () => controller.abort();
+  const loadText = useCallback(async (signal: AbortSignal) => {
+    const r = await fetch(`/api/pages/${page.id}`, { signal });
+    const data: { html?: string; encrypted?: unknown } | null = r.ok ? await r.json() : null;
+    return { key, value: data ? { html: typeof data.html === "string" ? data.html : "", encrypted: !!data.encrypted } : null };
   }, [key, page.id]);
+  useAbortableTask(loadText, {
+    onSuccess: ({ key: loadedKey, value }) => {
+      if (!value) {
+        texts.delete(loadedKey);
+        setText(null);
+        return;
+      }
+      texts.set(loadedKey, value);
+      setText(value);
+    },
+    onError: () => setText(texts.get(key) ?? null),
+  });
   if (!text) return null;
   const label = chapter ? t("Über dieses Kapitel", "About this chapter") : t("Über dieses Buch", "About this book");
   // Encrypted text is read in the editor (the keys are there).

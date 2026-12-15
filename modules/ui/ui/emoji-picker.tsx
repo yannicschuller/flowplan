@@ -1,7 +1,8 @@
 "use client";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "./select";
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useState, useMemo } from "react";
+import { useAbortableTask } from "./use-abortable-task";
 import { emojiGroups, loadEmojiEntries, searchEmojis, type EmojiEntry } from "@/modules/ui/emoji-data";
 import { rememberEmojiTone } from "@/modules/ui/emoji-trigger";
 // Emojis only: symbols come from the icon library's own tab
@@ -36,15 +37,8 @@ export default function EmojiPicker({
     [busy, setBusy] = useState(false),
     // Loaded when the picker opens, in the interface language.
     [entries, setEntries] = useState<EmojiEntry[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    loadEmojiEntries(locale)
-      .then((list) => alive && setEntries(list))
-      .catch(() => alive && setEntries([]));
-    return () => {
-      alive = false;
-    };
-  }, [locale]);
+  const loadEntries = useCallback(() => loadEmojiEntries(locale), [locale]);
+  useAbortableTask(loadEntries, { onSuccess: setEntries, onError: () => setEntries([]) });
   const found = useMemo(() => entries ? searchEmojis(entries, query, group, tone) : [], [entries, query, group, tone]);
   async function select(icon: string) {
     setBusy(true);

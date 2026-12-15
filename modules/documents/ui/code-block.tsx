@@ -2,7 +2,7 @@
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useEditorEditable } from "@/modules/editor-kit/ui/editor-editable";
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
+import { useId, useRef, useState, type ClipboardEvent, type CSSProperties } from "react";
 import {
   NodeViewWrapper,
   NodeViewContent,
@@ -59,7 +59,6 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const [copyStatus, setCopyStatus] = useState("");
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
   // A guess for pasted code in a block without a language: offered, never
   // applied by itself.
   const [suggestion, setSuggestion] = useState<string | null>(null);

@@ -23,7 +23,8 @@ import { longPressContext, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, 
 import { textMenuPref } from "@/modules/documents/text-menu-pref-client";
 import { wordAt } from "@/modules/documents/spelling-word";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import {
@@ -449,38 +450,40 @@ export function TextMenu({
     const { from, to, empty } = editor ? editor.state.selection : { from: 0, to: 0, empty: true };
     setLatex(!!place && !!editor && editable && !empty && hasLatexText(editor.state.doc.textBetween(from, to, " ")));
   }
-  useEffect(() => {
-    if (!place || !editor || !editable) return;
+  const analyzeSelection = useCallback(async () => {
+    if (!place || !editor || !editable) return null;
     const { from, to, empty } = editor.state.selection;
-    if (empty) return;
+    if (empty) return null;
     const text = editor.state.doc.textBetween(from, to, " ");
-    if (text.length > 300 || !/[\d)a-z]\s*[-+−*/×·÷:^²³=]|√|[([][^()[\]]*[;|,][^()[\]]*[)\]]/.test(text)) return;
-    let current = true;
-    Promise.all([loadMathSolve(), loadMathAnalysis()]).then(([{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }]) => {
-      if (!current) return;
-      setArrows(plotVectors(text, locale));
-      setCalc(mathActions(text, locale).slice(0, 4));
-      setAnalysis(functionActions(text, locale));
-      // "f(t) = …" in any variable, a term only in x.
-      const written = readFunction(text, locale);
-      setGraph(
-        written
-          ? written.body
-          : /x/.test(text) && functionExpression(text, locale)
-            ? text.trim().replace(/^(?:y|[a-zA-Z]\s*\(\s*x\s*\))\s*[=:]\s*/, "").replace(/=\s*$/, "")
-            : null,
-      );
-    }).catch(() => {
-      if (!current) return;
+    if (text.length > 300 || !/[\d)a-z]\s*[-+−*/×·÷:^²³=]|√|[([][^()[\]]*[;|,][^()[\]]*[)\]]/.test(text)) return null;
+    const [{ mathActions, functionExpression, plotVectors }, { functionActions, readFunction }] = await Promise.all([loadMathSolve(), loadMathAnalysis()]);
+    const arrows = plotVectors(text, locale);
+    const calc = mathActions(text, locale).slice(0, 4);
+    const analysis = functionActions(text, locale);
+    // "f(t) = …" in any variable, a term only in x.
+    const written = readFunction(text, locale);
+    const graph = written
+      ? written.body
+      : /x/.test(text) && functionExpression(text, locale)
+        ? text.trim().replace(/^(?:y|[a-zA-Z]\s*\(\s*x\s*\))\s*[=:]\s*/, "").replace(/=\s*$/, "")
+        : null;
+    return { arrows, calc, analysis, graph };
+  }, [place, editor, editable, locale]);
+  useAbortableTask(analyzeSelection, {
+    onSuccess: (found) => {
+      if (!found) return;
+      setArrows(found.arrows);
+      setCalc(found.calc);
+      setAnalysis(found.analysis);
+      setGraph(found.graph);
+    },
+    onError: () => {
       setCalc([]);
       setAnalysis([]);
       setGraph(null);
       setArrows(null);
-    });
-    return () => {
-      current = false;
-    };
-  }, [place, editor, editable, locale]);
+    },
+  });
   // Keep the menu on screen – the visible part of it, above the keyboard –
   // also when its content grows (calculations, a narrow phone).
   const [shift, setShift] = useState({ x: 0, y: 0 });

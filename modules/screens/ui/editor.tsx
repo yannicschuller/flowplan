@@ -187,6 +187,7 @@ import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORD
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { Fragment, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -274,7 +275,7 @@ import { followKeyboard, keepCaretAboveKeyboard } from "@/modules/documents/ui/k
 import { PluginBlockView, pagePlugins, type PluginInfo } from "@/modules/editor-kit/ui/plugin-block";
 import { WorkflowButtonView } from "@/modules/editor-kit/ui/workflow-button";
 import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
-import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/modules/ui/offline-pending";
+import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange as subscribePendingChange } from "@/modules/ui/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/modules/document-model/callout-types";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { withPdfView } from "@/modules/documents/ui/pdf-node";
@@ -367,6 +368,10 @@ function emojiIcon(symbol: string) {
   return Icon;
 }
 
+function whenStoreOpens(persistence: IndexeddbPersistence, start: (kept: boolean) => void, failed: () => void) {
+  persistence.whenSynced.then(() => start(true)).catch(failed);
+  persistence._db.catch(() => start(false)).catch(failed);
+}
 function pluginBlockCommands(plugins: PluginInfo[]) {
   return plugins.flatMap((plugin) =>
     plugin.blocks.map((block) => ({
@@ -715,13 +720,11 @@ function TiptapSession({
       setTick((t) => t + 1);
     });
   });
-  useEffect(() => () => cancelAnimationFrame(tickFrame.current), []);
   // The document as HTML (for the save, the page's export and print): the
   // whole document serialised, so not on every keystroke – when saving, and
   // otherwise at most once a second.
   const htmlStale = useRef(false),
     htmlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(htmlTimer.current), []);
   const [references, setReferences] = useState(false),
     [referenceQuery, setReferenceQuery] = useState(""),
     [embed, setEmbed] = useState(false),
@@ -731,10 +734,8 @@ function TiptapSession({
   const referenceByAt = useRef(false);
   // Opened by "/Seitenlink als Karte" (#1000): a page or record picked is
   // inserted as a card; any other opening of the dialog clears it.
-  const referenceAsCard = useRef(false);
-  useEffect(() => {
-    if (!references) referenceAsCard.current = false;
-  }, [references]);
+  const [referenceAsCard, setReferenceAsCard] = useState(false);
+  if (!references && referenceAsCard) setReferenceAsCard(false);
   // …in a task's line (#997, #998): people first, a person picked is who
   // the task is given to (modules/document-model/task-assignee.ts), not a mention in its text.
   const [referenceTask, setReferenceTask] = useState(false);
@@ -884,16 +885,16 @@ function TiptapSession({
   };
   // Block extensions of the workspace (modules/marketplace/plugins.ts) for the block menu.
   const [pluginCommands, setPluginCommands] = useState<ReturnType<typeof pluginBlockCommands>>([]);
-  useEffect(() => {
-    if (!editable || !pageId || !liveOn) return;
-    let live = true;
-    pagePlugins(pageId).then((list) => live && setPluginCommands(pluginBlockCommands(list))).catch(() => {
-      if (live) console.warn("Document plugins could not be loaded");
-    });
-    return () => {
-      live = false;
-    };
-  }, [pageId, editable, liveOn]);
+  const loadPluginCommands = useCallback(
+    async () => (editable && pageId && liveOn ? pluginBlockCommands(await pagePlugins(pageId)) : null),
+    [pageId, editable, liveOn],
+  );
+  useAbortableTask(loadPluginCommands, {
+    onSuccess: (list) => {
+      if (list) setPluginCommands(list);
+    },
+    onError: () => console.warn("Document plugins could not be loaded"),
+  });
   const uploadsInProgress = useRef(0);
   // Dropped or pasted files, a package zipped and a folder refused (#799).
   // Keeps the typed query in step with the text; leaving the "/…" word,
@@ -1693,7 +1694,7 @@ function TiptapSession({
     setAuthorsFor({ authorsOn, editor });
     if (!authorsOn && editor && !editor.isDestroyed) setAuthorShares([]);
   }
-  useEffect(() => {
+  const showAuthors = useCallback(async () => {
     latestAuthorLoad.current += 1;
     if (!editor || editor.isDestroyed) return;
     if (!authorsOn) {
@@ -1701,14 +1702,14 @@ function TiptapSession({
         editor.view.dispatch(editor.state.tr.setMeta(authorshipKey, { info: null }));
       return;
     }
-    let active = true;
-    loadAuthors().catch((cause) => {
-      if (!active) return;
+    await loadAuthors();
+  }, [authorsOn, editor, loadAuthors]);
+  useAbortableTask(showAuthors, {
+    onError: (cause) => {
       setAuthorsOn(false);
       actionFailed(cause, t("Autoren konnten nicht geladen werden.", "Authors could not be loaded."));
-    });
-    return () => { active = false; };
-  }, [authorsOn, editor, loadAuthors, actionFailed, t]);
+    },
+  });
   // The page menu's "Autoren anzeigen".
   useSubscription(() => {
     if (embedded || rowId) return () => {};
@@ -1998,7 +1999,14 @@ function TiptapSession({
       }, wait);
     };
   }, [liveKey, runAction, sync]);
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  const surfaceRef = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    return () => {
+      cancelAnimationFrame(tickFrame.current);
+      clearTimeout(htmlTimer.current);
+      clearTimeout(saveTimer.current);
+    };
+  }, []);
   // Someone else opened the document: what waits goes out now.
   useSubscription(() => {
     const joined = (e: Event) => {
@@ -2032,7 +2040,7 @@ function TiptapSession({
   // Uploads of this page done, or the page created (#370): what waited goes out.
   useSubscription(
     () =>
-      onPendingChange(() => {
+      subscribePendingChange(() => {
         if (hasPendingUploads(pageId) || isPendingPage(pageId)) return;
         // A page made offline is on the server now: the editor goes on as
         // for any page (live channel, polling).
@@ -2154,8 +2162,8 @@ function TiptapSession({
       if (!response.ok) failed();
     }).catch(failed);
   }, [commentMoves, editable, pageId, rowId, generation, doc]);
-  useEffect(() => {
-    if (!editor) return;
+  useSubscription(() => {
+    if (!editor) return () => {};
     let alive = true;
     const persistence = new IndexeddbPersistence(
       documentStoreName(userId, pageId, rowId, generation),
@@ -2203,8 +2211,7 @@ function TiptapSession({
       onStatus("failed");
       console.warn("Document initialization failed");
     };
-    persistence.whenSynced.then(() => start(true)).catch(startupFailed);
-    persistence._db.catch(() => start(false)).catch(startupFailed);
+    whenStoreOpens(persistence, start, startupFailed);
     const update = (change: Uint8Array, origin: unknown) => {
       if (origin === "remote" || origin === persistence || !editable) return;
       if (touched.current) changedByUser.current = true;
@@ -2594,7 +2601,7 @@ function TiptapSession({
     },
     "page-link-card": () => {
       referenceByAt.current = false;
-      referenceAsCard.current = true;
+      setReferenceAsCard(true);
       setReferenceTask(false);
       setReferences(true);
     },
@@ -3663,7 +3670,7 @@ function TiptapSession({
       return;
     }
     const chain = editor?.chain().focus();
-    const display = referenceAsCard.current ? "card" : "chip";
+    const display = referenceAsCard ? "card" : "chip";
     if (choice.kind === "page") chain?.insertContent(pageChipContent(`/#page=${choice.page.id}`, choice.title, display));
     else if (choice.kind === "record")
       chain?.insertContent(pageChipContent(`/${pageLocationHash({ pageId: choice.record.id, rowId: choice.record.rowId })}`, choice.title, display));
@@ -3781,7 +3788,7 @@ function TiptapSession({
           : undefined
       }
     >
-      <div className={`document-writing-surface${suggesting && editable ? " suggesting" : ""}`}>
+      <div ref={surfaceRef} className={`document-writing-surface${suggesting && editable ? " suggesting" : ""}`}>
         {editable && !embedded && !source && toolbarShown && (
           <div
             // An opened record's toolbar docks at the bottom edge on a

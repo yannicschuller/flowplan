@@ -5,7 +5,7 @@
 // bottom edge of the dialog – on phones above the on-screen keyboard, the
 // sheet ends at it, as high as its content, and its middle scrolls when the
 // content does not fit (app/new-page-dialog.css).
-import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   FileText,
   FlowArrow,
@@ -124,10 +124,8 @@ export function NewPageDialog({
   // A template's name in the field: selected the first time the field gets
   // the focus after opening (autoFocus or onOpenAutoFocus), so typing
   // replaces it (#213).
-  const selected = useRef(false);
-  useEffect(() => {
-    if (!open) selected.current = false;
-  }, [open]);
+  const [selected, setSelected] = useState(false);
+  if (!open && selected) setSelected(false);
   const tiles = useRef<HTMLDivElement>(null);
   const hiddenModules = useHiddenModules();
   const chosen: Choice = template ? "template" : kind;
@@ -225,8 +223,8 @@ export function NewPageDialog({
             value={title}
             onChange={(e) => onTitle(e.target.value)}
             onFocus={(e) => {
-              if (titleFromTemplate && !selected.current) e.currentTarget.select();
-              selected.current = true;
+              if (titleFromTemplate && !selected) e.currentTarget.select();
+              setSelected(true);
             }}
             placeholder={t("Wie heißt deine Seite?", "What is your page called?")}
             enterKeyHint="done"

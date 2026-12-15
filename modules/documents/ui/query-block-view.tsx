@@ -12,7 +12,8 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayDate } from "@/modules/shared/display-date";
-import { useEffectEvent, useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffectEvent, useRef, useState, useMemo } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { createRoot } from "react-dom/client";
 import { ArrowsClockwise, CheckSquare, FunnelSimple, GearSix } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
@@ -435,19 +436,14 @@ function TaskList({ tasks, ticked, onTick, t }: { tasks: QueryTask[]; ticked: Re
 
 function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string; config: QueryBlockConfig; onChange: (c: QueryBlockConfig) => void; onDone: () => void; t: T }) {
   const [options, setOptions] = useState<Options | null>(null);
-  useEffect(() => {
-    let alive = true;
-    api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`)
-      .then((o) => alive && setOptions(o))
-      .catch((error) => {
-        if (!alive) return;
-        setOptions(null);
-        documentFailed(error);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [pageId]);
+  const loadOptions = useCallback(() => api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`), [pageId]);
+  useAbortableTask(loadOptions, {
+    onSuccess: setOptions,
+    onError: (error) => {
+      setOptions(null);
+      documentFailed(error);
+    },
+  });
   const set = (patch: Partial<QueryBlockConfig>) => onChange({ ...config, ...patch });
   const setTasks = (patch: Partial<QueryTaskFilter>) => onChange({ ...config, tasks: { ...config.tasks, ...patch } });
   const switchMode = (mode: "items" | "tasks") => {

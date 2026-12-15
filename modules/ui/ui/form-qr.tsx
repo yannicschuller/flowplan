@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useSubscription } from "./effects";
 import { DownloadSimple, Printer } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "./ui";
@@ -53,6 +54,30 @@ async function pngBlob(modules: boolean[][], svg: string) {
   return new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
 }
 
+function showQrLinks(modules: boolean[][], setSvgUrl: (url: string) => void, setPngUrl: (url: string) => void) {
+  const svg = qrSvg(modules);
+  const svgLink = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  let pngLink = "",
+    gone = false;
+  setSvgUrl(svgLink);
+  pngBlob(modules, svg)
+    .then((blob) => {
+      if (!blob || gone) return;
+      pngLink = URL.createObjectURL(blob);
+      setPngUrl(pngLink);
+    })
+    .catch(() => {
+      if (!gone) setPngUrl("");
+    });
+  return () => {
+    gone = true;
+    URL.revokeObjectURL(svgLink);
+    if (pngLink) URL.revokeObjectURL(pngLink);
+    setSvgUrl("");
+    setPngUrl("");
+  };
+}
+
 // The form's link (modules/forms/ui/database-form.tsx).
 export function FormQrDialog({ open, onClose, url, title }: { open: boolean; onClose: () => void; url: string; title: string }) {
   const t = useT();
@@ -102,30 +127,7 @@ export function QrDialog({
   })();
   const [svgUrl, setSvgUrl] = useState(""),
     [pngUrl, setPngUrl] = useState("");
-  useEffect(() => {
-    if (!modules) return;
-    const svg = qrSvg(modules);
-    const svgLink = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-    let pngLink = "",
-      gone = false;
-    setSvgUrl(svgLink);
-    pngBlob(modules, svg)
-      .then((blob) => {
-        if (!blob || gone) return;
-        pngLink = URL.createObjectURL(blob);
-        setPngUrl(pngLink);
-      })
-      .catch(() => {
-        if (!gone) setPngUrl("");
-      });
-    return () => {
-      gone = true;
-      URL.revokeObjectURL(svgLink);
-      if (pngLink) URL.revokeObjectURL(pngLink);
-      setSvgUrl("");
-      setPngUrl("");
-    };
-  }, [modules]);
+  useSubscription(() => (modules ? showQrLinks(modules, setSvgUrl, setPngUrl) : () => {}), [modules]);
   const side = modules ? modules.length + 2 * QR_QUIET_ZONE : 0;
   return (
     <Modal sheet open={open} onClose={onClose} title={heading} className="form-qr-dialog">

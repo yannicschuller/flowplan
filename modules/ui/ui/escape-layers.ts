@@ -13,7 +13,7 @@
 // of "using the keyboard".
 
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffectEvent, useRef, type RefObject } from "react";
 
 export type EscapeLayer = (event: KeyboardEvent) => void;
 
@@ -38,13 +38,10 @@ export function pushEscapeLayer(layer: EscapeLayer): () => void {
 // Registers a layer while `open`; the handler may change between renders
 // without re-registering.
 export function useEscapeLayer(open: boolean, handler: EscapeLayer): void {
-  const latest = useRef(handler);
-  useLayoutEffect(() => {
-    latest.current = handler;
-  });
+  const onEscape = useEffectEvent(handler);
   useSubscription(() => {
     if (!open) return () => {};
-    return pushEscapeLayer((event) => latest.current(event));
+    return pushEscapeLayer((event) => onEscape(event));
   }, [open]);
 }
 

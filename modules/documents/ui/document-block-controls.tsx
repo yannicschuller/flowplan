@@ -58,7 +58,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import {
-  useEffect,
+  useCallback,
   useEffectEvent,
   useRef,
   useState,
@@ -158,6 +158,9 @@ declare module "@tiptap/pm/view" {
 const parseFromClipboard = pmView.__parseFromClipboard;
 // The glide a handle plays with its block, by handle.
 const replays = new WeakMap<Element, { source: Animation; replay: Animation }>();
+function syncWhenReady(animation: Animation, sync: () => void, replay: Animation) {
+  animation.ready.then(sync).catch(() => replay.cancel());
+}
 // Boxes whose first line is the first line of their content (a toggle has a
 // title line of its own); their blocks take the pointer only right of the
 // box's handle. A meeting (#252) too: its handle sits at its header. And
@@ -340,7 +343,6 @@ export function DocumentBlockControls({
   }
   const dragging = useRef<Drag | null>(null);
   const holding = useRef<(() => void) | null>(null);
-  useEffect(() => () => holding.current?.(), []);
   const geometry = useRef<Positioned[]>([]);
   const [blocks, setBlocks] = useState<Positioned[]>([]),
     [, setTick] = useState(0),
@@ -950,7 +952,7 @@ export function DocumentBlockControls({
       };
       replay.currentTime = animation.currentTime;
       sync();
-      if (animation.startTime === null) animation.ready.then(sync).catch(() => replay.cancel());
+      if (animation.startTime === null) syncWhenReady(animation, sync, replay);
     }
   }, [blocks]);
   let rangeValid = false,
@@ -2486,7 +2488,14 @@ export function DocumentBlockControls({
   });
   // The toggle tinted while its handle is under the mouse (#246).
   const scoped = useRef<HTMLElement | null>(null);
-  useEffect(() => () => scoped.current?.classList.remove("toggle-scope"), []);
+  const surfaceRef = useCallback((element: HTMLDivElement | null) => {
+    surface.current = element;
+    return () => {
+      surface.current = null;
+      holding.current?.();
+      scoped.current?.classList.remove("toggle-scope");
+    };
+  }, []);
   useSubscription(() => {
     if (!editor?.isEditable || picking) return () => {};
     // At most once a frame (#546): the pointer reports every pixel, the
@@ -2593,7 +2602,7 @@ export function DocumentBlockControls({
   return (
     <>
       <div
-        ref={surface}
+        ref={surfaceRef}
         className={`block-editor-surface relative min-w-[0] ${editor?.isEditable ? "with-block-handles" : ""}${picking ? " picking-blocks" : ""}${blocks.some((block) => block.rtl) ? " with-rtl-blocks" : ""}`}
       >
         {children}

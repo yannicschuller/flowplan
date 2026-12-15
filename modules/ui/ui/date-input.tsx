@@ -3,7 +3,7 @@ import { useLayoutSync } from "./effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "./select";
 import { DatePart } from "./date-part";
-import { useEffectEvent, useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { Plus } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
@@ -134,7 +134,10 @@ export default function DateInput({
       // Unreadable: nothing to save.
     }
   });
-  useEffect(() => () => savePending(), []);
+  const [saveOnUnmount] = useState(() => (element: HTMLDivElement | null) => {
+    if (!element) return;
+    return () => savePending();
+  });
   // "Datum entfernen": saves "" at once. A pending draft is dropped, so the
   // blur that follows cannot bring the old date back. The time goes with
   // the date: the field is all-day again (#314).
@@ -179,6 +182,7 @@ export default function DateInput({
   }
   return (
     <div
+      ref={saveOnUnmount}
       className="date-input"
       // iOS shows an empty date field as a blank box; the stylesheet puts
       // this hint in it on touch screens (app/globals.css, .date-input).
