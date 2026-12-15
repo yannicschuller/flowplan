@@ -78620,6 +78620,50 @@
         "modules/capture/desktop-capture.ts"
       ],
       "note": "Drizzle: recordReminder's read of the record's cells (upstream #1136) is the query builder (modules/platform/orm.ts) over rowsTable, as desktopCaptureSave's. Port an upstream SQL change into the query; the column names are the SQL's."
+    },
+    {
+      "from": "modules/files/file-rename.ts",
+      "names": [
+        "splitFileName",
+        "fileNameProblem"
+      ],
+      "to": [
+        "modules/files/file-rename.ts"
+      ],
+      "note": "Strict lint: splitFileName's return type is inferred; fileNameProblem tests control characters and slashes by char code (isControlOrSlash) instead of a control-character regex. Same characters as upstream's /[\\u0000-\\u001f\\u007f-\\u009f/\\\\]/."
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "PROBLEMS",
+        "renameFileBlocks",
+        "renameBlocked",
+        "renameFile"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "Fork style: PROBLEMS uses satisfies, block attributes are prosemirror Attrs, `blocked` is typed instead of cast, fileNameState spreads `...(!!blocked && { blocked })`, renameFile's `after` is `(() => void)[]`."
+    },
+    {
+      "from": "modules/files/ui/file-rename.ts",
+      "names": [
+        "useFileRename"
+      ],
+      "to": [
+        "modules/files/ui/file-rename.ts"
+      ],
+      "note": "Fork effects: useFileRename loads through useSubscription and keeps the answer with its address ({url, value}), so another file shows nothing until its own answer, instead of useEffect plus a reset."
+    },
+    {
+      "from": "modules/files/ui/file-name-field.tsx",
+      "names": [
+        "FileNameField"
+      ],
+      "to": [
+        "modules/files/ui/file-name-field.tsx"
+      ],
+      "note": "Fork effects and lint: focus through useLayoutSync, save().catch(console.error), errors and relatedTarget narrowed with instanceof instead of casts."
     }
   ]
 }

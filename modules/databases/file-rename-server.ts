@@ -21,7 +21,7 @@
 // server's reach: refused. Files of chat messages (#951) belong to their
 // message: refused too.
 import { Transform } from "@tiptap/pm/transform";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Attrs, Node as PMNode } from "@tiptap/pm/model";
 import { z } from "zod";
 import { all, audit, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -38,12 +38,12 @@ import type { Identity, Page } from "@/modules/shared/types";
 
 // The server's words for modules/files/file-rename.ts's problems (English in
 // modules/i18n/i18n-errors.ts).
-const PROBLEMS: Record<FileNameProblem, string> = {
+const PROBLEMS = {
   empty: "Bitte gib einen Namen ein.",
   characters: "Der Name darf keine Schrägstriche (/ oder \\) und keine Steuerzeichen enthalten.",
   dot: "Der Name darf nicht mit einem Punkt beginnen.",
   long: "Der Name darf höchstens 200 Zeichen lang sein (mit Endung).",
-};
+} satisfies Record<FileNameProblem, string>;
 export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.";
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
 
@@ -53,7 +53,7 @@ type FileRow = { id: string; page_id: string | null; name: string; deleted_at: s
 // a media card's title, an image's alternative text, a link's text. Null
 // when there is none.
 export function renameFileBlocks(doc: PMNode, url: string, from: string, to: string): PMNode | null {
-  const attrs: { pos: number; attrs: Record<string, unknown> }[] = [];
+  const attrs: { pos: number; attrs: Attrs }[] = [];
   const texts: { from: number; to: number; node: PMNode }[] = [];
   doc.descendants((node, pos) => {
     if (node.type.name === "media" && node.attrs.src === url && node.attrs.title === from) attrs.push({ pos, attrs: { ...node.attrs, title: to } });
@@ -83,8 +83,8 @@ async function renameBlocked(user: Identity, fileId: string) {
   // behind a PIN, a record hidden from this person.
   if (!page || page.deleted_at || !(await pageRole(user, page)) || (await journalLocked(user, page))) throw new HttpError(404, "Datei fehlt.");
   if ((await hiddenFileIds(user, page)).has(file.id)) throw new HttpError(404, "Datei fehlt.");
-  const blocked = (await isEncryptedPage(page)) ? "encrypted" : page.locked ? "locked" : !(await mayDeleteFiles(user, page)) ? "read-only" : null;
-  return { file, page, blocked: blocked as "encrypted" | "locked" | "read-only" | null };
+  const blocked: "encrypted" | "locked" | "read-only" | null = (await isEncryptedPage(page)) ? "encrypted" : page.locked ? "locked" : !(await mayDeleteFiles(user, page)) ? "read-only" : null;
+  return { file, page, blocked };
 }
 const REFUSALS = {
   chat: [409, RENAME_CHAT],

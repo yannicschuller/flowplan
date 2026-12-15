@@ -15,10 +15,12 @@ export const FILE_NAME_MAX = 200;
 // ("Report.final.pdf" → ".pdf"; ".env" and "README" have none).
 const EXTENSION = /(?<=[^.\s])\.[\p{L}\p{N}]{1,10}$/u;
 
-export function splitFileName(name: string): { base: string; extension: string } {
+export function splitFileName(name: string) {
   const extension = EXTENSION.exec(name)?.[0] ?? "";
   return { base: extension ? name.slice(0, -extension.length) : name, extension };
 }
+
+const isControlOrSlash = (code: number) => code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2f || code === 0x5c;
 
 export type FileNameProblem = "empty" | "characters" | "dot" | "long";
 
@@ -27,7 +29,7 @@ export function fileNameProblem(base: string, extension: string): FileNameProble
   const clean = base.trim();
   if (!clean) return "empty";
   // Path separators and control characters (C0, DEL and C1), as uploads.
-  if (/[\u0000-\u001f\u007f-\u009f/\\]/.test(clean)) return "characters";
+  if (Array.from(clean).some((char) => isControlOrSlash(char.charCodeAt(0)))) return "characters";
   // Not hidden, not "." or "..".
   if (clean.startsWith(".")) return "dot";
   const full = clean + extension;

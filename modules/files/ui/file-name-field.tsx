@@ -36,7 +36,7 @@ export function FileNameField({ fileId, name, onDone }: { fileId: string; name: 
       window.dispatchEvent(new CustomEvent<FileRenamed>(FILE_RENAMED_EVENT, { detail: { id: answer.id, url: answer.url, name: answer.name } }));
       onDone(answer.name);
     } catch (e) {
-      setError(serverMessage((e as Error).message) || t("Umbenennen fehlgeschlagen.", "Renaming failed."));
+      setError(serverMessage(e instanceof Error ? e.message : "") || t("Umbenennen fehlgeschlagen.", "Renaming failed."));
       setBusy(false);
     }
   }
@@ -71,7 +71,7 @@ export function FileNameField({ fileId, name, onDone }: { fileId: string; name: 
           }}
           onBlur={(e) => {
             // Leaving the form (not for its own button) keeps the old name.
-            if (!busy && !e.currentTarget.form?.contains(e.relatedTarget as Node | null)) onDone(null);
+            if (!busy && !(e.relatedTarget instanceof Node && e.currentTarget.form?.contains(e.relatedTarget))) onDone(null);
           }}
         />
         {extension && <span className="file-name-field-extension">{extension}</span>}
