@@ -68,14 +68,14 @@ What a chip takes over disappears from the title. The **×** on a chip keeps the
 | Tag | `#client` | an option of a multi-select (“Tags” first), if it exists |
 | Heading | `#routines`, `#morning-routines` | into a page or journal: the end of that heading's section (**Under: Routines**), case and accents aside, spaces as `-`; otherwise text {since=0.14.3} |
 | Person | `@anna` | a person property (“Assignee” first) – first name, full name without spaces or e-mail name, when exactly one person matches |
-| Reminder | `!`, `!30m`, `!1h`, `!1d` | reminder at a task's due time or that long before {since=0.14.3} |
+| Reminder | `!`, `!30m`, `!1h`, `!1d` | reminder at a task's due time or that long before {since=0.14.3}; into a database without “As a task” too, on the date property, like **Reminder (Start)** in the record {since=0.14.4} |
 | Priority | `!hoch`, `!niedrig` · `!high`, `!urgent`, `!low` · `!haute`, `!basse` · `!1`–`!4`, `!!!`, `!!` | an option of a “Priority” select (or one with priority options) |
 | Linked record | `>094 - Højkant`, `>Højkant`, `>Project: 094 - Højkant` | a record of a relation that you may read {since=0.13.0} |
 
 A day without a time (`tomorrow`) also fills the end date of the calendar or timeline view with that day: an all-day entry, in calendar sync too. {since=0.14.1}
 
 - The due date goes into the first date property (first one named “Due”, “Fällig”, “Échéance” …). A time counts in your computer's time zone, also when the record is only sent later from the queue.
-- `#27` is a number, not a tag; `name@example.org` stays an e-mail address; an exclamation mark at the end of a sentence stays one.
+- `#27` is a number, not a tag; `name@example.org` stays an e-mail address; an exclamation mark at the end of a sentence stays one, `!` and `!30m` are never priority.
 - Offline the window shows no chips; the shorthand is read when the capture is sent – with the day and time zone of capturing.
 - The server reads the shorthand (one place for all apps).
 

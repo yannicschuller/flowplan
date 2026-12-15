@@ -77,3 +77,21 @@ test("each property chip of a record starts with its type's icon; the text is un
   for (const text of ["Phase: ", "Labels: ", "Points: ", "Start: ", "Note: "]) assert.ok(html.includes(`<span class="sr-only">${text}</span>`), text);
   assert.ok(html.includes("Review") && html.includes("Call first") && html.includes("Billable"));
 });
+
+test("#1135: a people chip shows no type icon – the avatars say enough; the other chips keep theirs", () => {
+  const fields: TaskPropertyField[] = [
+    { id: "p", name: "Owner", type: "person" },
+    { id: "s", name: "Phase", type: "select" },
+  ];
+  const values: Record<string, TaskPropertyValue> = {
+    p: { kind: "people", values: [{ id: "u1", name: "Ada" }] },
+    s: { kind: "options", values: [{ text: "Review", color: null }] },
+  };
+  const html = renderToStaticMarkup(createElement(TaskPropertyChips, { fields, values, onOpen: () => {} }));
+  const person = html.match(/<span class="my-task-prop" [^>]*data-type="person">(.*?)(?=<span class="my-task-prop" )/)?.[1] ?? "";
+  assert.ok(person.includes("Ada"));
+  assert.doesNotMatch(person, /chip-type-icon/);
+  assert.ok(person.includes('<span class="sr-only">Owner: </span>'));
+  const select = html.match(/<span class="my-task-prop" [^>]*data-type="select">(.*)$/)?.[1] ?? "";
+  assert.match(select, /^<svg [^>]*class="chip-type-icon"/);
+});
