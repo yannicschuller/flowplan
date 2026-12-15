@@ -169,7 +169,7 @@ test("MCP: rename_file renames through the command", async () => {
   const tool = fileTools.find((t) => t.name === "rename_file")!;
   assert.ok(tool.write);
   const args = tool.input.parse({ fileId: fid, name: "Architecture" });
-  const answer = (await (tool.run as (user: Identity, args: unknown) => Promise<{ name: string }>)(owner, args));
+  const answer = (await (tool.run as (user: Identity, input: typeof args) => Promise<{ name: string }>)(owner, args));
   assert.equal(answer.name, "Architecture.pdf");
   assert.equal(await stored(fid), "Architecture.pdf");
 });

@@ -50,7 +50,7 @@ export function createEffectTracker(context: Context) {
   const aliases: Violation[] = []
   const stateSetters = new Set<string>()
 
-  function moduleOf(source: unknown): Module | undefined {
+  function moduleOf(source: string | number | bigint | boolean | RegExp | null | undefined): Module | undefined {
     if (source === "react") return "react"
     if (typeof source !== "string") return undefined
     if (source === "@internal-agents/ui/hooks/effects" || source === `@/${effectsModule}` || source === `@/${effectsModule}.ts`) return "effects"

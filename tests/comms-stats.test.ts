@@ -255,7 +255,7 @@ test("the answer: administrators only, numbers only", async () => {
       for (const secret of [olga.id, ed.id, olga.name, ed.name, olga.email, wid, "Geheimfirma", team, room, "Vertrauliche Runde", call.id, channel, "vertraulich", "Pinguin42", "127.0.0.1"])
         assert.ok(!text.includes(secret), `the answer must not contain ${secret}`);
       // Every value is a number, a boolean, null, a day or a fixed word.
-      const walk = (v: unknown, path: string): void => {
+      const walk = (v: JsonValue | undefined, path: string): void => {
         if (v === null || typeof v === "number" || typeof v === "boolean") return;
         if (typeof v === "string") return assert.match(v, /^(\d{4}-\d{2}(-\d{2})?|total|day|week|month|none|google|own|off|local|external|\d+\.\d+\.\d+)$/, `${path}: ${v}`);
         if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${path}[${i}]`));

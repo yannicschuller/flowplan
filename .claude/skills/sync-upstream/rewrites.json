@@ -1236,7 +1236,7 @@
       "to": [
         "tests/helpers/process-worker.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Reports limit and presence bus messages so the test waits for them instead of fixed pauses. no-unsafe-dictionary-type: worker events have their fields (payload, origin, code, respawned) instead of an index signature of unknown."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Reports limit and presence bus messages so the test waits for them instead of fixed pauses. no-unsafe-dictionary-type: worker events have their fields (payload, origin, code, respawned) instead of an index signature of unknown. Type the worker's JSON reply as JsonValue or a list of them instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/helpers/workflow-instance.ts",
@@ -20674,7 +20674,7 @@
       "to": [
         "tests/browser/device-ai.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/device.ts, modules/ai/device.ts). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the same device call type for the injected AI bridge and the recorded operations."
+      "note": "Local main keeps its test imports after module splits (modules/ui/device.ts, modules/ai/device.ts). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the same device call type for the injected AI bridge and the recorded operations. Type the local assert helper's argument as a generic instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/browser/image-placeholders.spec.ts",
@@ -22163,7 +22163,7 @@
       "to": [
         "tests/browser/onboarding-migration.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture."
+      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Type the admin post helper's request data as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/browser/sidebar-phone.spec.ts",
@@ -40854,7 +40854,7 @@
       "to": [
         "tests/comms-stats.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in comms-stats act input while preserving fields for chat.channel.create, chat.send, workspace.modules and other commands. Validate the string ID with createdResult before reading .id from successful chat.channel.create, page.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful chat.channel.create commands with createdResult before reading it. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in comms-stats act input while preserving fields for chat.channel.create, chat.send, workspace.modules and other commands. Validate the string ID with createdResult before reading .id from successful chat.channel.create, page.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful chat.channel.create commands with createdResult before reading it. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Type the stats walk's value as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/concurrent-limits.test.ts",
@@ -41488,7 +41488,7 @@
       "to": [
         "tests/native-memory-1054.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. no-fixed-sleep: Awaits the file-text child's exit (fileTextChildEnded) within a 5 s deadline (tests/helpers/within.ts) instead of polling with sleeps."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. no-fixed-sleep: Awaits the file-text child's exit (fileTextChildEnded) within a 5 s deadline (tests/helpers/within.ts) instead of polling with sleeps. Type the recorded sharp cache and concurrency arguments as boolean and number instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/nested-tags-1045.test.ts",
@@ -44325,7 +44325,7 @@
       "to": [
         "tests/browser/study-occlusion.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Type the occlusion record's masks argument as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/browser/study-offline.spec.ts",
@@ -46553,7 +46553,7 @@
       "to": [
         "tests/space-copy.test.ts"
       ],
-      "note": "Require a string action in space-copy act input while preserving fields for database.update, space.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Require a string action in space-copy act input while preserving fields for database.update, space.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type the schema helper's relation argument as the relation settings it sends instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/space-icon-image.test.ts",
@@ -46768,7 +46768,7 @@
       "to": [
         "tests/remote-selection.test.ts"
       ],
-      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles)."
+      "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Require the mounted element to be an HTMLElement from the installed DOM before passing it to the editor. Install happy-dom's own requestAnimationFrame with the other browser globals instead of a setTimeout stand-in (no-test-doubles). Type the Yjs update origin as Y.Transaction[\"origin\"] instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/toolbar-format.test.ts",
@@ -49133,7 +49133,7 @@
       "to": [
         "tests/browser/import-bookstack.spec.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the mocked BookStack items from their literal and answer 404 for a kind they do not own. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the mocked BookStack items from their literal and answer 404 for a kind they do not own. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Type the mock server's JSON answer as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/helpers/fake-redis.ts",
@@ -77142,7 +77142,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Type hashOf's input as the stable rows it hashes instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/i18n-literals.test.ts",
@@ -77150,7 +77150,7 @@
       "to": [
         "tests/i18n-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. no-unsafe-dictionary-type: the Babel node type lists the fields the checks read instead of an index signature of unknown; the walk reads Object.entries. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. no-unsafe-dictionary-type: the Babel node type lists the fields the checks read instead of an index signature of unknown; the walk reads Object.entries. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). The AST walk takes any value (generic) and reads a node through a zod check instead of typeof and casts (no-unknown-parameters)."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -77791,7 +77791,7 @@
       "to": [
         "tests/helpers/cluster-instance.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Name the child's reply type instead of object (anti-slop/no-object-parameters)."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Name the child's reply type instead of object (anti-slop/no-object-parameters). Type the child's JSON-line message as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/helpers/postgres-backend.ts",
@@ -78286,7 +78286,7 @@
       "to": [
         "tests/helpers/affine.fixture.ts"
       ],
-      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue."
+      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue. Type the fixture's Y.Map and Y.Array values and their $raw and $boxed markers as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "tests/browser/calendar-wizard.spec.ts",
@@ -78910,6 +78910,22 @@
         "modules/app-shell/ui/breadcrumb-bar.tsx"
       ],
       "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
+    },
+    {
+      "from": "tests/file-rename.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-rename.test.ts"
+      ],
+      "note": "Type the MCP rename tool's arguments as the parsed input (typeof args) instead of unknown (no-unknown-parameters)."
+    },
+    {
+      "from": "tests/pexels.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/pexels.test-utils.ts"
+      ],
+      "note": "Type the fake Pexels JSON answer as JsonValue instead of unknown (no-unknown-parameters)."
     },
     {
       "from": "app/api/[...path]/handler.ts",

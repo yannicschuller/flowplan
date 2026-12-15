@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
 import { createdResult } from "../helpers/created-result";
@@ -35,7 +36,7 @@ async function signedIn(page: Page) {
 }
 // A flashcards database with one image occlusion record whose document
 // holds the diagram (with `masks`, if given).
-async function occlusionRecord(page: Page, title: string, masks?: unknown) {
+async function occlusionRecord(page: Page, title: string, masks?: JsonValue) {
   const { boot, command } = await signedIn(page);
   const pageId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "flashcards" })).id;
   const row = await command({ action: "row.create", pageId, cells: { title: "Welche Region ist markiert?", back: "Atlas, Seite 12", type: "Bildverdeckung" } });

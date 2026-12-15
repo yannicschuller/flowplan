@@ -7,8 +7,9 @@ import { diffSnapshots as diffUntyped, load, pinLiveAdmin, save, unexpectedError
 import type { JsonValue } from "../modules/shared/json-value";
 
 type SeedSettings = { aiEnabled: unknown; startScreen: unknown; settingsLevel: unknown };
+type Snapshot = { meta: Record<string, never>; states: Record<string, { elements: Record<string, JsonValue> }> };
 type Diff = { total: number; error?: string; states: Record<string, { error?: string; changes: { prop: string; paths: string[] }[] }> };
-const diffSnapshots = (a: unknown, b: unknown) => diffUntyped(a as never, b as never) as Diff;
+const diffSnapshots = (a: Snapshot, b: Snapshot) => diffUntyped(a as never, b as never) as Diff;
 
 const state = { styles: ["color:red"], elements: { html: [0, "0,0 10×10"] } };
 const snapshot = (states: Record<string, typeof state>) => ({ meta: {}, states });
@@ -113,7 +114,7 @@ test("the administration's live measurements are the same on every run, times ar
 
 test("the capture segment's prepares leave the settings its states need, in runner order", async () => {
   const { STATES } = (await import("../scripts/style-snapshot-states.mjs")) as {
-    STATES: { name: string; prepare?: (command: (data: Record<string, JsonValue | undefined>) => Promise<object>, ids: Record<string, string>, admin: unknown) => Promise<void> }[];
+    STATES: { name: string; prepare?: (command: (data: Record<string, JsonValue | undefined>) => Promise<object>, ids: Record<string, string>, admin: { data: string; origin: string }) => Promise<void> }[];
   };
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");

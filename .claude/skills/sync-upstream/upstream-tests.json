@@ -2795,7 +2795,7 @@
     },
     "tests/browser/device-ai.spec.ts": {
       "upstream": "e18363276482552e205f6d890a5c0e07956b9dfa",
-      "fork": "78a6ac4ce9f61d3761fd7254f9382ebba35f983b"
+      "fork": "d8cfefe57321f4c6811f04f090bab2a696b56580"
     },
     "tests/browser/diagnostics-copy.spec.ts": {
       "upstream": "32b8e13ad42e1298019128e6b52ea27afe693b55",
@@ -3175,7 +3175,7 @@
     },
     "tests/browser/import-bookstack.spec.ts": {
       "upstream": "af1276bc3e6aa3202a26920dc79f58efb233f14f",
-      "fork": "a4c3937cdc1a32a340b9000a02d23c1152eaa43f"
+      "fork": "f22c0e0e9edeb4b5dbe66c5a38c80f882ecbeedd"
     },
     "tests/browser/inbox-sort.spec.ts": {
       "upstream": "6d58638cb3d66e25756a93a03735d47dc51e976f",
@@ -3651,7 +3651,7 @@
     },
     "tests/browser/onboarding-migration.spec.ts": {
       "upstream": "f9658d0d090e0eff2b4a1e1789b332c20c55d3bc",
-      "fork": "418145d3f80dc0cb47676549bf85da7b86eb7ef2"
+      "fork": "11c1373a4ba8c2817f25352abfc225e1f01b0880"
     },
     "tests/browser/onboarding.spec.ts": {
       "upstream": "1c34c7f0d63446b7d68e9433c80953710b6b3da9",
@@ -4303,7 +4303,7 @@
     },
     "tests/browser/study-occlusion.spec.ts": {
       "upstream": "85887af2e1e5d009bb4806f3d08890341a698d27",
-      "fork": "5dcf40ec912754082c94e9a99282a8f28c88bc9e"
+      "fork": "0912ab12e87df1eda0c7ce195f0c3a7376cd7ddc"
     },
     "tests/browser/study-offline.spec.ts": {
       "upstream": "d78cda19c293327006478c2b6efd504bf7f9797d",
@@ -5191,7 +5191,7 @@
     },
     "tests/comms-stats.test.ts": {
       "upstream": "73c97017143ae2ab1b080ea28867bc18f7803e34",
-      "fork": "c5ee44af9bf764329908604eac47f6e4aae55545"
+      "fork": "57e42c87dab9becf8d52aeff83d8217644c6a594"
     },
     "tests/compact-header-1078.test.ts": {
       "upstream": "32f91e55d8d21bd89dd8255d8adfe67557eb463c",
@@ -5637,6 +5637,10 @@
       "upstream": "4ae7f89ac3cb11f097b79bbd1db28e2dc9e716f1",
       "fork": "92fb49971511b8d55481600870ac9ed3a3ad749e"
     },
+    "tests/file-rename.test.ts": {
+      "upstream": "533de8f7582e72d0aa3f5ac87c1dde0a4da9702e",
+      "fork": "454e1396f7307a5194cffc58ba379af80582617c"
+    },
     "tests/file-text-extraction.test.ts": {
       "upstream": "0940f14555af6ccb1438034011d0527c0685d17c",
       "fork": "95476f54504d3cbbe53bc8b8a25c9acf738af158"
@@ -5771,7 +5775,7 @@
     },
     "tests/helpers/affine.fixture.ts": {
       "upstream": "425ef241fd99b3caf435c8778fb0f95a53e3ec90",
-      "fork": "73a3e9eb0609ad0f030dbb149ba7fd74b6292720"
+      "fork": "cc32042b174eee0ecb43b46d67443fe0952848e8"
     },
     "tests/helpers/ai.test-utils.ts": {
       "upstream": "c029ff7520f78a23c47e805a9ace328c813fc122",
@@ -5783,7 +5787,7 @@
     },
     "tests/helpers/cluster-instance.ts": {
       "upstream": "c8e30959982c5aded42f384ceead666db694beb9",
-      "fork": "511db440a108a4f72f7dd15081d420d58e9451d7"
+      "fork": "fc0262220a238bf05df4e45e539d9d50340d4a5e"
     },
     "tests/helpers/document-arbitrary.ts": {
       "upstream": "81ae7316111ff1cb99c7776417770315caa063b3",
@@ -5803,7 +5807,7 @@
     },
     "tests/helpers/fuzz.ts": {
       "upstream": "07ae510ce3cfbf6865242fe587588b65fd65ed96",
-      "fork": "f85d445f05a7b01d8095ed5341729717f431e77e"
+      "fork": "d63478e2446a55637918f156580121f71c315237"
     },
     "tests/helpers/git-http-server.mjs": {
       "upstream": "9347912500aecdf8c4dcba80cfc6292e75bb1c40",
@@ -5847,7 +5851,7 @@
     },
     "tests/helpers/process-worker.ts": {
       "upstream": "334ab0f6ebceb40fccebcd92a10a4e4a4f4d772e",
-      "fork": "2e6f4a7933ebe6f4ff978221660e97a589275d67"
+      "fork": "662f67dfb74e2007e92feb74c42acd15231d25c7"
     },
     "tests/helpers/properties.ts": {
       "upstream": "214f633f904e1c1772db8e0757b640df9b07bc7c",
@@ -5899,7 +5903,7 @@
     },
     "tests/i18n-literals.test.ts": {
       "upstream": "84321568563f4536e8ecde5ad4aafbbf32160632",
-      "fork": "40b6875c23824b3aca3afc4f945a6b1e5ac6db5c"
+      "fork": "51846ae0e7bd9e4622a40d2a729a4d542fb50694"
     },
     "tests/i18n.test.ts": {
       "upstream": "3b10f2dc055acc12b0672192497ee876ab547d14",
@@ -6607,7 +6611,7 @@
     },
     "tests/native-memory-1054.test.ts": {
       "upstream": "b6df4aa1f54eccde8d63bbbd3b913a8906b38806",
-      "fork": "76cf3ffc09f3611eb58358927c5ff55d6b04bb5a"
+      "fork": "acecbc4e94723b296995ea1b520e0c158d65a6bb"
     },
     "tests/nested-tags-1045.test.ts": {
       "upstream": "1f216ee56c54a6991a0c6daa094d2e4e098379fe",
@@ -6957,6 +6961,10 @@
       "upstream": "de57f94abcfe767c7f7ccf8114e989a3a0c57b6f",
       "fork": "e6ceea2fa8e99679a75fc8da3675d0d140648ae8"
     },
+    "tests/pexels.test-utils.ts": {
+      "upstream": "3533997a0500cc9ad4021e54eec82a1b9df9661e",
+      "fork": "c7142097957d6605618a38268838851080cf5a2d"
+    },
     "tests/pg-backup.test.ts": {
       "upstream": "61d19af36cd892e5aca34a706dbbcafe64ae5607",
       "fork": "9cc2e502e3033a4e2a219cbed1a39eecec573ef8"
@@ -7243,7 +7251,7 @@
     },
     "tests/remote-selection.test.ts": {
       "upstream": "1b4a6913d2900ff423e7894fce4369a6979716cc",
-      "fork": "69077fd1575c3920d400547ba4c2004ac99449bf"
+      "fork": "eb8a6277d0dbbff9269d4db69fe86859a0e4eda3"
     },
     "tests/request-body-limits.test.ts": {
       "upstream": "e90ed57a4b59e8b9805b697b6cb14707aa4ab4c6",
@@ -7519,7 +7527,7 @@
     },
     "tests/space-copy.test.ts": {
       "upstream": "f593d2e34903cff3f517fd689175793fa4bb38d1",
-      "fork": "dc944272d6e35ac48eccdb12678b8fd3bc087901"
+      "fork": "06e5d78c4772a69ea3d21722b9488337ff766b2a"
     },
     "tests/space-export.test.ts": {
       "upstream": "86d7744b1c06a4cc43abe104ad7fbb4011180ce4",

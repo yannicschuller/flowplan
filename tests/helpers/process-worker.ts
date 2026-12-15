@@ -7,6 +7,7 @@
 // process ends itself once its tasks are done).
 //
 //   FAIL_PRIMARY=1: process 1 ends with code 3 before it is ready.
+import type { JsonValue } from "../../modules/shared/json-value";
 import { createServer } from "node:http";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -50,7 +51,7 @@ process.on("exit", (code) => say({ event: "exit", code }));
 const slots: (() => void)[] = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://x");
-  const reply = (value: unknown) => {
+  const reply = (value: JsonValue | (JsonValue | undefined)[] | undefined) => {
     res.setHeader("content-type", "application/json");
     res.end(JSON.stringify({ index, value }));
   };

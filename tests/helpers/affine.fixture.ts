@@ -19,17 +19,17 @@ export const text = (delta: Delta | string) => ({ $text: typeof delta === "strin
 export const boxed = (value: JsonValue) => ({ $boxed: value });
 export const raw = (value: JsonValue) => ({ $raw: value });
 
-function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
+function setValue(map: Y.Map<unknown>, key: string, value: JsonValue | undefined) {
   if (value && typeof value === "object" && "$text" in value) {
     const t = new Y.Text();
     map.set(key, t);
     t.applyDelta((value as { $text: Delta }).$text);
-  } else if (value && typeof value === "object" && "$raw" in value) map.set(key, (value as { $raw: unknown }).$raw);
+  } else if (value && typeof value === "object" && "$raw" in value) map.set(key, (value as { $raw: JsonValue }).$raw);
   else if (value && typeof value === "object" && "$boxed" in value) {
     const box = new Y.Map<unknown>();
     map.set(key, box);
     box.set("type", NATIVE);
-    setValue(box, "value", (value as { $boxed: unknown }).$boxed);
+    setValue(box, "value", (value as { $boxed: JsonValue }).$boxed);
   } else if (Array.isArray(value)) {
     const array = new Y.Array<unknown>();
     map.set(key, array);
@@ -40,8 +40,8 @@ function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
     for (const [k, v] of Object.entries(value)) setValue(child, k, v);
   } else map.set(key, value);
 }
-function pushValue(array: Y.Array<unknown>, value: unknown) {
-  if (value && typeof value === "object" && "$raw" in value) array.push([(value as { $raw: unknown }).$raw]);
+function pushValue(array: Y.Array<unknown>, value: JsonValue | undefined) {
+  if (value && typeof value === "object" && "$raw" in value) array.push([(value as { $raw: JsonValue }).$raw]);
   else if (value && typeof value === "object" && !Array.isArray(value)) {
     const child = new Y.Map<unknown>();
     array.push([child]);
@@ -62,7 +62,7 @@ export function docOf(id: string, root: BlockSpec) {
     block.set("sys:version", 1);
     block.set("sys:children", Y.Array.from((spec.children || []).map((c) => c.id)));
     // Flat data (affine:table): nested properties as dotted keys.
-    const flatten = (value: unknown, path: string) => {
+    const flatten = (value: JsonValue | undefined, path: string) => {
       if (value && typeof value === "object" && !Array.isArray(value) && !("$text" in value))
         for (const [k, v] of Object.entries(value)) flatten(v, path ? `${path}.${k}` : k);
       else setValue(block, `prop:${path}`, value);
