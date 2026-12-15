@@ -16,7 +16,7 @@ import { usePaneScroll } from "@/modules/app-shell/pane-scroll";
 import { HistoryButtons, type StepLook } from "@/modules/settings-kit/ui/history-buttons";
 import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
 import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
-import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/modules/ui/native-app";
+import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, useProfileSwitcherWay } from "@/modules/ui/native-app";
 import { currentOS } from "@/modules/shared/device-os";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "@/modules/i18n/ui/i18n";
@@ -25,10 +25,7 @@ import { SaveStatusBadge, useSaveStatusStore } from "@/modules/documents/ui/save
 import { clearPlaceholders } from "@/modules/files/ui/image-placeholder";
 import { holdViewTransitions, transitionView, withoutViewTransition } from "@/modules/app-shell/view-transition";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
-import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
-import { WorkspaceMenuList } from "./workspace-menu-list";
-import { HeldKeyBadge } from "./held-keys";
-import { editorDigit, familyShortcut, ownDigitShortcut, workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
+import { editorDigit, familyShortcut, ownDigitShortcut } from "@/modules/app-shell/workspace-shortcuts";
 import {
   useOfflineQueue,
   isQueueable,
@@ -91,7 +88,6 @@ import {
   Images,
   Cards,
   Stack,
-  CaretDown,
   CaretRight,
   ArrowUp,
   ArrowDown,
@@ -123,7 +119,6 @@ import {
   Copy,
   DownloadSimple,
   ShieldCheck,
-  SignOut,
   Scales,
   Sun,
   Moon,
@@ -154,7 +149,6 @@ import {
   ArrowsOutSimple,
   ArrowLeft,
   Crosshair,
-  ArrowsLeftRight,
   UploadSimple,
   Archive,
   BellRinging,
@@ -165,7 +159,7 @@ import {
   ListChecks,
   LockKey,
 } from "@phosphor-icons/react";
-import { SidebarMore, SidebarToolsPopover, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
+import { SidebarMore, type SidebarTool } from "./sidebar-tools";
 import { FeedbackSheetPart, feedbackEntries, HelpMenu } from "./help-menu";
 import { feedbackArea, type FeedbackContext } from "@/modules/app-shell/feedback";
 import { clientDiagnostics, currentClientHints } from "@/modules/admin/diagnostics-text";
@@ -350,7 +344,7 @@ import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-c
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
-import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
+import { isSidebarToolId, moreSheetOf, setSidebarToolShown, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
 import { setSettingsLevelFromServer } from "@/modules/settings-kit/settings-level-client";
 import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
 import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/modules/instance/feature-modules";
@@ -476,6 +470,7 @@ import { PageSelectionBar } from "./page-selection/page-selection-bar";
 import { MainNav } from "./sidebar/main-nav";
 import { SidebarToolbar } from "./sidebar/sidebar-toolbar";
 import { FavoritesSection } from "./sidebar/favorites-section";
+import { AccountMenu } from "./sidebar/account-menu";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -5266,120 +5261,24 @@ export default function WorkspaceApp({
           {touchPhone && gettingStarted}
         </div>
         {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
-        <Dropdown.Root>
-          <div className="sidebar-account flex items-center flex-none min-h-fixed-44 mx-(--sidebar-list-inset)">
-            <Dropdown.Trigger className="workspace-switch" title={`${boot.workspace.name} · ${boot.user.name}`}>
-              <WorkspaceIcon
-                name={boot.workspace.name}
-                icon={boot.workspace.icon}
-              />
-              <span>{boot.workspace.name}</span>
-              {/* Its number while Ctrl/⌘ + Shift are held (#991). */}
-              {boot.workspaces.length > 1 && (
-                <HeldKeyBadge chord="workspaces" number={workspaceNumber(boot.workspaces, boot.workspace.id)} />
-              )}
-              <CaretDown size={14} />
-            </Dropdown.Trigger>
-            {phone ? sidebarMore : (
-              <>
-                {settingsTools.length > 0 && (
-                  <SidebarToolRow tools={settingsTools} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
-                )}
-                {extraTools.length > 0 && (
-                  <SidebarToolsPopover tools={extraTools} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
-                )}
-              </>
-            )}
-          </div>
-          <Dropdown.Portal>
-            {/* One menu for the workspace and the account (#565): who is
-                signed in, the workspaces, then the account's entries (on
-                phones too: "Mehr" holds the tools alone, #613) and signing
-                out last, apart. */}
-            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
-              <Dropdown.Label className="workspace-menu-person">
-                <Avatar name={boot.user.name} userId={boot.user.id} small />
-                <span className="workspace-menu-person-name min-w-[0] text-foreground [font-size:var(--text-base)] [font-weight:600]">
-                  {boot.user.name}
-                  {boot.user.email && <small>{boot.user.email}</small>}
-                  <small>
-                    {boot.members.length}{" "}
-                    {boot.members.length === 1 ? t("Mitglied", "member") : t("Mitglieder", "members")}
-                    {boot.instance?.name && (
-                      <> · <span className="instance-name">{boot.instance.name}</span></>
-                    )}
-                  </small>
-                </span>
-              </Dropdown.Label>
-              <Dropdown.Separator className="dropdown-separator" />
-              {/* In the person's own order, rearranged here (#991). */}
-              <WorkspaceMenuList
-                workspaces={boot.workspaces}
-                current={boot.workspace.id}
-                mac={isMacPlatform()}
-                onSwitch={(id) => runWorkspaceAction(switchWorkspace(id, { fromSidebar: true }))}
-                onReorder={reorderWorkspaces}
-              />
-              {boot.instance?.allowWorkspaceCreation !== false && (
-                <>
-                  <Dropdown.Separator className="dropdown-separator" />
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => setNewWorkspace(true)}
-                  >
-                    <Plus />
-                    {t("Arbeitsbereich erstellen", "Create workspace")}
-                  </Dropdown.Item>
-                </>
-              )}
-              {profileSwitcher && (
-                <>
-                  <Dropdown.Separator className="dropdown-separator" />
-                  <Dropdown.Item
-                    className="dropdown-item"
-                    onSelect={() => {
-                      openProfileSwitcher();
-                    }}
-                  >
-                    <ArrowsLeftRight />
-                    {t("Instanz wechseln …", "Switch instance…")}
-                  </Dropdown.Item>
-                </>
-              )}
-              <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Group aria-label={t("Konto", "Account")}>
-                {/* Settings hidden from the row (#589): here instead, so the
-                    choice can always be undone in one step. */}
-                {settingsInMenu(hiddenTools) && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
-                    <GearSix />
-                    {t("Einstellungen", "Settings")}
-                  </Dropdown.Item>
-                )}
-                {accountItems.map(({ id, label, icon: ItemIcon, href, external, onSelect }) =>
-                  href ? (
-                    <Dropdown.Item key={id} className="dropdown-item" asChild>
-                      <a href={href} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
-                        <ItemIcon />
-                        {label}
-                      </a>
-                    </Dropdown.Item>
-                  ) : (
-                    <Dropdown.Item key={id} className="dropdown-item" onSelect={onSelect}>
-                      <ItemIcon />
-                      {label}
-                    </Dropdown.Item>
-                  ),
-                )}
-              </Dropdown.Group>
-              <Dropdown.Separator className="dropdown-separator" />
-              <Dropdown.Item className="dropdown-item workspace-menu-sign-out" onSelect={() => runWorkspaceAction(signOut())}>
-                <SignOut />
-                {t("Abmelden", "Sign out")}
-              </Dropdown.Item>
-            </Dropdown.Content>
-          </Dropdown.Portal>
-        </Dropdown.Root>
+        <AccountMenu
+          boot={boot}
+          phone={phone}
+          sidebarMore={sidebarMore}
+          settingsTools={settingsTools}
+          hideSidebarTool={hideSidebarTool}
+          customizeSidebarTools={customizeSidebarTools}
+          extraTools={extraTools}
+          t={t}
+          switchWorkspace={switchWorkspace}
+          reorderWorkspaces={reorderWorkspaces}
+          setNewWorkspace={setNewWorkspace}
+          profileSwitcher={profileSwitcher}
+          hiddenTools={hiddenTools}
+          go={go}
+          accountItems={accountItems}
+          signOut={signOut}
+        />
         {/* Over the page (open drawer) the sidebar has a width of its own –
             on tablets; on phones it is as wide as the screen and has no
             edge to drag (#621, #622). */}

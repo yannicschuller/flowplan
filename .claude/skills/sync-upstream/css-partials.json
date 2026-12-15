@@ -383,7 +383,7 @@
   {"from":"app/globals.css","selector":".settings-shell","to":["modules/settings/ui/settings.tsx"],"properties":["scroll-margin-top"]},
   {"from":"app/globals.css","selector":".shortcut-empty","to":["modules/app-shell/ui/keyboard-shortcuts.tsx"],"properties":["text-align"]},
   {"from":"app/globals.css","selector":".shortcut-row","to":["modules/app-shell/ui/keyboard-shortcuts.tsx"],"properties":["align-items","justify-content","font-size"]},
-  {"from":"app/globals.css","selector":".sidebar-account","to":["modules/app-shell/ui/workspace-app.tsx"],"properties":["display","align-items","flex","min-height","margin-inline"]},
+  {"from":"app/globals.css","selector":".sidebar-account","to":["modules/app-shell/ui/sidebar/account-menu.tsx"],"properties":["display","align-items","flex","min-height","margin-inline"]},
   {"from":"app/globals.css","selector":".sidebar-empty","to":["modules/app-shell/ui/workspace-app.tsx","modules/chat/ui/chat-nav.tsx"],"properties":["padding-left"]},
   {"from":"app/globals.css","selector":".sidebar-toolbar","to":["modules/app-shell/ui/sidebar/sidebar-toolbar.tsx"],"properties":["display","align-items","flex","gap"]},
   {"from":"app/globals.css","selector":".since-visit","to":["modules/documents/ui/page-activity.tsx"],"properties":["align-items","gap","margin","padding","background","font-size"]},

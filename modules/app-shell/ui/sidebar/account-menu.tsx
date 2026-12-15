@@ -1,0 +1,172 @@
+import type { Dispatch, SetStateAction, ReactNode } from "react";
+import type { Bootstrap } from "@/modules/shared/types";
+import { type SidebarTool, SidebarToolRow, SidebarToolsPopover } from "../sidebar-tools";
+import type { useT } from "@/modules/i18n/ui/i18n";
+import { type useProfileSwitcherWay, openProfileSwitcher } from "@/modules/ui/native-app";
+import type { useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
+import type { Screen } from "../screen";
+import { type Icon, CaretDown, Plus, ArrowsLeftRight, GearSix, SignOut } from "@phosphor-icons/react";
+import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
+import { HeldKeyBadge } from "../held-keys";
+import { workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { Avatar } from "@/modules/ui/ui/ui";
+import { WorkspaceMenuList } from "../workspace-menu-list";
+import { isMacPlatform } from "@/modules/ui/keymap";
+import { runWorkspaceAction } from "../background-tasks";
+import { settingsInMenu } from "@/modules/shared/sidebar-tools-pref";
+export function AccountMenu({
+  boot,
+  phone,
+  sidebarMore,
+  settingsTools,
+  hideSidebarTool,
+  customizeSidebarTools,
+  extraTools,
+  t,
+  switchWorkspace,
+  reorderWorkspaces,
+  setNewWorkspace,
+  profileSwitcher,
+  hiddenTools,
+  go,
+  accountItems,
+  signOut,
+}: {
+  boot: Bootstrap;
+  phone: boolean;
+  sidebarMore: ReactNode;
+  settingsTools: SidebarTool[];
+  hideSidebarTool: (id: string) => void;
+  customizeSidebarTools: () => void;
+  extraTools: SidebarTool[];
+  t: ReturnType<typeof useT>;
+  switchWorkspace: (id: string, options?: { fromSidebar?: boolean }) => Promise<void>;
+  reorderWorkspaces: (ids: string[]) => void;
+  setNewWorkspace: Dispatch<SetStateAction<boolean>>;
+  profileSwitcher: ReturnType<typeof useProfileSwitcherWay>;
+  hiddenTools: ReturnType<typeof useHiddenSidebarTools>;
+  go: (s: Screen, keepNav?: boolean) => void;
+  accountItems: { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void }[];
+  signOut: () => Promise<void>;
+}) {
+  return (
+    <>
+    <Dropdown.Root>
+      <div className="sidebar-account flex items-center flex-none min-h-fixed-44 mx-(--sidebar-list-inset)">
+        <Dropdown.Trigger className="workspace-switch" title={`${boot.workspace.name} · ${boot.user.name}`}>
+          <WorkspaceIcon
+            name={boot.workspace.name}
+            icon={boot.workspace.icon}
+          />
+          <span>{boot.workspace.name}</span>
+          {/* Its number while Ctrl/⌘ + Shift are held (#991). */}
+          {boot.workspaces.length > 1 && (
+            <HeldKeyBadge chord="workspaces" number={workspaceNumber(boot.workspaces, boot.workspace.id)} />
+          )}
+          <CaretDown size={14} />
+        </Dropdown.Trigger>
+        {phone ? sidebarMore : (
+          <>
+            {settingsTools.length > 0 && (
+              <SidebarToolRow tools={settingsTools} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
+            )}
+            {extraTools.length > 0 && (
+              <SidebarToolsPopover tools={extraTools} onHide={hideSidebarTool} onCustomize={customizeSidebarTools} />
+            )}
+          </>
+        )}
+      </div>
+      <Dropdown.Portal>
+        {/* One menu for the workspace and the account (#565): who is
+            signed in, the workspaces, then the account's entries (on
+            phones too: "Mehr" holds the tools alone, #613) and signing
+            out last, apart. */}
+        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
+          <Dropdown.Label className="workspace-menu-person">
+            <Avatar name={boot.user.name} userId={boot.user.id} small />
+            <span className="workspace-menu-person-name min-w-[0] text-foreground [font-size:var(--text-base)] [font-weight:600]">
+              {boot.user.name}
+              {boot.user.email && <small>{boot.user.email}</small>}
+              <small>
+                {boot.members.length}{" "}
+                {boot.members.length === 1 ? t("Mitglied", "member") : t("Mitglieder", "members")}
+                {boot.instance?.name && (
+                  <> · <span className="instance-name">{boot.instance.name}</span></>
+                )}
+              </small>
+            </span>
+          </Dropdown.Label>
+          <Dropdown.Separator className="dropdown-separator" />
+          {/* In the person's own order, rearranged here (#991). */}
+          <WorkspaceMenuList
+            workspaces={boot.workspaces}
+            current={boot.workspace.id}
+            mac={isMacPlatform()}
+            onSwitch={(id) => runWorkspaceAction(switchWorkspace(id, { fromSidebar: true }))}
+            onReorder={reorderWorkspaces}
+          />
+          {boot.instance?.allowWorkspaceCreation !== false && (
+            <>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item
+                className="dropdown-item"
+                onSelect={() => setNewWorkspace(true)}
+              >
+                <Plus />
+                {t("Arbeitsbereich erstellen", "Create workspace")}
+              </Dropdown.Item>
+            </>
+          )}
+          {profileSwitcher && (
+            <>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item
+                className="dropdown-item"
+                onSelect={() => {
+                  openProfileSwitcher();
+                }}
+              >
+                <ArrowsLeftRight />
+                {t("Instanz wechseln …", "Switch instance…")}
+              </Dropdown.Item>
+            </>
+          )}
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Group aria-label={t("Konto", "Account")}>
+            {/* Settings hidden from the row (#589): here instead, so the
+                choice can always be undone in one step. */}
+            {settingsInMenu(hiddenTools) && (
+              <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
+                <GearSix />
+                {t("Einstellungen", "Settings")}
+              </Dropdown.Item>
+            )}
+            {accountItems.map(({ id, label, icon: ItemIcon, href, external, onSelect }) =>
+              href ? (
+                <Dropdown.Item key={id} className="dropdown-item" asChild>
+                  <a href={href} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
+                    <ItemIcon />
+                    {label}
+                  </a>
+                </Dropdown.Item>
+              ) : (
+                <Dropdown.Item key={id} className="dropdown-item" onSelect={onSelect}>
+                  <ItemIcon />
+                  {label}
+                </Dropdown.Item>
+              ),
+            )}
+          </Dropdown.Group>
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Item className="dropdown-item workspace-menu-sign-out" onSelect={() => runWorkspaceAction(signOut())}>
+            <SignOut />
+            {t("Abmelden", "Sign out")}
+          </Dropdown.Item>
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+    </>
+  );
+}

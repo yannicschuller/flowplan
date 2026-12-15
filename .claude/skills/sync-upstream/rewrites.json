@@ -22506,7 +22506,7 @@
       "to": [
         "tests/native-app.test.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check that the switcher’s onSelect calls openProfileSwitcher() immediately without returning its result or forwarding the event. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Check that a blocked popup calls handToFile(\"blocked\") and returns, and that the READY_MS timeout calls handToFile(\"silent\") only while unready. The helper closes over the package. Mac Keychain sign-in checks the in-app guard, HTTP 401 mapping to \"unknown\", other failures mapping to \"failed\" and rethrow in the checked-status and restored null-guard implementations. Desktop passkey link uses a typed older bridge fixture with only passkeys set to \"window\" and no addPasskeyInBrowser property."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check that the switcher’s onSelect calls openProfileSwitcher() immediately without returning its result or forwarding the event. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Check that a blocked popup calls handToFile(\"blocked\") and returns, and that the READY_MS timeout calls handToFile(\"silent\") only while unready. The helper closes over the package. Mac Keychain sign-in checks the in-app guard, HTTP 401 mapping to \"unknown\", other failures mapping to \"failed\" and rethrow in the checked-status and restored null-guard implementations. Desktop passkey link uses a typed older bridge fixture with only passkeys set to \"window\" and no addPasskeyInBrowser property. Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the switcher test reads workspace-app.tsx and account-menu.tsx together."
     },
     {
       "from": "tests/page-location.test.ts",
@@ -25569,7 +25569,7 @@
         ".workspace-menu-person-name"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/sidebar/account-menu.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -42180,7 +42180,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together."
     },
     {
       "from": "tests/space-order.test.ts",
@@ -77901,6 +77901,17 @@
         "modules/app-shell/ui/sidebar/favorites-section.tsx"
       ],
       "note": "Untangle (workspace-app): FavoritesSection owns the \"Favorites\" group of the sidebar (favorite pages and \"today\" favorites of journals, folding, long press and context menu). Its JSX was moved verbatim out of WorkspaceApp, which keeps the condition that shows it and passes its state as props. Port upstream changes to that group into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/sidebar/account-menu.tsx"
+      ],
+      "note": "Untangle (workspace-app): AccountMenu owns the workspace menu at the foot of the sidebar (workspace switcher and order, new workspace, the instance switcher of the app, the sidebar tools beside it, account entries and sign-out). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps signOut, the account entries and the tool lists and passes them as props. Port upstream changes to that menu into this component."
     }
   ]
 }
