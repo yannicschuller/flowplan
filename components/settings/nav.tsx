@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
 import { searchSettings, settingsHash, type GroupMeta, type Text } from "@/lib/settings-sections";
+import { openDesktopSettings, useDesktopSettings } from "@/lib/desktop-settings";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/lib/settings-nav-groups";
 import { useT } from "../i18n";
 import { Sparkline } from "../sparkline";
@@ -63,7 +64,8 @@ export function SettingsNav({
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const results = useMemo(() => (searchOn && query.trim() ? searchSettings(searchable, query, tx) : null), [searchOn, query, searchable, tx]);
+  const desktop = useDesktopSettings();
+  const results = useMemo(() => (searchOn && query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null), [searchOn, query, searchable, tx, desktop]);
   const nav = useRef<HTMLDivElement>(null);
   // The current section stays in sight in a long sidebar.
   useEffect(() => {
@@ -111,13 +113,20 @@ export function SettingsNav({
             {results.length === 0 && <li className="sv-side-empty">{t("Nichts gefunden.", "Nothing found.")}</li>}
             {results.map((r, i) => (
               <li key={`${r.section.area}-${r.section.id}-${i}`}>
-                <a href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })} onClick={() => setQuery("")}>
+                <a
+                  href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })}
+                  onClick={(e) => {
+                    // A setting of the desktop app itself: its own settings window.
+                    if (r.entry?.desktop && openDesktopSettings(r.entry.desktop)) e.preventDefault();
+                    setQuery("");
+                  }}
+                >
                   <r.section.Icon size={17} aria-hidden />
                   <span className="sv-side-text">
                     <span>{r.entry ? tx(r.entry.title) : tx(r.section.title)}</span>
                     <small className="sv-side-place">
                       {r.section.area === "admin" ? `${t("Instanz", "Instance")} › ` : ""}
-                      {r.entry ? tx(r.section.title) : tx(r.section.description)}
+                      {r.entry?.desktop ? t("Desktop-App", "Desktop app") : r.entry ? tx(r.section.title) : tx(r.section.description)}
                     </small>
                   </span>
                 </a>

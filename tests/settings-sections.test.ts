@@ -11,8 +11,10 @@ import {
   matchesQuery,
   parseSettingsHash,
   redirectedSettingsHash,
+  searchSettings,
   settingsHash,
 } from "../lib/settings-sections";
+import { DESKTOP_SETTINGS_SECTIONS, desktopSettingsOpener, openDesktopSettings } from "../lib/desktop-settings";
 
 test("section ids are unique per area and belong to a group of that area", () => {
   for (const area of ["settings", "admin"] as const) {
@@ -127,6 +129,7 @@ test("search targets of the personal and connection sections exist in their pane
     "components/settings/user/sidebar-tools-settings.tsx",
     "components/settings/user/postpone-settings.tsx",
     "components/settings/user/usage.tsx",
+    "components/settings/user/devices.tsx",
   ]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
@@ -143,4 +146,39 @@ test("search targets of the limits section exist in its panel", () => {
   const entries = findSection("admin", "limits")?.entries || [];
   assert.ok(entries.some((e) => e.anchor === "workflows"));
   for (const entry of entries) if (entry.anchor) assert.match(sources, new RegExp(`(?:id|anchor)="${entry.anchor}"`), `admin/limits/${entry.anchor} has no target`);
+});
+
+test("desktop app settings: found only inside the app, each opens a section the app knows (#1191)", () => {
+  const pick = (text: { de: string; en: string }) => text.en;
+  const titles = (desktop: boolean, query: string) => searchSettings(SETTINGS_SECTIONS, query, pick, { desktop }).map((r) => (r.entry ? r.entry.title.en : r.section.title.en));
+  // "Leiste" finds the instance rail – only in the desktop app.
+  assert.ok(titles(true, "Leiste").includes("Instance rail"));
+  assert.ok(!titles(false, "Leiste").includes("Instance rail"));
+  assert.ok(titles(true, "Desktop-App").includes("Desktop app"));
+  assert.ok(!titles(false, "Desktop-App").includes("Desktop app"), "the card exists only in the app");
+  const desktop = SETTINGS_SECTIONS.flatMap((s) => (s.entries || []).filter((e) => e.desktop || e.desktopOnly));
+  assert.deepEqual(
+    desktop.filter((e) => e.desktop).map((e) => e.desktop).sort(),
+    ["capture", "data", "offline", "rail", "start", "tray", "updates"],
+  );
+  for (const e of desktop) {
+    if (e.desktop) assert.ok((DESKTOP_SETTINGS_SECTIONS as readonly string[]).includes(e.desktop), e.desktop);
+    // Without the app's function the address shows the card.
+    assert.equal(e.anchor, "desktop-app");
+  }
+});
+
+test("desktop app settings: only through the app's own function (#1191)", () => {
+  assert.equal(desktopSettingsOpener(undefined), null);
+  assert.equal(desktopSettingsOpener({}), null);
+  assert.equal(desktopSettingsOpener({ FlowplanDesktop: { openAppSettings: "no" } }), null);
+  const calls: unknown[] = [];
+  const host = { FlowplanDesktop: { openAppSettings: (section?: unknown) => void calls.push(section) } };
+  assert.equal(openDesktopSettings("rail", host), true);
+  assert.equal(openDesktopSettings(undefined, host), true);
+  assert.equal(openDesktopSettings("nope" as never, host), true, "an unknown section opens the settings as they are");
+  assert.deepEqual(calls, ["rail", undefined, undefined]);
+  assert.equal(openDesktopSettings("rail", {}), false, "outside the app");
+  const throwing = { FlowplanDesktop: { openAppSettings: () => { throw new Error("x"); } } };
+  assert.equal(openDesktopSettings("rail", throwing), false);
 });

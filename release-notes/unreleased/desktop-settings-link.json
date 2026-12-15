@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Desktop-App: Einstellungen → Offline & Geräte zeigt die Karte „Desktop-App“ mit „Desktop-Einstellungen öffnen“, und die Suche der Einstellungen findet die Einstellungen der App (Leiste mit Instanzen, Symbol, Autostart, Schnell erfassen, Updates) und öffnet sie dort.",
+  "en": "Desktop app: Settings → Offline & devices shows a \"Desktop app\" card with \"Open desktop settings\", and the settings search finds the app's own settings (instance rail, icon, launch at login, quick capture, updates) and opens them there.",
+  "issues": [
+    1191
+  ]
+}
