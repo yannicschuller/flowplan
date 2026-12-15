@@ -15,6 +15,7 @@ import type { Page } from "@/modules/shared/types";
 import { E2eeSetupDialog, E2eeUnlockDialog, type TitledPage } from "@/modules/auth/ui/e2ee";
 import { decryptedTitle, encryptTitle, loadIdentity, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { PageTitleField } from "@/modules/documents/ui/page-title-field";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 const EncryptedEditor = dynamic(() => loadView(() => import("./encrypted-editor")), { ssr: false });
 
@@ -114,7 +115,7 @@ export function EncryptedTitleInput({
   page: TitledPage;
   title: string;
   editable: boolean;
-  onSave: (cipher: string) => Promise<unknown>;
+  onSave: (cipher: string) => Promise<CommandAnswer>;
   onError: (message: string) => void;
 }) {
   const t = useT();

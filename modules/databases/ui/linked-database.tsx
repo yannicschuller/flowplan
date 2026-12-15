@@ -1,4 +1,5 @@
 "use client";
+import { commandAnswerSchema } from "@/modules/shared/command-answer";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { databaseError, reportDatabaseError, useLatestRequest } from "./database-action";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -158,7 +159,7 @@ function LinkedDatabaseView({
       });
       current.receive(response.state);
       if (currentRequest()) setData(response.data);
-      return response.result;
+      return commandAnswerSchema.parse(response.result);
     };
     return await work().finally(() => {
       busy.current--;

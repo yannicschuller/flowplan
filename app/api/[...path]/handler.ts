@@ -2370,7 +2370,7 @@ async function handlePOST(
       const { importFromSource } = await import("@/modules/import-export/importers");
       const upload = await import("@/modules/import-export/importers/upload");
       const limitMb = await upload.importLimitFor(user);
-      let fields: { get(name: string): unknown };
+      let fields: { get(name: string): FormDataEntryValue | null };
       let file: { name: string; bytes: Buffer } | { name: string; path: string };
       let kept: string | null = null;
       if (!rawImport) {
@@ -2764,7 +2764,7 @@ async function handleDELETE(req: Request, { params }: { params: Promise<{ path: 
 
 // Long-lived streams: whether the session is still valid, the account
 // active and the resource still readable. Used on every keepalive.
-function streamGuard(sessionToken: string, check: () => unknown) {
+function streamGuard<Result>(sessionToken: string, check: () => Result) {
   return async () => {
     const session = await one<{ ok: number }>(
       "SELECT 1 ok FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.disabled=0",

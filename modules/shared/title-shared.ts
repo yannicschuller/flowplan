@@ -5,6 +5,8 @@
 //
 // Safe for the browser: no server imports.
 
+import type { z } from "zod";
+
 export const TITLE_LIMITS = {
   // Characters of a title.
   title: 80,
@@ -69,7 +71,7 @@ export function parseTitles(answer: unknown, current = "", max: number = TITLE_L
 }
 // The JSON object (or array) in an answer, also inside a code fence or
 // with text around it; null when there is none.
-function extractJsonSafe(text: string): unknown {
+function extractJsonSafe(text: string): z.JSONType {
   for (const [open, close] of [["{", "}"], ["[", "]"]]) {
     const start = text.indexOf(open),
       end = text.lastIndexOf(close);

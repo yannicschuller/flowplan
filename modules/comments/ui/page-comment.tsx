@@ -17,6 +17,7 @@ import { Avatar, Modal } from "@/modules/ui/ui/ui";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { cn } from "@/modules/ui/cn";
 import { COMMENT, COMMENT_MAIN } from "./comment-parts";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 const PageCommentEdit = dynamic(() => loadView(() => import("./page-comment-edit")), { ssr: false });
 
@@ -32,7 +33,7 @@ export function PageComment({
   pageId: string;
   // The signed-in person: their own comments can be edited and deleted.
   userId?: string;
-  act: (body: Record<string, unknown>) => Promise<unknown>;
+  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
   // When it was written, as the list shows it (the record's list shows none).
   time?: string;
   // More actions after the reactions (the panel's "Als erledigt markieren").

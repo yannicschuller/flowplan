@@ -1,5 +1,6 @@
 "use client";
 import { z } from "zod";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { columnCalculations } from "@/modules/shared/column-calculations";
 import { rollupAggregates } from "@/modules/shared/rollup-aggregates";
@@ -669,7 +670,7 @@ function DatabaseViewBody({
   routeNavigation?: boolean;
   // `refresh: false` (where the caller supports it): no reload after this
   // change – the batches of a large import reload once at the end.
-  mutate: (b: RowCommand, options?: { refresh?: boolean }) => ReturnType<CommandRunner>;
+  mutate: (b: RowCommand, options?: { refresh?: boolean }) => Promise<CommandAnswer>;
   // Failures only; confirmations go to showToast().
   onError: (s: string) => void;
 }) {
@@ -4822,7 +4823,7 @@ function DatabaseViewBody({
               title={page.title}
               editable={editable}
               selected={[...selection.keys()]}
-              onChanged={onRefresh}
+              onChanged={async () => { await onRefresh(); }}
               onError={onError}
             />
           )}

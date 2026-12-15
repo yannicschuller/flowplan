@@ -213,7 +213,7 @@ const runtime: typeof globalThis & {
 // `featureTasks`: the retention of the features above documents (chat messages,
 // call recordings), which the one caller passes in – a feature below cannot import them.
 // Required, so that no caller leaves their retention out.
-export async function startRetentionWorker(featureTasks: readonly (() => Promise<unknown>)[]) {
+export async function startRetentionWorker(featureTasks: readonly (() => Promise<number>)[]) {
   if (runtime.flowplanRetentionTimer) return;
   const tick = () => leaderDuty("retention", async () => {
     // Cluster mode: the leader only (modules/platform/cluster/leader.ts).

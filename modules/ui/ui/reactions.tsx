@@ -6,6 +6,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { useRef, useState } from "react";
 import { Smiley } from "@phosphor-icons/react";
 import type { Reaction } from "@/modules/shared/types";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 export const quickReactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
 
@@ -17,7 +18,7 @@ export function Reactions({
 }: {
   reactions: Reaction[];
   disabled?: boolean;
-  onToggle: (emoji: string, active: boolean) => void | Promise<unknown>;
+  onToggle: (emoji: string, active: boolean) => void | Promise<CommandAnswer>;
   label?: string;
 }) {
   const t = useT();

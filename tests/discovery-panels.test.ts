@@ -21,7 +21,7 @@ async function account(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>, status: number) =>
+const rejects = async <Result>(fn: () => Promise<Result>, status: number) =>
   await assert.rejects(fn, statusOrZod(status));
 
 test("resolution per panel: the account's choice, else the workspace's default, else on", () => {

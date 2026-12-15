@@ -33,6 +33,7 @@ import { COVER_DRAWING_NAME, inkFromPng, isCoverDrawing } from "@/modules/docume
 import { coverCredit } from "@/modules/ui/cover-credit";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import type { InkDoc } from "@/modules/shared/ink/model";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The drawing canvas, loaded only when "Zeichnen" is chosen.
 const CoverDraw = dynamic(() => import("./cover-draw"), { ssr: false });
@@ -89,7 +90,7 @@ function CoverForm({
   onClose: () => void;
   // Moves the file to the trash (file.delete with unusedOnly); throws on
   // failure. Without it the dialog offers no removal.
-  removeImage?: (fileId: string) => Promise<unknown>;
+  removeImage?: (fileId: string) => Promise<CommandAnswer>;
 }) {
   const t = useT();
   const active = useDocumentScope(page.id);

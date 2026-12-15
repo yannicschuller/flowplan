@@ -44,7 +44,7 @@ export function setHiddenSidebarToolsFromServer(value: unknown) {
 // so a change made meanwhile in another tab or app stays. The server's
 // answer (the merged list) is taken once no other save is on its way.
 let queue: Promise<unknown> = Promise.resolve();
-export function saveHiddenSidebarTools(next: readonly SidebarToolId[], save: (delta: ListDelta<SidebarToolId>) => Promise<unknown>): Promise<unknown> {
+export function saveHiddenSidebarTools<Answer>(next: readonly SidebarToolId[], save: (delta: ListDelta<SidebarToolId>) => Promise<Answer>): Promise<Answer> {
   const before = current;
   setLocal(next);
   const delta = listDelta(before, current);

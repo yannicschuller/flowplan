@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SETTINGS_LEVEL, settingsLevelOf, type SettingsLevel, type SettingsLevelBoot } from "@/modules/settings-kit/settings-level";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The settings level (#294, modules/settings-kit/settings-level.ts) in the browser: set from
 // the bootstrap (modules/app-shell/ui/workspace-app.tsx) and by the level switch at
@@ -34,7 +35,7 @@ export function useSettingsLevel(): SettingsLevel {
 // (profile.settingsLevel, all devices); back to the previous one when that
 // fails. `mutate` is the app's command function (modules/app-shell/ui/workspace-app.tsx
 // hands it to Settings and the introduction).
-export async function setOwnSettingsLevel(mutate: (body: Record<string, unknown>) => Promise<unknown>, level: SettingsLevel) {
+export async function setOwnSettingsLevel(mutate: (body: Record<string, unknown>) => Promise<CommandAnswer>, level: SettingsLevel) {
   const before = current;
   setSettingsLevelLocal(level);
   pending++;

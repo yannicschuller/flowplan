@@ -15,6 +15,7 @@ import { cn } from "@/modules/ui/cn";
 import { COMMENT, COMMENT_MAIN } from "./comment-parts";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
+import type { CommandAnswer } from "@/modules/shared/command-answer";
 
 // The replies and the reply field of a text comment (#450): loaded with the
 // first text comment shown here.
@@ -41,7 +42,7 @@ export function CommentHub({
   comments: Comment[];
   textComments: boolean;
   canResolve: boolean;
-  act: (b: Record<string, unknown>) => Promise<unknown>;
+  act: (b: Record<string, unknown>) => Promise<CommandAnswer>;
   time: (value: string) => string;
 }) {
   const t = useT();

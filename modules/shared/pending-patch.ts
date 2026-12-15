@@ -14,7 +14,8 @@ export type PendingPatch<P extends object> = {
   // Whether a change waits to be sent.
   waiting(): boolean;
 };
-type Timers = { set: (fn: () => void, ms: number) => unknown; clear: (timer: unknown) => void };
+type TimerHandle = ReturnType<typeof setTimeout> | number;
+type Timers = { set: (fn: () => void, ms: number) => TimerHandle; clear: (timer: TimerHandle) => void };
 const realTimers: Timers = {
   set: (fn, ms) => setTimeout(fn, ms),
   clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
@@ -22,7 +23,7 @@ const realTimers: Timers = {
 
 export function pendingPatch<P extends object>(send: (patch: P) => void, timers: Timers = realTimers): PendingPatch<P> {
   let waiting: P | null = null;
-  let timer: unknown = null;
+  let timer: TimerHandle | null = null;
   const flush = () => {
     if (timer !== null) timers.clear(timer);
     timer = null;

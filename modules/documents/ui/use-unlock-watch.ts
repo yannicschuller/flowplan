@@ -9,7 +9,7 @@ import { useRef } from "react";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { shieldWatch } from "@/modules/page-locks/unlock-signal";
 
-export function useUnlockWatch(data: Parameters<typeof shieldWatch>[0], check: () => Promise<unknown>) {
+export function useUnlockWatch(data: Parameters<typeof shieldWatch>[0], check: () => Promise<void>) {
   const shield = shieldWatch(data);
   const latest = useRef(check);
   useLayoutSync(() => { latest.current = check; }, [check]);

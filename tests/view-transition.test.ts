@@ -11,7 +11,7 @@ let reduced = false;
 const doc = {
   visibilityState: "visible",
   documentElement: { dataset: {} as Record<string, string> },
-  startViewTransition: undefined as undefined | ((update: () => void) => unknown),
+  startViewTransition: undefined as undefined | ((update: () => void) => { finished: Promise<void>; skipTransition: () => void }),
 };
 function supportTransitions() {
   doc.startViewTransition = (update: () => void) => {

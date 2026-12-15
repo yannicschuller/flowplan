@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { enterFullscreen, exitAnyFullscreen, fullscreenElement, leaveFullscreen, requestFullscreen } from "../modules/shared/fullscreen";
 
-const element = (requestFullscreen: () => unknown, isConnected = true) => ({ isConnected, requestFullscreen }) as Element;
+const element = (requestFullscreen: () => void | Promise<void>, isConnected = true) => ({ isConnected, requestFullscreen }) as Element;
 
 test("entering full screen survives whatever the browser (or an extension) does", async () => {
   let calls = 0;

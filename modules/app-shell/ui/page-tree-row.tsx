@@ -68,7 +68,7 @@ function useTreeDropAt(store: TreeDropStore, id: string) {
   );
 }
 
-type Handler = (...args: never[]) => unknown;
+type Handler = (...args: never[]) => void;
 /**
  * One object whose functions stay the same from render to render and always
  * call the latest `actions` – so a memoized row is not re-rendered for new

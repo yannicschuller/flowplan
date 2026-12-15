@@ -29,7 +29,7 @@ async function account(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const rejects = async (fn: () => Promise<unknown>) =>
+const rejects = async <Result>(fn: () => Promise<Result>) =>
   await assert.rejects(fn, statusOrZod(400));
 
 test("normal by default; unknown values read as the default; the system's reduce motion turns it off", () => {

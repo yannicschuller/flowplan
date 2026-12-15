@@ -87,12 +87,12 @@ export function blockNetwork() {
   const lookup = dns.lookup;
   (dns as { lookup: unknown }).lookup = (host: string, ...rest: unknown[]) => {
     const callback = rest[rest.length - 1] as (error: Error | null) => void;
-    if (local(host)) return (lookup as (...args: unknown[]) => unknown)(host, ...rest);
+    if (local(host)) return (lookup as (...args: unknown[]) => void)(host, ...rest);
     process.nextTick(() => callback(refuse(`dns ${host}`)));
   };
   const promises = dns.promises.lookup;
   (dns.promises as { lookup: unknown }).lookup = async (host: string, ...rest: unknown[]) => {
-    if (local(host)) return await (promises as (...args: unknown[]) => Promise<unknown>)(host, ...rest);
+    if (local(host)) return await (promises as (...args: unknown[]) => ReturnType<typeof promises>)(host, ...rest);
     throw refuse(`dns ${host}`);
   };
   // Also for `import { lookup } from "node:dns"`.

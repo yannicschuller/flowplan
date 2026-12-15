@@ -6,7 +6,7 @@ import { previewKind } from "../modules/document-model/code-block-options";
 import { markdownToRawHtml } from "../modules/import-export/markdown-html";
 import { chatTextToHtml } from "../modules/documents/chat-paste";
 
-const fast = (run: () => unknown) => {
+const fast = <Result>(run: () => Result) => {
   const start = performance.now();
   run();
   const ms = performance.now() - start;
