@@ -10,6 +10,7 @@ import { BellRinging, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { Modal, api } from "./ui";
+import { DateField } from "./date-picker";
 import { PAGE_REMINDERS_CHANGED, type PageReminderTarget } from "./page-reminder-open";
 import type { PageReminder } from "@/lib/page-reminders";
 
@@ -116,7 +117,7 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
       {choice === "custom" && (
         <label className="page-reminder-field">
           {t("Datum und Uhrzeit", "Date and time")}
-          <input type="datetime-local" value={custom} min={localInput(new Date())} onChange={(e) => setCustom(e.target.value)} />
+          <DateField type="datetime-local" label={t("Datum und Uhrzeit", "Date and time")} value={custom} min={localInput(new Date())} onChange={setCustom} />
         </label>
       )}
       {at && !Number.isNaN(at.getTime()) && (
