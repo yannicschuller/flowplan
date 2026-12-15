@@ -80,7 +80,7 @@ export function soundDecision(input: {
   quiet?: boolean;
   handledElsewhere?: boolean;
 }): SoundDecision {
-  const now = typeof input.now === "number" ? input.now : Date.parse(input.now);
+  const now = new Date(input.now).getTime();
   // New: unread, never seen here, and recent. A count going down (read,
   // deleted) or a notification marked unread again brings nothing new.
   const fresh = input.items.filter((n) => {

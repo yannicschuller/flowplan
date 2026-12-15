@@ -20,9 +20,10 @@ export const isFoldableGroup = (name: string): name is FoldableGroup => FOLDABLE
 // their fixed order, each once; anything else counts as none folded.
 export function foldedGroupsOf(value: z.JSONType | undefined): FoldableGroup[] {
   let list: unknown = value;
-  if (typeof value === "string") {
+  const text = z.string().safeParse(value);
+  if (text.success) {
     try {
-      list = JSON.parse(value);
+      list = JSON.parse(text.data);
     } catch {
       return [];
     }

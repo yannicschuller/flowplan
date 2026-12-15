@@ -37,9 +37,10 @@ function normalizeHidden(ids: readonly string[]): SidebarToolId[] {
 // unknown ids (from a newer version) and anything broken are left out.
 export function hiddenSidebarToolsOf(value: z.JSONType | readonly SidebarToolId[] | undefined): SidebarToolId[] {
   let raw = value;
-  if (typeof raw === "string") {
+  const text = z.string().safeParse(raw);
+  if (text.success) {
     try {
-      raw = JSON.parse(raw);
+      raw = JSON.parse(text.data);
     } catch {
       return [];
     }

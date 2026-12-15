@@ -5,6 +5,8 @@
 // mentions find an item by its aliases like by its title.
 import type { Frontmatter } from "@/modules/shared/frontmatter";
 import type { Field } from "./types";
+import { z } from "zod";
+import { anyNumber } from "@/modules/shared/stored-object";
 
 export const MAX_ALIASES = 10;
 export const MAX_ALIAS_LENGTH = 100;
@@ -15,13 +17,15 @@ export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "
 
 // Trimmed, empty ones dropped, duplicates (ignoring case) removed. Lenient:
 // imports pass anything, and a string is split at commas.
+const aliasName = z.union([z.string(), anyNumber]);
 export function aliasList(value: unknown): string[] {
-  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  const raw = Array.isArray(value) ? value : (z.string().safeParse(value).data?.split(",") ?? []);
   const seen = new Set<string>();
   const out: string[] = [];
   for (const item of raw) {
-    if (typeof item !== "string" && typeof item !== "number") continue;
-    const alias = String(item).replace(/\s+/g, " ").trim().slice(0, MAX_ALIAS_LENGTH);
+    const name = aliasName.safeParse(item);
+    if (!name.success) continue;
+    const alias = String(name.data).replace(/\s+/g, " ").trim().slice(0, MAX_ALIAS_LENGTH);
     if (!alias || seen.has(fold(alias))) continue;
     seen.add(fold(alias));
     out.push(alias);
@@ -66,6 +70,11 @@ export function frontmatterAliases(data: Frontmatter): string[] {
   const values = Object.entries(data)
     .filter(([key]) => ["aliases", "alias"].includes(key.trim().toLowerCase()))
     .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
-    .flatMap((value) => (typeof value === "string" ? value.split(",") : typeof value === "number" ? [String(value)] : []));
+    .flatMap((value) => {
+      const text = z.string().safeParse(value);
+      if (text.success) return text.data.split(",");
+      const number = anyNumber.safeParse(value);
+      return number.success ? [String(number.data)] : [];
+    });
   return aliasList(values);
 }

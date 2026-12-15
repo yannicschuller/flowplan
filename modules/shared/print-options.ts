@@ -8,7 +8,7 @@
 // no database – the dialog (modules/import-export/ui/print-dialog.tsx), the print copy
 // (modules/ui/ui/print-page.ts), the server's print view and the tests use it.
 import { z } from "zod";
-import type { JsonValue } from "@/modules/shared/json-value";
+import { storedObject } from "@/modules/shared/stored-object";
 
 export const PAPER_SIZES = ["auto", "a4", "letter"] as const;
 export const TITLE_SIZES = ["small", "normal", "large"] as const;
@@ -64,10 +64,11 @@ export const DEFAULT_PRINT_OPTIONS: PrintOptions = {
 // for the rest (an older or newer set of options still reads).
 export function printOptionsOf(value: unknown): PrintOptions {
   const out: PrintOptions = { ...DEFAULT_PRINT_OPTIONS };
-  if (!value || typeof value !== "object") return out;
+  const stored = storedObject.safeParse(value).data;
+  if (!stored) return out;
   const optional = printOptionsSchema.partial();
   for (const key of printOptionsSchema.keyof().options) {
-    const parsed = optional.safeParse({ [key]: (value as Record<string, JsonValue | undefined>)[key] });
+    const parsed = optional.safeParse({ [key]: stored[key] });
     if (parsed.success && parsed.data[key] !== undefined) Object.assign(out, { [key]: parsed.data[key] });
   }
   return out;

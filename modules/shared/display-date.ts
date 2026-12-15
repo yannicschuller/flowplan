@@ -9,7 +9,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 // entries for arbitrary time zones supplied by a workspace.
 let cached: { zone: string; formatter: Intl.DateTimeFormat } | undefined;
 function parts(value: Instant, zone?: string) {
-  const at = typeof value === "number" ? new Date(value) : value;
+  const at = new Date(value);
   if (!Number.isFinite(at.getTime())) return null;
   if (!zone || zone === "UTC") {
     const year = zone ? at.getUTCFullYear() : at.getFullYear();

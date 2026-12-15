@@ -85,7 +85,7 @@ export function parseIssueUrl(
   raw: string,
   { allowedHosts = [], servers = [] }: { allowedHosts?: readonly string[]; servers?: readonly KnownIssueServer[] } = {},
 ): IssueLinkRef | null {
-  if (typeof raw !== "string" || raw.length > 2000) return null;
+  if (raw.length > 2000) return null;
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -138,5 +138,6 @@ export function parseIssueUrl(
 // path of an issue or pull request)? The server decides (allowed hosts).
 const ISSUE_LINK_CANDIDATE = /^https:\/\/[^/?#\s]+\/(?:[\w.-]+\/)+(?:-\/)?(?:issues|pull|pulls|merge_requests)\/[1-9]\d{0,9}(?:\/[\w-]+)?\/?(?:[?#].*)?$/;
 export function isIssueLinkCandidate(href: string | null | undefined): boolean {
-  return typeof href === "string" && href.length <= 2000 && ISSUE_LINK_CANDIDATE.test(href);
+  const text = href ?? "";
+  return text.length <= 2000 && ISSUE_LINK_CANDIDATE.test(text);
 }

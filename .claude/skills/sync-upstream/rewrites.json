@@ -5815,12 +5815,13 @@
         "deviceSummaryLanguage",
         "deviceSummaryMarkdown",
         "deviceSummaryPrompt",
-        "devicePartPrompt"
+        "devicePartPrompt",
+        "clean"
       ],
       "to": [
         "modules/shared/device-prompts.ts"
       ],
-      "note": "Japanese (ja) UI language: the summary language is the content's TextLanguage (ja kept, not collapsed to the instruction language de/en/fr), so a Japanese summary is asked in Japanese with Japanese headings; guessLanguage gets the locale. Round 2: deviceSummaryPrompt and devicePartPrompt take the output language resolved once from the original content (optional language argument)."
+      "note": "Japanese (ja) UI language: the summary language is the content's TextLanguage (ja kept, not collapsed to the instruction language de/en/fr), so a Japanese summary is asked in Japanese with Japanese headings; guessLanguage gets the locale. Round 2: deviceSummaryPrompt and devicePartPrompt take the output language resolved once from the original content (optional language argument). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/ui/device.ts",
@@ -19615,12 +19616,17 @@
     {
       "from": "modules/shared/ink/model.ts",
       "names": [
-        "inkFiles"
+        "inkFiles",
+        "cleanRec",
+        "cleanItem",
+        "cleanImage",
+        "cleanSource",
+        "parseInk"
       ],
       "to": [
         "modules/shared/ink/model.ts"
       ],
-      "note": "Accept both a document and the items on one sheet while retaining unique image files in encounter order."
+      "note": "Accept both a document and the items on one sheet while retaining unique image files in encounter order. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/ink/fonts.ts",
@@ -19637,12 +19643,13 @@
     {
       "from": "modules/shared/ink/recognized.ts",
       "names": [
-        "cleanRecognizedMap"
+        "cleanRecognizedMap",
+        "cleanRecognizedText"
       ],
       "to": [
         "modules/shared/ink/recognized.ts"
       ],
-      "note": "Collect the entries and return Object.fromEntries. (anti-slop/no-known-value-widening)"
+      "note": "Collect the entries and return Object.fromEntries. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/notebooks/ink-export.ts",
@@ -22898,12 +22905,13 @@
       "from": "modules/shared/clock-pref.ts",
       "names": [
         "clockHours",
-        "withClock"
+        "withClock",
+        "regionalHours24"
       ],
       "to": [
         "modules/shared/clock-pref.ts"
       ],
-      "note": "The fork retains stored clock preferences for compatibility but renders a fixed 24-hour clock."
+      "note": "The fork retains stored clock preferences for compatibility but renders a fixed 24-hour clock. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/date-values.ts",
@@ -40609,12 +40617,13 @@
     {
       "from": "modules/database-model/database-settings-schema.ts",
       "names": [
-        "DONE_WORDS"
+        "DONE_WORDS",
+        "isDone"
       ],
       "to": [
         "modules/shared/done-rule.ts"
       ],
-      "note": "Keep the exact match for 完了, the default Japanese task database’s Done option, when updating automatic status detection. 未完了 must remain open."
+      "note": "Keep the exact match for 完了, the default Japanese task database’s Done option, when updating automatic status detection. 未完了 must remain open. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/access-audit.test.ts",
@@ -47524,12 +47533,14 @@
       "names": [
         "headerSchema",
         "parseWidget",
-        "defaultSizes"
+        "defaultSizes",
+        "parseLayout",
+        "repairAppearance"
       ],
       "to": [
         "modules/shared/home-layout-schema.ts"
       ],
-      "note": "Use isOneOf for gradient, widget kind and size checks and keep the per-kind size default. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+      "note": "Use isOneOf for gradient, widget kind and size checks and keep the per-kind size default. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/home-layout-schema.ts",
@@ -47554,24 +47565,26 @@
     {
       "from": "modules/shared/my-tasks-folded.ts",
       "names": [
-        "isFoldableGroup"
+        "isFoldableGroup",
+        "foldedGroupsOf"
       ],
       "to": [
         "modules/shared/my-tasks-folded.ts"
       ],
-      "note": "Compare the input directly with each entry in FOLDABLE_GROUPS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in FOLDABLE_GROUPS using strict equality without a cast. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/notebook-paper.ts",
       "names": [
         "cleanPaper",
         "cleanPaperImage",
-        "SHEET_SIZES"
+        "SHEET_SIZES",
+        "cleanCustomSize"
       ],
       "to": [
         "modules/shared/notebook-paper.ts"
       ],
-      "note": "Narrow paper template, size, orientation, color and image fit with isOneOf before using accepted values. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+      "note": "Narrow paper template, size, orientation, color and image fit with isOneOf before using accepted values. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/option-colors.ts",
@@ -47597,22 +47610,25 @@
     {
       "from": "modules/shared/page-properties.ts",
       "names": [
-        "isComputedProperty"
+        "isComputedProperty",
+        "tagColorFrom",
+        "isBarCollapsed"
       ],
       "to": [
         "modules/shared/page-properties.ts"
       ],
-      "note": "Compare the input directly with each entry in COMPUTED_PAGE_PROPERTIES using strict equality without a cast."
+      "note": "Compare the input directly with each entry in COMPUTED_PAGE_PROPERTIES using strict equality without a cast. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/sidebar-tools-pref.ts",
       "names": [
-        "isSidebarToolId"
+        "isSidebarToolId",
+        "hiddenSidebarToolsOf"
       ],
       "to": [
         "modules/shared/sidebar-tools-pref.ts"
       ],
-      "note": "Compare the input directly with each entry in SIDEBAR_TOOL_IDS using strict equality without a cast."
+      "note": "Compare the input directly with each entry in SIDEBAR_TOOL_IDS using strict equality without a cast. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/study-schema.ts",
@@ -47630,12 +47646,14 @@
         "isContinuedShown",
         "STATUS_SYMBOL",
         "statusAttrs",
-        "STATUS_BOX"
+        "STATUS_BOX",
+        "isContinuedTask",
+        "continuedOn"
       ],
       "to": [
         "modules/shared/task-status.ts"
       ],
-      "note": "Check continuation display values directly against CONTINUED_SHOWN with strict equality. Check the status tables with satisfies and name the status attrs type. (anti-slop/no-known-value-widening)"
+      "note": "Check continuation display values directly against CONTINUED_SHOWN with strict equality. Check the status tables with satisfies and name the status attrs type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/task-status.ts",
@@ -74259,12 +74277,14 @@
     {
       "from": "modules/shared/fullscreen.ts",
       "names": [
-        "settle"
+        "settle",
+        "leaveFullscreen",
+        "exitAnyFullscreen"
       ],
       "to": [
         "modules/shared/fullscreen.ts"
       ],
-      "note": "Preserve the windowed fallback on refusal and diagnose unexpected fullscreen wrapper failures."
+      "note": "Preserve the windowed fallback on refusal and diagnose unexpected fullscreen wrapper failures. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/fullscreen.ts",
@@ -74296,7 +74316,7 @@
       "to": [
         "modules/shared/resolve-ahead.ts"
       ],
-      "note": "Observe lookup failures immediately, rethrow in request order and settle provisional render failures without exposing provisional data."
+      "note": "Observe lookup failures immediately, rethrow in request order and settle provisional render failures without exposing provisional data. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/database-setup.ts",
@@ -74313,12 +74333,13 @@
     {
       "from": "modules/shared/discovery-panels.ts",
       "names": [
-        "DiscoveryPanels"
+        "DiscoveryPanels",
+        "panelChoiceOf"
       ],
       "to": [
         "modules/shared/discovery-panels.ts"
       ],
-      "note": "Write DiscoveryPanels as a closed mapped type over DiscoveryPanel. (anti-slop/no-known-value-widening)"
+      "note": "Write DiscoveryPanels as a closed mapped type over DiscoveryPanel. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/features.ts",
@@ -74328,12 +74349,13 @@
         "AI_PROVIDER_NAMES",
         "AI_PROVIDER_NAMES_EN",
         "AI_DEFAULTS",
-        "AI_REASON_TEXT"
+        "AI_REASON_TEXT",
+        "reasoningEffortValue"
       ],
       "to": [
         "modules/shared/features.ts"
       ],
-      "note": "Name the FeatureDefaults contract, set derived switches with Object.assign and check the provider and reason tables with satisfies. (anti-slop/no-known-value-widening)"
+      "note": "Name the FeatureDefaults contract, set derived switches with Object.assign and check the provider and reason tables with satisfies. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/formula-catalog.ts",
@@ -74351,12 +74373,13 @@
       "from": "modules/shared/issue-link-url.ts",
       "names": [
         "FIXED",
-        "parseIssueUrl"
+        "parseIssueUrl",
+        "isIssueLinkCandidate"
       ],
       "to": [
         "modules/shared/issue-link-url.ts"
       ],
-      "note": "Infer the fixed hosts and look hostnames up through Object.hasOwn, so Object.prototype names skip no host check. (anti-slop/no-known-value-widening)"
+      "note": "Infer the fixed hosts and look hostnames up through Object.hasOwn, so Object.prototype names skip no host check. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/limits.ts",
@@ -74372,22 +74395,26 @@
     {
       "from": "modules/shared/notification-sound.ts",
       "names": [
-        "SOUND_TONES"
+        "SOUND_TONES",
+        "soundDecision"
       ],
       "to": [
         "modules/shared/notification-sound.ts"
       ],
-      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/offline-keep.ts",
       "names": [
-        "usageBySpace"
+        "usageBySpace",
+        "offlineBudget",
+        "desktopOfflineWish",
+        "desktopKeepRequest"
       ],
       "to": [
         "modules/shared/offline-keep.ts"
       ],
-      "note": "Add up usage in a Map and return Object.fromEntries. (anti-slop/no-known-value-widening)"
+      "note": "Add up usage in a Map and return Object.fromEntries. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/postpone-options.ts",
@@ -74397,7 +74424,7 @@
       "to": [
         "modules/shared/postpone-options.ts"
       ],
-      "note": "Return the defaults directly on broken JSON. (anti-slop/no-known-value-widening)"
+      "note": "Return the defaults directly on broken JSON. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/print-options.ts",
@@ -74407,17 +74434,19 @@
       "to": [
         "modules/shared/print-options.ts"
       ],
-      "note": "Set each valid option with Object.assign instead of an assertion. (anti-slop/no-known-value-widening)"
+      "note": "Set each valid option with Object.assign instead of an assertion. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/recurrence.ts",
       "names": [
-        "recurrenceLabels"
+        "recurrenceLabels",
+        "parseRecurrence",
+        "parseRepeat"
       ],
       "to": [
         "modules/shared/recurrence.ts"
       ],
-      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+      "note": "Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/shared/row-access-modes.ts",
@@ -78910,6 +78939,130 @@
         "modules/app-shell/ui/breadcrumb-bar.tsx"
       ],
       "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
+    },
+    {
+      "from": "modules/shared/aliases.ts",
+      "names": [
+        "aliasList",
+        "frontmatterAliases"
+      ],
+      "to": [
+        "modules/shared/aliases.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/catalog-dates.ts",
+      "names": [
+        "resolveCatalogDates"
+      ],
+      "to": [
+        "modules/shared/catalog-dates.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/cell-text.ts",
+      "names": [
+        "cellText"
+      ],
+      "to": [
+        "modules/shared/cell-text.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/due-range.ts",
+      "names": [
+        "isoDayOf"
+      ],
+      "to": [
+        "modules/shared/due-range.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/record-access/field-access.ts",
+      "names": [
+        "ruleAllows",
+        "stripCells"
+      ],
+      "to": [
+        "modules/shared/field-visibility.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/file-cells.ts",
+      "names": [
+        "fileUrls",
+        "mapFileCell"
+      ],
+      "to": [
+        "modules/shared/file-cells.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/ink/shapes.ts",
+      "names": [
+        "cleanShape"
+      ],
+      "to": [
+        "modules/shared/ink/shapes.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/marketplace-handover.ts",
+      "names": [
+        "isSubmitReady"
+      ],
+      "to": [
+        "modules/shared/marketplace-handover.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/notifications/notify-text.ts",
+      "names": [
+        "cleanNotifyMessage"
+      ],
+      "to": [
+        "modules/shared/notify-template.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/person-day.ts",
+      "names": [
+        "dayIn"
+      ],
+      "to": [
+        "modules/shared/person-day.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/title-shared.ts",
+      "names": [
+        "cleanTitle",
+        "parseTitles"
+      ],
+      "to": [
+        "modules/shared/title-shared.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/shared/toolbar-layout.ts",
+      "names": [
+        "parsedToolbarLayout"
+      ],
+      "to": [
+        "modules/shared/toolbar-layout.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }
   ]
 }

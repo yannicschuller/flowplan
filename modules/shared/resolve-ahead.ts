@@ -20,7 +20,7 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
     const pending: (() => Promise<void>)[] = [];
     const sync = {} as Record<string, unknown>;
     for (const [name, fn] of Object.entries(lookups)) {
-      if (typeof fn !== "function") {
+      if (!(fn instanceof Function)) {
         sync[name] = fn;
         continue;
       }
