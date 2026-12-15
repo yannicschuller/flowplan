@@ -19,11 +19,13 @@ import {
   ListBullets,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
+  PencilSimple,
   PencilSimpleLine,
   Plus,
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { renameFileAsk, useFileRename } from "./file-rename";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
 import { loadPdf, openPdf, type PdfDocument } from "./pdf-viewer";
@@ -398,8 +400,13 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
   );
 }
 
-export default function PdfPanel({ src, title, page, request, onClose }: { src: string; title: string; page?: number; request: number; onClose: () => void }) {
+export default function PdfPanel({ src, title: given, page, request, onClose }: { src: string; title: string; page?: number; request: number; onClose: () => void }) {
   const t = useT();
+  // "Umbenennen" (#1138) for those who may edit the file's page; the new
+  // name shows here at once.
+  const renamable = useFileRename(src);
+  const [renamed, setRenamed] = useState<{ src: string; name: string } | null>(null);
+  const title = renamed?.src === src ? renamed.name : given;
   return (
     <SidePanel
       kind="pdf"
@@ -415,6 +422,17 @@ export default function PdfPanel({ src, title, page, request, onClose }: { src: 
           <a className="icon-button" href={src} download={title || "document.pdf"} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={17} />
           </a>
+          {renamable?.canRename && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Umbenennen", "Rename")}
+              title={t("Umbenennen", "Rename")}
+              onClick={() => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed({ src, name }))}
+            >
+              <PencilSimple size={17} />
+            </button>
+          )}
         </>
       }
       onClose={onClose}
