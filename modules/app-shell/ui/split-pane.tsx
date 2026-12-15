@@ -289,10 +289,14 @@ export function SplitPane({
       throw error;
     }
   }, []);
+  const [paneFor, setPaneFor] = useState({ pageId, workspaceId });
+  if (paneFor.pageId !== pageId || paneFor.workspaceId !== workspaceId) {
+    setPaneFor({ pageId, workspaceId });
+    setData(kept(pageId, workspaceId));
+    setFailed(false);
+  }
   useEffect(() => {
     const copy = kept(pageId, workspaceId);
-    setData(copy);
-    setFailed(false);
     // With a kept copy showing, the failed fetch says nothing: the offline
     // icon in the top bar does (as in the main frame).
     reload().catch((error) => reportError(error, { background: !!copy }));

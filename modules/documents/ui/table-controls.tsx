@@ -18,7 +18,7 @@
 // table's cells), never over the block after the table.
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
-import { useLayoutEffect, useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useReducer, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { CellSelection, mergeCells, splitCell } from "@tiptap/pm/tables";
@@ -229,10 +229,8 @@ export function TableControls({
   }, [editor]);
   // Gone with its table.
   const doc = editor.state.doc;
-  useLayoutEffect(() => {
-    if (hovered && !tableAt(doc, hovered.tablePos)) setHovered(null);
-    if (menu && !tableAt(doc, menu.tablePos)) setMenu(null);
-  }, [doc, hovered, menu]);
+  if (hovered && !tableAt(doc, hovered.tablePos)) setHovered(null);
+  if (menu && !tableAt(doc, menu.tablePos)) setMenu(null);
 
   // A command on the current state; the editor keeps (or gets back) the focus.
   const run = (command: Command, focus = true) => {

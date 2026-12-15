@@ -3,7 +3,7 @@
 // or import BibTeX / CSL-JSON (e.g. a Zotero export) – then cite it.
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Books, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -52,13 +52,17 @@ function CitationForm({
   }, open);
   const items = bibliography.data?.items ?? NO_ITEMS;
   const loaded = bibliography.isSuccess;
-  useEffect(() => {
-    if (!open) return;
-    setBusy(false);
-    setQuery("");
-    setLocator("");
-    setStatus("");
-  }, [open, workspaceId]);
+  const resetKey = JSON.stringify([open, workspaceId]);
+  const [resetSeen, setResetSeen] = useState(resetKey);
+  if (resetSeen !== resetKey) {
+    setResetSeen(resetKey);
+    if (open) {
+      setBusy(false);
+      setQuery("");
+      setLocator("");
+      setStatus("");
+    }
+  }
   const doi = normalizeDoi(query);
   const shown = (() => {
     const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);

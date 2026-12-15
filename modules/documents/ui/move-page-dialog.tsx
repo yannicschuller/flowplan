@@ -97,10 +97,15 @@ export function MovePageDialog({
     };
   }, [open, known]);
   const foreign = workspaceId !== currentWorkspace;
+  const otherKey = JSON.stringify([open, foreign, workspaceId]);
+  const [otherSeen, setOtherSeen] = useState(otherKey);
+  if (otherSeen !== otherKey) {
+    setOtherSeen(otherKey);
+    if (open && foreign) setOther(null);
+  }
   useEffect(() => {
     if (!open || !foreign) return;
     let alive = true;
-    setOther(null);
     api<Place>(`/api/bootstrap?workspace=${workspaceId}`).then((b) => {
       if (!alive) return;
       setOther({ spaces: b.spaces, pages: b.pages });
@@ -148,8 +153,12 @@ export function MovePageDialog({
   // A space of the chosen workspace (its spaces may still be loading).
   const spaceReady = !!place?.spaces.some((s) => s.id === spaceId && !s.deleted_at);
   const parentDatabase = parents.find((p) => p.id === parentId && p.kind === "database");
-  useEffect(() => {
+  const [recordsFor, setRecordsFor] = useState({ open, parentDatabase });
+  if (recordsFor.open !== open || recordsFor.parentDatabase !== parentDatabase) {
+    setRecordsFor({ open, parentDatabase });
     setRecords(null);
+  }
+  useEffect(() => {
     if (!open || !parentDatabase) return;
     let alive = true;
     // The records the person may edit (only those take sub-pages).

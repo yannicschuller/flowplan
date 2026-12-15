@@ -30,20 +30,26 @@ export function UnlinkedMentions({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState("");
   const current = useDocumentScope(JSON.stringify([pageId, rowId]));
-  const load = useCallback(async (first = false) => {
+  const load = useCallback((first = false) => {
       const own = () =>
         api<{ mentions: Mention[] }>(rowId ? `/api/pages/${pageId}/rows/${rowId}/unlinked` : `/api/pages/${pageId}/unlinked`);
-      try {
-        // A record's first load comes with the record view's other parts.
-        const result = await (first && rowId ? recordPart(pageId, rowId, "unlinked", own) : own());
-        if (current()) setMentions(result.mentions);
-      } catch {
-        if (current()) setMentions([]);
-      }
+      // A record's first load comes with the record view's other parts.
+      return (first && rowId ? recordPart(pageId, rowId, "unlinked", own) : own())
+        .then((result) => {
+          if (current()) setMentions(result.mentions);
+        })
+        .catch(() => {
+          if (current()) setMentions([]);
+        });
     }, [pageId, rowId, current]);
-  useEffect(() => {
+  const scopeKey = JSON.stringify([pageId, rowId]);
+  const [scopeSeen, setScopeSeen] = useState(scopeKey);
+  if (scopeSeen !== scopeKey) {
+    setScopeSeen(scopeKey);
     setBusy("");
     setMentions([]);
+  }
+  useEffect(() => {
     load(true).catch(documentFailed);
   }, [load]);
   if (!mentions.length) return null;

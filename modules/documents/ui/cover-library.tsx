@@ -52,9 +52,14 @@ export function CoverLibrary({
   const list = useRef<HTMLUListElement>(null);
   const failed = t("Die Bildbibliothek hat nicht geantwortet.", "The image library did not answer.");
 
+  const loadKey = JSON.stringify([pageId, shown.q, shown.page]);
+  const [loadSeen, setLoadSeen] = useState(loadKey);
+  if (loadSeen !== loadKey) {
+    setLoadSeen(loadKey);
+    setLoading(true);
+  }
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
     (async () => {
       try {
         const params = new URLSearchParams({ pageId, resultPage: String(shown.page) });

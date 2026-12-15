@@ -49,13 +49,16 @@ export function CommentHub({
     [kind, setKind] = useState<"all" | "page" | "text">("all"),
     [status, setStatus] = useState<"open" | "resolved" | "all">("open"),
     [error, setError] = useState("");
-  const load = useCallback(async () => {
-    if (!textComments) return setThreads([]);
-    try {
-      setThreads(await api<InlineThread[]>(threadsUrl(pageId)));
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const [threadsFor, setThreadsFor] = useState({ pageId, textComments });
+  if (threadsFor.pageId !== pageId || threadsFor.textComments !== textComments) {
+    setThreadsFor({ pageId, textComments });
+    if (!textComments) setThreads([]);
+  }
+  const load = useCallback(() => {
+    if (!textComments) return Promise.resolve();
+    return api<InlineThread[]>(threadsUrl(pageId))
+      .then((list) => setThreads(list))
+      .catch((e) => setError((e as Error).message));
   }, [pageId, textComments]);
   useEffect(() => {
     void load();
