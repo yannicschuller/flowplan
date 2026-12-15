@@ -92,6 +92,8 @@ export function PdfTemplateEditor({
   const [previewError, setPreviewError] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [pages, setPages] = useState(0);
+  // Phones (one column): the source or the preview, switched above them.
+  const [pane, setPane] = useState<"source" | "preview">("source");
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const own = (template: PdfTemplateItem) =>
@@ -273,7 +275,29 @@ export function PdfTemplateEditor({
       title={t("PDF-Vorlagen", "PDF templates")}
       className="pdf-template-editor"
     >
-      <div className="pdf-template-layout">
+      <div
+        className="segmented pdf-template-panes"
+        role="group"
+        aria-label={t("Anzeigen", "Show")}
+      >
+        {(
+          [
+            ["source", t("Quelltext", "Source")],
+            ["preview", t("Vorschau", "Preview")],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={pane === value}
+            className={pane === value ? "selected" : ""}
+            onClick={() => setPane(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="pdf-template-layout" data-pane={pane}>
         <nav
           className="pdf-template-list"
           aria-label={t("Vorlagen", "Templates")}
@@ -413,6 +437,9 @@ export function PdfTemplateEditor({
               ref={textarea}
               className="pdf-template-source"
               spellCheck={false}
+              wrap="off"
+              autoCapitalize="off"
+              autoCorrect="off"
               value={draft.source}
               readOnly={!editable}
               onChange={(e) => set({ source: e.target.value })}
