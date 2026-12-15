@@ -7865,6 +7865,26 @@ export class FlowplanClient {
     return this.request("GET", `/api/export/pdf`, { query }, options);
   }
 
+  /** A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file) */
+  async exportPdfFile(query?: { page?: string; children?: "0" | "1"; space?: string; row?: string; view?: string; q?: string; print?: string }, options?: RequestOptions): Promise<Response> {
+    return this.request("GET", `/api/export/pdf-file`, { query }, options);
+  }
+
+  /** Chosen records (or any PDF selection) as a PDF file — As GET /api/export/pdf-file, with the selection as JSON – for chosen records (`rowIds`, in this order, up to 1000) that do not fit in an address. Reads only, so read tokens may use it. (POST /api/export/pdf-file) */
+  async exportPdfFilePost(body: {
+    pageId?: string;
+    spaceId?: string;
+    children?: boolean;
+    rowId?: string;
+    rowIds?: string[];
+    viewId?: string;
+    query?: string;
+    /** Print options, as `print` of the GET */
+    print?: Record<string, unknown>;
+  }, options?: RequestOptions): Promise<Response> {
+    return this.request("POST", `/api/export/pdf-file`, { json: body }, options);
+  }
+
   /** A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub) */
   async exportEpub(query?: { page?: string; children?: "0" | "1"; space?: string }, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/export/epub`, { query }, options);
