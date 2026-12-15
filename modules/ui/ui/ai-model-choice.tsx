@@ -94,7 +94,7 @@ export function AiModelRadios({ current, choice, onChanged }: { current: string;
       <legend className="mb-1 p-0 text-sm text-muted-foreground">{t("Modell wählen", "Choose the model")}</legend>
       {choice.models.map((m) => (
         <label key={m.model} className={cn(OPTION, value === m.model ? "bg-blue-light dark:bg-hover" : "hover:bg-hover")}>
-          <input className={OPTION_INPUT} type="radio" name={name} value={m.model} checked={value === m.model} onChange={() => void pick(m.model)} />
+          <input className={OPTION_INPUT} type="radio" name={name} value={m.model} checked={value === m.model} onChange={async () => { await pick(m.model); }} />
           <span className="display-grid min-w-0">
             <span className="font-medium wrap-anywhere">
               {nameOf(m.model)}
@@ -121,7 +121,7 @@ export function AiModelSelect({ current, choice, id, className = "", label, onCh
   const { value, busy, error, pick } = useChoice(current, choice, onChanged);
   return (
     <>
-      <Select id={id} className={className} aria-label={id ? undefined : (label ?? t("Modell", "Model"))} value={value} aria-busy={busy || undefined} onChange={(e) => void pick(e.target.value)}>
+      <Select id={id} className={className} aria-label={id ? undefined : (label ?? t("Modell", "Model"))} value={value} aria-busy={busy || undefined} onChange={async (e) => { await pick(e.target.value); }}>
         {choice.models.map((m) => (
           <option key={m.model} value={m.model}>
             {`${nameOf(m.model)} · ${tierHint(m.tier, t)}${m.model === choice.default ? t(" (Standard)", " (default)") : ""}`}

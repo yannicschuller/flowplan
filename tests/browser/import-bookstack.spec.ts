@@ -44,7 +44,8 @@ async function startMock(tag: string): Promise<Mock> {
     const url = new URL(req.url || "/", "http://127.0.0.1");
     if (url.pathname.startsWith("/uploads/images/")) {
       res.writeHead(200, { "content-type": "image/png" });
-      return void res.end(PNG);
+      res.end(PNG);
+      return;
     }
     mock.auth.push(String(req.headers.authorization || ""));
     if (req.headers.authorization !== `Token ${TOKEN_ID}:${TOKEN_SECRET}`) return send(res, 401, { error: { message: "invalid" } });

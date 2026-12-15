@@ -1372,7 +1372,7 @@
       "to": [
         "tests/helpers/cluster-instance.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale)."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/helpers/fuzz.ts",
@@ -2081,7 +2081,7 @@
       "to": [
         "tests/publication-copy.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Require a string action in publication-copy act input while preserving fields for page.publish, publication.copy, share.create and other commands."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Require a string action in publication-copy act input while preserving fields for page.publish, publication.copy, share.create and other commands. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/push-relay.test.ts",
@@ -20949,7 +20949,7 @@
       "to": [
         "tests/browser/ai-ask-suggestions.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/ask-suggestions.ts, modules/ai/ask-suggestions.ts). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Wait for all panel animations to finish or cancel before screenshots and settle mock shutdown separately so teardown preserves the test result."
+      "note": "Local main keeps its test imports after module splits (modules/shared/ask-suggestions.ts, modules/ai/ask-suggestions.ts). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Wait for all panel animations to finish or cancel before screenshots and settle mock shutdown separately so teardown preserves the test result. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/chunked-upload.spec.ts",
@@ -20989,7 +20989,7 @@
       "to": [
         "tests/browser/image-placeholders.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/ui/image-placeholder.ts, modules/files/ui/image-placeholder.ts). Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the image frame before reading the computed placeholder background."
+      "note": "Local main keeps its test imports after module splits (modules/ui/ui/image-placeholder.ts, modules/files/ui/image-placeholder.ts). Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the image frame before reading the computed placeholder background. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/phone-shell-gestures.spec.ts",
@@ -22159,7 +22159,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/feature-modules.spec.ts",
@@ -22310,7 +22310,7 @@
       "to": [
         "tests/browser/ai-ask-panel.spec.ts"
       ],
-      "note": "Use the platform modifier for Ask, comments, focus mode, presentation and search, matching the default keymap on macOS and other systems. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use the platform modifier for Ask, comments, focus mode, presentation and search, matching the default keymap on macOS and other systems. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/keyboard-shortcuts-search.spec.ts",
@@ -22394,7 +22394,7 @@
       "to": [
         "tests/browser/motion.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. The CSSAnimation filter already narrows the animation list. Keep the page creation result type on the helper return signature. Check the replacement view transition function against the DOM method on assignment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the opening animation samples and view transition counter separately in each page. Type the page menu HTML container for the mobile sheet animation measurement."
+      "note": "Expect the K-Note display name or fork link in the user interface. The CSSAnimation filter already narrows the animation list. Keep the page creation result type on the helper return signature. Check the replacement view transition function against the DOM method on assignment. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the opening animation samples and view transition counter separately in each page. Type the page menu HTML container for the mobile sheet animation measurement. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/record-input-keeps-typing.spec.ts",
@@ -22562,7 +22562,7 @@
       "to": [
         "tests/browser/app-passkey.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Install the frozen mobile and desktop passkey bridges and resolve their exposed bindings at invocation time."
+      "note": "Expect the K-Note display name or fork link in the user interface. Install the frozen mobile and desktop passkey bridges and resolve their exposed bindings at invocation time. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/workflows.spec.ts",
@@ -22580,7 +22580,7 @@
       "to": [
         "tests/browser/mobile-app.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader."
+      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/public-study.spec.ts",
@@ -22604,7 +22604,7 @@
       "to": [
         "tests/browser/print-options.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/web-clip.spec.ts",
@@ -22828,7 +22828,7 @@
       "to": [
         "tests/browser/workflow-templates.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/block-display.spec.ts",
@@ -22854,7 +22854,7 @@
       "to": [
         "tests/browser/qr-labels.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/protected-pages.spec.ts",
@@ -23123,7 +23123,7 @@
       "to": [
         "tests/browser/ai-ask-panel-layout.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",
@@ -23235,7 +23235,7 @@
       "to": [
         "tests/browser/ai-writer-block-types.spec.ts"
       ],
-      "note": "Select the two list items with the platform line-start shortcut so the preceding paragraph stays outside the AI rewrite. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the typed device prompt list with the AI bridge and require it before inspecting a prompt or its count. Check the listening mock with tcpAddress and type its enabled and disabled AI settings."
+      "note": "Select the two list items with the platform line-start shortcut so the preceding paragraph stays outside the AI rewrite. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the typed device prompt list with the AI bridge and require it before inspecting a prompt or its count. Check the listening mock with tcpAddress and type its enabled and disabled AI settings. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "modules/documents/ui/page-graph.tsx",
@@ -37313,7 +37313,7 @@
       "to": [
         "tests/helpers/shutdown-instance.ts"
       ],
-      "note": "Drain the Node HTTP server on shutdown."
+      "note": "Drain the Node HTTP server on shutdown. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/ocr-languages.test.ts",
@@ -38321,7 +38321,7 @@
       "to": [
         "tests/browser/confirm-dialog.spec.ts"
       ],
-      "note": "Check the light and dark popover surfaces and the destructive button’s background and text. Dark dialogs use the raised surface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Check the light and dark popover surfaces and the destructive button’s background and text. Dark dialogs use the raised surface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/content-colors.spec.ts",
@@ -38345,7 +38345,7 @@
       "to": [
         "tests/browser/design-batch.spec.ts"
       ],
-      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/document-list.spec.ts",
@@ -38401,7 +38401,7 @@
       "to": [
         "tests/browser/formatted-text.spec.ts"
       ],
-      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/home-tasks-widget.spec.ts",
@@ -42679,7 +42679,7 @@
       "to": [
         "tests/sidebar-state.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/sidebar-tools-pref.test.ts",
@@ -43942,7 +43942,7 @@
       "to": [
         "tests/fullscreen.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element."
+      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/image-markup-edit.test.ts",
@@ -44370,7 +44370,7 @@
       "to": [
         "tests/browser/ai-page-links.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/ai-title-suggest.spec.ts",
@@ -44378,7 +44378,7 @@
       "to": [
         "tests/browser/ai-title-suggest.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/ai-writer-actions.spec.ts",
@@ -44386,7 +44386,7 @@
       "to": [
         "tests/browser/ai-writer-actions.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/android-ime-chip.spec.ts",
@@ -44402,7 +44402,7 @@
       "to": [
         "tests/browser/ask-ai-plan.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/automations-task.spec.ts",
@@ -44410,7 +44410,7 @@
       "to": [
         "tests/browser/automations-task.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/calls-view.spec.ts",
@@ -44426,7 +44426,7 @@
       "to": [
         "tests/browser/capture-improve.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/center-page.spec.ts",
@@ -44840,7 +44840,7 @@
       "to": [
         "tests/browser/offline-journal.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/option-colors.spec.ts",
@@ -45090,7 +45090,7 @@
       "to": [
         "tests/browser/study-ai.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/study-card-actions.spec.ts",
@@ -45180,7 +45180,7 @@
       "to": [
         "tests/browser/table-scrollbar-hover.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/tag-mention.spec.ts",
@@ -45542,7 +45542,7 @@
       "to": [
         "tests/browser/profile-switcher.spec.ts"
       ],
-      "note": "Use guarded object spreads for the profile switcher bridge callback in Playwright setup. Preserve the none, profiles and switcher modes while exposing the call log and optional native bridge."
+      "note": "Use guarded object spreads for the profile switcher bridge callback in Playwright setup. Preserve the none, profiles and switcher modes while exposing the call log and optional native bridge. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/public-navigation.spec.ts",
@@ -45602,7 +45602,7 @@
       "to": [
         "tests/browser/ai-page-list-links.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/ai-page-suggest.spec.ts",
@@ -45610,7 +45610,7 @@
       "to": [
         "tests/browser/ai-page-suggest.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/ai-quota.spec.ts",
@@ -47661,7 +47661,7 @@
       "to": [
         "tests/pointer-drag-frames.test.ts"
       ],
-      "note": "Save the named drag globals using literal keys and assign hit testing directly while keeping the window binding. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use the fixture card type for the preview div created in pointer-drag.ts. The existing assertion narrows the nullable happy-dom result. Create and query drag elements through the mounted document and require HTMLElement instances for the handle, card and preview before checking movement and transforms."
+      "note": "Save the named drag globals using literal keys and assign hit testing directly while keeping the window binding. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use the fixture card type for the preview div created in pointer-drag.ts. The existing assertion narrows the nullable happy-dom result. Create and query drag elements through the mounted document and require HTMLElement instances for the handle, card and preview before checking movement and transforms. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/protected-offline-copy.test.ts",
@@ -49434,7 +49434,7 @@
       "to": [
         "tests/tls-trust.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/transcribe.test.ts",
@@ -49675,7 +49675,7 @@
       "to": [
         "tests/browser/print-app.spec.ts"
       ],
-      "note": "Install the native print bridge with typed requests and a separate browser print counter."
+      "note": "Install the native print bridge with typed requests and a separate browser print counter. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/browser/print.spec.ts",
@@ -50106,7 +50106,7 @@
       "to": [
         "tests/browser/import-bookstack.spec.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     },
     {
       "from": "tests/helpers/fake-redis.ts",
@@ -76327,6 +76327,30 @@
         "modules/settings/ui/admin/general.tsx"
       ],
       "note": "GeneralSection defines options directly and leaves optional caching to the React Compiler."
+    },
+    {
+      "from": "tests/browser/view-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/view-tabs.spec.ts"
+      ],
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+    },
+    {
+      "from": "tests/move-file.test.ts",
+      "names": [],
+      "to": [
+        "tests/move-file.test.ts"
+      ],
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+    },
+    {
+      "from": "tests/node-web-storage.test.ts",
+      "names": [],
+      "to": [
+        "tests/node-web-storage.test.ts"
+      ],
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
     }
   ]
 }

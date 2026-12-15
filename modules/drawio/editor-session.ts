@@ -11,6 +11,6 @@ export const drawioEditor = () => instance;
 // (modules/templates/template-catalog.ts, openDiagram): the editor opens draw.io for the
 // page's empty diagram once the page shows (modules/screens/ui/editor.tsx).
 const openOnCreate = new Set<string>();
-export const queueDrawioOpen = (pageId: string) => void openOnCreate.add(pageId);
+export const queueDrawioOpen = (pageId: string) => { openOnCreate.add(pageId); };
 export const drawioOpenQueued = (pageId: string) => openOnCreate.has(pageId);
 export const takeDrawioOpen = (pageId: string) => openOnCreate.delete(pageId);

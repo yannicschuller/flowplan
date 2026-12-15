@@ -18,8 +18,8 @@ test("print in the app hands the lean copy to the app", async ({ page }) => {
   type Request = { html: string; title: string; paper: string | null };
   await page.addInitScript(() => {
     const w = Object.assign(window, { requests: new Array<Request>(), printed: 0 });
-    window.print = () => void w.printed++;
-    Object.assign(window, { FlowplanApp: Object.freeze({ platform: "android", version: "1.2.0", print: (request: Request) => void w.requests.push(request) }) });
+    window.print = () => { w.printed++; };
+    Object.assign(window, { FlowplanApp: Object.freeze({ platform: "android", version: "1.2.0", print: (request: Request) => { w.requests.push(request); } }) });
   });
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

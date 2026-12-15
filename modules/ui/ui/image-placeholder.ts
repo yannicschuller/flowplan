@@ -84,7 +84,7 @@ async function flush() {
 /** Asks for placeholders (collected for a moment, then one request). */
 export function requestPlaceholders(keys: Iterable<string>) {
   for (const key of keys) if (!known.has(key) && !inFlight.has(key)) wanted.add(key);
-  if (wanted.size && !flushTimer) flushTimer = setTimeout(() => void flush(), 0);
+  if (wanted.size && !flushTimer) flushTimer = setTimeout(async () => { await flush(); }, 0);
 }
 
 /** Forgets all placeholders (sign-out, another person in this tab). */

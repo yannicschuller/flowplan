@@ -33,8 +33,8 @@ async function setUp(page: Page, bridge: Bridge) {
       haptic: () => {},
       backState: () => {},
       openSettings: () => {},
-      openProfiles: (...args: unknown[]) => void calls.profiles.push(args),
-      ...(bridge === "switcher" && { openProfileSwitcher: (...args: unknown[]) => void calls.switcher.push(args) }),
+      openProfiles: (...args: unknown[]) => { calls.profiles.push(args); },
+      ...(bridge === "switcher" && { openProfileSwitcher: (...args: unknown[]) => { calls.switcher.push(args); } }),
     };
     Object.assign(window, { FlowplanApp: app });
   }, bridge);

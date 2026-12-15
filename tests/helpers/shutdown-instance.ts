@@ -24,10 +24,12 @@ onShutdownTask("probe", SHUTDOWN_PHASE.files, async () => {
   say("task: done");
 });
 // A leader round running at the signal finishes first.
-void leaderDuty("probe-round", async () => {
+leaderDuty("probe-round", async () => {
   say("round: started");
   await new Promise((r) => setTimeout(r, 400));
   say("round: done");
+}).catch((error) => {
+  throw error;
 });
 // The process stays alive like a server.
 setInterval(() => {}, 1000);

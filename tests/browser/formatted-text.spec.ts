@@ -62,9 +62,9 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("dialog", (d) => {
+  page.on("dialog", async (d) => {
     errors.push(`dialog: ${d.message()}`);
-    void d.dismiss();
+    await d.dismiss();
   });
   const { db, command, notes } = await setup(page, `Formatiert ${info.project.name} ${Date.now()}`);
   await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha" } });
@@ -128,7 +128,7 @@ test("a table cell: bold, a line break and a link with the keyboard", async ({ p
   // the text at once, and the Enter right after the link ends the edit.
   const restoreFrames = await page.evaluateHandle(() => {
     const raf = window.requestAnimationFrame;
-    window.requestAnimationFrame = (cb) => raf.call(window, (t) => void setTimeout(() => cb(t), 300));
+    window.requestAnimationFrame = (cb) => raf.call(window, (t) => { setTimeout(() => cb(t), 300); });
     return () => { window.requestAnimationFrame = raf; };
   });
   await address.press("Enter");

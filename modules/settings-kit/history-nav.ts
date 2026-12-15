@@ -280,7 +280,7 @@ export function currentEntryKey(): string | null {
 }
 export function subscribeHistory(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
 // Goes to a place of the lists (the arrows take the first one).

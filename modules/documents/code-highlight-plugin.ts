@@ -57,9 +57,11 @@ export function codeHighlightPlugin(name = "codeBlock") {
     for (const language of missing) {
       if (requested.has(language) || isLanguageReady(language)) continue;
       requested.add(language);
-      void loadLanguage(language).then(() => {
+      loadLanguage(language).then(() => {
         requested.delete(language);
         if (view && !view.isDestroyed) view.dispatch(view.state.tr.setMeta(codeHighlightKey, REFRESH));
+      }).catch((error) => {
+        throw error;
       });
     }
   };
@@ -90,7 +92,7 @@ export function codeHighlightPlugin(name = "codeBlock") {
     },
     view(editorView) {
       view = editorView;
-      return { destroy: () => void (view = null) };
+      return { destroy: () => { view = null; } };
     },
     props: {
       decorations: (state) => codeHighlightKey.getState(state),

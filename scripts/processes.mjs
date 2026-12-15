@@ -287,7 +287,9 @@ export function supervise(entry, n, env = process.env) {
       if (index === 1 && !othersStarted) {
         console.error(`Processes: process 1 ended before it was ready (${e.lastExit}); stopping.`);
         exitCode = typeof code === "number" && code !== 0 ? code : 1;
-        void stop(null);
+        stop(null).catch((error) => {
+          throw error;
+        });
         return;
       }
       e.backoff = ran >= 60_000 ? 1000 : Math.min(30_000, e.restarts ? e.backoff * 2 : 1000);
@@ -325,8 +327,8 @@ export function supervise(entry, n, env = process.env) {
       }
     process.exit(exitCode);
   }
-  process.on("SIGTERM", () => void stop("SIGTERM"));
-  process.on("SIGINT", () => void stop("SIGINT"));
+  process.on("SIGTERM", async () => { await stop("SIGTERM"); });
+  process.on("SIGINT", async () => { await stop("SIGINT"); });
   start(1);
   return { table, stop };
 }

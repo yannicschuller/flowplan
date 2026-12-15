@@ -53,8 +53,8 @@ export function diagramToolbar(url: string, exportUrl: () => Promise<string> = (
   const expand = diagramToolButton(tr("Diagramm vergrößern", "Expand diagram"), "⤢", () => requestExpand({ from: expand }));
   tools.append(
     expand,
-    diagramToolButton(tr("Als SVG herunterladen", "Download SVG"), "SVG", () => void exportUrl().then((svg) => download(svg, "diagramm.svg"))),
-    diagramToolButton(tr("Als PNG herunterladen", "Download PNG"), "PNG", () => void exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png"))),
+    diagramToolButton(tr("Als SVG herunterladen", "Download SVG"), "SVG", async () => { await exportUrl().then((svg) => download(svg, "diagramm.svg")); }),
+    diagramToolButton(tr("Als PNG herunterladen", "Download PNG"), "PNG", async () => { await exportUrl().then(diagramPng).then((png) => download(png, "diagramm.png")); }),
   );
   return tools;
 }

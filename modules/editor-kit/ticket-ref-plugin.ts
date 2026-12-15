@@ -84,7 +84,7 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
               const titles = key.getState(view.state)?.titles;
               if (!ticket || !titles || titles.has(ticket) || !pageId) return false;
               titles.set(ticket, "…");
-              void resolve(pageId, ticket).then((found) => {
+              resolve(pageId, ticket).then((found) => {
                 if (view.isDestroyed) return;
                 const keys = keyboardHints();
                 const hint =
@@ -97,6 +97,8 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
                   ? [[found.title, found.status, found.database].filter(Boolean).join(" · "), hint].filter(Boolean).join("\n")
                   : tr("Kein Eintrag mit dieser Nummer", "No record with this number");
                 view.dispatch(view.state.tr.setMeta(key, { titles: new Map(titles).set(ticket, text) }));
+              }).catch((error) => {
+                throw error;
               });
               return false;
             },
@@ -107,8 +109,10 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
               // (or any click when reading) opens the record.
               if (view.editable && !(event.metaKey || event.ctrlKey)) return false;
               event.preventDefault();
-              void resolve(pageId, target.dataset.ticket || "").then((found) => {
+              resolve(pageId, target.dataset.ticket || "").then((found) => {
                 if (found) location.hash = pageLocationHash({ pageId: found.pageId, rowId: found.rowId });
+              }).catch((error) => {
+                throw error;
               });
               return true;
             },
@@ -125,7 +129,7 @@ export const TicketRefs = Extension.create<{ pageId: string }>({
               .catch(() => {
                 if (alive && !view.isDestroyed) console.warn("Ticket prefixes could not be applied");
               });
-          return { destroy: () => void (alive = false) };
+          return { destroy: () => { alive = false; } };
         },
       }),
     ];

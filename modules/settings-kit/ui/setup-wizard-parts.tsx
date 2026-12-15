@@ -56,7 +56,7 @@ export function CopyValue({ label, value, copyLabel }: { label: string; value: s
     <div className="setup-copy display-grid items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)]">
       <span className="setup-copy-label text-secondary-text [font-size:var(--text-sm-plus)]">{label}</span>
       <code className="setup-copy-value min-w-[0] wrap-anywhere [font-family:var(--font-mono)] [font-size:var(--text-sm)] [background:none] text-foreground">{value}</code>
-      <button type="button" className="icon-button" aria-label={copyLabel ?? t(`${label} kopieren`, `Copy ${label}`)} title={t("Kopieren", "Copy")} onClick={() => void copyText(value, t("Kopiert.", "Copied."))}>
+      <button type="button" className="icon-button" aria-label={copyLabel ?? t(`${label} kopieren`, `Copy ${label}`)} title={t("Kopieren", "Copy")} onClick={async () => { await copyText(value, t("Kopiert.", "Copied.")); }}>
         <Copy size={16} />
       </button>
     </div>
@@ -71,7 +71,7 @@ export function CopyBlock({ label, shown, copied, copyLabel }: { label: string; 
     <div className="setup-block display-grid gap-fixed-6 min-w-[0]">
       <div className="setup-block-head flex items-center justify-between gap-fixed-10 [font-weight:550] [font-size:var(--text-md)]">
         <span>{label}</span>
-        <button type="button" className="button compact" onClick={() => void copyText(copied ?? shown, t("Kopiert.", "Copied."))}>
+        <button type="button" className="button compact" onClick={async () => { await copyText(copied ?? shown, t("Kopiert.", "Copied.")); }}>
           <Copy size={14} aria-hidden /> {copyLabel}
         </button>
       </div>

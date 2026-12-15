@@ -65,7 +65,9 @@ export function showUndo(message: string, undo: () => void | Promise<unknown>) {
       run: () => {
         if (used) return;
         used = true;
-        void undo();
+        Promise.resolve(undo()).catch((error) => {
+          throw error;
+        });
       },
     },
   });
@@ -77,7 +79,7 @@ export const undoShownSince = (since: number) => serial > since && current?.tone
 export const currentToast = () => current;
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 
 // Typing somewhere: Mod+Z belongs to that field.

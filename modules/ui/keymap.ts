@@ -677,7 +677,7 @@ export function activeKeymap(): Keymap {
 }
 export function subscribeKeymap(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 // The combination to show for an action on this platform: the one the
 // system is used to first (⌘[ on the Mac, Alt+← elsewhere), else the first.

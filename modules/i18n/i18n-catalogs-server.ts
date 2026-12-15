@@ -74,7 +74,9 @@ setCatalogMissingHandler((locale) => {
     const caller = (new Error().stack || "").split("\n").slice(4, 7).map((line) => line.trim()).join(" ← ");
     console.warn(`[i18n] A "${locale}" text was needed before its catalogue was loaded; shown in English, loading it now. ${caller}`);
   }
-  void ensureCatalog(locale);
+  ensureCatalog(locale).catch((error) => {
+    throw error;
+  });
 });
 
 const scripts = new Map<string, { body: string; version: string }>();

@@ -75,7 +75,7 @@ export function useUnmountOnClose(open: boolean): RefObject<{ unmount: () => voi
 let usingKeyboard = false;
 let pressAt = 0;
 if (typeof window !== "undefined") {
-  document.addEventListener("keydown", () => void (usingKeyboard = true), true);
+  document.addEventListener("keydown", () => { usingKeyboard = true; }, true);
   // On the window: before Base UI's outside-press listeners on the document.
   window.addEventListener(
     "pointerdown",
@@ -85,7 +85,7 @@ if (typeof window !== "undefined") {
     },
     true,
   );
-  document.addEventListener("pointermove", () => void (usingKeyboard = false), true);
+  document.addEventListener("pointermove", () => { usingKeyboard = false; }, true);
 }
 export function radixUsingKeyboard(): boolean {
   return usingKeyboard;

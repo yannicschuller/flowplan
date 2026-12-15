@@ -156,22 +156,22 @@ export function StepDialog({
       open
       title={title}
       className={`step-dialog ${className}`}
-      onClose={() => void requestClose()}
-      onEscapeKeyDown={(event) => {
+      onClose={async () => { await requestClose(); }}
+      onEscapeKeyDown={async (event) => {
         // A layer inside (a menu, a picker) closes on its own first.
         if (!dirty || done) return;
         event.preventDefault();
-        void requestClose();
+        await requestClose();
       }}
     >
       {done ?? (
         <form
           className="step-dialog-form flex gap-fixed-16 min-h-[0]"
-          onSubmit={(e: FormEvent) => {
+          onSubmit={async (e: FormEvent) => {
             e.preventDefault();
             if (busy) return;
             if (submits) {
-              if (!submitDisabled) void onSubmit();
+              if (!submitDisabled) await onSubmit();
             } else if (canGoOn) go(step + 1);
           }}
         >
@@ -207,7 +207,7 @@ export function StepDialog({
                 <ArrowLeft size={15} aria-hidden /> {t("Zurück", "Back")}
               </button>
             ) : (
-              <button type="button" className="button" disabled={busy} onClick={() => void requestClose()}>
+              <button type="button" className="button" disabled={busy} onClick={async () => { await requestClose(); }}>
                 {t("Abbrechen", "Cancel")}
               </button>
             )}

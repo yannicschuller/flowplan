@@ -3,6 +3,6 @@
 // lazily loaded block editor, so the slash menu can queue a block before
 // its view exists.
 const queued = new Set<string>();
-export const queueDrawingStart = (id: string) => void queued.add(id);
+export const queueDrawingStart = (id: string) => { queued.add(id); };
 // Whether the block was queued; it is taken off the queue.
 export const takeDrawingStart = (id: string) => queued.delete(id);

@@ -28,7 +28,7 @@ async function startMock(): Promise<Mock> {
   const server: Server = createServer((req, res) => {
     req.resume();
     req.on("end", async () => {
-      if (!req.url?.endsWith("/chat/completions")) return void res.writeHead(404).end();
+      if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       res.writeHead(200, { "content-type": "text/event-stream" });
       for (const piece of mock.answer) {
         if (res.destroyed) return;

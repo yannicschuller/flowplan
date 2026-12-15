@@ -269,7 +269,9 @@ async function editorLoop(vu) {
   doc.on("update", (update, origin) => {
     if (origin !== "remote") pending.push(update);
   });
-  void liveChannel(vu, state);
+  liveChannel(vu, state).catch((error) => {
+    throw error;
+  });
 
   let inflight = false,
     timer = null,
@@ -317,7 +319,9 @@ async function editorLoop(vu) {
   const moved = (text) => {
     cursorText = text;
     if (cursors) cursors.changed();
-    else if (options.presence) void presence(text);
+    else if (options.presence) presence(text).catch((error) => {
+      throw error;
+    });
   };
 
   // Human typing: bursts of 10–40 characters at ~5 per second, a pause of
@@ -441,7 +445,9 @@ async function boardLoop(vu) {
     queued = undefined;
     lastSent = performance.now();
     shown = point !== null;
-    void request("board.cursor", path, { method: "POST", cookie: vu.user.cookie, body: point });
+    request("board.cursor", path, { method: "POST", cookie: vu.user.cookie, body: point }).catch((error) => {
+      throw error;
+    });
   };
   const queue = (point) => {
     latest = point;
@@ -450,7 +456,7 @@ async function boardLoop(vu) {
     if (timer) return;
     timer = setTimeout(flush, point === null ? 0 : Math.max(0, 66 - (performance.now() - lastSent)));
   };
-  void (async () => {
+  (async () => {
     while (vu.alive) {
       const controller = new AbortController();
       vu.abortLive = () => controller.abort();
@@ -492,7 +498,9 @@ async function boardLoop(vu) {
         await sleep(1000);
       }
     }
-  })();
+  })().catch((error) => {
+    throw error;
+  });
   // Bursts of 2–8 s of moving (a pointer event every 33 ms), then 3–10 s
   // still; now and then the pointer leaves the board.
   let x = Math.random() * 1000,
@@ -529,7 +537,9 @@ async function idleLoop(vu) {
   const pageId = options.idleDbEvery > 0 && vu.id % options.idleDbEvery === 0 ? seed.databaseId : pick(seed.docIds);
   const bootPath = `/api/bootstrap?workspace=${seed.workspaceId}`,
     pagePath = `/api/pages/${pageId}`;
-  if (push) void workspaceSignals(vu, pageId, bootPath, pagePath);
+  if (push) workspaceSignals(vu, pageId, bootPath, pagePath).catch((error) => {
+    throw error;
+  });
   // Push: the page every 30 s (presence), the bootstrap every second time.
   for (let round = 0; vu.alive; round++) {
     if (!push || round % 2 === 0) await conditional(vu, "idle.bootstrap", bootPath);
@@ -633,7 +643,9 @@ function setVUs(list) {
     if (!running.has(v.id)) {
       const vu = { ...v, user: seed.users[v.userIndex], alive: true };
       vus.push(vu);
-      void (v.kind === "editor" ? editorLoop(vu) : v.kind === "idle" ? idleLoop(vu) : v.kind === "board" ? boardLoop(vu) : readerLoop(vu));
+      (v.kind === "editor" ? editorLoop(vu) : v.kind === "idle" ? idleLoop(vu) : v.kind === "board" ? boardLoop(vu) : readerLoop(vu)).catch((error) => {
+        throw error;
+      });
     }
 }
 parentPort.on("message", (msg) => {
@@ -645,7 +657,9 @@ parentPort.on("message", (msg) => {
     const lag = { p99: loop.percentile(99) / 1e6, max: loop.max / 1e6 };
     loop.reset();
     parentPort.postMessage({ type: "samples", samples: out, lag, reads: [...READS] });
-  } else if (msg.type === "probe") void probe(msg.count);
+  } else if (msg.type === "probe") probe(msg.count).catch((error) => {
+    throw error;
+  });
   else if (msg.type === "stop") {
     for (const vu of vus) {
       vu.alive = false;

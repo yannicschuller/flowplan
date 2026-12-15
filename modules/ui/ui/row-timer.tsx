@@ -77,10 +77,10 @@ export function useRunningTimer(enabled: boolean, reload?: unknown) {
     if (!enabled) return () => {};
     listeners.add(setRunning);
     setRunning(known);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
+    const onVisible = async () => {
+      if (document.visibilityState === "visible") await refresh();
     };
-    const onChanged = () => void refresh();
+    const onChanged = async () => { await refresh(); };
     window.addEventListener(TIMER_CHANGED, onChanged);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -90,7 +90,9 @@ export function useRunningTimer(enabled: boolean, reload?: unknown) {
     };
   }, [enabled]);
   useEffect(() => {
-    if (enabled) void refresh();
+    if (enabled) refresh().catch((error) => {
+      throw error;
+    });
   }, [enabled, reload]);
   return running;
 }
@@ -141,9 +143,9 @@ export function RowTimerButton({
       aria-label={t(`Zeiterfassung stoppen: ${title}`, `Stop time tracking: ${title}`)}
       disabled={busy}
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
+      onClick={async (e) => {
         e.stopPropagation();
-        void send("time.stop");
+        await send("time.stop");
       }}
     >
       <Stop weight="fill" aria-hidden />
@@ -156,9 +158,9 @@ export function RowTimerButton({
       aria-label={t(`Zeiterfassung starten: ${title}`, `Start time tracking: ${title}`)}
       disabled={busy}
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
+      onClick={async (e) => {
         e.stopPropagation();
-        void send("time.start");
+        await send("time.start");
       }}
     >
       <Play weight="fill" aria-hidden />

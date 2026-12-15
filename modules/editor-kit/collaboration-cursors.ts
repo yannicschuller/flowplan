@@ -257,7 +257,7 @@ export function collaborationCursors(
             function later(wait: number, force: boolean) {
               clearTimeout(timer);
               scheduledAt = Date.now() + wait;
-              timer = setTimeout(() => void send(force), wait);
+              timer = setTimeout(async () => { await send(force); }, wait);
             }
             function schedule(delay = 40) {
               if (!active()) return;
@@ -269,7 +269,7 @@ export function collaborationCursors(
               if (scheduledAt <= Date.now() + wait) return;
               clearTimeout(timer);
               scheduledAt = Date.now() + wait;
-              timer = setTimeout(() => void send(), wait);
+              timer = setTimeout(async () => { await send(); }, wait);
             }
             async function send(force = false) {
               scheduledAt = Infinity;

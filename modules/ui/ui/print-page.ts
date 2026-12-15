@@ -23,7 +23,7 @@ export function printPage(root?: HTMLElement, options?: PrintOptions) {
     // The iPhone/iPad and Android app prints itself (#424): the same copy,
     // with its styles and pictures inside, goes to the system's print dialog.
     if (way === "app")
-      return void printInApp(async () => {
+      return printInApp(async () => {
         const copy = leanCopy(source, document, options);
         await inlineImages(copy, APP_PRINT_IMAGE_BUDGET);
         return `<!doctype html><html lang="${escapeHtml(document.documentElement.lang)}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${escapeHtml(location.origin)}/"><title>${escapeHtml(document.title)}</title>${await inlinedStyles()}${optionsStyle(options)}</head><body class="print-view">${copy.outerHTML}</body></html>`;
@@ -31,7 +31,7 @@ export function printPage(root?: HTMLElement, options?: PrintOptions) {
     // Apps on the iPhone and iPad home screen cannot print at all: the view
     // opens in the browser instead.
     if (way === "browser")
-      return void printInBrowser(async () => {
+      return printInBrowser(async () => {
         const copy = leanCopy(source, document, options);
         await inlineImages(copy);
         return `<!doctype html><html lang="${escapeHtml(document.documentElement.lang)}" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(document.title)}</title>${appStyles()}${optionsStyle(options)}</head><body class="print-view">${copy.outerHTML}</body></html>`;
@@ -62,7 +62,7 @@ export function printDocument(html: string) {
     document.querySelector(".print-copy")?.remove();
     const way = currentWay();
     if (way === "app")
-      return void printInApp(async () => {
+      return printInApp(async () => {
         const parsed = new DOMParser().parseFromString(html, "text/html");
         await inlineImages(parsed.body, APP_PRINT_IMAGE_BUDGET);
         const base = parsed.createElement("base");
@@ -71,7 +71,7 @@ export function printDocument(html: string) {
         return `<!doctype html>${parsed.documentElement.outerHTML}`;
       }, null);
     if (way === "browser")
-      return void printInBrowser(async () => {
+      return printInBrowser(async () => {
         const parsed = new DOMParser().parseFromString(html, "text/html");
         await inlineImages(parsed.body);
         return `<!doctype html>${parsed.documentElement.outerHTML}`;
@@ -124,14 +124,16 @@ async function printInApp(build: () => Promise<string>, paper: PrintOptions["pap
   if (!app?.print) return;
   try {
     const html = await build();
-    if (html.length > APP_PRINT_MAX_CHARS)
-      return void showToast({
+    if (html.length > APP_PRINT_MAX_CHARS) {
+      showToast({
         tone: "error",
         text: tr(
           "Die Seite ist zu groß, um sie in der App zu drucken (höchstens 25 MB mit Bildern). Lass Titelbild oder große Bilder weg oder drucke im Browser.",
           "The page is too large to print in the app (25 MB at most, pictures included). Leave out the cover or large pictures, or print in the browser.",
         ),
       });
+      return;
+    }
     const request: AppPrintRequest = { html, title: document.title, paper: paper === "a4" || paper === "letter" ? paper : null };
     app.print(request);
   } catch {
@@ -174,8 +176,11 @@ function printInFrame(html: string, fill?: (doc: Document) => void) {
     frame.contentWindow!.print();
   };
   // Styles from <link> load in the frame first.
-  if (doc.readyState === "complete") void ready();
-  else frame.addEventListener("load", () => void ready(), { once: true });
+  if (doc.readyState === "complete")
+    ready().catch((error) => {
+      throw error;
+    });
+  else frame.addEventListener("load", async () => { await ready(); }, { once: true });
 }
 // The print view as a document of its own (modules/import-export/print-snapshots.ts), stored
 // briefly under a secret address and opened in the browser, where printing

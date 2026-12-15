@@ -38,7 +38,7 @@ export default function EmojiPicker({
     [entries, setEntries] = useState<EmojiEntry[] | null>(null);
   useEffect(() => {
     let alive = true;
-    void loadEmojiEntries(locale)
+    loadEmojiEntries(locale)
       .then((list) => alive && setEntries(list))
       .catch(() => alive && setEntries([]));
     return () => {
@@ -128,9 +128,9 @@ export default function EmojiPicker({
             aria-label={`${locale === "de" ? e.label : e.labelEn} ${e.emoji}`}
             aria-pressed={selected === e.emoji}
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (e.tones.length === 1) rememberEmojiTone(e.tones[0]);
-              void select(e.emoji);
+              await select(e.emoji);
             }}
           >
             {e.emoji}

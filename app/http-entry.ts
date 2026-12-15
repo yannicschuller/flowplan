@@ -31,7 +31,9 @@ function afterResponse(request: NodeRequest, response: Response, scope: Scope) {
       })
       const active = job
       pending.add(active)
-      void active.finally(() => pending.delete(active))
+      active.finally(() => pending.delete(active)).catch((error) => {
+        throw error
+      })
     }
     return job
   }
@@ -40,7 +42,7 @@ function afterResponse(request: NodeRequest, response: Response, scope: Scope) {
     return response
   }
   if (!response.body || request.signal.aborted || request.method === "HEAD") {
-    void finish()
+    finish().catch(() => console.debug("After response work failed"))
     return response
   }
   request.signal.addEventListener("abort", finish, { once: true })
@@ -53,15 +55,15 @@ function afterResponse(request: NodeRequest, response: Response, scope: Scope) {
             const chunk = await reader.read()
             if (chunk.done) {
               controller.close()
-              void finish()
+              finish().catch(() => console.debug("After response work failed"))
             } else controller.enqueue(chunk.value)
           } catch (error) {
             controller.error(error)
-            void finish()
+            finish().catch(() => console.debug("After response work failed"))
           }
         },
         cancel(reason) {
-          void finish()
+          finish().catch(() => console.debug("After response work failed"))
           return reader.cancel(reason)
         },
       },
@@ -129,7 +131,7 @@ function withDefaults(request: Request, response: Response) {
     headers.set("Cache-Control", "private, no-store")
   }
   if (request.method === "HEAD" && response.body) {
-    void Promise.allSettled([response.body.cancel()])
+    response.body.cancel().catch(() => console.debug("HEAD response body cancel failed"))
     return new Response(null, response)
   }
   return response

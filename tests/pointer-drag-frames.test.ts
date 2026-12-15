@@ -93,7 +93,9 @@ function dom() {
     hits: () => hits,
     restore: () => {
       Object.assign(globalThis, saved);
-      void window.happyDOM.close();
+      window.happyDOM.close().catch((error) => {
+        throw error;
+      });
     },
   };
 }

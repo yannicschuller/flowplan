@@ -661,9 +661,9 @@ function PaletteBody({
       {searchError && (
         <div role="alert" className="flex items-center gap-fixed-8 p-fixed-12 text-danger">
           <span>{friendlyError(searchError)}</span>
-          <button type="button" className="button compact" onClick={() => {
+          <button type="button" className="button compact" onClick={async () => {
             hashTags.fieldProps.ref.current?.focus();
-            void retrySearch();
+            await retrySearch();
           }}>
             {t("Erneut versuchen", "Try again")}
           </button>

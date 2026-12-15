@@ -109,7 +109,7 @@ export function installKeyboardHints() {
 function subscribe(listener: () => void) {
   installKeyboardHints();
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 export function keyboardHints(): KeyboardHints {
   if (typeof window === "undefined") return SERVER;

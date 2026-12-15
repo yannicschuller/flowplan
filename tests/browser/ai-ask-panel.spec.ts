@@ -96,7 +96,7 @@ test("Ask AI is a side panel: the page stays usable while the answer streams", a
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const tag = `${Date.now()}`;
-  const { mock, trip, notes, other } = await setup(page, tag);
+  const { mock, trip, notes } = await setup(page, tag);
   try {
     await page.goto(`/#page=${notes.id}`);
     const editor = page.locator(".page-content .ProseMirror").first();
@@ -207,7 +207,6 @@ test("Ask AI is a side panel: the page stays usable while the answer streams", a
     await expect(field).toHaveValue(`Wartung ${tag}`);
     await expect(field).toBeFocused();
     expect(errors).toEqual([]);
-    void other;
   } finally {
     await mock.close();
   }

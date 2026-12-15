@@ -83,7 +83,9 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
     };
     // A file that cannot be read (a folder handed over as a file, #799)
     // fails the request like a lost connection: named as what it is.
-    request.onerror = () => void explainFailure(new TypeError("Failed to fetch"), body.get("file")).then(reject);
+    request.onerror = async () => {
+      reject(await explainFailure(new TypeError("Failed to fetch"), body.get("file")));
+    };
     request.ontimeout = () => reject(new TypeError("Failed to fetch"));
     request.onabort = () => reject(cancelled ? new UploadCancelled() : new TypeError("Failed to fetch"));
     request.send(body);

@@ -141,7 +141,7 @@ const set = (next: DeviceAiState) => {
 export const deviceAiState = () => state;
 export function subscribeDeviceAi(listener: () => void) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 }
 // Asks the bridge (the answer is kept; `again` asks anew, e.g. after the
 // app was in the background – Apple Intelligence may have been turned on).

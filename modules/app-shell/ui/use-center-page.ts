@@ -71,7 +71,9 @@ export function useCenterPage({
     centerFrom.current = null;
     setCenterId(null);
     if (mode === "side" && besideRoom) return openSplit(id);
-    void openPage(id);
+    openPage(id).catch((error) => {
+      throw error;
+    });
   };
   // A click in an overview or the search: as the person chose (Settings →
   // Appearance, "Seiten öffnen"); the sidebar's tree always opens the page.

@@ -55,7 +55,11 @@ export function withSourceFile(dirs, file, text, fn) {
 export function walk(node, visit) {
   visit(node);
   node.forEachChild(
-    (c) => void walk(c, visit),
-    (cs) => void cs.forEach((c) => walk(c, visit)),
+    (c) => {
+      walk(c, visit);
+    },
+    (cs) => {
+      cs.forEach((c) => walk(c, visit));
+    },
   );
 }

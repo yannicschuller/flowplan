@@ -9,14 +9,14 @@ const element = (requestFullscreen: () => unknown, isConnected = true) => ({ isC
 test("entering full screen survives whatever the browser (or an extension) does", async () => {
   let calls = 0;
   // Returns nothing, as an extension's wrapper did.
-  enterFullscreen(element(() => void calls++));
+  enterFullscreen(element(() => { calls++; }));
   // Throws.
   enterFullscreen(element(() => { calls++; throw new TypeError("Could not find the element that wants to be fullscreened"); }));
   // A refused promise is caught (no unhandled rejection).
   enterFullscreen(element(() => { calls++; return Promise.reject(new TypeError("Element is not connected")); }));
   assert.equal(calls, 3);
   // Not in the document, or nothing to call: not even asked.
-  enterFullscreen(element(() => void calls++, false));
+  enterFullscreen(element(() => { calls++; }, false));
   enterFullscreen(null);
   enterFullscreen({ isConnected: true } as Element);
   assert.equal(calls, 3);
@@ -28,7 +28,7 @@ test("leaving full screen only when something is full screen, and never throwing
   const before = g.document;
   let calls = 0;
   try {
-    g.document = { fullscreenElement: null, exitFullscreen: () => void calls++ };
+    g.document = { fullscreenElement: null, exitFullscreen: () => { calls++; } };
     leaveFullscreen();
     assert.equal(calls, 0);
     g.document = { fullscreenElement: {}, exitFullscreen: () => { calls++; return undefined; } };
@@ -66,11 +66,11 @@ test("fullscreenElement and exitAnyFullscreen know the webkit names", () => {
   let exits = 0;
   try {
     const el = {};
-    g.document = { fullscreenElement: null, webkitFullscreenElement: el, webkitExitFullscreen: () => void exits++ };
+    g.document = { fullscreenElement: null, webkitFullscreenElement: el, webkitExitFullscreen: () => { exits++; } };
     assert.equal(fullscreenElement(), el);
     exitAnyFullscreen();
     assert.equal(exits, 1);
-    g.document = { fullscreenElement: null, webkitFullscreenElement: null, webkitExitFullscreen: () => void exits++ };
+    g.document = { fullscreenElement: null, webkitFullscreenElement: null, webkitExitFullscreen: () => { exits++; } };
     assert.equal(fullscreenElement(), null);
     exitAnyFullscreen();
     assert.equal(exits, 1);

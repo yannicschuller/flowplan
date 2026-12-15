@@ -123,5 +123,4 @@ async function shoot(page: Page, info: { project: { name: string } }, name: stri
     }
   await page.setViewportSize(size);
   await page.emulateMedia({ colorScheme: "light" });
-  void info;
 }

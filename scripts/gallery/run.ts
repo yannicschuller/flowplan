@@ -220,7 +220,10 @@ async function main() {
     await Promise.allSettled([browser?.close()]);
     await Promise.allSettled([server?.stop()]);
   };
-  if (!options.serve) process.once("SIGINT", () => void stopAll().then(() => process.exit(130)));
+  if (!options.serve) process.once("SIGINT", async () => {
+    await stopAll();
+    process.exit(130);
+  });
   try {
     const api = await request.newContext({
       baseURL: origin,

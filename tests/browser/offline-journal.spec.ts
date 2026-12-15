@@ -169,5 +169,4 @@ test("offline: the journal page's own 'Heute' opens the entry kept on this devic
   // Created under today's draft, with the text.
   await expect(page.locator(".journal-draft-note")).toHaveCount(0, { timeout: 20_000 });
   await expect(editor).toContainText("Vom Journal aus.");
-  void info;
 });

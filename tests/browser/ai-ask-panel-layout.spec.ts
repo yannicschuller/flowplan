@@ -29,7 +29,7 @@ async function startMock() {
   const server: Server = createServer((req, res) => {
     req.resume();
     req.on("end", () => {
-      if (!req.url?.endsWith("/chat/completions")) return void res.writeHead(404).end();
+      if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "OK" } }] })}\n\n`);
       res.end("data: [DONE]\n\n");

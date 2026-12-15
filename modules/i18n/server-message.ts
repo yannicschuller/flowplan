@@ -21,13 +21,13 @@ export function serverMessage(message: string | undefined): string | undefined;
 export function serverMessage(message: string | undefined) {
   if (!message || PAGE_LOCALE === "de") return message;
   if (translate) return translate(message, PAGE_LOCALE);
-  void loadServerMessages();
+  loadServerMessages().catch(() => console.debug("Server messages not loaded"));
   return message;
 }
 // Loaded ahead while idle: a refusal shortly after the start is in the
 // page's language already.
 if (typeof window !== "undefined" && PAGE_LOCALE !== "de") {
   const idle = (window as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-  if (idle) idle(() => void loadServerMessages(), { timeout: 5000 });
-  else setTimeout(() => void loadServerMessages(), 2000);
+  if (idle) idle(() => { loadServerMessages().catch(() => console.debug("Server messages not loaded")); }, { timeout: 5000 });
+  else setTimeout(() => { loadServerMessages().catch(() => console.debug("Server messages not loaded")); }, 2000);
 }

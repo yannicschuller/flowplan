@@ -364,7 +364,7 @@ export function SplitPane({
       kindOff={kindOff}
       onIcon={editable ? () => setIconPicker(true) : undefined}
       onAddCover={editable && !data.encrypted ? () => setCoverPicker(true) : undefined}
-      onTitle={(title) => void act({ action: "page.update", pageId: data.page.id, patch: { title } })}
+      onTitle={async (title) => { await act({ action: "page.update", pageId: data.page.id, patch: { title } }); }}
     />
   );
   const pageMeta = data && !data.locked && (
@@ -433,7 +433,7 @@ export function SplitPane({
                 page={data.page}
                 readOnly={!editable}
                 kindOff={kindOff}
-                onTitle={(title) => void act({ action: "page.update", pageId: data.page.id, patch: { title } })}
+                onTitle={async (title) => { await act({ action: "page.update", pageId: data.page.id, patch: { title } }); }}
               />
             ) : undefined
           }

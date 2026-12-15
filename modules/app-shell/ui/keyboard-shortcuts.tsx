@@ -418,7 +418,9 @@ export function KeyboardShortcuts({
   const assign = (action: AnyShortcut, combo: string, takeFrom: AnyShortcut[] = []) => {
     const next: KeymapOverrides = { ...overrides, [action]: [combo] };
     for (const other of takeFrom) next[other] = withoutTaken(map, other, isDigitAction(action) ? { chord: combo } : { combo }, mac);
-    void save(next, t(`${actionLabel(action, t)}: ${shown(action, combo)}`, `${actionLabel(action, t)}: ${shown(action, combo)}`));
+    save(next, t(`${actionLabel(action, t)}: ${shown(action, combo)}`, `${actionLabel(action, t)}: ${shown(action, combo)}`)).catch((error) => {
+      throw error;
+    });
   };
   // Recording: the next combination pressed (Escape cancels). Runs before
   // the dialog and the app's own shortcuts. A bare letter or digit waits
@@ -619,10 +621,10 @@ export function KeyboardShortcuts({
                               `Zurück zu ${DEFAULT_KEYMAP[action].map((c) => shown(action, c)).join(" / ") || t("keiner Kombination", "no combination")}`,
                               `Back to ${DEFAULT_KEYMAP[action].map((c) => shown(action, c)).join(" / ") || t("keiner Kombination", "no combination")}`,
                             )}
-                            onClick={() => {
+                            onClick={async () => {
                               const next = { ...overrides };
                               delete next[action];
-                              void save(next, t(`${actionLabel(action, t)} zurückgesetzt.`, `${actionLabel(action, t)} reset.`));
+                              await save(next, t(`${actionLabel(action, t)} zurückgesetzt.`, `${actionLabel(action, t)} reset.`));
                             }}
                           >
                             <ArrowCounterClockwise size={15} />
@@ -635,7 +637,7 @@ export function KeyboardShortcuts({
                             disabled={saving}
                             title={t("Kombination entfernen", "Remove the combination")}
                             aria-label={t(`${actionLabel(action, t)}: Kombination entfernen`, `${actionLabel(action, t)}: remove the combination`)}
-                            onClick={() => void save({ ...overrides, [action]: [] }, t(`${actionLabel(action, t)}: keine Kombination.`, `${actionLabel(action, t)}: no combination.`))}
+                            onClick={async () => { await save({ ...overrides, [action]: [] }, t(`${actionLabel(action, t)}: keine Kombination.`, `${actionLabel(action, t)}: no combination.`)); }}
                           >
                             <X size={15} />
                           </button>
@@ -688,7 +690,7 @@ export function KeyboardShortcuts({
               type="button"
               className="button compact shortcut-reset-all"
               disabled={saving}
-              onClick={() => void save(null, t("Alle Tastenkürzel zurückgesetzt.", "All keyboard shortcuts reset."))}
+              onClick={async () => { await save(null, t("Alle Tastenkürzel zurückgesetzt.", "All keyboard shortcuts reset.")); }}
             >
               <ArrowCounterClockwise size={14} />
               {t("Alle zurücksetzen", "Reset all")}

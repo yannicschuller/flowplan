@@ -130,7 +130,9 @@ export default function CommentMargin({
     dom.addEventListener("load", again, true);
     dom.addEventListener("scroll", again, true);
     window.addEventListener("resize", again);
-    void document.fonts?.ready.then(again);
+    document.fonts?.ready.then(again).catch((error) => {
+      throw error;
+    });
     return () => {
       cancelAnimationFrame(frame.current);
       observer?.disconnect();

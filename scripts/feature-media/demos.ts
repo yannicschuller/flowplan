@@ -1098,14 +1098,13 @@ export const DEMOS: Demo[] = [
     prepare: async (page, ctx) => {
       await ctx.command({ action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: ctx.ai.base, model: "demo-model", embeddingModel: "" } } });
       await ctx.command({ action: "ai.settings", enabled: true });
-      const trip = await ctx.fixture({
+      await ctx.fixture({
         title: ctx.tx("Betriebsausflug", "Team outing"),
         html: ctx.tx(
           "<p>Der Betriebsausflug ist am 12. Juni in Hamburg. Treffpunkt: Hauptbahnhof, 9 Uhr.</p>",
           "<p>The team outing is on 12 June in Hamburg. Meeting point: the main station, 9 am.</p>",
         ),
       });
-      void trip;
       ctx.ai.answer(
         ctx
           .tx("Der Betriebsausflug ist am **12. Juni** in Hamburg [1]. Treffpunkt ist der Hauptbahnhof um 9 Uhr [1].", "The team outing is on **12 June** in Hamburg [1]. You meet at the main station at 9 am [1].")

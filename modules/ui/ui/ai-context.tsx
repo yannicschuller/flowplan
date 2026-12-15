@@ -47,9 +47,11 @@ export function useDeviceAi(wanted: boolean): DeviceAiState {
   const state = useSyncExternalStore(subscribeDeviceAi, deviceAiState, serverState);
   useEffect(() => {
     if (!wanted) return;
-    void checkDeviceAi();
-    const again = () => {
-      if (document.visibilityState === "visible") void checkDeviceAi(true);
+    checkDeviceAi().catch((error) => {
+      throw error;
+    });
+    const again = async () => {
+      if (document.visibilityState === "visible") await checkDeviceAi(true);
     };
     document.addEventListener("visibilitychange", again);
     return () => document.removeEventListener("visibilitychange", again);

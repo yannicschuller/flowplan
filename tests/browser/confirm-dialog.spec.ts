@@ -14,9 +14,9 @@ async function setup(page: Page) {
     return response.json();
   };
   const native: string[] = [];
-  page.on("dialog", (d) => {
+  page.on("dialog", async (d) => {
     native.push(d.message());
-    void d.dismiss();
+    await d.dismiss();
   });
   return { boot, command, native };
 }

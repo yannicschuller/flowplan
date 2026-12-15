@@ -366,7 +366,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
             }
           },
           cancel() {
-            void progress.return?.(undefined);
+            progress.return?.(undefined).catch((error) => {
+              throw error;
+            });
           },
         });
         return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });

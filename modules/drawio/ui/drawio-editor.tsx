@@ -40,7 +40,9 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
     addNodeView() {
       return ({ node, editor, getPos }) => {
         let current = node;
-        if (editor.isEditable) void warmDrawio(drawioEditor(), PAGE_LOCALE);
+        if (editor.isEditable) warmDrawio(drawioEditor(), PAGE_LOCALE).catch((error) => {
+          throw error;
+        });
         const dom = document.createElement("div");
         dom.className = "drawio-block";
         dom.contentEditable = "false";
@@ -150,7 +152,9 @@ export function DrawioEditorDialog({
   useEffect(() => {
     if (!config || typeof navigator === "undefined" || navigator.onLine) return;
     if (!config.bundled) setUnreachable("online-only");
-    else void drawioKeptOffline(config).then((kept) => setUnreachable(kept ? "" : "not-kept"));
+    else drawioKeptOffline(config).then((kept) => setUnreachable(kept ? "" : "not-kept")).catch((error) => {
+      throw error;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // The diagram as it was when the dialog opened (modules/editor-kit/node-target.ts).
@@ -237,7 +241,7 @@ export function DrawioEditorDialog({
           return;
         case "export":
           if (saving === null) return;
-          void apply(saving || message.xml, svgFromDataUrl(message.data)).catch(() =>
+          apply(saving || message.xml, svgFromDataUrl(message.data)).catch(() =>
             fail(t("Das Diagramm konnte nicht gespeichert werden.", "The diagram could not be saved.")),
           );
           return;

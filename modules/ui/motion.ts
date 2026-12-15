@@ -422,7 +422,7 @@ export function installTaskFeedback() {
 function markTicked(box: HTMLInputElement) {
   box.removeAttribute(TASK_TICKED_ATTR);
   // Restart the animation when the same box is ticked again quickly.
-  void box.offsetWidth;
+  box.getBoundingClientRect();
   box.setAttribute(TASK_TICKED_ATTR, "");
   const clear = () => {
     box.removeEventListener("animationend", clear);

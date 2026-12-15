@@ -182,7 +182,9 @@ export function attribute(hunks, baseDecls, tipDecls) {
 
 function identifiers(node, out = new Set()) {
   if (node.kind === K.Identifier) out.add(node.text);
-  node.forEachChild((c) => void identifiers(c, out));
+  node.forEachChild((c) => {
+    identifiers(c, out);
+  });
   return out;
 }
 

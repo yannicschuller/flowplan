@@ -24,7 +24,7 @@ async function startMock(): Promise<Mock> {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
-      if (!req.url?.endsWith("/chat/completions")) return void res.writeHead(404).end();
+      if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
       const messages = (body.messages || []) as { role: string; content: string }[];
       mock.prompts.push({ system: messages.find((m) => m.role === "system")?.content || "", user: messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n") });
