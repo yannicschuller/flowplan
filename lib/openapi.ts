@@ -1910,7 +1910,7 @@ export const commandActions: ActionDoc[] = [
     summary: "Your open page reminders, soonest first",
     description: "All of them, or those of one workspace, page or record (`rowId` null: of the page itself). Pages you can no longer read are left out.",
     input: z.object({ action: z.literal("pageReminder.list"), workspaceId: uuid.optional(), pageId: uuid.optional(), rowId: uuid.nullable().optional() }),
-    result: z.object({ reminders: z.array(z.object({ id: uuid, pageId: uuid, rowId: uuid.nullable(), workspaceId: uuid, at: z.string().describe("The minute it is due (ISO 8601, UTC)"), timeZone: z.string(), note: z.string(), title: z.string().describe("The page's title, or the record's"), icon: z.string() })) }),
+    result: z.object({ reminders: z.array(z.object({ id: uuid, pageId: uuid, rowId: uuid.nullable(), workspaceId: uuid, at: z.string().describe("The minute it is due (ISO 8601, UTC)"), timeZone: z.string(), note: z.string(), title: z.string().describe("The page's title, or the record's"), icon: z.string(), paused: z.boolean().optional().describe("Its task is done: it waits and does not go out"), task: z.boolean().optional().describe("It belongs to a task in the page's or record's document (its note is the task's text)") })) }),
   },
   {
     action: "task.target",
