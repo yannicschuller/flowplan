@@ -20,6 +20,8 @@ export type RowsDelta = { changed: Record<string, unknown>[]; removed: string[] 
 export type RowWindowInfo = {
   viewId: string;
   query: string;
+  // The one column searched (#1171); "" or missing: every column.
+  searchIn?: string;
   // Every record of the database, not a window (a view that needs them all).
   all: boolean;
   total: number;

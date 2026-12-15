@@ -27,6 +27,7 @@ import { isShortTerm } from "./ai/chunks";
 import { inArea, shiftArea } from "./server-metrics";
 import { leaderDuty } from "./cluster/leader";
 import { moduleOff } from "./instance-modules";
+import { keepCellSearch } from "./cell-search";
 
 // Full-text index over page titles, document text, record cells and record
 // documents. Triggers (see db.ts) only mark changed pages/rows as dirty; the
@@ -139,7 +140,9 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   // Records of a protected database (#950): only their title.
   if (await underProtection(pageId)) return await addEntry(pageId, rowId, titleColumn(title || "Ohne Titel", recordAliases(fields, cells)), "");
   const values = rest
-    .filter((f) => !IGNORED.includes(f.type) && f.type !== "aliases")
+    // "In Suche einbeziehen" off (#1170): not searched; the title is the
+    // record's name and stays.
+    .filter((f) => !IGNORED.includes(f.type) && f.type !== "aliases" && f.searchable !== false)
     // Formatted text (#126) as the words people read, without "**" or "\\_".
     .map((f) => (f.type === "id" ? ticketId(f, row.number) : isFormattedText(f, fields) ? clozeFilled(toPlain(cells[f.id])) : cellWords(cells[f.id])))
     .filter(Boolean);
@@ -864,8 +867,13 @@ export async function refreshSearchIndex() {
 }
 export function startSearchWorker() {
   if (runtime.flowplanSearchTimer) return;
-  // Cluster mode: the leader only (lib/cluster/leader.ts).
-  const tick = () => void leaderDuty("search-index", () => drainSearchIndex());
+  // Cluster mode: the leader only (lib/cluster/leader.ts). The cells of
+  // large databases after it (#1170, lib/cell-search.ts).
+  const tick = () =>
+    void leaderDuty("search-index", async () => {
+      await drainSearchIndex();
+      await inArea("search", () => keepCellSearch()).catch((error) => console.error("Database search indexing failed", error));
+    });
   runtime.flowplanSearchTimer = setInterval(tick, 5000);
   runtime.flowplanSearchTimer.unref();
   tick();

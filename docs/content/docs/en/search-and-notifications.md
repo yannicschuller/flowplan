@@ -1,5 +1,5 @@
 ---
-keywords: search, quick search, cmd k, filter, collection, saved search, commands
+keywords: search, quick search, cmd k, filter, collection, saved search, commands, search a database, column
 new: order-path-and-recently-viewed 2026-11-13
 ---
 
@@ -105,3 +105,14 @@ A **collection** is a saved search with its own place in the sidebar. Each time 
 - **Limits:** 100 collections per person and workspace, 100 shared ones per workspace.
 
 Saved searches from earlier versions became private collections when you updated. Searches for comments or files keep their words, but not the kind.
+
+## Search in a database {since=0.14.4}
+
+The search field in a database's toolbar (**Search** on a phone) filters the view as you type, across all records – including those not loaded yet while scrolling. The count and the column calculations count the matches.
+
+- **Pick a column:** In front of the field is **All columns**; pick one there, such as **Order number**. Flowplan then searches only its text (for people and relations their names as well). The choice stays for the next search.
+- **Clear:** <kbd>Esc</kbd> clears the field and keeps it open, a second <kbd>Esc</kbd> closes it. The ✕ clears it with one click.
+- **Shortcut:** ++⌘ F++ (Windows/Linux ++Ctrl F++) jumps into the search field of an open database; inside the field, ++⌘ F++ finds on the page again.
+- **Include in search:** Switch it off in a property's settings. The search across all columns and the quick search then skip the property; as the one column it can still be searched.
+
+Large databases are searched through an index of their cells: a search in 65,000 records takes milliseconds on the server instead of seconds. Formulas that read only their own record are stored computed in it; rollups, progress and formulas with `today()` or `now()` are computed on every search – if such a column does not matter for searching, switch **Include in search** off. End-to-end encrypted databases never go into the index.

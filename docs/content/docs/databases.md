@@ -121,7 +121,7 @@ Jede Ansicht hat eigene Einstellungen:
 - **Datum und Zeitzone:** Bei **Erstellt am**, **Bearbeitet am** und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (voreingestellt die deines Browsers, im Filter änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.
 - **Sortierung** nach mehreren Eigenschaften. Personen, **Erstellt von**, **Bearbeitet von** und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags – so, wie die Tabelle sie zeigt.
 - **Gruppierung** nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).
-- **Suche** innerhalb der Datenbank, auch in den Texten der Einträge.
+- **Suche** innerhalb der Datenbank, auch in den Texten der Einträge – in allen Spalten oder in einer, siehe [In einer Datenbank suchen](/search-and-notifications#in-einer-datenbank-suchen). {since=0.14.4}
 - **Spaltenberechnungen** unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr.
 
 ## Wiederkehrende Einträge

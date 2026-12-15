@@ -1106,6 +1106,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         const out = await windowCsv(user, pageId, {
           view: params.get("view") || undefined,
           query: params.get("q") || undefined,
+          searchIn: params.get("in")?.slice(0, 200) || undefined,
           columns: (params.get("columns") || "").split(",").filter(Boolean).slice(0, 500),
           content: params.get("content") === "1",
         });
@@ -1130,6 +1131,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         await windowRows(user, pageId, {
           view: params.get("view") || undefined,
           query: params.get("q") || undefined,
+          searchIn: params.get("in")?.slice(0, 200) || undefined,
           offset: number("offset"),
           limit: number("limit"),
           all: params.get("all") === "1",

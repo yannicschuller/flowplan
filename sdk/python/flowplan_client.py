@@ -392,6 +392,7 @@ Field = TypedDict("Field", {
     "defaultValue": dict[str, Any],
     "required": bool,
     "linkDisplay": Literal["icon"],
+    "searchable": bool,
 }, total=False)
 
 # A view of a database (table, board, calendar, …).
@@ -4106,6 +4107,7 @@ ImportMarkdownRecordsForm = TypedDict("ImportMarkdownRecordsForm", {
 ListRowsQuery = TypedDict("ListRowsQuery", {
     "view": str,  # View ID (not with `all=1`)
     "q": str,  # Search text, as the view's search box
+    "in": str,  # Since 0.14.4: search `q` only in this property (its ID), as the search box's column choice
     "offset": int,  # First record, from 0
     "limit": int,  # Records per window (default 200, at most 1,000)
     "all": Literal["1"],  # 1: every record you may see

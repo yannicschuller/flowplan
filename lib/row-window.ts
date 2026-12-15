@@ -46,6 +46,8 @@ const CSV_CHUNK = 2000;
 export type WindowRequest = {
   view?: string;
   query?: string;
+  // The search only in this property (#1171).
+  searchIn?: string;
   offset?: number;
   limit?: number;
   // Every record (slim), for the views that need them all.
@@ -109,7 +111,7 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   const view = viewOf(stored.views, request.view);
   const query = (request.query || "").slice(0, 200);
   const names = await labels(user, page, stored.settings?.sprints);
-  const options = { query, role, labels: { members: names.members, sprints: names.sprints } };
+  const options = { query, searchIn: request.searchIn, role, labels: { members: names.members, sprints: names.sprints } };
   if (request.ids) {
     // One more than a bulk action takes: the view then says it is too many.
     const found = await queryDatabaseRows(user, page, fields, view, { ...options, limit: ROWS_BULK_MAX + 1, stored: true });
@@ -144,7 +146,7 @@ async function storedRows(pageId: string, ids: string[]) {
 // The CSV export of what the view shows (`columns`: the view's columns in
 // its order, as the browser shows them – only visible properties count),
 // in chunks: the header, then the records CSV_CHUNK at a time.
-export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; columns?: string[]; content?: boolean }) {
+export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; searchIn?: string; columns?: string[]; content?: boolean }) {
   const { page, role, stored, fields } = await readable(user, pageId);
   const view = viewOf(stored.views, request.view);
   const query = (request.query || "").slice(0, 200);
@@ -152,7 +154,7 @@ export async function windowCsv(user: Identity, pageId: string, request: { view?
   const byId = new Map(fields.map((f) => [f.id, f]));
   const wanted = (request.columns?.length ? request.columns : fields.map((f) => f.id)).flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   if (!wanted.length) throw new HttpError(400, "Keine Spalten.");
-  const found = await queryDatabaseRows(user, page, fields, view, { query, role, labels: { members: names.members, sprints: names.sprints } });
+  const found = await queryDatabaseRows(user, page, fields, view, { query, searchIn: request.searchIn, role, labels: { members: names.members, sprints: names.sprints } });
   const { related, relatedSchemas } = await relatedForView(user, page);
   const ctx: CsvContext = {
     members: names.members,

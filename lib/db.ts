@@ -1976,6 +1976,10 @@ function migrate(d: DatabaseSync) {
   // Schema 205 – instance and workspace branding and domain branding
   // profiles (#1127, lib/branding.ts): brandings and branding_assets.
   migrateBranding(d);
+  // The search of a database's records (#1170, lib/cell-search.ts): the
+  // text of every cell in cell_search. An older version leaves it alone and
+  // the index catches up from row_changes (schema 196), so no new number.
+  migrateCellSearch(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3689,6 +3693,28 @@ export function migrateBranding(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS brandings(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('instance','workspace','host')),workspace_id TEXT UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,host TEXT UNIQUE,settings TEXT NOT NULL DEFAULT '{}',updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS branding_assets(branding_id TEXT NOT NULL REFERENCES brandings(id) ON DELETE CASCADE,slot TEXT NOT NULL,mime TEXT NOT NULL,data BLOB NOT NULL,version TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(branding_id,slot));`);
 }
+// The text of a database's cells for its search (#1170, lib/cell-search.ts):
+// one entry per record, `text` the texts of its cells lower case (as the
+// view's search compares them) joined by U+0001, `fields` the properties
+// they belong to (a JSON array, in the same order; a cell of no property
+// under its own key). FTS5 with the trigram tokenizer, case-sensitive (the
+// text and the query are already lower case): a phrase of three characters
+// or more matches exactly where the text contains it, and never across two
+// cells. A database's entry with an empty row_id holds how far its entries
+// are (the change counter of row_seq, the properties they were written
+// with), so the state goes wherever the entries go – a restore or a copy
+// that leaves the derived index out leaves it out too. The index on the
+// content table (c0 = page_id, c1 = row_id) finds a record's entry, and a
+// database's for queries shorter than three characters. Postgres: a plain
+// table (lib/db-driver/pg-schema.ts, lib/search-store.ts).
+export function migrateCellSearch(d: DatabaseSync) {
+  d.exec("CREATE VIRTUAL TABLE IF NOT EXISTS cell_search USING fts5(page_id UNINDEXED,row_id UNINDEXED,fields UNINDEXED,text,tokenize='trigram case_sensitive 1')");
+  // Optional, as search_index_key: a connection that forbids changes to
+  // shadow tables falls back to a scan.
+  try {
+    d.exec("CREATE INDEX IF NOT EXISTS cell_search_key ON cell_search_content(c0,c1)");
+  } catch {}
+}
 export function migratePageRecordOrigins(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
 }
@@ -4539,7 +4565,7 @@ export async function tableNames(): Promise<string[]> {
     )
   )
     .map((t) => t.name)
-    .filter((name) => !/^search_index_/.test(name));
+    .filter((name) => !/^(search_index|cell_search)_/.test(name));
 }
 export async function tableColumns(table: string): Promise<string[]> {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error(`Not a table name: ${table}`);

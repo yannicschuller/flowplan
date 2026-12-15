@@ -44,6 +44,8 @@ When someone changes records, other open tabs fetch only the changed, added and 
 
 Measured with 70,000 records of 12 properties (SQLite): opening a table sends about 14 KB (compressed) instead of about 4 MB, each further 200 records take about 30 ms on the server, and a change reaches the other tabs as about 1.5 KB instead of the whole database.
 
+{since=0.14.4} The search in a large database reads an index of its cells instead of every record: with 65,000 records it finds an order number on the server in under 100 ms instead of 2–3 seconds (SQLite and PostgreSQL). The index is built at the first search or ahead of it in the background and then follows every change; see [Search in a database](/search-and-notifications#search-in-a-database).
+
 ## Recommendations
 
 Guide values for people active at the same time at peak. Plan memory generously for imports, exports and text recognition of scanned PDFs.

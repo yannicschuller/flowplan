@@ -1,5 +1,5 @@
 ---
-keywords: Suche, Schnellsuche, Cmd K, Filter, Sammlung, gespeicherte Suche, Befehle
+keywords: Suche, Schnellsuche, Cmd K, Filter, Sammlung, gespeicherte Suche, Befehle, Datenbank durchsuchen, Spalte
 new: reihenfolge-pfad-und-zuletzt-angesehen 2026-11-13
 ---
 
@@ -105,3 +105,14 @@ Eine **Sammlung** ist eine gespeicherte Suche mit eigenem Platz in der Seitenlei
 - **Grenzen:** 100 Sammlungen je Person und Arbeitsbereich, 100 geteilte je Arbeitsbereich.
 
 Gespeicherte Suchen aus früheren Versionen sind beim Update zu privaten Sammlungen geworden. Suchen nach Kommentaren oder Dateien behalten ihre Wörter, aber nicht die Art.
+
+## In einer Datenbank suchen {since=0.14.4}
+
+Das Suchfeld in der Werkzeugleiste einer Datenbank (auf dem Telefon **Suchen**) filtert die Ansicht beim Tippen, über alle Einträge – auch die, die beim Scrollen noch nicht geladen sind. Anzahl und Spaltenberechnungen zählen die Treffer.
+
+- **Spalte wählen:** Vor dem Feld steht **Alle Spalten**; dort wählst du eine Spalte, etwa **Auftragsnummer**. Dann sucht Flowplan nur ihren Text (bei Personen und Relationen auch die Namen). Die Wahl bleibt für die nächste Suche.
+- **Leeren:** <kbd>Esc</kbd> leert das Feld und lässt es offen, ein zweites <kbd>Esc</kbd> schließt es. Das ✕ leert es mit einem Klick.
+- **Tastenkürzel:** ++⌘ F++ (Windows/Linux ++Strg F++) springt in einer geöffneten Datenbank ins Suchfeld; im Feld selbst sucht ++⌘ F++ wieder auf der Seite.
+- **In Suche einbeziehen:** In den Einstellungen einer Eigenschaft lässt sich das ausschalten. Dann übergehen die Suche über alle Spalten und die Schnellsuche sie; als einzelne Spalte bleibt sie durchsuchbar.
+
+Große Datenbanken durchsucht ein eigener Index der Zellen: Eine Suche in 65.000 Einträgen dauert auf dem Server Millisekunden statt Sekunden. Formeln, die nur den eigenen Eintrag lesen, stehen berechnet darin; Rollups, Fortschritt und Formeln mit `today()` oder `now()` berechnet die Suche jedes Mal neu – ist so eine Spalte für die Suche unwichtig, schalte **In Suche einbeziehen** aus. Ende-zu-Ende-verschlüsselte Datenbanken kommen nie in den Index.
