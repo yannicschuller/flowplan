@@ -4179,6 +4179,10 @@
       "upstream": "2eaa83533a76937e153752a94b506de5b8276810",
       "fork": "0f6b5f0b1eeb45e4a25fe05851de2cbdbe139212"
     },
+    "tests/browser/sidebar-nav-toggle.spec.ts": {
+      "upstream": "7c5d3a5e9ea4d0084d9c8f91e587d39ce48d922a",
+      "fork": "8297b802579175cc41c07851b7c064682ddf9370"
+    },
     "tests/browser/sidebar-offline-restart.spec.ts": {
       "upstream": "61a33af0acbda3f1bd516826f88b3cc9e67edf75",
       "fork": "1b77de118889daf5066b5afa47b973e2428c0dbd"

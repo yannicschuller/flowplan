@@ -78572,6 +78572,14 @@
         "tests/browser/home-track-undo.spec.ts"
       ],
       "note": "no-unused-vars: the unused testInfo parameter is dropped."
+    },
+    {
+      "from": "tests/browser/sidebar-nav-toggle.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-nav-toggle.spec.ts"
+      ],
+      "note": "The fork removed the caret that folds the navigation (4de62be92, K-Note UI), so upstream #1109 (centring that caret) does not apply: on a computer the spec checks that the navigation has no .main-nav-toggle and stays unfolded; the phone part is upstream's."
     }
   ]
 }
