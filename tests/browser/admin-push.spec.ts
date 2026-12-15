@@ -2,6 +2,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { gate } from "./frame-signals";
 
 // Administration → Push-Benachrichtigungen: the tile on the landing page,
 // the health tile of the monitoring and the detail page with the relay,
@@ -94,11 +95,12 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
       : patch(route, (b) => ((b.health as Record<string, unknown>).push = summary({ ok: false, ms: null, error: "timeout", httpStatus: null }))),
   );
   let checks = 0;
+  const check = gate();
   await page.route("**/api/admin/push", async (route) => {
     if (route.request().method() === "POST") {
       checks++;
       expect(route.request().postDataJSON()).toEqual({ action: "check" });
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await check.held;
       return route.fulfill({ json: status({ ok: false, ms: null, httpStatus: null, error: "timeout", version: null, at: Date.now() }) });
     }
     return route.fulfill({ json: status(reachable) });
@@ -152,6 +154,7 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
   // Check again: the answer of the forced check.
   await page.getByRole("button", { name: "Erreichbarkeit prüfen" }).click();
   await expect(page.getByRole("button", { name: "Wird geprüft …" })).toHaveAttribute("aria-busy", "true");
+  check.release();
   await expect(health).toHaveText("Nicht erreichbar: Zeitüberschreitung (5 s)");
   await expect(health.locator(".status-badge")).toHaveClass(/error/);
   expect(checks).toBe(1);

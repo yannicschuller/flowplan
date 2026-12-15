@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // Flashcards phase 3b (docs/specs/flashcards.md §8.1, §8.2): an Anki package
 // generated in the test (tests/helpers/anki-fixture.ts) imported through the
@@ -19,7 +20,7 @@ async function shot(page: Page, name: string, project: string, prefix = "fc3") {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(200);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/${prefix}-${name}-${project === "mobile" ? 390 : 1440}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

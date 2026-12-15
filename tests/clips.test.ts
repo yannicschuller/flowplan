@@ -214,13 +214,11 @@ let server: Server | null = null;
 after(() => server?.close());
 // The round the registration kicked, or one of our own: until it is done.
 async function settled(fileId: string) {
-  for (let i = 0; i < 100; i++) {
-    await clips.transcribePendingClips();
-    const row = await one<{ transcript: string }>("SELECT transcript FROM video_clips WHERE file_id=?", fileId);
-    if (row?.transcript !== "pending") return row?.transcript;
-    await new Promise((done) => setTimeout(done, 50));
-  }
-  throw new Error("the transcript did not come");
+  await clips.transcribePendingClips();
+  await clips.clipRoundDone();
+  const row = await one<{ transcript: string }>("SELECT transcript FROM video_clips WHERE file_id=?", fileId);
+  if (row?.transcript === "pending") throw new Error("the transcript did not come");
+  return row?.transcript;
 }
 
 test("with a local Whisper: the transcript in the background, findable in the chat and on the page", async () => {

@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
+import { animationsDone } from "./frame-signals";
 
 // Select and multi-select values found by typing (#423): the search opens
 // with the cell, filters (case and accents aside), Enter takes the
@@ -467,13 +468,13 @@ test("a phone: tapping ✕ with the record's select list open only closes the sh
     const at = (await value.boundingBox())!;
     await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
     await expect(list).toBeVisible();
-    await page.waitForTimeout(500);
+    await animationsDone(sheet);
     const close = (await sheet.getByRole("button", { name: "Schließen", exact: true }).boundingBox())!;
     await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);
     await expect(sheet).toBeHidden();
     await expect(list).toBeHidden();
     // Nothing opened in its place – not another property, not this one.
-    await page.waitForTimeout(600);
+    await animationsDone(page);
     await expect(sheets).toHaveCount(0);
     await expect(entry).toBeVisible();
   }

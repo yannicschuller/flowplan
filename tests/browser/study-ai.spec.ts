@@ -3,6 +3,7 @@ import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
 import { createdResult } from "../helpers/created-result";
 import { tcpAddress } from "../helpers/tcp-address";
+import { animationsDone } from "./frame-signals";
 
 keepInstanceAi();
 
@@ -64,7 +65,7 @@ async function shot(page: Page, name: string, project: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(200);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/${process.env.STUDY_SCREENSHOT_PREFIX || "fc3-"}${name}-${project === "mobile" ? 390 : 1440}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

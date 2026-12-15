@@ -464,7 +464,7 @@ test("row threads survive generation changes and lost acknowledgements do not du
             });
           e.commands.focus();
           return new Promise((done) =>
-            setTimeout(() => done(e.state.selection.node?.type.name ?? null), 300),
+            requestAnimationFrame(() => requestAnimationFrame(() => done(e.state.selection.node?.type.name ?? null))),
           );
         }),
       )

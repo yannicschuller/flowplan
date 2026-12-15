@@ -44,13 +44,20 @@ const page = { id: pageId, workspace_id: workspace };
 const uploads = join(dir, "uploads");
 const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
 const puts = (key: string) => s3.requests.filter((r) => r === `PUT ${object(key)}`).length;
-const until = async (check: () => boolean | Promise<boolean>, label: string) => {
-  for (let i = 0; i < 300; i++) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  assert.fail(`timed out: ${label}`);
-};
+const bucketUntil = (done: () => boolean, label: string) =>
+  new Promise<void>((resolve, reject) => {
+    const check = () => {
+      if (!done()) return;
+      clearTimeout(timer);
+      s3.events.off("answered", check);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      s3.events.off("answered", check);
+      reject(new Error(`timed out: ${label}`));
+    }, 6000);
+    s3.events.on("answered", check);
+  });
 
 test("a stored file is in the bucket when the upload answers – sealed, and uploaded once", async () => {
   const fid = id();
@@ -62,7 +69,8 @@ test("a stored file is in the bucket when the upload answers – sealed, and upl
   assert.ok(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid));
   // The queue's job (from the files trigger) finds it sealed and only goes.
   storage.kickStorage();
-  await until(async () => !(await one("SELECT 1 FROM storage_queue WHERE key=?", fid)), "queue job done");
+  await storage.storageSettled();
+  assert.equal(await one("SELECT 1 FROM storage_queue WHERE key=?", fid), undefined, "queue job done");
   assert.equal(puts(fid), 1, "not uploaded a second time by the queue");
 });
 
@@ -139,7 +147,8 @@ test("a stopping instance drains the due queue before it ends", async () => {
   writeFileSync(join(uploads, fid), "zum Schluss");
   await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", fid, pageId, "d.txt", "text/plain", 11);
   storage.kickStorage();
-  await until(async () => Number((await one<{ attempts: number }>("SELECT attempts FROM storage_queue WHERE key=?", fid))?.attempts) > 0, "first try failed");
+  await storage.storageSettled();
+  assert.ok(Number((await one<{ attempts: number }>("SELECT attempts FROM storage_queue WHERE key=?", fid))?.attempts) > 0, "first try failed");
   s3.failing.delete(fid);
   await run("UPDATE storage_queue SET next_at=0 WHERE key=?", fid);
   await storage.flushStorage(Date.now() + 5000);
@@ -204,8 +213,12 @@ test("an import kept between preview and import: another instance fetches it fro
   const path = await imports.importUploadFile(uid, saved.id);
   assert.deepEqual(await import("node:fs").then((fs) => fs.readFileSync(path)), bytes);
   await assert.rejects(imports.importUploadFile(uid, randomUUID()), { status: 410 });
+  const staged = () => [...s3.objects.keys()].some((key) => key.startsWith("/bucket/flowplan/tmp/imports/"));
+  assert.ok(staged());
+  const removed = bucketUntil(() => !staged(), "staged import removed");
   imports.discardImportUpload(uid, saved.id);
-  await until(async () => !(await staging("imports").folders("")).length, "staged import removed");
+  await removed;
+  assert.equal((await staging("imports").folders("")).length, 0, "staged import removed");
 });
 
 test("every file that is read goes through the storage layer (no direct reads of the uploads folder)", async () => {

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { gate } from "./frame-signals";
 
 // Limits per group (Administration → Grenzen & Aufbewahrung): an
 // administrator gives a directory group more storage; a member of that
@@ -65,11 +66,12 @@ test("limits per group: set by an administrator, shown to a member", async ({ br
     await section.getByRole("button", { name: "Hinzufügen" }).click();
     const mode = section.getByRole("combobox", { name: `Verzeichnis · ${addon}: Art des Speichers` });
     await expect(mode).toBeVisible();
-    // A slow reload of the administration's data after each save: the
-    // storage entered right after the mode must not undo it (the table
+    // A slow reload of the administration's data after each save, held until
+    // the storage is entered: that storage must not be undone by it (the table
     // still shows the row from before the mode until the reload is in).
+    const reload = gate();
     await admin.page.route("**/api/admin", async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await reload.held;
       await route.continue();
     });
     await mode.selectOption("add");
@@ -79,6 +81,7 @@ test("limits per group: set by an administrator, shown to a member", async ({ br
     const extra = section.getByLabel(`Verzeichnis · ${addon}: Speicher`, { exact: true });
     await extra.fill("51200");
     await extra.press("Enter");
+    reload.release();
     await expect.poll(stored).toEqual({ storageMode: "add", storageMb: 51200 });
     await admin.page.unrouteAll({ behavior: "wait" });
     await admin.page.screenshot({ path: `test-results/admin-verification/${info.project.name}-group-limits.png`, fullPage: true });

@@ -226,20 +226,14 @@ test("a transaction whose BEGIN meets a dead connection starts on a fresh one", 
 test("after a failover (25006 on the old primary) every older connection is dropped at its next use", async () => {
   const { db, pool } = fakeDb();
   // Three connections open to the server that will turn read-only.
-  await Promise.all([
-    db.tx(async () => {
-      await db.one("SELECT 1");
-      await new Promise((r) => setTimeout(r, 5));
-    }),
-    db.tx(async () => {
-      await db.one("SELECT 2");
-      await new Promise((r) => setTimeout(r, 5));
-    }),
-    db.tx(async () => {
-      await db.one("SELECT 3");
-      await new Promise((r) => setTimeout(r, 5));
-    }),
-  ]);
+  let open = 0;
+  const allOpen = Promise.withResolvers<void>();
+  const held = async (text: string) => {
+    await db.one(text);
+    if (++open === 3) allOpen.resolve();
+    await allOpen.promise;
+  };
+  await Promise.all([db.tx(() => held("SELECT 1")), db.tx(() => held("SELECT 2")), db.tx(() => held("SELECT 3"))]);
   assert.equal(pool.created.length, 3);
   const old = new Set(pool.created.map((c) => c.id));
   pool.answer = (text, client) => (old.has(client.id) && text.startsWith("UPDATE") ? failure("25006", "cannot execute UPDATE in a read-only transaction") : undefined);

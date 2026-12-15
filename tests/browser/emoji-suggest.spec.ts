@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
+import { docChange } from "./frame-signals";
 
 // Emoji suggestions after ":" (#388): ":rak" shows a row with 🚀 chosen,
 // Enter inserts it; ←/→ move; Escape keeps the text; "12:30" and one letter
@@ -149,10 +150,11 @@ test("from an Android keyboard “:rak” shows the row, a tap inserts 🚀", as
     await key("keyUp");
   }
   for (const step of ["r", "ra", "rak"]) {
+    const changed = await docChange(page);
     await key("rawKeyDown");
     await cdp.send("Input.imeSetComposition", { text: step, selectionStart: step.length, selectionEnd: step.length });
     await key("keyUp");
-    await page.waitForTimeout(30);
+    await changed();
   }
   const row = page.getByRole("listbox", { name: "Emoji-Vorschläge" });
   await expect(row).toBeVisible({ timeout: 15000 });

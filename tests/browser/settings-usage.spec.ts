@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { keepInstanceAi } from "./instance-ai";
+import { animationsDone } from "./frame-signals";
 
 keepInstanceAi();
 
@@ -64,7 +65,7 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     mkdirSync(shots, { recursive: true });
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(300);
+      await animationsDone(page);
       await page.screenshot({ path: join(shots, `${phone ? "phone" : "desktop"}-${scheme}-${label}.png`), fullPage: !phone });
     }
     await page.emulateMedia({ colorScheme: "light" });

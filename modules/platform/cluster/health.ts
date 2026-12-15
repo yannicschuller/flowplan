@@ -73,7 +73,7 @@ export function readinessRequires(env: Record<string, string | undefined> = proc
 // replacing working ones). Failed data steps are tried again at most once
 // a minute; the database's schema must be at least this version's
 // (FLOWPLAN_PG_SCHEMA_AUTO=off leaves it to the migration Job).
-const retry: typeof globalThis & { flowplanStepRetry?: number } = globalThis;
+const retry: typeof globalThis & { flowplanStepRetry?: number; flowplanStepRetrying?: Promise<unknown> } = globalThis;
 export async function checkOpening(now = Date.now()): Promise<Check> {
   const start = performance.now();
   const ms = () => Math.round(performance.now() - start);
@@ -91,7 +91,7 @@ export async function checkOpening(now = Date.now()): Promise<Check> {
   if (failed.size) {
     if (now - (retry.flowplanStepRetry ?? 0) > 60_000) {
       retry.flowplanStepRetry = now;
-      runDataSteps([...failed.keys()]).catch(() => console.error("Data step retry failed"));
+      retry.flowplanStepRetrying = runDataSteps([...failed.keys()]).catch(() => console.error("Data step retry failed"));
     }
     const [name, error] = [...failed.entries()][0];
     return { ok: false, ms: ms(), error: `data step ${name} failed: ${error}` };

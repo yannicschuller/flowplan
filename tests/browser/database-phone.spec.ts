@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // #992 Databases on phones: a table view shows cards (title and up to four
 // properties); a tap opens the record full screen with "1 von 3", a swipe
@@ -60,7 +61,7 @@ async function swipe(cdp: CDPSession, page: Page, from: { x: number; y: number }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);

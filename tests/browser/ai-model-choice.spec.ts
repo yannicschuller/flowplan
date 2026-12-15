@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { keepInstanceAi } from "./instance-ai";
 import { tcpAddress } from "../helpers/tcp-address";
+import { animationsDone } from "./frame-signals";
 
 keepInstanceAi();
 
@@ -51,7 +52,7 @@ async function shoot(page: Page, name: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/${name}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

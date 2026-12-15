@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // #166: on phones the drag handles (the sidebar's pages, the editor's
 // blocks, the home widgets, database records, cards, columns and calendar
@@ -72,7 +73,7 @@ test("sidebar by touch: a swipe over a handle scrolls the tree, a long press lif
   await touch(cdp, "touchStart", start.x, start.y);
   for (let i = 1; i <= 10; i++) {
     await touch(cdp, "touchMove", start.x, start.y + i * 20);
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await touch(cdp, "touchEnd");
   await page.waitForTimeout(800);
@@ -93,7 +94,7 @@ test("sidebar by touch: a swipe over a handle scrolls the tree, a long press lif
   if (shots) await page.screenshot({ path: `${shots}/sidebar-lifted.png` });
   for (let i = 1; i <= 10; i++) {
     await touch(cdp, "touchMove", from.x + ((to.x - from.x) * i) / 10, from.y + ((to.y - from.y) * i) / 10);
-    await page.waitForTimeout(20);
+    await nextFrame(page);
   }
   await expect(page.locator(`.page-nav[data-page-id="${target}"]`)).toHaveClass(/drop-inside/);
   if (shots) await page.screenshot({ path: `${shots}/sidebar-drag.png` });

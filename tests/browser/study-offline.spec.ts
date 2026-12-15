@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Flashcards phase 5 (docs/specs/flashcards.md §10.3, §10.4): a deck studied
 // without a connection – from the device's copy of the deck, the ratings
@@ -60,7 +61,7 @@ async function picture(page: Page, name: string, info: { project: { name: string
   const size = info.project.name === "mobile" ? "390" : "1440";
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(150);
+    await animationsDone(page);
     await page.screenshot({ path: join(shots, `fc5-${name}-${size}-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: "light" });

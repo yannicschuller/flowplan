@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame, animationsDone } from "./frame-signals";
 
 // #98: on a phone a database table whose first column was wider than the
 // screen did not scroll sideways – the pinned column covered all of it, so
@@ -67,7 +68,7 @@ async function swipe(cdp: CDPSession, page: Page, from: { x: number; y: number }
       type: "touchMove",
       touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }],
     });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(400);
@@ -263,7 +264,7 @@ test("on a phone the page never scrolls sideways, only the views' own scrollers 
     await page.goto(`/#page=${id}`);
     const own = page.locator(scroller).first();
     await expect(own).toBeVisible();
-    await page.waitForTimeout(300);
+    await animationsDone(page);
     expect(await pageOverflow(), kind).toEqual({ doc: 0, main: 0, mainLeft: 0, docLeft: 0 });
     // The view's own scroller is wider than the screen and still scrolls.
     if (kind !== "calendar" || (await own.evaluate((el) => el.scrollWidth > el.clientWidth))) {

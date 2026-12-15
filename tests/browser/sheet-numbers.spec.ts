@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // Apple Numbers files (#790): a .numbers dropped into a document becomes a
 // spreadsheet card, the viewer shows its sheets (each table of the file),
@@ -37,7 +38,7 @@ async function cardMenu(page: Page, name: string) {
       const [current] = await Promise.allSettled([active.getAttribute("aria-label", { timeout: 1000 })]);
       if (current.status === "fulfilled" && current.value === label) break;
       await page.keyboard.press("ArrowUp");
-      await page.waitForTimeout(150);
+      await nextFrame(page, 2);
     }
     await expect(active).toHaveAttribute("aria-label", label);
     await handle.tap();

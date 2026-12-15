@@ -32,8 +32,7 @@ async function startMock(): Promise<Mock> {
       res.writeHead(200, { "content-type": "text/event-stream" });
       for (const piece of mock.answer) {
         if (res.destroyed) return;
-        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
-        await new Promise((r) => setTimeout(r, 40));
+        await new Promise<void>((sent) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`, () => sent()));
       }
       res.end("data: [DONE]\n\n");
     });

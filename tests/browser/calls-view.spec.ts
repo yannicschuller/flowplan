@@ -4,6 +4,7 @@ import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 import { switchOn } from "./workspace-modules";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // The call's own view and controls (calls package, B1; modules/calls/ui/
 // call-stage.tsx, call-view-controls.tsx): two people in a call with
@@ -197,7 +198,7 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     await other.mouse.down();
     for (let i = 1; i <= 8; i++) {
       await other.mouse.move(box.x + box.width * (0.3 + i * 0.03), box.y + box.height * 0.4);
-      await other.waitForTimeout(60);
+      await nextFrame(other);
     }
     await other.mouse.up();
     await expect(panel.locator(".call-view-stage .call-strokes line").first()).toBeAttached({ timeout: 10_000 });

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame, animationsDone } from "./frame-signals";
 
 // #870: a table searched (or filtered) down to a few rows, on a system with
 // classic scrollbars (Windows, Linux): when the page only just fits, the
@@ -119,14 +120,14 @@ test("#870: hovering the rows of a searched table never moves them (classic scro
       table.style.display = "";
       void table.offsetHeight;
     });
-    await page.waitForTimeout(50);
+    await nextFrame(page);
     const before = await geometry(page);
     const boxes = await rows.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, h: r.height }; }));
     for (const box of boxes) {
       if (box.y + box.h > height - 2) break;
       for (const dx of [40, 320]) {
         await page.mouse.move(box.x + dx, box.y + box.h / 2);
-        await page.waitForTimeout(30);
+        await animationsDone(page);
         const now = await geometry(page);
         const moved =
           Math.abs(now.mainWidth - before.mainWidth) > 1 ||

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { stlCube } from "../helpers/model-fixtures";
 import { dxfPlan } from "../helpers/drawing-fixtures";
+import { gate } from "./frame-signals";
 
 // What the file viewers share (#721, #723, #725, #727, #728, #731):
 // focus moves into a viewer and back to its opener, a viewer still loading
@@ -86,11 +87,12 @@ test("a viewer still loading shows its frame; one that cannot load says so on sc
     { name: "Liste.csv", buffer: Buffer.from("Stadt,Einwohner\nKöln,1084831\n"), mime: "text/csv" },
     { name: "seite.html", buffer: Buffer.from(HTML), mime: "text/html" },
   ]);
-  // Slow: the viewer's chunk takes its time – the frame with the name, a
-  // spinner and a close button is there at once.
+  // Slow: the viewer's chunk is held – the frame with the name, a spinner
+  // and a close button is there at once.
   const chunks = /\/assets\/.*\.js(\?|$)/;
+  const loading = gate();
   await page.route(chunks, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await loading.held;
     await route.continue();
   });
   await openFrom(page, "flowplan:sheet", urls["Liste.csv"], "Liste.csv");
@@ -99,6 +101,7 @@ test("a viewer still loading shows its frame; one that cannot load says so on sc
   await expect(sheet.getByRole("status")).toBeInViewport();
   await expect(sheet.getByRole("button", { name: "Schließen" })).toBeInViewport();
   await expect.poll(() => focusInside(page, "Liste.csv")).toBe(true);
+  loading.release();
   // Then the viewer itself.
   await expect(sheet.locator(".sheet-head th")).toHaveText(["1", "Stadt", "Einwohner"], { timeout: 20_000 });
   await expect.poll(() => focusInside(page, "Liste.csv")).toBe(true);

@@ -3,7 +3,7 @@
 // the live database – a SQLite file left there earlier is kept aside, not
 // taken for it. The loading itself is PostgreSQL's (tests/db-snapshot.test.ts);
 // here a stand-in records it, so this runs on SQLite too.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +56,7 @@ test("the loaded file leaves the data folder; the state before is always the liv
 
     // A file left behind (by an earlier version, or from before PostgreSQL).
     marked(join(dir, "flowplan.sqlite"), "stale");
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    mock.timers.enable({ apis: ["Date"], now: Date.now() + 5 });
     stage(dir, "backup 2");
     const second = await restorePendingIntoPostgres(load);
     assert.ok(second && second !== first);
@@ -64,6 +64,7 @@ test("the loaded file leaves the data folder; the state before is always the liv
     assert.ok(existsSync(join(second, "leftover-flowplan.sqlite")), "the stray file is kept aside");
     assert.equal(existsSync(join(dir, "flowplan.sqlite")), false);
   } finally {
+    mock.timers.reset();
     process.env.FLOWPLAN_DATA_DIR = live;
     rmSync(dir, { recursive: true, force: true });
   }

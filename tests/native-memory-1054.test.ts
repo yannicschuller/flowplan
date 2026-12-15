@@ -180,7 +180,9 @@ test("the file texts' PDF and OCR work runs in a child process that ends when do
   assert.equal(document.status, "ok");
   assert.equal(child.fileTextChildState().started, 1, "one child for both");
   // Done: the child ends on its own and its memory goes with it.
-  for (let i = 0; i < 100 && child.fileTextChildState().running; i++) await new Promise((r) => setTimeout(r, 50));
+  const deadline = setTimeout(() => {}, 5000);
+  await child.fileTextChildEnded();
+  clearTimeout(deadline);
   assert.equal(child.fileTextChildState().running, false);
 });
 

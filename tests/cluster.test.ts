@@ -137,9 +137,14 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
     assert.deepEqual(await client.command("HGETALL", key), ["a", "1"]);
     await client.command("HDEL", key, "a");
     const received: string[] = [];
-    await subscriber.subscribe(`${key}:channel`, (message) => received.push(message));
-    for (let i = 0; i < 50 && (await client.command("PUBLISH", `${key}:channel`, "hello")) === 0; i++) await new Promise((r) => setTimeout(r, 20));
-    for (let i = 0; i < 50 && !received.length; i++) await new Promise((r) => setTimeout(r, 20));
+    let heard = Promise.withResolvers<void>();
+    await subscriber.subscribe(`${key}:channel`, (message) => {
+      received.push(message);
+      heard.resolve();
+    });
+    assert.equal(await subscriber.command("PING"), "PONG");
+    assert.equal(await client.command("PUBLISH", `${key}:channel`, "hello"), 1);
+    await heard.promise;
     assert.deepEqual(received.slice(0, 1), ["hello"]);
     if (fake) {
       // Connections drop (a Redis restart): commands work again, the
@@ -151,11 +156,16 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
         pong = reply.status === "fulfilled" ? reply.value : null;
       }
       assert.equal(pong, "PONG");
-      received.length = 0;
-      for (let i = 0; i < 100 && !received.length; i++) {
-        await client.command("PUBLISH", `${key}:channel`, "again").catch(() => 0);
-        await new Promise((r) => setTimeout(r, 30));
+      let resubscribed = false;
+      for (let i = 0; i < 100 && !resubscribed; i++) {
+        const [reply] = await Promise.allSettled([subscriber.command("PING")]);
+        resubscribed = reply.status === "fulfilled" && reply.value === "PONG";
       }
+      assert.ok(resubscribed);
+      received.length = 0;
+      heard = Promise.withResolvers<void>();
+      await client.command("PUBLISH", `${key}:channel`, "again");
+      await heard.promise;
       assert.ok(received.includes("again"), "resubscribed after the drop");
     }
   } finally {

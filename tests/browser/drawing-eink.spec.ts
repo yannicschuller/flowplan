@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // A drawing block on an Android e-ink tablet (#1022), whose stylus the
 // browser may not report as a pen:
@@ -63,13 +64,13 @@ async function drawingBlock(page: Page) {
   const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
   return { block, box, at, cdp, scrollTop };
 }
-type StylusTouch = { radius?: number; force?: number; gap?: number };
-// The stylus as a touch: narrow, a few move events with long gaps between them.
-async function touchStroke(cdp: CDPSession, page: Page, points: Point[], { radius = 0.5, force, gap = 60 }: StylusTouch = {}, extra?: (i: number) => (Point & { id: number; radiusX: number; radiusY: number })[]) {
+type StylusTouch = { radius?: number; force?: number; frames?: number };
+// The stylus as a touch: narrow, a few move events `frames` frames apart.
+async function touchStroke(cdp: CDPSession, page: Page, points: Point[], { radius = 0.5, force, frames = 4 }: StylusTouch = {}, extra?: (i: number) => (Point & { id: number; radiusX: number; radiusY: number })[]) {
   const point = (p: Point, i: number) => [{ id: 1, x: p.x, y: p.y, radiusX: radius, radiusY: radius, ...(force !== undefined && { force }) }, ...(extra?.(i) ?? [])];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(points[0], 0) });
   for (const [i, p] of points.slice(1).entries()) {
-    await page.waitForTimeout(gap);
+    await nextFrame(page, frames);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(p, i + 1) });
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -95,7 +96,7 @@ test("e-ink stylus reported as a touch: every stroke draws, the page holds still
 
   // Narrow, no pressure, few and late move events; up, down and across.
   await touchStroke(cdp, page, line(at(0.1, 0.8), at(0.15, 0.2), 6), { force: 0 });
-  await touchStroke(cdp, page, line(at(0.2, 0.2), at(0.25, 0.8), 6), { gap: 120 });
+  await touchStroke(cdp, page, line(at(0.2, 0.2), at(0.25, 0.8), 6), { frames: 8 });
   // A constant pressure of 0.5.
   await touchStroke(cdp, page, line(at(0.3, 0.5), at(0.45, 0.5), 8), { force: 0.5 });
   await expect(strokes(block)).toHaveCount(3);
@@ -120,7 +121,7 @@ test("e-ink stylus reported as a touch: every stroke draws, the page holds still
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 1, ...at(0.4, 0.3) }, { id: 2, ...at(0.55, 0.3) }] });
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ id: 1, ...at(0.4, 0.3), y: at(0, 0.3).y + i * 16 }, { id: 2, ...at(0.55, 0.3), y: at(0, 0.3).y + i * 16 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(scrollTop).toBeLessThan(before);

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { decodeSetupConfig, encodeSetupConfig, setupCodeOf, type SetupConfig } from "../../modules/feature-modules/feature-assistant/setup-link";
 import { TOTAL_BLOCKS, onCount } from "../../modules/feature-modules/feature-assistant";
 import { openPasswordForm } from "./sign-in-form";
+import { animationsDone } from "./frame-signals";
 
 // #839: the setup link "#setup?config=v1.…" – a proposal of the feature
 // assistant carried in the link (modules/feature-modules/feature-assistant/setup-link.ts).
@@ -97,7 +98,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
   if (!shotsDir) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(350);
+    await animationsDone(page);
     await page.screenshot({ path: join(shotsDir, `${name}-${info.project.name}-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: "light" });

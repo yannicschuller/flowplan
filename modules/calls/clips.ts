@@ -177,7 +177,7 @@ export async function clipIds(fileIds: string[]) {
 // ---- The transcripts, in the background ----
 
 const RETRY_MS = 10 * 60_000;
-const runtime: typeof globalThis & { flowplanClipTimer?: ReturnType<typeof setInterval>; flowplanClipBusy?: boolean } = globalThis;
+const runtime: typeof globalThis & { flowplanClipTimer?: ReturnType<typeof setInterval>; flowplanClipBusy?: boolean; flowplanClipRound?: Promise<void> } = globalThis;
 
 // One round: the waiting clips, one after the other. Without the local
 // service (switched off meanwhile) they get no transcript; a failure is
@@ -237,14 +237,18 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
 async function round() {
   if (runtime.flowplanClipBusy) return;
   runtime.flowplanClipBusy = true;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  runtime.flowplanClipRound = promise;
   try {
     while (await transcribePendingClips()) {}
   } catch (error) {
     console.error("Clip transcripts failed", error);
   } finally {
     runtime.flowplanClipBusy = false;
+    resolve();
   }
 }
+export const clipRoundDone = () => runtime.flowplanClipRound ?? Promise.resolve();
 // A new clip waits: the round now (on the cluster's leader only).
 export function kickClipWorker() {
   import("@/modules/platform/cluster/leader")

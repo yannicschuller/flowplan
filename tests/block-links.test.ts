@@ -134,7 +134,7 @@ test("the editor gives new and copied blocks ids; remote changes and untouched b
   const change = async (tr: Transaction) => {
     state = state.applyTransaction(tr).state;
     pluginView.update!(view as never, state);
-    await new Promise((done) => setTimeout(done, 5));
+    await new Promise((done) => setTimeout(done, 0));
     return blockIdsOf(state.doc);
   };
   // Typing in an old block without id gives it one; the other stays.

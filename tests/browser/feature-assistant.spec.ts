@@ -9,6 +9,7 @@ import { TOTAL_BLOCKS, instanceChange, onCount, personChange, proposalOff, propo
 import { OPT_IN_MODULES } from "../../modules/instance/feature-modules";
 import { keepInstanceAi } from "./instance-ai";
 import { tcpAddress } from "../helpers/tcp-address";
+import { animationsDone } from "./frame-signals";
 
 keepInstanceAi();
 
@@ -97,7 +98,7 @@ async function shot(page: Page, info: TestInfo, name: string) {
   if (!shotsDir) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(350);
+    await animationsDone(page);
     await page.screenshot({ path: join(shotsDir, `${name}-${info.project.name}-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: "light" });

@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // iOS app: typing "/" in a document with the keyboard open, the block menu
 // could not be scrolled. It was placed against innerHeight: below the caret
@@ -82,7 +83,7 @@ async function swipeUp(page: Page) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
   for (let i = 1; i <= 10; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * i) / 10 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
@@ -241,7 +242,7 @@ test("toolbar \"+\": the block menu with its search field scrolls by touch while
   for (let i = 1; i <= 10; i++) {
     if (i === 5) await keyboard(page, KEYBOARD, 120);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * i) / 10 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
     // The menu does not move under the finger.
     expect((await menu.boundingBox())!.y).toBe(before);
   }

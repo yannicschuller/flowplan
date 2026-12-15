@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { tcpAddress } from "../helpers/tcp-address";
+import { gate } from "./frame-signals";
 
 keepInstanceAi();
 
@@ -24,9 +25,9 @@ test.setTimeout(180_000);
 
 const ANSWER = ["Der Betriebsausflug ", "findet am ", "12. Juni ", "in Hamburg ", "statt [1]. ", "Treffpunkt ", "ist der ", "Hauptbahnhof ", "um 9 Uhr [1]."];
 
-type Mock = { base: string; delay: number; answer: string[]; close: () => Promise<void> };
+type Mock = { base: string; rest: ReturnType<typeof gate> | null; answer: string[]; close: () => Promise<void> };
 async function startMock(): Promise<Mock> {
-  const mock: Mock = { base: "", delay: 1500, answer: ANSWER, close: async () => {} };
+  const mock: Mock = { base: "", rest: gate(), answer: ANSWER, close: async () => {} };
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
@@ -37,18 +38,21 @@ async function startMock(): Promise<Mock> {
       }
       res.writeHead(200, { "content-type": "text/event-stream" });
       // Piece by piece, so the answer is still coming in while the test
-      // writes and navigates.
-      for (const piece of mock.answer) {
+      // writes and navigates; pieces after the first once the spec says so.
+      for (const [i, piece] of mock.answer.entries()) {
+        if (i === 1) await mock.rest?.held;
         if (res.destroyed) return;
-        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
-        await new Promise((r) => setTimeout(r, mock.delay));
+        await new Promise<void>((sent) => res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`, () => sent()));
       }
       res.end("data: [DONE]\n\n");
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
   mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
-  mock.close = () => new Promise((resolve) => server.close(() => resolve()));
+  mock.close = () => {
+    mock.rest?.release();
+    return new Promise((resolve) => server.close(() => resolve()));
+  };
   return mock;
 }
 
@@ -133,6 +137,7 @@ test("Ask AI is a side panel: the page stays usable while the answer streams", a
     await expect(page.locator(".breadcrumb")).toContainText(`Wartung ${tag}`);
     await expect(panel).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/desktop-navigated.png` });
+    mock.rest?.release();
     await expect(answer).not.toHaveClass(/streaming/, { timeout: 30_000 });
     await expect(answer).toContainText("Hauptbahnhof um 9 Uhr");
     await expect(answer.getByRole("button", { name: "Kopieren" })).toBeVisible();
@@ -253,6 +258,7 @@ test("Ask AI on phones: a bottom sheet minimised to a pill while the answer goes
     await expect(pill).toBeVisible();
     await expect(pill).toContainText("KI antwortet");
     if (shots) await page.screenshot({ path: `${shots}/phone-minimised.png` });
+    mock.rest?.release();
     await expect(pill).toContainText("Antwort da", { timeout: 30_000 });
     await pill.click();
     await expect(panel).toBeVisible();
@@ -289,7 +295,7 @@ test("Many sources: the cited ones in view, the others behind a toggle (#180)", 
     const created = await r.json();
     write(created.id, `Betriebsausflug ${tag} Teil ${i}`, `<p>Betriebsausflug ${tag}: Teil ${i} der Planung, Hamburg im Juni.</p>`);
   }
-  mock.delay = 50;
+  mock.rest = null;
   mock.answer = ["Der Betriebsausflug ", "findet im Juni ", "in Hamburg statt [2]. ", "Mehr dazu in der Planung [2]."];
   try {
     await page.goto(`/#page=${notes.id}`);

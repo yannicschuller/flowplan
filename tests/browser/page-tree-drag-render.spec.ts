@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // #777: dragging a page in the sidebar's tree. A new drop target re-renders
 // only the row it leaves and the row it enters (modules/app-shell/ui/page-tree-row.tsx:
@@ -84,7 +85,7 @@ async function htmlDrag(page: Page, action: "start" | "move" | "drop", x: number
 async function glide(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, steps = 4) {
   for (let i = 1; i <= steps; i++) {
     await htmlDrag(page, "move", from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
-    await page.waitForTimeout(30);
+    await nextFrame(page);
   }
   return to;
 }
@@ -288,7 +289,7 @@ test("phone: a held page follows the finger as a copy, the hints switch without 
       // Along the handle's column: the finger stays on the handle's x.
       for (let i = 1; i <= 6; i++) {
         await touch(cdp, "touchMove", x, y + ((to.y - y) * i) / 6);
-        await page.waitForTimeout(20);
+        await nextFrame(page);
       }
       y = to.y;
       await expect(page.locator(row(id))).toHaveClass(new RegExp(`\\bdrop-${at}\\b`));

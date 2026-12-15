@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // Handwriting on flashcards (#812): a drawing block in a record's document
 // (drawn with the mouse on a desktop, a finger on a phone) is the card's
@@ -52,7 +53,7 @@ async function stroke(page: Page, cdp: CDPSession | null, points: Point[]) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...points[0], id: 1 }] });
   for (const p of points.slice(1)) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...p, id: 1 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }

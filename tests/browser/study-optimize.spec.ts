@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { syntheticReviews } from "../helpers/fsrs-synthetic";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Flashcards phase 8 (docs/specs/flashcards.md §23): "Parameter optimieren"
 // from "Meine Einstellungen" – below 1000 ratings a clear message; with a
@@ -16,7 +17,7 @@ async function shot(page: Page, name: string, project: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(800);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/w2fc-${name}-${project === "mobile" ? 390 : 1440}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

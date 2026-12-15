@@ -108,22 +108,24 @@ test("background jobs: a launched job reports its step while it runs", async () 
   const gate = new Promise<void>((r) => (release = r));
   let reported!: () => void;
   const stepped = new Promise<void>((r) => (reported = r));
-  const id = await launchJob(user, "import", "steps", async () => {
-    await jobProgress(0.5, { phase: "create", done: 3, total: 6 });
-    reported();
-    await gate;
-    return "fine";
-  });
+  let ran!: Promise<void>;
+  const id = await launchJob(
+    user,
+    "import",
+    "steps",
+    async () => {
+      await jobProgress(0.5, { phase: "create", done: 3, total: 6 });
+      reported();
+      await gate;
+      return "fine";
+    },
+    (task) => {
+      ran = new Promise<void>((done) => setImmediate(() => done(task())));
+    },
+  );
   await stepped;
   assert.deepEqual(await jobOutcome(user, id), { status: "running", progress: 0.5, step: { phase: "create", done: 3, total: 6 } });
   release();
-  for (let i = 0; i < 100; i++) {
-    const outcome = await jobOutcome(user, id);
-    if (outcome?.status === "done") {
-      assert.deepEqual(outcome, { status: "done", value: "fine" });
-      return;
-    }
-    await new Promise((r) => setTimeout(r, 10));
-  }
-  assert.fail("the launched job did not finish");
+  await ran;
+  assert.deepEqual(await jobOutcome(user, id), { status: "done", value: "fine" });
 });

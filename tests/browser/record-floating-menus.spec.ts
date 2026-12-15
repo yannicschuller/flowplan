@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { TOUCH_HANDLE_ROOM, TOUCH_SYSTEM_BAR_ROOM } from "../../modules/documents/text-menu-placement";
+import { animationsDone } from "./frame-signals";
 
 // Issue #75: in a scrolled record (centred dialog or bottom sheet, side
 // panel; "Ganze Seite" is a page of its own since #231, as any page) the "/" menu, the text menu and the table of contents
@@ -64,7 +65,7 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
     await expect.poll(() => editor.locator("p").count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(36);
     await expect(dialog).toHaveClass(mode === "side" ? /modal-side/ : /record-dialog/);
     // Nothing between the text and the window captures fixed elements.
-    await page.waitForTimeout(400); // the opening animation
+    await animationsDone(dialog); // the opening animation
     expect(await captors(page)).toEqual([]);
 
     // Scrolled well down, with the caret at the end of a paragraph in the
@@ -131,7 +132,7 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
     else await page.mouse.dblclick(word.x, word.y);
     const textMenu = page.locator(".text-menu.selection");
     await expect(textMenu).toBeVisible();
-    await page.waitForTimeout(200); // the opening animation
+    await animationsDone(textMenu); // the opening animation
     const bar = (await textMenu.boundingBox())!;
     expect(bar.y, `text menu ${mode}`).toBeGreaterThanOrEqual(0);
     const above = bar.y + bar.height <= word.top + 1;

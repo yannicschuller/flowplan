@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { docChange } from "./frame-signals";
 
 // #918: the Markdown shortcuts for inline formatting with Gboard. The
 // closing delimiter often arrives together with the next character ("`,",
@@ -31,10 +32,11 @@ function gboard(page: Page, cdp: CDPSession) {
       let composed = "";
       for (const letter of word) {
         composed += letter;
+        const changed = await docChange(page);
         await key("rawKeyDown");
         await cdp.send("Input.imeSetComposition", { text: composed, selectionStart: composed.length, selectionEnd: composed.length });
         await key("keyUp");
-        await page.waitForTimeout(20);
+        await changed();
       }
       await cdp.send("Input.insertText", { text: composed });
       await page.waitForTimeout(80);

@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // The drawing block on a tablet with a pen (#440, #441):
 // - palm rejection: the hand resting on the block while the pen draws
@@ -52,7 +53,7 @@ async function swipe(cdp: CDPSession, page: Page, x: number, from: number, to: n
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 12) });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(400);
@@ -117,7 +118,7 @@ test("the palm resting on a drawing block neither draws nor scrolls the page whi
   await page.waitForTimeout(PALM_MS + 100);
   for (let i = 1; i <= 10; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...palm, x: palm.x + 80, y: palm.y - 40 - i * 10 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
@@ -145,7 +146,7 @@ test("the palm resting on a drawing block neither draws nor scrolls the page whi
   await page.waitForTimeout(PALM_MS * 2);
   for (let i = 1; i <= 10; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...hand, y: hand.y - 180 + i * 20 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
@@ -168,7 +169,7 @@ test("the palm resting on a drawing block neither draws nor scrolls the page whi
   await page.waitForTimeout(PALM_MS * 2);
   for (let i = 1; i <= 8; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...early, y: early.y + 140 - i * 15 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);

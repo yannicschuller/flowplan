@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // #444: "/Seite" makes a linked sub-page (of a page and of a record) and
 // opens it with its title ready for typing; a new tab with Alt+T or the
@@ -260,7 +261,7 @@ test("tab groups: create from the menu, rename, add, colour, collapse and expand
   if (shots)
     for (const scheme of ["light", "dark"] as const) {
       await page.evaluate((s) => document.documentElement.setAttribute("data-theme", s), scheme);
-      await page.waitForTimeout(200);
+      await animationsDone(page);
       await bar(page).screenshot({ path: join(shots, `tab-group-${scheme}.png`) });
     }
 

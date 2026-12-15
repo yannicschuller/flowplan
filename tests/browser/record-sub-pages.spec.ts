@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // Issue #231 (wave 3): sub-pages under a record – created from the record's
 // page, shown in the record, in the sidebar under the record and in the
@@ -23,7 +24,7 @@ async function shot(page: Page, name: string, project: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(250);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/${name}-${project}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

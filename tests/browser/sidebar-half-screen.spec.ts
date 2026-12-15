@@ -62,18 +62,26 @@ test("a window of 767.2 px (half a screen at 125 %) gets the drawer", async ({ p
     // gets a fractional width just below 768 px.
     const cdp = await context.newCDPSession(page);
     const { windowId } = await cdp.send("Browser.getWindowForTarget");
+    const resizes = () =>
+      page.evaluate(() => {
+        const w: Window & { __resizes?: number } = window;
+        if (w.__resizes === undefined) {
+          w.__resizes = 0;
+          addEventListener("resize", () => w.__resizes!++);
+        }
+        return w.__resizes;
+      });
     let width = await cssWidth();
     for (let size = 750; size <= 790 && !(width > 767 && width < 768); size++) {
-      // The next resize of the page, or none within half a second (the
-      // same width as before).
-      const resized = page.evaluate(
-        () => new Promise<void>((done) => {
-          addEventListener("resize", () => done(), { once: true });
-          setTimeout(done, 500);
-        }),
-      );
+      const before = { outer: await page.evaluate(() => outerWidth), resizes: await resizes() };
       await cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: size } });
-      await resized;
+      const { bounds } = await cdp.send("Browser.getWindowBounds", { windowId });
+      await page.waitForFunction((outer) => outerWidth === outer, bounds.width);
+      if (bounds.width !== before.outer)
+        await page.waitForFunction((seen) => {
+          const w: Window & { __resizes?: number } = window;
+          return (w.__resizes ?? 0) > seen;
+        }, before.resizes);
       width = await cssWidth();
     }
     test.skip(!(width > 767 && width < 768), `no window of this Chromium is between 767 and 768 px (${width})`);

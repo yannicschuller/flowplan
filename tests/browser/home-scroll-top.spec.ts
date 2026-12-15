@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // #262: back on the start page (or another screen) after scrolling down in a
 // document, the start page showed up scrolled down as well. Every place
@@ -71,7 +72,7 @@ test("home and other screens after a scrolled document start at their top; back 
     if (hash === "home" && !phone) await page.getByRole("button", { name: "Startseite", exact: true }).first().click();
     else await page.evaluate((h) => (location.hash = h), hash);
     await expect(editor).toHaveCount(0);
-    await page.waitForTimeout(400);
+    await animationsDone(page);
     expect(await scrollTop(page), hash).toBe(0);
   }
 

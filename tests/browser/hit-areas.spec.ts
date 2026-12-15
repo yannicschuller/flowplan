@@ -1,6 +1,7 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -444,7 +445,7 @@ fixedToolbarTest("on a touch screen of desktop width the controls keep their dra
     for (const [key, value] of Object.entries(await drawnSizes(page))) all[`database ${key}`] = value;
     await page.goto(`/#page=${db.id}&row=${row.id}`);
     await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
-    await page.waitForTimeout(400);
+    await animationsDone(page);
     await checkSidebar();
     await checkChips();
     for (const [key, value] of Object.entries(await drawnSizes(page))) all[`record ${key}`] = value;

@@ -15,6 +15,7 @@ import { createServer } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { tcpAddress } from "./helpers/tcp-address";
 
 const supervisor = await import("../scripts/processes.mjs");
@@ -173,8 +174,15 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
     assert.equal(got.length, 2);
     const sender = who.find((w) => w.index === sent.index)!.value.instance;
     for (const g of got) assert.equal(g.origin, sender);
-    await new Promise((r) => setTimeout(r, 200));
-    assert.ok(!s.events.some((e) => e.event === "got" && e.index === sent.index), "the sender does not hear itself");
+    let passedOn = false;
+    for (let i = 0; i < 50 && !passedOn; i++) {
+      const next = await get(`/publish?v=after-${i}`);
+      if (next.index === sent.index) continue;
+      await s.until((e) => e.event === "got" && e.index === sent.index && e.payload === `after-${i}`);
+      passedOn = true;
+    }
+    assert.ok(passedOn, "another process answered");
+    assert.ok(!s.events.some((e) => e.event === "got" && e.index === sent.index && e.payload === "hello"), "the sender does not hear itself");
 
     // Leader duties run in process 1 only.
     const leaders = await Promise.all(Array.from({ length: 9 }, () => get("/leader")));
@@ -182,9 +190,12 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
 
     // A limit of 5 per minute is 5 for the host, not 5 per process.
     let allowed = 0;
+    const full = (e: Event, i: number) => e.event === "limit" && e.index === i && z.object({ key: z.literal("invite:someone") }).safeParse(e.payload).success;
     for (let i = 0; i < 15; i++) {
-      if ((await get("/limit?key=invite:someone")).value) allowed++;
-      await new Promise((r) => setTimeout(r, 30));
+      const hit = await get("/limit?key=invite:someone");
+      if (!hit.value) continue;
+      allowed++;
+      if (allowed === 5) await Promise.all([1, 2, 3].filter((p) => p !== hit.index).map((p) => s.until((e) => full(e, p))));
     }
     assert.equal(allowed, 5);
 
@@ -194,9 +205,10 @@ test("three processes: process 1 first, the bus, leader duties, shared limits an
     assert.deepEqual(ai, [true, true, false, false]);
 
     // Who has a page open: seen by one process, known to all.
-    await get("/present?user=ada");
-    await get("/present?user=bob");
-    await new Promise((r) => setTimeout(r, 200));
+    const heard = (user: string, from: number) =>
+      Promise.all([1, 2, 3].filter((p) => p !== from).map((p) => s.until((e) => e.event === "presence" && e.index === p && z.object({ u: z.literal(user) }).safeParse(e.payload).success)));
+    await heard("ada", (await get("/present?user=ada")).index);
+    await heard("bob", (await get("/present?user=bob")).index);
     for (const seen of await Promise.all(Array.from({ length: 6 }, () => get("/seen")))) assert.deepEqual(seen.value, ["ada", "bob"]);
 
     // Questions to the other processes.

@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // Issue #104: a new record, its title typed and right away the next fields
 // changed – on a slow connection a later change carried the record's version
@@ -59,9 +60,9 @@ async function setup(page: Page, name: string) {
 // have waited for release(), and the test for them until its timeout.
 async function slowServer(page: Page, pageId: string) {
   let hold: { fetched: () => void; release: Promise<void> } | null = null;
-  // Requests of the two routes not answered yet, and since when none is.
-  let open = 0,
-    idleSince = Date.now();
+  // Requests of the two routes not answered yet, and who waits for none.
+  let open = 0;
+  const waiting: (() => void)[] = [];
   const late = async (route: Route, ms: number) => {
     open++;
     try {
@@ -70,7 +71,7 @@ async function slowServer(page: Page, pageId: string) {
       await route.fulfill({ response });
     } catch {
     } finally {
-      if (--open === 0) idleSince = Date.now();
+      if (--open === 0) for (const done of waiting.splice(0)) done();
     }
   };
   await page.route("**/api/command", (route) => late(route, 500));
@@ -90,11 +91,17 @@ async function slowServer(page: Page, pageId: string) {
   );
   return {
     async staleReload() {
-      // Quiet for 300 ms: a reload after a change follows its answer at once.
-      const deadline = Date.now() + 15000;
-      while (open > 0 || Date.now() - idleSince < 300) {
-        if (Date.now() > deadline) throw new Error(`staleReload: ${open} request(s) still on their way after 15 s`);
-        await page.waitForTimeout(20);
+      // Quiet for two frames: a reload after a change follows its answer at once.
+      const deadline = AbortSignal.timeout(15000);
+      for (;;) {
+        await new Promise<void>((done, fail) => {
+          if (open === 0) return done();
+          if (deadline.aborted) return fail(new Error(`staleReload: ${open} request(s) still on their way after 15 s`));
+          deadline.addEventListener("abort", () => fail(new Error(`staleReload: ${open} request(s) still on their way after 15 s`)), { once: true });
+          waiting.push(done);
+        });
+        await nextFrame(page, 2);
+        if (open === 0) break;
       }
       let release!: () => void;
       const released = new Promise<void>((r) => (release = r));

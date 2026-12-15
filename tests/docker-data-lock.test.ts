@@ -9,22 +9,26 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const hasFlock = spawnSync("sh", ["-c", "command -v flock"]).status === 0;
+const realSleep = spawnSync("sh", ["-c", "command -v sleep"], { encoding: "utf8" }).stdout.trim() || "/bin/sleep";
 const skip = !hasFlock && "flock (util-linux) is not installed";
 
 const stubs: Record<string, string> = {
+  sleep: `if [ "$1" = 1 ]; then echo try >> "$LOG.tries"; fi
+exec ${realSleep} "$@"`,
   id: `case "$1" in -u) echo 1000 ;; -g) echo 1000 ;; *) exit 1 ;; esac`,
   // The app: runs until SIGTERM/SIGINT (exit FAKE_NODE_TERM_CODE) or, with
   // FAKE_NODE_EXIT, exits with that code after a moment.
   // The replica delete (scripts/litestream-replica-reset.mjs) logs and
   // exits with FAKE_DELETE_CODE (default 0).
-  node: `echo "node $* pid=$$" >> "$LOG"
+  node: `trap 'echo "node got TERM" >> "$LOG"; exit "\${FAKE_NODE_TERM_CODE:-0}"' TERM
+echo "node $* pid=$$" >> "$LOG"
 case "$1" in */litestream-replica-reset.mjs) exit "\${FAKE_DELETE_CODE:-0}" ;; esac
-trap 'echo "node got TERM" >> "$LOG"; exit "\${FAKE_NODE_TERM_CODE:-0}"' TERM
 if [ -n "\${FAKE_NODE_SAY:-}" ]; then echo "$FAKE_NODE_SAY"; echo "$FAKE_NODE_SAY (stderr)" >&2; fi
 if [ -n "\${FAKE_NODE_EXIT:-}" ]; then sleep 1; echo "node exits $FAKE_NODE_EXIT" >> "$LOG"; exit "$FAKE_NODE_EXIT"; fi
 while :; do sleep 0.1; done`,
@@ -33,6 +37,7 @@ while :; do sleep 0.1; done`,
   // the first n replicate runs without -exec die at once.
   // FAKE_LS_SAY: a line on stdout and one on stderr (restore and replicate).
   litestream: `cmd="$1"; shift
+if [ "$cmd" = replicate ]; then trap 'echo "litestream got TERM" >> "$LOG"; exit 0' TERM; fi
 echo "litestream $cmd $*" >> "$LOG"
 [ -n "\${LOG_LEVEL:-}" ] && echo "litestream LOG_LEVEL=$LOG_LEVEL" >> "$LOG"
 if [ -n "\${FAKE_LS_SAY:-}" ]; then echo "$cmd: $FAKE_LS_SAY"; echo "$cmd: stderr $FAKE_LS_SAY" >&2; fi
@@ -43,7 +48,6 @@ case "$cmd" in
     if [ -n "$exe" ]; then exec sh -c "exec $exe"; fi
     n=$(cat "$LOG.ls-runs" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$LOG.ls-runs"
     if [ "$n" -le "\${FAKE_LS_DIE:-0}" ]; then echo "litestream dies" >> "$LOG"; exit 3; fi
-    trap 'echo "litestream got TERM" >> "$LOG"; exit 0' TERM
     while :; do sleep 0.1; done ;;
 esac`,
 };
@@ -92,20 +96,51 @@ const replicateExec = (b: Box) => `litestream replicate -config /etc/litestream.
 
 const lines = (b: Box) => readFileSync(b.log, "utf8").split("\n").filter(Boolean);
 const has = (b: Box, re: RegExp) => lines(b).some((l) => re.test(l));
+const changed = new EventEmitter();
 async function until(what: string, ok: () => boolean, ms = 8000) {
-  const end = Date.now() + ms;
-  while (!ok()) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((r) => setTimeout(r, 50));
+  if (ok()) return;
+  const watchers = dirs.map((dir) => watch(dir, { recursive: true }, () => changed.emit("change")));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const done = () => {
+        clearTimeout(timer);
+        changed.off("change", check);
+      };
+      const check = () => {
+        if (!ok()) return;
+        done();
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        done();
+        reject(new Error(`timed out waiting for ${what}`));
+      }, ms);
+      changed.on("change", check);
+      check();
+    });
+  } finally {
+    for (const watcher of watchers) watcher.close();
   }
 }
+const tries = (b: Box) => fileText(`${b.log}.tries`).split("\n").filter(Boolean).length;
+async function moreTries(b: Box, n: number) {
+  const from = tries(b);
+  await until(`${n} more tries of the lock`, () => tries(b) >= from + n);
+}
+const printed = (run: Pick<Run, "output">, text: RegExp) => until(`output ${text}`, () => text.test(run.output()));
 
 type Run = { child: ChildProcess; exit: Promise<number | null>; output: () => string };
 function start(b: Box, shell = "sh", cwd?: string): Run {
   const child = spawn(shell, [b.script], { env: b.env as NodeJS.ProcessEnv, stdio: ["ignore", "pipe", "pipe"], cwd });
   let out = "";
-  child.stdout!.on("data", (d) => (out += d));
-  child.stderr!.on("data", (d) => (out += d));
+  child.stdout!.on("data", (d) => {
+    out += d;
+    changed.emit("change");
+  });
+  child.stderr!.on("data", (d) => {
+    out += d;
+    changed.emit("change");
+  });
   const exited = new Promise<number | null>((r) => child.on("exit", (code, signal) => r(code ?? (signal ? -1 : null))));
   // Never hang the run: a container that does not stop is a failure.
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -188,12 +223,12 @@ for (const shell of ["sh", "bash"]) {
     const other = await holdLock(b);
     const run = start(b, shell);
     await until("node", () => has(b, /^node server\.js/));
-    await new Promise((r) => setTimeout(r, 1500));
+    await moreTries(b, 2);
     assert.equal(has(b, /^litestream/), false, "neither restore nor replicate without the lock");
     const marker = readFileSync(join(b.data, ".flowplan-waiting"), "utf8");
     assert.match(marker, /^since=\d+\nhost=.+\nlitestream=1\n$/);
-    assert.match(run.output(), /ANOTHER CONTAINER IS USING THE DATA FOLDER/);
-    assert.match(run.output(), /coolify-and-proxy#roll-out-sqlite-without-overlap/);
+    await printed(run, /ANOTHER CONTAINER IS USING THE DATA FOLDER/);
+    await printed(run, /coolify-and-proxy#roll-out-sqlite-without-overlap/);
     // The entrypoint stays the supervisor (the app is not its PID).
     assert.notEqual(Number(/pid=(\d+)/.exec(lines(b)[0])![1]), run.child.pid);
 
@@ -253,8 +288,8 @@ test("lock held, then free: a Litestream that dies is restarted with backoff whi
   await other.release();
   await until("third replicate", () => lines(b).filter((l) => l.startsWith("litestream replicate")).length >= 3, 15000);
   assert.equal(lines(b).filter((l) => l === "litestream dies").length, 2);
-  assert.match(run.output(), /Litestream stopped \(exit code 3\); the app keeps running, Litestream restarts in 1s/);
-  assert.match(run.output(), /restarts in 2s/, "backoff doubles");
+  await printed(run, /Litestream stopped \(exit code 3\); the app keeps running, Litestream restarts in 1s/);
+  await printed(run, /restarts in 2s/);
   assert.equal(has(b, /^node exits|^node got/), false, "the app kept running");
   // SIGINT reaches the app as SIGTERM (a background job starts with SIGINT ignored).
   run.child.kill("SIGINT");
@@ -268,9 +303,9 @@ test("lock held and no database yet (the other container may be restoring): noth
   const other = await holdLock(b);
   const run = start(b);
   await until("marker", () => existsSync(join(b.data, ".flowplan-waiting")));
-  await new Promise((r) => setTimeout(r, 1500));
+  await moreTries(b, 2);
   assert.deepEqual(lines(b), [], "no restore, no app while another container holds the lock");
-  assert.match(run.output(), /waits for .*\.flowplan\.lock before it starts/);
+  await printed(run, /waits for .*\.flowplan\.lock before it starts/);
   await other.release();
   await until("node", () => has(b, /^node server\.js/));
   assert.match(lines(b)[0], /^litestream restore /, "the restore runs only once this container holds the lock");
@@ -288,7 +323,7 @@ test("lock held and an instance restore pending: the swap waits for the lock (th
   const other = await holdLock(b);
   const run = start(b);
   await until("marker", () => existsSync(join(b.data, ".flowplan-waiting")));
-  await new Promise((r) => setTimeout(r, 1200));
+  await moreTries(b, 2);
   assert.equal(readFileSync(join(b.data, "flowplan.sqlite"), "utf8"), "live");
   assert.deepEqual(lines(b), []);
   await other.release();
@@ -304,7 +339,7 @@ test("lock held without Litestream: the app starts at once with the warning, the
   const run = start(b);
   await until("node", () => has(b, /^node server\.js/));
   assert.match(readFileSync(join(b.data, ".flowplan-waiting"), "utf8"), /litestream=0/);
-  assert.match(run.output(), /This container serves anyway/);
+  await printed(run, /This container serves anyway/);
   await other.release();
   await until("marker removed", () => !existsSync(join(b.data, ".flowplan-waiting")));
   assert.equal(has(b, /^litestream/), false);
@@ -346,7 +381,7 @@ test("marker 'remote': the delete script, then the local reset, then replicate; 
     replicateExec(b),
   ]);
   assert.equal(existsSync(join(b.data, "litestream-reset")), false, "removed after both steps");
-  assert.match(run.output(), /deleting the replica in the bucket \(flowplan\/db\/\)/);
+  await printed(run, /deleting the replica in the bucket \(flowplan\/db\/\)/);
   // Litestream replicates here from now on: the app's check may run. On
   // the exec path Litestream keeps the entrypoint's PID: the app reads its
   // memory there (modules/admin/litestream-memory.ts).
@@ -368,7 +403,7 @@ test("marker 'remote' and the delete fails: no reset, the marker stays, the app 
   assert.equal(log.some((l) => l.startsWith("litestream reset")), false);
   assert.ok(log.includes(replicateExec(b)));
   assert.equal(readFileSync(join(b.data, "litestream-reset"), "utf8"), "remote\n", "kept for the next start");
-  assert.match(run.output(), /DELETING THE REPLICA IN THE BUCKET FAILED/);
+  await printed(run, /DELETING THE REPLICA IN THE BUCKET FAILED/);
   run.child.kill("SIGTERM");
   assert.equal(await run.exit, 0);
 });
@@ -394,7 +429,7 @@ test("marker 'remote' without a local database: the replica is its only copy and
   assert.equal(has(b, /litestream-replica-reset/), false);
   assert.equal(has(b, /^litestream reset /), false);
   assert.ok(existsSync(join(b.data, "litestream-reset")));
-  assert.match(run.output(), /there is no local database; the replica in the bucket is kept/);
+  await printed(run, /there is no local database; the replica in the bucket is kept/);
   run.child.kill("SIGTERM");
   await run.exit;
 });
@@ -407,7 +442,7 @@ test("lock held, then free: marker 'remote' is applied before Litestream starts 
   const other = await holdLock(b);
   const run = start(b);
   await until("node server.js", () => has(b, /^node server\.js/));
-  await new Promise((r) => setTimeout(r, 1200));
+  await moreTries(b, 2);
   assert.equal(has(b, /litestream-replica-reset|^litestream/), false, "nothing without the lock");
   assert.match(readFileSync(join(b.data, ".flowplan-replicating"), "utf8"), /host=the-old-container/, "the other container's file stays until this one replicates");
   await other.release();
@@ -459,7 +494,7 @@ test("supervised path: a Litestream that dies (an OOM kill) after the app schedu
     "litestream replicate -config /etc/litestream.yml",
   ]);
   assert.equal(existsSync(join(b.data, "litestream-reset")), false);
-  assert.match(run.output(), /Litestream stopped \(exit code 137\); the app keeps running/);
+  await printed(run, /Litestream stopped \(exit code 137\); the app keeps running/);
   assert.equal(lines(b).filter((l) => l.startsWith("node server.js")).length, 1, "the app was not restarted");
   assert.equal(has(b, /^node got TERM$/), false);
   run.child.kill("SIGTERM");
@@ -520,9 +555,9 @@ test("Litestream's lines reach the container log unchanged and logs/litestream.l
   assert.match(file, / - litestream replicate: stderr sync key=\[redacted\]/);
   assert.doesNotMatch(file, new RegExp(`${SECRET}|10\\.1\\.2\\.3|2001:db8|app line`));
   // The container's log has every line as before, the app's too.
-  assert.ok(run.output().includes(`restore: ${say}`), run.output());
-  assert.ok(run.output().includes(`replicate: stderr ${say}`));
-  assert.ok(run.output().includes("app line\n"));
+  await until("output", () => run.output().includes(`restore: ${say}`));
+  await until("output", () => run.output().includes(`replicate: stderr ${say}`));
+  await until("output", () => run.output().includes("app line\n"));
   // exec: the entrypoint's PID became Litestream, then the app.
   assert.equal(Number(/pid=(\d+)/.exec(lines(b).find((l) => l.startsWith("node server.js"))!)![1]), run.child.pid);
   assert.ok(lines(b).includes(replicateExec(b)));
@@ -547,7 +582,7 @@ test("supervised path: Litestream's lines reach the container log and the file; 
   assert.equal(existsSync(logFile(b)), false, "nothing before the lock is free");
   await other.release();
   await until("litestream.log", () => /replicate: stderr/.test(fileText(logFile(b))));
-  assert.ok(run.output().includes(`replicate: ${say}`));
+  await until("output", () => run.output().includes(`replicate: ${say}`));
   assert.doesNotMatch(fileText(logFile(b)), new RegExp(SECRET));
   assert.deepEqual(lines(b).filter((l) => l.startsWith("litestream")), ["litestream replicate -config /etc/litestream.yml"], "the plain command line, no wrapper");
   run.child.kill("SIGTERM");
@@ -564,7 +599,8 @@ test("logs folder not writable, or FLOWPLAN_LOG_FILE=off: everything as before, 
     const run = start(b);
     await until("node", () => has(b, /^node server\.js/));
     assert.ok(lines(b).includes("litestream replicate -config /etc/litestream.yml -exec node server.js"), lines(b).join("\n"));
-    assert.ok(run.output().includes("replicate: hello"));
+    await until("replicate's line", () => run.output().includes("replicate: hello"));
+    if (variant === "file") await until("the note", () => /logs is not writable/.test(run.output()));
     if (variant === "file") assert.match(run.output(), /logs is not writable; Litestream's output is not saved there/);
     else assert.equal(existsSync(join(b.data, "logs")), false);
     run.child.kill("SIGTERM");

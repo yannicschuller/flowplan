@@ -8,6 +8,7 @@
 //   const s3 = await startFakeS3();
 //   process.env.S3_ENDPOINT = s3.endpoint; process.env.S3_BUCKET = "bucket";
 //   s3.objects.get("/bucket/flowplan/uploads/<id>")
+import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import { tcpAddress } from "./tcp-address";
 
@@ -25,6 +26,7 @@ export type FakeS3 = {
   // of a single request seen.
   multipart: Map<string, { path: string; parts: Map<number, Buffer> }>;
   largestBody: { value: number };
+  events: EventEmitter;
   close: () => Promise<void>;
 };
 
@@ -39,7 +41,9 @@ export async function startFakeS3(): Promise<FakeS3> {
   const multipart = new Map<string, { path: string; parts: Map<number, Buffer> }>();
   const largestBody = { value: 0 };
   let uploads = 0;
+  const events = new EventEmitter();
   const server = createServer((req, res) => {
+    res.on("finish", () => events.emit("answered"));
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
@@ -201,6 +205,7 @@ export async function startFakeS3(): Promise<FakeS3> {
     noBatchDelete,
     multipart,
     largestBody,
+    events,
     close: () => new Promise<void>((done) => server.close(() => done())),
   };
 }

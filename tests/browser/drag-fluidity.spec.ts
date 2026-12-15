@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // #777: dragging stuttered on phones because every pointer event did the
 // work of a whole frame – a hit test that forces the layout, a new drop
@@ -268,7 +269,7 @@ test("a home widget held near the bottom edge keeps the page scrolling while the
   const edge = { x: start.x, y: box.y + box.height - 12 };
   for (let i = 1; i <= 6; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: start.x, y: start.y + ((edge.y - start.y) * i) / 6, id: 1 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   const resting = await main.evaluate((el) => el.scrollTop);
   await page.waitForTimeout(400);

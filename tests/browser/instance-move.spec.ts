@@ -45,13 +45,13 @@ const call = async (origin: string, cookie: string, path: string, body?: unknown
   return { status: response.status, data: (decoded.status === "fulfilled" ? decoded.value : null) as any };
 };
 async function until<T>(fn: () => Promise<T>, ok: (value: T) => boolean, ms = 120_000) {
-  const end = Date.now() + ms;
-  for (;;) {
-    const value = await fn();
-    if (ok(value)) return value;
-    if (Date.now() > end) throw new Error(`timed out: ${JSON.stringify(value)}`);
-    await new Promise((done) => setTimeout(done, 500));
+  let value!: T;
+  try {
+    await expect.poll(async () => ok((value = await fn())), { timeout: ms, intervals: [500] }).toBe(true);
+  } catch (error) {
+    throw new Error(`timed out: ${JSON.stringify(value)}`, { cause: error });
   }
+  return value;
 }
 
 test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on the target", async () => {

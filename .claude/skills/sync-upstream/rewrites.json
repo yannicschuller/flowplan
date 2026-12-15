@@ -47,7 +47,7 @@
       "to": [
         "tests/browser/guest-live-cursors.spec.ts"
       ],
-      "note": "Place the guest caret at the end of the first paragraph on macOS as well. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Place the guest caret at the end of the first paragraph on macOS as well. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the request or page state itself (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/space-export.spec.ts",
@@ -619,7 +619,7 @@
       "to": [
         "tests/affine-large-import.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Error."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Error. no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps."
     },
     {
       "from": "tests/ai-actions.test.ts",
@@ -888,7 +888,7 @@
       "to": [
         "tests/browser/feature-media.spec.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Type the feature-card-more buttons rendered by FeatureCards and the explicitly selected media images. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Type the feature-card-more buttons rendered by FeatureCards and the explicitly selected media images. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/feedback.spec.ts",
@@ -1050,7 +1050,7 @@
       "to": [
         "tests/cluster-storage.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. no-fixed-sleep: Waits for the storage queue's rounds (storageSettled) and the S3 stand-in's answers instead of polling with sleeps."
     },
     {
       "from": "tests/cluster.test.ts",
@@ -1060,7 +1060,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions."
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps."
     },
     {
       "from": "tests/code-blocks.test.ts",
@@ -1356,7 +1356,7 @@
       "to": [
         "tests/helpers/affine-large-run.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale)."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps."
     },
     {
       "from": "tests/helpers/cleanup.mjs",
@@ -1409,7 +1409,7 @@
       "to": [
         "tests/helpers/process-worker.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale)."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Reports limit and presence bus messages so the test waits for them instead of fixed pauses."
     },
     {
       "from": "tests/helpers/workflow-instance.ts",
@@ -11428,7 +11428,7 @@
       "to": [
         "tests/browser/token-colours.spec.ts"
       ],
-      "note": "Tailwind (U4+): the storage part and restore check samples take the converted classes (STORAGE_PARTS[0], STORAGE_PARTS[8], RESTORE_DONE_ICON of modules/admin/ui/admin-parts.ts) as an argument of the evaluate, instead of .storage-breakdown [data-part] and .setup-restore-done svg, whose rules are gone. Port an upstream edit of the samples keeping these. Sample the focus bar’s actual completion classes and check the success colour in both themes."
+      "note": "Tailwind (U4+): the storage part and restore check samples take the converted classes (STORAGE_PARTS[0], STORAGE_PARTS[8], RESTORE_DONE_ICON of modules/admin/ui/admin-parts.ts) as an argument of the evaluate, instead of .storage-breakdown [data-part] and .setup-restore-done svg, whose rules are gone. Port an upstream edit of the samples keeping these. Sample the focus bar’s actual completion classes and check the success colour in both themes. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/instance-move.spec.ts",
@@ -11438,7 +11438,7 @@
       "to": [
         "tests/browser/instance-move.spec.ts"
       ],
-      "note": "Tailwind (U4+): the home page's banner is matched as class=\"move-banner …\" (its hook, then utilities), not the exact class=\"move-banner\". Port an upstream edit of that assertion keeping the pattern. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the JSON content type when the request body is defined in Playwright setup. Validate the bootstrap workspace and space IDs before use. Settle response decoding after the move request so a non-JSON reply retains its HTTP status and returns null data."
+      "note": "Tailwind (U4+): the home page's banner is matched as class=\"move-banner …\" (its hook, then utilities), not the exact class=\"move-banner\". Port an upstream edit of that assertion keeping the pattern. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the JSON content type when the request body is defined in Playwright setup. Validate the bootstrap workspace and space IDs before use. Settle response decoding after the move request so a non-JSON reply retains its HTTP status and returns null data. no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "app/globals.css",
@@ -15645,7 +15645,7 @@
       "to": [
         "tests/clips.test.ts"
       ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop the double cast through unknown because TypeScript already infers DatabaseSync. Require a string action in clips act input while preserving fields for chat.channel.create, chat.channel.update, chat.send and other commands. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop the double cast through unknown because TypeScript already infers DatabaseSync. Require a string action in clips act input while preserving fields for chat.channel.create, chat.channel.update, chat.send and other commands. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for the clip round (clipRoundDone) instead of polling with sleeps."
     },
     {
       "from": "tests/chat-calls.test.ts",
@@ -16616,7 +16616,7 @@
       "to": [
         "tests/docker-data-lock.test.ts"
       ],
-      "note": "Flake fix: the fake node sets its TERM trap before it prints FAKE_NODE_SAY. The test sends SIGTERM as soon as it sees that line; with the trap set after the echo, a signal landing between the two killed the shell by the signal (exit -1 instead of FAKE_NODE_TERM_CODE 7). Use guarded spreads to include the Litestream S3 settings and the log file override. Use startsWith for literal string checks in place of anchored regular expressions."
+      "note": "Flake fix: the fake node sets its TERM trap before it prints FAKE_NODE_SAY. The test sends SIGTERM as soon as it sees that line; with the trap set after the echo, a signal landing between the two killed the shell by the signal (exit -1 instead of FAKE_NODE_TERM_CODE 7). Use guarded spreads to include the Litestream S3 settings and the log file override. Use startsWith for literal string checks in place of anchored regular expressions. no-fixed-sleep: Event-driven until (fs.watch, run output); negative windows count the entrypoint's lock tries (sleep stub) instead of fixed pauses; stubs set their TERM trap before logging."
     },
     {
       "from": "tests/capture-all-day-1038.test.ts",
@@ -16890,7 +16890,7 @@
       "to": [
         "tests/offline-app.test.ts"
       ],
-      "note": "Untangle (offline, 2026-12-11): the 'off: nothing is kept' check waits 10 ms like the later ones; appOfflineFetch keeps answers without awaiting, so the check could not fail before. Remove the redundant cast through unknown for the image element's removed attributes while retaining the target type. Install the offline window fixture and typed fetch handlers and restore the original globals in order. Run set in block callbacks and return undefined explicitly to preserve the inferred return type. Check worker request and row handlers, type cache operations, observe actual image attribute removal and verify the PDF response survives a rejected cache write."
+      "note": "Untangle (offline, 2026-12-11): the 'off: nothing is kept' check waits 10 ms like the later ones; appOfflineFetch keeps answers without awaiting, so the check could not fail before. Remove the redundant cast through unknown for the image element's removed attributes while retaining the target type. Install the offline window fixture and typed fetch handlers and restore the original globals in order. Run set in block callbacks and return undefined explicitly to preserve the inferred return type. Check worker request and row handlers, type cache operations, observe actual image attribute removal and verify the PDF response survives a rejected cache write. no-fixed-sleep: Waits for the bridge's writes instead of 10 ms pauses."
     },
     {
       "from": "modules/offline/offline-create.ts",
@@ -17635,7 +17635,7 @@
       "to": [
         "tests/browser/page-tree-drag-render.spec.ts"
       ],
-      "note": "Phone drag: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. drag() also waits until the handle is the element under its own centre: right after \"Unterseiten öffnen\" the level unfolds (Collapse, modules/ui/ui/motion.tsx) and the row below still covers the handle, so the touch lifted that row (reproduced 5 of 5 on the production build). Upstream's steps and expectations stay. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Check the optional test properties with a Window annotation. HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Type the row observer state, inspect own React props including getters, and preserve the haptic log reset result."
+      "note": "Phone drag: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. drag() also waits until the handle is the element under its own centre: right after \"Unterseiten öffnen\" the level unfolds (Collapse, modules/ui/ui/motion.tsx) and the row below still covers the handle, so the touch lifted that row (reproduced 5 of 5 on the production build). Upstream's steps and expectations stay. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Check the optional test properties with a Window annotation. HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Type the row observer state, inspect own React props including getters, and preserve the haptic log reset result. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/safe-areas.spec.ts",
@@ -20930,7 +20930,7 @@
       "to": [
         "tests/block-links.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/documents/link-titles, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import, modules/import-export/git-export, modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Use a guarded spread to include the optional row ID in block link requests. Use startsWith for literal string checks in place of anchored regular expressions."
+      "note": "Local main keeps its test imports after module splits (modules/documents/link-titles, modules/document-model/markdown, modules/document-model/markdown-import, modules/import-export/markdown, modules/import-export/markdown-import, modules/import-export/git-export, modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Use a guarded spread to include the optional row ID in block link requests. Use startsWith for literal string checks in place of anchored regular expressions. no-fixed-sleep: Waits with a zero timer set after the plugin's own instead of a 5 ms sleep."
     },
     {
       "from": "tests/block-turn.test.ts",
@@ -20949,7 +20949,7 @@
       "to": [
         "tests/browser/ai-ask-suggestions.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/ask-suggestions.ts, modules/ai/ask-suggestions.ts). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Wait for all panel animations to finish or cancel before screenshots and settle mock shutdown separately so teardown preserves the test result."
+      "note": "Local main keeps its test imports after module splits (modules/shared/ask-suggestions.ts, modules/ai/ask-suggestions.ts). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Wait for all panel animations to finish or cancel before screenshots and settle mock shutdown separately so teardown preserves the test result. no-fixed-sleep: Waits for signals (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/chunked-upload.spec.ts",
@@ -20973,7 +20973,7 @@
       "to": [
         "tests/browser/database-phone.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/device-ai.spec.ts",
@@ -20997,7 +20997,7 @@
       "to": [
         "tests/browser/phone-shell-gestures.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe-pref.ts). Only import paths and grouping differ. Install the edge log and conditional native bridge and check the log before reading its length."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe-pref.ts). Only import paths and grouping differ. Install the edge log and conditional native bridge and check the log before reading its length. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/side-panel.spec.ts",
@@ -21007,7 +21007,7 @@
       "to": [
         "tests/browser/side-panel.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/settings-kit/ui/side-panel.tsx, modules/app-shell/ui/side-panel.tsx). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle the optional notebook focus click separately from the required insertion and image checks."
+      "note": "Local main keeps its test imports after module splits (modules/settings-kit/ui/side-panel.tsx, modules/app-shell/ui/side-panel.tsx). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle the optional notebook focus click separately from the required insertion and image checks. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/caldav-attendees-1035.test.ts",
@@ -22103,7 +22103,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/instance-settings.spec.ts",
@@ -22159,7 +22159,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/feature-modules.spec.ts",
@@ -22167,7 +22167,7 @@
       "to": [
         "tests/browser/feature-modules.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Handle the confirmation when shared demo content exists and verify each switch turns off before checking the saved settings. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Handle the confirmation when shared demo content exists and verify each switch turns off before checking the saved settings. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/chrome-cursor.spec.ts",
@@ -22310,7 +22310,7 @@
       "to": [
         "tests/browser/ai-ask-panel.spec.ts"
       ],
-      "note": "Use the platform modifier for Ask, comments, focus mode, presentation and search, matching the default keymap on macOS and other systems. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use the platform modifier for Ask, comments, focus mode, presentation and search, matching the default keymap on macOS and other systems. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for a route held until the spec releases it, a held answer stream written piece by piece (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/keyboard-shortcuts-search.spec.ts",
@@ -22454,7 +22454,7 @@
       "to": [
         "tests/browser/record-floating-menus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/text-menu-long-press.spec.ts",
@@ -22496,7 +22496,7 @@
       "to": [
         "tests/browser/admin-push.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/diagnostics-copy.spec.ts",
@@ -22528,7 +22528,7 @@
       "to": [
         "tests/browser/sidebar-phone.spec.ts"
       ],
-      "note": "Wait for the reordered sidebar rows to finish moving before measuring the next touch drag. The DOM order changes before the rows reach their final positions. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Wait for the reordered sidebar rows to finish moving before measuring the next touch drag. The DOM order changes before the rows reach their final positions. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/subspace-order.spec.ts",
@@ -22544,7 +22544,7 @@
       "to": [
         "tests/browser/setup-link.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/csv-export-view.spec.ts",
@@ -22596,7 +22596,7 @@
       "to": [
         "tests/browser/slash-menu-touch.spec.ts"
       ],
-      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu."
+      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/print-options.spec.ts",
@@ -22787,7 +22787,7 @@
       "to": [
         "tests/browser/sheet-numbers.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/sheet-database.spec.ts",
@@ -22808,7 +22808,7 @@
       "to": [
         "tests/browser/sheet-to-table.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/record-quick-edits.spec.ts",
@@ -22818,7 +22818,7 @@
       "to": [
         "tests/browser/record-quick-edits.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Use the browser timer signature and keep the captured ten-second polls callable across page evaluations. Require the command response and return null on failure of only the subsequent three-second page GET wait."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Use the browser timer signature and keep the captured ten-second polls callable across page evaluations. Require the command response and return null on failure of only the subsequent three-second page GET wait. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/workflow-templates.spec.ts",
@@ -22918,7 +22918,7 @@
       "to": [
         "tests/browser/ux-feel.spec.ts"
       ],
-      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/word-import.test.ts",
@@ -23000,7 +23000,7 @@
       "to": [
         "tests/browser/journal-continued.spec.ts"
       ],
-      "note": "Check the ISO continuation date and move to the end of the task on macOS. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Check the ISO continuation date and move to the end of the task on macOS. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/journal-days.spec.ts",
@@ -23035,7 +23035,7 @@
       "to": [
         "tests/browser/sidebar-half-screen.spec.ts"
       ],
-      "note": "Press the configured Mod+Alt+B shortcut on macOS and Ctrl-based desktops."
+      "note": "Press the configured Mod+Alt+B shortcut on macOS and Ctrl-based desktops. no-fixed-sleep: Waits for the request or page state itself (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/table-scroll.spec.ts",
@@ -23043,7 +23043,7 @@
       "to": [
         "tests/browser/table-scroll.spec.ts"
       ],
-      "note": "Send the horizontal delta Cocoa delivers to Chromium for Shift + wheel on macOS. Keep all scrollbar, wheel and caret assertions. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Send the horizontal delta Cocoa delivers to Chromium for Shift + wheel on macOS. Keep all scrollbar, wheel and caret assertions. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/toolbar-inline-code.spec.ts",
@@ -23131,7 +23131,7 @@
       "to": [
         "tests/browser/inline-comments.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. HTML and SVG elements both expose focus. Store and read the copied comment link through a local string property. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. HTML and SVG elements both expose focus. Store and read the copied comment link through a local string property. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for signals (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/linked-databases.spec.ts",
@@ -37297,7 +37297,7 @@
       "to": [
         "tests/cluster-runtime.test.ts"
       ],
-      "note": "Exercise graceful shutdown using the Node HTTP adapter. Type the existing global retry clock and OpeningState slots while preserving the readiness failure, retry loop and restoration."
+      "note": "Exercise graceful shutdown using the Node HTTP adapter. Type the existing global retry clock and OpeningState slots while preserving the readiness failure, retry loop and restoration. no-fixed-sleep: Awaits the readiness retry's promise (flowplanStepRetrying) instead of polling with sleeps."
     },
     {
       "from": "tests/e2e-build.test.ts",
@@ -37691,7 +37691,7 @@
       "to": [
         "tests/browser/viewer-dialogs.spec.ts"
       ],
-      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value."
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "modules/settings/ui/admin/reports.tsx",
@@ -38120,7 +38120,7 @@
       "to": [
         "tests/browser/home-scroll-top.spec.ts"
       ],
-      "note": "Measure the hydrated Home grid once the recent card is enabled. Retrying a disabled click scrolls the card to the centre before the history test starts. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Measure the hydrated Home grid once the recent card is enabled. Retrying a disabled click scrolls the card to the centre before the history test starts. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/touch-no-shift.spec.ts",
@@ -38160,7 +38160,7 @@
       "to": [
         "tests/browser/settings-start.spec.ts"
       ],
-      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration."
+      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/helpers/numbers-fixture.ts",
@@ -38178,7 +38178,7 @@
       "to": [
         "tests/browser/drawing-touch-shield.spec.ts"
       ],
-      "note": "Check the next swipe against the position held when the drawing returns to view. During a fling the shield undoes a scripted scroll to zero before the swipe. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the TipTap editor before insertion and block inspection, and type the hit log and click counter locally. Record every click and focus target, require the editor and check editability on the actual active element. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Check the next swipe against the position held when the drawing returns to view. During a fling the shield undoes a scripted scroll to zero before the swipe. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the TipTap editor before insertion and block inspection, and type the hit log and click counter locally. Record every click and focus target, require the editor and check editability on the actual active element. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "modules/databases/ui/database-timeline.tsx",
@@ -38297,7 +38297,7 @@
       "to": [
         "tests/browser/block-menu-placement.spec.ts"
       ],
-      "note": "Measure the desktop menu row against its 2rem minimum and padded line height, keep it below touch size and wait for focus to enter the flyout. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Measure the desktop menu row against its 2rem minimum and padded line height, keep it below touch size and wait for focus to enter the flyout. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/checklist-view.spec.ts",
@@ -38361,7 +38361,7 @@
       "to": [
         "tests/browser/drag-fluidity.spec.ts"
       ],
-      "note": "Check that releasing a reordered Home widget clears the dragging state even when the handle moved in the DOM. HTML and SVG elements both expose dataset. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the drag counters, reset all observed keys and preserve the pointer listener’s assignment result. Read data-row-id directly from Element while counting row rectangle measurements."
+      "note": "Check that releasing a reordered Home widget clears the dragging state even when the handle moved in the DOM. HTML and SVG elements both expose dataset. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the drag counters, reset all observed keys and preserve the pointer listener’s assignment result. Read data-row-id directly from Element while counting row rectangle measurements. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/edge-swipe-overlay.spec.ts",
@@ -38369,7 +38369,7 @@
       "to": [
         "tests/browser/edge-swipe-overlay.spec.ts"
       ],
-      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check."
+      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/editor-extras.spec.ts",
@@ -38401,7 +38401,7 @@
       "to": [
         "tests/browser/formatted-text.spec.ts"
       ],
-      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use platform caret and word shortcuts, wait for the caret after typing and verify the selection and toolbar before formatting or linking. Restore animation frames after the link save so the delay does not affect record focus. Locate the record editor inside its property dialog. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/home-tasks-widget.spec.ts",
@@ -38587,7 +38587,7 @@
       "to": [
         "tests/browser/upload-progress.spec.ts"
       ],
-      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point. Use createdResult in Playwright setup to check that page.create returns a string ID. Require the editor root while retaining the optional editor HTML fallback and check inline CSS support before styling the placeholder. Settle continuation of the held upload route so a closed request does not interrupt the progress checks."
+      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point. Use createdResult in Playwright setup to check that page.create returns a string ID. Require the editor root while retaining the optional editor HTML fallback and check inline CSS support before styling the placeholder. Settle continuation of the held upload route so a closed request does not interrupt the progress checks. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/workspace-order.spec.ts",
@@ -41012,7 +41012,7 @@
       "to": [
         "tests/browser/record-sub-pages.spec.ts"
       ],
-      "note": "Wait for the source page title and verify the first destination is the active listbox option before pressing Enter. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the toast count, settle only a close click racing with dismissal and still require disappearance within 15 seconds before screenshots."
+      "note": "Wait for the source page title and verify the first destination is the active listbox option before pressing Enter. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the toast count, settle only a close click racing with dismissal and still require disappearance within 15 seconds before screenshots. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/table-column-resize.spec.ts",
@@ -41827,7 +41827,7 @@
       "to": [
         "tests/idempotency.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional Idempotency-Key header. Type posted commands, validate the actual multipart file and OpenAPI paths, and inspect raw replay and secret responses with the same stream and retry timings."
+      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the optional Idempotency-Key header. Type posted commands, validate the actual multipart file and OpenAPI paths, and inspect raw replay and secret responses with the same stream and retry timings. no-fixed-sleep: Waits for the handler to start and the body to be read (promises) instead of sleeps."
     },
     {
       "from": "tests/image-library.test.ts",
@@ -42157,7 +42157,7 @@
       "to": [
         "tests/native-memory-1054.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. no-fixed-sleep: Awaits the file-text child's exit (fileTextChildEnded) instead of polling with sleeps."
     },
     {
       "from": "tests/nested-tags-1045.test.ts",
@@ -42447,7 +42447,7 @@
       "to": [
         "tests/purge-used-files.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Require a string action in purge-used-files act input while preserving fields for page.delete, page.purge, trash.empty and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Require a string action in purge-used-files act input while preserving fields for page.delete, page.purge, trash.empty and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. no-fixed-sleep: Checks the upload right after the command: its cleanup runs after the commit, before the command returns."
     },
     {
       "from": "tests/push-test.test.ts",
@@ -42727,7 +42727,7 @@
       "to": [
         "tests/storage-local-cache.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Read the health response directly and compare its raw cache limit, bucket file count and byte count with local state."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Read the health response directly and compare its raw cache limit, bucket file count and byte count with local state. no-fixed-sleep: Waits for the storage queue's rounds and the start's restore (storageSettled, storageHydrated) instead of polling with sleeps."
     },
     {
       "from": "tests/study-hidden-filter.test.ts",
@@ -43275,7 +43275,7 @@
       "to": [
         "tests/browser/option-picker.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/pages-to-records.spec.ts",
@@ -43299,7 +43299,7 @@
       "to": [
         "tests/browser/pointer-drag.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/record-property-order.spec.ts",
@@ -43347,7 +43347,7 @@
       "to": [
         "tests/browser/sheet-drag.spec.ts"
       ],
-      "note": "Playwright infers the navigation callback argument types. Share the native back state log and require the navigation API for progress and back calls."
+      "note": "Playwright infers the navigation callback argument types. Share the native back state log and require the navigation API for progress and back calls. no-fixed-sleep: Waits for the page's next frames, the page clock (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/study-occlusion-zoom.spec.ts",
@@ -43355,7 +43355,7 @@
       "to": [
         "tests/browser/study-occlusion-zoom.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose style. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "HTML and SVG elements both expose style. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/tasks-to-database.spec.ts",
@@ -43379,7 +43379,7 @@
       "to": [
         "tests/browser/touch-fluidity.spec.ts"
       ],
-      "note": "Keep the page creation result type on the helper return signature. Document already declares startViewTransition for the typeof check. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the haptic, press, box, overlay and fade logs and resolve the exposed press callback when notified. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Keep the page creation result type on the helper return signature. Document already declares startViewTransition for the typeof check. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the haptic, press, box, overlay and fade logs and resolve the exposed press callback when notified. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/trash-loading.spec.ts",
@@ -43876,7 +43876,7 @@
       "to": [
         "tests/cluster-shared-state.test.ts"
       ],
-      "note": "Drop redundant casts because TypeScript already infers InstanceType<typeof HttpError> and z.ZodError. Narrow failed job outcomes and validate raw HTTP, Zod and plain errors before comparing their status, text and paths. Keep Redis fallback logging and waits."
+      "note": "Drop redundant casts because TypeScript already infers InstanceType<typeof HttpError> and z.ZodError. Narrow failed job outcomes and validate raw HTTP, Zod and plain errors before comparing their status, text and paths. Keep Redis fallback logging and waits. no-fixed-sleep: Awaits launched jobs through launchJob's schedule parameter; no pause after giving back a Redis slot (same connection, in order)."
     },
     {
       "from": "tests/comments-module.test.ts",
@@ -43942,7 +43942,7 @@
       "to": [
         "tests/fullscreen.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element."
+      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element. no-fixed-sleep: Waits one turn (setImmediate) instead of 10 ms for the refused promise's catch."
     },
     {
       "from": "tests/image-markup-edit.test.ts",
@@ -44394,7 +44394,7 @@
       "to": [
         "tests/browser/android-ime-chip.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for key commands and IME replacement ranges in Playwright setup. Distinguish element and text caret nodes and require an Element clone before replacing chip links."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for key commands and IME replacement ranges in Playwright setup. Distinguish element and text caret nodes and require an Element clone before replacing chip links. no-fixed-sleep: Waits for the editor's document change (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/ask-ai-plan.spec.ts",
@@ -44410,7 +44410,7 @@
       "to": [
         "tests/browser/automations-task.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/calls-view.spec.ts",
@@ -44418,7 +44418,7 @@
       "to": [
         "tests/browser/calls-view.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/capture-improve.spec.ts",
@@ -44434,7 +44434,7 @@
       "to": [
         "tests/browser/center-page.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create, row.create, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/chat-channel-settings.spec.ts",
@@ -44538,7 +44538,7 @@
       "to": [
         "tests/browser/drawing-eink.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for touch force and pen pressure, retaining explicit zero force in Playwright setup. Require the TipTap editor on the selected ProseMirror element before inserting the test paragraphs. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for touch force and pen pressure, retaining explicit zero force in Playwright setup. Require the TipTap editor on the selected ProseMirror element before inserting the test paragraphs. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/drawing-palm.spec.ts",
@@ -44546,7 +44546,7 @@
       "to": [
         "tests/browser/drawing-palm.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the TipTap editor on the selected ProseMirror element before inserting the test paragraphs. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the TipTap editor on the selected ProseMirror element before inserting the test paragraphs. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/drawing-tablet-scroll.spec.ts",
@@ -44554,7 +44554,7 @@
       "to": [
         "tests/browser/drawing-tablet-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the TipTap editor on the selected ProseMirror element before inserting the test paragraphs. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the TipTap editor on the selected ProseMirror element before inserting the test paragraphs. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/e2ee.spec.ts",
@@ -44578,7 +44578,7 @@
       "to": [
         "tests/browser/feature-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/form-internal.spec.ts",
@@ -44594,7 +44594,7 @@
       "to": [
         "tests/browser/forward-swipe.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the typed edge, forward and haptic logs with the app bridge and check them in each page evaluation."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the typed edge, forward and haptic logs with the app bridge and check them in each page evaluation. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/frame-tabs.spec.ts",
@@ -44694,7 +44694,7 @@
       "to": [
         "tests/browser/library-books.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, page.import, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create, page.import, and space.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/library-home.spec.ts",
@@ -44742,7 +44742,7 @@
       "to": [
         "tests/browser/mobile-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Share typed touchmove counters across event capture, snapshot and reset, preserving the reset return value. Keep the scroll reset when focus is null and after a successful blur. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Share typed touchmove counters across event capture, snapshot and reset, preserving the reset return value. Keep the scroll reset when focus is null and after a successful blur. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/my-tasks-everywhere.spec.ts",
@@ -44816,7 +44816,7 @@
       "to": [
         "tests/browser/notification-format.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -44904,7 +44904,7 @@
       "to": [
         "tests/browser/page-scroll-top.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/page-switch.spec.ts",
@@ -44920,7 +44920,7 @@
       "to": [
         "tests/browser/page-tabs.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/page-text-edge.spec.ts",
@@ -45090,7 +45090,7 @@
       "to": [
         "tests/browser/study-ai.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/study-card-actions.spec.ts",
@@ -45106,7 +45106,7 @@
       "to": [
         "tests/browser/study-handwriting.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/study-occlusion.spec.ts",
@@ -45114,7 +45114,7 @@
       "to": [
         "tests/browser/study-occlusion.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/study-offline.spec.ts",
@@ -45122,7 +45122,7 @@
       "to": [
         "tests/browser/study-offline.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature in the deck fixture."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature in the deck fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/study-optimize.spec.ts",
@@ -45130,7 +45130,7 @@
       "to": [
         "tests/browser/study-optimize.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/study-phase2.spec.ts",
@@ -45172,7 +45172,7 @@
       "to": [
         "tests/browser/table-mobile-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/table-scrollbar-hover.spec.ts",
@@ -45180,7 +45180,7 @@
       "to": [
         "tests/browser/table-scrollbar-hover.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the Chromium executable path in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/tag-mention.spec.ts",
@@ -45212,7 +45212,7 @@
       "to": [
         "tests/browser/touch-hold-drag.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/voice-rooms.spec.ts",
@@ -45268,7 +45268,7 @@
       "to": [
         "tests/browser/workspace-library.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "modules/notebooks/ui/notebook-view.tsx",
@@ -45486,7 +45486,7 @@
       "to": [
         "tests/browser/ai-model-policy.spec.ts"
       ],
-      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Require a string action on forwarded command inputs and keep the payload intact. Settle removal of the user AI rule during teardown so a failed reset preserves the policy test result."
+      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Require a string action on forwarded command inputs and keep the payload intact. Settle removal of the user AI rule during teardown so a failed reset preserves the policy test result. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/calendar-wizard.spec.ts",
@@ -45526,7 +45526,7 @@
       "to": [
         "tests/browser/image-selection-touch.spec.ts"
       ],
-      "note": "Use guarded object spreads for the image upload row ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use guarded object spreads for the image upload row ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/list-title-width.spec.ts",
@@ -45594,7 +45594,7 @@
       "to": [
         "tests/browser/ai-model-choice.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Settle group policy cleanup before the instance model reset in both scenarios so either cleanup can fail without masking the model assertions."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Settle group policy cleanup before the instance model reset in both scenarios so either cleanup can fail without masking the model assertions. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/ai-page-list-links.spec.ts",
@@ -46108,7 +46108,7 @@
       "to": [
         "tests/browser/form-description-format.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/form-files.spec.ts",
@@ -46504,7 +46504,7 @@
       "to": [
         "tests/browser/optimistic-cells.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/outline-close-sticky.spec.ts",
@@ -46704,7 +46704,7 @@
       "to": [
         "tests/browser/record-page-outline.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/record-pages.spec.ts",
@@ -46736,7 +46736,7 @@
       "to": [
         "tests/browser/record-sticky-heading.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/record-to-page.spec.ts",
@@ -46752,7 +46752,7 @@
       "to": [
         "tests/browser/record-toolbar-dock.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/required-field.spec.ts",
@@ -46818,7 +46818,7 @@
       "to": [
         "tests/browser/settings-usage.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle quota cleanup before restoring the limits URL so both resets are attempted and the usage checks determine the outcome."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle quota cleanup before restoring the limits URL so both resets are attempted and the usage checks determine the outcome. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/share-publish-reason.spec.ts",
@@ -49326,7 +49326,7 @@
       "to": [
         "tests/helpers/fake-s3.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Return undefined explicitly after each synchronous S3 response so each request receives one reply."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Return undefined explicitly after each synchronous S3 response so each request receives one reply. no-fixed-sleep: Emits \"answered\" per request so tests can wait for the bucket instead of polling."
     },
     {
       "from": "tests/helpers/move-source-server.ts",
@@ -49362,7 +49362,7 @@
       "to": [
         "tests/metrics.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause."
     },
     {
       "from": "tests/processes.test.ts",
@@ -49370,7 +49370,7 @@
       "to": [
         "tests/processes.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for bus messages (limit, presence, a later message) instead of fixed pauses."
     },
     {
       "from": "tests/proxy-auth-peer.test.ts",
@@ -49426,7 +49426,7 @@
       "to": [
         "tests/storage.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits for the storage queue's rounds (storageSettled) instead of polling with sleeps."
     },
     {
       "from": "tests/tls-trust.test.ts",
@@ -49743,7 +49743,7 @@
       "to": [
         "tests/pg-failover.test.ts"
       ],
-      "note": "Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type the existing pool response rows, query timeout and rejection metadata. Keep all retry, rollback, connection and real backend checks. Use unconnected pg.Client and pg.Pool subclasses with typed in-memory query results, tracked releases and overridden acquisition and shutdown so failover tests exercise a compatible pool without opening a connection."
+      "note": "Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type the existing pool response rows, query timeout and rejection metadata. Keep all retry, rollback, connection and real backend checks. Use unconnected pg.Client and pg.Pool subclasses with typed in-memory query results, tracked releases and overridden acquisition and shutdown so failover tests exercise a compatible pool without opening a connection. no-fixed-sleep: Holds the three transactions open with a barrier instead of 5 ms sleeps."
     },
     {
       "from": "tests/server-restart.test.ts",
@@ -52840,7 +52840,7 @@
       "to": [
         "tests/browser/android-markdown-marks.spec.ts"
       ],
-      "note": "Narrow the caret node to an Element or its parent before recapturing the Gboard replacement range."
+      "note": "Narrow the caret node to an Element or its parent before recapturing the Gboard replacement range. no-fixed-sleep: Waits for the editor's document change (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/emoji-suggest.spec.ts",
@@ -52848,7 +52848,7 @@
       "to": [
         "tests/browser/emoji-suggest.spec.ts"
       ],
-      "note": "Require the editor before focusing and selecting the emoji comment range."
+      "note": "Require the editor before focusing and selecting the emoji comment range. no-fixed-sleep: Waits for the editor's document change (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/image-annotate.spec.ts",
@@ -54678,7 +54678,7 @@
       "to": [
         "tests/db-driver.test.ts"
       ],
-      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks."
+      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock, the next turn on SQLite."
     },
     {
       "from": "tests/number-unit.test.ts",
@@ -71723,7 +71723,7 @@
       "to": [
         "tests/db-restore-leftover.test.ts"
       ],
-      "note": "Read the live user name from the optional SQLite row directly and preserve the missing row result."
+      "note": "Read the live user name from the optional SQLite row directly and preserve the missing row result. no-fixed-sleep: Moves Date 5 ms with mock.timers instead of sleeping for a distinct safety folder name."
     },
     {
       "from": "tests/db-rows-383.test.ts",
@@ -76327,6 +76327,62 @@
         "modules/settings/ui/admin/general.tsx"
       ],
       "note": "GeneralSection defines options directly and leaves optional caching to the React Compiler."
+    },
+    {
+      "from": "tests/browser/android-typing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/android-typing.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for the editor's document change (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/block-drop-line.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-drop-line.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/group-limits.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/group-limits.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/image-markup-zoom.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-markup-zoom.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for the end of its animations, the page clock (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/push-test.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/push-test.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/study-anki.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-anki.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/unconfirmed-deletion.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/unconfirmed-deletion.spec.ts"
+      ],
+      "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses."
     }
   ]
 }

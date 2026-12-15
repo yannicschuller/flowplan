@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // #256: a document table wider than the page showed a horizontal scrollbar
 // that could not be dragged or clicked (Edge on Windows, classic
@@ -176,7 +177,7 @@ test("published: a wide table scrolls in its own box, not the whole page", async
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
     for (let i = 1; i <= 12; i++) {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x - (from.x - 20) * (i / 12), y: from.y + i / 4 }] });
-      await visitor.waitForTimeout(16);
+      await nextFrame(visitor);
     }
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);
@@ -206,7 +207,7 @@ test("on a phone a swipe over a wide table in the editor scrolls it", async ({ p
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x - (from.x - 20) * (i / 12), y: from.y + i / 4 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);

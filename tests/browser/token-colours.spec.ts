@@ -3,6 +3,7 @@ import { FORM_CHOICE, FORM_CHOICE_INPUT, FORM_QUESTION, PRIMARY } from "../../mo
 import { SURVEY_ACCENTS } from "../../modules/forms/ui/survey-accents";
 import { RESTORE_DONE_ICON, STORAGE_PARTS } from "../../modules/admin/ui/admin-parts";
 import { sampleClasses } from "./colour-samples";
+import { animationsDone } from "./frame-signals";
 
 // Rendered colours and fonts after the token sweep (#702 #703 #704 #707
 // #709 #713 #714 #715 #724 #736 #739): the samples are added to the running
@@ -172,7 +173,7 @@ test("the survey keeps its colour on hover; form radios keep their size (#715)",
     await setTheme(page, theme);
     await page.mouse.move(0, 0);
     await page.locator("#s-survey").hover();
-    await page.waitForTimeout(300);
+    await animationsDone(page.locator("#s-survey"));
     const hovered = parse(await styleOf(page, "s-survey", "background-color")).rgb;
     // Green, not the app's accent.
     expect(hovered[1], `${theme} ${hovered}`).toBeGreaterThan(hovered[2]);
