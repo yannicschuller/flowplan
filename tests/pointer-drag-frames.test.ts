@@ -1,7 +1,7 @@
 // #777: a drag samples the pointer on every event, but hit-tests, tells
 // the caller (onMove) and moves its copy at most once per animation frame;
 // the release flushes a frame still waiting, so the caller has seen the
-// last position before onDrop. In a small DOM with hand-run frames.
+// last position before onDrop. In a small DOM with happy-dom's frames.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
@@ -56,21 +56,23 @@ test("frameBatch: one run per frame however often it is asked, a flush runs a wa
   assert.equal(batch.pending, false);
 });
 
+const nextFrame = () => new Promise<void>((resolve) => setImmediate(resolve));
+
 function dom() {
   const window = new Window({ width: 800, height: 600 });
-  const frames = fakeFrames();
   const keys = ["window", "document", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "HTMLElement", "HTMLTableRowElement", "HTMLTableCellElement"] as const;
   const saved = Object.fromEntries(keys.map((key) => [key, globalThis[key]] as const));
-  Object.assign(globalThis, {
+  const browser = {
     window,
     document: window.document,
     getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: frames.schedule,
-    cancelAnimationFrame: frames.unschedule,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     HTMLElement: window.HTMLElement,
     HTMLTableRowElement: window.HTMLTableRowElement,
     HTMLTableCellElement: window.HTMLTableCellElement,
-  });
+  };
+  for (const [key, value] of Object.entries(browser)) Object.assign(globalThis, { [key]: value });
   const handle = document.createElement("button");
   const card = document.createElement("div");
   card.appendChild(handle);
@@ -86,7 +88,6 @@ function dom() {
     window.dispatchEvent(new window.PointerEvent(type, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, cancelable: true }));
   return {
     window,
-    frames,
     handle,
     card,
     pointer,
@@ -98,7 +99,7 @@ function dom() {
   };
 }
 
-test("startPointerDrag: onMove and the copy's transform at most once per frame, with the latest point", () => {
+test("startPointerDrag: onMove and the copy's transform at most once per frame, with the latest point", async () => {
   const d = dom();
   try {
     const moves: DragPoint[] = [];
@@ -119,17 +120,17 @@ test("startPointerDrag: onMove and the copy's transform at most once per frame, 
     assert.equal(moves.length, 1);
     assert.equal(d.hits(), hitsBefore, "no hit test per event");
     assert.equal(preview.style.transform, placed, "the copy moves with the frame");
-    d.frames.run();
+    await nextFrame();
     assert.equal(moves.length, 2, "one onMove for the frame");
     assert.deepEqual([moves[1].x, moves[1].y], [190, 140], "with the latest point");
     assert.notEqual(preview.style.transform, placed);
     // A frame without a new point tells nothing.
-    d.frames.run();
+    await nextFrame();
     assert.equal(moves.length, 2);
     // Ten frames of moves: ten onMoves at most.
     for (let f = 0; f < 10; f++) {
       for (let i = 0; i < 3; i++) d.pointer("pointermove", 200 + f * 10 + i, 150);
-      d.frames.run();
+      await nextFrame();
     }
     assert.equal(moves.length, 12);
     assert.equal(dropped, null);
@@ -138,7 +139,7 @@ test("startPointerDrag: onMove and the copy's transform at most once per frame, 
   }
 });
 
-test("startPointerDrag: the release flushes the waiting frame before onDrop", () => {
+test("startPointerDrag: the release flushes the waiting frame before onDrop", async () => {
   const d = dom();
   try {
     const log: string[] = [];
@@ -150,21 +151,21 @@ test("startPointerDrag: the release flushes the waiting frame before onDrop", ()
       },
     );
     d.pointer("pointermove", 110, 100);
-    d.frames.run();
+    await nextFrame();
     d.pointer("pointermove", 150, 130);
     d.pointer("pointermove", 180, 160);
     // Let go before the frame came.
     d.pointer("pointerup", 180, 160);
     assert.deepEqual(log, ["move 110,100", "move 180,160", "drop 180,160"]);
     // Nothing runs after the drop.
-    d.frames.run();
+    await nextFrame();
     assert.equal(log.length, 3);
   } finally {
     d.restore();
   }
 });
 
-test("startPointerDrag: Escape drops the waiting frame and cancels", () => {
+test("startPointerDrag: Escape drops the waiting frame and cancels", async () => {
   const d = dom();
   try {
     const log: string[] = [];
@@ -175,7 +176,7 @@ test("startPointerDrag: Escape drops the waiting frame and cancels", () => {
     d.pointer("pointermove", 110, 100);
     d.pointer("pointermove", 150, 100);
     d.window.dispatchEvent(new d.window.KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
-    d.frames.run();
+    await nextFrame();
     assert.deepEqual(log, ["move", "cancel"]);
   } finally {
     d.restore();

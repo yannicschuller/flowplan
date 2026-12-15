@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Window } from "happy-dom";
 import {
   easeInOutCubic,
   easeOutCubic,
@@ -56,13 +57,16 @@ test("reduced motion guard follows the media query and is on without a window", 
   );
 });
 
-test("reduced motion guard reads window.matchMedia, not a global of the same name", () => {
+test("reduced motion guard reads window.matchMedia, not a global of the same name", async () => {
   const g = globalThis as { window?: unknown; matchMedia?: unknown };
-  const had = { window: g.window, matchMedia: g.matchMedia };
+  const had = { window: g.window };
+  const media = new Window();
+  const globals = { matchMedia: media.matchMedia.bind(media) };
+  const before = Object.entries(globals).map(([key]) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   try {
     // Without a window (Node, the server) motion is off, whatever a global says.
     delete g.window;
-    g.matchMedia = () => ({ matches: false });
+    for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     assert.equal(prefersReducedMotion(), true);
     // With a window its media query decides.
     g.window = { matchMedia: () => ({ matches: false }) };
@@ -74,8 +78,11 @@ test("reduced motion guard reads window.matchMedia, not a global of the same nam
   } finally {
     if (had.window === undefined) delete g.window;
     else g.window = had.window;
-    if (had.matchMedia === undefined) delete g.matchMedia;
-    else g.matchMedia = had.matchMedia;
+    for (const [key, descriptor] of before) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await media.happyDOM.close();
   }
 });
 

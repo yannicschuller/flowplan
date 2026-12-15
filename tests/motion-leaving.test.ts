@@ -5,13 +5,18 @@ import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 
 const win = new Window();
-Object.assign(globalThis, { window: win, document: win.document, HTMLElement: win.HTMLElement, Element: win.Element, Node: win.Node });
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-// Motion is allowed: no reduced-motion preference (prefersReducedMotion reads
-// window.matchMedia; the global alias is for code that calls it directly).
-const allowMotion = () => ({ matches: false });
-Object.assign(win, { matchMedia: allowMotion });
-Object.assign(globalThis, { matchMedia: allowMotion });
+// Motion is allowed: happy-dom's matchMedia has no reduced-motion preference (read
+// through window.matchMedia; the global alias is for code that calls it directly).
+const browser = {
+  window: win,
+  document: win.document,
+  HTMLElement: win.HTMLElement,
+  Element: win.Element,
+  Node: win.Node,
+  matchMedia: win.matchMedia.bind(win),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [key, value] of Object.entries(browser)) Object.assign(globalThis, { [key]: value });
 const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
