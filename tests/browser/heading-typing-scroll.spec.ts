@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
+type KeyboardViewport = { height: number | null };
+
 // #789: typing a new heading on an iPhone (the app's WKWebView), the page
 // jumped somewhere else with every letter and the heading went out of view;
 // in a paragraph it stayed still. The heading's link symbol (#88) sits after
@@ -17,7 +19,7 @@ async function fakeIosKeyboard(page: Page) {
     const real = window.visualViewport;
     if (!real) return;
     const target = new EventTarget();
-    const state: { height: number | null } = { height: null };
+    const state: KeyboardViewport = { height: null };
     const fake = new Proxy(target, {
       get(obj, key) {
         if (key === "height") return state.height ?? real.height;

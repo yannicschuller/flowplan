@@ -48,17 +48,15 @@ const shape = (id: number, ph: string, paras: PptParagraph[]) =>
 // so that it differs from the order of the part names.
 export async function pptx(slides: PptSlide[], options: { order?: number[]; media?: Record<string, Buffer>; extra?: Record<string, string | Buffer> } = {}) {
   const order = options.order ?? slides.map((_, i) => i);
-  const entries: Record<string, string | Buffer> = {
+  const packageParts = {
     "[Content_Types].xml": `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
     "_rels/.rels": `<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
     "ppt/presentation.xml": `<?xml version="1.0"?><p:presentation ${PML}><p:sldIdLst>${order.map((i, n) => `<p:sldId id="${256 + n}" r:id="rId${i + 10}"/>`).join("")}</p:sldIdLst></p:presentation>`,
     "ppt/_rels/presentation.xml.rels": `<?xml version="1.0"?><Relationships xmlns="${PKG}">${slides
       .map((_, i) => `<Relationship Id="rId${i + 10}" Type="${REL}/slide" Target="slides/slide${i + 1}.xml"/>`)
       .join("")}<Relationship Id="rId1" Type="${REL}/slideMaster" Target="slideMasters/slideMaster1.xml"/></Relationships>`,
-    ...options.media,
-    ...options.extra,
   };
-  for (const [name, data] of Object.entries(options.media ?? {})) entries[name] = data;
+  const slideParts: Record<string, string> = {};
   slides.forEach((s, i) => {
     const n = i + 1;
     let id = 2;
@@ -77,16 +75,16 @@ export async function pptx(slides: PptSlide[], options: { order?: number[]; medi
       // The slide number placeholder: layout, never content.
       shape(id++, `<p:ph type="sldNum" idx="12"/>`, [String(n)]),
     ].join("");
-    entries[`ppt/slides/slide${n}.xml`] =
+    slideParts[`ppt/slides/slide${n}.xml`] =
       `<?xml version="1.0"?><p:sld ${PML}${s.hidden ? ` show="0"` : ""}><p:cSld><p:bg><p:bgPr><a:blipFill><a:blip r:embed="rBg"/></a:blipFill></p:bgPr></p:bg><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${tree}</p:spTree></p:cSld></p:sld>`;
-    entries[`ppt/slides/_rels/slide${n}.xml.rels`] = `<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rLayout" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rBg" Type="${REL}/image" Target="../media/background.png"/>${(s.pictures ?? [])
+    slideParts[`ppt/slides/_rels/slide${n}.xml.rels`] = `<?xml version="1.0"?><Relationships xmlns="${PKG}"><Relationship Id="rLayout" Type="${REL}/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rBg" Type="${REL}/image" Target="../media/background.png"/>${(s.pictures ?? [])
       .map((p, k) => `<Relationship Id="rImg${k}" Type="${REL}/image" Target="../media/${p}"/>`)
       .join("")}${s.notes ? `<Relationship Id="rNotes" Type="${REL}/notesSlide" Target="../notesSlides/notesSlide${n}.xml"/>` : ""}</Relationships>`;
     if (s.notes)
-      entries[`ppt/notesSlides/notesSlide${n}.xml`] =
+      slideParts[`ppt/notesSlides/notesSlide${n}.xml`] =
         `<?xml version="1.0"?><p:notes ${PML}><p:cSld><p:spTree>${shape(2, `<p:ph type="sldImg"/>`, [])}${shape(3, `<p:ph type="body" idx="1"/>`, s.notes)}${shape(4, `<p:ph type="sldNum" idx="5"/>`, [String(n)])}</p:spTree></p:cSld></p:notes>`;
   });
-  return await zip(entries);
+  return await zip({ ...packageParts, ...options.media, ...options.extra, ...options.media, ...slideParts });
 }
 
 /* ---------- Word ---------- */

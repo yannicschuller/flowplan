@@ -262,7 +262,7 @@ function database() {
   };
   return { d, setMetrics, setAi, restore };
 }
-const LINKS: Record<string, string> = {
+const LINKS = {
   people: "#settings/instance/monitoring/people",
   requests: "#settings/instance/monitoring/traffic",
   ai: "#settings/instance/ai/ai-statistics",
@@ -274,6 +274,7 @@ const LINKS: Record<string, string> = {
   backups: "#settings/instance/storage/backup",
   background: "#settings/instance/monitoring/queues",
 };
+const hasLink = (id: string | null): id is keyof typeof LINKS => id !== null && Object.hasOwn(LINKS, id);
 // Into the middle of the screen: at the bottom edge the phone's tab bar would cover it.
 const centre = async (l: ReturnType<Page["locator"]>) => await l.evaluate((e) => e.scrollIntoView({ block: "center" }));
 const ids = (page: Page) => page.locator(".sv-glance-panel").evaluateAll((els) => els.map((e) => e.getAttribute("data-panel")));
@@ -328,7 +329,7 @@ test("an admin: live panels on top of the tiles, only what is on, each linked", 
     await expect(panels.first()).toBeVisible({ timeout: 30_000 });
     // Statistics on, AI not set up: the most important first.
     await expect.poll(() => ids(page)).toEqual(["people", "requests", "storage", "errors", "server", "accounts", "signins", "backups", "background"]);
-    for (const id of await ids(page)) await expect(instance.locator(`[data-panel="${id}"] h3 a`)).toHaveAttribute("href", LINKS[id!]);
+    for (const id of await ids(page)) await expect(instance.locator(`[data-panel="${id}"] h3 a`)).toHaveAttribute("href", hasLink(id) ? LINKS[id] : "");
     // Each a group named by its title, with a number and a chart that has words.
     // (The chart's own legend is a group with the same name: the panel by its id.)
     // First, across the whole grid: active people and the server's load in one chart.

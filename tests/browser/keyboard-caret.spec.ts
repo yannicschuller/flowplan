@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
+type KeyboardViewport = { height: number | null; offsetTop: number };
+
 // #181: typing on in a new document on an iPhone, the lines went behind the
 // on-screen keyboard and the text could not even be dragged up – until the
 // keyboard had been closed and opened again.
@@ -23,7 +25,7 @@ async function fakeIosKeyboard(page: Page, { safari = false } = {}) {
     const real = window.visualViewport;
     if (!real) return;
     const target = new EventTarget();
-    const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
+    const state: KeyboardViewport = { height: null, offsetTop: 0 };
     const fake = new Proxy(target, {
       get(obj, key) {
         if (key === "height") return state.height ?? real.height;

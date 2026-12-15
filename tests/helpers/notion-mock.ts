@@ -56,14 +56,14 @@ export async function notionMock(token: string) {
     return { type: "file", file: { url: `${base}/files/${value.file_upload.id}/${encodeURIComponent(upload.name)}`, expiry_time: "2099-01-01T00:00:00.000Z" } };
   };
 
-  function storeBlock(parent: string, input: Json): Json {
+  function storeBlock(parent: string, input: Json) {
     const id = randomUUID();
     const type = input.type as string;
     const { children: kids, ...data } = (input[type] || {}) as Json;
     if ("rich_text" in data) data.rich_text = richText(data.rich_text);
     if ("caption" in data) data.caption = richText(data.caption);
     if (type === "table_row") data.cells = (data.cells || []).map(richText);
-    const stored: Json = { object: "block", id, type, has_children: false, [type]: ["image", "file", "pdf", "video", "audio"].includes(type) ? { ...data, ...file(data) } : data };
+    const stored = { object: "block", id, type, has_children: false, [type]: ["image", "file", "pdf", "video", "audio"].includes(type) ? { ...data, ...file(data) } : data };
     blocks.set(bare(id), stored);
     addChild(parent, id);
     for (const kid of (kids as Json[]) || []) storeBlock(id, kid);
@@ -71,7 +71,7 @@ export async function notionMock(token: string) {
     return stored;
   }
 
-  function propertyValue(schema: Json, value: Json): Json {
+  function propertyValue(schema: Json, value: Json) {
     const type = schema.type as string;
     const data = value[type];
     switch (type) {
@@ -101,8 +101,9 @@ export async function notionMock(token: string) {
     return option.color;
   }
   const emptyValue = (schema: Json) => {
-    const empty: Record<string, unknown> = { title: [], rich_text: [], select: null, multi_select: [], files: [], relation: [], checkbox: false };
-    return { id: schema.id, type: schema.type, [schema.type]: schema.type in empty ? empty[schema.type] : null };
+    const empty = { title: [], rich_text: [], select: null, multi_select: [], files: [], relation: [], checkbox: false };
+    const hasEmpty = (type: string): type is keyof typeof empty => Object.hasOwn(empty, type);
+    return { id: schema.id, type: schema.type, [schema.type]: hasEmpty(schema.type) ? empty[schema.type] : null };
   };
   function schemaProperty(name: string, config: Json, id = name === "title" ? "title" : randomUUID().slice(0, 4)) {
     const type = Object.keys(config)[0];
@@ -114,16 +115,15 @@ export async function notionMock(token: string) {
   function createPage(body: Json) {
     const id = randomUUID();
     const parent = body.parent as Json;
-    let properties: Json;
+    const properties: Json = {};
     if (parent.type === "database_id") {
       const db = databases.get(bare(parent.database_id));
       if (!db) throw Object.assign(new Error("database"), { status: 404, code: "object_not_found" });
-      properties = {};
       for (const [name, schema] of Object.entries(db.properties as Record<string, Json>)) properties[name] = body.properties?.[name] ? propertyValue(schema, body.properties[name]) : emptyValue(schema);
       for (const name of Object.keys(body.properties || {})) if (!db.properties[name]) throw Object.assign(new Error(`no property ${name}`), { status: 400, code: "validation_error" });
     } else {
       if (!pages.has(bare(parent.page_id)) && !blocks.has(bare(parent.page_id))) throw Object.assign(new Error("parent"), { status: 404, code: "object_not_found" });
-      properties = { title: { id: "title", type: "title", title: richText(body.properties?.title?.title) } };
+      properties.title = { id: "title", type: "title", title: richText(body.properties?.title?.title) };
     }
     const page = {
       object: "page",

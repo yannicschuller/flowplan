@@ -18,7 +18,7 @@ const hasFlock = spawnSync("sh", ["-c", "command -v flock"]).status === 0;
 const realSleep = spawnSync("sh", ["-c", "command -v sleep"], { encoding: "utf8" }).stdout.trim() || "/bin/sleep";
 const skip = !hasFlock && "flock (util-linux) is not installed";
 
-const stubs: Record<string, string> = {
+const stubs = {
   sleep: `if [ "$1" = 1 ]; then echo try >> "$LOG.tries"; fi
 exec ${realSleep} "$@"`,
   id: `case "$1" in -u) echo 1000 ;; -g) echo 1000 ;; *) exit 1 ;; esac`,

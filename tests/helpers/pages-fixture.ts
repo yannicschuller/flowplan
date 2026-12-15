@@ -178,7 +178,7 @@ export function pagesParts(paragraphs: PagesParagraph[], options: PagesOptions =
     ...(attachments.length ? [pb.msg(9, ...attachments)] : []),
   ]);
   doc.unshift({ id: 1, type: 10000, message: pb.msg(3, pb.int(1, 10)), refs: [10] }, { id: 10, type: 2001, message: storage, refs: Object.values(STYLE_IDS) });
-  const iwa: Record<string, Buffer> = {
+  const iwa = {
     "Index/Document.iwa": options.documentIwa ?? iwaFile(doc),
     "Index/DocumentStylesheet.iwa": iwaFile(sheet),
     "Index/Metadata.iwa": iwaFile([{ id: 2, type: 11006, message: Buffer.concat([pb.int(1, 1), ...datas]) }]),

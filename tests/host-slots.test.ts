@@ -40,7 +40,7 @@ const slots = (tag: string) => ({ SidePanel: tag }) as never;
 
 test("hosts: without a registration loadHost throws at once with the error that names the registration file", () => {
   for (const name of ["editor", "databaseView"] as const) {
-    let returned: unknown = "nothing";
+    let returned: ReturnType<typeof loadHost> | "nothing" = "nothing";
     assert.throws(
       () => {
         returned = loadHost(name);

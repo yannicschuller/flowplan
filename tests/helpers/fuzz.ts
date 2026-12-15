@@ -326,7 +326,7 @@ function delegatedFields(root: string, name: string): string[] {
 }
 
 // Actions the fuzzer leaves out, and why.
-export const SKIPPED_ACTIONS: Record<string, string> = {
+export const SKIPPED_ACTIONS = {
   // Deletes the acting account; it is restored by nothing cheap.
   "account.delete": "deletes the actor",
   // Fits FSRS parameters for up to half a minute by design (#344).
@@ -619,8 +619,7 @@ async function timed(run: () => Promise<Response>, timeoutMs: number): Promise<A
 }
 
 function sessionRequest(actor: Actor, path: string, body: BodyInit, contentType: string | null, extra: Record<string, string> = {}) {
-  const headers: Record<string, string> = { origin: APP_URL, cookie: `flowplan_session=${actor.token}`, ...extra };
-  if (contentType !== null) headers["content-type"] = contentType;
+  const headers = { origin: APP_URL, cookie: `flowplan_session=${actor.token}`, ...extra, ...(contentType !== null && { "content-type": contentType }) };
   return new Request(`${APP_URL}/api/${path}`, { method: "POST", body, headers });
 }
 async function general(req: Request, path: string[]) {
@@ -809,7 +808,9 @@ async function actionSpecs(world: World, rng: Rng, report: (f: Finding) => void,
   return specs.filter((s) => !only || only(s.action));
 }
 
-export function commandPayload(gen: Gen, world: World, spec: ActionSpec, globalFields: string[]): { entries: Entry[]; text: string } {
+type CommandPayload = { entries: Entry[]; text: string };
+
+export function commandPayload(gen: Gen, world: World, spec: ActionSpec, globalFields: string[]): CommandPayload {
   const r = gen.rng;
   const entries: Entry[] = [["action", q(spec.action)]];
   const structural = r.int(100);
@@ -994,8 +995,10 @@ function uploadCase(r: Rng, world: World): UploadCase {
   if (broken === 9) body = Buffer.from("not a form at all");
   return { label: `purpose=${purpose ?? "-"} layout=${layout} broken=${broken}`, body, contentType, fields };
 }
+type LengthHeader = { "content-length"?: string };
+
 // The size the body states: mostly true, sometimes missing or a lie.
-function lengthHeader(r: Rng, body: Buffer): Record<string, string> {
+function lengthHeader(r: Rng, body: Buffer): LengthHeader {
   const roll = r.int(40);
   if (roll === 0) return {};
   if (roll === 1) return { "content-length": "0" };
@@ -1124,7 +1127,9 @@ export async function fuzzUploads(world: World, options: { seed: number; count: 
   return result;
 }
 
-function captureCase(r: Rng, world: World): { label: string; body: Buffer; contentType: string | null } {
+type CaptureCase = { label: string; body: Buffer; contentType: string | null };
+
+function captureCase(r: Rng, world: World): CaptureCase {
   const gen = new Gen(r, () => ({ own: world.ids.own, other: world.ids.other, all: [...world.ids.own, ...world.ids.other] }));
   const pick = (own: string[], other: string[]) => (r.chance(0.6) ? r.pick(own) : r.chance(0.6) ? r.pick(other) : r.pick([randomUuid(r), "inbox", "", "x"]));
   const fields: Record<string, string> = {};
@@ -1203,8 +1208,7 @@ export async function fuzzForms(world: World, options: { seed: number; count: nu
       contentType = r.pick(["application/json", "application/json", "text/plain", null]);
     }
     const signedIn = r.chance(0.3) ? r.pick(Object.values(world.actors)) : null;
-    const headers: Record<string, string> = { origin: APP_URL, ...lengthHeader(r, body), ...(!!contentType && { "content-type": contentType }) };
-    if (signedIn) headers.cookie = `flowplan_session=${signedIn.token}`;
+    const headers = { origin: APP_URL, ...lengthHeader(r, body), ...(!!contentType && { "content-type": contentType }), ...(signedIn && { cookie: `flowplan_session=${signedIn.token}` }) };
     const label = `${multipartBody ? "multipart" : "json"} ${signedIn ? signedIn.role : "anonymous"} ${short(payload, 400)} (${body.length} bytes)`;
     const before = await records();
     const req = new Request(`${APP_URL}/api/forms/${token}`, { method: "POST", body: new Uint8Array(body), headers });

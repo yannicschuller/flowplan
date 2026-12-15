@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
 
+type KeyboardViewport = { height: number | null; offsetTop: number };
+
 // #120: on a touch phone the formatting toolbar that docks above the
 // on-screen keyboard ends with "Tastatur ausblenden". It ends the input (the
 // keyboard closes), the text stays; on a desktop the button does not exist.
@@ -85,7 +87,7 @@ async function fakeVisualViewport(page: Page) {
     const real = window.visualViewport;
     if (!real) return;
     const target = new EventTarget();
-    const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
+    const state: KeyboardViewport = { height: null, offsetTop: 0 };
     const fake = new Proxy(target, {
       get(obj, key) {
         if (key === "height") return state.height ?? real.height;

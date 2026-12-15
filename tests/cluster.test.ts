@@ -15,7 +15,7 @@ import { onPostgres } from "./helpers/backend";
 import { startFakeRedis } from "./helpers/fake-redis";
 import { within } from "./helpers/within";
 import { clusterConfigProblems, clusterMode, requireClusterConfig } from "../modules/platform/cluster/config";
-import { RedisClient, encodeCommand, parseReply, parseRedisUrl } from "../modules/platform/cluster/redis";
+import { RedisClient, encodeCommand, parseReply, parseRedisUrl, type RedisValue } from "../modules/platform/cluster/redis";
 import { createPostgresDb, postgresPrepare, postgresTimeouts } from "../modules/platform/db-driver/postgres";
 import { postgresSchema, postgresSessionUrl } from "../modules/platform/db-driver/context";
 
@@ -151,7 +151,7 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
       // Connections drop (a Redis restart): commands work again, the
       // subscriber subscribes again.
       fake.dropConnections();
-      let pong: unknown = null;
+      let pong: RedisValue = null;
       for (let i = 0; i < 100 && pong !== "PONG"; i++) {
         const [reply] = await Promise.allSettled([client.command("PING")]);
         pong = reply.status === "fulfilled" ? reply.value : null;

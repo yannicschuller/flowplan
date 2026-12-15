@@ -1,6 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 
+type KeyboardViewport = { height: number | null; offsetTop: number };
+
 // #307: in the iPad app, writing a note with the docked on-screen keyboard,
 // the top bar (breadcrumb, saving state) sometimes went out of view above the
 // screen. iOS keeps the layout at its full height and, when the caret would
@@ -23,7 +25,7 @@ async function fakeIosKeyboard(page: Page) {
     const real = window.visualViewport;
     if (!real) return;
     const target = new EventTarget();
-    const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
+    const state: KeyboardViewport = { height: null, offsetTop: 0 };
     const fake = new Proxy(target, {
       get(obj, key) {
         if (key === "height") return state.height ?? real.height;

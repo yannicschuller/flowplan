@@ -22,8 +22,12 @@ test("the blob id is git's", () => {
 });
 
 test("identical, recorded and accepted, changed or deleted without a record, stale record", () => {
-  const files: Record<string, Buffer | null> = { "tests/a.test.ts": A, "tests/b.test.ts": B, "tests/c.test.ts": null };
-  const read = (f: string) => files[f];
+  const files = new Map([
+    ["tests/a.test.ts", A],
+    ["tests/b.test.ts", B],
+    ["tests/c.test.ts", null],
+  ]);
+  const read = (f: string) => files.get(f);
   const bare = check(ledger, [], read);
   assert.equal(bare.same, 1);
   assert.deepEqual(kinds(bare), [
@@ -48,16 +52,24 @@ test("identical, recorded and accepted, changed or deleted without a record, sta
 test("an edit of a recorded test outside a sync is a problem until its note is accepted again", () => {
   const rewrites = [record("tests/b.test.ts")];
   const accepted = accept(ledger, rewrites, () => B, ["tests/b.test.ts"]);
-  const files: Record<string, Buffer> = { "tests/a.test.ts": A, "tests/b.test.ts": B2, "tests/c.test.ts": A };
-  const edited = check(accepted, rewrites, (f: string) => files[f]);
+  const files = new Map([
+    ["tests/a.test.ts", A],
+    ["tests/b.test.ts", B2],
+    ["tests/c.test.ts", A],
+  ]);
+  const edited = check(accepted, rewrites, (f: string) => files.get(f));
   assert.deepEqual(kinds(edited), [["tests/b.test.ts", "edited"]]);
-  assert.equal(check(accept(accepted, rewrites, (f: string) => files[f], ["tests/b.test.ts"]), rewrites, (f: string) => files[f]).problems.length, 0);
+  assert.equal(check(accept(accepted, rewrites, (f: string) => files.get(f), ["tests/b.test.ts"]), rewrites, (f: string) => files.get(f)).problems.length, 0);
 });
 
 test("a sync that changes upstream's version of a recorded test makes it a problem until it is accepted", () => {
   const rewrites = [record("tests/b.test.ts")];
-  const files: Record<string, Buffer> = { "tests/a.test.ts": A, "tests/b.test.ts": B, "tests/c.test.ts": A };
-  const read = (f: string) => files[f];
+  const files = new Map([
+    ["tests/a.test.ts", A],
+    ["tests/b.test.ts", B],
+    ["tests/c.test.ts", A],
+  ]);
+  const read = (f: string) => files.get(f);
   const before = accept(ledger, rewrites, read, ["tests/b.test.ts"]);
   // --write after the merge: new upstream blob, the acceptance kept.
   const after = { ...before, files: { ...before.files, "tests/b.test.ts": blobOf(A2) } };

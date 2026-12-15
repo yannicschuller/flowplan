@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
+type KeyboardViewport = { height: number | null; offsetTop: number };
+
 // The "Neue Seite" sheet on an iPhone: opened, the name has the focus and
 // the keyboard slides in. The sheet came out too high – its heading and the
 // name under the status bar, above the screen, and a large empty gap above
@@ -19,7 +21,7 @@ async function fakeIosKeyboard(page: Page) {
     const real = window.visualViewport;
     if (!real) return;
     const target = new EventTarget();
-    const state: { height: number | null; offsetTop: number } = { height: null, offsetTop: 0 };
+    const state: KeyboardViewport = { height: null, offsetTop: 0 };
     const fake = new Proxy(target, {
       get(obj, key) {
         if (key === "height") return state.height ?? real.height;

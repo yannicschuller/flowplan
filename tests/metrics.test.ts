@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import type { Identity } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
 import { tcpAddress } from "./helpers/tcp-address";
+import type { TokenUsage } from "../modules/ai/providers";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-metrics-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -173,7 +174,7 @@ test("AI tokens per day and feature; reported by the provider or estimated", asy
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
   try {
-    const counted: { input?: number; output?: number } = {};
+    const counted: TokenUsage = {};
     let text = "";
     for await (const piece of streamChat(
       { kind: "ollama", baseUrl: `http://127.0.0.1:${tcpAddress(server.address()).port}`, model: "m", trusted: true },

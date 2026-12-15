@@ -158,7 +158,7 @@ test("the filter panel is 640 px wide and scrolls within the window (#694)", asy
 
 test("page break and callout labels follow the interface language, also in print (#695)", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers it.");
-  const expected: Record<string, { pageBreak: string; caution: string; note: string }> = {
+  const expected = {
     // The languages the fork offers (modules/i18n/i18n.ts LOCALES).
     ja: { pageBreak: "改ページ", caution: "注意", note: "ノート" },
     en: { pageBreak: "Page break", caution: "Caution", note: "Note" },

@@ -579,7 +579,7 @@
       "to": [
         "tests/accent-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn."
     },
     {
       "from": "tests/account-create.test.ts",
@@ -922,7 +922,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal."
     },
     {
       "from": "tests/browser/offline-app.spec.ts",
@@ -1060,7 +1060,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging."
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging. Type the pong reply as RedisValue."
     },
     {
       "from": "tests/code-blocks.test.ts",
@@ -1383,7 +1383,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal."
     },
     {
       "from": "tests/helpers/migrate-fixture.ts",
@@ -16616,7 +16616,7 @@
       "to": [
         "tests/docker-data-lock.test.ts"
       ],
-      "note": "Flake fix: the fake node sets its TERM trap before it prints FAKE_NODE_SAY. The test sends SIGTERM as soon as it sees that line; with the trap set after the echo, a signal landing between the two killed the shell by the signal (exit -1 instead of FAKE_NODE_TERM_CODE 7). Use guarded spreads to include the Litestream S3 settings and the log file override. Use startsWith for literal string checks in place of anchored regular expressions. no-fixed-sleep: Event-driven until (fs.watch, run output); negative windows count the entrypoint's lock tries (sleep stub) instead of fixed pauses; stubs set their TERM trap before logging."
+      "note": "Flake fix: the fake node sets its TERM trap before it prints FAKE_NODE_SAY. The test sends SIGTERM as soon as it sees that line; with the trap set after the echo, a signal landing between the two killed the shell by the signal (exit -1 instead of FAKE_NODE_TERM_CODE 7). Use guarded spreads to include the Litestream S3 settings and the log file override. Use startsWith for literal string checks in place of anchored regular expressions. no-fixed-sleep: Event-driven until (fs.watch, run output); negative windows count the entrypoint's lock tries (sleep stub) instead of fixed pauses; stubs set their TERM trap before logging. Infer the stubs map from its literal."
     },
     {
       "from": "tests/capture-all-day-1038.test.ts",
@@ -22512,7 +22512,7 @@
       "to": [
         "tests/browser/heading-typing-scroll.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use Command+Right on macOS to reach the line end without scrolling the pane before measuring typing. Type the simulated keyboard handler locally and require it before changing the viewport. Require the editor and scroll pane and distinguish caret elements from text nodes during heading measurements."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use Command+Right on macOS to reach the line end without scrolling the pane before measuring typing. Type the simulated keyboard handler locally and require it before changing the viewport. Require the editor and scroll pane and distinguish caret elements from text nodes during heading measurements. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/onboarding-migration.spec.ts",
@@ -22596,7 +22596,7 @@
       "to": [
         "tests/browser/slash-menu-touch.spec.ts"
       ],
-      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/print-options.spec.ts",
@@ -22628,7 +22628,7 @@
       "to": [
         "tests/browser/keyboard-caret.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Playwright infers the keyboard callback argument types. Type the simulated keyboard handler locally and require it before changing the viewport. Narrow caret nodes and check editor and scroll pane access while preserving missing-selection measurements."
+      "note": "Expect the K-Note display name or fork link in the user interface. Playwright infers the keyboard callback argument types. Type the simulated keyboard handler locally and require it before changing the viewport. Narrow caret nodes and check editor and scroll pane access while preserving missing-selection measurements. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/text-menu-toolbar.spec.ts",
@@ -22750,7 +22750,7 @@
       "to": [
         "tests/browser/new-page-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Verify the sheet and footer both meet the keyboard-resized viewport edge without rounding away a fractional gap. Type the simulated keyboard handler locally and require it before changing the viewport."
+      "note": "Expect the K-Note display name or fork link in the user interface. Verify the sheet and footer both meet the keyboard-resized viewport edge without rounding away a fractional gap. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/workflow-picker-scroll.spec.ts",
@@ -22846,7 +22846,7 @@
       "to": [
         "tests/browser/hide-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport."
+      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/qr-labels.spec.ts",
@@ -37361,7 +37361,7 @@
       "to": [
         "tests/docker-user.test.ts"
       ],
-      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache."
+      "note": "Verify that the image ships the standalone Start output without requiring a writable application cache. Infer the stubs map from its literal."
     },
     {
       "from": "tests/helm-chart.test.ts",
@@ -38160,7 +38160,7 @@
       "to": [
         "tests/browser/settings-start.spec.ts"
       ],
-      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer LINKS from its literal and read it through an Object.hasOwn guard."
     },
     {
       "from": "tests/helpers/numbers-fixture.ts",
@@ -38441,7 +38441,7 @@
       "to": [
         "tests/browser/ipad-keyboard-topbar.spec.ts"
       ],
-      "note": "Check the first line as well as the current line under the shifted iPad top bar, including typing at the start of the document with the keyboard open. Check the simulated keyboard handler and the captured top bar samples in their separate evaluations. Narrow the caret node and require the editor only when selecting a line obscured by the top bar. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Check the first line as well as the current line under the shifted iPad top bar, including typing at the start of the document with the keyboard open. Check the simulated keyboard handler and the captured top bar samples in their separate evaluations. Narrow the caret node and require the editor only when selecting a line obscured by the top bar. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/journal-past-day.spec.ts",
@@ -43275,7 +43275,7 @@
       "to": [
         "tests/browser/option-picker.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type."
     },
     {
       "from": "tests/browser/pages-to-records.spec.ts",
@@ -45172,7 +45172,7 @@
       "to": [
         "tests/browser/table-mobile-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer the views from their literal."
     },
     {
       "from": "tests/browser/table-scrollbar-hover.spec.ts",
@@ -46720,7 +46720,7 @@
       "to": [
         "tests/browser/record-sections.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map."
     },
     {
       "from": "tests/browser/record-share.spec.ts",
@@ -49362,7 +49362,7 @@
       "to": [
         "tests/metrics.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause. Type the counted usage with the imported TokenUsage type."
     },
     {
       "from": "tests/processes.test.ts",
@@ -50106,7 +50106,7 @@
       "to": [
         "tests/browser/import-bookstack.spec.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the mocked BookStack items from their literal and answer 404 for a kind they do not own."
     },
     {
       "from": "tests/helpers/fake-redis.ts",
@@ -57597,6 +57597,30 @@
         "tests/helpers/workflow-setup.ts"
       ],
       "note": "Constrain act, TestNode, node, workflow, redraft and manual inputs. Infer space, check page IDs in makeDatabase and workflow, and validate raw get and draft responses for existing callers."
+    },
+    {
+      "from": "tests/helpers/office-fixtures.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office-fixtures.ts"
+      ],
+      "note": "Build the pptx package from an inferred literal of fixed parts and a separate map of slide parts, merged in the same key order (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "tests/helpers/pages-fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pages-fixture.ts"
+      ],
+      "note": "Infer the iwa map from its literal (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "tests/helpers/pdf-links.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pdf-links.ts"
+      ],
+      "note": "Build each outline item dictionary as one literal with conditional parts, in the same key order (anti-slop/no-known-value-widening)."
     },
     {
       "from": "tests/workflows-ai-title.test.ts",
@@ -76366,7 +76390,7 @@
       "to": [
         "tests/node-web-storage.test.ts"
       ],
-      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the plain values from their literal."
     },
     {
       "from": "tests/browser/android-typing.spec.ts",
