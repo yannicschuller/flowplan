@@ -438,8 +438,12 @@ function OwnText({ page, chapter, canEdit }: { page: Page; chapter: boolean; can
   const key = JSON.stringify([useQuerySession()?.accountId, page.workspace_id, page.id]);
   const [text, setText] = useState(() => texts.get(key) ?? null);
   // The kept one at once, the current one (edited meanwhile?) after it.
-  useEffect(() => {
+  const [textFor, setTextFor] = useState(key);
+  if (textFor !== key) {
+    setTextFor(key);
     setText(texts.get(key) ?? null);
+  }
+  useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/pages/${page.id}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : null))

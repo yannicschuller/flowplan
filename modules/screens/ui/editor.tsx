@@ -1494,30 +1494,31 @@ function TiptapSession({
   };
   // Who wrote what: the people behind the sessions, from the server (only
   // for people who may read the page); this session counts as oneself.
-  const loadAuthors = useCallback(async () => {
-    if (!editor || editor.isDestroyed) return;
+  const loadAuthors = useCallback(() => {
+    if (!editor || editor.isDestroyed) return Promise.resolve();
     authorFetch.current.at = Date.now();
     const params = new URLSearchParams({ page: pageId });
     if (rowId) params.set("row", rowId);
-    const response = await fetch(`/api/document-authors?${params}`, { cache: "no-store" });
-    if (!response.ok) throw new ApiError("Document authors unavailable", response.status);
-    const data = await response.json();
-    const names: Record<string, string> = Object.fromEntries(
-      (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
-    );
-    if (!names[userId]) names[userId] = bindings.names().get(userId) || t("Du", "You");
-    if (editor.isDestroyed) return;
-    setAuthorPeople(names);
-    editor.view.dispatch(
-      editor.state.tr.setMeta(authorshipKey, {
-        info: {
-          clients: data.clients,
-          self: { client: doc.clientID, userId },
-          names,
-          earlier: t("Früher geschrieben (vor der Aufzeichnung)", "Written earlier (before tracking)"),
-        },
-      }),
-    );
+    return fetch(`/api/document-authors?${params}`, { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) throw new ApiError("Document authors unavailable", response.status);
+      const data = await response.json();
+      const names: Record<string, string> = Object.fromEntries(
+        (data.people as { id: string; name: string }[]).map((p) => [p.id, p.name]),
+      );
+      if (!names[userId]) names[userId] = bindings.names().get(userId) || t("Du", "You");
+      if (editor.isDestroyed) return;
+      setAuthorPeople(names);
+      editor.view.dispatch(
+        editor.state.tr.setMeta(authorshipKey, {
+          info: {
+            clients: data.clients,
+            self: { client: doc.clientID, userId },
+            names,
+            earlier: t("Früher geschrieben (vor der Aufzeichnung)", "Written earlier (before tracking)"),
+          },
+        }),
+      );
+    });
   }, [editor, pageId, rowId, userId, doc, t, bindings]);
   const updateAuthorShares = useCallback(({ shares, unknown }: AuthorShares) => {
     setAuthorShares(shares);
@@ -1685,12 +1686,16 @@ function TiptapSession({
     editor.on("transaction", check);
     return stop;
   }, [editor, editable, pageId, rowId, embedded]);
+  const [authorsFor, setAuthorsFor] = useState({ authorsOn, editor });
+  if (authorsFor.authorsOn !== authorsOn || authorsFor.editor !== editor) {
+    setAuthorsFor({ authorsOn, editor });
+    if (!authorsOn && editor && !editor.isDestroyed) setAuthorShares([]);
+  }
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     if (!authorsOn) {
       if (authorshipKey.getState(editor.state)?.info)
         editor.view.dispatch(editor.state.tr.setMeta(authorshipKey, { info: null }));
-      setAuthorShares([]);
       return;
     }
     let active = true;
@@ -3346,10 +3351,8 @@ function TiptapSession({
     setSlashActive(Math.max(0, parentIndex));
   };
   // A typed query that matches nothing closes the menu ("und/oder").
-  useEffect(() => {
-    if (slash?.mode === "inline" && slash.query && !slashMatches.length)
-      setSlash(null);
-  }, [slash, slashMatches.length]);
+  if (slash?.mode === "inline" && slash.query && !slashMatches.length)
+    setSlash(null);
   // The menu stays next to the text while the page scrolls.
   useSubscription(() => {
     if (!slash) return () => {};

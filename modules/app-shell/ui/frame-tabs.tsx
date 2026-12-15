@@ -303,13 +303,17 @@ export function useFrameTabs({
   );
 
   const loadLayout = useEffectEvent((id: string, here: string | null) => load(id, here, valid));
+  const [enabledFor, setEnabledFor] = useState({ enabled, workspaceId });
+  if (enabledFor.enabled !== enabled || enabledFor.workspaceId !== workspaceId) {
+    setEnabledFor({ enabled, workspaceId });
+    if (!enabled) setLayout(null);
+  }
   // Starts (or stops) with the tabs; a workspace opened by other means
   // (a link into another workspace) brings its own layout.
   useLayoutEffect(() => {
     if (!enabled) {
       ref.current = null;
       owner.current = null;
-      setLayout(null);
       return;
     }
     if (ref.current && owner.current === workspaceId) return;

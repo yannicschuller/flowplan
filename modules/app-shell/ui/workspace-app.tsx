@@ -1083,9 +1083,7 @@ export default function WorkspaceApp({
     });
   }, [boot, myTasksFolded, postponeKey, signedOut]);
   // The share dialog loads with its first opening and stays mounted.
-  useEffect(() => {
-    if (share) setShareMounted(true);
-  }, [share]);
+  if (share && !shareMounted) setShareMounted(true);
   useWindowListener(PAGE_REMINDER_EVENT, (event) => setReminderFor((event as CustomEvent<PageReminderTarget>).detail));
   // A document known from the page tree, or a record in the address (its
   // own document): the editor (with TipTap) starts loading together with
@@ -1272,9 +1270,20 @@ export default function WorkspaceApp({
   const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
   // Pages of encrypted spaces carry no properties.
   const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace) as { encrypted?: number } | undefined)?.encrypted;
-  useEffect(() => {
+  const templateFieldsKey = { savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, workspaceId: boot.workspace.id };
+  const [templateFieldsFor, setTemplateFieldsFor] = useState(templateFieldsKey);
+  if (
+    templateFieldsFor.savedTemplate !== savedTemplate ||
+    templateFieldsFor.templateFieldsSpace !== templateFieldsSpace ||
+    templateFieldsFor.templateFieldsMeta !== templateFieldsMeta ||
+    templateFieldsFor.templateSpaceEncrypted !== templateSpaceEncrypted ||
+    templateFieldsFor.workspaceId !== boot.workspace.id
+  ) {
+    setTemplateFieldsFor(templateFieldsKey);
     setTemplateFields(null);
     setTemplateValues({});
+  }
+  useEffect(() => {
     if (!savedTemplate || !templateFieldsSpace || templateSpaceEncrypted) return;
     let live = true;
     api<{ properties: TemplatePropertyField[] }>("/api/command", {
@@ -2162,14 +2171,16 @@ export default function WorkspaceApp({
     pageId: string;
     value: SinceVisit | null;
   } | null>(null);
-  useEffect(() => {
-    if (!data) return;
-    setSince((current) =>
-      current?.pageId === data.page.id && !data.sinceVisit
-        ? current
-        : { pageId: data.page.id, value: data.sinceVisit || null },
-    );
-  }, [data]);
+  const [sinceFor, setSinceFor] = useState<typeof data>(null);
+  if (sinceFor !== data) {
+    setSinceFor(data);
+    if (data)
+      setSince((current) =>
+        current?.pageId === data.page.id && !data.sinceVisit
+          ? current
+          : { pageId: data.page.id, value: data.sinceVisit || null },
+      );
+  }
   // A page made offline as the views open it (#370): what the server will
   // create – a document (a template's text), a database with its fields,
   // views and the template's records, an empty board, a notebook with its
@@ -4372,9 +4383,11 @@ export default function WorkspaceApp({
   const [docListScreen, setDocListScreen] = useState(false);
   // The screen gives way to the drawer and to any other place opened
   // meanwhile (the tab bar, a link).
-  useEffect(() => {
+  const [docListMobile, setDocListMobile] = useState(mobile);
+  if (docListMobile !== mobile) {
+    setDocListMobile(mobile);
     if (mobile) setDocListScreen(false);
-  }, [mobile]);
+  }
   const [listLocation, setListLocation] = useState({ screen, pageId });
   if (listLocation.screen !== screen || listLocation.pageId !== pageId) {
     setListLocation({ screen, pageId });

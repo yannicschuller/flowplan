@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject, useMemo } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type RefObject, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretDown } from "@phosphor-icons/react";
@@ -258,9 +258,7 @@ export function useTagSuggest({
   const open = !!fragment && matches.length > 0 && dismissed !== fragment.start;
   const current = Math.min(active, Math.max(0, matches.length - 1));
   // A dismissed list comes back with the next `#`.
-  useEffect(() => {
-    if (!fragment && dismissed !== null) setDismissed(null);
-  }, [fragment, dismissed]);
+  if (!fragment && dismissed !== null) setDismissed(null);
   // After an insertion: the caret behind the token.
   useLayoutSync(() => {
     if (pendingCaret.current === null || !input.current) return;

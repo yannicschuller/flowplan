@@ -46,8 +46,9 @@ export function EncryptedPage({
   useEffect(() => {
     void loadIdentity(userId).catch((e) => reportError((e as Error).message));
   }, [userId]);
+  if (!state.unlocked && space !== "loading") setSpace("loading");
   useEffect(() => {
-    if (!state.unlocked) return setSpace("loading");
+    if (!state.unlocked) return;
     let alive = true;
     openSpace(spaceId)
       .then((open) => alive && setSpace(open ? "open" : "missing"))

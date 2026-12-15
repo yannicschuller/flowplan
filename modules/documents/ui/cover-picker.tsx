@@ -103,13 +103,15 @@ function CoverForm({
   // between; with a choice made, its base stays and saving says so.
   const live = pageAppearance(page);
   const touched = cover !== base.cover || position !== base.coverPosition;
-  useEffect(() => {
-    if (touched || (live.cover === base.cover && live.coverPosition === base.coverPosition)) return;
-    setBase(live);
-    setCover(live.cover);
-    setPosition(live.coverPosition);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live.cover, live.coverPosition]);
+  const [liveSeen, setLiveSeen] = useState({ cover: live.cover, coverPosition: live.coverPosition });
+  if (liveSeen.cover !== live.cover || liveSeen.coverPosition !== live.coverPosition) {
+    setLiveSeen({ cover: live.cover, coverPosition: live.coverPosition });
+    if (!touched && (live.cover !== base.cover || live.coverPosition !== base.coverPosition)) {
+      setBase(live);
+      setCover(live.cover);
+      setPosition(live.coverPosition);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [uploads, setUploads] = useState<PageImage[]>([]);

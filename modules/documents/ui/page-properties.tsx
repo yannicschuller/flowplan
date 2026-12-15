@@ -15,7 +15,7 @@
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   CalendarBlank,
@@ -182,10 +182,6 @@ export function PagePropertyBar({
   const chevronRef = useRef<HTMLButtonElement>(null);
   const propertyTrigger = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<"summary" | "chevron" | null>(null);
-  useEffect(() => {
-    setAdded([]);
-    setTagging(false);
-  }, [page.id]);
   useLayoutSync(() => {
     const target = fold.collapsed ? summaryRef.current : chevronRef.current;
     if (focusAfter.current !== (fold.collapsed ? "summary" : "chevron")) return;
@@ -195,8 +191,11 @@ export function PagePropertyBar({
   const ready = !!taxonomy && !!meta;
   const visibleCount = ready ? visibleProperties(taxonomy.properties, meta.values).length : 0;
   const stored = sessionChoices.get(choiceKey) ?? collapsedChoice ?? null;
-  if (fold.pageId !== page.id) setFold({ pageId: page.id, collapsed: null, moved: false });
-  else if (ready && (fold.collapsed === null || (!fold.moved && fold.choice !== stored)))
+  if (fold.pageId !== page.id) {
+    setFold({ pageId: page.id, collapsed: null, moved: false });
+    setAdded([]);
+    setTagging(false);
+  } else if (ready && (fold.collapsed === null || (!fold.moved && fold.choice !== stored)))
     setFold({ ...fold, collapsed: isBarCollapsed(stored, visibleCount), choice: stored });
   if (!taxonomy || !meta) return null;
   const tags = meta.tags.map((tid) => everything!.tags.find((x) => x.id === tid)).filter((x): x is PageTag => !!x);

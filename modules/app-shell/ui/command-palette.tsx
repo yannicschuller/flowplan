@@ -9,7 +9,7 @@
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { displayDateTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
-import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffectEvent, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   BookmarkSimple,
   CalendarX,
@@ -410,9 +410,11 @@ function PaletteBody({
   const previewItem = activeItem?.kind === "recent" || activeItem?.kind === "result" ? activeItem : null;
   const showPreview = roomForPreview && preview && previewItem;
   // The highlight starts at the top whenever the rows change.
-  useEffect(() => {
+  const [activeFor, setActiveFor] = useState({ query, searchResults, kind, space, noDays });
+  if (activeFor.query !== query || activeFor.searchResults !== searchResults || activeFor.kind !== kind || activeFor.space !== space || activeFor.noDays !== noDays) {
+    setActiveFor({ query, searchResults, kind, space, noDays });
     setActive(0);
-  }, [query, searchResults, kind, space, noDays]);
+  }
   // The highlighted row stays in view. Only the list scrolls, and only once
   // the highlight has moved: scrollIntoView() on every render laid out the
   // whole page behind the dialog while it opened and with every key typed

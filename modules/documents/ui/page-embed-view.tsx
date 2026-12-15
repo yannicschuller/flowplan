@@ -322,8 +322,12 @@ function EmbedPicker({
   useLayoutSync(() => {
     if (!pageId) input.current?.focus({ preventScroll: true });
   }, [pageId]);
-  useEffect(() => {
+  const [outlineFor, setOutlineFor] = useState(chosen);
+  if (outlineFor !== chosen) {
+    setOutlineFor(chosen);
     setOutline(null);
+  }
+  useEffect(() => {
     if (!chosen) return;
     let alive = true;
     fetchEmbed(chosen, "", "", undefined, true)
