@@ -12,6 +12,8 @@ import { instanceSettings } from "./instance-settings";
 import { contentLocale, ct } from "./content-locale";
 import { translate, type Locale } from "./i18n";
 import { localizedMessage } from "./i18n-errors";
+import { notificationBody } from "./notification-body";
+import { userClockHours } from "./user-clock";
 import { userLocale } from "./user-locale";
 import { notificationOn } from "./notification-kinds";
 import { notificationUrl } from "./page-location";
@@ -394,6 +396,8 @@ export async function queueNotificationDigests(now = Date.now()) {
     id: string;
     user_id: string;
     body: string;
+    subtype: string | null;
+    params: string | null;
     markup: string | null;
     page_id: string | null;
     row_id: string | null;
@@ -403,7 +407,7 @@ export async function queueNotificationDigests(now = Date.now()) {
     email: string;
     name: string;
   }>(
-    `SELECT n.id,n.user_id,n.body,n.markup,n.page_id,n.row_id,n.thread_id,n.link,n.kind,u.email,u.name FROM notifications n
+    `SELECT n.id,n.user_id,n.body,n.subtype,n.params,n.markup,n.page_id,n.row_id,n.thread_id,n.link,n.kind,u.email,u.name FROM notifications n
      JOIN users u ON u.id=n.user_id
      WHERE n.read_at IS NULL AND n.emailed_at IS NULL AND n.created_at<=? AND u.disabled=0 AND u.demo_until IS NULL
        AND u.email LIKE '%@%'
@@ -422,7 +426,9 @@ export async function queueNotificationDigests(now = Date.now()) {
       const first = items[0];
       const locale = await userLocale(first.user_id);
       const t = translate(locale);
-      const body = async (n: (typeof items)[number]) => localizedMessage((await locked(n)) ? LOCKED_NOTICE : n.body, locale);
+      // A date reminder's date in the person's language and clock (#1157).
+      const hours = await userClockHours(first.user_id, locale);
+      const body = async (n: (typeof items)[number]) => ((await locked(n)) ? localizedMessage(LOCKED_NOTICE, locale) : notificationBody(n, locale, hours));
       const link = (n: (typeof items)[number]) =>
         n.page_id
           ? `${url}/#page=${n.page_id}${n.row_id ? `&row=${n.row_id}` : ""}${n.thread_id ? `&thread=${n.thread_id}` : ""}`

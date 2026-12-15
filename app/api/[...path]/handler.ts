@@ -501,7 +501,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path.length === 1 && path[0] === "notifications")
-      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1" }), {
+      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1", acceptLanguage: req.headers.get("accept-language") }), {
         headers: { "Cache-Control": "no-store" },
       });
     // Tags and property definitions of pages (#70); /api/tags/<id> also

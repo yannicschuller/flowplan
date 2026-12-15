@@ -15,7 +15,8 @@
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
 import { contentLocale } from "./content-locale";
-import { localizedMessage } from "./i18n-errors";
+import { notificationBody } from "./notification-body";
+import { userClockHours } from "./user-clock";
 import { notificationOn } from "./notification-kinds";
 import { notificationUrl } from "./page-location";
 import { pageRole } from "./permissions";
@@ -36,11 +37,12 @@ const toSql = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice
 // `since`: server time (ISO 8601 or milliseconds, lib/offline-changes.ts
 // parseSince); notifications from that second on, the app drops the ones it
 // already knows by their id.
-export async function notificationFeed(user: Identity, since: number | null, options: { pushOnly?: boolean } = {}) {
+export async function notificationFeed(user: Identity, since: number | null, options: { pushOnly?: boolean; acceptLanguage?: string | null } = {}) {
   const rows = await all<{
     id: string;
     kind: string | null;
     subtype: string | null;
+    params: string | null;
     body: string | null;
     page_id: string | null;
     row_id: string | null;
@@ -50,7 +52,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
     created_at: string;
     push: number;
   }>(
-    `SELECT n.id,n.kind,n.subtype,n.body,n.page_id,n.row_id,n.thread_id,n.link,n.read_at,n.created_at,
+    `SELECT n.id,n.kind,n.subtype,n.params,n.body,n.page_id,n.row_id,n.thread_id,n.link,n.read_at,n.created_at,
        ${notificationOn("push", "n.user_id", "n.kind")} push
      FROM notifications n WHERE n.user_id=? AND ${options.pushOnly ? "(n.push_only IS NULL OR (n.kind='chat' AND COALESCE(n.subtype,'')<>'call_ring'))" : "n.push_only IS NULL"} ${since === null ? "" : "AND n.created_at>=?"}
      ORDER BY n.created_at DESC, n.seq DESC LIMIT ?`,
@@ -60,6 +62,8 @@ export async function notificationFeed(user: Identity, since: number | null, opt
     (await one<{ n: number }>("SELECT COUNT(*) n FROM notifications WHERE user_id=? AND read_at IS NULL AND push_only IS NULL", user.id))?.n || 0,
   );
   const locale = contentLocale();
+  // A date reminder's date in the request's language and the person's clock (#1157).
+  const hours = await userClockHours(user.id, locale, options.acceptLanguage);
   const pages = new Map<string, Page | null>();
   const pageOf = async (pid: string) => {
     if (!pages.has(pid)) {
@@ -97,7 +101,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
         id: n.id,
         kind: n.kind,
         subtype: n.subtype || null,
-        text: localizedMessage(secret ? LOCKED_NOTICE : n.body || "", locale).slice(0, 300),
+        text: (secret ? notificationBody({ body: LOCKED_NOTICE }, locale, hours) : notificationBody(n, locale, hours)).slice(0, 300),
         detail: detail.slice(0, 120),
         url: gone ? "/#inbox" : notificationUrl(n),
         createdAt: toIso(n.created_at),

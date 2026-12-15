@@ -1,0 +1,28 @@
+// A notification's text for one reader outside the inbox – push, the
+// desktop app's feed, chat apps, e-mail. The stored German `body`, in the
+// reader's language (lib/i18n-errors.ts localizedMessage); a date
+// property's reminder (#1157) is written anew from its params, so its date
+// reads in the reader's language and clock ("Dec 16, 2026, 8:00 AM" in
+// English with 12 hours) instead of the server's German. Notifications
+// stored before the raw date was kept (params without `value`) keep their
+// text.
+import { formatDateValueFor } from "./date-values";
+import { localizedMessage } from "./i18n-errors";
+import { localeTag, type Locale } from "./i18n";
+import { notificationParams } from "./notification-display";
+import type { ClockHours } from "./clock-pref";
+
+type Stored = { body: string | null; subtype?: string | null; params?: string | null };
+
+// The German text of a date reminder with its date in `tag` and `hours`;
+// null where the notification is none or carries no raw date.
+export function dateReminderText(n: Pick<Stored, "subtype" | "params">, tag: string, hours: ClockHours): string | null {
+  if (n.subtype !== "date_reminder") return null;
+  const p = notificationParams({ params: n.params ?? null });
+  if (!p.value || !p.zone) return null;
+  return `Erinnerung: „${p.record || "Ohne Titel"}“ – ${p.field}: ${formatDateValueFor(p.value, p.zone, tag, hours)}`;
+}
+
+export function notificationBody(n: Stored, locale: Locale, hours: ClockHours): string {
+  return localizedMessage(dateReminderText(n, localeTag(locale), hours) ?? (n.body || ""), locale);
+}

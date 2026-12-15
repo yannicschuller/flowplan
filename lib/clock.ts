@@ -1,5 +1,6 @@
 import { DEFAULT_CLOCK, clockHours, clockPrefOf, languageHours, regionalHours24, withClock, type ClockHours, type ClockPref } from "./clock-pref";
 import { LOCALE_TAG } from "./locale-tag";
+import { formatDateValueFor } from "./date-values";
 
 // "Uhrzeit" (#986, lib/clock-pref.ts) in the browser: the person's choice
 // (from the bootstrap and the settings), the device's clock where an app
@@ -92,4 +93,10 @@ export const clockVersion = () => version;
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("flowplan:clock", changed);
   window.addEventListener("languagechange", changed);
+}
+
+// A date value (a date reminder's, #1157) in the page's language and the
+// person's clock.
+export function formatDateValueHere(value: string, zone: string): string {
+  return formatDateValueFor(value, zone, LOCALE_TAG, currentClockHours(LOCALE_TAG));
 }
