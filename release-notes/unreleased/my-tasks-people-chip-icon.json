@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Meine Aufgaben: Personen-Chips zeigen kein Typ-Symbol mehr vor den Avataren – Avatare oder Initialen sagen genug. Alle anderen Chips behalten ihr Symbol; ebenso in der Board-Ansicht und im Widget der Startseite.",
+  "en": "My tasks: person chips no longer show a type icon in front of the avatars – avatars or initials say enough. All other chips keep their icon; the same on the board and in the start page's widget.",
+  "issues": [
+    1135
+  ]
+}
