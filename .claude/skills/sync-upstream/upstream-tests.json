@@ -3673,6 +3673,10 @@
       "upstream": "6436006d6183422fee92f9ea33afd6e79457ad20",
       "fork": "0f3eef17b312418e3e6508e546341fce08898a19"
     },
+    "tests/browser/offline-create-copy.spec.ts": {
+      "upstream": "1d99b4254765357203661e2976929dd67ef9c254",
+      "fork": "72c3d7629b908dcefde889095b8dcf334af132f2"
+    },
     "tests/browser/offline-create-record.spec.ts": {
       "upstream": "46e98e67a2ac5fd810823786f1c78a03f9aa11a1",
       "fork": "ff99402a44d4f431327e6bc09022350db0ad2cec"
@@ -3707,7 +3711,7 @@
     },
     "tests/browser/offline.spec.ts": {
       "upstream": "30ee5fd759ec9b0646880e892180df48e2900bb6",
-      "fork": "b19a70cc804f5a37fc62d33eca48481af2ee0546"
+      "fork": "44947517c2819506a9e27f84dd6b0faded845517"
     },
     "tests/browser/oidc-navigation.spec.ts": {
       "upstream": "ca4cdd2c8fa6c2e2c566fa251e1b066bdb8c5f60",
