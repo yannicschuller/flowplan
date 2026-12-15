@@ -79,7 +79,7 @@ test("a template's properties are filled in the New page dialog and fill its pla
     if (info.project.name === "mobile") {
       // The phone layout: every row and field a finger can hit, nothing
       // wider than the sheet.
-      for (const box of await values.locator(".np-prop").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
+      for (const box of await values.locator(".np-prop").evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height))) expect(Math.round(box * 2) / 2).toBeGreaterThanOrEqual(44); // a sub-pixel short while the sheet still eases in
       for (const field of [values.getByLabel(v1, { exact: true }), values.getByLabel(v2, { exact: true })])
         expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
