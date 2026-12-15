@@ -93,12 +93,13 @@
     {
       "from": "modules/editor-kit/heading-folds-plugin.ts",
       "names": [
-        "buildDecorations"
+        "buildDecorations",
+        "arrow"
       ],
       "to": [
         "modules/editor-kit/heading-folds-plugin.ts"
       ],
-      "note": "Folded block movement and nested heading decorations use the shared hides predicate for section boundaries."
+      "note": "Folded block movement and nested heading decorations use the shared hides predicate for section boundaries. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/ui/heading-folds.ts",
@@ -197,12 +198,13 @@
         "bundledFontFaces",
         "bundledFontFiles",
         "DEFAULT_FONTS",
-        "SLOT_CATEGORY"
+        "SLOT_CATEGORY",
+        "customFontId"
       ],
       "to": [
         "modules/appearance/theme-fonts.ts"
       ],
-      "note": "Generate bundled font CSS and the asset inventory from the same subset filenames. Check DEFAULT_FONTS and SLOT_CATEGORY with satisfies. (anti-slop/no-known-value-widening)"
+      "note": "Generate bundled font CSS and the asset inventory from the same subset filenames. Check DEFAULT_FONTS and SLOT_CATEGORY with satisfies. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/capture/ui/inbox-sort.tsx",
@@ -3645,12 +3647,14 @@
         "encryptedCount",
         "ownTaskPage",
         "desktopCaptureSave",
-        "captureUndo"
+        "captureUndo",
+        "reminderWall",
+        "propertyReminder"
       ],
       "to": [
         "modules/capture/desktop-capture.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); COALESCE(…)=0/1 stay sql`` fragments. Raw: desktopCaptureTargets' SELECT * FROM pages (read as a Page). Port an upstream SQL change into the query; the column names are the SQL's. Read query values before schema validation, check journal and saved record IDs, narrow cell and editor content values, and keep the transaction, publish and undo order."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); COALESCE(…)=0/1 stay sql`` fragments. Raw: desktopCaptureTargets' SELECT * FROM pages (read as a Page). Port an upstream SQL change into the query; the column names are the SQL's. Read query values before schema validation, check journal and saved record IDs, narrow cell and editor content values, and keep the transaction, publish and undo order. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/capture/inbound-mail.ts",
@@ -4123,12 +4127,13 @@
         "messageInput",
         "sameMessage",
         "notify",
-        "inlineCommentCommand"
+        "inlineCommentCommand",
+        "syncCommentMoves"
       ],
       "to": [
         "modules/comments/inline-comments.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over modules/platform/db-schema (inline_threads, inline_messages and inline_reactions stay in platform: document-model reads them); StoredThread and StoredMessage are gone (inferred rows; created_at read as text), the notification insert names the fields of notificationFields() instead of NOTIFICATION_FIELDS. Raw: none. Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over modules/platform/db-schema (inline_threads, inline_messages and inline_reactions stay in platform: document-model reads them); StoredThread and StoredMessage are gone (inferred rows; created_at read as text), the notification insert names the fields of notificationFields() instead of NOTIFICATION_FIELDS. Raw: none. Port an upstream SQL change into the query. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/comments/user-comment-margin.ts",
@@ -5567,12 +5572,14 @@
         "queueShareMail",
         "queueNotificationDigests",
         "flushMailQueue",
-        "mailStatus"
+        "mailStatus",
+        "queuedAttachments",
+        "threadingOf"
       ],
       "to": [
         "modules/notifications/mail.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the digest's email preference is notificationOn() of platform/notification-kinds.ts as sql.raw() over the qualified columns. Raw: SELECT 1 WHERE notificationOn(…) of queueShareMail (a SELECT without a table). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the digest's email preference is notificationOn() of platform/notification-kinds.ts as sql.raw() over the qualified columns. Raw: SELECT 1 WHERE notificationOn(…) of queueShareMail (a SELECT without a table). Port an upstream SQL change into the query. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/notifications/webhooks.ts",
@@ -9507,12 +9514,13 @@
     {
       "from": "modules/api/starter-templates.ts",
       "names": [
-        "applyStarterTemplate"
+        "applyStarterTemplate",
+        "applyTemplatePages"
       ],
       "to": [
         "modules/api/starter-templates.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema). Raw: nothing. Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema). Raw: nothing. Port an upstream SQL change into the query; the column names are the SQL's. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/api/my-task-move.ts",
@@ -12375,7 +12383,7 @@
       "to": [
         "modules/editor-kit/ui/issue-links.tsx"
       ],
-      "note": "Untangle: no re-export of issue-links-store.tsx (callers import the store's names from it, redirects.json); issueStateDecorations is no longer exported (only this file uses it). Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening)"
+      "note": "Untangle: no re-export of issue-links-store.tsx (callers import the store's names from it, redirects.json); issueStateDecorations is no longer exported (only this file uses it). Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/issues/ui/issue-provider.tsx",
@@ -40079,12 +40087,13 @@
       "from": "modules/home/ui/widgets.tsx",
       "names": [
         "RecentWidget",
-        "NotesWidget"
+        "NotesWidget",
+        "FocusWidget"
       ],
       "to": [
         "modules/home/ui/widgets.tsx"
       ],
-      "note": "Keep the recent pages and notes controls disabled until the dashboard clock is available. NotesWidget: Restart the save delay on edits and flush on blur, hide and unmount without double saves. Use command and error contracts, render the selected icon directly and narrow timestamps. Retain pending note flushes with the latest callback, distinguish local task refreshes and reconcile external periods. Refresh once at phase expiry without delaying ticks when handlers change."
+      "note": "Keep the recent pages and notes controls disabled until the dashboard clock is available. NotesWidget: Restart the save delay on edits and flush on blur, hide and unmount without double saves. Use command and error contracts, render the selected icon directly and narrow timestamps. Retain pending note flushes with the latest callback, distinguish local task refreshes and reconcile external periods. Refresh once at phase expiry without delaying ticks when handlers change. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/auth/ui/login.tsx",
@@ -49273,7 +49282,7 @@
       "to": [
         "modules/scheduling/ui/meeting-view.tsx"
       ],
-      "note": "Ignore superseded refreshes, release listeners and report join, command and clipboard failures."
+      "note": "Ignore superseded refreshes, release listeners and report join, command and clipboard failures. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/scheduling/ui/meeting-wizard.tsx",
@@ -52122,12 +52131,14 @@
     {
       "from": "modules/editor-kit/ui/metric-view.ts",
       "names": [
-        "mountMetric"
+        "mountMetric",
+        "parseMetric",
+        "MetricView"
       ],
       "to": [
         "modules/editor-kit/ui/metric-view.ts"
       ],
-      "note": "Handle failed metric reads and allow source retries without stale settings replacing current controls."
+      "note": "Handle failed metric reads and allow source retries without stale settings replacing current controls. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/ui/page-link-icons-store.tsx",
@@ -52145,23 +52156,25 @@
       "from": "modules/editor-kit/ui/plugin-block.ts",
       "names": [
         "pagePlugins",
-        "mountPluginBlock"
+        "mountPluginBlock",
+        "PluginBlockView"
       ],
       "to": [
         "modules/editor-kit/ui/plugin-block.ts"
       ],
-      "note": "Retry failed listings and guard loading and query failures against invalid responses and disposed frames."
+      "note": "Retry failed listings and guard loading and query failures against invalid responses and disposed frames. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/ui/workflow-button.ts",
       "names": [
         "request",
-        "mountWorkflowButton"
+        "mountWorkflowButton",
+        "WorkflowButtonView"
       ],
       "to": [
         "modules/editor-kit/ui/workflow-button.ts"
       ],
-      "note": "Keep synchronous validation and focus, show safe refusals, retry failed configuration and retain inputs after unsuccessful starts."
+      "note": "Keep synchronous validation and focus, show safe refusals, retry failed configuration and retain inputs after unsuccessful starts. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/ui/page-review.tsx",
@@ -73989,12 +74002,13 @@
     {
       "from": "modules/editor-kit/mermaid-render.ts",
       "names": [
-        "queue"
+        "queue",
+        "watchDiagramTheme"
       ],
       "to": [
         "modules/editor-kit/mermaid-render.ts"
       ],
-      "note": "Let a settled Mermaid render gate the next queued job."
+      "note": "Let a settled Mermaid render gate the next queued job. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/mermaid-render.ts",
@@ -74034,7 +74048,7 @@
       "to": [
         "modules/editor-kit/task-due-picker.ts"
       ],
-      "note": "Name the repeat attrs type. (anti-slop/no-known-value-widening)"
+      "note": "Name the repeat attrs type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/ui/comment-composer.tsx",
@@ -74054,7 +74068,7 @@
       "to": [
         "modules/editor-kit/ui/expand-viewer.tsx"
       ],
-      "note": "Route keyboard input through current viewer actions, render navigation buttons directly and release image measurement, zoom and pan listeners on cleanup. Read current zoom and pan state from the mounted wheel listener."
+      "note": "Route keyboard input through current viewer actions, render navigation buttons directly and release image measurement, zoom and pan listeners on cleanup. Read current zoom and pan state from the mounted wheel listener. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/ui/issue-links-store.tsx",
@@ -74104,7 +74118,7 @@
       "to": [
         "modules/editor-kit/ui/mermaid-editor.tsx"
       ],
-      "note": "Cancel diagram validation and preview rendering on cleanup."
+      "note": "Cancel diagram validation and preview rendering on cleanup. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/ui/slash-menu.tsx",
@@ -74211,12 +74225,15 @@
     {
       "from": "modules/settings-kit/history-nav.ts",
       "names": [
-        "NavigationEntry"
+        "NavigationEntry",
+        "follow",
+        "readTrail",
+        "rememberedTitle"
       ],
       "to": [
         "modules/settings-kit/history-nav.ts"
       ],
-      "note": "Replace the local entry declaration with the DOM navigation entry type."
+      "note": "Replace the local entry declaration with the DOM navigation entry type. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/settings-kit/history-nav.ts",
@@ -75576,12 +75593,13 @@
     {
       "from": "modules/editor-kit/ui/block-captions-view.ts",
       "names": [
-        "build"
+        "build",
+        "fill"
       ],
       "to": [
         "modules/editor-kit/ui/block-captions-view.ts"
       ],
-      "note": "Check the caption counters with satisfies Record<CaptionKind, number>. (anti-slop/no-known-value-widening)"
+      "note": "Check the caption counters with satisfies Record<CaptionKind, number>. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/editor-kit/ui/comment-body.tsx",
@@ -75601,7 +75619,7 @@
       "to": [
         "modules/editor-kit/ui/page-link-icons.tsx"
       ],
-      "note": "Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening)"
+      "note": "Type the previous link mark as Mark | null. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/files/ui/file-page-uploads.tsx",
@@ -78552,12 +78570,13 @@
       "from": "modules/appearance/personal-font.ts",
       "names": [
         "personalFontVariables",
-        "personalFontCss"
+        "personalFontCss",
+        "personalFontOf"
       ],
       "to": [
         "modules/appearance/personal-font.ts"
       ],
-      "note": "personalFontVariables returns the named type PersonalFontVariables (both keys optional) and personalFontCss skips undefined values (anti-slop/no-known-value-widening)."
+      "note": "personalFontVariables returns the named type PersonalFontVariables (both keys optional) and personalFontCss skips undefined values (anti-slop/no-known-value-widening). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "app/api/docs/page.tsx",
@@ -79307,6 +79326,68 @@
       ],
       "to": [
         "modules/documents/ui/query-block-node.tsx"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/appearance/theme.ts",
+      "names": [
+        "systemDark",
+        "watchTheme"
+      ],
+      "to": [
+        "modules/appearance/theme.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/chat/sidebar-tabs.ts",
+      "names": [
+        "sidebarTabLayoutOf",
+        "moveSidebarTab"
+      ],
+      "to": [
+        "modules/chat/sidebar-tabs.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/editor-kit/node-target.ts",
+      "names": [
+        "openedNode"
+      ],
+      "to": [
+        "modules/editor-kit/node-target.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/editor-kit/ui/flow-diagram-view.ts",
+      "names": [
+        "FlowDiagramView"
+      ],
+      "to": [
+        "modules/editor-kit/ui/flow-diagram-view.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/i18n/zh-hant-auto.ts",
+      "names": [
+        "zhHantCatalogComplete"
+      ],
+      "to": [
+        "modules/i18n/zh-hant-auto.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/publishing/brand-svg.ts",
+      "names": [
+        "sanitizeBrandSvg"
+      ],
+      "to": [
+        "modules/publishing/brand-svg.ts"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }

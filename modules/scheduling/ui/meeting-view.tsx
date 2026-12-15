@@ -28,6 +28,7 @@ import { formatDay, formatTime, formatWhen } from "./meeting-format";
 import type { MeetingDialogContext } from "./plan-fields";
 import { ANSWERS, VoteSelect, answerText } from "./meeting-answers";
 import { cn } from "@/modules/ui/cn";
+import { z } from "zod";
 
 const MeetingDialog = dynamic(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
 const MeetingWizard = dynamic(() => import("./meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
@@ -100,7 +101,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
     let soon = 0;
     const changed = (e: Event) => {
       const keys: unknown = e instanceof CustomEvent ? e.detail : null;
-      if (Array.isArray(keys) && !keys.some((k) => typeof k === "string" && k.startsWith("meeting:"))) return;
+      if (Array.isArray(keys) && !keys.some((k) => !!z.string().safeParse(k).data?.startsWith("meeting:"))) return;
       window.clearTimeout(soon);
       soon = window.setTimeout(load, 1000);
     };

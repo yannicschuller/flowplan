@@ -272,8 +272,8 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
             return editor.state.doc.textBetween(from, to, " ").slice(0, 5000);
           },
           onData: (data, text) => {
-            const pos = typeof getPos === "function" ? getPos() : undefined;
-            if (typeof pos !== "number" || !editor.isEditable) return;
+            const pos = getPos();
+            if (pos === undefined || !editor.isEditable) return;
             const at = editor.state.doc.nodeAt(pos);
             if (at?.type.name !== "pluginBlock") return;
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, data, text }));

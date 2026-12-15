@@ -23,7 +23,7 @@ function mapping(state: EditorState): Mapping | null {
 // The node the dialog opens for (null for a new one).
 export function openedNode(state: EditorState, target: NodeTarget): OpenedNode | null {
   const pos = target.getPos?.();
-  const node = typeof pos === "number" ? state.doc.nodeAt(pos) : null;
+  const node = pos !== undefined ? state.doc.nodeAt(pos) : null;
   if (!node) return null;
   let element: YElement | null = null;
   for (const [y, mapped] of mapping(state) ?? [])

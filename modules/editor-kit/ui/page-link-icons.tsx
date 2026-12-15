@@ -11,6 +11,7 @@ import { PAGE_CHIP, chipDisplay } from "@/modules/document-model/page-chip";
 import { addImeGuards, androidKeyboard } from "@/modules/document-model/ime-guard";
 import { applyMentionColor } from "@/modules/document-model/mention-colors";
 import { destroyLinkIcon, linkColorFor, linkIconElement, linkIconFor, subscribeLinkTargets } from "./page-link-icons-store";
+import { z } from "zod";
 
 // A page link as a chip (#466, modules/document-model/page-chip.ts): the <a> it is stored as,
 // with the target's icon in front of its text, both kept up to date. The
@@ -74,7 +75,7 @@ export function iconDecorations(doc: PMNode) {
     let previous: Mark | null = null;
     block.forEach((child, offset) => {
       const link = child.isText ? child.marks.find((mark) => mark.type.name === "link") : undefined;
-      const href = typeof link?.attrs.href === "string" ? link.attrs.href : null;
+      const href = z.string().safeParse(link?.attrs.href).data ?? null;
       if (link && href && !previous?.eq(link)) {
         const name = linkIconFor(href);
         if (name)

@@ -68,7 +68,7 @@ function attributes(tag: string, input: Record<string, string>) {
 // The cleaned SVG document, or null when it is none (no <svg> root, too
 // large, nothing left to draw).
 export function sanitizeBrandSvg(input: string): string | null {
-  if (typeof input !== "string" || !input || input.length > MAX_BRAND_SVG) return null;
+  if (!input || input.length > MAX_BRAND_SVG) return null;
   // Without XML declaration, comments before the root and DOCTYPE (no
   // entities of its own, nothing external).
   const start = input.search(/<svg[\s>]/i);

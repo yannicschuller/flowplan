@@ -22,6 +22,7 @@ import { isCellText } from "@/modules/database-model/empty-value";
 import { formConfigSchema } from "@/modules/database-model/form-settings";
 import { createWorkflowRecord } from "@/modules/workflows/store";
 import { workflowLimits } from "@/modules/platform/limits";
+import { z } from "zod";
 
 export const starterTemplates = templateCatalog;
 export type StarterTemplateKey = TemplateKey;
@@ -149,7 +150,10 @@ async function applyTemplatePages(parentId: string, userId: string, template: Ca
       const pid = await createPage(parent.workspace_id, parent.space_id, userId, spec.name, "workflow", parentId);
       const graph = {
         ...spec.graph,
-        nodes: spec.graph.nodes.map((n) => (typeof n.config.database === "string" && n.config.database.startsWith("@") ? { ...n, config: { ...n.config, database: target(n.config.database) } } : n)),
+        nodes: spec.graph.nodes.map((n) => {
+          const database = z.string().safeParse(n.config.database).data;
+          return database?.startsWith("@") ? { ...n, config: { ...n.config, database: target(database) } } : n;
+        }),
       };
       await createWorkflowRecord(pid, parent.workspace_id, userId, graph);
       pages.set(spec.key, pid);
