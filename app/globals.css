@@ -30995,43 +30995,45 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
    preview of what is updated, added and skipped. */
 .import-mode {
   display: grid;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
   margin: 0 0 12px;
-  padding: 8px 10px;
+  padding: 8px 12px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
 }
 .import-mode legend {
   padding: 0 4px;
+  font-size: var(--text-md);
   font-weight: 600;
 }
+/* The options are rows (.checkbox-label: the control beside its text, left
+   aligned), not the form label's column; no form label margin below. */
 .import-mode label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+  margin: 0;
+}
+.import-mode .checkbox-label > input {
+  height: 16px;
+  margin: 0;
 }
 .import-mode p {
   margin: 0;
 }
+/* What belongs to "Update": under its option, in line with its text
+   (16 px control + 9 px gap). */
 .import-mode-update {
   display: grid;
-  gap: 6px;
-  padding-left: 24px;
+  gap: 8px;
+  padding-left: 25px;
 }
+/* The key column: its name above the select, both left aligned. */
 .import-mode-key {
-  flex-wrap: wrap;
-}
-.import-mode-key > span {
-  flex: none;
+  gap: 6px;
+  font-size: var(--text-md);
 }
 .import-mode-preview {
   display: grid;
   gap: 2px;
-}
-@media (max-width: 480px) {
-  .import-mode-update {
-    padding-left: 0;
-  }
 }
 /* "Vorhandene Nummern übernehmen?" (#1087): the preview and the choices
    when values become ticket numbers (components/ticket-numbers.tsx). */

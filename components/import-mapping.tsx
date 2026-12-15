@@ -230,11 +230,11 @@ export default function ImportMapping({
         {previewMatch && (
           <fieldset className="import-mode">
             <legend>{t("Art des Imports", "Kind of import")}</legend>
-            <label>
+            <label className="checkbox-label">
               <input type="radio" name="import-mode" checked={mode === "add"} onChange={() => setMode("add")} disabled={busy} />
               {t("Neue Einträge hinzufügen", "Add new records")}
             </label>
-            <label>
+            <label className="checkbox-label">
               <input type="radio" name="import-mode" checked={mode === "update"} onChange={() => setMode("update")} disabled={busy || !keyCandidates.length} />
               {t("Bestehende aktualisieren (nach Schlüsselspalte)", "Update existing ones (by a key column)")}
             </label>
@@ -258,11 +258,11 @@ export default function ImportMapping({
                     ))}
                   </Select>
                 </label>
-                <label>
+                <label className="checkbox-label">
                   <input type="checkbox" checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} disabled={busy} />
                   {t("Neue hinzufügen", "Add new ones")}
                 </label>
-                <label>
+                <label className="checkbox-label">
                   <input type="checkbox" checked={clearEmpty} onChange={(e) => setClearEmpty(e.target.checked)} disabled={busy} />
                   {t("Leere Zellen leeren", "Clear empty cells")}
                 </label>
