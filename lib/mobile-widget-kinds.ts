@@ -7,6 +7,10 @@
 //             how far the person read
 //   metric    "Kennzahl" – one number tile of a dashboard, with a sparkline
 //   deadline  "Frist" – the due date of one record or document task
+//   inbox     "Posteingang" (#1147) – the unread notifications, or mentions
+//   status    "Instanzstatus" (#1147) – one view of the instance's state for
+//             its administrators (lib/mobile-admin.ts, as the legacy admin
+//             widgets read it from GET /api/mobile/admin-summary)
 //
 // The same rules as every widget: only what the person may see in the web
 // app, pages behind a journal PIN and end-to-end encrypted spaces as a
@@ -27,6 +31,9 @@ import { libraryPages } from "./library-server";
 import { hiddenRowIds, visibleRows } from "./row-access";
 import { toPlain } from "./inline-markdown";
 import { cellText } from "./cell-text";
+import { contentLocale } from "./content-locale";
+import { localizedMessage } from "./i18n-errors";
+import { notificationUrl } from "./page-location";
 import type { Field, Identity, Page, Row } from "./types";
 import { mapAsync } from "./each-async";
 import {
@@ -34,12 +41,14 @@ import {
   chosenSources,
   clip,
   headingOf,
+  isInstanceAdmin,
   listedPage,
   pageAccess,
   parse,
   readablePages,
   requireAccess,
   rowTitle,
+  rank,
   shift,
   sourceEvents,
   spaceInfo,
@@ -111,7 +120,7 @@ const stripHtml = (html: string) => html.replace(/<a\b[^>]*href="([^"]*)"[^>]*>/
 // The location and join link of one appointment: from its visible
 // properties (a property named like a location, links, texts) and its
 // description (the record's text – synced calendars put it there).
-async function eventDetails(user: Identity, pageId: string, rowId: string, withJoin: boolean) {
+export async function eventDetails(user: Identity, pageId: string, rowId: string, withJoin: boolean) {
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   const row = await one<{ cells: string; content: string | null }>("SELECT cells,content FROM rows WHERE id=? AND page_id=?", rowId, pageId);
   if (!page || !row) return {};
@@ -303,13 +312,17 @@ export async function deadlineData(ctx: Context, config: WidgetConfig<"deadline"
   const access = await requireAccess(ctx.user, config.pageId);
   const heading = headingOf(access);
   if (access.locked || access.encrypted) return { title: heading, ...status(access), url: url(access.page.id, config.rowId) };
-  const answer = (title: string, due: ReturnType<typeof dueOf>, done: boolean, link: string) => ({
+  // `completable` (#1147): "deadline.done" can mark it done here – the
+  // person may edit the page, and a record's database knows "done".
+  const writable = rank[access.role] >= 2 && !access.page.locked;
+  const answer = (title: string, due: ReturnType<typeof dueOf>, done: boolean, link: string, completable = writable) => ({
     title,
     page: heading,
     due: due?.due ?? null,
     allDay: due?.allDay ?? true,
     done,
     overdue: !done && !!due && due.ms <= ctx.now,
+    completable,
     url: link,
   });
   if (config.taskKey) {
@@ -338,7 +351,132 @@ export async function deadlineData(ctx: Context, config: WidgetConfig<"deadline"
   const due = dueFound && shown.some((f) => f.id === dueFound.id) ? dueOf(row.cells[dueFound.id], ctx.zone) : null;
   const rule = doneRule(fields, settings);
   const done = !!rule && shown.includes(rule.field) && isDone(rule, row.cells);
-  return answer(rowTitle({ fields, shown }, row), due, done, url(access.page.id, row.id));
+  return answer(rowTitle({ fields, shown }, row), due, done, url(access.page.id, row.id), writable && !!rule && shown.includes(rule.field));
+}
+
+// The index of a deadline's document task (its configuration may name only
+// the key): the one at `index` with that key, else the first.
+export async function deadlineTaskIndex(pageId: string, rowId: string | null | undefined, key: string, index?: number) {
+  const tasks = (await all<{ idx: number; text: string }>("SELECT idx,text FROM doc_tasks WHERE page_id=? AND row_id=? ORDER BY idx LIMIT 5000", pageId, rowId ?? "")).filter(
+    (t) => taskKey(t.text) === key,
+  );
+  return (tasks.find((t) => t.idx === index) ?? tasks[0])?.idx ?? null;
+}
+
+// ---- inbox: unread notifications ----
+
+type InboxRow = { id: string; kind: string | null; body: string | null; page_id: string | null; row_id: string | null; thread_id: string | null; link: string | null; created_at: string };
+export const inboxFilter = (filter: "all" | "mentions") => (filter === "mentions" ? " AND kind='mention'" : "");
+const msOf = (sqlTime: string) => Date.parse(`${sqlTime.replace(" ", "T")}Z`);
+
+// What the inbox shows, unread only, newest first: the page's (or record's)
+// title with the line in the reader's language. Like the inbox and push:
+// nothing of pages gone or no longer readable, records hidden from the
+// reader or chat messages gone; behind a journal PIN or in an end-to-end
+// encrypted space only that there is something.
+export async function inboxData(ctx: Context, config: WidgetConfig<"inbox">) {
+  const { user } = ctx;
+  const where = `user_id=? AND push_only IS NULL AND read_at IS NULL${inboxFilter(config.filter)}`;
+  const unread = Number((await one<{ n: number }>(`SELECT COUNT(*) n FROM notifications WHERE ${where}`, user.id))?.n || 0);
+  const rows = await all<InboxRow>(`SELECT id,kind,body,page_id,row_id,thread_id,link,created_at FROM notifications WHERE ${where} ORDER BY created_at DESC, seq DESC LIMIT 100`, user.id);
+  const locale = contentLocale();
+  const chat = rows.some((n) => !n.page_id && n.link?.startsWith("#chat/")) ? await import("./chat") : null;
+  const items: { id: string; title: string; text?: string; at: number; link: string }[] = [];
+  for (const n of rows) {
+    if (items.length >= config.max) break;
+    const access = n.page_id ? await pageAccess(user, n.page_id) : null;
+    if (n.page_id && !access) continue;
+    if (access && n.row_id && (await hiddenRowIds(user, access.page)).has(n.row_id)) continue;
+    if (chat && !n.page_id && n.link?.startsWith("#chat/") && !(await chat.chatLinkReadable(user.id, n.link))) continue;
+    const line = clip(toPlain(localizedMessage(n.body || "", locale)), 160);
+    const base = { id: n.id, at: msOf(n.created_at), link: notificationUrl(n) };
+    if (access && (access.locked || access.encrypted)) {
+      items.push({ ...base, title: headingOf(access) || ct("Geschützte Seite", "Protected page"), text: ct("Neue Mitteilung in einer geschützten Seite", "New notification in a protected page") });
+      continue;
+    }
+    let title = access ? clip(access.page.title || untitled()) : "";
+    if (access && n.row_id && access.page.kind === "database") {
+      const fields = parse<Field[]>((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", access.page.id))?.fields, []);
+      const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", n.row_id, access.page.id);
+      const first = fields[0];
+      const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[first.id])) : "";
+      if (record) title = record;
+    }
+    items.push(title ? { ...base, title, ...(line ? { text: line } : {}) } : { ...base, title: line || ct("Mitteilung", "Notification") });
+  }
+  return { title: config.filter === "mentions" ? ct("Erwähnungen", "Mentions") : ct("Posteingang", "Inbox"), filter: config.filter, unread, items, url: "/#inbox" };
+}
+
+// ---- status: the instance's state (administrators) ----
+
+export const STATUS_METRICS = ["activeNow", "requestsPerMinute", "errorRate", "errorsHour", "signinsToday"] as const;
+type StatusMetric = (typeof STATUS_METRICS)[number];
+const STATUS_URL = {
+  health: "/#settings/instance",
+  errors: "/#settings/instance/monitoring/errors",
+  live: "/#settings/instance/monitoring",
+  backup: "/#settings/instance/storage/backup",
+  disk: "/#settings/instance/storage",
+  database: "/#settings/instance/storage",
+  quota: "/#settings/instance/storage",
+} as const;
+
+// What the legacy admin widgets showed (GET /api/mobile/admin-summary), one
+// view per widget: numbers, states and codes only (the app words them).
+// Everyone but the instance's administrators gets 403, decided anew on
+// every refresh (isInstanceAdmin). The update check answers from its stored
+// result: a refresh never reaches GitHub.
+export async function statusData(ctx: Context, config: WidgetConfig<"status">) {
+  if (!(await isInstanceAdmin(ctx.user))) throw new HttpError(403, ct("Nur für die Administration.", "Administrators only."));
+  const [{ mobileAdminSummary }, { knownUpdate }] = await Promise.all([import("./mobile-admin"), import("./update-check")]);
+  const s = await mobileAdminSummary(ctx.now, await knownUpdate().catch(() => null));
+  const titles = {
+    health: ct("Instanz", "Instance"),
+    errors: ct("Fehler", "Errors"),
+    live: ct("Live", "Live"),
+    backup: ct("Sicherung", "Backup"),
+    disk: ct("Festplatte", "Disk"),
+    database: ct("Datenbank und Dateien", "Database and files"),
+    quota: ct("Kontingent", "Quota"),
+  };
+  const base = { title: titles[config.show], show: config.show, state: s.health.state, at: s.at, url: STATUS_URL[config.show] };
+  const disk = s.storage.disk;
+  switch (config.show) {
+    case "health":
+      return {
+        ...base,
+        problems: s.health.problems,
+        notices: s.health.notices,
+        failingWorkers: s.health.failingWorkers,
+        nearlyFull: s.health.nearlyFull,
+        // The traffic light's other parts; null: statistics off / no disk figures.
+        errorsHour: s.live?.errorsHour ?? null,
+        errorRate: s.live?.errorRate ?? null,
+        backup: s.backup,
+        diskFree: disk && disk.total > 0 ? Math.round((disk.free / disk.total) * 1000) / 1000 : null,
+        version: s.version,
+        update: s.update,
+      };
+    case "errors":
+      return s.live
+        ? { ...base, metrics: true, errorsHour: s.live.errorsHour, errorRate: s.live.errorRate, requestsPerMinute: s.live.requestsPerMinute }
+        : { ...base, metrics: false };
+    case "live": {
+      const metric: StatusMetric = (STATUS_METRICS as readonly string[]).includes(config.metric ?? "") ? (config.metric as StatusMetric) : "activeNow";
+      if (!s.live) return { ...base, metric, metrics: false };
+      // Requests per hour, the last 24 hours, oldest first (null: not collected).
+      return { ...base, metric, metrics: true, value: s.live[metric], series: s.live.requests24h.slice(-24) };
+    }
+    case "backup":
+      return { ...base, ...s.backup };
+    case "disk":
+      return { ...base, unit: "bytes", used: disk ? disk.total - disk.free : null, total: disk?.total ?? null };
+    case "database":
+      return { ...base, unit: "bytes", used: s.storage.bytes, total: disk?.total ?? null };
+    case "quota":
+      // The fullest workspace with a quota: its share only, never its name.
+      return { ...base, unit: "share", used: s.storage.fullestQuota, total: 1, nearlyFull: s.storage.nearlyFull, workspaces: s.storage.workspaces };
+  }
 }
 
 // ---- Option lists ----
@@ -403,7 +541,7 @@ async function deadlineChoices(user: Identity, pageId: string | null) {
   return { databases, ...(records ? { records } : {}), tasks };
 }
 
-export async function kindOptions(user: Identity, kind: Extract<WidgetKind, "event" | "reading" | "metric" | "deadline">, pageId: string | null) {
+export async function kindOptions(user: Identity, kind: Extract<WidgetKind, "event" | "reading" | "metric" | "deadline" | "inbox" | "status">, pageId: string | null) {
   const t = (de: string, en: string) => ct(de, en);
   switch (kind) {
     case "event":
@@ -430,5 +568,36 @@ export async function kindOptions(user: Identity, kind: Extract<WidgetKind, "eve
       return { kind, dashboards: await dashboardChoices(user) };
     case "deadline":
       return { kind, ...(await deadlineChoices(user, pageId)) };
+    case "inbox":
+      return {
+        kind,
+        filters: [
+          { id: "all", name: t("Alle Mitteilungen", "All notifications") },
+          { id: "mentions", name: t("Nur Erwähnungen", "Mentions only") },
+        ],
+        max: 10,
+      };
+    case "status":
+      return {
+        kind,
+        // false: not an administrator (the widget shows the refused state).
+        available: await isInstanceAdmin(user),
+        show: [
+          { id: "health", name: t("Zustand", "Health") },
+          { id: "errors", name: t("Fehler", "Errors") },
+          { id: "live", name: t("Live-Zahl", "Live number") },
+          { id: "backup", name: t("Letzte Sicherung", "Last backup") },
+          { id: "disk", name: t("Festplatte", "Disk") },
+          { id: "database", name: t("Datenbank und Dateien", "Database and files") },
+          { id: "quota", name: t("Vollster Arbeitsbereich", "Fullest workspace") },
+        ],
+        metrics: [
+          { id: "activeNow", name: t("Gerade aktiv", "Active now") },
+          { id: "requestsPerMinute", name: t("Anfragen pro Minute", "Requests per minute") },
+          { id: "errorRate", name: t("Fehlerrate (1 Std.)", "Error rate (1 h)") },
+          { id: "errorsHour", name: t("Fehler (1 Std.)", "Errors (1 h)") },
+          { id: "signinsToday", name: t("Anmeldungen heute", "Sign-ins today") },
+        ],
+      };
   }
 }

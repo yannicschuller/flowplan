@@ -106,7 +106,7 @@ A **collection** is a saved search with its own place in the sidebar. Each time 
 
 Saved searches from earlier versions became private collections when you updated. Searches for comments or files keep their words, but not the kind.
 
-## Search in a database {since=0.14.4}
+## Search in a database {since=0.15.0}
 
 The search field in a database's toolbar (**Search** on a phone) filters the view as you type, across all records – including those not loaded yet while scrolling. The count and the column calculations count the matches.
 

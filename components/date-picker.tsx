@@ -14,6 +14,7 @@ import { useT } from "./i18n";
 import { CalendarGrid, type DayState } from "./calendar-grid";
 import { layerHost } from "./layer-host";
 import { dayPart, isDay, pickRange, withDayPart, type DayRange } from "@/lib/date-grid";
+import { followScroll, stopFollowing } from "@/lib/scroll-follow";
 
 // Today on this device (YYYY-MM-DD).
 export function deviceToday() {
@@ -150,6 +151,8 @@ export function DatePickerPopover({
       const top = below + height <= room - 8 || at.top - height - 4 < 8 ? below : at.top - height - 4;
       el.style.setProperty("--date-picker-left", `${Math.round(left)}px`);
       el.style.setProperty("--date-picker-top", `${Math.round(Math.max(8, top))}px`);
+      // From there it moves with its button while the page scrolls (#1189).
+      followScroll(el, anchor);
     };
     place();
     const outside = (e: PointerEvent) => {
@@ -161,6 +164,7 @@ export function DatePickerPopover({
     window.addEventListener("scroll", place, true);
     document.addEventListener("pointerdown", outside, true);
     return () => {
+      stopFollowing(el);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
       document.removeEventListener("pointerdown", outside, true);

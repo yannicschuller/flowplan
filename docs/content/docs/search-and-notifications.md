@@ -106,7 +106,7 @@ Eine **Sammlung** ist eine gespeicherte Suche mit eigenem Platz in der Seitenlei
 
 Gespeicherte Suchen aus früheren Versionen sind beim Update zu privaten Sammlungen geworden. Suchen nach Kommentaren oder Dateien behalten ihre Wörter, aber nicht die Art.
 
-## In einer Datenbank suchen {since=0.14.4}
+## In einer Datenbank suchen {since=0.15.0}
 
 Das Suchfeld in der Werkzeugleiste einer Datenbank (auf dem Telefon **Suchen**) filtert die Ansicht beim Tippen, über alle Einträge – auch die, die beim Scrollen noch nicht geladen sind. Anzahl und Spaltenberechnungen zählen die Treffer.
 

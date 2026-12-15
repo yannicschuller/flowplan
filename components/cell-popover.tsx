@@ -15,6 +15,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { listPlacement, type ListPlacement } from "./select";
+import { useFollowScroll } from "@/lib/scroll-follow";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const shownFocusable = (root: ParentNode) =>
@@ -104,6 +105,9 @@ export function CellPopover({
     const over = Math.min(cell.left + el.offsetWidth - (visible - 8), cell.left - 8);
     if (over > 0) el.style.setProperty("--cell-popover-left", `${place.left - over}px`);
   });
+  // From there it moves with the cell while the page or the table scrolls
+  // (#1189).
+  useFollowScroll(box, place?.scroll);
   // The editor's first field takes the focus once the popover is placed.
   const placed = !!place;
   useEffect(() => {

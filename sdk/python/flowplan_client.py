@@ -143,6 +143,44 @@ WidgetConfigDeadline = TypedDict("WidgetConfigDeadline", {
     "index": int,
 }, total=False)
 
+# Configuration of a `inbox` widget.
+WidgetConfigInbox = TypedDict("WidgetConfigInbox", {
+    "filter": Literal["all", "mentions"],
+    "max": int,
+}, total=False)
+
+# Configuration of a `status` widget.
+WidgetConfigStatus = TypedDict("WidgetConfigStatus", {
+    "show": Literal["health", "backup", "disk", "database", "quota", "errors", "live"],
+    "metric": str,
+}, total=False)
+
+# Configuration of a `cockpit` widget.
+WidgetConfigCockpit = TypedDict("WidgetConfigCockpit", {
+
+}, total=False)
+
+# Configuration of a `chat` widget.
+WidgetConfigChat = TypedDict("WidgetConfigChat", {
+    "max": int,
+}, total=False)
+
+# Configuration of a `call` widget.
+WidgetConfigCall = TypedDict("WidgetConfigCall", {
+    "sources": list[dict[str, Any]],
+}, total=False)
+
+# Configuration of a `onthisday` widget.
+WidgetConfigOnthisday = TypedDict("WidgetConfigOnthisday", {
+    "years": list[int],
+    "include": Literal["journal", "pages", "both"],
+}, total=False)
+
+# Configuration of a `progress` widget.
+WidgetConfigProgress = TypedDict("WidgetConfigProgress", {
+
+}, total=False)
+
 WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
     "action": Required[Literal["capture.note"]],
     "targetId": Required[str],
@@ -256,6 +294,26 @@ WidgetActionMeetingNote = TypedDict("WidgetActionMeetingNote", {
     "journalId": str,
 }, total=False)
 
+WidgetActionInboxRead = TypedDict("WidgetActionInboxRead", {
+    "action": Required[Literal["inbox.read"]],
+    "id": Required[str],
+    "read": bool,
+}, total=False)
+
+WidgetActionInboxReadAll = TypedDict("WidgetActionInboxReadAll", {
+    "action": Required[Literal["inbox.readAll"]],
+    "filter": Literal["all", "mentions"],
+}, total=False)
+
+WidgetActionDeadlineDone = TypedDict("WidgetActionDeadlineDone", {
+    "action": Required[Literal["deadline.done"]],
+    "pageId": Required[str],
+    "rowId": str,
+    "taskKey": str,
+    "index": int,
+    "done": bool,
+}, total=False)
+
 # Up to 16 widgets in one request. `config` follows the WidgetConfig schema of its `kind` (e.g. WidgetConfigTasks); `today` and `zone` are the phone's day and IANA time zone, `lang` de, en or fr.
 WidgetDataRequest = TypedDict("WidgetDataRequest", {
     "today": str,
@@ -271,7 +329,7 @@ WidgetDataResponse = TypedDict("WidgetDataResponse", {
     "widgets": Required[list[dict[str, Any]]],
 }, total=False)
 
-WidgetAction = Union["WidgetActionCaptureNote", "WidgetActionCaptureTask", "WidgetActionCaptureUpload", "WidgetActionCaptureShare", "WidgetActionTaskComplete", "WidgetActionHabitCheck", "WidgetActionJournalTrack", "WidgetActionTimerStart", "WidgetActionTimerStop", "WidgetActionFocusStart", "WidgetActionFocusStop", "WidgetActionMentionRead", "WidgetActionMentionReadAll", "WidgetActionMeetingNote"]
+WidgetAction = Union["WidgetActionCaptureNote", "WidgetActionCaptureTask", "WidgetActionCaptureUpload", "WidgetActionCaptureShare", "WidgetActionTaskComplete", "WidgetActionHabitCheck", "WidgetActionJournalTrack", "WidgetActionTimerStart", "WidgetActionTimerStop", "WidgetActionFocusStart", "WidgetActionFocusStop", "WidgetActionMentionRead", "WidgetActionMentionReadAll", "WidgetActionMeetingNote", "WidgetActionInboxRead", "WidgetActionInboxReadAll", "WidgetActionDeadlineDone"]
 
 # Every error answer. `error` is a sentence in the reader's language (German by default, English with Accept-Language).
 ErrorResponse = TypedDict("ErrorResponse", {
@@ -4344,6 +4402,16 @@ ExportPrintViewQuery = TypedDict("ExportPrintViewQuery", {
     "space": str,  # Space ID
 }, total=False)
 
+ExportPdfFileQuery = TypedDict("ExportPdfFileQuery", {
+    "page": str,  # Page ID
+    "children": Literal["0", "1"],  # `1` includes the sub-pages
+    "space": str,  # Space ID
+    "row": str,  # Record ID (one record of the database `page`)
+    "view": str,  # View ID (the records of this view of the database `page`)
+    "q": str,  # Search within the view
+    "print": str,  # Print options as JSON
+}, total=False)
+
 ExportEpubQuery = TypedDict("ExportEpubQuery", {
     "page": str,  # Page ID
     "children": Literal["0", "1"],  # `1` includes the sub-pages
@@ -4475,7 +4543,7 @@ CustomDomainAllowedQuery = TypedDict("CustomDomainAllowedQuery", {
 }, total=False)
 
 WidgetOptionsQuery = TypedDict("WidgetOptionsQuery", {
-    "kind": Required[Literal["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "focus", "meeting", "jobs", "incident", "study", "event", "reading", "metric", "deadline"]],  # Widget kind
+    "kind": Required[Literal["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "focus", "meeting", "jobs", "incident", "study", "event", "reading", "metric", "deadline", "inbox", "status", "cockpit", "chat", "call", "onthisday", "progress"]],  # Widget kind
     "pageId": str,  # A database for its views and properties
     "lang": str,  # Language of the titles (de, en, fr); the profile's language wins
 }, total=False)
@@ -5262,6 +5330,14 @@ class FlowplanClient:
         """A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. (GET /api/export/pdf)"""
         return self._bytes("GET", "/api/export/pdf", query=dict(query) if query else None, headers=headers)
 
+    def export_pdf_file(self, query: Optional["ExportPdfFileQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
+        return self._bytes("GET", "/api/export/pdf-file", query=dict(query) if query else None, headers=headers)
+
+    def export_pdf_file_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
+        """Chosen records (or any PDF selection) as a PDF file — As GET /api/export/pdf-file, with the selection as JSON – for chosen records (`rowIds`, in this order, up to 1000) that do not fit in an address. Reads only, so read tokens may use it. (POST /api/export/pdf-file)"""
+        return self._bytes("POST", "/api/export/pdf-file", json_body=body, headers=headers)
+
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub)"""
         return self._bytes("GET", "/api/export/epub", query=dict(query) if query else None, headers=headers)
@@ -5451,7 +5527,7 @@ class FlowplanClient:
         return self._json("POST", "/api/mobile/widgets/data", json_body=body, headers=headers)
 
     def widget_action(self, body: "WidgetAction", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions read, create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
+        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions or inbox notifications read (`inbox.read`, `inbox.readAll`), mark a deadline's record or task done (`deadline.done`), create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
         return self._json("POST", "/api/mobile/widgets/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def intent_pages(self, query: Optional["IntentPagesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

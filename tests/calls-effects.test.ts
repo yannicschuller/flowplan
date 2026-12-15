@@ -14,9 +14,14 @@ import {
   coverRect,
   effectNotice,
   effectSize,
+  FRAME_SAMPLES,
+  frameDue,
   maskToAlpha,
+  MIN_EFFECT_WIDTH,
   parseEffect,
   personMaskIndex,
+  slowFrames,
+  smallerEffectWidth,
   type EffectSupport,
   type VideoEffect,
 } from "../lib/calls/video-effects";
@@ -71,6 +76,28 @@ test("blur without the canvas's filter, sizes and frame of a phone, a picture co
   // A 4:3 picture on a 16:9 frame: cut at the top and bottom, centred.
   assert.deepEqual(coverRect(400, 300, 1600, 900), { x: 0, y: -150, width: 1600, height: 1200 });
   assert.deepEqual(coverRect(0, 0, 10, 10), { x: 0, y: 0, width: 10, height: 10 });
+});
+
+test("a device too slow for the effects: frames spaced out and drawn smaller, so the page keeps answering (#1198)", () => {
+  // Quick frames: every tick of 15 a second; ticks that queued up (closer than half a slot) are skipped.
+  assert.equal(frameDue(67, 10, 15), true);
+  assert.equal(frameDue(20, 10, 15), false);
+  // A frame of 100 ms: the next one only 200 ms after it started – half the time stays free.
+  assert.equal(frameDue(134, 100, 15), false);
+  assert.equal(frameDue(200, 100, 15), true);
+  // The typical frame decides, not a single slow one (the model's first run).
+  const quick = Array(FRAME_SAMPLES - 1).fill(8);
+  assert.equal(slowFrames([...quick, 400], 15), false);
+  assert.equal(slowFrames(Array(FRAME_SAMPLES - 1).fill(60), 15), false, "not before enough frames");
+  assert.equal(slowFrames(Array(FRAME_SAMPLES).fill(60), 15), true);
+  assert.equal(slowFrames(Array(FRAME_SAMPLES).fill(20), 15), false);
+  // Smaller a step at a time, even widths, down to the smallest.
+  assert.equal(smallerEffectWidth(1280), 960);
+  assert.equal(smallerEffectWidth(960), 720);
+  assert.equal(smallerEffectWidth(400), MIN_EFFECT_WIDTH);
+  assert.equal(smallerEffectWidth(MIN_EFFECT_WIDTH), null);
+  assert.deepEqual(effectSize(1280, 720, false, 960), { width: 960, height: 540 });
+  assert.deepEqual(effectSize(1280, 720, true, 960), { width: 640, height: 360 }, "the phone's cap still holds");
 });
 
 test("the mask: the person's mask by its label, smoothed over frames, soft only at the edge", () => {

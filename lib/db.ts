@@ -4395,8 +4395,9 @@ export function noteWriteOf(sql: string, params: readonly Param[] = []) {
   noteNotificationInsert(sql, params);
   return true;
 }
-// For the Postgres driver: a transaction that wrote is committed. Its writes
-// were noted when they ran, but other connections only see them now – a read
+// For the Postgres driver: a transaction that wrote is committed, or a
+// writing statement outside a transaction is done. Its writes were noted
+// when they were sent, but other connections only see them now – a read
 // on another connection in between (a memoized read, the workspace live
 // signal's version check, lib/workspace-live.ts) saw the old rows under the
 // new write generation and would keep them. Noting the commit as a write
