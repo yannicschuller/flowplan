@@ -86,7 +86,7 @@ In den Einstellungen jedes Widgets:
 
 Ab iOS 26 lässt die Instanz deine iPhones die Widgets neu laden, sobald sich etwas ändert, das sie zeigen könnten – Mitteilungen, Aufgaben, Einträge, Seiten, Zeiterfassung, Fokus, Lernkarten, Dashboards. Sie sammelt Änderungen etwa 30 Sekunden und schickt **höchstens alle 5 Minuten einen Push pro Gerät**, ohne Änderung keinen. Der Push geht über das [Push-Relay](/configuration-ai-push) und enthält **keine Inhalte**, nur das Signal zum Neuladen; die Daten holt das Widget selbst. Ohne Push-Relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) bleibt es bei der Aktualisierung im Hintergrund.
 
-### Instanzfarbe, Posteingang und Instanzstatus {since=0.14.4}
+### Instanzfarbe, Posteingang und Instanzstatus {since=0.15.0}
 
 - **Farbe:** Die Akzentfarbe des [Brandings der Instanz](/workspace-appearance#branding-der-instanz) (oder eines Domain-Profils) ist die Standardfarbe, auch abgemeldeter Widgets; ohne sie die des Arbeitsbereichs. Sonst überall ein Flowplan-Blau (#4146e6, dunkel #8f93ff).
 - **Posteingang:** ungelesene Mitteilungen oder Erwähnungen, 1–10 Zeilen, einzeln oder alle als gelesen markierbar.
@@ -94,7 +94,7 @@ Ab iOS 26 lässt die Instanz deine iPhones die Widgets neu laden, sobald sich et
 - **Frist** hakt ihren Eintrag oder ihre Aufgabe ab. **Aufgaben** und **Seiten** zeigen 1–10 Zeilen.
 - **Android** lädt Widgets nach Änderungen neu (höchstens alle 2 Minuten), per verschlüsseltem Signal ohne Inhalt über das [Push-Relay](/configuration-ai-push).
 
-### Cockpit, Chat, Nächster Call, An diesem Tag und Fortschritt {since=0.14.4}
+### Cockpit, Chat, Nächster Call, An diesem Tag und Fortschritt {since=0.15.0}
 
 - **Cockpit** ([nur Administration](#widgets-fuer-administratoren)): der ganze Zustand der Instanz in Zahlen – Live, Speicher, S3, Sicherung, E-Mail, Push, KI, Sicherheit, CPU, Neustarts. Keine Namen.
 - **Chat:** ungelesene Unterhaltungen, die dich benachrichtigen, mit Absender und Zeile (Ende-zu-Ende-verschlüsselt ohne Text).
