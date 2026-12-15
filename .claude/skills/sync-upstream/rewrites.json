@@ -77777,6 +77777,17 @@
         "modules/app-shell/ui/use-offline-journal.ts"
       ],
       "note": "Untangle (workspace-app): useOfflineJournal owns today's journal entries written offline (#333): the localStorage list, the local page the editor opens, keeping its text, and creating the day with that text once online. The hook body is the WorkspaceApp block moved and called at the same place; openPageRef (declared just above the call), localeRef and flushOfflineDayRef stay in WorkspaceApp, and the refs the hook receives are listed in its useCallback dependencies. Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/use-file-page-drops.ts"
+      ],
+      "note": "Untangle (workspace-app): useFilePageDrops owns files uploaded as pages (#569) and dropped on a database (#905): the upload hook with its undo, the file-field choice, the spreadsheet databases, the tree's drop highlight and the checks before an upload (encrypted spaces, offline, pending parent). The hook body is the WorkspaceApp block moved verbatim and called at the same place. Port those WorkspaceApp changes into the hook."
     }
   ]
 }

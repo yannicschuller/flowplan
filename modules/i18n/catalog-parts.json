@@ -283,6 +283,9 @@
   "modules/app-shell/ui/start-gate.tsx": [
    "app-shell"
   ],
+  "modules/app-shell/ui/use-file-page-drops.ts": [
+   "app-shell"
+  ],
   "modules/app-shell/ui/use-offline-journal.ts": [
    "app-shell"
   ],
