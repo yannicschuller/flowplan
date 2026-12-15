@@ -140,6 +140,7 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Who last switched building blocks off for a workspace (#836,
   // lib/workspace-modules.ts): members see the target's name then.
   "workspaces.modules_off_by": "move",
+  "mail_queue.acked_by": "move", // who marked a given-up e-mail as resolved (#1208)
   // Who started a running call (#952).
   "calls.started_by": "move",
   // Who asked for a call's recording (its storage counted for them).
