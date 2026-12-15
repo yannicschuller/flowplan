@@ -264,7 +264,7 @@ import { useWorkspaceLayout } from "./use-workspace-layout";
 import { useCenterPage } from "./use-center-page";
 import type { StoredLayout } from "@/modules/app-shell/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
-import { ListSkeleton, SettingsSkeleton, ViewSkeleton, lastViewTypeOf } from "@/modules/ui/ui/skeleton";
+import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
 import { RoutePendingPlaceholder } from "./route-pending";
 import { PageMissing } from "@/modules/documents/ui/page-missing";
 import { classifyError } from "@/modules/shared/error-kinds";
@@ -272,10 +272,9 @@ import { routePendingDone, ROUTE_PENDING_ATTRIBUTE, WORKSPACE_READY } from "@/mo
 import { anyOf, byBlockId, byText, bySelector, jumpTo, snippetHit } from "@/modules/app-shell/jump";
 import { flipList, installTaskFeedback, sameRelativeOrder, type Point } from "@/modules/ui/motion";
 import { Collapse, useLeaving } from "@/modules/ui/ui/motion";
-import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
-import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
+import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 // The hosts and their slots, for the feature files that show a host (loadHost).
 import "@/modules/app-shell/ui/host-registration";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -448,152 +447,68 @@ import { WhatsNew } from "@/modules/admin/ui/whats-new";
 import { CallButton } from "@/modules/calls/ui/call-button";
 import { CallHost } from "@/modules/calls/ui/call-host";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
-// Shown while the parts load (they use the reader's language).
-function Loading({ what }: { what: "document" | "whiteboard" }) {
-  const t = useT();
-  return (
-    <PageSkeleton
-      compact
-      label={what === "document" ? t("Dokument wird geöffnet …", "Opening document …") : t("Whiteboard wird geöffnet …", "Opening whiteboard …")}
-    />
-  );
-}
-// Share each import between preloadOfflineViews and the lazy view so
-// a page created offline can use the already cached chunk (#370).
-const loadEditor = () => import("@/modules/screens/ui/editor");
-const loadDatabaseView = () => import("@/modules/screens/ui/database-view");
-const loadWhiteboard = () => import("@/modules/whiteboards/ui/whiteboard");
-const loadNotebookView = () => import("@/modules/notebooks/ui/notebook-view");
-// The template catalog loads on demand (modules/templates/template-catalog-client.ts):
-// the gallery and the template flows await it; code that runs after a
-// template was chosen reads it with catalogNow().
-const CATALOG_LOCALE = LOCALE_TAG === "de-DE" ? "de" : "en";
-const catalogNow = () => loadedCatalog(CATALOG_LOCALE) ?? {};
-const DocumentEditor = dynamic(() => loadView(loadEditor), {
-  ssr: false,
-  loading: () => <Loading what="document" />,
-});
-// Databases with their views, toolbar, tools and records: loaded with the
-// first database (started together with the page's data, below, and on
-// hover by the prefetch), not with every page.
-const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loading: () => <ViewSkeleton /> });
-// The collection editor with its filter builder (#86): loaded when opened.
-const CollectionEditor = dynamic(() => loadView(() => import("@/modules/database-model/ui/collection-editor")), { ssr: false });
-// "Arbeitsbereich erstellen" as a configurator: loads when opened.
-const WorkspaceWizard = dynamic(() => loadView(() => import("@/modules/settings/ui/workspace-wizard").then((m) => ({ default: m.WorkspaceWizard }))), { ssr: false });
-// Only the online gallery needs saved templates. Built-in templates stay available offline.
-const SavedTemplates = dynamic(() => loadView(() => import("@/modules/templates/ui/saved-templates")), {
-  ssr: false,
-  loading: () => <p className="muted">{tr("Vorlagen werden geladen …", "Loading templates …")}</p>,
-});
-// "Importieren" (the quick search, "Erste Schritte"): the import assistant
-// and the Anki import it hands packages over to, loaded when opened.
-const ImportWizard = dynamic(() => loadView(() => import("@/modules/import-export/ui/import-wizard").then((m) => ({ default: m.ImportWizard }))), { ssr: false });
-const StudyAnkiImport = dynamic(() => loadView(() => import("@/modules/study/ui/anki-import").then((m) => ({ default: m.StudyAnkiImport }))), { ssr: false });
-// The page's QR code (#448): loaded when opened.
-const ItemQrDialog = dynamic(() => loadView(() => import("@/modules/documents/ui/item-qr")), { ssr: false });
-// "Eingang sortieren" (#940): loaded when opened.
-const InboxSort = dynamic(() => loadView(() => import("@/modules/capture/ui/inbox-sort")), { ssr: false });
-// "Erinnern …" of a page or record (#810), loaded when opened.
-const PageReminderDialog = dynamic(() => loadView(() => import("@/modules/notifications/ui/page-reminder")), { ssr: false });
-const DashboardView = dynamic(() => loadView(() => import("@/modules/home/ui/dashboard-view")), { ssr: false });
-// The media library (#164): loaded when opened (#796: with its menus, not
-// with every page).
-const MediaLibrary = dynamic(() => loadView(() => import("@/modules/files/ui/media-library").then((m) => ({ default: m.MediaLibrary }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// Its "Als Eintrag in Datenbank …" and "In Seite einfügen …" (#947): the dialog
-// shows the pickers of documents and databases, which the library must not import.
-const MediaTargetDialog = dynamic(() => loadView(() => import("./media-target-dialog").then((m) => ({ default: m.MediaTargetDialog }))), { ssr: false });
-// A space as a library (#329): loaded when a library opens.
-const LibraryView = dynamic(() => loadView(() => import("@/modules/documents/ui/library-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// The workspace's library with all shelves and its search (#library).
-const LibraryHome = dynamic(() => loadView(() => import("@/modules/documents/ui/library-home")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// A sub-space's overview page and "Unterbereich hinzufügen" (#818): loaded when opened.
-const SubspaceOverview = dynamic(() => loadView(() => import("@/modules/documents/ui/subspace-overview")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-const SubspaceCreate = dynamic(() => import("@/modules/workspaces/ui/subspace-create"), { ssr: false });
-// The split view's second frame and its divider (#279, #910) and a page in
-// the middle (#859): loaded when one opens.
-const SplitPane = dynamic(() => loadView(() => import("./split-pane").then((m) => ({ default: m.SplitPane }))), {
-  ssr: false,
-  loading: () => (
-    <section className="split-pane">
-      <PageSkeleton compact />
-    </section>
-  ),
-});
-const SplitDivider = dynamic(() => import("./split-pane").then((m) => m.SplitDivider), { ssr: false });
-const SplitUnsupported = dynamic(() => import("./split-pane").then((m) => m.SplitUnsupported), { ssr: false });
-const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
-// The menu of a sub-space's row in the sidebar (#909).
-const SubspaceMenu = dynamic(() => import("@/modules/workspaces/ui/subspace-menu"), { ssr: false });
-const StudyScreen = dynamic(() => loadView(() => import("@/modules/study/ui/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
-// "Lernkarten mit KI erstellen" (modules/ai/flashcards.ts): loaded when opened.
-const StudyAiCards = dynamic(() => import("@/modules/study/ui/ai-cards"), { ssr: false });
-// The content manager and the archive of a space (#806): loaded when opened.
-const ContentManager = dynamic(() => import("@/modules/documents/ui/content-manager"), { ssr: false });
-type ContentManagerOpen = { spaceId?: string; filter?: "stale" | "unowned" | "overdue" | "archived"; archiveOnly?: boolean };
-// Spreadsheets as new databases from "Neue Seite" (#779): through the
-// database view (the database opens next) and the Excel import's chunk –
-// a lazy chunk of its own regrouped the shell's chunks (+2 KB everywhere).
-const SheetDatabaseUpload = dynamic(() => loadDatabaseView().then((m) => m.loadSheetDatabaseUpload()), { ssr: false });
-// "Lernen: <Stapel>" of the command palette: a session started from there.
-const StudyFocus = dynamic(() => import("@/modules/study/ui/focus").then((m) => m.StudyFocus), { ssr: false });
-// Notebooks bring the ink engine: loaded with the first notebook.
-const NotebookView = dynamic(() => loadView(loadNotebookView), { ssr: false, loading: () => <PageSkeleton compact /> });
-// Workflows bring the canvas (xyflow): loaded with the first workflow page.
-const WorkflowView = dynamic(() => loadView(() => import("@/modules/workflows/ui/workflow-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
-// The introduction (with its import and admin steps) and the checklist
-// "Erste Schritte": loaded only for the people who see them.
-const Onboarding = dynamic(() => import("@/modules/onboarding/ui/onboarding").then((m) => m.Onboarding), { ssr: false });
-// A setup link (#839): only loaded when one is opened.
-const SetupLinkDialog = dynamic(() => import("@/modules/admin/ui/setup-link-dialog"), { ssr: false });
-const GettingStarted = dynamic(() => import("@/modules/onboarding/ui/getting-started"), { ssr: false });
-// Offline use offered once on a further device (#295, modules/offline/offline-offer.ts).
-const OfflineOfferPrompt = dynamic(() => import("@/modules/offline/ui/offline-offer"), { ssr: false });
-const Whiteboard = dynamic(() => loadView(loadWhiteboard), {
-  ssr: false,
-  loading: () => <Loading what="whiteboard" />,
-});
-// The settings with the instance's sections (#532; each section loads with
-// its page, modules/settings/ui/registry.tsx): loaded when opened.
-const SettingsLoading = () => (
-  <div className="settings-loading">
-    <SettingsSkeleton />
-  </div>
-);
-const Settings = dynamic(() => loadView(() => import("@/modules/settings/ui/settings")), { ssr: false, loading: SettingsLoading });
-// "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
-const TasksToDatabase = dynamic(() => import("@/modules/tasks/ui/tasks-to-database"), { ssr: false });
-// "In Datenbank verschieben …" and files dropped on a database whose Files
-// property is not clear (#905), loaded when they open.
-const PageToRecord = dynamic(() => import("@/modules/databases/ui/page-to-record").then((m) => m.PageToRecord), { ssr: false });
-const PagesToRecords = dynamic(() => import("@/modules/databases/ui/page-to-record").then((m) => m.PagesToRecords), { ssr: false });
-const DroppedFilesToRecords = dynamic(() => import("@/modules/databases/ui/page-to-record").then((m) => m.DroppedFilesToRecords), { ssr: false });
-// Opened by an action: the presentation (KaTeX and the read-only document
-// renderer), the Ask panel, the AI summary, the space manager.
-const Presentation = dynamic(() => loadView(() => import("@/modules/documents/ui/presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
-const AskPanel = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-ask").then((m) => ({ default: m.AskPanel }))), { ssr: false });
-// The cover dialog with its existing images (#396): loaded when opened.
-const CoverPicker = dynamic(() => loadView(() => import("@/modules/documents/ui/cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
-const AiSummaryPanel = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-summary").then((m) => ({ default: m.AiSummaryPanel }))), { ssr: false });
-const SpaceManager = dynamic(() => loadView(() => import("@/modules/settings/ui/space-manager").then((m) => ({ default: m.SpaceManager }))), { ssr: false });
-// Mounted with its first opening and kept (closing animation).
-const ShareDialog = dynamic(() => loadView(() => import("@/modules/publishing/ui/share-dialog").then((m) => ({ default: m.ShareDialog }))), { ssr: false });
-// "Meine Aufgaben" brings the task status commands (Yjs): loaded when opened.
-// The lock screen of a protected page (#950): loaded when one is opened locked.
-const ProtectedLockScreen = dynamic(() => import("@/modules/page-locks/ui/protected-lock"), { ssr: false });
-// The chat (#951, modules/chat/ui/): the screen and the sidebar section,
-// loaded only while chat is on for the workspace.
-const ChatView = dynamic(() => loadView(() => import("@/modules/chat/ui/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const ChatNav = dynamic(() => import("@/modules/chat/ui/chat-nav"), { ssr: false });
-const ChatNewDialogs = dynamic(() => import("@/modules/chat/ui/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
-// Scheduled meetings (#953, modules/scheduling/ui/): the screen (#meetings,
-// #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
-const MeetingScreen = dynamic(() => loadView(() => import("@/modules/scheduling/ui/meeting-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const MeetingWizard = dynamic(() => import("@/modules/scheduling/ui/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
-// "Kalender verbinden" (modules/calendar/ui/calendar-wizard.tsx): settings, the
-// database's calendar sync, the command palette.
-const CalendarWizard = dynamic(() => import("@/modules/calendar/ui/calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
-const MyTasks = dynamic(() => loadView(() => import("@/modules/tasks/ui/my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+import {
+  loadEditor,
+  loadDatabaseView,
+  loadWhiteboard,
+  loadNotebookView,
+  CATALOG_LOCALE,
+  catalogNow,
+  DocumentEditor,
+  DatabaseView,
+  CollectionEditor,
+  WorkspaceWizard,
+  SavedTemplates,
+  ImportWizard,
+  StudyAnkiImport,
+  ItemQrDialog,
+  InboxSort,
+  PageReminderDialog,
+  DashboardView,
+  MediaLibrary,
+  MediaTargetDialog,
+  LibraryView,
+  LibraryHome,
+  SubspaceOverview,
+  SubspaceCreate,
+  SplitPane,
+  SplitDivider,
+  SplitUnsupported,
+  CenterPage,
+  SubspaceMenu,
+  StudyScreen,
+  StudyAiCards,
+  ContentManager,
+  type ContentManagerOpen,
+  SheetDatabaseUpload,
+  StudyFocus,
+  NotebookView,
+  WorkflowView,
+  Onboarding,
+  SetupLinkDialog,
+  GettingStarted,
+  OfflineOfferPrompt,
+  Whiteboard,
+  Settings,
+  TasksToDatabase,
+  PageToRecord,
+  PagesToRecords,
+  DroppedFilesToRecords,
+  Presentation,
+  AskPanel,
+  CoverPicker,
+  AiSummaryPanel,
+  SpaceManager,
+  ShareDialog,
+  ProtectedLockScreen,
+  ChatView,
+  ChatNav,
+  ChatNewDialogs,
+  MeetingScreen,
+  MeetingWizard,
+  CalendarWizard,
+  MyTasks,
+} from "./lazy-views";
 type DocumentData = Pick<DatabaseData, "comments" | "images" | "rowsWindow"> & {
   database?: never;
   rows?: DatabaseData["rows"];

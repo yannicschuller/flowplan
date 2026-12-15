@@ -4870,7 +4870,7 @@
     },
     "tests/chat-client.test.ts": {
       "upstream": "8587ef23690b006f0c8dcad910c082562f1db24f",
-      "fork": "d2a5d743c1d8fc5438469b2f15dee68ee253189e"
+      "fork": "9c2efc9c17d82f32cb4b26324ac62b34e0f10245"
     },
     "tests/chat-extras.test.ts": {
       "upstream": "15e53dbdc38b7c32e8da146972d89c63a66019f8",

@@ -302,8 +302,8 @@ above, and a missing host or slot fails `tsc` there.
 
 Rule: no file of the feature layer or below loads a file of the `screens`
 layer at run time (`import()`, `dynamic()`, `lazy()`, static import); only
-the registration file and the shell's frame (`workspace-app.tsx`,
-`split-pane.tsx`) load the hosts, and a host loads the other only through
+the registration file and the shell's frame (the lazy views of
+`workspace-app.tsx` in `lazy-views.tsx`, `split-pane.tsx`) load the hosts, and a host loads the other only through
 `loadHost()`. A host imports nothing from `settings`, `app-shell` or `api`:
 it reads a slot. `tests/host-loads.test.ts` checks this by layer
 (`layers.json`) over every file under `modules/`, the hosts included, and

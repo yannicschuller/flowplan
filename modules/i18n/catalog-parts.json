@@ -246,6 +246,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/lazy-views.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/media-target-dialog.tsx": [
    "app-shell",
    "shared"

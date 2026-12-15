@@ -167,7 +167,7 @@ test("the composer's pickers open after @ and #, not for headings", () => {
 
 test("the chat's code loads with the chat only and sets no inline styles", () => {
   const root = join(import.meta.dirname, "..");
-  const app = readFileSync(join(root, "modules/app-shell/ui/workspace-app.tsx"), "utf8");
+  const app = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/lazy-views.tsx"].map((file) => readFileSync(join(root, file), "utf8")).join("\n");
   // Only through next/dynamic (the store is the one small static part).
   assert.doesNotMatch(app, /^import (?!type )[^\n]*from "@\/modules\/chat\/ui\/chat-(view|nav|conversation|composer|message|dialogs)"/m);
   assert.match(app, /dynamic\(\(\) => loadView\(\(\) => import\("@\/modules\/chat\/ui\/chat-view"\)\)/);

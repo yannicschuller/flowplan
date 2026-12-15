@@ -132,8 +132,8 @@ test("hosts: only the registration file and the shell's frame load the hosts", (
   const hostLoaders = [...screenLoads()].filter(([, list]) => list.some((l) => isHost(l.target))).map(([file]) => file);
   assert.deepEqual(hostLoaders.sort(), [
     REGISTRATION,
+    "modules/app-shell/ui/lazy-views.tsx",
     "modules/app-shell/ui/split-pane.tsx",
-    "modules/app-shell/ui/workspace-app.tsx",
   ]);
 });
 

@@ -908,7 +908,7 @@
       "to": [
         "tests/chat-client.test.ts"
       ],
-      "note": "Layout: the shell imports the chat view as @/modules/chat/ui/chat-view (moved), so the regular expressions match that specifier instead of ./chat/chat-view. Untangle chat: Added a test of the one token reading (replaceTokens, mentions cap CHAT_LIMITS.mentions)."
+      "note": "Layout: the shell imports the chat view as @/modules/chat/ui/chat-view (moved), so the regular expressions match that specifier instead of ./chat/chat-view. Untangle chat: Added a test of the one token reading (replaceTokens, mentions cap CHAT_LIMITS.mentions). Untangle (workspace-app): the shell's lazy views moved to modules/app-shell/ui/lazy-views.tsx, so the chat-view dynamic import is read there; the static-import check reads both files."
     },
     {
       "from": "tests/chat-presence.test.ts",
