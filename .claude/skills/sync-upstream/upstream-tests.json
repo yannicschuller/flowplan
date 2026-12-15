@@ -2298,7 +2298,7 @@
     },
     "tests/browser/app-passkey.spec.ts": {
       "upstream": "508860680541a85a13a6b1c6c2db792301c5f441",
-      "fork": "356990ce349ed4dee6622fe0364c7bfcec3e4e3a"
+      "fork": "034dc180325ab4ad0ee2f9bf6ba87a50753c5653"
     },
     "tests/browser/ask-ai-plan.spec.ts": {
       "upstream": "7c851333e67faf8c49463ffd028cb0a46811745b",
@@ -3314,7 +3314,7 @@
     },
     "tests/browser/meeting-block-ui.spec.ts": {
       "upstream": "e53afbee6a9987fe74075195ca6cdc51fea0d31e",
-      "fork": "b34bbf6e43c2a78819713f9ea7b85337c5e43ab8"
+      "fork": "357e656f962d36221dc0a5e2db98476b75187cb8"
     },
     "tests/browser/meeting-wizard.spec.ts": {
       "upstream": "19f5b4a95ce855478f655e309ebfb81f94a97236",
@@ -4514,7 +4514,7 @@
     },
     "tests/browser/upload-progress.spec.ts": {
       "upstream": "68ef1c9f30e06ee7a9ec58250b183f9e4bab12e8",
-      "fork": "ca28756f3ea4b44f3a52259118528d8257810093"
+      "fork": "7f326ed6c052f489199ff5211eb9a7bdb24d1ed0"
     },
     "tests/browser/user-limits.spec.ts": {
       "upstream": "efdf1aaf9e30bee74d8f20d68847d295f45a42a4",
@@ -5686,7 +5686,7 @@
     },
     "tests/helpers/postgres-backend.ts": {
       "upstream": "c5a8bd7d93cc7ce9a9b3c8bdb0b161fc48fa1314",
-      "fork": "8f8015c6936c32dcc58d3b89a0e7d09834bb453a"
+      "fork": "ab56922f1115d131468e886b896fe797f11a9227"
     },
     "tests/helpers/process-worker.ts": {
       "upstream": "334ab0f6ebceb40fccebcd92a10a4e4a4f4d772e",

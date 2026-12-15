@@ -319,6 +319,7 @@ test("transcribe again asks first whether corrected passages stay", async ({ pag
   await dialog.getByRole("button", { name: "2 korrigierte Stellen behalten" }).click();
   await expect(dialog).toHaveCount(0);
   await both.promise;
+  expect(bodies).toHaveLength(2);
   expect(bodies[0].dryRun).toBe(true);
   expect(bodies[1].dryRun).toBeUndefined();
   expect(bodies[1].force).toBeUndefined();

@@ -73,6 +73,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     await expect(page.getByRole("button", { name: "Im Browser hinzufügen" })).toHaveCount(0);
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
     const link = new URL(await arrivals[0].promise);
+    expect(links).toHaveLength(1);
     expect(link.origin).toBe(new URL(base!).origin);
     expect(link.pathname).toBe("/passkey-add");
     expect(link.searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -109,6 +110,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     // A cancelled sheet: the page frees the button and shows nothing wrong.
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
     await arrivals[1].promise;
+    expect(links).toHaveLength(2);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:passkey", { detail: { status: "cancelled" } })));
     await expect(page.getByRole("button", { name: "Passkey hinzufügen" })).toBeEnabled();
     await expect(page.locator(".save-state.error")).toHaveCount(0);
@@ -172,6 +174,7 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     await expect(choice.getByRole("button", { name: "Nur in dieser App (Touch ID)" })).toBeVisible();
     await choice.getByRole("button", { name: "Im Schlüsselbund (iCloud)" }).click();
     const link = new URL(await arrivals[0].promise);
+    expect(links).toHaveLength(1);
     await expect(page.getByText("Im Browser fortfahren …")).toBeVisible();
     expect(link.pathname).toBe("/passkey-add");
     expect([...link.searchParams.keys()]).toEqual(["token"]);
@@ -202,6 +205,7 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
     await choice.getByRole("button", { name: "Im Schlüsselbund (iCloud)" }).click();
     await arrivals[1].promise;
+    expect(links).toHaveLength(2);
     await page.getByRole("button", { name: "Abbrechen" }).click();
     await expect(page.getByRole("button", { name: "Passkey hinzufügen" })).toBeEnabled({ timeout: 10_000 });
     await expect(page.locator(".passkey-list li")).toHaveCount(1);
