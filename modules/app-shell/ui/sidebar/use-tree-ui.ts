@@ -21,6 +21,8 @@ export function useTreeUi() {
   // workspace (#777, modules/app-shell/ui/page-tree-row.tsx).
   const [treeDrops] = useState(treeDropStore);
   const setTreeDrop = treeDrops.set;
-  return { treeFocus, setTreeFocus, revealJournalDays, setRevealJournalDays, treeFilter, setTreeFilter, filterOpen, setFilterOpen, pageMenu, setPageMenu, subspaceMenu, setSubspaceMenu, filterToggle, treeDrops, setTreeDrop };
+  const treeRoot = useRef<HTMLDivElement>(null);
+  const [branchNote, setBranchNote] = useState("");
+  return { treeFocus, setTreeFocus, revealJournalDays, setRevealJournalDays, treeFilter, setTreeFilter, filterOpen, setFilterOpen, pageMenu, setPageMenu, subspaceMenu, setSubspaceMenu, filterToggle, treeDrops, setTreeDrop, treeRoot, branchNote, setBranchNote };
 }
 export type TreeUi = ReturnType<typeof useTreeUi>;

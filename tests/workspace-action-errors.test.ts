@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
@@ -8,7 +9,7 @@ import { isSidebarToolId, setSidebarToolShown } from "../modules/shared/sidebar-
 import { hiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer } from "../modules/ui/sidebar-tools-pref-client";
 import { idempotencyKeyOf, keyed } from "../modules/platform/idempotency-key";
 
-const source = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/background-tasks.ts", "modules/app-shell/ui/use-offline-journal.ts"].map((file) => readFileSync(file, "utf8")).join("\n");
+const source = [shellSource(), readFileSync("modules/app-shell/ui/background-tasks.ts", "utf8")].join("\n");
 function section(start: string, end: string) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from);

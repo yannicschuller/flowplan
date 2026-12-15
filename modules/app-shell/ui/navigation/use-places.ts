@@ -1,6 +1,7 @@
+import { type PageLocation } from "@/modules/ui/page-location";
+import { useRef, useState } from "react";
 import { parseLibraryHash } from "@/modules/document-model/library";
 import type { CollectionDraft } from "@/modules/database-model/ui/collection-editor";
-import { useState } from "react";
 import { type ChatPlace } from "@/modules/chat/chat-client";
 import { type PlanMeeting } from "@/modules/scheduling/ui/schedule-button";
 import { type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
@@ -21,6 +22,8 @@ export function usePlaces() {
   // sub-space goes into ("Unterbereich hinzufügen").
   const [subspaceId, setSubspaceId] = useState<string | null>(null);
   const [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
-  return { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace };
+  // For "Retry" on a page that failed to open.
+  const openPageRef = useRef<(id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>>(async () => {});
+  return { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace, openPageRef };
 }
 export type Places = ReturnType<typeof usePlaces>;

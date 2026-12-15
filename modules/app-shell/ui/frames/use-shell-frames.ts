@@ -1,7 +1,7 @@
+import { shortcutHint, type ShortcutAction, activeKeymap, setKeymapOverrides, subscribeKeymap } from "@/modules/ui/keymap";
 import { pageOfPlace, useFrameTabs, validPlaceIn } from "../frame-tabs";
 import { placeOf, tabOf } from "@/modules/app-shell/frame-tabs";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { activeKeymap, setKeymapOverrides, subscribeKeymap } from "@/modules/ui/keymap";
 import { useMedia } from "@/modules/ui/ui/use-media";
 import { TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
 import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
@@ -102,6 +102,11 @@ export function useShellFrames({ core, props }: { core: PageDataState; props: Wo
   }, [boot.shortcuts]);
   useSyncExternalStore(followKeymap, activeKeymap, activeKeymap);
   const mainRef = useRef<HTMLElement>(null);
-  return { mobile, setMobile, desktopCollapsed, setDesktopCollapsed, chooseCollapsed, toggleCollapsed, sidebarWidth, setSidebarWidth, askWidth, setAskWidth, askPinned, setAskPinned, docList, setDocList, docListWidth, setDocListWidth, overlayWidth, setOverlayWidth, askNarrowWindow, presenting, setPresenting, wide, pageDrag, setPageDrag, newTabSearch, commandTab, toPlace, tabs, pageDragEnded, treeDragSource, keyHints, mac, splitRow, wideRef, presentingRef, mainRef };
+  // Hints in titles follow the own shortcuts ("Lesemodus (⌘ ⌥ E)").
+  const hint = (action: ShortcutAction) => {
+    const keys = keyHints.visible ? shortcutHint(action, mac) : "";
+    return keys ? ` (${keys})` : "";
+  };
+  return { mobile, setMobile, desktopCollapsed, setDesktopCollapsed, chooseCollapsed, toggleCollapsed, sidebarWidth, setSidebarWidth, askWidth, setAskWidth, askPinned, setAskPinned, docList, setDocList, docListWidth, setDocListWidth, overlayWidth, setOverlayWidth, askNarrowWindow, presenting, setPresenting, wide, pageDrag, setPageDrag, newTabSearch, commandTab, toPlace, tabs, pageDragEnded, treeDragSource, keyHints, mac, splitRow, wideRef, presentingRef, mainRef, hint };
 }
 export type ShellFrames = ReturnType<typeof useShellFrames>;

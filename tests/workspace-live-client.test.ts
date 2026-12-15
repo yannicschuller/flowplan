@@ -6,6 +6,7 @@
 // a tab fetch.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import type { z } from "zod";
 import { followWorkspace, noticesLive, onInstanceNotices, openLiveSource, MAX_RETRY_MS, RETRY_MS, retryDelay, type LiveEnv, type LiveEvent, type NoticeSignal } from "../modules/ui/ui/workspace-live";
 import { startActivityPing, EVERY_MS, GATHER_MS, ROLE_WAIT_MS, SILENT_MS } from "../modules/auth/ui/activity-share";
@@ -235,7 +236,7 @@ test("a signed-out tab stops its background requests (#513)", async () => {
   const ping = readFileSync(new URL("../modules/auth/ui/activity-share.ts", import.meta.url), "utf8");
   assert.match(ping, /status !== 401/, "the activity ping notices a 401");
   assert.match(ping, /stopTimers\(\)/, "and stops its timers");
-  const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
+  const app = shellSource();
   assert.match(app, /\{!signedOut && <ActivityPing /, "no ping behind the signed-out banner");
   assert.match(app, /useWorkspaceSignals\([^)]*!signedOut\)/, "no live stream behind the banner");
 });

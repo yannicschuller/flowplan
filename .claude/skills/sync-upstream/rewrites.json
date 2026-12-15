@@ -2228,7 +2228,7 @@
       "to": [
         "tests/workspace-live-client.test.ts"
       ],
-      "note": "Layout: the banners moved from components/ to modules/admin/ui/, read by a URL that move.mjs does not rewrite. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Type browser timers and channels from LiveEnv, release Web Locks on success or failure and retain fake clock identity, malformed stream payloads and teardown order."
+      "note": "Layout: the banners moved from components/ to modules/admin/ui/, read by a URL that move.mjs does not rewrite. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Type browser timers and channels from LiveEnv, release Web Locks on success or failure and retain fake clock identity, malformed stream payloads and teardown order. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/workspace-modules.test.ts",
@@ -21370,7 +21370,7 @@
       "to": [
         "tests/unlock-watch.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/unlock-signal, modules/page-locks/unlock-signal, modules/workspaces/unlock-streams.ts, modules/page-locks/unlock-streams.ts). Only import paths and grouping differ. Remove the redundant cast through unknown for the global properties used by the unlock watcher while retaining the target type. Install the happy-dom globals in order and type the optional BroadcastChannel during fallback and restoration. Install and restore the browser environment and run the storage fallback in a separate context without BroadcastChannel."
+      "note": "Local main keeps its test imports after module splits (modules/ui/unlock-signal, modules/page-locks/unlock-signal, modules/workspaces/unlock-streams.ts, modules/page-locks/unlock-streams.ts). Only import paths and grouping differ. Remove the redundant cast through unknown for the global properties used by the unlock watcher while retaining the target type. Install the happy-dom globals in order and type the optional BroadcastChannel during fallback and restoration. Install and restore the browser environment and run the storage fallback in a separate context without BroadcastChannel. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/version-history.test.ts",
@@ -36346,7 +36346,7 @@
       "to": [
         "tests/sign-out-device.test.ts"
       ],
-      "note": "Check the same route behavior and guards at the Fetch response call sites after migration. The End demo check ignores whitespace and matches the complete click handler, which awaits clearAccountData() before awaiting POST /api/auth/trial-end, redirects to / and calls notifyError on exceptions. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise real session storage, check every remaining key and restore the original entries in finally while keeping recording ownership checks."
+      "note": "Check the same route behavior and guards at the Fetch response call sites after migration. The End demo check ignores whitespace and matches the complete click handler, which awaits clearAccountData() before awaiting POST /api/auth/trial-end, redirects to / and calls notifyError on exceptions. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Exercise real session storage, check every remaining key and restore the original entries in finally while keeping recording ownership checks. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/open-in-app.test.ts",
@@ -51835,7 +51835,7 @@
       "to": [
         "tests/visible-poll.test.ts"
       ],
-      "note": "Dispatch visibility changes through an EventTarget fixture and track listener removal while preserving the timer and online checks."
+      "note": "Dispatch visibility changes through an EventTarget fixture and track listener removal while preserving the timer and online checks. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/visual/shared.ts",
@@ -69337,7 +69337,7 @@
       "to": [
         "tests/app-offline-offer.test.ts"
       ],
-      "note": "Type the older iOS bridge fixture without adding an offlineStatus property or changing the enable event."
+      "note": "Type the older iOS bridge fixture without adding an offlineStatus property or changing the enable event. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/offline-plan.test.ts",
@@ -76249,7 +76249,7 @@
       "to": [
         "tests/desktop-identity.test.ts"
       ],
-      "note": "The bridge type DesktopIdentityBridge lives in modules/shared/native-app-types.ts (ui must not import workspaces), so the native-app.ts check names that path instead of ./desktop-identity. The hook's two effects are useSubscription (modules/ui/ui/effects.ts), whose early return is the empty cleanup `return () => {};`. Strict lint: the report stub has a block body instead of void."
+      "note": "The bridge type DesktopIdentityBridge lives in modules/shared/native-app-types.ts (ui must not import workspaces), so the native-app.ts check names that path instead of ./desktop-identity. The hook's two effects are useSubscription (modules/ui/ui/effects.ts), whose early return is the empty cleanup `return () => {};`. Strict lint: the report stub has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/desktop-chrome.test.ts",
@@ -76257,7 +76257,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",
@@ -78731,7 +78731,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -78952,6 +78952,59 @@
         "modules/app-shell/ui/preferences/use-getting-started.ts"
       ],
       "note": "Untangle (workspace-app) round 2: the state and the first effects of WorkspaceApp live in feature hooks, called in the same order: useShortcutState (shortcut overlay and the refs set later in render), useNewPageDraft (the New page dialog fields), useTreeUi (tree focus, filter, menus, drop store), useShellDialogs (which dialog or panel is open, the share dialog mount, the page reminder event), useShellPreferences (theme, time zone, feature modules, motion, text size, clock, the preferences effect, link icon and done-task classes, AI routes), useShellFrames (layout, presenting, split, tabs, page drag, keymap, main ref), useSelectionState, useTreeHandle (refs of a drag by the handle), usePlaces (collection, library, chat, meeting and sub-space places), usePaletteHandle, useNewPageFlow (useTemplateFlows, the template gallery, the catalog preload), useWorkspaceServices (error toaster, study sync, page cache, workspace cookie, prefetch, fetch wrap, invite and join notices), useAppChrome (app back, history, app shortcuts, the phone drawer), useDialogEvents (window events that open dialogs) and useGettingStarted (discovery takeover, checklist ticks). Bodies are the WorkspaceApp statements moved verbatim; render-time ref writes stay in WorkspaceApp. Port those WorkspaceApp changes into the hook that holds the statement."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp",
+        "isTyping",
+        "inKeyWidget",
+        "noIdentityChange",
+        "identityRailHere",
+        "LAST_JOURNAL"
+      ],
+      "to": [
+        "modules/app-shell/ui/dialogs/use-dialog-events.ts",
+        "modules/app-shell/ui/frames/use-shell-frames.ts",
+        "modules/app-shell/ui/navigation/use-places.ts",
+        "modules/app-shell/ui/new-page/use-new-page-flow.ts",
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx",
+        "modules/app-shell/ui/preferences/use-shell-preferences.ts",
+        "modules/app-shell/ui/sidebar/use-tree-ui.ts",
+        "modules/app-shell/ui/use-doc-list-place.tsx",
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/frames/identity-rail.ts",
+        "modules/app-shell/ui/frames/use-pane-chrome.ts",
+        "modules/app-shell/ui/journal/last-journal.ts",
+        "modules/app-shell/ui/journal/use-journal-day.ts",
+        "modules/app-shell/ui/journal/use-journal-openers.ts",
+        "modules/app-shell/ui/navigation/use-address-navigation.ts",
+        "modules/app-shell/ui/navigation/use-navigation.ts",
+        "modules/app-shell/ui/navigation/use-open-page.ts",
+        "modules/app-shell/ui/new-page/use-add-page.ts",
+        "modules/app-shell/ui/new-page/use-title-focus.ts",
+        "modules/app-shell/ui/page-view/use-open-page-view.ts",
+        "modules/app-shell/ui/page-view/use-side-panels.ts",
+        "modules/app-shell/ui/shell-data/use-live-signals.ts",
+        "modules/app-shell/ui/shell-data/use-offline-setup.ts",
+        "modules/app-shell/ui/shell-data/use-preload-opening.ts",
+        "modules/app-shell/ui/shell-data/use-protected-pages.ts",
+        "modules/app-shell/ui/shell-data/use-task-day.ts",
+        "modules/app-shell/ui/shell-data/use-undo.ts",
+        "modules/app-shell/ui/shell-data/use-workspace-view.ts",
+        "modules/app-shell/ui/shortcuts/key-targets.ts",
+        "modules/app-shell/ui/shortcuts/use-shortcuts.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-model.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-places.ts",
+        "modules/app-shell/ui/sidebar/use-sidebar-tabs.ts",
+        "modules/app-shell/ui/sidebar/use-space-order.ts",
+        "modules/app-shell/ui/sidebar/use-space-tree.tsx",
+        "modules/app-shell/ui/sidebar/use-tree-branch.ts",
+        "modules/app-shell/ui/sidebar/use-tree-drag.ts",
+        "modules/app-shell/ui/sidebar/use-tree-folds.ts",
+        "modules/app-shell/ui/use-shell-commands.ts"
+      ],
+      "note": "Untangle (workspace-app) round 2: the rest of the logic of WorkspaceApp lives in feature hooks called in the same order (journal, protected pages, undo, task day, title focus, sidebar tabs, open page, navigation, address navigation with the keydown and hash effects, offline setup, live signals, open-page view, side panels, pane chrome, workspace view, space order, tree folds, sidebar places, preload, tree branch, add page, tree drag, space tree, shell commands, sidebar model, shortcuts). Theme choice moved into useShellPreferences, the hint into useShellFrames, newPageFromTemplate into useNewPageFlow, openPageRef into usePlaces, treeRoot and branchNote into useTreeUi, the flowplan:create-workspace listener into useDialogEvents. The module consts isTyping and inKeyWidget moved to shortcuts/key-targets.ts, noIdentityChange and identityRailHere to frames/identity-rail.ts, LAST_JOURNAL to journal/last-journal.ts. Bodies are the WorkspaceApp statements moved verbatim; render-time ref writes (undoRef, shortcutRef, printOpenPageRef, favoriteOpenersRef, subPageImpl, branchRef, treeHandleDropRef, recordDropRef) and the revealedRecords loop stay in WorkspaceApp. Port those WorkspaceApp changes into the hook that holds the statement."
     }
   ]
 }

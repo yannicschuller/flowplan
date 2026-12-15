@@ -250,6 +250,13 @@
   "modules/app-shell/ui/hide-keyboard-button.tsx": [
    "shared"
   ],
+  "modules/app-shell/ui/journal/use-journal-day.ts": [
+   "app-shell"
+  ],
+  "modules/app-shell/ui/journal/use-journal-openers.ts": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/keyboard-shortcuts.tsx": [
    "app-shell",
    "shared"
@@ -264,6 +271,18 @@
   ],
   "modules/app-shell/ui/mobile-tab-bar.tsx": [
    "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/navigation/use-address-navigation.ts": [
+   "app-shell"
+  ],
+  "modules/app-shell/ui/navigation/use-navigation.ts": [
+   "app-shell"
+  ],
+  "modules/app-shell/ui/new-page/use-add-page.ts": [
+   "shared"
+  ],
+  "modules/app-shell/ui/new-page/use-title-focus.ts": [
    "shared"
   ],
   "modules/app-shell/ui/new-space-dialog.tsx": [
@@ -290,6 +309,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/page-view/use-open-page-view.ts": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/palette-actions.ts": [
    "app-shell",
    "shared"
@@ -301,8 +324,18 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/shell-data/use-undo.ts": [
+   "shared"
+  ],
   "modules/app-shell/ui/shell-data/use-workspace-services.ts": [
    "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/shell-data/use-workspace-view.ts": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/shortcuts/use-shortcuts.tsx": [
    "shared"
   ],
   "modules/app-shell/ui/sidebar-tabs.tsx": [
@@ -328,6 +361,27 @@
   "modules/app-shell/ui/sidebar/sidebar-toolbar.tsx": [
    "app-shell",
    "shared"
+  ],
+  "modules/app-shell/ui/sidebar/use-sidebar-model.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/use-sidebar-places.ts": [
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/use-space-order.ts": [
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/use-space-tree.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/use-tree-branch.ts": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/sidebar/use-tree-drag.ts": [
+   "app-shell"
   ],
   "modules/app-shell/ui/split-edge.tsx": [
    "app-shell"

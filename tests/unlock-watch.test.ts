@@ -6,6 +6,7 @@
 // else a storage event).
 import { after, test, mock } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { runInNewContext } from "node:vm";
 import { readFileSync } from "node:fs";
 import { Window } from "happy-dom";
@@ -217,10 +218,10 @@ test("wired up: requests, the live channel, Sperren, the open page", () => {
   // The document's live channel closed by the lock (modules/page-locks/unlock-streams.ts).
   assert.match(source("modules/screens/ui/editor.tsx"), /message\.type === "revoked"[\s\S]{0,600}noteLocked\(source\.url, \{ pageId \}\)/);
   // "Sperren" tells the other tabs.
-  assert.match(source("modules/app-shell/ui/workspace-app.tsx"), /announceLock\(`protected:\$\{spaceId\}`\)/);
+  assert.match(shellSource(), /announceLock\(`protected:\$\{spaceId\}`\)/);
   assert.match(source("modules/journal/ui/journal-view.tsx"), /announceLock\(`journal:\$\{pageId\}`\)/);
   // The main frame and the split pane watch their page.
-  assert.match(source("modules/app-shell/ui/workspace-app.tsx"), /useUnlockWatch\(data,/);
+  assert.match(shellSource(), /useUnlockWatch\(data,/);
   assert.match(source("modules/app-shell/ui/split-pane.tsx"), /useUnlockWatch\(data, reload\)/);
 });
 

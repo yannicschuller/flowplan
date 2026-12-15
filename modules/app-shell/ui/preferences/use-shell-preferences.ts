@@ -1,5 +1,5 @@
+import { setThemeChoice, type ThemeChoice } from "@/modules/appearance/theme";
 import { setDisplayTimeZone } from "@/modules/shared/display-date";
-import { type ThemeChoice } from "@/modules/appearance/theme";
 import { setPageModeLocal, setSpacePageModes } from "@/modules/document-model/page-mode-client";
 import { useProfileSwitcherWay } from "@/modules/ui/native-app";
 import { setSidebarTabLayoutLocal, setSidebarTabsLocal } from "@/modules/chat/sidebar-tabs-pref-client";
@@ -21,7 +21,7 @@ import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-c
 import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
-import {  primeHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
+import { primeHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
 import { setSettingsLevelFromServer } from "@/modules/settings-kit/settings-level-client";
 import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
 import { moduleShownIn, type FeatureModule } from "@/modules/instance/feature-modules";
@@ -199,6 +199,14 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
   const titleRoute = useAiRoute("titles", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
   // Profile pictures for every Avatar below, from the current member list.
   setAvatarDirectory([...boot.members, boot.user]);
-  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute };
+  // The command switches to the other look and keeps it.
+  function toggleTheme() {
+    chooseTheme(dark ? "light" : "dark");
+  }
+  function chooseTheme(choice: ThemeChoice) {
+    setTheme(choice);
+    setDark(setThemeChoice(choice));
+  }
+  return { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute, toggleTheme, chooseTheme };
 }
 export type ShellPreferences = ReturnType<typeof useShellPreferences>;

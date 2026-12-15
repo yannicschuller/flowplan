@@ -1,5 +1,6 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import { visiblePoll } from "../modules/app-shell/visible-poll";
 
@@ -69,7 +70,7 @@ test("polls while visible, pauses while hidden and catches up when shown", () =>
 });
 
 test("the workspace refresh and the editor's check skip hidden tabs", () => {
-  const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
+  const app = shellSource();
   // Every 10 s without the live signal, every 60 s with it (#383, modules/ui/ui/use-workspace-signals.ts).
   assert.match(app, /return visiblePoll\(\(\) => \{[\s\S]*?refresh\(\)[\s\S]*?\}, live \? LIVE_REFRESH_MS : POLL_REFRESH_MS\);/);
   const editor = readFileSync(new URL("../modules/screens/ui/editor.tsx", import.meta.url), "utf8");

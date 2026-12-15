@@ -2147,7 +2147,7 @@
     },
     "tests/app-offline-offer.test.ts": {
       "upstream": "5a730ec981969d72511f8194d3e341250a026675",
-      "fork": "b45796f1b428dc14ed02d6e61e93682632b8d142"
+      "fork": "cbd7704129fcf78e6a1126e536d472fd8af12ab0"
     },
     "tests/app-passkey.test.ts": {
       "upstream": "28c2f44ba562e084cb4c8630f1b1760087796b80",
@@ -5375,11 +5375,11 @@
     },
     "tests/desktop-chrome.test.ts": {
       "upstream": "710bf7713ca78ead2bc473c271253c31122846e4",
-      "fork": "ec54086a09b46c68b88aa96fd60bd605e5d37c70"
+      "fork": "c255d0fe1771eac114da813050f72249020aaa95"
     },
     "tests/desktop-identity.test.ts": {
       "upstream": "907440066b21ee2d1205a71d848241fefb2062d9",
-      "fork": "4509554ac9d697d31e71f87bf65fe22ee1d38552"
+      "fork": "59a4e48fe5477811e89c6cba1b48f59bec378dc5"
     },
     "tests/desktop-notification-actions.test.ts": {
       "upstream": "2f299ba73330cf1ea7ea332c74edb4b89bcf3946",
@@ -7483,7 +7483,7 @@
     },
     "tests/sidebar-tools-pref.test.ts": {
       "upstream": "a7e72b8c0142b5133e9b0414dd0dd36304fd490d",
-      "fork": "0544d5544a6e963c4c8e225611dc0b8589737569"
+      "fork": "cc1c2ca5c3989de92f79399fcc4272581ccaaa5e"
     },
     "tests/sign-in-ways.test.ts": {
       "upstream": "9d3fd0418abb44dd14ce9122b305818eb5f54986",
@@ -7491,7 +7491,7 @@
     },
     "tests/sign-out-device.test.ts": {
       "upstream": "0941ba7295ef59238d7bc26938d3ae849f9cf9ec",
-      "fork": "0134c8ba006d957e24664d3a3d1af125f7350b14"
+      "fork": "2ee221d210ef49a1a95e82822c16806be1d65657"
     },
     "tests/single-instance.test.ts": {
       "upstream": "383ce4125d5761ba5a3b3546e4a92f0e8d9b2533",
@@ -7979,7 +7979,7 @@
     },
     "tests/unlock-watch.test.ts": {
       "upstream": "f0e6ce72c0802a4b099ec35cccf614fd7ecbd681",
-      "fork": "1252fa46946fdcbe4433e53ff6c840ef68d9e9af"
+      "fork": "632cf864c47942ab746459ce27fbce2e05e3d552"
     },
     "tests/update-check-now.test.ts": {
       "upstream": "ff617a3958f45de66f93f7a420ff0096c4d54f24",
@@ -8039,7 +8039,7 @@
     },
     "tests/visible-poll.test.ts": {
       "upstream": "05806ce1bf2e00d2f8639d223c23fcb3b553f83f",
-      "fork": "7cc971a7c532acdbd2ca0a8a43728b3177041341"
+      "fork": "c59df47ed2bd61e809ebca866c669ef427607bc7"
     },
     "tests/visual/global-setup.ts": {
       "upstream": "507386536a6974d8d67c8036a464e1789b583a36",
@@ -8307,7 +8307,7 @@
     },
     "tests/workspace-live-client.test.ts": {
       "upstream": "b8492be606d8584fed19ccc023bc0dffd49d6b61",
-      "fork": "34f2959732ee0b816a1f2f856507d760cc7b20b4"
+      "fork": "090c564b183414d3716bdc33b5858fe4ec5844e1"
     },
     "tests/workspace-live.test.ts": {
       "upstream": "cc683042bf72388aa22f526f0a5e52c16af62755",

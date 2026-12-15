@@ -2,6 +2,7 @@
 // the page reports, when it says no, and switching on from the app's event.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import {
   LOW_STORAGE,
@@ -170,7 +171,7 @@ test("what the web app refuses is not switched on from the app either", async ()
 });
 
 test("the workspace connects it, for the signed-in person and the open workspace", () => {
-  const app = readFileSync(new URL("../modules/app-shell/ui/workspace-app.tsx", import.meta.url), "utf8");
+  const app = shellSource();
   assert.match(app, /useAppOfflineOffer\(boot\.user\.id, boot\.workspace\.id, !!boot\.workspace\.guest, !!boot\.user\.demo\)/);
   assert.match(app, /\{appOfflineNotice\}/);
   const hook = readFileSync(new URL("../modules/mobile/ui/app-offline-offer.tsx", import.meta.url), "utf8");

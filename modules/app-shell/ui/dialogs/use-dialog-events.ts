@@ -9,7 +9,7 @@ import type { ShortcutState } from "../shortcuts/use-shortcut-state";
 export function useDialogEvents({ core, dialogs, prefs, shortcutState }: { core: PageDataState; dialogs: ShellDialogs; prefs: ShellPreferences; shortcutState: ShortcutState }) {
   "use no memo";
   const { boot } = core;
-  const { setAiCards, setContentManager, setOnboarding } = dialogs;
+  const { setAiCards, setContentManager, setNewWorkspace, setOnboarding } = dialogs;
   const { uiAi } = prefs;
   const { setShortcuts } = shortcutState;
   // Settings → Konto opens the introduction and the shortcut overlay again.
@@ -26,4 +26,7 @@ export function useDialogEvents({ core, dialogs, prefs, shortcutState }: { core:
     const detail = (event as CustomEvent<{ available?: boolean }>).detail;
     if (detail) detail.available = flashcardsUsable;
   });
+  // "Arbeitsbereich erstellen" from elsewhere (Settings → Arbeitsbereich →
+  // Allgemein): the configurator opens over it.
+  useWindowListener("flowplan:create-workspace", () => setNewWorkspace(true));
 }
