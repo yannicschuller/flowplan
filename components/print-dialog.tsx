@@ -31,7 +31,14 @@ import {
 type Say = (de: string, en: string) => string;
 // `download`: the PDF file (#1205) instead of the browser's print dialog;
 // `kind` "book" then also stands for several records, each a chapter.
-export type PrintRequest = { kind: PrintContext; download?: boolean; run: (options: PrintOptions) => void | Promise<void> };
+// `templates` (#1206): where the PDF templates to offer come from – the
+// workspace's, and a database's own; the chosen one reaches `run`.
+export type PrintRequest = {
+  kind: PrintContext;
+  download?: boolean;
+  templates?: { workspaceId?: string; databaseId?: string };
+  run: (options: PrintOptions, templateId?: string) => void | Promise<void>;
+};
 type Command = (body: Record<string, unknown>) => Promise<unknown>;
 
 // ---- Opening it from anywhere ----
@@ -281,6 +288,26 @@ function PrintDialog({
   const [busy, setBusy] = useState(false);
   // The PDF file: its error stays in the dialog.
   const [error, setError] = useState("");
+  // PDF templates (#1206) for the file: the scope's, the database's
+  // default chosen; "" is the standard layout with the options below.
+  const [templates, setTemplates] = useState<{ id: string; name: string; isDefault: boolean; databaseId: string | null }[]>([]);
+  const [template, setTemplate] = useState("");
+  const scope = request.download ? request.templates : undefined;
+  useEffect(() => {
+    if (!scope) return;
+    let alive = true;
+    void (command({ action: "pdfTemplate.list", ...(scope.databaseId ? { databaseId: scope.databaseId } : { workspaceId: scope.workspaceId }) }) as Promise<{ templates: { id: string; name: string; isDefault: boolean; databaseId: string | null }[] }>)
+      .then((result) => {
+        if (!alive) return;
+        setTemplates(result.templates);
+        const preferred = result.templates.find((entry) => entry.isDefault && entry.databaseId);
+        if (preferred) setTemplate(preferred.id);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [scope?.databaseId, scope?.workspaceId]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = [
     ...mine.presets.map((preset) => ({ scope: "user" as const, preset })),
     ...shared.presets.map((preset) => ({ scope: "workspace" as const, preset })),
@@ -332,7 +359,7 @@ function PrintDialog({
       // The dialog stays while the server makes the file.
       setBusy(true);
       setError("");
-      void Promise.resolve(request.run(last))
+      void Promise.resolve(request.run(last, template || undefined))
         .then(close)
         .catch((e) => setError(e instanceof Error ? e.message : String(e)))
         .finally(() => setBusy(false));
@@ -356,7 +383,21 @@ function PrintDialog({
           if (!naming) print();
         }}
       >
-        <div className="print-presets">
+        {templates.length > 0 && (
+          <label className="print-field print-template">
+            <span>{t("PDF-Vorlage", "PDF template")}</span>
+            <Select value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <option value="">{t("Standardlayout", "Standard layout")}</option>
+              {templates.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {`${entry.name}${entry.isDefault ? ` · ${t("Standard", "Default")}` : ""}`}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        {template && <p className="muted small">{t("Die Vorlage bestimmt das Layout; die Druckoptionen gelten nur für das Standardlayout.", "The template sets the layout; the print options apply to the standard layout only.")}</p>}
+        <div className="print-presets" hidden={!!template}>
           <label className="print-field">
             <span>{t("Druckvorlage", "Print preset")}</span>
             <Select
@@ -429,7 +470,7 @@ function PrintDialog({
             />
           )}
         </div>
-        <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />
+        {!template && <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />}
         {error && (
           <p role="alert" className="math-validation">
             {error}

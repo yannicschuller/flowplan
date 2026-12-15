@@ -211,3 +211,105 @@
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+/* PDF templates (#1206, components/pdf-template-editor.tsx): the list,
+   the source with its messages, and the preview's pages. */
+.pdf-template-layout {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr) minmax(220px, 300px);
+  gap: 16px;
+  align-items: start;
+}
+.pdf-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pdf-template-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.pdf-template-entry:hover,
+.pdf-template-entry[aria-current] {
+  background: var(--hover);
+}
+.pdf-template-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pdf-template-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+.pdf-template-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pdf-template-field > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.pdf-template-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.pdf-template-source {
+  min-height: 320px;
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+.pdf-template-errors {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+.pdf-template-errors .text-button {
+  color: inherit;
+  font-weight: 600;
+}
+.pdf-template-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pdf-template-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.pdf-template-pages.stale {
+  opacity: 0.45;
+}
+.pdf-template-page {
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+@media (max-width: 900px) {
+  .pdf-template-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
