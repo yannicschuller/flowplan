@@ -37,8 +37,39 @@ env:
   NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
-  visual:
-    if: ${{ !inputs.update }}
+  # Pull requests that change only unit tests (tests/*.test.ts), Markdown
+  # or .claude/ can't change what a browser sees: the jobs below are skipped
+  # and the required check passes. Every other event runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.files.outputs.run }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
+            pages=$(( (CHANGED + 99) / 100 ))
+            files=$(for p in $(seq 1 "$pages"); do gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$p" --jq '.[].filename'; done)
+            echo "$files"
+            if [ "$(echo "$files" | wc -l)" -eq "$CHANGED" ] && ! echo "$files" | grep -qvE '^(tests/[^/]+\.test\.ts|.+\.md|\.claude/.+)$'; then
+              run=false
+            fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+
+  screens:
+    needs: changes
+    if: ${{ !inputs.update && needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -68,6 +99,24 @@ jobs:
           name: visual-differences
           path: test-results
           if-no-files-found: ignore
+
+  # The required check: the screens compared, or nothing a browser sees
+  # changed (job "changes").
+  visual:
+    needs: [changes, screens]
+    if: ${{ always() && !inputs.update }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Screens match
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.run }}
+          SCREENS: ${{ needs.screens.result }}
+        run: |
+          echo "changes: $CHANGES (run: $RUN), screens: $SCREENS"
+          if [ "$CHANGES" = success ] && [ "$RUN" = false ]; then echo "Only unit tests, Markdown or .claude/ changed: no screens to compare."; exit 0; fi
+          test "$SCREENS" = success
 
   # New baselines, by hand: only the repository owner.
   baselines:

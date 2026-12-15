@@ -48,6 +48,36 @@ env:
   SHARDS: "12"
 
 jobs:
+  # Pull requests that change only unit tests (tests/*.test.ts), Markdown
+  # or .claude/ can't change what a browser sees: the jobs below are skipped
+  # and the required check passes. Every other event runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.files.outputs.run }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          run=true
+          if [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
+            pages=$(( (CHANGED + 99) / 100 ))
+            files=$(for p in $(seq 1 "$pages"); do gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$p" --jq '.[].filename'; done)
+            echo "$files"
+            if [ "$(echo "$files" | wc -l)" -eq "$CHANGED" ] && ! echo "$files" | grep -qvE '^(tests/[^/]+\.test\.ts|.+\.md|\.claude/.+)$'; then
+              run=false
+            fi
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+
   # One production build for all runners: `next build` with the switch that
   # lets its server take the demo sign-in every spec signs in with
   # (lib/e2e-build.ts – compiled in only here; an image build never has it).
@@ -56,8 +86,9 @@ jobs:
   # before an editor shows after a reload) and the 8 runners took up to an
   # hour.
   build:
+    needs: changes
     # The nightly run only in this repository, not in forks.
-    if: github.event_name != 'schedule' || github.repository == 'yannicschuller/flowplan'
+    if: needs.changes.outputs.run == 'true' && (github.event_name != 'schedule' || github.repository == 'yannicschuller/flowplan')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -231,18 +262,21 @@ jobs:
 
   # The required check: one name for all shards and the E2EE spec.
   browser:
-    needs: [build, shard, e2ee]
+    needs: [changes, build, shard, e2ee]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: All shards passed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.run }}
           BUILD: ${{ needs.build.result }}
           SHARD: ${{ needs.shard.result }}
           E2EE: ${{ needs.e2ee.result }}
         run: |
-          echo "build: $BUILD, shards: $SHARD, e2ee: $E2EE"
+          echo "changes: $CHANGES (run: $RUN), build: $BUILD, shards: $SHARD, e2ee: $E2EE"
+          if [ "$CHANGES" = success ] && [ "$RUN" = false ]; then echo "Only unit tests, Markdown or .claude/ changed: no browser specs."; exit 0; fi
           test "$BUILD" = success && test "$SHARD" = success && test "$E2EE" = success
 
   # The nightly flake report: per test how often it passed at once, on the

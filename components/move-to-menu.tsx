@@ -125,7 +125,7 @@ function PickDateDialog({ item, onClose }: { item: MoveItem; onClose: () => void
           apply();
         }}
       >
-        <DateInput name={t("Neues Datum", "New date")} value={start} commit="change" allowTime={self.canTime} now={false} onChange={(next) => setValue(next)} />
+        <DateInput name={t("Neues Datum", "New date")} value={start} commit="change" calendar="open" allowTime={self.canTime} now={false} onChange={(next) => setValue(next)} />
         {!self.canTime && <p className="muted postpone-pick-hint">{t("Aufgaben in Dokumenten haben nur ein Datum, keine Uhrzeit.", "Tasks in documents have a date only, no time.")}</p>}
         <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>
