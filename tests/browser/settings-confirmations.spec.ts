@@ -74,7 +74,6 @@ test("journal settings confirmations show as a neutral notice in the dialog", as
 });
 
 test("workspace settings confirmations show as info toasts, not as errors", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { boot, confirmation, errors } = await setup(page);
   // A pending invitation (the demo may not invite; the settings give it its link).
   const email = `einladung-${info.project.name}-${Date.now()}@example.com`;

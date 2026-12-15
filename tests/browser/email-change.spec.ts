@@ -159,7 +159,6 @@ test("the link to the new address changes nothing until its button is pressed", 
 test("without e-mail an administrator changes the address in the account's panel", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(90_000);
   const person = await browser.newContext({ locale: "de-DE" });
   const admin = await browser.newContext({ locale: "de-DE" });
   const errors: string[] = [];

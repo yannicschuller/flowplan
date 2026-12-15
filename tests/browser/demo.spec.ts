@@ -75,7 +75,6 @@ test("the demo button opens a throwaway workspace that is deleted on leaving", a
 test("the live channel of a document closes once the session ends", async ({ browser }, testInfo) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(testInfo.project.name !== "desktop", "One run is enough.");
-  test.setTimeout(60_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const context = await browser.newContext({ baseURL: origin });
   const page = await context.newPage();

@@ -45,7 +45,6 @@ const cellWidths = (page: Page, index: number) =>
 
 test("a date column starts as wide as its format and can be dragged to 80 px", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "dragging with a mouse");
-  test.setTimeout(120_000);
   const { db, read, command } = await setup(page, `Datumsspalte ${Date.now()}`);
   await page.goto(`/#page=${db.id}`);
   const table = page.locator(".data-table");

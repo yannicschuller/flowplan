@@ -24,7 +24,6 @@ async function setup(page: Page, title: string) {
 
 test("a new page from the board, edited beside it, live on its card", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the split view is for wide windows");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, board } = await setup(page, `Seitenkarten ${Date.now()}`);

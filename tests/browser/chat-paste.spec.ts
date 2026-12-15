@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // Text copied from a chat assistant keeps its formulas, lists and tables.
 test("pasting an answer from a chat assistant formats formulas, lists and tables", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -47,7 +46,6 @@ test("pasting an answer from a chat assistant formats formulas, lists and tables
 // ChatGPT in the browser copies HTML in which formulas are still \[ … \]
 // text; formulas already pasted as text can be turned into formulas later.
 test("formulas written as text in copied HTML and in the document become formulas", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

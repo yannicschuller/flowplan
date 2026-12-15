@@ -32,7 +32,6 @@ test.afterEach(async ({ page }) => {
 });
 
 test("Sehr groß enlarges the document text but not the menus, and survives a reload", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

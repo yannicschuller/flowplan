@@ -83,7 +83,6 @@ for (const scheme of ["light", "dark"] as const) {
   test(`sideways strips do not scroll vertically (${scheme})`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "The strips scroll on a phone.");
     test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-    test.setTimeout(180_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.emulateMedia({ colorScheme: scheme });

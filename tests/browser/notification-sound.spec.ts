@@ -53,7 +53,6 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 test("a new notification plays the sound once in the open app; with „Aus“ none", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   const tag = `${info.project.name}${Date.now()}`;
   // The demo account's workspace, with two people of their own: Lea

@@ -21,7 +21,6 @@ keepInstanceAi();
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.ASK_PANEL_SCREENSHOTS || "";
-test.setTimeout(180_000);
 
 const ANSWER = ["Der Betriebsausflug ", "findet am ", "12. Juni ", "in Hamburg ", "statt [1]. ", "Treffpunkt ", "ist der ", "Hauptbahnhof ", "um 9 Uhr [1]."];
 

@@ -50,7 +50,6 @@ const after = (page: Page, alt: string) =>
 
 test("image comments in columns keep border, number, card and their passage (#883)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Mouse resize and the margin on wide screens.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -114,7 +114,6 @@ async function answer(scope: ReturnType<Page["getByRole"]>, labels: string[], ne
 
 test("a new account: questions, the proposal with reasons, Übernehmen – settings and Neue Seite follow", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const mobile = isMobile(info);
   const lea = account("Lea Neu", { fresh: true });
   const { context, page, errors } = await signedIn(browser, lea.token, info);
@@ -238,7 +237,6 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
 test("skipped: nothing changes, and the introduction opened again has no such step", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(isMobile(info), "The skip itself is the same on the phone (1. covers the layout).");
-  test.setTimeout(120_000);
   const max = account("Max Eilig", { fresh: true });
   const { context, page, errors } = await signedIn(browser, max.token, info);
   try {
@@ -274,7 +272,6 @@ test("skipped: nothing changes, and the introduction opened again has no such st
 
 test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, content asks first, the sidebar follows", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const mobile = isMobile(info);
   const ida = account("Ida Karten");
   const { context, page, errors } = await signedIn(browser, ida.token, info);
@@ -343,7 +340,6 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
 
 test("a new administrator: the instance's step, hidden for new accounts, only the ticked protective setting changes", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const ada = account("Ada Admin", { fresh: true, groups: ["flowplan-admins"] });
   const { context, page, errors } = await signedIn(browser, ada.token, info);
   let before: Record<string, JsonValue | undefined> | null = null;
@@ -418,7 +414,6 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
 
 test("Administration → Instanz → Assistent öffnen: Für alle abschalten asks first", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const olaf = account("Olaf Admin", { groups: ["flowplan-admins"] });
   const { context, page, errors } = await signedIn(browser, olaf.token, info);
   let before: Record<string, JsonValue | undefined> | null = null;
@@ -486,7 +481,6 @@ async function startMock(): Promise<Mock> {
 
 test("AI free text: a proposal from the stub, marked as the AI's, applied only with Übernehmen", async ({ browser, page: admin }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const mock = await startMock();
   const kai = account("Kai Text");
   const { context, page, errors } = await signedIn(browser, kai.token, info);
@@ -562,7 +556,6 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
 
 test("English: the person's step in English", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const eve = account("Eve New", { fresh: true });
   const { context, page, errors } = await signedIn(browser, eve.token, info, "en");
   try {

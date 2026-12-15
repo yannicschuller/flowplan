@@ -7,7 +7,6 @@ test.skip(({ isMobile }) => isMobile, "Maus-Ziehen");
 // copy of the card, the placeholder hides it, and after the drop it sits on
 // the card in its new column.
 test("#1039: the running timer travels with a dragged board card", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // copied and pasted like text.
 test("images can be right-clicked and copied", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "Right-click and keyboard copy are desktop actions.");
-  test.setTimeout(120_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

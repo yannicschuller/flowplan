@@ -33,7 +33,6 @@ async function press(page: Page, mobile: boolean, x: number, y: number) {
 }
 
 test("DXF and DWG drawings open the drawing viewer: layers, fit, measuring, paper, DWG reader", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

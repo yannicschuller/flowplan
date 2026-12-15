@@ -13,7 +13,6 @@ import { bootstrapId } from "../helpers/bootstrap-result";
 test("direct message row: whole avatar and presence dot, name shortened", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "The docked sidebar is a desktop layout.");
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");

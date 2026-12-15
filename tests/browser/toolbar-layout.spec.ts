@@ -33,7 +33,6 @@ const toolbarNames = (page: Page) =>
 // one by hand); the toolbar follows – a group is one button with a menu –,
 // the layout is saved for the person, "Zurücksetzen" restores the default.
 fixedToolbarTest("customizing the formatting toolbar: hide, reorder, group, reset", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { command, host } = await setup(page);
   try {
     await page.goto(`/#settings/appearance/toolbar-layout`);
@@ -127,7 +126,6 @@ fixedToolbarTest("customizing the formatting toolbar: hide, reorder, group, rese
 // there), "Trennlinie einfügen" and removing a divider, blocks of the "/"
 // menu as buttons that insert their block, and the status line with Reset.
 fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons, customized status", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const { command, host } = await setup(page);
   try {
     await page.goto(`/#settings/appearance/toolbar-layout`);
@@ -219,7 +217,6 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
 fixedToolbarTest("admins set a default toolbar for everyone without their own", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "Instance settings are global.");
-  test.setTimeout(150_000);
   const { randomUUID, randomBytes, createHash } = await import("node:crypto");
   const { DatabaseSync } = await import("node:sqlite");
   const { join } = await import("node:path");

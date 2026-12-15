@@ -17,7 +17,6 @@ const shots = process.env.BOOKSTACK_SCREENSHOTS || "";
 const TOKEN_ID = "BrowserTokenId0123456789abcdefAB";
 const TOKEN_SECRET = "BrowserTokenSecret0123456789abcd";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-test.setTimeout(120_000);
 
 type Mock = { base: string; auth: string[]; close: () => Promise<void> };
 async function startMock(tag: string): Promise<Mock> {

@@ -6,7 +6,6 @@ import { test, expect } from "@playwright/test";
 // the rule fills it, in the task text and in the heading.
 test("the placeholder picker fills a rule's task text and heading", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The editor flow runs on the desktop.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

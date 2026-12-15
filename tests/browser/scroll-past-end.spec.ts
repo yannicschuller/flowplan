@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // floating keyboard (and Safari) do not shrink the visible area. A mouse
 // keeps the page ending where it ends.
 test("a document scrolls past its last line on touch devices", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

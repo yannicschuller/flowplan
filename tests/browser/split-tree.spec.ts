@@ -58,7 +58,6 @@ async function dragTab(page: Page, tab: Locator, to: { x: number; y: number }, c
 test("nested splits: the right frame top and bottom, dividers, close, reload, at most four", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Splits need a wide window.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { a, b, c, d, e } = await setup(page);

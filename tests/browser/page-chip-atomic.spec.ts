@@ -68,7 +68,6 @@ const selectionAround = (page: Page) =>
 test("a sub-page link is one piece: arrows, Shift+arrows, drag, Backspace, hover, click", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Keyboard and mouse; phones are tested below.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { host } = await user(page);
@@ -170,7 +169,6 @@ test("a sub-page link is one piece: arrows, Shift+arrows, drag, Backspace, hover
 test("pinned tab: a click on a page link and /page open a new tab beside it", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Tabs are for tablets and computers.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { host, other } = await user(page);
@@ -228,7 +226,6 @@ test("pinned tab: a click on a page link and /page open a new tab beside it", as
 test("phone: /page and a click on the link go to the page as before, no tabs", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phones only.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { host } = await user(page);

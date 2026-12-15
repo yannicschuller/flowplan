@@ -111,7 +111,6 @@ async function measure(page: Page, root: string) {
 }
 
 test("full page: the header row sticks to the top, stays aligned sideways and opens its menu", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { database } = await fixture(page);
@@ -171,7 +170,6 @@ test("full page: the header row sticks to the top, stays aligned sideways and op
 });
 
 test("inline in a document: the header sticks while the table is in view and leaves with it", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, read, create, database } = await fixture(page);
@@ -228,7 +226,6 @@ test("inline in a document: the header sticks while the table is in view and lea
 
 test("split view: the header sticks to the top of the right frame", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Frames are for tablets and computers.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { database, create } = await fixture(page);
@@ -248,7 +245,6 @@ test("split view: the header sticks to the top of the right frame", async ({ pag
 });
 
 test("record dialog: the header of a database in the record sticks below the dialog's heading", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, read, create, database } = await fixture(page);

@@ -18,7 +18,6 @@ keepInstanceAi();
 
 let actionSpace = "";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-test.setTimeout(120_000);
 
 type Mock = { base: string; prompts: string[]; title: string; close: () => Promise<void> };
 async function startMock(): Promise<Mock> {

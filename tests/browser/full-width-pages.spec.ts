@@ -31,7 +31,6 @@ test.afterEach(async ({ page }) => {
 
 test("all pages at full width for this person, without a jump; the page's switch shows as locked", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "the column is the whole screen on a phone");
-  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1600, height: 900 });
   const { command, newPage } = await setup(page);
   const doc = await newPage(`Breit für mich ${Date.now()}`);

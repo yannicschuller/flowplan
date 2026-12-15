@@ -31,7 +31,6 @@ const overviewHtml = async (page: Page, id: string) => (await (await page.reques
 
 test("the issue's example: built on the canvas, tested, activated, a new sub-page is linked", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, where, overview, workflow } = await setup(page, "Desktop");
@@ -125,7 +124,6 @@ test("the issue's example: built on the canvas, tested, activated, a new sub-pag
 // try again, and the check runs once more.
 test("a failed check in the activate dialog can be run again", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const { command, workflow, overview } = await setup(page, "Check");
   const trigger = { id: "n_trigger1", type: "trigger.page.created", typeVersion: 1, label: "Neue Seite", note: "", position: { x: 0, y: 0 }, disabled: false, config: { scope: { kind: "below", pageId: overview, depth: "children" } } };
   const append = { id: "n_append01", type: "action.page.append", typeVersion: 1, label: "Verlinken", note: "", position: { x: 300, y: 0 }, disabled: false, config: { page: "{{n_trigger1.page.parent}}", blocks: [{ type: "bullet", text: "{{n_trigger1.page.link}}" }] } };
@@ -157,7 +155,6 @@ test("a failed check in the activate dialog can be run again", async ({ page }, 
 
 test("phones: the flow as a list, the switch and the runs, no editor", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The phone view.");
-  test.setTimeout(120_000);
   const { command, workflow, overview } = await setup(page, "Phone");
   const trigger = { id: "n_trigger1", type: "trigger.page.created", typeVersion: 1, label: "Neue Seite", note: "", position: { x: 0, y: 0 }, disabled: false, config: { scope: { kind: "below", pageId: overview, depth: "children" } } };
   const append = { id: "n_append01", type: "action.page.append", typeVersion: 1, label: "Verlinken", note: "", position: { x: 300, y: 0 }, disabled: false, config: { page: "{{n_trigger1.page.parent}}", blocks: [{ type: "bullet", text: "{{n_trigger1.page.link}}" }] } };
@@ -182,7 +179,6 @@ const untrustedGraph = () => {
 };
 
 test("outside data choosing recipients: an error until the workflow's settings allow it (desktop), not activated on the phone", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { command, workflow } = await setup(page, `Untrusted ${info.project.name}`);
   await command({ action: "workflow.draft", pageId: workflow, graph: untrustedGraph() });
   await open(page, workflow);
@@ -220,7 +216,6 @@ test("outside data choosing recipients: an error until the workflow's settings a
 
 test("a database rule opens in the canvas; once activated, the rule links to its workflow", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const { command, where } = await setup(page, "Rule");
   const db = createdResult(await command({ action: "page.create", ...where, title: "Tickets Rule", kind: "database" })).id;
   const rule = { id: "rule1", name: "Neue Tickets melden", enabled: true, trigger: { type: "created" }, conditions: [], actions: [{ type: "notify", to: "@creator", message: "Neu" }] };
@@ -248,7 +243,6 @@ const n = (id: string, type: string, label: string, config: Record<string, JsonV
 const e = (id: string, from: string, to: string, port = "out") => ({ id, from: { node: from, port }, to: { node: to, port: "in" } });
 
 test("approvals: the request opens the approvals tab, the decision lets the run go on (desktop and phone)", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { command, workflow } = await setup(page, `Approve ${info.project.name}`);
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const graph = {
@@ -275,7 +269,6 @@ test("approvals: the request opens the approvals tab, the decision lets the run 
 
 test("the editor for wave 2: switch cases, nested conditions, chips with filters, custom test values, changes and versions", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (x) => errors.push(x.message));
   const { command, workflow } = await setup(page, "Editor 2");
@@ -340,7 +333,6 @@ test("the editor for wave 2: switch cases, nested conditions, chips with filters
 
 test("runs: search, retry from the failed node, pause with cancelling", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Desktop.");
-  test.setTimeout(120_000);
   const { command, workflow, where } = await setup(page, "Retry");
   const db = createdResult(await command({ action: "page.create", ...where, title: "Retry DB", kind: "database" })).id;
   const graph = {
@@ -371,7 +363,6 @@ test("runs: search, retry from the failed node, pause with cancelling", async ({
 
 test("tablets: connect by tapping an output, then the target", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "A tablet context of its own.");
-  test.setTimeout(120_000);
   const context = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, locale: "de-DE", extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" } });
   const page = await context.newPage();
   const { command, workflow } = await setup(page, "Tablet");
@@ -394,7 +385,6 @@ test.describe("time zone", () => {
   test.use({ timezoneId: "Europe/Berlin" });
   test("a schedule shows a zone that is not yours; the workflow's settings choose the zone", async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-    test.setTimeout(120_000);
     // Made without a zone (as before): UTC – "täglich · 23:55" is 00:55 in Berlin.
     const { command, workflow } = await setup(page, "Zone");
     const graph = {

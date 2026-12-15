@@ -58,7 +58,6 @@ const focusedId = (page: Page) => page.evaluate(() => document.activeElement?.id
 
 test("the PDF, 3D and 2D viewers take the focus and give it back to their opener", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard focus");
-  test.setTimeout(90_000);
   const urls = await setup(page, [
     { name: "Plan.pdf", buffer: samplePdf(["Eins", "Zwei"]), mime: "application/pdf" },
     { name: "Würfel.stl", buffer: stlCube(20) },
@@ -82,7 +81,6 @@ test("the PDF, 3D and 2D viewers take the focus and give it back to their opener
 
 test("a viewer still loading shows its frame; one that cannot load says so on screen, with Close and Try again", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "one size is enough");
-  test.setTimeout(90_000);
   const urls = await setup(page, [
     { name: "Liste.csv", buffer: Buffer.from("Stadt,Einwohner\nKöln,1084831\n"), mime: "text/csv" },
     { name: "seite.html", buffer: Buffer.from(HTML), mime: "text/html" },
@@ -139,7 +137,6 @@ test("a viewer still loading shows its frame; one that cannot load says so on sc
 
 test("Escape closes the HTML preview after a click into the page", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "a mouse click into the frame");
-  test.setTimeout(60_000);
   const urls = await setup(page, [{ name: "seite.html", buffer: Buffer.from(HTML), mime: "text/html" }]);
   await openFrom(page, "flowplan:html", urls["seite.html"], "seite.html");
   const html = page.getByRole("dialog", { name: "seite.html" });
@@ -157,7 +154,6 @@ test("Escape closes the HTML preview after a click into the page", async ({ page
 
 test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their area's width and keep their proportions", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "keyboard and widths");
-  test.setTimeout(90_000);
   const pages = Array.from({ length: 8 }, (_, i) => `Seite ${i + 1}`);
   const urls = await setup(page, [{ name: "Lang.pdf", buffer: samplePdf(pages), mime: "application/pdf" }]);
   const saves: string[] = [];

@@ -34,7 +34,6 @@ async function imagePage(page: import("@playwright/test").Page) {
 }
 
 fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page, baseURL }) => {
-  test.setTimeout(150_000);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
   const { pageId, src } = await imagePage(page);
   await page.goto(`/#page=${pageId}`);

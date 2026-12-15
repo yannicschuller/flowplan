@@ -14,7 +14,6 @@ const shots = process.env.FACILITATION_SHOTS;
 test("two people: private brainstorming, planning poker, gathering and timer music", async ({ page, browser }, info) => {
   test.skip(info.project.name === "mobile", "Two people with mouse gestures; the phone layout has its own test");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the isolated test data directory");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

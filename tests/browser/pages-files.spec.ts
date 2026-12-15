@@ -25,7 +25,6 @@ async function drop(page: Page, files: { name: string; type: string; data: Buffe
 }
 
 test("a Pages file in a document: the card and the content preview; a locked one says why", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -77,7 +76,6 @@ test("a Pages file in a document: the card and the content preview; a locked one
 });
 
 test("the Microsoft Word import turns a Pages file into a page", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });

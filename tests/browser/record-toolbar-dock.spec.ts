@@ -58,7 +58,6 @@ async function recordWithContent(page: Page) {
 }
 
 test("a document's toolbar docks on the tab bar (control)", async ({ page }) => {
-  test.setTimeout(120_000);
   const boot = await signIn(page);
   const doc = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${Date.now()}`, kind: "document" });
   await page.goto(`/#page=${doc.id}`);
@@ -74,7 +73,6 @@ test("a document's toolbar docks on the tab bar (control)", async ({ page }) => 
 });
 
 test("a record's toolbar docks at the bottom of its sheet, also while one writes and while the sheet is dragged", async ({ page }) => {
-  test.setTimeout(120_000);
   const { dialog, editor } = await recordWithContent(page);
   const toolbar = dialog.getByRole("toolbar", { name: "Textformatierung" });
   const heading = dialog.getByRole("heading", { name: "Inhalt", exact: true });
@@ -137,7 +135,6 @@ test("a record's toolbar docks at the bottom of its sheet, also while one writes
 });
 
 test("on the record's own page the toolbar docks on the tab bar", async ({ page }) => {
-  test.setTimeout(120_000);
   const { db, row } = await recordWithContent(page);
   await page.goto(`/#page=${db.id}&row=${row.id}&full=1`);
   const record = page.locator(".record-page");

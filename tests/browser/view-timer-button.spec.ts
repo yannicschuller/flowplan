@@ -5,7 +5,6 @@ import { viewTabs } from "./database-controls";
 // record; ▶️ starts the record's timer, the button turns into ⏹️ with the
 // elapsed time (also after a reload and on the board), ⏹️ stops it.
 test("#963: time tracking button in a database view", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

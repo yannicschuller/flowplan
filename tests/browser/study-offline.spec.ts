@@ -68,7 +68,6 @@ async function picture(page: Page, name: string, info: { project: { name: string
 }
 
 test("a deck studied offline: ratings wait on the device and are sent when the connection is back", async ({ page, context }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await ownAccount(page);
@@ -120,7 +119,6 @@ test("a deck studied offline: ratings wait on the device and are sent when the c
 });
 
 test("the daily study reminder is set on #study", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { boot, command } = await ownAccount(page);
   await deck(command, boot, page, "Erinnerung");
   await page.goto("/#study");

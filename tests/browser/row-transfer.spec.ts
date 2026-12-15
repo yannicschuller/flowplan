@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // onto the database in the sidebar.
 test("move records between databases by menu and by drag and drop", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Right-click and drag and drop are desktop actions.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

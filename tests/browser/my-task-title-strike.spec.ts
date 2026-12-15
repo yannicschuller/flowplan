@@ -13,7 +13,6 @@ async function command<Input extends { action: string }>(page: Page, data: Input
 }
 
 test("editing a title: no line-through on the field or the selection, one line high, saved without a strike mark", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name.includes("mobile") || info.project.name.includes("phone"), "double click is for mouse and pen");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

@@ -29,7 +29,6 @@ function notionZip() {
 }
 
 test("moving from Notion: guide, import, terms, starters, sample space and the checklist", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "One run covers the flow; the phone layout is checked by onboarding.spec.ts.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

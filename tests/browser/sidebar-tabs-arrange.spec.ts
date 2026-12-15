@@ -44,7 +44,6 @@ const savedLayout = async (page: Page) => (await (await page.request.get("/api/b
 
 test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt + n in order", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Arranging with the mouse and keys; the phone has its own test below.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await setUp(page, ["chat"]);
@@ -142,7 +141,6 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
 test("sidebar tabs: a dot for a meeting starting soon, a mention dot on Chat", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same row on phones.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Another member is made in the test server's database.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const boot = await setUp(page, ["chat", "scheduling"]);
@@ -196,7 +194,6 @@ test("sidebar tabs: a dot for a meeting starting soon, a mention dot on Chat", a
 
 test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neighbouring tab, the list's closes the drawer", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Swiping is the phone's.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await setUp(page, ["chat"]);
@@ -268,7 +265,6 @@ test("sidebar tabs on a phone: a sideways swipe on the tab strip shows the neigh
 
 test("the phone's compact drawer: one workspace row, chips, a slim tab strip, the filter behind a magnifier", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const boot = await setUp(page, ["chat", "scheduling"]);

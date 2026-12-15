@@ -9,7 +9,6 @@ import { openView } from "./database-controls";
 // message; the owner sees the blocked answers and the limits in "Formular
 // teilen".
 test("anonymous forms: proof-of-work in the background, honeypot, minimum time and the owner's counter", async ({ page, browser }, info) => {
-  test.setTimeout(Math.max(info.timeout, 90_000));
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

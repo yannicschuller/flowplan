@@ -17,7 +17,6 @@ keepInstanceAi();
 // USAGE_SHOTS=<dir>: screenshots of the landing page and the page, light and dark.
 test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

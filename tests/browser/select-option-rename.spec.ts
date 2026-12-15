@@ -6,7 +6,6 @@ import type { JsonValue } from "../../modules/shared/json-value";
 // confirmed first; "Nur Optionen speichern" saves the list alone and the
 // records keep the old name.
 test("renaming a select option keeps its records and filters", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -125,7 +124,6 @@ test("renaming a select option keeps its records and filters", async ({ page }, 
 // #304: typing a new option with a space – the field kept dropping the
 // space after a word, as it was rebuilt from the trimmed options on every key.
 test("a new select option can be typed with spaces", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });

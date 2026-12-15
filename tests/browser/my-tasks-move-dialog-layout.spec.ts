@@ -19,7 +19,6 @@ async function box(locator: Locator) {
 }
 
 test("the move dialog stays tidy with a long task title", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

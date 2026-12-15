@@ -56,7 +56,6 @@ function expectAligned(found: Record<string, number | null>, label: string) {
 }
 
 test("the page's head starts where its text starts", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const f = await fixture(page, `Kante ${Date.now()}`);

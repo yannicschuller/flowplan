@@ -51,7 +51,6 @@ test.describe("on an iPhone", () => {
   test.use({ ...iPhone, locale: "de-DE" });
 
   test("folding in one record folds every record of the database; values stay editable", async ({ page, browser }) => {
-    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const { db, first, second } = await setup(page);

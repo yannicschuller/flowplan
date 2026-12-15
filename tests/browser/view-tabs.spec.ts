@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // by dragging; rename by double-click.
 test("view tabs can be renamed, duplicated, reordered and deleted", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Right-click and drag and drop are desktop actions.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", async (d) => { await d.accept(); });

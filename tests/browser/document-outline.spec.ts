@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // both (phones) it is a popover that closes after a jump and is not
 // remembered (ai-ask-panel-layout.spec.ts: beside "KI fragen").
 test("table of contents beside a document", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

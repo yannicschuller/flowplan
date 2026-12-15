@@ -37,7 +37,6 @@ async function shoot(page: Page, name: string, project: string) {
 const html = async (page: Page, id: string) => ((await (await page.request.get(`/api/pages/${id}`)).json()) as { html: string }).html;
 
 test("right-click → in the middle: edit, close, saved; open full; Escape returns the focus", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -130,7 +129,6 @@ test("right-click → in the middle: edit, close, saved; open full; Escape retur
 
 test("“In der Mitte” as the default: a click in a database view opens the record centred; its menu has the three ways", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The table's rows and the side panel are tried on a wide window.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);

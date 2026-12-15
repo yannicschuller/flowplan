@@ -7,7 +7,6 @@ import type { JsonValue } from "../../modules/shared/json-value";
 // entered text intact.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-test.setTimeout(120_000);
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -68,7 +68,6 @@ async function sameChrome(page: Page, title: string, tag: string, sub: string, r
 
 test("the same database in both frames looks the same (#652)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The split view is for wide screens.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -99,7 +98,6 @@ test("the same database in both frames looks the same (#652)", async ({ page }, 
 
 test("the same document in both frames looks the same and syncs (#652)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The split view is for wide screens.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -161,7 +159,6 @@ async function offsets(page: Page, selector: string) {
 for (const place of ["above", "inline"] as const) {
   test(`both frames lay a database out at the same heights, icon ${place} (#652)`, async ({ page }, info) => {
     test.skip(info.project.name !== "desktop", "The split view is for wide screens.");
-    test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const stamp = `${Date.now()}`;
     const { db, command } = await databaseWithRecord(page, `Inventaire ${stamp}`, `Karte ${stamp}`);
@@ -189,7 +186,6 @@ for (const place of ["above", "inline"] as const) {
 
 test("the right frame shows the kept copy while the server cannot be reached (#652)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The split view is for wide screens.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });

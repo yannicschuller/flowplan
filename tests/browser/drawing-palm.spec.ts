@@ -61,7 +61,6 @@ async function swipe(cdp: CDPSession, page: Page, x: number, from: number, to: n
 
 test("the palm resting on a drawing block neither draws nor scrolls the page while the pen draws (#441)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await openEditor(page, await setup(page));
@@ -190,7 +189,6 @@ test("the palm resting on a drawing block neither draws nor scrolls the page whi
 
 test("a drawing block inserted at the end of a long page comes into view, and the page still scrolls (#440)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await openEditor(page, await setup(page));

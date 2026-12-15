@@ -30,7 +30,6 @@ async function above(first: Locator, second: Locator) {
 }
 
 test("sub-pages above the record's document: dialog, side panel, page, empty list, shared record", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);

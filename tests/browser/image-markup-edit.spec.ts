@@ -114,7 +114,6 @@ const centre = async (locator: Locator) => {
 
 test("move, resize and edit text and a rectangle after saving, with undo (#856)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The mouse and the keyboard; touch below.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const pageId = await photoPage(page);
@@ -271,7 +270,6 @@ test("move, resize and edit text and a rectangle after saving, with undo (#856)"
 
 test("touch: a finger picks, moves and double-taps; pen-only moves through the handle; 44 px handles on a phone (#856)", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch on the phone layout.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const pageId = await photoPage(page);

@@ -55,7 +55,6 @@ async function fixture(page: Page, title: string) {
 const editorPattern = (drawio: { url: string }) => `${new URL(drawio.url, process.env.TEST_BASE_URL || "http://127.0.0.1:3000").href}**`;
 
 fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const f = await fixture(page, `draw.io ${info.project.name} ${Date.now()}`);
   test.skip(!f.drawio, "DRAWIO_URL is not usable on this server.");
   const opened: string[] = [];
@@ -158,7 +157,6 @@ async function standIn(page: Page, drawio: { url: string }) {
 // Follow-up to #110: the editor's dialog fills the window on request and
 // stays so on this device; phones always show it that way (no toggle).
 fixedToolbarTest("draw.io editor: maximize and restore, remembered on the device, changes kept", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const f = await fixture(page, `draw.io groß ${info.project.name} ${Date.now()}`);
   test.skip(!f.drawio, "DRAWIO_URL is not usable on this server.");
   const opened = await standIn(page, f.drawio);
@@ -236,7 +234,6 @@ fixedToolbarTest("draw.io editor: maximize and restore, remembered on the device
 // The template "Diagramm-Seite": a full-width page with one empty diagram;
 // draw.io opens right away for it.
 test("the Diagramm-Seite template creates a full-width page with a diagram and opens draw.io", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const f = await fixture(page, `draw.io Vorlage ${info.project.name} ${Date.now()}`);
   test.skip(!f.drawio, "DRAWIO_URL is not usable on this server.");
   await standIn(page, f.drawio);

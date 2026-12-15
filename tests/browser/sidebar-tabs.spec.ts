@@ -18,7 +18,6 @@ test.afterEach(async ({ page }) => {
 
 test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, setting off", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The same sidebar slides out on phones (gallery scenes).");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -36,7 +36,6 @@ const redPixels = (canvas: Locator) =>
 
 test("PDF pages are chosen on import and drawn sharp, with their annotations", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { board } = await setup(page, `PDF ${Date.now()}`);
@@ -139,7 +138,6 @@ test("a dropped PDF can go onto the board as one element per page", async ({ pag
 
 test("comment pins have formatted comments, page mentions, links, a colour and a hover preview", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command, board } = await setup(page, `Kommentare ${Date.now()}`);
@@ -200,7 +198,6 @@ test("comment pins have formatted comments, page mentions, links, a colour and a
 
 test("comment pins: authors edit and delete their own messages", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "Desktop-Zeigergesten");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { board } = await setup(page, `Kommentare bearbeiten ${Date.now()}`);

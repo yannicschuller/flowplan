@@ -73,7 +73,6 @@ async function at(page: Page, x: number, y: number) {
 }
 
 test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and mode", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, rowId, total } = await occlusionRecord(page, `Bildverdeckung ${info.project.name} ${Date.now()}`);
@@ -172,7 +171,6 @@ test("the mask editor: drawing, moving, resizing, keyboard, groups, labels and m
 });
 
 test("an image occlusion card in the focus mode: covered, highlighted, revealed", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const masks = {

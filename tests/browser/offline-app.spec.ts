@@ -11,7 +11,6 @@ import { test, expect, type Page } from "@playwright/test";
 // against the standalone server of `pnpm run build` (TEST_BASE_URL, with
 // APP_URL set to the same address).
 test("the offline copy holds every part of the app (#47)", async ({ page, context }, testInfo) => {
-  test.setTimeout(300_000);
   test.skip(testInfo.project.name !== "desktop", "One service-worker run covers the shared code path.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   // A fresh instance takes the account; later runs sign in again.

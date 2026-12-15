@@ -69,7 +69,6 @@ async function deck(command: Awaited<ReturnType<typeof ownAccount>>["command"], 
 }
 
 test("cards imported from Quizlet text, with an error per line", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signedIn(page);
@@ -97,7 +96,6 @@ test("cards imported from Quizlet text, with an error per line", async ({ page }
 });
 
 test("cloze, typed and multiple choice cards in the focus mode", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signedIn(page);
@@ -170,7 +168,6 @@ test("cloze, typed and multiple choice cards in the focus mode", async ({ page }
 
 test("#study lists the due decks, the widget counts them, the journal shows what was studied", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await ownAccount(page);

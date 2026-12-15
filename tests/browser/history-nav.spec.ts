@@ -59,7 +59,6 @@ const open = async (page: Page, hash: string, expected: string) => {
 test("back and forward: arrows, shortcuts, the list, the browser's back, dialogs and records", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Both arrows are for wider screens (phones: tests/browser/forward-swipe.spec.ts).");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { a, b, c, table, row } = await setup(page);

@@ -11,7 +11,6 @@ const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.OFFLINE_SHOTS;
 
 test("offline on an open page: one indicator, no connection toast (#332)", async ({ page, context }, info) => {
-  test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
   const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });

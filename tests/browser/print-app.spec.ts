@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // inside – to FlowplanApp.print, which opens the system's print dialog.
 // The bridge is stubbed here as the app puts it into the page.
 test("print in the app hands the lean copy to the app", async ({ page }) => {
-  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

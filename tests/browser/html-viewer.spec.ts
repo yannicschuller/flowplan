@@ -30,7 +30,6 @@ document.addEventListener("DOMContentLoaded", () => {
 </body></html>`;
 
 test("an HTML file opens in a sandboxed preview: content shown, script not run", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

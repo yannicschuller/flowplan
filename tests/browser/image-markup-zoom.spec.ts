@@ -110,7 +110,6 @@ async function showBar(page: Page, mobile: boolean) {
 }
 
 test("pinch to zoom while marking up an image: the pen lands on the right spot, Fit goes back", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -238,7 +237,6 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
 
 test("screenshots: the markup editor zoomed in and the image bar", async ({ page }, info) => {
   test.skip(!shots || info.project.name !== "desktop", "Only when screenshots are asked for.");
-  test.setTimeout(300_000);
   await page.clock.install();
   const { PALM_MS } = await import("../../modules/notebooks/stylus");
   const { pageId } = await worksheetPage(page);

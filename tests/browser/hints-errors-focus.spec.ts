@@ -196,7 +196,6 @@ const accent = (page: Page) =>
 
 test("visible keyboard focus: record title, flashcard answer, AI writer question, spreadsheet viewer (#772)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Keyboard focus.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, create } = await signIn(page);

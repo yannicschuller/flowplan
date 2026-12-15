@@ -76,7 +76,6 @@ async function shot(page: Page, name: string) {
 
 test("switched-off flashcards and whiteboards leave new page, slash menu and sidebar; someone else's whiteboard still opens", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const mobile = info.project.name === "mobile";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
@@ -164,7 +163,6 @@ test("switched-off flashcards and whiteboards leave new page, slash menu and sid
 test("the administration's default reaches new accounts, and can be applied to everyone", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "Instance settings are global.");
-  test.setTimeout(150_000);
   const admin = account("Instanz Admin", ["flowplan-admins"]);
   const adminContext = await signedIn(browser, admin.token, false);
   const adminPage = await adminContext.newPage();

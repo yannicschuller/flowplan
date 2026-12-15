@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // An ID property numbers records; WEB-1 in a document links to the record.
 test("ticket numbers in a table and as links in text", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

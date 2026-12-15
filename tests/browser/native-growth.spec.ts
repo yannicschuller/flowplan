@@ -36,7 +36,6 @@ test.beforeEach(() => {
 });
 
 test("server details: what grew native memory, as a table or the empty sentence", async ({ page }) => {
-  test.setTimeout(90_000);
   await signIn(page);
   await page.goto(`${origin}/#settings/instance/monitoring/server`);
   const card = page.getByRole("region", { name: "Server", exact: true });

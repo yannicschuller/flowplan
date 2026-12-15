@@ -14,7 +14,6 @@ const levelOf = async (page: Page) => (await (await page.request.get("/api/boots
 // search finds an expert setting from the beginner level, says so and
 // offers to show it anyway or to switch the level.
 test("settings levels: switch the level, settings appear and disappear, the search finds what is above", async ({ page }) => {
-  test.setTimeout(120_000);
   await setup(page);
   // A new account starts at the instance's default, Normal (a demo
   // account may be reused by an earlier test: its own level counts then).

@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // Start/stop and adding time in the record; the report lists it.
 test("time tracking in the record and the report", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

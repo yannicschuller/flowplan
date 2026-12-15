@@ -30,7 +30,6 @@ test.describe("a browser set to English (Denmark)", () => {
 
   test("automatic follows the browser's region, and the chips follow a change of the clock", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "the desktop is enough");
-    test.setTimeout(90_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // An app's bridge that says nothing yet (hours24 null) and changes with
@@ -76,7 +75,6 @@ test.describe("a browser set to English (US)", () => {
 
   test("automatic reads 12 hours without a leading zero; 24 hours in the settings wins", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "the desktop is enough");
-    test.setTimeout(90_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const field = await openMyTasks(page, "en-US");

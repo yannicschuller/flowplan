@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // aligned, the chips of a multi-select on several lines – one huge note at
 // most 10 lines – and the setting is kept with the view after a reload.
 test("#638: wrap cells shows the whole note and stays after a reload", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

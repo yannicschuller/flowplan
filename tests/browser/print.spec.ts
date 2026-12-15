@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // app's styles), after the menu has closed – Safari lays out the whole app
 // before its print dialog, which took long.
 test("print from the page menu prints a lean copy of the page", async ({ page }) => {
-  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

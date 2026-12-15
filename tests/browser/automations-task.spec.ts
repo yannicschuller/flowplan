@@ -8,7 +8,6 @@ import type { JsonValue } from "../../modules/shared/json-value";
 // one creates a record in a task database, linked to the record.
 test("rules create tasks in the record and in a task database", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The editor flow runs on the desktop.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -7,7 +7,6 @@ const lineEnd = process.platform === "darwin" ? "Meta+ArrowRight" : "End";
 // fractions as formulas.
 test("calculate in a document: hint after =, selection and fractions", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Selecting text with the mouse is desktop-only here.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

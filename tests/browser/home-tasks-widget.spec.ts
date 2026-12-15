@@ -33,7 +33,6 @@ async function signIn(page: Page) {
 
 test("the home page's My tasks widget adds, filters, ticks off and moves like My tasks", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const phone = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
