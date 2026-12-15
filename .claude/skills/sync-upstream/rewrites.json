@@ -25031,7 +25031,7 @@
         ".breadcrumb-divider"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -30905,7 +30905,7 @@
         ".library-crumbs"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -77912,6 +77912,17 @@
         "modules/app-shell/ui/sidebar/account-menu.tsx"
       ],
       "note": "Untangle (workspace-app): AccountMenu owns the workspace menu at the foot of the sidebar (workspace switcher and order, new workspace, the instance switcher of the app, the sidebar tools beside it, account entries and sign-out). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp keeps signOut, the account entries and the tool lists and passes them as props. Port upstream changes to that menu into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/breadcrumb-bar.tsx"
+      ],
+      "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
     }
   ]
 }

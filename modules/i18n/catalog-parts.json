@@ -216,6 +216,10 @@
    "ai",
    "shared"
   ],
+  "modules/app-shell/ui/breadcrumb-bar.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/center-page.tsx": [
    "shared"
   ],

@@ -13,7 +13,7 @@ import { foldAllSections } from "@/modules/ui/heading-folds";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/modules/settings-kit/history-nav";
 import { usePaneScroll } from "@/modules/app-shell/pane-scroll";
-import { HistoryButtons, type StepLook } from "@/modules/settings-kit/ui/history-buttons";
+import type { StepLook } from "@/modules/settings-kit/ui/history-buttons";
 import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
 import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, useProfileSwitcherWay } from "@/modules/ui/native-app";
@@ -67,7 +67,19 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN } from "@/modules/ui/edge-swipe";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/modules/ui/keymap";
+import {
+  activeKeymap,
+  cancelPendingSequence,
+  isMacPlatform,
+  matchKey,
+  shortcutLetter,
+  SEQUENCE_TIMEOUT_MS,
+  setKeymapOverrides,
+  shortcutHint,
+  subscribeKeymap,
+  type KeymapOverrides,
+  type ShortcutAction,
+} from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
 import { TagView } from "@/modules/documents/ui/tag-view";
 import { CollectionView } from "@/modules/search/ui/collection-view";
@@ -103,7 +115,6 @@ import {
   PaintBrush,
   PencilSimple,
   GearSix,
-  SidebarSimple,
   ListDashes,
   DotsThree,
   ListNumbers,
@@ -167,7 +178,7 @@ import { docsLanguage } from "@/modules/i18n/i18n";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import type { AskRequest } from "@/modules/ai/ui/ai-ask";
 import { useMedia } from "@/modules/ui/ui/use-media";
-import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/modules/ui/phone-media";
+import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/modules/ui/side-dock";
 import { proposalPayload, type DatabaseProposal } from "@/modules/ai/ui/ai-database";
@@ -205,9 +216,8 @@ import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
 import { setMentionTags } from "@/modules/documents/ui/tag-mention-store";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
-import { indexById, structuralPath } from "@/modules/document-model/page-path";
+import { indexById } from "@/modules/document-model/page-path";
 import { e2eBuild } from "@/modules/platform/e2e-build";
-import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
 import type { UndoPlan } from "@/modules/app-shell/undo";
@@ -471,6 +481,7 @@ import { MainNav } from "./sidebar/main-nav";
 import { SidebarToolbar } from "./sidebar/sidebar-toolbar";
 import { FavoritesSection } from "./sidebar/favorites-section";
 import { AccountMenu } from "./sidebar/account-menu";
+import { BreadcrumbBar } from "./breadcrumb-bar";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -5386,102 +5397,32 @@ export default function WorkspaceApp({
           </div>
         )}
         <header className="topbar relative" inert={!hydrated} ref={guardChromeTouches}>
-          <div className="breadcrumb">
-            <button
-              className="icon-button mobile-menu"
-              aria-label={t("Navigation öffnen", "Open navigation")}
-              onClick={() => {
-                setMobile(true);
-                if (!isPhoneLayout()) chooseCollapsed(false);
-              }}
-            >
-              <SidebarSimple size={21} />
-            </button>
-            {/* The document list (#1010): on or off; on phones, where it is a
-                screen of its own, the way back to it. */}
-            <button
-              type="button"
-              className={`icon-button doclist-toggle${docList ? " active" : ""}`}
-              aria-pressed={phone ? undefined : docList}
-              aria-label={phone && docList ? t("Zur Dokumentliste", "To the document list") : t("Dokumentliste", "Document list")}
-              title={
-                phone && docList
-                  ? t("Zur Dokumentliste", "To the document list")
-                  : (docList ? t("Dokumentliste ausblenden", "Hide the document list") : t("Dokumentliste anzeigen", "Show the document list")) + hint("docList")
-              }
-              onClick={() => (phone && docList ? setDocListScreen(true) : toggleDocList())}
-            >
-              <ListDashes size={20} />
-            </button>
-            <HistoryButtons
-              backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
-              forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
-              describe={describeStep}
-            />
-            <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
-            <span className="breadcrumb-divider text-muted-foreground">/</span>
-            {screen === "page" && data ? (
-              <PageBreadcrumb
-                segments={[
-                  // A page in a sub-space (#818): its spaces first.
-                  ...spaceCrumbs(data.page.space_id),
-                  ...structuralPath(
-                    titledPages,
-                    { ...data.page, title: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title },
-                    data.page.kind === "database" ? recordView : null,
-                    boot.recordParents,
-                  ),
-                ]}
-                room={phone ? 2 : 4}
-              />
-            ) : screen === "subspace" && subspaceId && boot.spaces.some((sp) => sp.id === subspaceId) ? (
-              <PageBreadcrumb segments={spaceCrumbs(subspaceId, true)} room={phone ? 2 : 4} />
-            ) : screen === "library" && librarySpace ? (
-              <span className="library-crumbs inline-flex items-center gap-fixed-6 min-w-[0]">
-                <a href={`#${LIBRARY_HOME}`}>{t("Bibliothek", "Library")}</a>
-                <span className="breadcrumb-divider text-muted-foreground">/</span>
-                {libraryPlace?.bookId ? (
-                  <>
-                    <a href={`#${libraryHash(librarySpace.id)}`}>{librarySpace.name}</a>
-                    <span className="breadcrumb-divider text-muted-foreground">/</span>
-                    {libraryPlace.chapterId ? (
-                      <>
-                        <a href={`#${libraryHash(librarySpace.id, libraryPlace.bookId)}`}>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</a>
-                        <span className="breadcrumb-divider text-muted-foreground">/</span>
-                        <span>{titledPages.find((p) => p.id === libraryPlace.chapterId)?.title || t("Kapitel", "Chapter")}</span>
-                      </>
-                    ) : (
-                      <span>{titledPages.find((p) => p.id === libraryPlace.bookId)?.title || t("Buch", "Book")}</span>
-                    )}
-                  </>
-                ) : (
-                  <span>{librarySpace.name}</span>
-                )}
-              </span>
-            ) : (
-              <span className={screen === "home" ? "breadcrumb-home" : undefined}>
-                {
-                  {
-                    home: t("Startseite", "Home"),
-                    trash: t("Papierkorb", "Trash"),
-                    inbox: t("Posteingang", "Inbox"),
-                    tasks: t("Meine Aufgaben", "My tasks"),
-                    chat: t("Chat", "Chat"),
-                    meetings: t("Meetings", "Meetings"),
-                    tags: t("Tags", "Tags"),
-                    collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
-                    library: t("Bibliothek", "Library"),
-                    graph: t("Graph", "Graph"),
-                    media: t("Medien", "Media"),
-                    study: t("Lernen", "Study"),
-                    settings: t("Einstellungen", "Settings"),
-                    subspace: t("Unterbereich", "Sub-space"),
-                    page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
-                  }[screen]
-                }
-              </span>
-            )}
-          </div>
+          <BreadcrumbBar
+            t={t}
+            setMobile={setMobile}
+            chooseCollapsed={chooseCollapsed}
+            docList={docList}
+            phone={phone}
+            hint={hint}
+            setDocListScreen={setDocListScreen}
+            toggleDocList={toggleDocList}
+            keyHints={keyHints}
+            mac={mac}
+            describeStep={describeStep}
+            boot={boot}
+            screen={screen}
+            data={data}
+            spaceCrumbs={spaceCrumbs}
+            titledPages={titledPages}
+            recordView={recordView}
+            subspaceId={subspaceId}
+            librarySpace={librarySpace}
+            libraryPlace={libraryPlace}
+            collectionId={collectionId}
+            missingPage={missingPage}
+            pageId={pageId}
+            busy={busy}
+          />
           {/* Offline: a small icon instead of a banner over the page (#296). */}
           {!online && <OfflineStatus />}
           {screen === "page" && data?.offlineNew && localOpen ? (
