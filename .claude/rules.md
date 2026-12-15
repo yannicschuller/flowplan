@@ -29,6 +29,8 @@ When the maintainer decides something lasting, add it here in the same commit as
 - The `main` ruleset keeps "require branches up to date" (a merge queue needs a repository owned by
   an organization; flowplan is a personal one). Bring `main` into one green PR at a time, the next
   to merge, not into every open PR after each merge.
+  Pull requests behind main skip the browser and visual specs (their required checks pass
+  without them); the full run comes when main is brought in, so judge a PR only on that run.
 - `main` is never force-pushed. The session branch (e.g. `main-tn4u9k`) may be force-pushed.
 - Releases (server, desktop, app), App Store submissions and anything published only with
   Yannic's explicit OK. `/release-all` prepares, he confirms.

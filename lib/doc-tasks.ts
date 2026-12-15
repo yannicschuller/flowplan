@@ -329,7 +329,10 @@ type TaskRow = {
 // tasks): each task in a record's document with that record's title and
 // icon (lib/task-record-context.ts) – null where the person may not see
 // the title; left out (undefined) without it.
-export type TaskListOptions = { records?: boolean };
+// `doneSince` (ms, with includeDone): done tasks only when changed since
+// then, each with `doneAt` (when it was last changed) – the app's
+// "progress" widget (#1158) reads the recent days only.
+export type TaskListOptions = { records?: boolean; doneSince?: number };
 async function taskRows(user: Identity, workspaceId: string | readonly string[] | null, includeDone: boolean, options: TaskListOptions = {}) {
   const some = Array.isArray(workspaceId) ? (workspaceId as readonly string[]) : null;
   if (some && !some.length) return [];
@@ -352,7 +355,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
          OR (t.assignee IS NULL AND p.created_by=?${undated ? "" : " AND t.due IS NOT NULL"})
          OR (t.assignee IS NULL AND j.id IS NOT NULL)
          OR (t.assignee IS NULL AND o.page_id IS NOT NULL))
-     ${includeDone ? "" : "AND t.checked=0"}
+     ${includeDone ? (options.doneSince !== undefined ? "AND (t.checked=0 OR t.updated_at>=?)" : "") : "AND t.checked=0"}
      ORDER BY CASE WHEN t.due IS NULL THEN 1 ELSE 0 END, t.due, t.updated_at DESC LIMIT 1000`,
     user.id,
     user.id,
@@ -361,6 +364,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
     ...(some || []),
     user.id,
     user.id,
+    ...(includeDone && options.doneSince !== undefined ? [options.doneSince] : []),
   );
   // Given to the person by someone else since they last opened My tasks (#208).
   const seen = Number((await one<{ tasks_seen_at: number | null }>("SELECT tasks_seen_at FROM users WHERE id=?", user.id))?.tasks_seen_at || 0);
@@ -410,6 +414,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       // The person may change it (state, date, delete) – the page's role;
       // a read-only record's tasks are refused by the server (#882).
       editable: writable.get(row.page_id) === true,
+      ...(options.doneSince !== undefined ? { doneAt: Number(row.updated_at) } : {}),
     }));
   type Listed = (typeof listed)[number] & { record?: TaskRecordContext | null };
   if (!options.records) return listed as Listed[];
