@@ -89,6 +89,7 @@ import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
 import * as pagesIdInk from "../pages/[id]/ink/handler";
 import * as pagesIdRecordings from "../pages/[id]/recordings/handler";
+import * as pdfTemplatesPreview from "../pdf-templates/preview/handler";
 import * as printToken from "../print/[token]/handler";
 import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
@@ -195,6 +196,7 @@ const routes = apiRoutes([
   ["openapi.json", openapiJson],
   ["pages/[id]/ink", pagesIdInk],
   ["pages/[id]/recordings", pagesIdRecordings],
+  ["pdf-templates/preview", pdfTemplatesPreview],
   ["print/[token]", printToken],
   ["print", print],
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
