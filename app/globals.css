@@ -35778,6 +35778,45 @@ td.ai-filled {
 .sidebar-top {
   padding-right: 11px;
 }
+/* The head shrinks with the sidebar (#1196): dragged narrow, or with the
+   desktop app's traffic lights on its left (app/desktop-chrome.css), the
+   instance's name goes first, then the word "flowplan"; the mark (or the
+   own logo) and the hide button always show in full, clear of the resize
+   handle. Until a step is reached the name gives way before the word. */
+.sidebar-top {
+  container: sidebar-top / inline-size;
+  gap: 6px;
+}
+.sidebar-top .brand {
+  min-width: 0;
+}
+.sidebar-top .brand > .brand-mark {
+  flex-shrink: 0;
+}
+.sidebar-top .brand > :is(span, .instance-name) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidebar-top .brand > span:first-of-type,
+.sidebar-top .brand > .brand-logo {
+  flex-shrink: 0.01;
+}
+.sidebar-top .brand > .brand-logo {
+  min-width: 0;
+  object-position: left center;
+}
+@container sidebar-top (max-width: 204px) {
+  .sidebar-top .instance-name {
+    display: none;
+  }
+}
+@container sidebar-top (max-width: 161px) {
+  .sidebar-top .brand > span:first-of-type {
+    display: none;
+  }
+}
 .workspace-switch {
   padding-right: 9px;
 }
