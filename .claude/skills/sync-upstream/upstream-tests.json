@@ -7294,7 +7294,7 @@
     },
     "tests/storage-local-cache.test.ts": {
       "upstream": "0a5daad405b2ee6136608e6004afc6bcf83c3b7c",
-      "fork": "86ede10a70e0d25a184f8678b30aeb5d0d868cad"
+      "fork": "7d865b925f751906cf18fe5a13a442b468d047db"
     },
     "tests/storage-other-tables.test.ts": {
       "upstream": "40e14f584fe2ce4f2de15a86d4430870e3888957",
@@ -7306,7 +7306,7 @@
     },
     "tests/storage.test.ts": {
       "upstream": "e18a3aa123a3d3a1b23e4fe3f947230e6292cf24",
-      "fork": "6c82acb19924ac43dc69bd0fcea7115f338de1aa"
+      "fork": "c1382341f1de6efcc4bef833075b7b932ddbb96d"
     },
     "tests/study-ai.test.ts": {
       "upstream": "3d6015e49ab1fc40ac4ecc8e8e082a06baf230c7",

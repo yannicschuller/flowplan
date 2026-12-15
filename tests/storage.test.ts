@@ -85,20 +85,16 @@ mkdirSync(uploads, { recursive: true });
 const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
 async function queueDone(request: string, count = 1) {
   const seen = () => requests.filter((r) => r === request).length >= count;
-  await within(
-    new Promise<void>((resolve) => {
-      const check = () => {
-        if (!seen()) return;
-        received.off("request", check);
-        resolve();
-      };
-      received.on("request", check);
-      check();
-    }),
-    5000,
-    request,
-  );
-  await storageSettled();
+  const answered = new Promise<void>((resolve) => {
+    const check = () => {
+      if (!seen()) return;
+      received.off("request", check);
+      resolve();
+    };
+    received.on("request", check);
+    check();
+  });
+  await within(answered.then(() => storageSettled()), 5000, `${request}, then the queue settles`);
 }
 async function addFile(content: string) {
   const fid = id();
@@ -165,7 +161,7 @@ test("failed uploads are retried with backoff instead of lost", async () => {
   failing.delete(fid);
   await run("UPDATE storage_queue SET next_at=0 WHERE key=?", fid);
   kickStorage();
-  await storageSettled();
+  await within(storageSettled(), 5000, "the retried upload settles");
   assert.ok(objects.has(object(fid)), "retried upload");
   assert.ok(existsSync(join(uploads, fid)));
 });

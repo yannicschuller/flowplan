@@ -42727,7 +42727,7 @@
       "to": [
         "tests/storage-local-cache.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Read the health response directly and compare its raw cache limit, bucket file count and byte count with local state. no-fixed-sleep: Waits up to 5 s for the expected bucket request (fake S3 answered events, tests/helpers/within.ts), then for the queue's round (storageSettled), and for the start's restore (storageHydrated) instead of polling with sleeps; no explicit kick, so the queue's own wake-up is tested."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Read the health response directly and compare its raw cache limit, bucket file count and byte count with local state. no-fixed-sleep: Waits up to 5 s for the expected bucket request (fake S3 answered events, tests/helpers/within.ts), then for the queue's round (storageSettled), and for the start's restore (storageHydrated) instead of polling with sleeps; no explicit kick, so the queue's own wake-up is tested. The 5 s deadline covers the request and the queue settling, so a stuck queue fails instead of hanging."
     },
     {
       "from": "tests/study-hidden-filter.test.ts",
@@ -49426,7 +49426,7 @@
       "to": [
         "tests/storage.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits up to 5 s for the expected bucket request (tests/helpers/within.ts), then for the queue's round (storageSettled) instead of polling with sleeps; only the manual retry kicks the queue, so the trigger's wake-up is tested."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits up to 5 s for the expected bucket request (tests/helpers/within.ts), then for the queue's round (storageSettled) instead of polling with sleeps; only the manual retry kicks the queue, so the trigger's wake-up is tested. The 5 s deadline covers the request and the queue settling, so a stuck queue fails instead of hanging."
     },
     {
       "from": "tests/tls-trust.test.ts",

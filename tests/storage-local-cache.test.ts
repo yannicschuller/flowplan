@@ -57,20 +57,16 @@ const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
 const here = (key: string) => existsSync(join(uploads, key));
 async function queueDone(request: string, count = 1) {
   const seen = () => s3.requests.filter((r) => r === request).length >= count;
-  await within(
-    new Promise<void>((resolve) => {
-      const check = () => {
-        if (!seen()) return;
-        s3.events.off("answered", check);
-        resolve();
-      };
-      s3.events.on("answered", check);
-      check();
-    }),
-    5000,
-    request,
-  );
-  await storage.storageSettled();
+  const answered = new Promise<void>((resolve) => {
+    const check = () => {
+      if (!seen()) return;
+      s3.events.off("answered", check);
+      resolve();
+    };
+    s3.events.on("answered", check);
+    check();
+  });
+  await within(answered.then(() => storage.storageSettled()), 5000, `${request}, then the queue settles`);
 }
 const remote = mkdtempSync(join(tmpdir(), "flowplan-local-cache-sftp-"));
 const server = await startSftpServer(remote, { user: "backup", password: "richtig-geheim" });
@@ -196,7 +192,7 @@ test("the background restore at startup does not refill evicted files", async ()
   await storage.setupStorage();
   await storage.storageHydrated();
   await new Promise((r) => setImmediate(r));
-  await storage.storageSettled();
+  await within(storage.storageSettled(), 5000, "the restarted queue settles");
   assert.equal(here(fid), false, "stays in the bucket only");
   // Without the cache limit everything comes back (as before #389).
   delete process.env.S3_LOCAL_CACHE;

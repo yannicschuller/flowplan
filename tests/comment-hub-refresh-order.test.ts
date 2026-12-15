@@ -5,7 +5,7 @@ import { Window, type Response as BrowserResponse } from "happy-dom";
 import type { InlineThread } from "../modules/document-model/inline-comment-types";
 
 test("the comment hub keeps the newest thread list when an older refresh answers last", async (t) => {
-  const answers = [0, 1, 2].map(() => Promise.withResolvers<BrowserResponse>());
+  const answers = [0, 1, 2, 3, 4, 5, 6].map(() => Promise.withResolvers<BrowserResponse>());
   const requests: string[] = [];
   const commands: string[] = [];
   const win = new Window({
@@ -79,6 +79,21 @@ test("the comment hub keeps the newest thread list when an older refresh answers
     assert.match(passages(), /[(（]0[)）]/);
     await act(async () => answers[1].resolve(win.Response.json(thread(0))));
     assert.match(passages(), /[(（]0[)）]/);
+    assert.equal(host.querySelector("[role=alert]"), null);
+    const refresh = () => act(async () => window.dispatchEvent(new CustomEvent(THREADS_EVENT, { detail: threadsKey("p") })));
+    await refresh();
+    await refresh();
+    assert.equal(requests.length, 5);
+    await act(async () => answers[3].resolve(win.Response.json(thread(0))));
+    assert.match(passages(), /[(（]1[)）]/);
+    await act(async () => answers[4].resolve(win.Response.json(thread(1))));
+    assert.match(passages(), /[(（]0[)）]/);
+    await refresh();
+    await refresh();
+    await act(async () => answers[6].resolve(win.Response.json(thread(0))));
+    assert.match(passages(), /[(（]1[)）]/);
+    await act(async () => answers[5].resolve(win.Response.json({ error: "Conflict" }, { status: 409 })));
+    assert.match(passages(), /[(（]1[)）]/);
     assert.equal(host.querySelector("[role=alert]"), null);
   } finally {
     await act(async () => root.unmount());

@@ -57,15 +57,24 @@ export function CommentHub({
     setThreadsFor({ pageId, textComments });
     if (!textComments) setThreads([]);
   }
-  const latestThreadLoad = useRef(0);
+  const threadLoads = useRef({ issued: 0, applied: 0, source: "" });
   const load = useCallback(() => {
-    const run = ++latestThreadLoad.current;
+    const source = `${pageId}:${textComments}`;
+    const loads = threadLoads.current;
+    if (loads.source !== source) Object.assign(loads, { source, applied: loads.issued });
+    const run = ++loads.issued;
+    const current = () => loads.source === source && run > loads.applied;
     if (!textComments) return Promise.resolve();
     return api<InlineThread[]>(threadsUrl(pageId))
       .then((list) => {
-        if (run === latestThreadLoad.current) setThreads(list);
+        if (!current()) return;
+        loads.applied = run;
+        setThreads(list);
+        setError("");
       })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => {
+        if (current()) setError((e as Error).message);
+      });
   }, [pageId, textComments]);
   useAbortableTask(load, { onError: (e) => setError(e.message) });
   useSubscription(() => (textComments ? watchThreads(pageId, undefined, async () => { await load(); }) : () => {}), [load, pageId, textComments]);
