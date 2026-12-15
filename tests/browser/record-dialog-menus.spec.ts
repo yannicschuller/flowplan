@@ -8,8 +8,8 @@ import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 // the dialog – a menu rendered in <body> took no clicks there, and its own
 // "click elsewhere" closed it. The meeting block's settings and attendee
 // picker, and the code block's options, stay in the dialog now; Escape
-// closes the menu, not the record. The meeting's status is answered by the
-// test (no transcription service needed).
+// closes the menu, not the record. The meeting comes from the test server;
+// only its transcription service is answered by the test (none configured).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 type Tiptap = { commands: { insertContent: (html: string) => boolean } };
 
@@ -34,12 +34,10 @@ async function openRecord(page: Page, html: string) {
   return { dialog, boot };
 }
 
-async function meetingInRecord(page: Page) {
+// With `transcription`, the settings answer as an instance with a transcription service (WHISPER_URL) would.
+async function meetingInRecord(page: Page, transcription = false) {
   const meetingId = randomUUID();
-  const status = { id: meetingId, status: "new", error: null, durationMs: 0, sessions: [], audio: [], audioUntil: null, summarizedAt: null, consentRequired: false, transcription: true };
-  await page.route(`**/api/meetings/${meetingId}`, (r) => r.fulfill({ json: status }));
-  await page.route("**/api/meetings/settings?*", (r) => r.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "", transcription: true } }));
-  await page.route("**/api/meetings/events?*", (r) => r.fulfill({ json: { events: [] } }));
+  if (transcription) await page.route("**/api/meetings/settings?*", (r) => r.fulfill({ json: { consentRequired: false, consentText: "", defaultConsentText: "", transcription: true } }));
   const html =
     `<div data-meeting="${meetingId}" data-meeting-title="Kundengespräch" data-meeting-date="2026-11-11" data-meeting-instructions="auto" class="meeting-block"><p class="meeting-title">Kundengespräch</p><div class="meeting-parts">` +
     `<div data-meeting-part="summary"><p></p></div><div data-meeting-part="agenda"><p>Budget</p></div><div data-meeting-part="transcript"><p></p></div></div></div><p></p>`;
@@ -79,7 +77,7 @@ test("meeting block in a record: the settings menu and its Language level take c
 
 test("meeting block in a record: + picks a member, Escape closes only the picker (#232)", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "Phones show the picker as a bottom sheet of its own.");
-  const { dialog, block, boot } = await meetingInRecord(page);
+  const { dialog, block, boot } = await meetingInRecord(page, true);
   const me = namedBootstrapEntry(boot.members[0]).name;
   // Chrome records only the microphone unless "Record all participants" (#199).
   await expect(block.locator(".meeting-mic-only-hint")).toHaveText("Nur dein Mikrofon – wähle „Alle Teilnehmenden aufnehmen“, um die anderen mit aufzunehmen.");

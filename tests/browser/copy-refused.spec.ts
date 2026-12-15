@@ -9,11 +9,10 @@ test("the calendar subscription does not claim a refused copy", async ({ page })
   test.skip((page.viewportSize()?.width ?? 1440) <= 767, "Desktop toolbar.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: () => Promise.reject(new DOMException("Refused.", "NotAllowedError")), readText: () => Promise.reject(new Error("no")) },
-    });
+  await page.route((url) => url.pathname === "/", async (route) => {
+    const response = await route.fetch();
+    const policy = response.headers()["permissions-policy"];
+    await route.fulfill({ response, headers: { ...response.headers(), "permissions-policy": `${policy}, clipboard-write=()` } });
   });
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });

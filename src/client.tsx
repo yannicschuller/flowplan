@@ -11,7 +11,7 @@ startTransition(() => {
     <StrictMode>
       <CatchBoundary
         getResetKey={() => location.href}
-        errorComponent={({ error, reset }) => <GlobalError error={error} reset={reset} retry={() => location.reload()} />}
+        errorComponent={({ error, reset }) => <GlobalError error={error} reset={reset} retry={() => location.reload()} browser={navigator} />}
       >
         <StartClient />
       </CatchBoundary>

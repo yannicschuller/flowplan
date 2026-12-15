@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Route } from "@playwright/test";
 
 // Editor chrome (#705 #706 #707 #709): the rectangle that chooses blocks
 // shows inside a record's dialog, the find bar sits below the top bar also
@@ -137,13 +137,18 @@ test("copying a code block and text shows that it worked or failed (#707)", asyn
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("const a = 1;");
   await expect(copy).toHaveText("Kopieren", { timeout: 5000 });
   // A denied clipboard: an error on screen.
-  await page.evaluate(() => {
-    navigator.clipboard.writeText = () => Promise.reject(new DOMException("denied", "NotAllowedError"));
-  });
+  const denyClipboard = async (route: Route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "permissions-policy": `${response.headers()["permissions-policy"]}, clipboard-write=()` } });
+  };
+  const appPage = (url: URL) => url.pathname === "/";
+  await page.route(appPage, denyClipboard);
+  await page.reload();
   await editor.locator("pre").first().hover();
   await copy.click();
   await expect(page.getByText("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.").first()).toBeVisible();
   await expect(copy).toHaveText("Kopieren");
+  await page.unroute(appPage, denyClipboard);
 
   // The text menu's "Kopieren": a toast for success and failure.
   await command({ action: "profile.textMenu", textMenu: "computer" });

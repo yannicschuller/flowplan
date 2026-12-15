@@ -1,8 +1,8 @@
 // #518: S3 requests go out with a known length. Inside Next.js the patched
 // fetch passed the body of a Request object on as a stream, so a PUT went
-// out chunked without Content-Length and S3 servers answered 411. The
-// fetch below does the same with Request objects; the S3 server stand-in
-// refuses a PUT without Content-Length, as VersityGW and AWS do.
+// out chunked without Content-Length and S3 servers answered 411. The test
+// watches fetch: a plain URL and a body that is no stream; the S3 server
+// stand-in refuses a PUT without Content-Length, as VersityGW and AWS do.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -41,22 +41,19 @@ process.env.S3_BUCKET = "bucket";
 process.env.S3_ACCESS_KEY_ID = "key";
 process.env.S3_SECRET_ACCESS_KEY = "secret";
 
-// Like Next.js' patched fetch: a Request's body goes on as a stream.
-const plain = globalThis.fetch;
-globalThis.fetch = (input, init) => {
-  if (input instanceof Request) {
-    const forwarded = { method: input.method, headers: input.headers, body: input.body, duplex: "half" } satisfies RequestInit & { duplex: "half" };
-    return plain(new Request(input.url, forwarded));
-  }
-  return plain(input, init);
-};
-
 await import("../modules/platform/db");
 const { runScheduledBackup, errorText } = await import("../modules/admin/scheduled-backup");
 
-test("the backup PUT carries Content-Length and is not chunked (#518)", async () => {
+test("the backup PUT carries Content-Length and is not chunked (#518)", async (t) => {
+  const sent = t.mock.method(globalThis, "fetch");
   const result = await runScheduledBackup(Date.UTC(2026, 10, 24, 3));
   assert.equal(result.error, null);
+  const toBucket = sent.mock.calls.filter((call) => String(call.arguments[0] instanceof Request ? call.arguments[0].url : call.arguments[0]).startsWith(process.env.S3_ENDPOINT ?? "-"));
+  assert.ok(toBucket.some((call) => call.arguments[1]?.method === "PUT"));
+  for (const call of toBucket) {
+    assert.equal(typeof call.arguments[0], "string", "a plain URL, not a Request whose body goes on as a stream");
+    assert.ok(!(call.arguments[1]?.body instanceof ReadableStream), "a body of known length");
+  }
   const put = puts.find((p) => p.path.includes("/backups/"));
   assert.ok(put, "a backup was uploaded");
   assert.equal(put.chunked, false);

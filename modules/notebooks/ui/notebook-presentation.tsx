@@ -116,7 +116,7 @@ function subscribeFullscreen(el: HTMLDivElement | null, close: () => void) {
   let entered = false;
   let gone = false;
   const change = () => {
-    const now = fullscreenElement();
+    const now = fullscreenElement(document);
     if (el && now === el) entered = true;
     else if (entered && !now) {
       entered = false;
@@ -128,14 +128,14 @@ function subscribeFullscreen(el: HTMLDivElement | null, close: () => void) {
   requestFullscreen(el).then((granted) => {
     if (!granted) return;
     // Closed while the browser was still asking: leave again.
-    if (gone) return exitAnyFullscreen();
-    if (fullscreenElement() === el) entered = true;
+    if (gone) return exitAnyFullscreen(document);
+    if (fullscreenElement(document) === el) entered = true;
   }).catch(() => console.warn("Notebook fullscreen request failed"));
   return () => {
     gone = true;
     document.removeEventListener("fullscreenchange", change);
     document.removeEventListener("webkitfullscreenchange", change);
-    exitAnyFullscreen();
+    exitAnyFullscreen(document);
   };
 }
 

@@ -49,29 +49,17 @@ test("an on-device summary of Japanese content asks for Japanese and uses Japane
 });
 
 test("the root error page follows the browser's ordered languages, as the app does", () => {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", { value: { language: "fr-FR", languages: ["fr-FR", "en-US"], onLine: true }, configurable: true });
-  try {
-    const html = renderToStaticMarkup(createElement(GlobalError, { error: new Error("x"), retry: () => {}, reset: () => {} }));
-    assert.match(html, /<html lang="en-US">/);
-    assert.match(html, /Something went wrong\./);
-  } finally {
-    if (saved) Object.defineProperty(globalThis, "navigator", saved);
-    else delete (globalThis as { navigator?: unknown }).navigator;
-  }
+  const browser = { language: "fr-FR", languages: ["fr-FR", "en-US"], onLine: true };
+  const html = renderToStaticMarkup(createElement(GlobalError, { error: new Error("x"), retry: () => {}, reset: () => {}, browser }));
+  assert.match(html, /<html lang="en-US">/);
+  assert.match(html, /Something went wrong\./);
 });
 
 test("the root error page in Japanese reads Japanese", () => {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", { value: { language: "ja-JP", onLine: true }, configurable: true });
-  try {
-    const html = renderToStaticMarkup(createElement(GlobalError, { error: new Error("x"), retry: () => {}, reset: () => {} }));
-    assert.match(html, /<html lang="ja">/);
-    assert.match(html, /問題が発生しました。/);
-    assert.match(html, /再試行/);
-    assert.doesNotMatch(html, /Something went wrong|Try again/);
-  } finally {
-    if (saved) Object.defineProperty(globalThis, "navigator", saved);
-    else delete (globalThis as { navigator?: unknown }).navigator;
-  }
+  const browser = { language: "ja-JP", onLine: true };
+  const html = renderToStaticMarkup(createElement(GlobalError, { error: new Error("x"), retry: () => {}, reset: () => {}, browser }));
+  assert.match(html, /<html lang="ja">/);
+  assert.match(html, /問題が発生しました。/);
+  assert.match(html, /再試行/);
+  assert.doesNotMatch(html, /Something went wrong|Try again/);
 });

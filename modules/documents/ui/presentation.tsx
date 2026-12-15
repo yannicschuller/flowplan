@@ -117,7 +117,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     el?.focus();
     return () => {
       document.removeEventListener("fullscreenchange", change);
-      leaveFullscreen();
+      leaveFullscreen(document);
       applyTheme();
     };
   }, []);

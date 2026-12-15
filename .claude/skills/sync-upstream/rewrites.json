@@ -22455,7 +22455,7 @@
       "to": [
         "tests/browser/record-dialog-menus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the first member ID and name without copying the member. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the first member ID and name without copying the member. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-test-doubles: the meeting's status and the day's events come from the test server; only the settings are answered with transcription on (no WHISPER_URL on the test server), for the test that needs the recording hint."
     },
     {
       "from": "tests/browser/monitoring-processes.spec.ts",
@@ -43978,7 +43978,7 @@
       "to": [
         "tests/fullscreen.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits one turn (setImmediate) instead of 10 ms for the refused promise's catch."
+      "note": "Remove the redundant cast through unknown for the fullscreen element and document stubs while retaining the target type. Remove the standard method from the element fixture and install only the WebKit method to exercise the fallback on a checked element. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits one turn (setImmediate) instead of 10 ms for the refused promise's catch. no-test-doubles: leaveFullscreen, fullscreenElement and exitAnyFullscreen take the document as a parameter, so the stand-in documents are passed in instead of replacing globalThis.document."
     },
     {
       "from": "tests/image-markup-edit.test.ts",
@@ -44518,7 +44518,7 @@
       "to": [
         "tests/browser/copy-refused.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. no-test-doubles: Chromium refuses the clipboard for real – the app page's own answer gets clipboard-write=() added to its Permissions-Policy – instead of a replaced navigator.clipboard."
     },
     {
       "from": "tests/browser/cross-records.spec.ts",
@@ -46056,7 +46056,7 @@
       "to": [
         "tests/browser/editor-layers-feedback.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the four test paragraphs."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the four test paragraphs. no-test-doubles: the denied clipboard is Chromium's own refusal (clipboard-write=() added to the app page's Permissions-Policy, page reloaded) instead of a replaced navigator.clipboard.writeText."
     },
     {
       "from": "tests/browser/editor-links.spec.ts",
@@ -49442,7 +49442,7 @@
       "to": [
         "tests/s3-content-length.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Preserve early exits for 411 and list responses and type the forwarded stream through the existing fetch interception."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Preserve early exits for 411 and list responses and type the forwarded stream through the existing fetch interception. no-test-doubles: instead of a Next.js-like fetch that streams a Request's body, an observing node:test spy on fetch checks that every request to the bucket gets a plain URL and a body that is no stream; the S3 stand-in still refuses a PUT without Content-Length."
     },
     {
       "from": "tests/smtp-tls-ca.test.ts",
@@ -49458,7 +49458,7 @@
       "to": [
         "tests/ssrf-keepalive.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-test-doubles: the dual-stack name is the real \"localhost\" (::1 and 127.0.0.1) instead of a replaced dns.lookup; a server on each of its addresses alone, so one is always second; skipped where localhost has one address family, except on CI, where one family fails the test."
     },
     {
       "from": "tests/storage-overview.test.ts",
@@ -67946,6 +67946,16 @@
       "note": "Render immutable pointer frames and cancel them on sheet changes, use committed sheet state for follow mode and fullscreen exit, and bind keyboard and inactivity cleanup with shared hooks. NotebookPresentation defines go, sheetName directly and leaves optional caching to the React Compiler."
     },
     {
+      "from": "modules/notebooks/ui/notebook-presentation.tsx",
+      "names": [
+        "subscribeFullscreen"
+      ],
+      "to": [
+        "modules/notebooks/ui/notebook-presentation.tsx"
+      ],
+      "note": "Pass document to fullscreenElement and exitAnyFullscreen, which take it as a parameter (modules/shared/fullscreen.ts)."
+    },
+    {
       "from": "modules/notebooks/ui/notebook-view.tsx",
       "names": [
         "fileName"
@@ -68347,6 +68357,16 @@
         "modules/whiteboards/ui/whiteboard.tsx"
       ],
       "note": "Type connector ends and pen pressure tracks, check the translated figure table, use shared hooks and node cleanup for board gestures, focus, synchronization and presentation, and narrow UI inputs while retaining live Yjs reads and toolbar order."
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "Whiteboard"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "Pass document to leaveFullscreen, which takes it as a parameter (modules/shared/fullscreen.ts)."
     },
     {
       "from": "modules/whiteboards/whiteboard-ai.ts",
@@ -73990,6 +74010,18 @@
       "note": "Dispatch the browser stale-copy check for each committed error. Infer the Japanese texts and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     },
     {
+      "from": "app/global-error.tsx",
+      "names": [
+        "browserLocale",
+        "GlobalError"
+      ],
+      "to": [
+        "app/global-error.tsx",
+        "src/client.tsx"
+      ],
+      "note": "Read the languages and the connection state from the required `browser` prop (src/client.tsx passes navigator) instead of the global navigator, so tests pass the languages without replacing globalThis.navigator (anti-slop no-test-doubles)."
+    },
+    {
       "from": "app/not-found.tsx",
       "names": [
         "signedIn"
@@ -74841,6 +74873,16 @@
       "note": "Read the current slide and close handler in controls and channel messages and release the theme, presenter channel, idle timer and print timers on exit. Presentation defines go directly and leaves optional caching to the React Compiler."
     },
     {
+      "from": "modules/documents/ui/presentation.tsx",
+      "names": [
+        "Presentation"
+      ],
+      "to": [
+        "modules/documents/ui/presentation.tsx"
+      ],
+      "note": "Pass document to leaveFullscreen, which takes it as a parameter (modules/shared/fullscreen.ts)."
+    },
+    {
       "from": "modules/documents/ui/presenter-view.tsx",
       "names": [
         "PresenterView"
@@ -75353,6 +75395,18 @@
         "modules/shared/fullscreen.ts"
       ],
       "note": "Preserve the windowed fallback on refusal and diagnose unexpected fullscreen wrapper failures."
+    },
+    {
+      "from": "modules/shared/fullscreen.ts",
+      "names": [
+        "leaveFullscreen",
+        "fullscreenElement",
+        "exitAnyFullscreen"
+      ],
+      "to": [
+        "modules/shared/fullscreen.ts"
+      ],
+      "note": "Take the document as a parameter (callers pass document) instead of reading the global, so tests pass stand-in documents without replacing globalThis.document (anti-slop no-test-doubles)."
     },
     {
       "from": "modules/shared/home-layout-schema.ts",

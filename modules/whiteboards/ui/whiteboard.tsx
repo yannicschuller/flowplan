@@ -1388,7 +1388,7 @@ export default function Whiteboard({
   function toggleFullscreen() {
     if (fullscreen) {
       setFullscreen(false);
-      leaveFullscreen();
+      leaveFullscreen(document);
     } else {
       setFullscreen(true);
       enterFullscreen(document.documentElement);
