@@ -255,8 +255,9 @@ export function RecordRow({
         </button>
       )}
       <span className="my-record-meta">
-        {/* Each with the icon of its property's type (#1121): the state is a
-            select, the people a person property, the date a date. */}
+        {/* The state with the icon of its property's type (#1121), the date
+            with its calendar; the people without one (#1135): their avatars
+            say enough. */}
         {r.status && !settling && (
           <span className={`${statusChipClass(r)} my-record-status`}>
             <PropertyChipIcon type="select" />
@@ -265,7 +266,6 @@ export function RecordRow({
         )}
         {r.people.length > 0 && (
           <span className="my-record-people">
-            <PropertyChipIcon type="person" />
             {r.people.slice(0, 3).map((p) => (
               <Avatar key={p.id} name={p.name} userId={p.id} small />
             ))}

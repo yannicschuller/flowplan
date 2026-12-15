@@ -8,8 +8,9 @@
 //                              the instance offers (voice notes, AI)
 //   POST /api/capture/preview  the shorthand of a text as chips for a target
 //                              (lib/capture-parse.ts; a task's reminder,
-//                              "!", "!30m", as in My tasks, #1116; nothing
-//                              is saved; into a page "#Heading" names one
+//                              "!", "!30m", as in My tasks, #1116 – into a
+//                              database the record's date reminder, #1136;
+//                              nothing is saved; into a page "#Heading" names one
 //                              of its headings, #1122)
 //   GET  /api/capture/fields   the properties "+ Eigenschaft" can set, and
 //   GET  /api/capture/records  records for a relation (lib/capture-fields.ts)
@@ -40,7 +41,8 @@ import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { readableDatabase, readOnlyFieldIds, visibleFields } from "./field-access";
 import { writableDueField } from "./database-settings-schema";
 import { enforceQuota } from "./instance-ops";
-import { localToInstant, validZone } from "./date-values";
+import { localToInstant, validDateValue, validZone } from "./date-values";
+import { ALL_DAY_OFFSETS, TIMED_OFFSETS, reminderOffsets, reminderTarget } from "./date-reminder-options";
 import { markdownToHtml } from "./markdown-import";
 import { captureTarget, type UploadFile } from "./mobile-widget-actions";
 import { captureTargetList, pageAccess, writableJournals, writerOf } from "./mobile-widgets";
@@ -241,6 +243,24 @@ function reminderWall(token: ReminderToken, chips: { kind: string; field: unknow
   const base = value ? (value.time ? `${value.date}T${value.time}` : value.date) : fallback;
   return base ? reminderWallTime(base, token.offset) : null;
 }
+// Into a database (#1136) a record is the task, with "As a task" or without:
+// the "!" reminds of its date – the reminder of the date property the text's
+// date went into, as "Erinnerung (Start)" in the record's properties sets it
+// (lib/date-reminders.ts), when the offset is one of that menu's (timed:
+// 0, 5, 10, 15, 30 minutes, 1, 2 hours, 1, 2 days, 1 week; a day without a
+// time: 0, 1, 2 days, 1 week, from 09:00). Another offset ("!45m") is an
+// ordinary reminder of the record at that moment, as before. "!" never
+// meets the priority shorthand: that is "!!", "!!!", "!1"–"!4", "!p1",
+// "!hoch" (lib/capture-parse.ts PRIORITY), a reminder only "!" alone or
+// "!<n>m|h|d".
+function propertyReminder(token: ReminderToken, chips: { kind: string; field: { id: string; name: string } | null; value?: unknown }[], properties: readonly CaptureProperty[]) {
+  const chip = chips.find((c) => c.kind === "date" && c.field);
+  const property = chip && properties.find((p) => p.id === chip.field!.id && p.type === "date");
+  if (!chip || !property) return null;
+  const timed = !property.noTime && !!(chip.value && typeof chip.value === "object" && "time" in chip.value && (chip.value as { time?: string }).time);
+  if (!(timed ? TIMED_OFFSETS : ALL_DAY_OFFSETS).includes(token.offset)) return null;
+  return { id: property.id, name: property.name };
+}
 type PreviewChip = {
   id: string;
   kind: string;
@@ -266,7 +286,7 @@ function chipType(kind: string, field: { id: string } | null, properties: readon
   return property?.type ?? KIND_TYPES[kind] ?? "text";
 }
 // The chip: when, as My tasks shows it ("15:00" today, else with the day).
-function reminderChip(token: ReminderToken, wall: string, today: string, locale?: string): PreviewChip {
+function reminderChip(token: ReminderToken, wall: string, today: string, locale?: string, property?: { name: string } | null): PreviewChip {
   const at = new Date(`${wall}:00Z`);
   const lang = locale || contentLocale();
   const time = new Intl.DateTimeFormat(lang, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(at);
@@ -278,7 +298,8 @@ function reminderChip(token: ReminderToken, wall: string, today: string, locale?
     start: token.start,
     end: token.end,
     label,
-    field: { id: "reminder", name: `🔔 ${ct("Erinnerung", "Reminder")}` },
+    // #1136: "🔔 Erinnerung (Start)" – the record's date property reminds.
+    field: { id: "reminder", name: `🔔 ${ct("Erinnerung", "Reminder")}${property ? ` (${property.name})` : ""}` },
     applies: true,
     at: wall,
     offset: token.offset,
@@ -335,9 +356,11 @@ export async function capturePreview(user: Identity, raw: unknown) {
     members: await members(page.workspace_id),
     task,
   };
-  const reminder = task ? reminderIn(input.text, input.literal) : null;
+  // A record is a task with "As a task" or without (#1136).
+  const reminder = task || page.kind === "database" ? reminderIn(input.text, input.literal) : null;
   let parsed = parseCapture(reminder ? reminder.text : input.text, context);
   const wall = reminder ? reminderWall(reminder.token, parsed.chips, input.dueToday ? input.today : null) : null;
+  const dateReminder = reminder && wall && page.kind === "database" ? propertyReminder(reminder.token, parsed.chips, context.properties) : null;
   // Without a date to count from the "!" stays text, as in My tasks.
   if (reminder && !wall) parsed = parseCapture(input.text, context);
   return {
@@ -362,7 +385,7 @@ export async function capturePreview(user: Identity, raw: unknown) {
         type: chipType(c.kind, c.field, context.properties),
       })),
       // #1116: "🔔 Erinnerung: 15:00", removable like the others.
-      ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale)] : []),
+      ...(reminder && wall ? [reminderChip(reminder.token, wall, input.today, input.locale, dateReminder)] : []),
     ],
     // #1122: the headings "#" may name in a page or the journal's day (for
     // suggestions while typing "#"); left out for a database.
@@ -495,8 +518,9 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     // A page or the journal's day (rolled above): "#word" names a heading (#1122).
     const headings = input.parse && page.kind !== "database" ? await pageHeadingTitles(page.id) : undefined;
     const shorthand = { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task, headings };
-    // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps its text.
-    const reminder = task && input.parse ? reminderIn(text, input.literal) : null;
+    // A task's reminder (#1116): "!", "!30m" … as in My tasks; a note keeps
+    // its text – into a database a record is the task either way (#1136).
+    const reminder = (task || page.kind === "database") && input.parse ? reminderIn(text, input.literal) : null;
     let parsed = input.parse
       ? parseCapture(reminder ? reminder.text : text, shorthand)
       : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined, heading: undefined };
@@ -576,7 +600,10 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
         const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", created.rowId))!.version;
         await command(writer, { action: "row.update", pageId: page.id, rowId: created.rowId, version, cells: patch }, true);
       }
-      const reminded = reminderAt ? await (await import("./personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId: created.rowId, target: "database" }, reminderAt, zone || undefined) : undefined;
+      const reminded = reminderAt
+        ? await recordReminder(writer, page.id, created.rowId, reminder!.token, propertyReminder(reminder!.token, parsed.chips, shorthand.properties), zone)
+          ?? (await (await import("./personal-tasks")).remindOfNewTask(writer, { pageId: page.id, rowId: created.rowId, target: "database" }, reminderAt, zone || undefined))
+        : undefined;
       return {
         kind: "record" as const,
         pageId: page.id,
@@ -637,6 +664,24 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
   }, writer);
   publish();
   return { ok: true, ...result, transcribed, files: prepared.map((f) => f.url), at: Date.now() };
+}
+
+// The record's date reminder (#1136, propertyReminder()): set for the
+// capturing person on the value the record now holds, in the computer's
+// zone. Its moment (ISO), null when it has passed (nothing set then, as
+// #1116), undefined when it does not fit – the caller then sets an ordinary
+// reminder of the record (without a zone, a time is saved as its day only).
+async function recordReminder(user: Identity, pageId: string, rowId: string, token: ReminderToken, property: { id: string } | null, zone: string | null) {
+  if (!property || !zone) return undefined;
+  const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", rowId);
+  const value = row ? (JSON.parse(row.cells) as Record<string, unknown>)[property.id] : undefined;
+  if (!validDateValue(value) || !reminderOffsets(value).includes(token.offset)) return undefined;
+  const target = reminderTarget(value, token.offset, zone);
+  if (!target) return undefined;
+  if (target.epochMilliseconds < Date.now()) return null;
+  const { setDateReminder } = await import("./date-reminders");
+  await setDateReminder(user, { pageId, rowId, fieldId: property.id, offset: token.offset, timeZone: zone });
+  return new Date(target.epochMilliseconds).toISOString();
 }
 
 // Sanitized HTML as top-level nodes of the document schema.
