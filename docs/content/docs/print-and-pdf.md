@@ -1,6 +1,6 @@
 ---
-keywords: Drucken, PDF, PDF-Datei, Seitenumbruch, Druckvorlage, Querformat
-new: seitenumbruch 2026-11-12, drucken-in-der-app 2026-11-22, pdf-datei-herunterladen 2026-12-15
+keywords: Drucken, PDF, PDF-Datei, PDF-Vorlage, Typst, Seitenumbruch, Druckvorlage, Querformat
+new: seitenumbruch 2026-11-12, drucken-in-der-app 2026-11-22, pdf-datei-herunterladen 2026-12-15, pdf-vorlagen 2026-12-15
 ---
 
 # Drucken und PDF
@@ -58,6 +58,34 @@ Das Layout ist das der Druckansicht: A4 oder US Letter, Seitenzahlen unten in de
 - Mermaid-Diagramme erscheinen als Code; Funktionsgraphen, Kennzahlen, Abfragen und eingebettete Seiten als Hinweis; eine Formel, die sich nicht setzen lässt, als Code.
 - Grenzen: 200 Seiten, 1.000 Einträge, 2.500 Seiten im PDF und zwei Minuten je Datei – darüber sagt Flowplan Bescheid.
 - Für Skripte mit einem Lese-Token: `GET /api/export/pdf-file?page=<id>` (dazu `&children=1`, `&row=<id>` oder `&view=<id>&q=<Suche>`) bzw. `?space=<id>`, die Druckoptionen als JSON in `print`; ausgewählte Einträge mit `POST /api/export/pdf-file` und `{"pageId": "…", "rowIds": […]}` (siehe [OpenAPI](/openapi)).
+
+### PDF-Vorlagen {since=0.14.4}
+
+Eine **PDF-Vorlage** ist ein eigenes Layout in [Typst](https://typst.app/docs/) für **PDF herunterladen**: Logo, Kopf- und Fußzeile, Ränder, Seitenzahlen, Bedingungen, Schleifen und Tabellen aus den Daten – etwa für Protokolle, Serviceberichte oder Angebote. Im Fenster **PDF herunterladen** wählst du oben unter **PDF-Vorlage** eine Vorlage oder das **Standardlayout**; die Standardvorlage einer Datenbank ist dort vorausgewählt. Vorlagen gibt es für eine Seite, einen Eintrag, ausgewählte Einträge und die Einträge einer Ansicht (nicht für Unterseiten oder ganze Bereiche).
+
+- **Vorlagen einer Datenbank:** **Exportieren → PDF-Vorlagen …** – mehrere je Datenbank, eine davon **Standard für diese Datenbank**. Ändern dürfen sie alle, die die Datenbank bearbeiten.
+- **Vorlagen des Arbeitsbereichs:** **Einstellungen → Arbeitsbereich → Druckvorlagen → PDF-Vorlagen bearbeiten …** – für alle Seiten und Datenbanken; ändern dürfen sie die Eigentümer. Wählen kann jede Vorlage, wer die Seite oder Datenbank lesen darf.
+- **Editor:** Name, **Logo** (keins, das Logo des Arbeitsbereichs oder ein Bild aus Flowplan über seine Adresse `/api/files/…`), der Typst-Quelltext und rechts die **Vorschau** – mit Beispieldaten aus den Eigenschaften der Datenbank oder mit einem echten Eintrag. Fehler stehen mit **Zeile und Spalte** unter dem Quelltext; ein Klick setzt den Cursor dorthin.
+
+Eine neue Vorlage beginnt mit einem Beispiel:
+
+```typst
+#import "/flowplan.typ": *
+#show: flowplan-style
+#set page(header: [#logo(height: 1cm) #h(1fr) #data.workspace.name])
+#for record in data.records [
+  = #record.title
+  #if value(record, "Status") == "Erledigt" [*Abgeschlossen*]
+  #properties(record)
+  #content(record)
+]
+```
+
+**Die Daten** (`data`, aus `/data.json`) werden beim Export aufgelöst – mit den Rechten der Person, die exportiert: `data.kind` (`page`, `record` oder `records`), `data.page` (Titel, Tags, Eigenschaften, Inhalt), `data.database` (Titel, Eigenschaften), `data.records` – je Eintrag `title`, `number`, `url`, `createdAt`, `cells` (jede Eigenschaft mit `name`, `type`, `text` und `value`, auch Formeln und Rollups), `values` (nach ID), `byName` (Text nach Name), `relations` (verknüpfte Einträge mit Titel und Link), `files` (Name und Bild) und `content`. Außerdem `data.workspace.name`, `data.exportedBy.name`, `data.locale` und `data.logo`. Hilfen aus `/flowplan.typ`: `flowplan-style` (das Aussehen des Standardlayouts), `content(x)` (der Text einer Seite oder eines Eintrags wie im Standardlayout), `properties(record)`, `records-table(records, fields: (…))`, `value(record, "Name")`, `logo(…)` und `picture(path)`.
+
+- **Nur, was du lesen darfst:** Eigenschaften, die dir verborgen sind, private Einträge und verknüpfte Einträge aus Datenbanken, die du nicht öffnen kannst, fehlen in den Daten ganz; Bilder kommen nur mit, wenn du die Datei lesen darfst.
+- **Abgeschottet:** Eine Vorlage liest nur `/data.json`, `/flowplan.typ` und die übergebenen Bilder – keine Dateien des Servers, kein Netzwerk, keine Typst-Pakete. Schriften: die der PDF-Datei (siehe oben). Es gelten dieselben Grenzen wie für die PDF-Datei; die Vorschau hat 20 Sekunden.
+- Für Skripte: `template=<id>` bei `GET /api/export/pdf-file` (bzw. `templateId` beim `POST`), die Vorlagen über `pdfTemplate.list`, `pdfTemplate.save` und `pdfTemplate.delete` in `/api/command`, die Vorschau über `POST /api/pdf-templates/preview` ([OpenAPI](/openapi)).
 
 ## Seitenumbruch
 
