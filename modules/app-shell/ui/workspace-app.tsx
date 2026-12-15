@@ -209,10 +209,6 @@ import { VersionChanges } from "@/modules/documents/ui/version-changes";
 import { LinkPreview } from "@/modules/documents/ui/link-preview";
 import { Inbox } from "@/modules/notifications/ui/inbox";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "@/modules/ui/ui/pointer-drag";
-import {
-  checkOfflineOwner,
-  registerServiceWorker,
-} from "@/modules/offline/ui/offline";
 import { offlineMarker } from "@/modules/ui/offline-marker";
 import { appCopyHolds } from "@/modules/offline/offline-assets";
 import { BUILD_META } from "@/modules/platform/stale-copy";
@@ -405,7 +401,7 @@ import { setAutoLinkRules } from "@/modules/editor-kit/auto-link-active";
 import { setTextMenuPrefLocal } from "@/modules/documents/text-menu-pref-client";
 import { setPageIconPrefLocal } from "@/modules/documents/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documents/external-link-icon-pref-client";
-import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/modules/document-model/discovery-panels-prefs";
+import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/document-model/discovery-panels-prefs";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
@@ -509,6 +505,16 @@ import {
   CalendarWizard,
   MyTasks,
 } from "./lazy-views";
+import {
+  runWorkspaceAction,
+  backgroundFailure,
+  preloadFailed,
+  refreshFailed,
+  preloadOpeningPage,
+  preloadCatalog,
+  takeOverDiscoveryChoice,
+  startOfflineSetup,
+} from "./background-tasks";
 type DocumentData = Pick<DatabaseData, "comments" | "images" | "rowsWindow"> & {
   database?: never;
   rows?: DatabaseData["rows"];
@@ -626,38 +632,6 @@ type Screen =
 // in browsers and older apps the dialog (modules/capture/ui/quick-capture.tsx).
 function openQuickCapture(open: (on: boolean) => void) {
   if (!nativeQuickCapture()) open(true);
-}
-
-function runWorkspaceAction(action: Promise<unknown>) {
-  action.catch((cause) => {
-    if (cause instanceof Error && cause.name === "AbortError") return;
-    reportError(cause);
-  });
-}
-
-function backgroundFailure(operation: "refresh" | "preload" | "study sync" | "offline setup" | "discovery preferences" | "space key preload") {
-  return (cause: unknown) => {
-    if (cause instanceof Error && cause.name === "AbortError") return;
-    if (!deviceOffline() && !isTransient(cause)) console.warn("Workspace background task failed", operation);
-  };
-}
-const preloadFailed = backgroundFailure("preload");
-const refreshFailed = backgroundFailure("refresh");
-async function preloadOpeningPage(kind: string | undefined) {
-  const database = kind === "database" ? loadDatabaseView().catch(preloadFailed) : undefined;
-  const editor = kind === "document" || (kind === "database" && parsePageLocation(location.hash)?.rowId) ? loadEditor().catch(preloadFailed) : undefined;
-  await Promise.all([database, editor]);
-}
-async function preloadCatalog() {
-  await loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
-}
-async function takeOverDiscoveryChoice(...args: Parameters<typeof takeOverDeviceChoice>) {
-  await takeOverDeviceChoice(...args).catch(backgroundFailure("discovery preferences"));
-}
-async function startOfflineSetup(userId: string) {
-  await registerServiceWorker()
-    .then(() => checkOfflineOwner(userId))
-    .catch(backgroundFailure("offline setup"));
 }
 
 export function usePageDragEnd(active: boolean, end: () => void) {

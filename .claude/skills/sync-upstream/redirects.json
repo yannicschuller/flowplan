@@ -5349,6 +5349,20 @@
         "CalendarWizard",
         "MyTasks"
       ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/background-tasks.ts",
+      "names": [
+        "runWorkspaceAction",
+        "backgroundFailure",
+        "preloadFailed",
+        "refreshFailed",
+        "preloadOpeningPage",
+        "preloadCatalog",
+        "takeOverDiscoveryChoice",
+        "startOfflineSetup"
+      ]
     }
   ],
   "packages": [

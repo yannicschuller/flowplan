@@ -8,12 +8,12 @@ import { isSidebarToolId, setSidebarToolShown } from "../modules/shared/sidebar-
 import { hiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer } from "../modules/ui/sidebar-tools-pref-client";
 import { idempotencyKeyOf, keyed } from "../modules/platform/idempotency-key";
 
-const source = readFileSync("modules/app-shell/ui/workspace-app.tsx", "utf8");
+const source = ["modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/background-tasks.ts"].map((file) => readFileSync(file, "utf8")).join("\n");
 function section(start: string, end: string) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from);
   assert.ok(from >= 0 && to > from, start);
-  return stripTypeScriptTypes(source.slice(from, to));
+  return stripTypeScriptTypes(source.slice(from, to).replace(/^export /gm, ""));
 }
 
 const actionsCode = [
