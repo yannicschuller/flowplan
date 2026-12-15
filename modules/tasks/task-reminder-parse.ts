@@ -73,8 +73,14 @@ export function reminderLocalDate(due: string | null | undefined, offset: number
 }
 
 // Is this reminder the task row's own? Its note is the task's text as My
-// tasks shows it (records: any reminder of the record is its own).
+// tasks shows it.
 export const isTaskReminder = (reminder: { note: string }, text: string) => reminder.note.trim() === text.trim();
+
+// #1132: the reminder of a record's own bell in My tasks – one of the record
+// that belongs to no task in its document (`task`, modules/notifications/page-reminders.ts).
+// A task's reminder in the record's document lights the task's bell only.
+export const recordReminder = <R extends { pageId: string; rowId: string | null; task?: boolean }>(reminders: readonly R[], record: { pageId: string; rowId: string }) =>
+  reminders.find((r) => r.pageId === record.pageId && r.rowId === record.rowId && !r.task);
 
 // "Aufgabe hinzufügen …" (#973): the reminder the text asks for – its
 // moment as local wall time and the text without the token – or null (no

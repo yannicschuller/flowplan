@@ -371,7 +371,10 @@ import { cellsFromFilters } from "@/modules/database-model/filter-cells";
 import { resolveMe } from "@/modules/database-model/me-filter";
 import { useRowWindow, type RowsUpdate } from "@/modules/databases/ui/row-window";
 import type { ApplyMode } from "@/modules/database-model/record-placeholders";
-import { downloadExport } from "@/modules/import-export/ui/export-download";
+import { downloadExport, downloadPdf } from "@/modules/import-export/ui/export-download";
+import { requestPrint } from "@/modules/import-export/ui/print-dialog";
+import { exportName } from "@/modules/shared/export-name";
+import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 // The options of a select in the property settings, with their colours
@@ -4842,6 +4845,23 @@ function DatabaseViewBody({
             title={page.title}
             onError={onError}
             onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
+            // A PDF file from the server (#1205): the selected records, else
+            // the view's – in the order shown when every record is loaded
+            // (also grouped), else filtered, sorted and searched on the server.
+            selected={selection.size}
+            onPdf={
+              data.sourceVersion === undefined
+                ? () => {
+                    const shownIds = viewOrder(selection.size ? selection : undefined).map((r) => r.id);
+                    const target = selection.size
+                      ? { pageId: page.id, rowIds: data.rowsPaged ? [...selection.keys()] : shownIds }
+                      : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
+                        ? { pageId: page.id, rowIds: shownIds }
+                        : { pageId: page.id, viewId: view.id, query: appliedQuery };
+                    requestPrint({ kind: "book", download: true, run: (options) => downloadPdf(target, options, `${exportName(page.title)}.pdf`) });
+                  }
+                : undefined
+            }
             // The records' content as a column (#1096): read by the server
             // with the reader's rights – not in an embedded view, whose
             // views the source database does not have.

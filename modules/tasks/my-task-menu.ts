@@ -60,3 +60,21 @@ export function assignEditable(entry: { kind: "task" | "record"; editable?: bool
   if (entry.editable === false) return false;
   return entry.kind === "task" || (!!entry.assignField && entry.assignEditable === true);
 }
+
+// #1131: where the dialog opens at a chip – its right edge at the chip's,
+// below it (above when it does not fit below), always inside the window
+// with a margin. `chip` the chip's box, `size` the dialog's, `view` the window's.
+const GAP = 6;
+const EDGE = 12;
+export function anchorPlace(
+  chip: { left: number; right: number; top: number; bottom: number },
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+) {
+  const clamp = (value: number, max: number) => Math.max(EDGE, Math.min(value, max));
+  const left = clamp(chip.right - size.width, view.width - size.width - EDGE);
+  const below = chip.bottom + GAP;
+  const above = chip.top - GAP - size.height;
+  const top = below + size.height <= view.height - EDGE || above < EDGE ? clamp(below, view.height - size.height - EDGE) : above;
+  return { left: Math.round(left), top: Math.round(top) };
+}

@@ -16,6 +16,7 @@ import { ArrowsInLineVertical, ArrowsOutLineVertical, Link as LinkIcon, TreeView
 import { setAllFolded } from "@/modules/editor-kit/heading-folds-plugin";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { reveal } from "@/modules/ui/motion";
+import { followScroll, stopFollowing } from "@/modules/ui/scroll-follow";
 
 export type OutlineHeading = { text: string; pos: number; level: number };
 const KEY = "flowplan.outline";
@@ -104,6 +105,9 @@ function usePopoverPlace(nav: HTMLElement | null, button: HTMLElement | null | u
       const box = button.getBoundingClientRect();
       nav.style.setProperty("--outline-top", `${Math.round(box.bottom + 6)}px`);
       nav.style.setProperty("--outline-right", `${Math.max(8, Math.round(document.documentElement.clientWidth - box.right))}px`);
+      // From there it moves with the button while the page scrolls, in the
+      // same frame – up to where the button sticks (#1189).
+      followScroll(nav, button);
     };
     const place = () => {
       cancelAnimationFrame(frame);
@@ -114,6 +118,7 @@ function usePopoverPlace(nav: HTMLElement | null, button: HTMLElement | null | u
     window.addEventListener("resize", place);
     return () => {
       cancelAnimationFrame(frame);
+      stopFollowing(nav);
       document.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };

@@ -139,6 +139,14 @@ const includes = [
   "node_modules/@typst-wasm/fonts/dist/files/DejaVuSansMono*.ttf",
   "node_modules/@typst-wasm/fonts/dist/files/LibertinusSerif-*.otf",
   "node_modules/@typst-wasm/fonts/dist/files/NewCMMath-Regular.otf",
+  // The server-side PDF (#1205, modules/platform/workers/typst-child.mjs): the compiler's
+  // JavaScript, loaded by the child process as it is; the WebAssembly and
+  // fonts above, Liberation Sans from pdf.js's standard fonts.
+  "node_modules/@myriaddreamin/typst.ts/package.json",
+  "node_modules/@myriaddreamin/typst.ts/dist/esm/*.mjs",
+  "node_modules/@myriaddreamin/typst.ts/dist/esm/fs/*.mjs",
+  "node_modules/@myriaddreamin/typst-ts-web-compiler/package.json",
+  "node_modules/@myriaddreamin/typst-ts-web-compiler/pkg/*.mjs",
   "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.{js,wasm}",
   "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise/workletProcessor.js",
   "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise{,_simd}.wasm",

@@ -26,6 +26,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { listPlacement, visibleArea, type ListPlacement } from "@/modules/ui/ui/select";
 import { onKeyboardMove as subscribeKeyboard, scrollPane } from "@/modules/ui/ui/keyboard-area";
 import { safeInsets } from "@/modules/ui/ui/safe-area";
+import { followShift, useFollowScroll } from "@/modules/ui/scroll-follow";
 import { choiceChipClass } from "@/modules/database-model/option-colors";
 import { MAX_OPTION_LENGTH, searchOptions } from "@/modules/database-model/option-search";
 import { isMultiPerson } from "@/modules/database-model/person-values";
@@ -387,9 +388,13 @@ function OptionSearch({
     if (touch) el.style.setProperty("--option-list-max", `${Math.max(MIN_LIST, Math.floor(place.room))}px`);
     // Not past the window's right edge (a cell at the right of a phone).
     const rect = el.getBoundingClientRect();
-    const over = Math.min(rect.right - (window.innerWidth - 8), rect.left - 8);
+    const shift = followShift(el).x;
+    const over = Math.min(rect.right - shift - (window.innerWidth - 8), rect.left - shift - 8);
     if (over > 0) el.style.setProperty("--option-list-left", `${place.left - over}px`);
   };
+  // After the place is written (above): from there the list moves with the
+  // field while the page scrolls (#1189).
+  useFollowScroll(list, inline ? null : place?.scroll);
   // In the sheet (#625): the list ends where the visible area does – above
   // the keyboard and "Hide keyboard" – and scrolls inside. When the keyboard
   // comes up and leaves less than three rows below the search, the sheet

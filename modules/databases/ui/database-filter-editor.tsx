@@ -6,6 +6,7 @@ import { ME_FILTER } from "@/modules/database-model/me-filter";
 import { choiceChipClass, optionColor } from "@/modules/database-model/option-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
+import { DateField } from "@/modules/ui/ui/date-picker";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   isRelativeOperator,
@@ -281,20 +282,25 @@ export function FilterConditionFields({
               </option>
             ))}
           </Select>
+        ) : (field && ["date", "created_at", "updated_at"].includes(field.type)) ||
+          ["before", "after", "on_or_before", "on_or_after"].includes(node.op) ? (
+          // The shared date picker (#1137); for "between" on a date it
+          // picks both ends at once.
+          <DateField
+            label={t("Filterwert", "Filter value")}
+            value={node.value || ""}
+            disabled={isEmpty}
+            onChange={(value) => patch({ value })}
+            range={
+              node.op === "between" && field && ["date", "created_at", "updated_at"].includes(field.type)
+                ? { from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }
+                : null
+            }
+          />
         ) : (
           <input
             aria-label={t("Filterwert", "Filter value")}
-            type={
-              (field &&
-                ["date", "created_at", "updated_at"].includes(field.type)) ||
-              ["before", "after", "on_or_before", "on_or_after"].includes(
-                node.op,
-              )
-                ? "date"
-                : field?.type === "number"
-                  ? "number"
-                  : "text"
-            }
+            type={field?.type === "number" ? "number" : "text"}
             step="any"
             maxLength={500}
             value={node.value}
@@ -306,18 +312,16 @@ export function FilterConditionFields({
       {node.op === "between" &&
         caption(
           t("Bis", "To"),
-          <input
-            aria-label={t("Filterwert bis", "Filter value to")}
-            type={
-              field &&
-              ["date", "created_at", "updated_at"].includes(field.type)
-                ? "date"
-                : "number"
-            }
-            step="any"
-            value={node.to || ""}
-            onChange={(e) => patch({ to: e.target.value })}
-          />,
+          field && ["date", "created_at", "updated_at"].includes(field.type) ? (
+            <DateField
+              label={t("Filterwert bis", "Filter value to")}
+              value={node.to || ""}
+              onChange={(to) => patch({ to })}
+              range={{ from: node.value || "", to: node.to || "", onChange: (value, to) => patch({ value, to }) }}
+            />
+          ) : (
+            <input aria-label={t("Filterwert bis", "Filter value to")} type="number" step="any" value={node.to || ""} onChange={(e) => patch({ to: e.target.value })} />
+          ),
         )}
       {remove}
       {(isRelativeOperator(node.op) || zoned) && (

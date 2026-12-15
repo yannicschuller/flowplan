@@ -9,17 +9,18 @@
 // the meetings screen's list (GET /api/scheduling/meetings, #953). Shown
 // again after a while, it asks once more. A day of the month can be
 // picked: its events and meetings show instead of today's.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { CalendarBlank, CalendarCheck, CaretLeft, CaretRight, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, reportError } from "@/modules/ui/ui/ui";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
 import { dayOf, meetingListed, meetingLive, monthGrid, shiftMonth, weekdayOrder } from "@/modules/scheduling/sidebar-month";
 import { localDay, localZone } from "@/modules/ui/ui/format";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
+import { moveFocus } from "@/modules/shared/date-grid";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 import { meetingHash } from "@/modules/calls/meeting-rules";
 
@@ -83,6 +84,15 @@ export default function SidebarCalendar({
     const d = new Date();
     return { year: d.getFullYear(), month: d.getMonth() + 1 };
   });
+  // The day the keyboard is on, and whether it moved into another month.
+  const [focusDay, setFocusDay] = useState<string | null>(null);
+  const focusAfter = useRef(false);
+  const monthTable = useRef<HTMLTableElement>(null);
+  useLayoutSync(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    monthTable.current?.querySelector<HTMLElement>(`[data-date="${focusDay}"]`)?.focus();
+  }, [shown, focusDay]);
   // A day picked in the month (YYYY-MM-DD); null: today.
   const [picked, setPicked] = useState<string | null>(null);
   const [pickedData, setPickedData] = useState<{ day: string; items: DayEvent[]; meetings: MeetingListItem[] } | null>(null);
@@ -184,6 +194,26 @@ export default function SidebarCalendar({
   const meetingDays = useMemo(() => new Set((list ?? []).filter((m) => m.status === "scheduled").map((m) => dayOf(m.start))), [list]);
   const eventDays = useMemo(() => new Set((events?.items ?? []).map((e) => e.day)), [events]);
   const grid = monthGrid(shown.year, shown.month, WEEK_START);
+  // The keyboard of the shared date pickers (modules/shared/date-grid.ts, #1137): one
+  // day of the month takes the focus – the picked one, today or the 1st –
+  // the arrows move it by a day or a week (into the next month as well),
+  // Page Up/Down by a month, Home/End to the start and end of the week.
+  const shownDays = grid.weeks.flat().filter((d): d is string => !!d);
+  const stop = [selected, today].find((d) => shownDays.includes(d)) ?? shownDays[0];
+  const keyDay = (e: KeyboardEvent<HTMLTableElement>) => {
+    const from = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-date]")?.dataset.date : undefined;
+    if (!from || e.altKey || e.ctrlKey || e.metaKey) return;
+    const next = moveFocus(from, e.key, { weekStart: WEEK_START, shift: e.shiftKey });
+    if (!next) return;
+    e.preventDefault();
+    setFocusDay(next);
+    const same = e.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"]`);
+    if (same) same.focus();
+    else {
+      focusAfter.current = true;
+      setShown({ year: Number(next.slice(0, 4)), month: Number(next.slice(5, 7)) });
+    }
+  };
   const monthName = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric" }).format(new Date(shown.year, shown.month - 1, 1));
   const weekday = (n: number) => new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "narrow" }).format(new Date(Date.UTC(2024, 0, 7 + n)));
   const weekdayLong = (n: number) => new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long" }).format(new Date(Date.UTC(2024, 0, 7 + n)));
@@ -223,7 +253,7 @@ export default function SidebarCalendar({
             <CaretRight size={14} />
           </button>
         </div>
-        <table className={MONTH_GRID}>
+        <table ref={monthTable} className={MONTH_GRID} onKeyDown={keyDay}>
           <thead>
             <tr>
               {weekdayOrder(WEEK_START).map((n) => (
@@ -245,6 +275,9 @@ export default function SidebarCalendar({
                       <button
                         type="button"
                         className={DAY_BUTTON}
+                        data-date={day}
+                        tabIndex={day === (focusDay && shownDays.includes(focusDay) ? focusDay : stop) ? 0 : -1}
+                        onFocus={() => setFocusDay(day)}
                         aria-current={day === today ? "date" : undefined}
                         aria-pressed={day === selected}
                         onClick={() => setPicked(day === today || day === picked ? null : day)}

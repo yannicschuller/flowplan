@@ -16,7 +16,11 @@
 // a touch that was already scrolling it when drawing began – its scroll can
 // no longer be cancelled – does not carry it on under the pen.
 // Placed through CSS variables on the shield (as the outline popover does);
-// modals stay above it.
+// modals stay above it. The panels move with the page while it scrolls, in
+// the same frame (#1189, modules/ui/scroll-follow.ts): the top and bottom panels
+// reach far past the window, so moved they still cover it, and the hole's
+// edges are not cut at the window's edges (only to a window's height past
+// them).
 import { isFunction } from "@tiptap/core";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useRef, useState, type RefObject } from "react";
@@ -26,6 +30,7 @@ import { Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { penTapsWithoutScribble } from "./pen-hover";
 import { holdPage, scrollerOf } from "./page-scroll";
+import { followScroll, stopFollowing } from "@/modules/ui/scroll-follow";
 
 // Room around the block for its focus ring.
 const RING = 6;
@@ -59,7 +64,8 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
   // toolbar wrapping, menus opening, the window turning.
   useLayoutSync(() => {
     const root = shield.current,
-      block = blockRef.current;
+      block = blockRef.current,
+      panels = root?.querySelector<HTMLElement>(".ink-shield-panels");
     if (!mounted || !root || !block) return;
     let frame = 0;
     const set = () => {
@@ -75,13 +81,17 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
       if (box.top === Infinity) return;
       const vw = document.documentElement.clientWidth,
         vh = window.innerHeight;
-      const clamp = (v: number, max: number) => Math.round(Math.max(0, Math.min(max, v)));
+      const clamp = (v: number, max: number, min = 0) => Math.round(Math.max(min, Math.min(max, v)));
       const top = clamp(box.top - RING, vh),
         bottom = clamp(box.bottom + RING, vh);
-      root.style.setProperty("--hole-top", `${top}px`);
-      root.style.setProperty("--hole-bottom", `${Math.max(top, bottom)}px`);
+      // The panels' edges: up to a window's height out of it.
+      const holeTop = clamp(box.top - RING, 2 * vh, -vh),
+        holeBottom = clamp(box.bottom + RING, 2 * vh, -vh);
+      root.style.setProperty("--hole-top", `${holeTop}px`);
+      root.style.setProperty("--hole-bottom", `${Math.max(holeTop, holeBottom)}px`);
       root.style.setProperty("--hole-left", `${clamp(box.left - RING, vw)}px`);
       root.style.setProperty("--hole-right", `${clamp(box.right + RING, vw)}px`);
+      followScroll(panels, block);
       // The pill goes where the shield has room for it; without room (a
       // block over the whole window) it sits over the block's top.
       const roomTop = top >= PILL_ROOM,
@@ -107,6 +117,7 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
     window.visualViewport?.addEventListener("scroll", place);
     return () => {
       cancelAnimationFrame(frame);
+      stopFollowing(panels);
       resize.disconnect();
       changes.disconnect();
       document.removeEventListener("scroll", place, { capture: true });
@@ -207,10 +218,12 @@ export function InkTouchShield({ block: blockRef, onDone }: { block: RefObject<H
   if (!mounted) return null;
   return createPortal(
     <div ref={shield} className="ink-shield" aria-hidden="true" data-ink-shield="">
-      <div className="ink-shield-panel is-top" />
-      <div className="ink-shield-panel is-left" />
-      <div className="ink-shield-panel is-right" />
-      <div className="ink-shield-panel is-bottom" />
+      <div className="ink-shield-panels">
+        <div className="ink-shield-panel is-top" />
+        <div className="ink-shield-panel is-left" />
+        <div className="ink-shield-panel is-right" />
+        <div className="ink-shield-panel is-bottom" />
+      </div>
       <div className="ink-shield-pill">
         {hint && <span className="ink-shield-hint p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] rounded-control [background:var(--bg)] text-secondary-text [box-shadow:theme(--ink-shield-hint-shadow)] min-w-[0] [font-size:var(--text-md)] whitespace-nowrap overflow-hidden text-ellipsis">{t("Berührungen außerhalb der Zeichnung werden ignoriert", "Touches outside the drawing are ignored")}</span>}
         <button

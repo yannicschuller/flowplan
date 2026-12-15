@@ -12,9 +12,10 @@
 import { useRef, useState, type ReactNode } from "react";
 import { CalendarBlank } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Avatar, PageIcon } from "@/modules/ui/ui/ui";
+import { PageIcon } from "@/modules/ui/ui/ui";
+import { AssigneeChips } from "./my-records";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
-import { PEOPLE, PEOPLE_MORE, ROW_CHECK, ROW_DRAGGABLE, ROW_DRAGGING, ROW_FLASH, ROW_SELECTED } from "./task-classes";
+import { ROW_CHECK, ROW_DRAGGABLE, ROW_DRAGGING, ROW_FLASH, ROW_SELECTED } from "./task-classes";
 import type { TaskMenuRow } from "./my-task-menu";
 import { dueLabel, dueState, localToday } from "@/modules/document-model/task-due";
 import { dueGroupName } from "@/modules/tasks/due-groups";
@@ -33,6 +34,9 @@ export type BoardCard = {
   // In "Alle Arbeitsbereiche": the workspace's label.
   workspace?: ReactNode;
   people: { id: string; name: string }[];
+  // #1131: the people chip opens "Zuweisen …" where the person may change it.
+  onAssign?: (chip: HTMLElement) => void;
+  assignOpen?: boolean;
   // A record's properties (#820, modules/tasks/ui/task-properties.tsx).
   properties?: ReactNode;
   // Whether its date can be changed (a record needs a due date property).
@@ -206,14 +210,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                         </span>
                       )}
                       {card.workspace}
-                      {card.people.length > 0 && (
-                        <span className={PEOPLE}>
-                          {card.people.slice(0, 3).map((p) => (
-                            <Avatar key={p.id} name={p.name} userId={p.id} small />
-                          ))}
-                          {card.people.length > 3 && <span className={PEOPLE_MORE}>+{card.people.length - 3}</span>}
-                        </span>
-                      )}
+                      <AssigneeChips people={card.people} disabled={card.busy} onAssign={card.onAssign} open={card.assignOpen} />
                     </div>
                     {card.properties}
                   </li>

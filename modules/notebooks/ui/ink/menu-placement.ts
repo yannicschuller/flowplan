@@ -7,6 +7,7 @@
 // closed, portrait or landscape), so the place is measured, not assumed.
 import { createContext, useCallback, useContext } from "react";
 import { safeInsets } from "@/modules/ui/ui/safe-area";
+import { followScroll, followShift, stopFollowing } from "@/modules/ui/scroll-follow";
 
 const GAP = 6;
 const EDGE = 8;
@@ -72,12 +73,17 @@ export function placeMenu(menu: HTMLElement, align: "start" | "end" = "end", avo
   menu.style.top = `${top}px`;
   // A transformed ancestor makes itself the frame of a fixed element: correct
   // by what actually landed where.
+  // (Not what the following below moved it by since its last placement.)
   const got = menu.getBoundingClientRect();
+  const shift = followShift(menu);
   const scale = menu.offsetWidth ? got.width / menu.offsetWidth : 1;
-  const dx = got.left - left,
-    dy = got.top - top;
+  const dx = got.left - shift.x - left,
+    dy = got.top - shift.y - top;
   if (Math.abs(dx) > 0.5 && scale > 0.99) menu.style.left = `${left - dx}px`;
   if (Math.abs(dy) > 0.5 && scale > 0.99) menu.style.top = `${top - dy}px`;
+  // From there it moves with its button while the page scrolls, in the
+  // same frame (#1189); the scroll listeners place it again.
+  followScroll(menu, anchor);
 }
 
 // A ref callback for the menu element: placed when it opens and again when
@@ -98,6 +104,7 @@ export function useMenuPlacement(align: "start" | "end" = "end") {
       window.addEventListener("scroll", place, true);
       return () => {
         cancelAnimationFrame(frame);
+        stopFollowing(menu);
         window.removeEventListener("resize", place);
         window.removeEventListener("scroll", place, true);
       };

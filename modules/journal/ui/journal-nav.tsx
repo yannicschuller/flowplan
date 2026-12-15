@@ -6,13 +6,13 @@
 // modules/shared/journal-nav.ts.
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode, useMemo } from "react";
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CalendarCheck } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Collapse } from "@/modules/ui/ui/motion";
-import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
-import { monthGrid, neighbourDays, shiftDate, shiftMonth, weekdayOrder, type DayLike } from "@/modules/shared/journal-nav";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { neighbourDays, type DayLike } from "@/modules/shared/journal-nav";
+import { CalendarGrid, type DayState } from "@/modules/ui/ui/calendar-grid";
 
 export const monthLabel = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" });
 const longDate = (date: Date) => displayWeekdayDate(date, LOCALE_TAG, "long", "UTC");
@@ -236,11 +236,11 @@ export function JournalDayNav({
   );
 }
 
-const daySteps = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
-
-// A month as a grid: days with an entry can be chosen, with `onCreate` also
-// today and earlier days without one (#288). Arrow keys move by
-// a day or a week (across months), Page Up/Down by a month, Escape closes.
+// A month as a grid (the shared one of the date pickers,
+// modules/ui/ui/calendar-grid.tsx, #1137): days with an entry can be chosen,
+// with `onCreate` also today and earlier days without one (#288). Arrow
+// keys move by a day or a week (across months), Page Up/Down by a month,
+// Home/End to the start and end of the week, Escape closes.
 function MonthPicker({
   date,
   today,
@@ -258,38 +258,24 @@ function MonthPicker({
 }) {
   const t = useT();
   const byDate = useMemo(() => new Map(days.filter((d) => d.journal_date).map((d) => [d.journal_date!, d])), [days]);
-  const [focus, setFocus] = useState(date);
-  const month = focus.slice(0, 7);
-  const grid = monthGrid(month, WEEK_START);
-  const count = grid.flat().filter((d) => d && byDate.has(d)).length;
+  const [month, setMonth] = useState(date.slice(0, 7));
+  const count = useMemo(() => [...byDate.keys()].filter((d) => d.startsWith(month)).length, [byDate, month]);
   const root = useRef<HTMLDivElement>(null);
-  const moved = useRef(false);
-  useLayoutSync(() => {
-    // The focused day follows the arrow keys; at first the open day.
-    root.current?.querySelector<HTMLElement>(`[data-date="${focus}"]`)?.focus({ preventScroll: !moved.current });
-  }, [focus]);
   useDocumentListener("pointerdown", ({ target }) => {
     if (target instanceof Element && !root.current?.contains(target) && !target.closest(".journal-daynav-month")) onClose();
   });
-  const go = (next: string) => {
-    moved.current = true;
-    setFocus(next);
+  const dayState = (cell: string): DayState => {
+    const entry = byDate.get(cell);
+    // Days after today stay locked.
+    const creatable = !entry && !!onCreate && cell <= today;
+    const name = longDate(utc(cell));
+    return {
+      className: entry ? "has-entry" : creatable ? "can-create" : undefined,
+      disabled: !entry && !creatable,
+      label: entry ? name : creatable ? t(`Eintrag für ${name} anlegen`, `Create an entry for ${name}`) : t(`${name}, kein Eintrag`, `${name}, no entry`),
+      title: creatable ? t("Eintrag anlegen", "Create entry") : undefined,
+    };
   };
-  const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = daySteps.get(e.key);
-    if (step !== undefined) go(shiftDate(focus, step));
-    else if (e.key === "PageUp" || e.key === "PageDown") {
-      const target = shiftMonth(month, e.key === "PageUp" ? -1 : 1);
-      const last = Number(new Date(Date.UTC(Number(target.slice(0, 4)), Number(target.slice(5, 7)), 0)).getUTCDate());
-      go(`${target}-${String(Math.min(Number(focus.slice(8)), last)).padStart(2, "0")}`);
-    } else if (e.key === "Home") go(`${month}-01`);
-    else if (e.key === "End") go(grid.flat().filter(Boolean).at(-1)!);
-    else if (e.key === "Escape") onClose();
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-  const weekdays = weekdayOrder(t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" "), WEEK_START);
   return (
     <div
       ref={root}
@@ -297,73 +283,29 @@ function MonthPicker({
       role="dialog"
       aria-modal="false"
       aria-label={t("Tag im Journal wählen", "Choose a day in the journal")}
-      onKeyDown={key}
+      onKeyDown={(e) => {
+        // Escape anywhere in it (the month buttons too) closes it.
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
     >
-      <header>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("Vorheriger Monat", "Previous month")}
-          onClick={() => go(`${shiftMonth(month, -1)}-01`)}
-        >
-          <CaretLeft size={15} />
-        </button>
-        <strong aria-live="polite">
-          {monthLabel.format(utc(`${month}-01`))}
-          <small>{count === 1 ? t("1 Eintrag", "1 entry") : t(`${count} Einträge`, `${count} entries`)}</small>
-        </strong>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("Nächster Monat", "Next month")}
-          onClick={() => go(`${shiftMonth(month, 1)}-01`)}
-        >
-          <CaretRight size={15} />
-        </button>
-      </header>
-      <div role="grid" aria-label={monthLabel.format(utc(`${month}-01`))}>
-        <div role="row" className="journal-month-picker-head">
-          {weekdays.map((d) => (
-            <span key={d} role="columnheader">
-              {d}
-            </span>
-          ))}
-        </div>
-        {grid.map((week, i) => (
-          <div role="row" key={i}>
-            {week.map((cell, j) => {
-              if (!cell) return <span key={`gap-${j}`} role="gridcell" />;
-              const entry = byDate.get(cell);
-              // Days after today stay locked.
-              const creatable = !entry && !!onCreate && cell <= today;
-              return (
-                <span key={cell} role="gridcell">
-                  <button
-                    type="button"
-                    data-date={cell}
-                    tabIndex={cell === focus ? 0 : -1}
-                    className={`${entry ? "has-entry" : creatable ? "can-create" : ""}${cell === date ? " current" : ""}${cell === today ? " today" : ""}`}
-                    aria-disabled={entry || creatable ? undefined : true}
-                    aria-current={cell === date ? "date" : undefined}
-                    aria-label={
-                      entry
-                        ? longDate(utc(cell))
-                        : creatable
-                          ? t(`Eintrag für ${longDate(utc(cell))} anlegen`, `Create an entry for ${longDate(utc(cell))}`)
-                          : t(`${longDate(utc(cell))}, kein Eintrag`, `${longDate(utc(cell))}, no entry`)
-                    }
-                    title={creatable ? t("Eintrag anlegen", "Create entry") : undefined}
-                    onFocus={() => setFocus(cell)}
-                    onClick={() => (entry ? onPick(entry.id) : creatable && onCreate!(cell))}
-                  >
-                    {Number(cell.slice(8))}
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        ))}
-      </div>
+      <CalendarGrid
+        selected={date}
+        today={today}
+        outsideDays="hide"
+        autoFocus
+        dayState={dayState}
+        onEscape={onClose}
+        onMonthChange={setMonth}
+        headerExtra={<small>{count === 1 ? t("1 Eintrag", "1 entry") : t(`${count} Einträge`, `${count} entries`)}</small>}
+        onSelect={(cell) => {
+          const entry = byDate.get(cell);
+          if (entry) onPick(entry.id);
+          else if (onCreate && cell <= today) onCreate(cell);
+        }}
+      />
     </div>
   );
 }

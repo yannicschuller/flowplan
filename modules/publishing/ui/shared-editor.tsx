@@ -462,6 +462,7 @@ export default function SharedEditor({
               return null;
             }
           }}
+          scrollAnchor={editor && !editor.isDestroyed ? editor.view.dom : null}
           search={slash.mode === "button" ? slash.query : undefined}
           owner={editor && !editor.isDestroyed ? editor.view.dom : null}
           onSearch={(query) => {

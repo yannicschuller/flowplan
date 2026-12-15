@@ -4,11 +4,13 @@
 // header) and the server (the setting's schema), tested in
 // tests/journal-nav.test.ts.
 import type { z } from "zod";
+import { monthWeeks, type WeekStart } from "./date-grid";
 
 // How a journal's days appear in the page tree ("Tage in der Seitenleiste"):
 // none – no days; recent – today and the last 7 days (the default);
 // grouped – the same, older days in folders per year and month; all – every
 // day, as before.
+
 export const SIDEBAR_MODES = ["none", "recent", "grouped", "all"] as const;
 export type SidebarMode = (typeof SIDEBAR_MODES)[number];
 export const DEFAULT_SIDEBAR_MODE: SidebarMode = "recent";
@@ -155,19 +157,10 @@ export function neighbourDays<D extends DayLike>(days: D[], date: string) {
 
 // The weeks of a month for a picker: dates (YYYY-MM-DD) or null for the
 // gaps before the first and after the last day; Monday first, or Sunday.
-export function monthGrid(month: string, weekStart: "monday" | "sunday" = "monday"): (string | null)[][] {
-  const [y, m] = month.split("-").map(Number);
-  const first = new Date(Date.UTC(y, m - 1, 1));
-  const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const offset = weekStart === "sunday" ? first.getUTCDay() : (first.getUTCDay() + 6) % 7;
-  const cells: (string | null)[] = [
-    ...Array.from({ length: offset }, () => null),
-    ...Array.from({ length }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`),
-  ];
-  while (cells.length % 7) cells.push(null);
-  const weeks: (string | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-  return weeks;
+export function monthGrid(month: string, weekStart: WeekStart = "monday"): (string | null)[][] {
+  // The weeks of the shared date pickers (modules/shared/date-grid.ts, #1137), the
+  // days of the months around as gaps.
+  return monthWeeks(month, weekStart).map((week) => week.map((cell) => (cell.outside ? null : cell.day)));
 }
 // The weekday names (Monday first) in the order of monthGrid's columns.
 export function weekdayOrder<T>(mondayFirst: readonly T[], weekStart: "monday" | "sunday" = "monday"): T[] {

@@ -12,7 +12,7 @@
 // Live: every change signals the conversation on the workspace's live
 // channel (modules/workspaces/workspace-live.ts "chat"), only to people who may read it;
 // the tab then asks for the new messages.
-import type { ChannelSummary } from "@/modules/chat/channel-summary";
+import type { ChannelSummary, NotifyLevel } from "@/modules/chat/channel-summary";
 export type { ChannelSummary } from "@/modules/chat/channel-summary";
 import { z } from "zod";
 import { and, asc, eq, isNull, ne, sql as q } from "drizzle-orm";
@@ -424,6 +424,75 @@ export async function listChannels(user: Identity, workspaceId: string) {
   // "Anzeigen, wenn ich schreibe" (modules/chat/chat-typing.ts).
   const showTyping = await typingShown(user.id);
   return { enabled, retentionDays: retention === null ? null : Number(retention), showTyping, channels, direct };
+}
+// The conversations with unread messages that notify, across the person's
+// workspaces, newest first (the app's "Chat" widget, #1158): `count` as the
+// sidebar's badge counts it (modules/chat/chat-client.ts badgeOf – every unread
+// message of a direct conversation or a channel set to "all", the mentions
+// otherwise, nothing while muted), the newest unread message's writer and
+// its text as a line – none for an end-to-end encrypted conversation or
+// message (the server has no plaintext). Only conversations the person may
+// read; an encrypted channel's name stays a flag.
+export type UnreadConversation = {
+  id: string;
+  kind: "channel" | "direct";
+  general: boolean;
+  name: string | null;
+  nameEncrypted: boolean;
+  members: string[];
+  encrypted: boolean;
+  count: number;
+  sender: string | null;
+  text: string | null;
+  at: number;
+};
+// In the channel itself (replies only when also sent there), not deleted: as unreadOf() counts.
+const VISIBLE = "(m.thread_id IS NULL OR m.also_channel=1) AND m.deleted_at IS NULL";
+export async function unreadConversations(user: Identity, now = Date.now()): Promise<UnreadConversation[]> {
+  const out: UnreadConversation[] = [];
+  const workspaces = await all<{ workspace_id: string }>("SELECT workspace_id FROM members WHERE user_id=?", user.id);
+  for (const { workspace_id } of workspaces) {
+    if (!(await chatRole(user, workspace_id))) continue;
+    const rows = await all<ChatChannel & { read_seq: number | null; notify: NotifyLevel | null; muted_until: number | null; left_at: number | null }>(
+      `SELECT c.*,r.read_seq,r.notify,r.muted_until,r.left_at FROM chat_channels c LEFT JOIN chat_reads r ON r.channel_id=c.id AND r.user_id=?
+       WHERE c.workspace_id=? AND c.last_seq>COALESCE(r.read_seq,0) ORDER BY c.last_message_at DESC LIMIT 200`,
+      user.id,
+      workspace_id,
+    );
+    for (const channel of rows) {
+      const level = channel.notify ?? defaultLevel(channel);
+      if (level === "muted" || (channel.muted_until != null && Number(channel.muted_until) > now)) continue;
+      const access = await chatAccess(user, channel);
+      if (!access.read) continue;
+      const unread = await unreadOf(user.id, channel);
+      const left = channel.kind === "channel" && !channel.private && channel.left_at != null;
+      const count = left || channel.archived_at || (channel.kind !== "direct" && level !== "all") ? unread.mentions : unread.messages;
+      if (count <= 0) continue;
+      const read = Number(channel.read_seq || 0);
+      const newest = await one<ChatMessageRow & { author_name: string | null }>(
+        `SELECT m.*,u.name author_name FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id
+         WHERE m.channel_id=? AND m.seq>? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?) ORDER BY m.seq DESC LIMIT 1`,
+        channel.id,
+        read,
+        user.id,
+      );
+      const secret = access.encrypted || !!newest?.cipher;
+      out.push({
+        id: channel.id,
+        kind: channel.kind,
+        general: !!channel.general,
+        name: channel.name_cipher ? null : channel.name,
+        nameEncrypted: !!channel.name_cipher,
+        members: channel.kind === "direct" ? (await memberList(channel.id)).filter((m) => m.id !== user.id).map((m) => m.name) : [],
+        encrypted: access.encrypted,
+        count,
+        sender: newest ? newest.author_name || newest.import_author || null : null,
+        text: !secret && newest?.text ? await plainExcerpt(newest.text) : null,
+        at: Number(newest?.created_at ?? channel.last_message_at ?? 0),
+      });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
 }
 export async function channelInfo(user: Identity, channelId: string) {
   const { channel, access } = await requireChannel(user, channelId);

@@ -5,12 +5,17 @@ import { limitWidgets, widgetKinds, widgetOptions, widgetsData, type WidgetKind 
 import { SHARE_MAX_FILES, widgetAction, type UploadFile } from "@/modules/mobile/mobile-widget-actions";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
+import { z } from "zod";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { closedTheme, widgetThemes } from "@/modules/mobile/mobile-widget-theme";
+import type { Identity } from "@/modules/shared/types";
 
 // Configurable widgets, Live Activities and Shortcuts of the mobile apps
 // (modules/mobile/mobile-widgets.ts), only with the device token (Bearer fpd_…):
 // GET  /api/mobile/widgets/options?kind=…[&pageId=…]
 // POST /api/mobile/widgets/data      { today, zone, lang, widgets: [{ id, kind, config }] }
+//                                    (a refused refresh – signed out, too many – also
+//                                    carries `theme`, so a closed widget keeps its colour)
 // POST /api/mobile/widgets/action    { action, … } (JSON), or multipart/form-data
 //                                    for capture.upload (fields + "file") and
 //                                    capture.share (fields + up to 10 "file")
@@ -33,6 +38,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
   });
 }
 
+// #1147: a refused data refresh with the colours the widgets would have had
+// (the person's fallback workspace, or K-Note's and the instance's
+// accent when the device is signed out).
+async function withTheme(answer: Response, user: Identity | null, host: string | null) {
+  try {
+    const body = z.looseObject({}).parse(await answer.clone().json());
+    const theme = user ? await (await widgetThemes(user, host))(null) : await closedTheme(host);
+    return Response.json({ ...body, theme }, { status: answer.status, headers: answer.headers });
+  } catch {
+    return answer;
+  }
+}
+
 async function jsonBody(req: Request) {
   const text = await readTextLimited(req, JSON_LIMIT);
   return JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
@@ -43,11 +61,16 @@ async function jsonBody(req: Request) {
 export const POST = withIdempotency(handlePOST, { skip: (req) => !new URL(req.url).pathname.endsWith("/action") });
 async function handlePOST(req: Request, { params }: { params: Promise<{ action: string }> }) {
   const { action } = await params;
-  return withDevice(req, async (user) => {
-    if (action === "data") {
+  if (action === "data") {
+    let person: Identity | null = null;
+    const answer = await withDevice(req, async (user) => {
+      person = user;
       limitWidgets(user, "data");
-      return Response.json(await widgetsData(user, await jsonBody(req)), { headers });
-    }
+      return Response.json(await widgetsData(user, await jsonBody(req), Date.now(), req.headers.get("host")), { headers });
+    });
+    return answer.ok ? answer : await withTheme(answer, person, req.headers.get("host"));
+  }
+  return withDevice(req, async (user) => {
     if (action !== "action") throw new HttpError(404, "Nicht gefunden");
     limitWidgets(user, "action");
     // Photos and voice memos come as multipart/form-data.

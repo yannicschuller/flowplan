@@ -8,6 +8,7 @@ import type { SlashCommand, SlashGroup, SlashSection } from "@/modules/editor-ki
 import { placeAtCaret, type Placement } from "@/modules/ui/caret-popover";
 import { onKeyboardMove as subscribeKeyboard, popoverArea, remeasureKeyboard } from "@/modules/ui/ui/keyboard-area";
 import { useListOwner } from "@/modules/ui/ui/use-list-owner";
+import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 
 export type SlashItem = SlashCommand & {
   id: string;
@@ -53,11 +54,15 @@ export function SlashMenu({
   onClose,
   container,
   owner,
+  scrollAnchor,
 }: {
   container?: HTMLElement | null;
   // The editor that keeps the focus while the menu shows without its own
   // search field: it names the highlighted entry.
   owner?: Element | null;
+  // An element in the text around the "/" (the editor): the menu moves with
+  // the containers that scroll it, in the same frame (#1189).
+  scrollAnchor?: Element | null;
   sections: SlashSection<SlashItem>[];
   active: number;
   anchor: { left: number; top: number; bottom: number };
@@ -123,7 +128,7 @@ export function SlashMenu({
   // outside-click handling). Dialogs are no containing block for fixed
   // children (app/globals.css, .modal), so window coordinates hold there too;
   // should anything still shift the menu, it is measured and moved back.
-  const [place, setPlace] = useState<(Placement & { left: number }) | null>(null);
+  const [place, setPlace] = useState<(Placement & { left: number; scroll: ScrollSnapshot }) | null>(null);
   // The keyboard coming up or iOS moving the visible area re-places it. iOS
   // reports the keyboard's size late – on a new, empty page the "/" can open
   // the menu while the keyboard is still coming up, and the final size often
@@ -204,14 +209,19 @@ export function SlashMenu({
     const anchor = measureAnchor?.() ?? givenAnchor;
     const left = Math.max(8, Math.min(anchor.left, layout.viewport.width - 328));
     const next = placeAtCaret(anchor, full, popoverArea(el));
-    if (!place || place.left !== left || place.top !== next.top || place.maxHeight !== next.maxHeight || place.below !== next.below)
-      setPlace({ ...next, left });
+    const scroll = scrollSnapshot(scrollAnchor);
+    if (!place || place.left !== left || place.top !== next.top || place.maxHeight !== next.maxHeight || place.below !== next.below || !sameSnapshot(place.scroll, scroll))
+      setPlace({ ...next, left, scroll });
     // A containing block or web view can move the menu off the caret.
     if (!place) return;
-    const shift = Math.round(el.getBoundingClientRect().top - place.top);
+    const shift = Math.round(el.getBoundingClientRect().top - followShift(el).y - place.top);
     // (The opening animation moves it a few pixels itself.)
     if (Math.abs(shift) > 12) el.style.top = `${place.top - shift}px`;
-  }, [layout, place, measureAnchor, givenAnchor]);
+  }, [layout, place, measureAnchor, givenAnchor, scrollAnchor]);
+  // From where it was placed, the menu moves with the text while the page
+  // scrolls; the scroll listener above places it again (and keeps it inside
+  // the visible area once the "/" leaves it).
+  useFollowScroll(box, place?.scroll);
   const left = place?.left ?? Math.max(8, Math.min(givenAnchor.left, viewport.width - 328));
   const style: React.CSSProperties = {
     left,

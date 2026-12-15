@@ -6,7 +6,12 @@
 // (users.plain_look) or no workspace at all: Flowplan's accent
 // (app/globals.css --blue / --on-accent). A person with their own accent
 // (#796, users.personal_look): theirs, in every workspace. The app uses it when a widget's
-// colour setting is "accent" (the default); older apps ignore it.
+// colour setting is "accent"; older apps ignore it.
+//
+// `instance` (#1147): the accent of the instance's branding (#1127,
+// modules/publishing/branding.ts: the host profile's over the instance's), derived the same
+// way; null without one. The widgets' default colour since #1147 (falling
+// back to the workspace accent above). K-Note's own colours are the app's.
 import { z } from "zod";
 import type { dataRequestSchema } from "./mobile-widget-schema";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
@@ -19,16 +24,41 @@ import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { derivePalette, lookChoiceOf, parsePersonalLook, parseTheme, type PersonalLook } from "@/modules/appearance/workspace-theme";
 import type { Identity } from "@/modules/shared/types";
 
-export type WidgetTheme = { workspaceId: string | null; accent: string; accentDark: string; onAccent: string; onAccentDark: string };
+export type ThemeColours = { accent: string; accentDark: string; onAccent: string; onAccentDark: string };
+export type WidgetTheme = { workspaceId: string | null } & ThemeColours & { instance?: ThemeColours | null };
 export const FLOWPLAN_THEME = { accent: "#0069c4", accentDark: "#62aef0", onAccent: "#ffffff", onAccentDark: "#202020" } as const;
+
+const HEX = /^#[0-9a-f]{6}$/i;
+// The colours of one accent for light and dark (contrast-checked).
+export function accentColours(accent: string, background = "standard"): ThemeColours {
+  const light = derivePalette(accent, "light", background),
+    dark = derivePalette(accent, "dark", background);
+  return { accent: light.blue, accentDark: dark.blue, onAccent: light.onAccent, onAccentDark: dark.onAccent };
+}
+
+// The instance branding's accent on this host (null: none set, or the
+// branding cannot be read).
+export async function instanceTheme(host: string | null = null): Promise<ThemeColours | null> {
+  try {
+    const { brandFor } = await import("@/modules/publishing/branding");
+    const accent = (await brandFor(host)).accent;
+    return accent && HEX.test(accent) ? accentColours(accent.toLowerCase()) : null;
+  } catch {
+    return null;
+  }
+}
+
+// A theme without a person (signed out, a refused request): K-Note's own
+// with the instance's accent.
+export async function closedTheme(host: string | null = null): Promise<WidgetTheme> {
+  return { workspaceId: null, ...FLOWPLAN_THEME, instance: await instanceTheme(host) };
+}
 
 // `plain`: Flowplan's own look; a personal look (#796) replaces the workspace's.
 export function themeOf(workspaceId: string | null, raw: Parameters<typeof parseTheme>[0], plain: boolean, own: PersonalLook | null = null): WidgetTheme {
   const theme = own ?? (plain ? null : parseTheme(raw));
   if (!theme?.accent) return { workspaceId, ...FLOWPLAN_THEME };
-  const light = derivePalette(theme.accent, "light", theme.background ?? "standard"),
-    dark = derivePalette(theme.accent, "dark", theme.background ?? "standard");
-  return { workspaceId, accent: light.blue, accentDark: dark.blue, onAccent: light.onAccent, onAccentDark: dark.onAccent };
+  return { workspaceId, ...accentColours(theme.accent, theme.background ?? "standard") };
 }
 
 // Which page a widget's configuration is about (unparsed: a widget whose
@@ -52,9 +82,11 @@ function configPage(raw: Parameters<typeof themeConfig.safeParse>[0]): string | 
   return themeText.safeParse(first(config.pageIds)).data ?? null;
 }
 
-// One per data request: the person's look, their workspaces and the
-// workspace they used last (workspace_activity), read once.
-export async function widgetThemes(user: Identity) {
+// One per data request: the person's look, their workspaces, the
+// workspace they used last (workspace_activity) and the instance's accent
+// on the request's host, read once.
+export async function widgetThemes(user: Identity, host: string | null = null) {
+  const instance = await instanceTheme(host);
   const u = usersTable;
   const [person] = await orm.select({ plain_look: u.plain_look, personal_look: u.personal_look }).from(u).where(eq(u.id, user.id)).limit(1);
   const choice = lookChoiceOf(person?.plain_look);
@@ -89,6 +121,6 @@ export async function widgetThemes(user: Identity) {
     }
     // Only a workspace of the person's (no colours of others' pages).
     if (!workspaceId || !workspaces.has(workspaceId)) workspaceId = fallback;
-    return themeOf(workspaceId, workspaceId ? workspaces.get(workspaceId) : null, plain, own);
+    return { ...themeOf(workspaceId, workspaceId ? workspaces.get(workspaceId) : null, plain, own), instance };
   };
 }

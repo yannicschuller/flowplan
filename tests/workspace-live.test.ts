@@ -19,6 +19,7 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { tick, pagesChanged } = await import("../modules/workspaces/workspace-live");
 const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
 const { documentChanged } = await import("../modules/document-model/document-live");
+const { database } = await import("../modules/platform/db-driver");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -163,6 +164,27 @@ test("the tree: a space moved, renamed or given another icon (schema 118)", asyn
   await run("UPDATE spaces SET icon=? WHERE id=?", "star", team);
   await settle(heard(memberTab, "tree"));
   assert.ok(parts(memberTab.take()).includes("tree"), "icon");
+  await drain();
+});
+
+// PostgreSQL: a statement outside a transaction counts as a write when it
+// is sent, but the other connections see it only once it is done. A round
+// that looked at the versions in between (the timer runs every 250 ms) saw
+// the old ones under the new write generation – and did not look again
+// until some other write: the change came with the next test's signal, or
+// a later round reported a permission change to every workspace (CI).
+test("the tree: a write still running while a round looks is heard once it is done", { skip: database().backend !== "postgres" && "PostgreSQL only: SQLite statements run synchronously" }, async () => {
+  await drain();
+  const write = run("UPDATE spaces SET position=? WHERE id=? AND (SELECT 1 FROM pg_sleep(0.4))=1", 9, team);
+  // Rounds while the statement runs: the old versions.
+  for (const until = Date.now() + 200; Date.now() < until; ) {
+    await new Promise((r) => setTimeout(r, 10));
+    await tick();
+  }
+  await write;
+  await settle(heard(memberTab, "tree"));
+  assert.ok(parts(memberTab.take()).includes("tree"), "heard after it was done");
+  assert.deepEqual(otherTab.take(), [], "not another workspace's tabs");
   await drain();
 });
 

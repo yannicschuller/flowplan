@@ -17,6 +17,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { listPlacement, type ListPlacement } from "@/modules/ui/ui/select";
+import { useFollowScroll } from "@/modules/ui/scroll-follow";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 const shownFocusable = (root: ParentNode) =>
@@ -105,6 +106,9 @@ export function CellPopover({
     const over = Math.min(cell.left + el.offsetWidth - (visible - 8), cell.left - 8);
     if (over > 0) el.style.setProperty("--cell-popover-left", `${place.left - over}px`);
   };
+  // From there it moves with the cell while the page or the table scrolls
+  // (#1189).
+  useFollowScroll(box, place?.scroll);
   // The editor's first field takes the focus once the popover is placed.
   const placed = !!place;
   useSubscription(() => {
@@ -146,7 +150,8 @@ export function CellPopover({
       else target.blur();
       close();
     } else if (e.key === "Tab") {
-      const inside = shownFocusable(box.current!);
+      // Not the days of a calendar grid that only the arrow keys reach (#1137).
+      const inside = shownFocusable(box.current!).filter((el) => el.tabIndex >= 0);
       const edge = e.shiftKey ? inside[0] : inside.at(-1);
       if (!edge || target !== edge) return;
       e.preventDefault();

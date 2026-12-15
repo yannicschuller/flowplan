@@ -475,6 +475,49 @@ async function readAllMentions(user: Identity) {
   return { changed: Number(changed) };
 }
 
+// ---- Inbox (#1147) ----
+
+async function readInbox(user: Identity, input: z.infer<(typeof actionSchemas)["inbox.read"]>) {
+  const n = notificationsTable;
+  const [found] = await orm
+    .select({ one: sql`1` })
+    .from(n)
+    .where(and(eq(n.id, input.id), eq(n.user_id, user.id), isNull(n.push_only)))
+    .limit(1);
+  if (!found) throw new HttpError(404, ct("Benachrichtigung nicht gefunden.", "Notification not found."));
+  await registeredCommandRunner()(writerOf(user), { action: "notification.mark", notificationId: input.id, read: input.read });
+  return { read: input.read };
+}
+const bulkChanged = z.object({ changed: z.number() });
+async function readAllInbox(user: Identity, input: z.infer<(typeof actionSchemas)["inbox.readAll"]>) {
+  const n = notificationsTable;
+  const unread = await orm
+    .select({ id: n.id })
+    .from(n)
+    .where(and(eq(n.user_id, user.id), isNull(n.push_only), isNull(n.read_at), input.filter === "mentions" ? eq(n.kind, "mention") : undefined))
+    .limit(5000);
+  const ids = unread.map((row) => row.id);
+  let changed = 0;
+  // As the inbox's "mark read" (notification.bulk, at most 500 at once).
+  for (let i = 0; i < ids.length; i += 500)
+    changed += bulkChanged.parse(await registeredCommandRunner()(writerOf(user), { action: "notification.bulk", notificationIds: ids.slice(i, i + 500), op: "read" })).changed;
+  return { changed };
+}
+
+// ---- Deadline done (#1147) ----
+
+// The deadline widget's record or document task, done (or open again) as
+// "task.complete" does it.
+async function deadlineDone(user: Identity, input: z.infer<(typeof actionSchemas)["deadline.done"]>) {
+  if (input.taskKey) {
+    const { deadlineTaskIndex } = await import("./mobile-widget-kinds");
+    const index = await deadlineTaskIndex(input.pageId, input.rowId, input.taskKey, input.index);
+    if (index === null) throw new HttpError(404, ct("Aufgabe nicht gefunden.", "Task not found."));
+    return await completeTask(user, { source: "doc", pageId: input.pageId, rowId: input.rowId ?? null, index, key: input.taskKey, done: input.done });
+  }
+  return await completeTask(user, { source: "row", pageId: input.pageId, rowId: input.rowId, done: input.done });
+}
+
 // ---- Meeting notes ----
 
 async function meetingNote(user: Identity, input: z.infer<(typeof actionSchemas)["meeting.note"]>) {
@@ -572,6 +615,15 @@ export async function widgetAction(
       break;
     case "meeting.note":
       result = await meetingNote(user, actionSchemas[action].parse(input));
+      break;
+    case "inbox.read":
+      result = await readInbox(user, actionSchemas[action].parse(input));
+      break;
+    case "inbox.readAll":
+      result = await readAllInbox(user, actionSchemas[action].parse(input));
+      break;
+    case "deadline.done":
+      result = await deadlineDone(user, actionSchemas[action].parse(input));
       break;
   }
   return { ok: true, action, ...result };

@@ -115,10 +115,10 @@ test("every answer carries the colours of its workspace: custom accent, default,
     { kind: "pinned", config: { mode: "page", pageId: doc } },
     { kind: "counter", config: { pageId: randomUUID() } },
   ]);
-  assert.deepEqual(mine.theme, { workspaceId: wid, ...FLOWPLAN_THEME });
+  assert.deepEqual(mine.theme, { workspaceId: wid, ...FLOWPLAN_THEME, instance: null });
   const light = derivePalette("#e0a000", "light", "sepia"),
     dark = derivePalette("#e0a000", "dark", "sepia");
-  assert.deepEqual(page.theme, { workspaceId: second, accent: light.blue, accentDark: dark.blue, onAccent: light.onAccent, onAccentDark: dark.onAccent });
+  assert.deepEqual(page.theme, { workspaceId: second, accent: light.blue, accentDark: dark.blue, onAccent: light.onAccent, onAccentDark: dark.onAccent, instance: null });
   // Contrast-checked: the light accent is darker than the chosen yellow.
   assert.notEqual(page.theme.accent, "#e0a000");
   // A failed widget still gets colours (the person's workspace).
@@ -126,7 +126,7 @@ test("every answer carries the colours of its workspace: custom accent, default,
   assert.equal(broken.theme.workspaceId, wid);
   // The person chose Flowplan's own look: Flowplan's colours everywhere.
   await run("UPDATE users SET plain_look=1 WHERE id=?", owner.user.id);
-  assert.deepEqual((await widgets(O, [{ kind: "pinned", config: { mode: "page", pageId: doc } }]))[0].theme, { workspaceId: second, ...FLOWPLAN_THEME });
+  assert.deepEqual((await widgets(O, [{ kind: "pinned", config: { mode: "page", pageId: doc } }]))[0].theme, { workspaceId: second, ...FLOWPLAN_THEME, instance: null });
   await run("UPDATE users SET plain_look=0 WHERE id=?", owner.user.id);
   // Someone else's page: not its workspace's colours, the person's own.
   const foreign = (await widgets(S, [{ kind: "pinned", config: { mode: "page", pageId: doc } }]))[0];
@@ -354,6 +354,7 @@ test("deadline: a record's due date, done and overdue; a document task; hidden f
     allDay: true,
     done: false,
     overdue: false,
+    completable: true,
     url: `/#page=${projects}&row=${launch}`,
   });
   assert.equal((await one_(E, "deadline", { pageId: projects, rowId: late })).overdue, true);

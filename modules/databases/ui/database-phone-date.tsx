@@ -5,18 +5,18 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 // Nächste Woche, Kein Datum), a month to tap a day in, a switch for the
 // time of day with a 24-hour clock, the
 // reminder and the further date choices (recurrence, repeating task) as
-// rows, and "Fertig" at the sheet's foot. Every choice is saved at once;
+// rows, and "Fertig" at the sheet's foot. The month is the shared grid of
+// the date pickers (modules/ui/ui/calendar-grid.tsx, #1137). Every choice is saved at once;
 // the values go through modules/shared/date-values.ts like the desktop's date field
 // (modules/ui/ui/date-input.tsx). The day arithmetic is in modules/database-model/database-phone.ts.
 import { databaseError } from "./database-action";
-import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Bell, CaretLeft, CaretRight, Clock } from "@phosphor-icons/react";
+import { Bell, Clock } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
-import { monthGrid, shiftMonth, weekdayOrder } from "@/modules/shared/journal-nav";
+import { CalendarGrid } from "@/modules/ui/ui/calendar-grid";
 import { browserZone, dateInZone, dateToSave, draftDateValue, fieldValue, isTimed, repeatedLocalTime, InvalidDateDraft, type TimeChoice } from "@/modules/shared/date-values";
 import { draftTime, hourLabel, minuteChoices, quickDates, withDay, withTime, type QuickDate } from "@/modules/database-model/database-phone";
 
@@ -28,8 +28,6 @@ export type PhoneReminder = {
   disabled?: boolean;
   onChange: (value: string) => void;
 };
-
-const utc = (day: string) => new Date(`${day}T12:00:00Z`);
 
 export function PhoneDatePanel<ChangeResult>({
   name,
@@ -58,7 +56,6 @@ export function PhoneDatePanel<ChangeResult>({
   const [draft, setDraft] = useState(() => fieldValue(value, zone));
   const [choice, setChoice] = useState<TimeChoice>("reject");
   const [error, setError] = useState("");
-  const [month, setMonth] = useState(() => (draft || today).slice(0, 7));
   const last = useRef(value);
   const revision = useRef(0);
   const sending = useRef<string | null>(null);
@@ -79,7 +76,6 @@ export function PhoneDatePanel<ChangeResult>({
     const before = draft;
     setDraft(next);
     setChoice(occurrence);
-    if (next) setMonth(next.slice(0, 7));
     let stored: string;
     try {
       stored = draftDateValue(next, isTimed(next), occurrence, value, zone);
@@ -111,9 +107,6 @@ export function PhoneDatePanel<ChangeResult>({
     setError(t("Datum konnte nicht gespeichert werden. Bitte erneut versuchen.", "The date could not be saved. Please try again."));
   }
 
-  const monthName = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" }).format(utc(`${month}-01`));
-  const dayName = (date: Date) => displayWeekdayDate(date, LOCALE_TAG, "long", "UTC");
-  const weekdays = weekdayOrder(t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" "), WEEK_START);
   const chips: [QuickDate | "none", string][] = [
     ["today", t("Heute", "Today")],
     ["tomorrow", t("Morgen", "Tomorrow")],
@@ -139,42 +132,8 @@ export function PhoneDatePanel<ChangeResult>({
           );
         })}
       </div>
-      <div className="phone-date-month m-[0_0_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_theme(--spacing-fixed-8)] [background:var(--bg)]" role="group" aria-label={monthName}>
-        <div className="phone-date-month-head flex items-center justify-between">
-          <button type="button" className="icon-button" aria-label={t("Vorheriger Monat", "Previous month")} onClick={() => setMonth(shiftMonth(month, -1))}>
-            <CaretLeft size={18} />
-          </button>
-          <strong aria-live="polite">{monthName}</strong>
-          <button type="button" className="icon-button" aria-label={t("Nächster Monat", "Next month")} onClick={() => setMonth(shiftMonth(month, 1))}>
-            <CaretRight size={18} />
-          </button>
-        </div>
-        <div className="phone-date-grid display-grid grid-cols-7 justify-items-center gap-y-fixed-2">
-          {weekdays.map((d) => (
-            <span key={d} className="phone-date-weekday p-[theme(--spacing-fixed-4)_0] text-muted-foreground [font-size:var(--text-sm)] [font-weight:600]" aria-hidden="true">
-              {d}
-            </span>
-          ))}
-          {monthGrid(month, WEEK_START)
-            .flat()
-            .map((d, i) =>
-              d ? (
-                <button
-                  key={d}
-                  type="button"
-                  className="phone-date-day w-fixed-44 max-w-full h-fixed-44 p-[0]"
-                  aria-label={dayName(utc(d))}
-                  aria-pressed={d === day}
-                  aria-current={d === today ? "date" : undefined}
-                  onClick={() => save(withDay(draft, d))}
-                >
-                  {Number(d.slice(8))}
-                </button>
-              ) : (
-                <span key={`gap-${i}`} aria-hidden="true" />
-              ),
-            )}
-        </div>
+      <div className="phone-date-month m-[0_0_theme(--spacing-fixed-14)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-8)_theme(--spacing-fixed-8)] [background:var(--bg)]">
+        <CalendarGrid selected={day || null} today={today} onSelect={(d) => save(withDay(draft, d))} />
       </div>
       {(allowTime || timed || reminder || extras) && (
         <div className="phone-rows flex flex-col [background:var(--bg)] overflow-hidden">

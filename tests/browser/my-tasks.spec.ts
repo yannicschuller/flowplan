@@ -190,7 +190,7 @@ test("Aufgabe hinzufügen: Enter writes into the own page, the filter narrows to
   expect(errors).toEqual([]);
 });
 
-test("the due date pill opens the calendar wherever it is clicked (#863); a set date's chip opens its menu (#1118)", async ({ page }, info) => {
+test("the due date pill opens the calendar wherever it is clicked (#863, #1137); a set date's chip opens its menu (#1118)", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
@@ -226,12 +226,32 @@ test("the due date pill opens the calendar wherever it is clicked (#863); a set 
   // so it is clicked once it stopped moving and where the pill (or its
   // field) takes the click, not at coordinates measured a moment before.
   const box = (await pill.boundingBox())!;
-  await pill.click({ position: { x: 4, y: box.height / 2 } });
-  await pill.click({ position: { x: box.width / 2, y: box.height / 2 } });
-  await expect.poll(() => page.evaluate(() => {
-    const w: Window & { pickerCalls?: number } = window;
-    return w.pickerCalls;
-  })).toBe(2);
+  if (info.project.name === "mobile") {
+    // Touch screens: the system picker.
+    await pill.click({ position: { x: 4, y: box.height / 2 } });
+    await pill.click({ position: { x: box.width / 2, y: box.height / 2 } });
+    await expect.poll(() => page.evaluate(() => {
+      const w: Window & { pickerCalls?: number } = window;
+      return w.pickerCalls;
+    })).toBe(2);
+  } else {
+    // With a mouse: the shared date picker below the pill (#1137), the
+    // focus on its month; Escape closes it.
+    const calendar = page.getByRole("dialog", { name: /^Kalender für Fälligkeit von / });
+    await pill.click({ position: { x: 4, y: box.height / 2 } });
+    await expect(calendar).toBeVisible();
+    await expect(calendar.getByRole("grid")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toHaveCount(0);
+    await pill.click({ position: { x: box.width / 2, y: box.height / 2 } });
+    await expect(calendar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(calendar).toHaveCount(0);
+    expect(await page.evaluate(() => {
+      const w: Window & { pickerCalls?: number } = window;
+      return w.pickerCalls;
+    })).toBe(0);
+  }
   // #1118: no "×" in the row; the set date's chip opens "Verschieben nach …"
   // with "Datum entfernen", which removes it.
   const row = page.locator(".my-tasks-group li", { hasText: dated });

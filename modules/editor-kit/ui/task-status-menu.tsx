@@ -4,6 +4,7 @@
 // items and the hint below them are shared with the menu of a task in My
 // tasks (#882, modules/tasks/ui/my-task-menu.tsx).
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
+import { useMemo, useState } from "react";
 import { Check } from "@phosphor-icons/react";
 import type { Editor } from "@tiptap/react";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
@@ -11,6 +12,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { STATUS_SYMBOL, TASK_STATUSES, continuedOn, shownStatusOf, statusName, uncontinuedAttrs, type TaskStatus } from "@/modules/document-model/task-status";
 import { setTaskStatus } from "@/modules/document-model/task-status-commands";
 import { formatCombo, isMacPlatform } from "@/modules/ui/keymap";
+import { scrollSnapshot, useFollowScroll } from "@/modules/ui/scroll-follow";
 
 export type TaskStatusTarget = { pos: number; anchor: DOMRect };
 
@@ -52,6 +54,12 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
   // the screen turns: each opening measures them again.
   "use no memo";
   const t = useT();
+  // The anchor is the box's place when the menu opened (a fixed span); the
+  // menu moves with the text from there while the page scrolls (#1189).
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const scroll = useMemo(() => (target && editor && !editor.isDestroyed ? scrollSnapshot(editor.view.dom) : null), [target]);
+  useFollowScroll(content, scroll);
   if (!editor || !target) return null;
   const node = editor.state.doc.nodeAt(target.pos);
   if (node?.type.name !== "taskItem") return null;
@@ -70,6 +78,7 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content
+          ref={setContent}
           collisionPadding={safeCollisionPadding()}
           className="dropdown task-status-menu"
           align="start"

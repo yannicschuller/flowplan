@@ -25,6 +25,7 @@ const { writeWhiteboard } = await import("../modules/whiteboards/whiteboard");
 const { exportDocx } = await import("../modules/import-export/export-docx");
 const { exportEpub } = await import("../modules/import-export/export-epub");
 const { exportPrintHtml } = await import("../modules/import-export/export-pdf");
+const { nativePdfSource } = await import("../modules/import-export/export-native-pdf");
 const { exportJira } = await import("../modules/import-export/export-jira");
 const { exportConfluence } = await import("../modules/import-export/export-confluence");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
@@ -116,7 +117,7 @@ test("every moved export gives in the worker what it gives on the request thread
   const markdownZip = { spaceId: space, format: "zip" as const, includeSubpages: true, history: true };
   const markdownFile = { pageId: root, format: "markdown" as const, includeSubpages: false };
   const record = (await all<{ id: string }>("SELECT id FROM rows WHERE page_id=? ORDER BY position LIMIT 1", table))[0].id;
-  async function compare<T extends { bytes: Buffer } | { html: string }, R>(name: string, job: () => Promise<T>, normalise: (result: T) => R) {
+  async function compare<T extends { bytes: Buffer } | { html: string } | { main: string; files: [string, Uint8Array][] }, R>(name: string, job: () => Promise<T>, normalise: (result: T) => R) {
     const here = await normalise(await inThread(job));
     const there = await inWorker(job);
     for (const value of Object.values(there)) if (value instanceof Uint8Array) assert.ok(Buffer.isBuffer(value), `${name}: bytes come back as a Buffer`);
@@ -132,6 +133,11 @@ test("every moved export gives in the worker what it gives on the request thread
   await compare("print", () => exportPrintHtml(owner, { pageId: root, children: true }), (result) => ({ ...result, html: stamp(result.html) }));
   await compare("jira", () => exportJira(owner, { pageId: root }), text);
   await compare("confluence", () => exportConfluence(owner, { pageId: root }), text);
+  // The PDF file's Typst document and pictures (#1205); the compiler runs elsewhere.
+  await compare("pdf file", () => nativePdfSource(owner, { pageId: root, children: true }), (source) => ({
+    ...source,
+    files: source.files.map(([path, bytes]) => [path, Buffer.from(bytes).toString("base64")]),
+  }));
   // The whiteboard that was never opened stays without a row (nothing written by the export).
   assert.equal(await one("SELECT page_id FROM whiteboards WHERE page_id=?", unopened), undefined);
 });

@@ -4,7 +4,6 @@
 // next Monday at 9, or a time of one's own – counted in this device's time
 // zone. Below, the person's own reminders of it, to delete. Loaded when
 // opened (modules/notifications/ui/page-reminder-open.ts).
-import { DatePart } from "@/modules/ui/ui/date-part";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";
 import { useRef, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
@@ -12,6 +11,7 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { localeTag } from "@/modules/i18n/i18n";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { Modal, api, ApiError, friendlyError } from "@/modules/ui/ui/ui";
+import { DateField } from "@/modules/ui/ui/date-picker";
 import { PAGE_REMINDERS_CHANGED, type PageReminderTarget } from "./page-reminder-open";
 import type { PageReminder } from "@/modules/notifications/page-reminders";
 
@@ -150,7 +150,15 @@ function ReminderForm({ target, onClose }: ReminderProps) {
       {choice === "custom" && (
         <label className={FIELD}>
           {t("Datum und Uhrzeit", "Date and time")}
-          <DatePart disabled={busy} type="datetime-local" className={INPUT} value={custom} min={localInput(new Date())} onChange={(e) => setCustom(e.target.value)} />
+          <DateField
+            disabled={busy}
+            type="datetime-local"
+            label={t("Datum und Uhrzeit", "Date and time")}
+            inputClassName={INPUT}
+            value={custom}
+            min={localInput(new Date())}
+            onChange={setCustom}
+          />
         </label>
       )}
       {at && !Number.isNaN(at.getTime()) && (

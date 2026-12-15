@@ -74,7 +74,6 @@
     "modules/templates/ui/saved-templates.tsx",
     "modules/ui/ui/confirm-dialog.tsx",
     "modules/ui/ui/context-menu.tsx",
-    "modules/ui/ui/emoji-suggest.tsx",
     "modules/ui/ui/link-question.tsx",
     "modules/ui/ui/meeting-popover.tsx",
     "modules/ui/ui/viewer-parts.tsx",

@@ -6,9 +6,11 @@
 // with the print presets: the person's own and the workspace's (owners
 // define those, everyone uses them). The last choice is remembered on the
 // server (modules/import-export/print-settings.ts). Mounted once by the workspace shell;
-// requestPrint() opens it from anywhere.
+// requestPrint() opens it from anywhere. With `download` it is the dialog
+// of "PDF herunterladen" (#1205): the same options and presets, for the PDF
+// file the server makes (modules/import-export/ui/export-download.ts downloadPdf).
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Buildings, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
+import { Buildings, DownloadSimple, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -36,7 +38,9 @@ import {
 } from "@/modules/shared/print-options";
 
 type Say = (de: string, en: string) => string;
-export type PrintRequest = { kind: PrintContext; run: (options: PrintOptions) => void | Promise<void> };
+// `download`: the PDF file (#1205) instead of the browser's print dialog;
+// `kind` "book" then also stands for several records, each a chapter.
+export type PrintRequest = { kind: PrintContext; download?: boolean; run: (options: PrintOptions) => void | Promise<void> };
 type PrintCommand =
   | { action: "profile.print"; options: PrintOptions }
   | { action: "profile.print"; presets: PrintPreset[] }
@@ -92,10 +96,12 @@ function Field({ label, children }: { label: string; children: (id: string) => R
 }
 
 // The switches and choices. `kind`: which apply ("all" in the settings).
-export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOptions; onChange: (next: PrintOptions) => void; kind: PrintContext | "all" }) {
+// `file`: for the PDF file (#1205), which has no icons (they are emoji or
+// symbols of the app) and shows tags and properties in every chapter.
+export function PrintOptionsForm({ options, onChange, kind, file }: { options: PrintOptions; onChange: (next: PrintOptions) => void; kind: PrintContext | "all"; file?: boolean }) {
   const t = useT();
   const set = <K extends keyof PrintOptions>(key: K) => (value: PrintOptions[K]) => onChange({ ...options, [key]: value });
-  const page = kind !== "book",
+  const page = kind !== "book" || !!file,
     book = kind !== "page";
   const fonts = (
     <>
@@ -109,7 +115,7 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
     <div className="print-options-form display-grid gap-fixed-16">
       <SettingsGroup className="print-section" title={t("Inhalt", "Content")}>
         <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
-        {page && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
+        {page && !file && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
         {page && <Check label={t("Tags", "Tags")} checked={options.tags} onChange={set("tags")} />}
         {page && <Check label={t("Eigenschaften", "Properties")} checked={options.properties} onChange={set("properties")} />}
         {book && <Check label={t("Titelseite", "Title page")} checked={options.titlePage} onChange={set("titlePage")} />}
@@ -265,7 +271,7 @@ export function PrintDialogHost<Result>({
   if (!request) return null;
   return (
     <PrintDialog
-      key={String(request.kind)}
+      key={`${request.kind}${request.download ? "-file" : ""}`}
       request={request}
       mine={mine}
       shared={shared}
@@ -302,6 +308,8 @@ function PrintDialog<Result>({
   const [naming, setNaming] = useState<null | { mode: "new" } | { mode: "rename"; scope: Scope; id: string }>(null);
   const [saveScope, setSaveScope] = useState<Scope>("user");
   const [busy, setBusy] = useState(false);
+  // The PDF file: its error stays in the dialog.
+  const [error, setError] = useState("");
   const all = [
     ...mine.presets.map((preset) => ({ scope: "user" as const, preset })),
     ...shared.presets.map((preset) => ({ scope: "workspace" as const, preset })),
@@ -347,15 +355,31 @@ function PrintDialog<Result>({
     await command({ action: "profile.print", options: last });
   }
   function print() {
-    close();
     // The last choice, for the next time and other devices.
     const last = options;
     onMine({ ...mine, last });
     remember(last).catch(reportActionError);
+    if (request.download) {
+      // The dialog stays while the server makes the file.
+      setBusy(true);
+      setError("");
+      runPrint(request, last)
+        .then(close)
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+        .finally(() => setBusy(false));
+      return;
+    }
+    close();
     runPrint(request, last).catch(reportActionError);
   }
   return (
-    <Modal open onClose={close} title={request.kind === "book" ? t("Drucken / PDF mit Unterseiten", "Print / PDF with sub-pages") : t("Drucken / PDF", "Print / PDF")} className="print-dialog" sheet>
+    <Modal
+      open
+      onClose={() => !(busy && request.download) && close()}
+      title={request.download ? t("PDF herunterladen", "Download PDF") : request.kind === "book" ? t("Drucken / PDF mit Unterseiten", "Print / PDF with sub-pages") : t("Drucken / PDF", "Print / PDF")}
+      className="print-dialog"
+      sheet
+    >
       <form
         className="print-dialog-form display-grid gap-fixed-14"
         onSubmit={(e) => {
@@ -439,14 +463,25 @@ function PrintDialog<Result>({
             />
           )}
         </div>
-        <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} />
+        <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />
+        {error && (
+          <p role="alert" className="math-validation text-danger wrap-anywhere text-md">
+            {error}
+          </p>
+        )}
         <div className="modal-actions">
-          <button type="button" className="button" onClick={close}>
+          <button type="button" className="button" disabled={busy && request.download} onClick={close}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy}>
-            <Printer size={16} aria-hidden /> {t("Drucken", "Print")}
-          </button>
+          {request.download ? (
+            <button className="button primary" disabled={busy} aria-busy={busy || undefined}>
+              <DownloadSimple size={16} aria-hidden /> {busy ? t("PDF wird erstellt …", "Creating PDF …") : t("PDF herunterladen", "Download PDF")}
+            </button>
+          ) : (
+            <button className="button primary" disabled={busy}>
+              <Printer size={16} aria-hidden /> {t("Drucken", "Print")}
+            </button>
+          )}
         </div>
       </form>
     </Modal>

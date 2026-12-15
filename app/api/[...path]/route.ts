@@ -33,6 +33,7 @@ import * as exportDocx from "../export/docx/handler";
 import * as exportEpub from "../export/epub/handler";
 import * as exportJira from "../export/jira/handler";
 import * as exportPdf from "../export/pdf/handler";
+import * as exportPdfFile from "../export/pdf-file/handler";
 import * as filesIdHtml from "../files/[id]/html/handler";
 import * as filesIdInk from "../files/[id]/ink/handler";
 import * as filesIdName from "../files/[id]/name/handler";
@@ -132,6 +133,7 @@ const routes = apiRoutes([
   ["export/epub", exportEpub],
   ["export/jira", exportJira],
   ["export/pdf", exportPdf],
+  ["export/pdf-file", exportPdfFile],
   ["files/[id]/html", filesIdHtml],
   ["files/[id]/ink", filesIdInk],
   ["files/[id]/name", filesIdName],

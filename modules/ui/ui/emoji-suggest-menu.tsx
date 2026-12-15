@@ -13,6 +13,7 @@ import { loadEmojiEntries, type EmojiEntry } from "@/modules/ui/emoji-data";
 import { exactEmoji, rankEmojis, readEmojiRecents, readEmojiTone, rememberEmoji } from "@/modules/ui/emoji-rank";
 import type { EmojiTrigger } from "@/modules/ui/emoji-trigger";
 import { placeAtCaret } from "@/modules/ui/caret-popover";
+import { followScroll, stopFollowing } from "@/modules/ui/scroll-follow";
 import { popoverArea } from "@/modules/ui/ui/keyboard-area";
 import type { EmojiSuggestController } from "@/modules/ui/ui/emoji-suggest-controller";
 import { useListOwner } from "@/modules/ui/ui/use-list-owner";
@@ -94,6 +95,8 @@ export default function EmojiSuggestMenu({
     const place = placeAtCaret(caret, el.offsetHeight, popoverArea(el), { max: 120 });
     el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${place.top}px`;
+    // From there it moves with the text while the page scrolls (#1189).
+    followScroll(el, view.dom);
   });
   useSubscription(() => {
     const again = () => placeMenu();
@@ -113,6 +116,11 @@ export default function EmojiSuggestMenu({
   useLayoutSync(() => {
     if (selected && box.current?.parentElement === (container || document.body)) placeMenu(trigger);
   }, [selected, container, trigger]);
+  const shown = !!selected;
+  useLayoutSync(() => {
+    const el = box.current;
+    return () => stopFollowing(el);
+  }, [shown]);
   if (!selected) return null;
   return createPortal(
     <div

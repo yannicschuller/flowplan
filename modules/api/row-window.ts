@@ -134,6 +134,14 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   const records = ids.length ? await storedRows(page.id, ids) : [];
   return { total: found.total, offset, rows: slim(await presentRows(user, page, records, { only: true })), cursor, summaries };
 }
+// The ids of the records a view shows, in its order, filtered and searched
+// on the server (the server-side PDF of a view, #1205, modules/import-export/export-content.ts).
+export async function viewRowIds(user: Identity, pageId: string, viewId: string, query = ""): Promise<string[]> {
+  const access = await readable(user, pageId);
+  const { view, options } = await viewQuery(user, access, { view: viewId, query });
+  const found = await queryDatabaseRows(user, access.page, access.fields, view, { ...options, stored: true });
+  return found.rows.map((r) => r.id);
+}
 // Records by id in this order, with their stored cells (visibility is
 // checked again by presentRows()). Whole rows go into the API response:
 // raw, so no column is left out.

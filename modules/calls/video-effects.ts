@@ -61,16 +61,52 @@ export function blurScale(strength: BlurStrength) {
   return strength === "strong" ? 1 / 24 : 1 / 12;
 }
 
+// The blur with the canvas's filter is drawn this many times smaller and
+// then large again: a blurred picture loses nothing by it, and the filter's
+// cost grows with the area and the radius (without a graphics chip, 1280
+// pixels wide took most of a frame's time).
+export const BLUR_DOWNSCALE = 4;
+
 // The size the effects draw at: the camera's, capped – a phone draws less
-// (CPU and battery), the frame rate is modest everywhere.
-export function effectSize(width: number, height: number, phone: boolean) {
-  const max = phone ? 640 : 1280;
+// (CPU and battery), the frame rate is modest everywhere. `limit`: a
+// narrower cap where drawing proved too slow (slowFrames).
+export function effectSize(width: number, height: number, phone: boolean, limit = Infinity) {
+  const max = Math.min(phone ? 640 : 1280, limit);
   if (!width || !height) return { width: 0, height: 0 };
   const scale = Math.min(1, max / width);
   // Even sizes: some encoders want them.
   return { width: Math.max(2, Math.round((width * scale) / 2) * 2), height: Math.max(2, Math.round((height * scale) / 2) * 2) };
 }
 export const effectFrameRate = (phone: boolean) => (phone ? 12 : 15);
+
+// The page's main thread is shared with everything else the person does
+// (typing, clicking, the call itself): drawing and segmenting the frames
+// runs there, and on a device without graphics acceleration or with a slow
+// CPU one frame can take longer than its slot. Then the ticks would follow
+// each other without a pause and the page would stop answering. So:
+//   - a frame is drawn only once at least as long has passed since the
+//     last one started as twice what that one took (the page is busy
+//     drawing at most about half the time), and never sooner than half a
+//     slot (ticks that queued up are skipped);
+//   - when the typical frame (the median of the last FRAME_SAMPLES) takes
+//     more than DRAW_SHARE of a slot, the frames are drawn smaller, a step
+//     at a time, down to MIN_EFFECT_WIDTH.
+export function frameDue(sinceLastStart: number, lastDuration: number, frameRate: number) {
+  return sinceLastStart >= Math.max(500 / frameRate, 2 * lastDuration);
+}
+export const DRAW_SHARE = 0.4;
+export const FRAME_SAMPLES = 10;
+export const MIN_EFFECT_WIDTH = 320;
+export function slowFrames(durations: readonly number[], frameRate: number) {
+  if (durations.length < FRAME_SAMPLES) return false;
+  const sorted = durations.slice(-FRAME_SAMPLES).sort((a, b) => a - b);
+  return sorted[FRAME_SAMPLES >> 1] > (DRAW_SHARE * 1000) / frameRate;
+}
+// The next smaller width to draw at (about half the area), or null at the smallest.
+export function smallerEffectWidth(width: number) {
+  if (width <= MIN_EFFECT_WIDTH) return null;
+  return Math.max(MIN_EFFECT_WIDTH, Math.round((width * 0.75) / 2) * 2);
+}
 // The model's input (selfie_segmenter_landscape: 256 × 144).
 export const MASK_WIDTH = 256;
 export const MASK_HEIGHT = 144;

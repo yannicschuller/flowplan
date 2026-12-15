@@ -38,6 +38,7 @@ import { DeviceAiError, deviceErrorText, deviceSummary, deviceSummaryFits, runOn
 import { DEVICE_LIMITS, deviceWriteFits, deviceWritePrompt } from "@/modules/ai/device-prompts";
 import { Select } from "@/modules/ui/ui/select";
 import { LIST_TURNS, listTurnTransaction, type ListKind } from "@/modules/ai/list-turn";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 import { cn } from "@/modules/ui/cn";
 import { WRITER_ASK, WRITER_LINKED } from "./ai-writer-parts";
 
@@ -133,7 +134,10 @@ export function AiWriter({
   const [toneOpen, setToneOpen] = useState(false);
   const [turnOpen, setTurnOpen] = useState(false);
   const [language, setLanguage] = useState<WriteLanguage>(() => defaultTranslateTarget(source, locale));
-  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
+  // `scroll`: the containers around the text when it was measured; the
+  // panel moves with them from there (#1189).
+  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number; scroll: ScrollSnapshot } | null>(null);
+  useFollowScroll(box, place?.scroll);
   // A prompt's answer goes in at the caret ("Einfügen"; an empty line is
   // replaced); a selection is replaced ("Ersetzen").
   const atCaret = request.kind === "prompt";
@@ -177,8 +181,9 @@ export function AiWriter({
     const width = Math.min(500, window.innerWidth - 16);
     const left = Math.max(8, Math.min(start.left - 12, window.innerWidth - width - 8));
     const below = window.innerHeight - end.bottom - 16;
-    if (below >= 260 || below >= start.top - 16) setPlace({ left, top: end.bottom + 8, maxHeight: Math.max(160, below) });
-    else setPlace({ left, bottom: window.innerHeight - start.top + 8, maxHeight: Math.max(160, start.top - 16) });
+    const scroll = scrollSnapshot(editor.view.dom);
+    if (below >= 260 || below >= start.top - 16) setPlace({ left, top: end.bottom + 8, maxHeight: Math.max(160, below), scroll });
+    else setPlace({ left, bottom: window.innerHeight - start.top + 8, maxHeight: Math.max(160, start.top - 16), scroll });
   }, [editor, request]);
   useSubscription(() => {
     position();

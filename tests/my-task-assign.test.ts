@@ -21,7 +21,7 @@ const { htmlState } = await import("../modules/document-model/document-server");
 const { myTasks, extractTasks } = await import("../modules/tasks/doc-tasks");
 const { crossRecords } = await import("../modules/tasks/cross-records");
 const { commandActionNames } = await import("../modules/api/openapi");
-const { assignEditable } = await import("../modules/tasks/my-task-menu");
+const { assignEditable, anchorPlace } = await import("../modules/tasks/my-task-menu");
 const { localizedMessage } = await import("../modules/i18n/i18n-errors");
 
 const person = async (name: string) => {
@@ -242,4 +242,20 @@ test("a record whose person property takes several: the chosen people replace th
   assert.deepEqual((await cells(record.id)).people, [ben.id, carla.id]);
   await command(anna, { action: "tasks.batch.undo", undo: r.undo });
   assert.deepEqual((await cells(record.id)).people, [anna.id]);
+});
+
+// #1131: a record's people chip opens "Zuweisen …" – only where the menu
+// offers it (assignEditable above) – at the chip: below it, right edges
+// aligned; above it when there is no room below; inside the window.
+test("the dialog opened from a people chip sits at the chip, inside the window", () => {
+  const view = { width: 1200, height: 800 };
+  const size = { width: 420, height: 300 };
+  // Room below: under the chip, right edges aligned.
+  assert.deepEqual(anchorPlace({ left: 900, right: 960, top: 100, bottom: 124 }, size, view), { left: 540, top: 130 });
+  // No room below: above it.
+  assert.deepEqual(anchorPlace({ left: 900, right: 960, top: 700, bottom: 724 }, size, view), { left: 540, top: 394 });
+  // A chip near the left edge: kept inside.
+  assert.equal(anchorPlace({ left: 10, right: 60, top: 100, bottom: 124 }, size, view).left, 12);
+  // Room neither below nor above: as low as fits, never above the window.
+  assert.deepEqual(anchorPlace({ left: 900, right: 960, top: 200, bottom: 224 }, { width: 420, height: 700 }, { width: 1200, height: 720 }), { left: 540, top: 12 });
 });

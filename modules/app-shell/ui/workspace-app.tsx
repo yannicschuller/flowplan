@@ -185,6 +185,7 @@ import {
   Broom,
   ChatsCircle,
   CloudCheck,
+  FilePdf,
   ListChecks,
   LockKey,
 } from "@phosphor-icons/react";
@@ -322,6 +323,8 @@ import { PageGraph } from "@/modules/documents/ui/page-graph";
 import { QuickCapture } from "@/modules/capture/ui/quick-capture";
 import { printPage } from "@/modules/ui/ui/print-page";
 import { PrintDialogHost, requestPrint } from "@/modules/import-export/ui/print-dialog";
+import { downloadPdf } from "@/modules/import-export/ui/export-download";
+import { exportName } from "@/modules/shared/export-name";
 import type { PagesMoved } from "@/modules/databases/ui/page-to-record";
 import {
   databaseChoicePayload,
@@ -6209,6 +6212,19 @@ export default function WorkspaceApp({
                         >
                           <FileText />
                           {t("Drucken / PDF", "Print / PDF")}
+                        </PageMenu.Item>
+                      )}
+                      {/* A real PDF file from the server (#1205), with the same options. */}
+                      {!data.encrypted && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={() => {
+                            const { id, title } = data.page;
+                            requestPrint({ kind: "page", download: true, run: (options) => downloadPdf({ pageId: id }, options, `${exportName(title)}.pdf`) });
+                          }}
+                        >
+                          <FilePdf />
+                          {t("PDF herunterladen", "Download PDF")}
                         </PageMenu.Item>
                       )}
                       <PageMenu.Item className="dropdown-item" onSelect={() => setPageQr(true)}>

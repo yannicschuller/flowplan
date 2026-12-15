@@ -53,6 +53,12 @@ export const TASK_REPEAT = "my-task-repeat ml-1.5 text-sm leading-none cursor-de
 export const PEOPLE =
   "inline-flex items-center [&_.avatar+.avatar]:-ml-1.5 [&_.avatar+.avatar]:shadow-avatar-ring [&>.chip-type-icon]:mr-1 [&>.chip-type-icon]:text-muted-foreground [&>.chip-type-icon]:text-[0.75rem] [&>.chip-type-icon]:opacity-100";
 export const PEOPLE_MORE = "ml-1 text-muted-foreground text-xs-plus";
+// #1131: the chip as the button that opens "Zuweisen …". Touch screens get a
+// bigger hit area that leaves the row as high as before and reaches neither
+// up into the gap below the title nor over it – a tap in the middle of the
+// row still opens the record.
+export const PEOPLE_BUTTON =
+  "my-record-people-button [border:0] [background:none] font-inherit text-inherit py-0.5 px-1 -my-0.5 -mx-1 rounded-full cursor-pointer hover:not-disabled:bg-hover aria-expanded:bg-hover pointer-coarse:relative pointer-coarse:after:absolute pointer-coarse:after:content-[''] pointer-coarse:after:inset-x-[-0.25rem] pointer-coarse:after:top-0 pointer-coarse:after:bottom-[-0.625rem]";
 
 // The workspace of a task or record in "Alle Arbeitsbereiche": after the
 // text, in a record's main part or in a card's meta.

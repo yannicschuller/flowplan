@@ -82,12 +82,21 @@ test("the sidebar's hide button stands out in both themes and the tool row tells
   await expect(hide).toHaveClass(/sidebar-hide/);
   for (const dark of [false, true]) {
     await theme(page, dark);
-    const colors = await hide.evaluate((el) => ({
-      fg: getComputedStyle(el).color,
-      bg: getComputedStyle(el.closest("aside.sidebar")!).backgroundColor,
-    }));
-    // WCAG 1.4.11: at least 3:1 for the parts of a control.
-    expect(contrast(colors.fg, colors.bg), `${dark ? "dark" : "light"}: ${colors.fg} on ${colors.bg}`).toBeGreaterThanOrEqual(3);
+    const colors = () =>
+      hide.evaluate((el) => ({
+        fg: getComputedStyle(el).color,
+        bg: getComputedStyle(el.closest("aside.sidebar")!).backgroundColor,
+      }));
+    // WCAG 1.4.11: at least 3:1 for the parts of a control. Polled: right
+    // after the theme switch the button can still show the other theme's
+    // colour on the new background (it read the light --secondary on the
+    // dark sidebar on a busy runner).
+    await expect
+      .poll(async () => {
+        const c = await colors();
+        return contrast(c.fg, c.bg);
+      }, { message: `${dark ? "dark" : "light"}: ${JSON.stringify(await colors())}` })
+      .toBeGreaterThanOrEqual(3);
   }
   await theme(page, false);
   const tools = page.locator("aside.sidebar .sidebar-tools");

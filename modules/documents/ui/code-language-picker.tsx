@@ -4,6 +4,8 @@ import { useEffectEvent, useId, useRef, useState, type KeyboardEvent, useMemo } 
 import { createPortal } from "react-dom";
 import { CaretDown, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { layerHost } from "@/modules/ui/ui/layer-host";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 import {
   canonicalLanguage,
   codeLanguages,
@@ -36,7 +38,10 @@ export function CodeLanguagePicker({
     [query, setQuery] = useState(""),
     [active, setActive] = useState(0),
     [recents, setRecents] = useState<string[]>([]),
-    [place, setPlace] = useState<{ top: number; left: number; width: number; up: boolean; host: HTMLElement } | null>(null);
+    // `scroll`: the containers around the button when it was measured; the
+    // list moves with them from there in the same frame (#1189).
+    [place, setPlace] = useState<{ top: number; left: number; width: number; up: boolean; host: HTMLElement; scroll: ScrollSnapshot } | null>(null);
+  useFollowScroll(panel, open ? place?.scroll : null);
   const current = canonicalLanguage(value) || "plaintext";
   const imported = !isKnownLanguage(value);
   const all = useMemo(() => codeLanguages(), []);
@@ -59,8 +64,8 @@ export function CodeLanguagePicker({
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
     const below = window.innerHeight - rect.bottom;
     const up = below < 320 && rect.top > below;
-    const host = button.current?.closest<HTMLElement>("[role=dialog]") || document.body;
-    setPlace({ host, top: up ? rect.top - 4 : rect.bottom + 4, left, width, up });
+    const host = layerHost(button.current);
+    setPlace({ host, top: up ? rect.top - 4 : rect.bottom + 4, left, width, up, scroll: scrollSnapshot(button.current) });
   };
   const show = () => {
     if (disabled) return;

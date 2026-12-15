@@ -43,6 +43,7 @@ export function DateChipDialog({
             value={chipFieldValue(value)}
             timeZone={zone}
             commit="change"
+            calendar="open"
             onChange={(next) => {
               if (!next) return onRemove();
               const chip = chipFromField(next, zone);

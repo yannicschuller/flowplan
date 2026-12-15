@@ -1,3 +1,5 @@
+import { isFollowing } from "@/modules/ui/scroll-follow";
+
 // Where a menu or popover that floats above the content is rendered: inside
 // the open dialog its button sits in (a database record, #232), else in
 // <body>. A modal dialog turns pointer events off on <body> and treats every
@@ -5,9 +7,15 @@
 // would take no clicks, and its own "click elsewhere" would close it. Inside
 // the dialog it stays clickable and within the dialog's focus trap. Dialogs
 // hold no transform once open (app/globals.css, .modal), so position: fixed
-// still means the window there.
+// still means the window there. A popover that moves with the page while it
+// scrolls (modules/ui/scroll-follow.ts, #1189) is no such place: its `translate`
+// makes it the frame of fixed boxes in it (placed off, cut off by its
+// edges), so what opens from it goes to the dialog around it or <body>, and
+// follows the page as it does.
 export function layerHost(from: Element | null | undefined): HTMLElement {
-  return from?.closest<HTMLElement>('[role="dialog"]') ?? document.body;
+  let dialog = from?.closest<HTMLElement>('[role="dialog"]') ?? null;
+  while (dialog && isFollowing(dialog)) dialog = dialog.parentElement?.closest<HTMLElement>('[role="dialog"]') ?? null;
+  return dialog ?? document.body;
 }
 
 // Escape while the focus is in such a menu or popover (marked data-layer)

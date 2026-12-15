@@ -128,8 +128,14 @@ test("a wide table scrolls sideways: scrollbar thumb and track, shift+wheel, whe
   await page.keyboard.up("Shift");
   await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);
   await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));
-  await page.mouse.wheel(300, 0);
-  await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);
+  // Chromium latches a wheel gesture to its scroller for a moment: a wheel
+  // right after the shift+wheel above can still belong to that gesture and
+  // be dropped once scrollLeft was reset (CI, 2026-12-15: 0 for 10 s). A new
+  // gesture scrolls the table, so the wheel is sent again until it does.
+  await expect(async () => {
+    await page.mouse.wheel(300, 0);
+    expect(await scrollLeft(wrapper)).toBeGreaterThan(100);
+  }).toPass({ timeout: 10_000 });
 
   // The caret into a cell off screen scrolls it into view (arrow keys, Tab).
   await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));

@@ -19536,6 +19536,12 @@ h3 .block-reactions {
 /* Text menu (modules/documents/ui/text-menu.tsx): after selecting or on right click. */
 .text-menu {
   position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+  /* Its natural width wherever it is placed (a containing block narrower
+     than the menu would wrap it), never wider than the screen. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -19571,6 +19577,11 @@ h3 .block-reactions {
 .text-menu.context.touch.below {
   transform-origin: top center;
 }
+/* Hidden while its selection is out of view (#1186). */
+.text-menu[data-out] {
+  visibility: hidden;
+}
+
 .text-menu-reactions,
 .text-menu-format {
   display: flex;
@@ -29707,6 +29718,13 @@ label.ws-search input {
   --hole-left: 0px;
   --hole-right: 0px;
 }
+/* The panels move together with the page while it scrolls (#1189): a
+   window-sized frame that holds them (it is moved, so it is their frame). */
+.ink-shield-panels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 .ink-shield-panel {
   position: fixed;
   pointer-events: auto;
@@ -29718,17 +29736,19 @@ label.ws-search input {
   overscroll-behavior: contain;
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
+/* Top and bottom reach far past the window: moved with the page they
+   still cover it up to the hole. */
 .ink-shield-panel.is-top {
-  top: 0;
+  bottom: calc(100% - var(--hole-top));
   left: 0;
   right: 0;
-  height: var(--hole-top);
+  height: 400vh;
 }
 .ink-shield-panel.is-bottom {
   top: var(--hole-bottom);
   left: 0;
   right: 0;
-  bottom: 0;
+  height: 400vh;
 }
 .ink-shield-panel.is-left,
 .ink-shield-panel.is-right {
@@ -30905,70 +30925,40 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   border: 1px solid var(--border);
   border-radius: 14px;
 }
-.journal-month-picker header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-.journal-month-picker header strong {
-  display: grid;
-  text-align: center;
-  font-size: var(--text-base);
-}
-.journal-month-picker header small {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 400;
-}
-.journal-month-picker [role="row"] {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-  margin-top: 3px;
-}
-.journal-month-picker-head span {
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.journal-month-picker [role="gridcell"] button {
+/* The shared month grid (modules/ui/ui/calendar-grid.tsx, #1137) with the
+   journal's marks: days with an entry tinted, a past day without one
+   dashed on hover (a tap creates it, #288), the open day filled. */
+.journal-month-picker .dp-calendar,
+.journal-month-picker .dp-grid {
   width: 100%;
-  height: 34px;
-  justify-content: center;
-  padding: 0;
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
+}
+.journal-month-picker .dp-day {
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
-.journal-month-picker [role="gridcell"] button[aria-disabled="true"] {
-  cursor: default;
-}
-.journal-month-picker [role="gridcell"] button.has-entry {
+.journal-month-picker .dp-day.has-entry {
   background: var(--blue-light);
   color: var(--text);
   font-weight: 600;
 }
-.journal-month-picker [role="gridcell"] button.has-entry:hover {
+.journal-month-picker .dp-day.has-entry:hover {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
 }
-/* A past day without an entry: a tap creates it (#288). */
-.journal-month-picker [role="gridcell"] button.can-create:hover {
+.journal-month-picker .dp-day.can-create:hover {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
   color: var(--text);
 }
-.journal-month-picker [role="gridcell"] button.today {
-  border-color: var(--blue);
+.journal-month-picker .dp-day[aria-disabled="true"] {
+  opacity: 0.6;
 }
-.journal-month-picker [role="gridcell"] button.current {
+.journal-month-picker .dp-day.selected {
   background: var(--blue);
+  border-color: var(--blue);
   color: var(--on-accent);
 }
-.journal-month-picker [role="gridcell"] button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
+.journal-month-picker .dp-day.today:not(.selected) {
+  border-color: var(--blue);
+  color: var(--accent-strong);
 }
 /* "Mit KI zusammenfassen" in the review (#170): the preview above the buttons. */
 .journal-ai-summary {

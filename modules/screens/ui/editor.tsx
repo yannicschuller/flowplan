@@ -9,6 +9,7 @@ import { describeError, kindForStatus } from "@/modules/shared/error-kinds";
 import { reveal } from "@/modules/ui/motion";
 import { nativeScan, nativeScanAvailable } from "@/modules/ui/native-app";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { layerHost } from "@/modules/ui/ui/layer-host";
 import type { BlockHit as BlockSearchHit } from "@/modules/documents/block-links";
 import { MentionPicker, linkJournalDay, type MentionChoice, type ReferenceOptionProps } from "@/modules/documents/ui/mention-picker";
 import { DateChipDialog } from "@/modules/documents/ui/date-chip-dialog";
@@ -3360,13 +3361,8 @@ function TiptapSession({
   // A typed query that matches nothing closes the menu ("und/oder").
   if (slash?.mode === "inline" && slash.query && !slashMatches.length)
     setSlash(null);
-  // The menu stays next to the text while the page scrolls.
-  useSubscription(() => {
-    if (!slash) return () => {};
-    const follow = () => setTick((t) => t + 1);
-    window.addEventListener("scroll", follow, true);
-    return () => window.removeEventListener("scroll", follow, true);
-  }, [slash]);
+  // While the page scrolls the menu follows the "/" on its own
+  // (modules/editor-kit/ui/slash-menu.tsx, #1189) – the editor does not render again.
   let slashAnchor: { left: number; top: number; bottom: number } | null =
     null;
   if (slash && editor && !editor.isDestroyed)
@@ -4555,6 +4551,7 @@ function TiptapSession({
               return null;
             }
           }}
+          scrollAnchor={editor && !editor.isDestroyed ? editor.view.dom : null}
           search={slash.mode === "button" ? slash.query : undefined}
           owner={editor && !editor.isDestroyed ? editor.view.dom : null}
           focusSearch={!slash.touch}
@@ -4590,9 +4587,7 @@ function TiptapSession({
           onPick={pickSlashCommand}
           onHover={setSlashActive}
           onClose={() => setSlash(null)}
-          container={
-            editor?.view.dom.closest<HTMLElement>('[role="dialog"]') || null
-          }
+          container={editor && !editor.isDestroyed ? layerHost(editor.view.dom) : null}
         />
       )}
       <EmojiSuggest suggest={emojiSuggest} />

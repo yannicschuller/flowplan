@@ -9,6 +9,8 @@
 // Plain numbers in and out, so tests/comment-popover-layout.test.ts can
 // check it without a browser.
 
+import { followScroll, followShift } from "@/modules/ui/scroll-follow";
+
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type PopoverPlacement = {
   side: "beside" | "below" | "above";
@@ -91,16 +93,21 @@ export function visibleViewport(): Box {
 }
 
 // Sets --popover-left/--popover-top so the element's box lands at (x, y) on
-// screen, whatever its containing block is.
-export function placeFixed(el: HTMLElement, x: number, y: number) {
+// screen, whatever its containing block is. With `anchor` (an element of
+// what it was placed against) it then moves with the containers that scroll
+// the anchor, in the same frame (#1189, modules/ui/scroll-follow.ts).
+export function placeFixed(el: HTMLElement, x: number, y: number, anchor?: Node | null) {
   el.style.setProperty("--popover-left", `${Math.round(x)}px`);
   el.style.setProperty("--popover-top", `${Math.round(y)}px`);
   const box = el.getBoundingClientRect();
-  const dx = Math.round(box.left - x),
-    dy = Math.round(box.top - y);
+  // Not what the following moves it by since its last placement.
+  const shift = followShift(el);
+  const dx = Math.round(box.left - shift.x - x),
+    dy = Math.round(box.top - shift.y - y);
   if (dx || dy) {
     el.style.setProperty("--popover-left", `${Math.round(x - dx)}px`);
     el.style.setProperty("--popover-top", `${Math.round(y - dy)}px`);
   }
+  if (anchor !== undefined) followScroll(el, anchor);
 }
 

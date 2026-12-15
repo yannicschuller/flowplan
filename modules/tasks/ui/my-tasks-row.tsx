@@ -6,6 +6,7 @@ import type { LiHTMLAttributes, ReactNode } from "react";
 import { CalendarBlank, DotsSixVertical, DotsThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";
+import { DatePill } from "@/modules/ui/ui/date-picker";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
 import { parseTaskRepeat, taskRepeatText } from "@/modules/document-model/task-repeat";
 import { statusName, type TaskStatus } from "@/modules/document-model/task-status";
@@ -252,8 +253,13 @@ export function TaskRow({
           {dueLabel(task.due)}
         </button>
       ) : (
-        <label
+        <DatePill
           className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add opacity-55 border-dashed hover-any:opacity-100"} relative m-0 ${compact ? "row-2 col-[4/-1] justify-self-end" : "tasks-narrow:row-2 tasks-narrow:col-[-4]"}`}
+          inputClassName="absolute inset-0 opacity-0 w-full cursor-pointer tasks-touch:inset-x-[-0.25rem] tasks-touch:inset-y-[-0.625rem]"
+          label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
+          value={task.due || ""}
+          disabled={busy}
+          onChange={(due) => onChange({ due: due || null })}
         >
           {task.due ? (
             <>
@@ -263,26 +269,7 @@ export function TaskRow({
           ) : (
             t("+ Datum", "+ Date")
           )}
-          <input
-            type="date"
-            className="absolute inset-0 opacity-0 w-full cursor-pointer tasks-touch:inset-x-[-0.25rem] tasks-touch:inset-y-[-0.625rem]"
-            aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
-            value={task.due || ""}
-            disabled={busy}
-            // The input lies invisible over the whole pill; Chrome and Edge
-            // open their calendar only from the small icon at its right edge
-            // and otherwise just focus a date field, so most clicks did
-            // nothing (#863). Open the calendar on any click.
-            onClick={(e) => {
-              try {
-                e.currentTarget.showPicker();
-              } catch {
-                /* not allowed here (or no support): the browser's own behaviour */
-              }
-            }}
-            onChange={(e) => onChange({ due: e.target.value || null })}
-          />
-        </label>
+        </DatePill>
       )}
       {bell}
       {children}

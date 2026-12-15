@@ -1,5 +1,7 @@
 // The date picker of a task in the editor (modules/editor-kit/task-due-plugin.ts), loaded
-// on first use: the due date, "Datum entfernen", and whether the task
+// on first use: the due date (typed, or picked in the shared month grid of
+// the date pickers, modules/ui/ui/calendar-grid.tsx, #1137), "Datum
+// entfernen", and whether the task
 // repeats (#810, modules/document-model/task-repeat.ts) – the choices of a repeating record
 // (modules/databases/ui/record-repeat.tsx): daily, every weekday, weekly on chosen
 // days, monthly on the due date's day or the last day, yearly, every N …,
@@ -29,10 +31,18 @@ type TaskRepeatAttrs = { repeat: string | null; due?: string };
 const isWorkweek = (rule: TaskRepeat) => rule.freq === "weekly" && rule.weekdays?.join() === "1,2,3,4,5";
 
 export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
+  let unmountMonth: (() => void) | null = null;
+  let gone = false;
   const popover = openTaskPopover(view, pos, anchor, {
     className: "task-due-popover",
     label: tr("Fälligkeit und Wiederholung", "Due date and repeat"),
     width: 300,
+    onFinish: () => {
+      gone = true;
+      // After the click that may have closed it: not while React handles it.
+      const unmount = unmountMonth;
+      setTimeout(() => unmount?.());
+    },
   });
   if (!popover) return;
   const { box, task, patch, finish } = popover;
@@ -44,6 +54,9 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   input.value = current || localToday();
   dateRow.append(input);
   box.append(dateRow);
+  // The month: a day picked there is the due date.
+  const month = el("div", "task-due-calendar");
+  box.append(month);
   const set = (value: string | null) => {
     patch({ due: value });
     finish(true);
@@ -176,14 +189,13 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") set(input.value || null);
   });
-  // Touch screens: a task with a date gets the popover first, so "Datum
-  // entfernen" and the repeat can be reached – the system picker (a sheet
-  // on Android, a popover on iOS) would cover it and swallow the tap.
-  if (current && typeof globalThis.matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+  void import("@/modules/ui/ui/calendar-mount").then(({ mountCalendar }) => {
+    if (gone) return;
+    unmountMonth = mountCalendar(month, { selected: current, today: localToday(), onSelect: (day) => set(day) });
+  });
+  // The month replaces the browser's own picker. Touch screens: no focus
+  // in the field, the system picker (a sheet on Android, a popover on iOS)
+  // would cover the popover and swallow the tap.
+  if (typeof globalThis.matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
   input.focus();
-  try {
-    input.showPicker();
-  } catch {
-    // Older browsers: the visible input remains usable.
-  }
 }

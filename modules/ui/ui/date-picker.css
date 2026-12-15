@@ -1,0 +1,268 @@
+/* The shared date picker (#1137, components/dp-grid.tsx and
+   modules/ui/ui/date-picker.tsx): the month grid with its header, today, the
+   picked day and a range, the optional time row and the foot. Light and
+   dark through the app's tokens; the look follows the reference of the
+   issue (a quiet grid, the picked day filled with the accent, today
+   tinted). Callers size it through --calendar-cell. */
+.dp-calendar {
+  --calendar-cell: 34px;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  font-size: var(--text-md);
+  color: var(--text);
+}
+.dp-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.dp-head .dp-nav {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 7px;
+}
+.dp-head .dp-nav:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.dp-head .dp-nav:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.dp-title {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
+}
+.dp-title strong {
+  font-size: var(--text-md-plus);
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.dp-title small {
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
+  font-weight: 400;
+}
+.dp-grid {
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  table-layout: fixed;
+}
+.dp-grid th {
+  width: var(--calendar-cell);
+  padding: 2px 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-align: center;
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.dp-grid td {
+  width: var(--calendar-cell);
+  height: var(--calendar-cell);
+  padding: 0;
+  text-align: center;
+}
+/* A range: the days between on a band, its ends filled. */
+.dp-grid td.in-range {
+  background: var(--blue-light);
+}
+.dp-grid td.range-start {
+  border-radius: 8px 0 0 8px;
+}
+.dp-grid td.range-end {
+  border-radius: 0 8px 8px 0;
+}
+.dp-grid tr td.in-range:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+.dp-grid tr td.in-range:last-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+.dp-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.dp-day:hover:not([aria-disabled="true"]) {
+  background: var(--hover);
+}
+.dp-day.outside {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.dp-day.today {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.dp-day.selected,
+.dp-day.selected:hover:not([aria-disabled="true"]) {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: var(--on-accent);
+  font-weight: 600;
+  opacity: 1;
+}
+.dp-day[aria-disabled="true"] {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
+}
+.dp-day:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.dp-gap {
+  pointer-events: none;
+}
+
+/* The picker: the grid, a time row and the foot. */
+.date-picker {
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+}
+.date-picker-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-md);
+  color: var(--secondary);
+}
+.date-picker-time input {
+  width: auto;
+}
+.date-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.date-picker-foot .text-button {
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: var(--text-sm-plus);
+}
+.date-picker-foot .text-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.date-picker-popover {
+  position: fixed;
+  z-index: 1001;
+  top: var(--date-picker-top, 0);
+  left: var(--date-picker-left, 0);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.date-picker-inline {
+  flex: 1 1 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+/* A native date field with the picker's button (modules/ui/ui/date-picker.tsx). */
+.date-field {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+/* The fork's date display wraps the field (modules/ui/ui/date-part.tsx). */
+.date-field > :is(input, .date-part) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.date-picker-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 7px;
+}
+.date-picker-button:hover:not(:disabled),
+.date-picker-button[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+/* With a mouse the shared picker replaces the browser's: its calendar icon
+   goes (Chromium, Safari); typing in the field stays. Touch screens keep
+   the system picker on a tap. */
+@media (pointer: fine) {
+  :is(.date-field, .date-input, .task-due-row) > input::-webkit-calendar-picker-indicator,
+  :is(.date-field, .date-input) > .date-part > input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+}
+
+/* In a date property's field (modules/ui/ui/date-input.tsx). */
+.date-input-calendar {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.date-calendar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.date-actions .date-calendar-toggle:hover,
+.date-actions .date-calendar-toggle[aria-expanded="true"] {
+  color: var(--accent-strong);
+  background: var(--blue-light);
+}
+/* Narrow places (a phone, the sidebar): smaller days. */
+@media (max-width: 380px) {
+  .dp-calendar {
+    --calendar-cell: 32px;
+  }
+}
+
+/* In the date picker of a task in the editor (modules/editor-kit/task-due-picker.ts). */
+.task-due-calendar:not(:empty) {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.task-due-calendar .dp-calendar {
+  margin: 0 auto;
+}

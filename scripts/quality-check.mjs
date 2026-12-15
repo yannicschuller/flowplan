@@ -145,6 +145,10 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 1446.8, workflow 1176.8, home 918.3, settings 952.4, settings section
 // 1042.4, monitoring 987.0, push status 961.5, login 284.1).
 // 2026-12-09, 0.14.1: settings and monitoring tabs, the document list (#1010), numbered favourites and digit chords, discovery panels per account (#1015), phone databases (#1013), large databases' windows and deltas (#383), the wizards' entry points (each wizard itself loads when it opens) – no library slipped in, the growth is spread over these features: measured login/register 260.3, document 1446.9, workflow 1176.4, home 918.4, settings 952.5, settings section 1041.6, instance 952.0, push status 961.0 KB.
+// 2026-12-16: upstream's shared date picker (#1137) and file renaming
+// (#1138) merged from 938851a6: upstream measured document +30.6, workflow
+// +24.4 and settings section +22.5 KB (1446.9 → 1477.5, 1177.8 → 1202.2,
+// 1042.0 → 1064.5); added to the fork's pending fresh Start measurements.
 // 2026-12-15: upstream's My tasks batch since 0.14.2 (merged from 5ccd4679:
 // select sorting by the options' order, the person's day, times in the
 // person's clock, quick capture's lists, the chips' type icons; upstream
@@ -207,7 +211,7 @@ const PAGES = [
   // alone.
   { path: "/login", name: "login (ja)", locale: "ja-JP", measuredKb: 504.6 },
   { path: "/register", measuredKb: 285.4 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1499.1 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1529.7 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -243,14 +247,14 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1202.3, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1226.7, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (modules/settings/ui/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (modules/home/ui/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 957.4, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, measuredKb: 996.1, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1066.8, ready: ".settings-detail .setting-group" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1089.3, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
   { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 996.0, ready: ".sv-glance-grid:not(.placeholder)" },

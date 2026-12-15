@@ -7,7 +7,7 @@ import { downloadBlob, download as downloadText, Modal } from "@/modules/ui/ui/u
 import { showToast } from "@/modules/ui/ui/toast";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
 import { exportName } from "@/modules/shared/export-name";
-import { docxUrl, downloadExport, epubUrl, exportText, pdfUrl, printExport, textExportUrl } from "./export-download";
+import { docxUrl, downloadExport, downloadPdf, epubUrl, exportText, pdfUrl, printExport, textExportUrl } from "./export-download";
 import { requestPrint } from "./print-dialog";
 import { absoluteLinks, copyExport, storeDestination, storedDestination, type ExportDestination as Destination } from "@/modules/import-export/export-clipboard";
 
@@ -35,7 +35,7 @@ export function PageExportDialog({
     [history, setHistory] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const tree = format === "pdf" || format === "epub";
+  const tree = format === "pdf" || format === "pdf-file" || format === "epub";
   const textFormat = TEXT_FORMATS.has(format);
   const toClipboard = textFormat && destination === "clipboard";
   const htmlLegacy = format === "legacy" && page.kind === "document";
@@ -100,6 +100,12 @@ export function PageExportDialog({
         onClose();
         requestPrint({ kind: "book", run: (options) => printExport(url, options) });
         return;
+      } else if (format === "pdf-file") {
+        // The print options, then the PDF file from the server (#1205).
+        const target = { pageId: page.id, children: treeChildren };
+        onClose();
+        requestPrint({ kind: treeChildren ? "book" : "page", download: true, run: (options) => downloadPdf(target, options, `${exportName(page.title)}.pdf`) });
+        return;
       }
       else if (format === "jira") await downloadExport(textExportUrl("jira", page.id), `${exportName(page.title)}.jira.txt`);
       else if (format === "confluence") await downloadExport(textExportUrl("confluence", page.id), `${exportName(page.title)}.confluence.xhtml`);
@@ -137,6 +143,7 @@ export function PageExportDialog({
             <option value="zip">{t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}</option>
             <option value="docx">{t("Als Word (DOCX)", "As Word (DOCX)")}</option>
             <option value="pdf">{t("Als PDF (mit Unterseiten)", "As PDF (with sub-pages)")}</option>
+            <option value="pdf-file">{t("Als PDF-Datei", "As PDF file")}</option>
             <option value="epub">{t("Als E-Book (EPUB)", "As e-book (EPUB)")}</option>
             <option value="jira">{t("Jira (Wiki-Markup)", "Jira (wiki markup)")}</option>
             <option value="confluence">{t("Confluence (Speicherformat)", "Confluence (storage format)")}</option>
@@ -195,6 +202,11 @@ export function PageExportDialog({
                     "Ein Word-Dokument mit Überschriften, Listen, Aufgaben, Tabellen, Bildern, Hinweisen, Code und Fußnoten. Whiteboards und eingebettete Medien bleiben Links.",
                     "A Word document with headings, lists, tasks, tables, pictures, callouts, code and footnotes. Whiteboards and embedded media stay links.",
                   )
+                : format === "pdf-file"
+                  ? t(
+                      "Eine PDF-Datei, die der Server erstellt – ohne Druckdialog, überall gleich. Mit Unterseiten: Deckblatt, Inhaltsverzeichnis und jede Seite als Kapitel.",
+                      "A PDF file made by the server – no print dialog, the same everywhere. With sub-pages: a cover, a table of contents and every page as a chapter.",
+                    )
                 : format === "pdf"
                   ? t(
                       "Eine Druckansicht mit Deckblatt, Inhaltsverzeichnis und jeder Seite als Kapitel, die der Druckdialog als PDF sichert. Höchstens 200 Seiten.",
@@ -251,13 +263,15 @@ export function PageExportDialog({
           </button>
           <button className="button primary" disabled={busy}>
             {busy
-              ? format === "pdf"
+              ? format === "pdf" || format === "pdf-file"
                 ? t("Druckansicht wird vorbereitet …", "Preparing the print view …")
                 : toClipboard
                   ? t("Wird kopiert …", "Copying …")
                   : t("Export wird erstellt …", "Creating export …")
               : format === "pdf"
                 ? t("Drucken / PDF", "Print / PDF")
+                : format === "pdf-file"
+                  ? t("Weiter", "Continue")
                 : toClipboard
                   ? t("Kopieren", "Copy")
                   : t("Herunterladen", "Download")}

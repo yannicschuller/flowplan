@@ -7,6 +7,7 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { validBlockId } from "@/modules/document-model/block-find";
+import { followScroll, stopFollowing } from "@/modules/ui/scroll-follow";
 import { nodeTargetPosition, openedNode } from "./node-target";
 import type { JsonValue } from "@/modules/shared/json-value";
 
@@ -37,7 +38,7 @@ export function openTaskPopover(
   view: EditorView,
   pos: number,
   anchor: HTMLElement,
-  { className, label, width }: { className: string; label: string; width: number },
+  { className, label, width, onFinish }: { className: string; label: string; width: number; onFinish?: () => void },
 ): TaskPopover | null {
   closeOpen?.();
   let opened = openedNode(view.state, { getPos: () => pos });
@@ -67,6 +68,8 @@ export function openTaskPopover(
     if (done) return;
     done = true;
     if (closeOpen === close) closeOpen = null;
+    onFinish?.();
+    stopFollowing(box);
     box.remove();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", escape, true);
@@ -83,6 +86,8 @@ export function openTaskPopover(
     finish(true);
   };
   document.body.append(box);
+  // Moves with the task while the page scrolls (#1189).
+  followScroll(box, anchor);
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("keydown", escape, true);
   closeOpen = close;

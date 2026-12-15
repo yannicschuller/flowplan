@@ -73,6 +73,9 @@ export type PageReminder = {
   icon: string;
   // Its task is done (#1025): it waits and does not go out.
   paused?: boolean;
+  // #1132: it belongs to a task in the page's or record's document (its
+  // note is that task's text) – the task's bell shows it, not the record's.
+  task?: boolean;
 };
 type Stored = {
   id: string;
@@ -108,9 +111,10 @@ async function titleOf(page: Page, rowId: string | null) {
   const cells: Row["cells"] = row ? JSON.parse(row.cells || "{}") : {};
   return (fields[0] && cellText(cells[fields[0].id]).slice(0, 200)) || "";
 }
-function toPageReminder(r: Stored, title: string, icon: string, paused = false): PageReminder {
+function toPageReminder(r: Stored, title: string, icon: string, paused = false, task = false): PageReminder {
   return {
     ...(paused && { paused: true }),
+    ...(task && { task: true }),
     id: r.id,
     pageId: r.page_id,
     rowId: r.row_id || null,
@@ -153,7 +157,7 @@ export async function setPageReminder(user: Identity, input: Parameters<CommandR
     stored = { id: id(), user_id: user.id, workspace_id: page.workspace_id, page_id: page.id, row_id: rowId, at, time_zone: zone, note, created_at: now };
     await orm.insert(pr).values(stored);
   }
-  return { reminder: toPageReminder(stored, await titleOf(page, rowId), page.icon || "") };
+  return { reminder: toPageReminder(stored, await titleOf(page, rowId), page.icon || "", false, !!(await tasksOfReminder(stored)).length) };
 }
 
 // Command "pageReminder.delete": only the person's own.
@@ -194,7 +198,7 @@ export async function listPageReminders(user: Identity, input: Parameters<Comman
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await notificationHooks().recordAccess.mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(toPageReminder(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done)));
+    reminders.push(toPageReminder(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }
@@ -213,18 +217,24 @@ type DoneCache = ReturnType<typeof doneCache>;
 // the record's document with the note as its text: done when every task
 // with that text is closed (done or cancelled). Otherwise, for a record:
 // done by its database's done rule. A page without such a task: never.
+// The tasks in the page's or the record's document a reminder belongs to:
+// those whose text is its note (none: a reminder of the page or record).
+export async function tasksOfReminder(reminder: Pick<Stored, "page_id" | "row_id" | "note">, cache: DoneCache = doneCache()) {
+  const note = reminder.note.trim();
+  if (!note) return [];
+  const rowId = reminder.row_id || "";
+  const key = `${reminder.page_id}\u0000${rowId}`;
+  if (!cache.tasks.has(key)) {
+    const d = docTasksTable;
+    cache.tasks.set(key, await orm.select({ text: d.text, checked: d.checked }).from(d).where(and(eq(d.page_id, reminder.page_id), eq(d.row_id, rowId))));
+  }
+  return cache.tasks.get(key)!.filter((t) => asNote(t.text) === note);
+}
+
 export async function reminderPaused(reminder: Pick<Stored, "page_id" | "row_id" | "note">, cache: DoneCache = doneCache()) {
   const rowId = reminder.row_id || null;
-  const note = reminder.note.trim();
-  if (note) {
-    const key = `${reminder.page_id}\u0000${rowId || ""}`;
-    if (!cache.tasks.has(key)) {
-      const d = docTasksTable;
-      cache.tasks.set(key, await orm.select({ text: d.text, checked: d.checked }).from(d).where(and(eq(d.page_id, reminder.page_id), eq(d.row_id, rowId || ""))));
-    }
-    const tasks = cache.tasks.get(key)!.filter((t) => asNote(t.text) === note);
-    if (tasks.length) return tasks.every((t) => Number(t.checked) === 1);
-  }
+  const tasks = await tasksOfReminder(reminder, cache);
+  if (tasks.length) return tasks.every((t) => Number(t.checked) === 1);
   if (!rowId) return false;
   if (!cache.rules.has(reminder.page_id)) {
     const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, reminder.page_id)).limit(1);

@@ -4,7 +4,8 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "./select";
 import { DatePart } from "./date-part";
 import { useEffectEvent, useRef, useState } from "react";
-import { Plus } from "@phosphor-icons/react";
+import { CalendarBlank, Plus } from "@phosphor-icons/react";
+import { DatePickerPanel } from "./date-picker";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import {
@@ -29,6 +30,7 @@ export default function DateInput({
   timeZone,
   allowTime = true,
   now: offerNow = true,
+  calendar = "closed",
 }: {
   name: string;
   value: unknown;
@@ -42,13 +44,19 @@ export default function DateInput({
   now?: boolean;
   onChange: (value: string) => void | Promise<CommandAnswer>;
   commit?: "blur" | "change";
+  // The shared month grid (modules/ui/ui/date-picker.tsx, #1137) below the
+  // field: shown at first in dialogs that are only about the date,
+  // behind "Kalender" elsewhere (a table cell's popover, the record).
+  calendar?: "open" | "closed";
 }) {
   const t = useT();
   const zone = timeZone || browserZone();
   const [draft, setDraft] = useState(() => fieldValue(value, zone)),
     [timed, setTimed] = useState(isTimed(value)),
     [choice, setChoice] = useState<TimeChoice>("reject"),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [showCalendar, setShowCalendar] = useState(calendar === "open");
+  const calendarButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null),
     timeInput = useRef<HTMLInputElement>(null),
     changed = useRef(false),
@@ -100,12 +108,12 @@ export default function DateInput({
   }
   const failed = () =>
     new Error(t("Datum konnte nicht gespeichert werden. Bitte erneut versuchen.", "The date could not be saved. Please try again."));
-  async function save() {
+  async function save(text = draft, mode = timed, occurrence = choice) {
     if (commit !== "blur" || !changed.current) return;
     // Taken before the request: the unmount below must not send it again.
     changed.current = false;
     try {
-      const next = dateToSave(resolve(draft, timed, choice), value);
+      const next = dateToSave(resolve(text, mode, occurrence), value);
       if (next !== null) {
         const result = await onChange(next);
         if (result === null || result === false) throw failed();
@@ -160,6 +168,13 @@ export default function DateInput({
       setError(failed().message);
     }
   }
+  // A day picked in the calendar: the time stays; saved at once, as the
+  // phone's date sheet does (a pick is a choice, not a draft being typed).
+  function pickDay(next: string) {
+    const text = timed ? `${next}T${time || "09:00"}` : next;
+    update(text);
+    if (commit === "blur") void save(text, timed, choice);
+  }
   // "+ Uhrzeit" / "Uhrzeit entfernen": one button in the same place, so
   // removing keeps the focus on it; adding moves it to the new time field.
   // A new time starts at 09:00 (on today without a date).
@@ -190,6 +205,13 @@ export default function DateInput({
       onBlur={async (e) => {
         if (!e.currentTarget.contains(e.relatedTarget))
           await save();
+      }}
+      onKeyDown={(e) => {
+        // Alt+↓ in the field opens the calendar, as in a select.
+        if (e.altKey && e.key === "ArrowDown" && e.target === input.current && !disabled) {
+          e.preventDefault();
+          setShowCalendar(true);
+        }
       }}
     >
       <DatePart
@@ -226,6 +248,22 @@ export default function DateInput({
       )}
       {!disabled && (
         <span className="date-actions flex flex-wrap gap-fixed-6">
+          <button
+            ref={calendarButton}
+            type="button"
+            className="date-clear self-start w-fit date-calendar-toggle"
+            aria-label={t(`Kalender für ${name}`, `Calendar for ${name}`)}
+            aria-expanded={showCalendar}
+            title={showCalendar ? t("Kalender ausblenden", "Hide the calendar") : t("Im Kalender wählen", "Pick in the calendar")}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setShowCalendar((v) => !v);
+            }}
+          >
+            <CalendarBlank size={12} aria-hidden="true" />
+            {t("Kalender", "Calendar")}
+          </button>
           {offerNow && allowTime && (
             <button
               type="button"
@@ -293,6 +331,23 @@ export default function DateInput({
             </button>
           )}
         </span>
+      )}
+      {showCalendar && !disabled && (
+        <DatePickerPanel
+          className="date-input-calendar"
+          value={day || null}
+          today={dateInZone(zone)}
+          showToday={false}
+          onPick={pickDay}
+          onEscape={
+            calendar === "open"
+              ? undefined
+              : () => {
+                  setShowCalendar(false);
+                  calendarButton.current?.focus({ preventScroll: true });
+                }
+          }
+        />
       )}
       {timed && <small>{t("Zeitzone:", "Time zone:")}{" "}{zone}</small>}
       {/* Only for a time the clock change repeats (or one already chosen). */}

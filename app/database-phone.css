@@ -767,36 +767,36 @@
   border: 1px solid var(--border);
   border-radius: 14px;
 }
-.phone-date-month-head strong {
-  font-size: var(--text-base);
-  font-weight: 600;
+/* The shared month grid (modules/ui/ui/calendar-grid.tsx, #1137), at the
+   size of a finger: the whole width, 44 px targets. */
+.phone-date-month .dp-calendar {
+  --calendar-cell: 44px;
+  width: 100%;
 }
-.phone-date-month-head .icon-button {
+.phone-date-month .dp-head .dp-nav {
   width: 44px;
   height: 44px;
 }
-.phone-date-day {
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
+.phone-date-month .dp-title strong {
   font-size: var(--text-base);
-  font-variant-numeric: tabular-nums;
 }
-.phone-date-day[aria-current="date"] {
-  color: var(--blue);
-  font-weight: 700;
+.phone-date-month .dp-grid {
+  width: 100%;
 }
-.phone-date-day[aria-pressed="true"] {
-  background: var(--blue);
-  color: var(--on-accent);
+.phone-date-month .dp-grid th {
+  width: auto;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
-.phone-date-day:active {
-  background: var(--hover);
+.phone-date-month .dp-day {
+  max-width: 44px;
+  border-radius: 999px;
+  font-size: var(--text-base);
 }
-.phone-date-day:focus-visible,
+.phone-date-month .dp-grid td.range-start,
+.phone-date-month .dp-grid td.range-end {
+  border-radius: 999px;
+}
 .phone-date-chip:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;

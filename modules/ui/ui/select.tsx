@@ -5,6 +5,8 @@ import { useCallback, useImperativeHandle, useRef, useState, type ComponentProps
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./escape-layers";
 import { safeInsets } from "./safe-area";
+import { layerHost } from "./layer-host";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 import { CaretDown, Check } from "@phosphor-icons/react";
 
 type Choice = {
@@ -48,6 +50,10 @@ export type ListPlacement = {
   fixed: boolean;
   // The room on that side, to the edge of what is visible.
   room: number;
+  // The containers around the anchor when it was measured: the list moves
+  // with them from there in the same frame (#1189, modules/ui/scroll-follow.ts);
+  // the scroll listeners place it again.
+  scroll: ScrollSnapshot;
 };
 // What of the window is visible, top to end, in client coordinates. On a
 // touch screen the on-screen keyboard counts: iOS (Safari and the app's
@@ -74,8 +80,7 @@ export function listPlacement(el: HTMLElement): ListPlacement {
   // was cut off at the dialog's bottom (#219). Where the dialog (or a box
   // around it) would hold fixed children itself – a transform, as in
   // popovers or while a dialog opens – it stays placed inside the host.
-  const host =
-    (el.closest("[role=dialog]") as HTMLElement | null) || document.body;
+  const host = layerHost(el);
   const fixed = host !== document.body && !holdsFixed(host);
   const base = fixed
     ? { top: 0, left: 0 }
@@ -102,6 +107,7 @@ export function listPlacement(el: HTMLElement): ListPlacement {
     up,
     fixed,
     room: Math.max(0, (up ? above : below) - 8),
+    scroll: scrollSnapshot(el),
   };
 }
 // Drop-in replacement for <select> with a styled list. The native element
@@ -201,6 +207,7 @@ export function Select({
       observer.disconnect();
     };
   }, [syncLabel]);
+  useFollowScroll(list, open ? place?.scroll : null);
   const show = () => {
     const el = native.current;
     if (!el || el.disabled) return;

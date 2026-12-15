@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { CalendarBlank, CheckSquare, UserPlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { DateField } from "@/modules/ui/ui/date-picker";
 import { addDays } from "@/modules/shared/due-range";
 
 export type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string; today?: string; zone?: string };
@@ -72,12 +73,12 @@ export function MyTasksBulk({
           <button type="button" className="toolbar-chip" disabled={busy} onClick={() => onBatch({ kind: "due", due: null })}>
             {t("Kein Datum", "No date")}
           </button>
-          <input
-            type="date"
-            className="py-1 px-1.5 border border-border rounded-control bg-background text-foreground font-inherit"
-            aria-label={t("Datum wählen", "Choose a date")}
+          <DateField
+            inputClassName="py-1 px-1.5 border border-border rounded-control bg-background text-foreground font-inherit"
+            label={t("Datum wählen", "Choose a date")}
+            value=""
             disabled={busy}
-            onChange={(e) => e.target.value && onBatch({ kind: "due", due: e.target.value })}
+            onChange={(due) => due && onBatch({ kind: "due", due })}
           />
         </div>
       )}

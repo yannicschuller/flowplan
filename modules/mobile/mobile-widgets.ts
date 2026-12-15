@@ -271,7 +271,8 @@ const dueFilter = (filter: "today" | "overdue" | "open", today: string) => (due:
 // state (task.complete). The one definition of "my records" for every task
 // list of the apps: this widget, the calendar widget, the overview's summary
 // (modules/mobile/mobile-devices.ts) and Spotlight (modules/mobile/mobile-capture.ts).
-export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean) {
+// `done` (#1158, the "progress" widget): done records too, marked done.
+export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean, options: { done?: boolean } = {}) {
   const out: (WidgetTask & { order: OrderedTask })[] = [];
   // Cells hold user ids; the LIKE only narrows, assignedTo() decides.
   const like = `%${user.id}%`;
@@ -317,7 +318,8 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
       );
       for (const [position, row] of rows.entries()) {
         if (!assignedTo(people, row.cells, user.id)) continue;
-        if (ruleVisible && isDone(rule, row.cells)) continue;
+        const finished = ruleVisible && isDone(rule, row.cells);
+        if (finished && !options.done) continue;
         const value = due ? row.cells[due.id] : null;
         const date = taskDate.safeParse(value).data?.slice(0, 10) ?? null;
         if (!keep(date)) continue;
@@ -327,7 +329,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
           rowId: row.id,
           text: visibleRowTitle(fields, shown, row.cells),
           due: date,
-          done: false,
+          done: finished,
           page: database,
           url: url(page.id, row.id),
           canEdit: ruleWritable && rank[row.role || role] >= 2 && !page.locked,
@@ -1164,6 +1166,14 @@ const builders = {
   reading: async (ctx, config) => (await import("./mobile-widget-kinds")).readingData(ctx, config),
   metric: async (ctx, config) => (await import("./mobile-widget-kinds")).metricData(ctx, config),
   deadline: async (ctx, config) => (await import("./mobile-widget-kinds")).deadlineData(ctx, config),
+  inbox: async (ctx, config) => (await import("./mobile-widget-kinds")).inboxData(ctx, config),
+  status: async (ctx, config) => (await import("./mobile-widget-kinds")).statusData(ctx, config),
+  // #1158: modules/mobile/mobile-widget-cockpit.ts and modules/mobile/mobile-widget-day.ts.
+  cockpit: async (ctx) => (await import("./mobile-widget-cockpit")).cockpitData(ctx),
+  chat: async (ctx, config) => (await import("./mobile-widget-day")).chatData(ctx, config),
+  call: async (ctx, config) => (await import("./mobile-widget-day")).callData(ctx, config),
+  onthisday: async (ctx, config) => (await import("./mobile-widget-day")).onThisDayData(ctx, config),
+  progress: async (ctx) => (await import("./mobile-widget-day")).progressData(ctx),
 } satisfies { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => Promise<{ title: string }> };
 
 type WidgetResults = { [K in WidgetKind]: Awaited<ReturnType<(typeof builders)[K]>> };
@@ -1179,11 +1189,13 @@ export async function widgetData<K extends WidgetKind>(ctx: Context, kind: K, co
 // Each widget answers on its own: one that fails (a page gone, no access)
 // does not take the others with it. Every answer carries the colours of the
 // workspace its content belongs to (modules/mobile/mobile-widget-theme.ts).
-export async function widgetsData(user: Identity, input: Parameters<typeof dataRequestSchema.parse>[0], now = Date.now()) {
+// `host`: the request's host, for the instance branding's accent (a
+// domain profile's own, modules/publishing/branding.ts).
+export async function widgetsData(user: Identity, input: Parameters<typeof dataRequestSchema.parse>[0], now = Date.now(), host: string | null = null) {
   const request = dataRequestSchema.parse(input);
   const ctx = widgetContext(user, request.today, request.zone, now);
   const locale = contentLocale();
-  const themeFor = await widgetThemes(user);
+  const themeFor = await widgetThemes(user, host);
   return {
     at: now,
     today: ctx.today,
@@ -1301,7 +1313,11 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
         modes: [
           { id: "favorites", name: t("Favoriten", "Favorites") },
           { id: "page", name: t("Seite oder Ansicht", "Page or view") },
+          { id: "recent", name: t("Zuletzt geöffnet", "Recently opened") },
         ],
+        // Rows (config `max`) and shown properties of a view (`properties`).
+        max: MAX_ITEMS,
+        maxProperties: 3,
         pages: (await readablePages(user, ["document", "database", "journal", "whiteboard", "dashboard", "notebook"])).filter((p) => !p.journal_date).map(listedPage),
         database: await databaseDetail(),
       };
@@ -1346,6 +1362,16 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
     case "reading":
     case "metric":
     case "deadline":
+    case "inbox":
+    case "status":
       return await (await import("./mobile-widget-kinds")).kindOptions(user, kind, pageId);
+    case "cockpit":
+      // false: not an administrator (the widget shows the refused state).
+      return { kind, available: await isInstanceAdmin(user) };
+    case "chat":
+    case "call":
+    case "onthisday":
+    case "progress":
+      return await (await import("./mobile-widget-day")).dayOptions(user, kind);
   }
 }

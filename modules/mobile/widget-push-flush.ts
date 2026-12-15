@@ -5,6 +5,15 @@
 // (POST /api/mobile/widgets/data) – so it reveals only that something
 // changed, and when.
 //
+// Android (#1147): the relay sends "widgets" only to WidgetKit tokens, and
+// an FCM token has one relay registration per instance (the one for
+// notifications). An Android installation's widget pushes therefore go to
+// that registration as a "background" message – an FCM data-only message
+// `{ fp, type: "background" }` at normal priority, shown by no app version
+// – whose end-to-end encrypted payload (modules/notifications/push-relay.ts) holds only
+// `data: { type: "widgets" }`. The same marks, debounce and claims as for
+// iOS; the budget is WIDGET_PUSH_INTERVAL_ANDROID_MS.
+//
 // Marking is cheap and happens in the database (schema 115, modules/platform/db.ts):
 // triggers on notifications, records, pages, document tasks, time entries,
 // focus sessions, flashcard reviews and dashboards write one row per person
@@ -30,23 +39,29 @@
 // Installations of inactive profiles (`push: false`) get widget pushes too:
 // their widgets show that profile. Profiles of one phone on this instance
 // share its widget token: one push (and one budget) for all of them.
+import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { changes, orm } from "@/modules/platform/orm";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { mobileDevicesTable } from "@/modules/platform/db-schema/mobile-devices";
 import { widgetPushDirtyTable } from "@/modules/platform/db-schema/widget-push-dirty";
 import { mobileWidgetPushTable } from "@/modules/notifications/db-schema/mobile-widget-push";
+import { mobilePushRelayTable } from "@/modules/notifications/db-schema/mobile-push-relay";
 import { pendingWidgetPush } from "./mobile-indexes";
 import { deviceIdentity } from "./device-identity";
 import { openWidgetToken } from "./widget-token";
-import { sendBatched, type RelayMessage, type RelayResult, type RelaySender } from "@/modules/notifications/push-relay";
+import { encryptForDevice, plaintextJson, relayConfig, relayTokenAad, sendBatched, type RelayMessage, type RelayResult, type RelaySender } from "@/modules/notifications/push-relay";
+import { openSecret } from "@/modules/platform/secret-box";
 import { forEachAsync } from "@/modules/shared/each-async";
 
 // Changes are collected this long before the devices are marked.
 export const WIDGET_PUSH_DEBOUNCE_MS = 30_000;
-// At most one widget push per device in this time.
+// At most one widget push per device in this time (Apple budgets them).
 export const WIDGET_PUSH_INTERVAL_MS = 5 * 60_000;
+// Android has no such budget; a data message wakes the app for a moment.
+export const WIDGET_PUSH_INTERVAL_ANDROID_MS = 2 * 60_000;
 const BATCH = 200;
+const intervalOf = (platform: string) => (platform === "android" ? WIDGET_PUSH_INTERVAL_ANDROID_MS : WIDGET_PUSH_INTERVAL_MS);
 
 // The message for one device: no payload, normal priority (APNs priority 5
 // at the relay); an hour later a reload no longer matters.
@@ -61,10 +76,42 @@ export const widgetMessage = (to: string): RelayMessage => ({
   liveActivity: null,
 });
 
+// The message for an Android installation: a background message to its
+// notification registration, encrypted to its key (nothing in it but that
+// the widgets should reload); FCM keeps only the newest ("widgets").
+export function androidWidgetMessage(to: string, publicKey: string, instance: string, now = Date.now()): RelayMessage {
+  const plaintext = plaintextJson({ title: "K-Note", body: "", url: null, id: `widgets-${randomUUID()}`, category: null, data: { type: "widgets" }, sentAt: Math.floor(now / 1000) });
+  return {
+    to,
+    type: "background",
+    payload: encryptForDevice(publicKey, instance, plaintext),
+    category: null,
+    collapseId: "widgets",
+    badge: null,
+    priority: "normal",
+    ttl: 3600,
+    liveActivity: null,
+  };
+}
+
 const dirty = widgetPushDirtyTable,
   w = mobileWidgetPushTable;
-// A pending registration whose budget allows a push at `now`.
-const sendable = (now: number) => and(pendingWidgetPush(), or(isNull(w.sent_at), lte(w.sent_at, now - WIDGET_PUSH_INTERVAL_MS)));
+// A pending registration whose budget allows a push at `now`: its device's
+// own (Android or iOS); a registration without its device sends nothing.
+const devicesOn = (android: boolean) =>
+  orm
+    .select({ id: mobileDevicesTable.id })
+    .from(mobileDevicesTable)
+    .where(android ? eq(mobileDevicesTable.platform, "android") : ne(mobileDevicesTable.platform, "android"));
+const sendable = (now: number) =>
+  and(
+    pendingWidgetPush(),
+    or(
+      and(isNull(w.sent_at), or(inArray(w.device_id, devicesOn(true)), inArray(w.device_id, devicesOn(false)))),
+      and(lte(w.sent_at, now - WIDGET_PUSH_INTERVAL_ANDROID_MS), inArray(w.device_id, devicesOn(true))),
+      and(lte(w.sent_at, now - WIDGET_PUSH_INTERVAL_MS), inArray(w.device_id, devicesOn(false))),
+    ),
+  );
 
 export async function widgetPushWaiting(now = Date.now()) {
   return (
@@ -103,14 +150,28 @@ const forget = async (tokenHash: string) => await orm.delete(w).where(eq(w.token
 // many pushes went out.
 export async function flushWidgetPushes(send: RelaySender, now = Date.now()) {
   await expandWidgetMarks(now);
+  const d = mobileDevicesTable,
+    r = mobilePushRelayTable;
   const due = await orm
-    .select({ device_id: w.device_id, relay_token: w.relay_token, token_hash: w.token_hash, pending_since: w.pending_since })
+    .select({
+      device_id: w.device_id,
+      relay_token: w.relay_token,
+      token_hash: w.token_hash,
+      pending_since: w.pending_since,
+      platform: d.platform,
+      push_token: r.relay_token,
+      public_key: r.public_key,
+    })
     .from(w)
+    .innerJoin(d, eq(d.id, w.device_id))
+    .leftJoin(r, eq(r.device_id, w.device_id))
     .where(sendable(now))
     .orderBy(asc(w.pending_since))
     .limit(BATCH);
-  const batch: { tokenHash: string; pendingSince: number; message: RelayMessage }[] = [];
+  const relay = relayConfig();
+  const batch: { tokenHash: string; pendingSince: number; interval: number; message: RelayMessage }[] = [];
   for (const item of due) {
+    const interval = intervalOf(item.platform);
     // Claimed: this instance sends it, and the budget starts now.
     if (!(await changes(orm.update(w).set({ pending_since: null, sent_at: now }).where(and(eq(w.device_id, item.device_id), sendable(now))))))
       continue;
@@ -119,14 +180,19 @@ export async function flushWidgetPushes(send: RelaySender, now = Date.now()) {
     await orm.update(w).set({ pending_since: null, sent_at: now }).where(and(eq(w.token_hash, item.token_hash), ne(w.device_id, item.device_id)));
     // The session ended (its device entry goes with it): nothing to reload.
     if (!(await deviceIdentity(item.device_id))) continue;
-    let to: string;
+    let message: RelayMessage;
     try {
-      to = openWidgetToken(item.device_id, item.relay_token);
+      if (item.platform === "android") {
+        // The installation's notification registration as it is now; without
+        // one (or without the relay) there is nothing to send to.
+        if (!item.push_token || !item.public_key || !relay.enabled) throw new Error("no relay registration");
+        message = androidWidgetMessage(openSecret(item.push_token, relayTokenAad(item.device_id)), item.public_key, relay.instance, now);
+      } else message = widgetMessage(openWidgetToken(item.device_id, item.relay_token));
     } catch {
       await orm.delete(w).where(eq(w.device_id, item.device_id));
       continue;
     }
-    batch.push({ tokenHash: item.token_hash, pendingSince: Number(item.pending_since), message: widgetMessage(to) });
+    batch.push({ tokenHash: item.token_hash, pendingSince: Number(item.pending_since), interval, message });
   }
   if (!batch.length) return 0;
   const results = await sendBatched(
@@ -137,7 +203,7 @@ export async function flushWidgetPushes(send: RelaySender, now = Date.now()) {
   return batch.length;
 }
 
-async function outcome(item: { tokenHash: string; pendingSince: number }, result: RelayResult) {
+async function outcome(item: { tokenHash: string; pendingSince: number; interval: number }, result: RelayResult) {
   switch (result.status) {
     case "ok":
       return;
@@ -151,7 +217,7 @@ async function outcome(item: { tokenHash: string; pendingSince: number }, result
       // Pending again, sent once the relay allows it.
       await orm
         .update(w)
-        .set({ pending_since: sql`coalesce(${w.pending_since}, ${item.pendingSince})`, sent_at: Date.now() + (result.retryAfter ?? 60) * 1000 - WIDGET_PUSH_INTERVAL_MS })
+        .set({ pending_since: sql`coalesce(${w.pending_since}, ${item.pendingSince})`, sent_at: Date.now() + (result.retryAfter ?? 60) * 1000 - item.interval })
         .where(eq(w.token_hash, item.tokenHash));
       return;
     default:

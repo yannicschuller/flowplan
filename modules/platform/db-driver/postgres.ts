@@ -282,13 +282,25 @@ export function createPostgresDb(url: string, options: PostgresOptions = {}): Db
   // rowMode "array": every row as an array of its values (values()).
   async function query(sql: string, params: Param[], rowMode?: "array") {
     const s = statement(sql);
-    if (noteWriteOf(sql, params)) {
-      const scope = scopeNow();
-      if (scope?.backend === "postgres") scope.root.wrote = true;
-    }
+    const scope = scopeNow();
+    const writes = noteWriteOf(sql, params);
+    if (writes && scope?.backend === "postgres") scope.root.wrote = true;
     // A schema change (ALTER/CREATE/DROP) outdates what was prepared before
     // (`SELECT *` keeps its columns): later statements are prepared anew.
     if (SCHEMA_CHANGE.test(sql)) prepared.clear();
+    try {
+      return await sendPrepared(s, sql, params, rowMode);
+    } finally {
+      // Outside a transaction the statement commits when it is done; other
+      // connections see its rows only now. A read on another connection
+      // while it ran (a memoized read, the workspace live signal's version
+      // check, modules/workspaces/workspace-live.ts) saw the old rows under the write
+      // generation noted above and would keep them: noted again, as a
+      // transaction's COMMIT is (noteCommitted()).
+      if (writes && !scope) noteCommitted();
+    }
+  }
+  async function sendPrepared(s: ReturnType<typeof statement>, sql: string, params: Param[], rowMode?: "array") {
     try {
       return await send({ name: s.name, text: s.text, values: params.map(value), ...(!!rowMode && { rowMode }) }, sql);
     } catch (error) {

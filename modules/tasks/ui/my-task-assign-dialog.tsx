@@ -7,11 +7,20 @@
 // several (a task in a document, a record whose person property has
 // "Mehrere Personen"), else one – picking another then replaces them.
 // Nothing is saved before "Zuweisen".
+// #1131: opened from a record's people chip (`anchor`), it opens at the
+// chip – below it, or above when there is no room – instead of in the
+// middle; on phones it stays the bottom sheet.
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { Suspense, useCallback, useState, type ComponentProps } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, Modal, reportError } from "@/modules/ui/ui/ui";
+import { api, Modal, reportError, SHEET_MEDIA } from "@/modules/ui/ui/ui";
 import { slot, type Slots } from "@/modules/ui/host-slots";
+import { anchorPlace } from "@/modules/tasks/my-task-menu";
+
+// Above the sheet's breakpoint, at the chip (`data-anchored` with its place).
+const ANCHORED =
+  "above-sheet:data-anchored:inset-auto above-sheet:data-anchored:left-(--assign-left) above-sheet:data-anchored:top-(--assign-top) above-sheet:data-anchored:m-0 above-sheet:data-anchored:w-[min(26.25rem,calc(100%-1.5rem))] above-sheet:data-anchored:max-h-[min(85dvh,calc(100dvh-1.5rem))]";
 
 export type AssignItem =
   | { kind: "task"; pageId: string; rowId: string | null; index: number }
@@ -22,6 +31,7 @@ export function MyTaskAssignDialog({
   title,
   items,
   workspaceId,
+  anchor,
   onClose,
   onSave,
 }: {
@@ -29,6 +39,8 @@ export function MyTaskAssignDialog({
   title: string;
   items: AssignItem[];
   workspaceId?: string;
+  // The chip it was opened from (#1131).
+  anchor?: HTMLElement;
   onClose: () => void;
   // The people chosen (none: nobody) and their names; `self` the person
   // choosing (whether the tasks stay theirs). True once saved.
@@ -71,9 +83,36 @@ export function MyTaskAssignDialog({
       {t("Personen werden geladen …", "Loading people …")}
     </p>
   );
+  // #1131: the dialog's box (the form's .modal), placed at the chip; the
+  // larger screens' place comes from --assign-left/--assign-top (ANCHORED).
+  const [box, setBox] = useState<HTMLElement | null>(null);
+  const formRef = useCallback((form: HTMLFormElement | null) => setBox(form?.closest<HTMLElement>(".modal") ?? null), []);
+  useLayoutSync(() => {
+    if (!box || !anchor) return;
+    const place = () => {
+      if (window.matchMedia(SHEET_MEDIA).matches || !anchor.isConnected) {
+        box.removeAttribute("data-anchored");
+        return;
+      }
+      const at = anchorPlace(anchor.getBoundingClientRect(), { width: box.offsetWidth, height: box.offsetHeight }, { width: window.innerWidth, height: window.innerHeight });
+      box.style.setProperty("--assign-left", `${at.left}px`);
+      box.style.setProperty("--assign-top", `${at.top}px`);
+      box.setAttribute("data-anchored", "");
+    };
+    place();
+    // Again once the people have loaded (it grows) and when the window changes.
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
+    ro?.observe(box);
+    window.addEventListener("resize", place);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [box, anchor]);
   return (
-    <Modal sheet open onClose={() => !busy && onClose()} title={t("Zuweisen", "Assign")} subtitle={title} className="my-task-repeat-dialog task-dialog">
+    <Modal sheet open onClose={() => !busy && onClose()} title={t("Zuweisen", "Assign")} subtitle={title} className={`my-task-repeat-dialog my-task-assign-dialog task-dialog ${ANCHORED}`}>
       <form
+        ref={formRef}
         className="display-grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -123,3 +162,4 @@ export function MyTaskAssignDialog({
     </Modal>
   );
 }
+

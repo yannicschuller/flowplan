@@ -10,7 +10,7 @@ import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { z } from "zod";
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { all, id, one, run } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -343,7 +343,10 @@ type TaskRow = {
 // tasks): each task in a record's document with that record's title and
 // icon (modules/tasks/task-record-context.ts) – null where the person may not see
 // the title; left out (undefined) without it.
-export type TaskListOptions = { records?: boolean };
+// `doneSince` (ms, with includeDone): done tasks only when changed since
+// then, each with `doneAt` (when it was last changed) – the app's
+// "progress" widget (#1158) reads the recent days only.
+export type TaskListOptions = { records?: boolean; doneSince?: number };
 async function taskRows(user: Identity, workspaceId: string | readonly string[] | null, includeDone: boolean, options: TaskListOptions = {}) {
   const isList = (value: typeof workspaceId): value is readonly string[] => Array.isArray(value);
   const some = isList(workspaceId) ? workspaceId : null;
@@ -400,7 +403,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
           and(isNull(t.assignee), isNotNull(j.id)),
           and(isNull(t.assignee), isNotNull(o.page_id)),
         ),
-        includeDone ? undefined : eq(t.checked, 0),
+        includeDone ? (options.doneSince !== undefined ? or(eq(t.checked, 0), gte(t.updated_at, options.doneSince)) : undefined) : eq(t.checked, 0),
       ),
     )
     .orderBy(sql`case when ${t.due} is null then 1 else 0 end`, asc(t.due), desc(t.updated_at))
@@ -455,6 +458,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       // The person may change it (state, date, delete) – the page's role;
       // a read-only record's tasks are refused by the server (#882).
       editable: writable.get(row.page_id) === true,
+      ...(options.doneSince !== undefined ? { doneAt: Number(row.updated_at) } : {}),
     }));
   type Listed = (typeof listed)[number] & { record?: TaskRecordContext | null };
   if (!options.records) {

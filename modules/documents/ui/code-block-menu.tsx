@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { DotsThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { layerHost } from "@/modules/ui/ui/layer-host";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 import {
   COLLAPSED_LINE_CHOICES,
   collapsedLines,
@@ -37,7 +38,10 @@ export function CodeBlockMenu({
   const button = useRef<HTMLButtonElement>(null),
     panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState<{ top: number; left: number; up: boolean; host: HTMLElement } | null>(null);
+  // `scroll`: the containers around the button when it was measured; the
+  // panel moves with them from there in the same frame (#1189).
+  const [place, setPlace] = useState<{ top: number; left: number; up: boolean; host: HTMLElement; scroll: ScrollSnapshot } | null>(null);
+  useFollowScroll(panel, open ? place?.scroll : null);
   const start = startLine(attrs.startLine);
   // Highlighted lines as shown (from the start number), stored from 1.
   const shown = formatLineRanges(parseLineRanges(attrs.highlightLines || ""), start - 1);
@@ -66,6 +70,7 @@ export function CodeBlockMenu({
       top: up ? rect.top - 4 : rect.bottom + 4,
       left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)),
       up,
+      scroll: scrollSnapshot(button.current),
     });
   };
   const close = (focus = true) => {

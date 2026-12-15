@@ -9,6 +9,7 @@ import { TagSymbol } from "@/modules/document-model/ui/tag-symbol";
 import { safeInsets } from "@/modules/ui/ui/safe-area";
 import { insertTagToken, rankTags, tagFragmentAt } from "@/modules/document-model/tag-suggest";
 import type { PageTag } from "@/modules/document-model/page-properties";
+import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 
 // Finding tags by typing (#328): the tag filter of the quick search
 // (SearchTagFilter) and the suggestions after `#` in its input
@@ -16,7 +17,9 @@ import type { PageTag } from "@/modules/document-model/page-properties";
 // what was typed, the best first (modules/document-model/tag-suggest.ts), in the look of the
 // styled select lists (.fp-select-list).
 
-type Place = { host: HTMLElement; top: number; left: number; width: number; up: boolean };
+// `scroll`: the containers around the anchor when it was measured; the
+// list moves with them from there (#1189).
+type Place = { host: HTMLElement; top: number; left: number; width: number; up: boolean; scroll: ScrollSnapshot };
 
 // Under the anchor (above it when there is no room below), against the
 // window; in the dialog the anchor sits in, so it stays inside its focus
@@ -29,7 +32,7 @@ function placeAt(anchor: HTMLElement, minWidth: number): Place {
   const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
   const below = height - safe.bottom - rect.bottom;
   const up = below < 200 && rect.top - safe.top > below;
-  return { host: layerHost(anchor), top: up ? rect.top - 4 : rect.bottom + 4, left, width, up };
+  return { host: layerHost(anchor), top: up ? rect.top - 4 : rect.bottom + 4, left, width, up, scroll: scrollSnapshot(anchor) };
 }
 
 export function TagSuggestList({
@@ -72,6 +75,7 @@ export function TagSuggestList({
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [anchor]);
+  useFollowScroll(list, place?.scroll);
   useLayoutSync(() => {
     list.current?.querySelector(`#${CSS.escape(`${id}-${active}`)}`)?.scrollIntoView({ block: "nearest" });
   }, [id, active]);

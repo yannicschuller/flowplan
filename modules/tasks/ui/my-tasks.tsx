@@ -207,7 +207,7 @@ import { DUE_RANGES } from "@/modules/shared/due-range";
 import { docTaskShown, MY_TASKS_DEFAULTS, recordsFilter, wantsRecords, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
 import type { TaskTarget } from "@/modules/tasks/my-task-target";
 import { repeatEditable } from "@/modules/tasks/my-task-repeat";
-import { isTaskReminder } from "@/modules/tasks/task-reminder-parse";
+import { isTaskReminder, recordReminder } from "@/modules/tasks/task-reminder-parse";
 import type { BoardCard } from "./my-tasks-board";
 import { useMoveMenu, type MoveItem } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
@@ -391,7 +391,8 @@ export function MyTasks({
   const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
   // #978: "Wiederholen …" open for this task or record.
   // #1089: "Zuweisen …" – the task or record of a menu, or a selection.
-  const [assigning, setAssigning] = useState<{ key: string | null; title: string; targets: AssignTarget[] } | null>(null);
+  // #1131: `anchor` – the people chip it was opened from.
+  const [assigning, setAssigning] = useState<{ key: string | null; title: string; targets: AssignTarget[]; anchor?: HTMLElement } | null>(null);
   const [repeating, setRepeating] = useState<{ key: string; kind: "task" | "record"; title: string; rule: TaskRepeat | null; due: string | null; save: (rule: TaskRepeat | null) => Promise<boolean> } | null>(null);
   // #973: the person's reminders (the rows' bells).
   const { reminders } = usePageReminders(scope === "all" ? null : workspaceId);
@@ -416,7 +417,7 @@ export function MyTasks({
     note: record.title,
     title: record.title || t("Ohne Titel", "Untitled"),
     due: record.due,
-    reminder: reminders.find((r) => r.pageId === record.pageId && r.rowId === record.rowId),
+    reminder: recordReminder(reminders, record),
     done: !!record.done,
   });
   const remindOf = (bell: BellTarget) => ({ on: !!bell.reminder, paused: !!bell.reminder && !!bell.done, choices: bellChoices(bell) });
@@ -814,8 +815,11 @@ export function MyTasks({
     return true;
   };
   const assignTask = (task: Task) => setAssigning({ key: taskKey(task), title: task.text || t("Ohne Text", "No text"), targets: [{ kind: "task", key: taskKey(task), task }] });
-  const assignRecord = (record: TaskRecord) =>
-    setAssigning({ key: recordKey(record), title: record.title || t("Ohne Titel", "Untitled"), targets: [{ kind: "record", key: recordKey(record), record }] });
+  const assignRecord = (record: TaskRecord, anchor?: HTMLElement) =>
+    setAssigning({ key: recordKey(record), title: record.title || t("Ohne Titel", "Untitled"), targets: [{ kind: "record", key: recordKey(record), record }], anchor });
+  // #1131: a record's people chip opens "Zuweisen …" at the chip – where the
+  // person may change who has it (as the menu's entry); otherwise none.
+  const assignChip = (record: TaskRecord) => (assignEditable({ kind: "record", ...record }) ? (chip: HTMLElement) => assignRecord(record, chip) : undefined);
   // The selection: those that can be given to someone (the server checks again).
   const assignable = (entry: Entry) =>
     entry.kind === "task" ? assignEditable({ kind: "task", editable: entry.task.editable }) : assignEditable({ kind: "record", ...entry.record });
@@ -1056,6 +1060,8 @@ export function MyTasks({
         onDue={mover(entry).movable ? (button) => move.open(mover(entry), button, true) : undefined}
         dueOpen={move.openKey === entry.key}
         compact={compact}
+        onAssign={assignChip(entry.record)}
+        assignOpen={assigning?.key === entry.key}
         editTitle={
           entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
             ? editTitle(entry.key, (title) => actions.renameRecord(entry.record, title))
@@ -1112,6 +1118,8 @@ export function MyTasks({
       source: { title: record.database, icon: record.icon },
       workspace: workspaceLabel(record.workspaceId, "card"),
       people: record.people,
+      onAssign: assignChip(record),
+      assignOpen: assigning?.key === entry.key,
       properties: recordProperties(record, true),
       menu: menuOf(entry),
       menuOpen: taskMenu.openKey === entry.key,
@@ -1230,12 +1238,20 @@ export function MyTasks({
           title={assigning.title}
           items={assigning.targets.map(assignItem)}
           workspaceId={everywhere ? undefined : workspaceId}
+          anchor={assigning.anchor}
           onSave={(people, names, self) => assignTo(assigning.targets, assigning.title, people, names, self)}
           onClose={() => {
-            const key = assigning.key;
+            const { key, anchor } = assigning;
             setAssigning(null);
-            // Back to the row (its box), as after the menu.
-            if (key) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(key)}"] input[type="checkbox"]`)?.focus({ preventScroll: true }));
+            // Back to the chip it was opened from (#1131) – or the row's
+            // one, the row being rendered anew – else to the row's box, as
+            // after the menu.
+            if (key)
+              requestAnimationFrame(() => {
+                const row = `[data-task-key="${CSS.escape(key)}"]`;
+                const chip = anchor?.isConnected ? anchor : anchor && document.querySelector<HTMLElement>(`${row} [data-assign-chip]`);
+                (chip || document.querySelector<HTMLElement>(`${row} input[type="checkbox"]`))?.focus({ preventScroll: true });
+              });
           }}
         />
       )}

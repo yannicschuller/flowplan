@@ -16,7 +16,7 @@ import type { CrossFilter, RecordStatuses } from "@/modules/tasks/cross-records"
 import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/modules/tasks/my-task-properties";
 import type { TaskMenuRow } from "./my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
-import { DUE_CHIP_HIT, PEOPLE, PEOPLE_MORE, RECORD_ROW, RECORD_ROW_COMPACT, ROW_CHECK, TASK_REPEAT } from "./task-classes";
+import { DUE_CHIP_HIT, PEOPLE, PEOPLE_BUTTON, PEOPLE_MORE, RECORD_ROW, RECORD_ROW_COMPACT, ROW_CHECK, TASK_REPEAT } from "./task-classes";
 import { PropertyChipIcon } from "@/modules/databases/ui/field-type-icon";
 import { parseTaskRepeat, taskRepeatText } from "@/modules/document-model/task-repeat";
 
@@ -119,6 +119,8 @@ export function RecordRow({
   compact = false,
   onDue,
   dueOpen,
+  onAssign,
+  assignOpen,
   children,
 }: {
   record: TaskRecord;
@@ -152,6 +154,10 @@ export function RecordRow({
   // entfernen" – only where the person may change the date.
   onDue?: (button: HTMLElement) => void;
   dueOpen?: boolean;
+  // #1131: the people chip opens "Zuweisen …" – only where the person may
+  // change who has the record.
+  onAssign?: (chip: HTMLElement) => void;
+  assignOpen?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -281,14 +287,7 @@ export function RecordRow({
             <span className="min-w-0 overflow-hidden text-ellipsis">{r.status}</span>
           </span>
         )}
-        {r.people.length > 0 && (
-          <span className={PEOPLE}>
-            {r.people.slice(0, 3).map((p) => (
-              <Avatar key={p.id} name={p.name} userId={p.id} small />
-            ))}
-            {r.people.length > 3 && <span className={PEOPLE_MORE}>+{r.people.length - 3}</span>}
-          </span>
-        )}
+        <AssigneeChips people={r.people} disabled={busy} onAssign={onAssign} open={assignOpen} />
         {r.due &&
           (onDue ? (
             <button
@@ -335,6 +334,53 @@ const RECORD_TITLE_EDITING = `${RECORD_TITLE_BASE} flex items-baseline gap-1.25 
 // tests/browser/mobile-edges.spec.ts measures these classes (16 px on phones).
 const TOOL_FIELD = "h-8 text-md tasks-touch:h-10 tasks-field-touch:text-[1rem]";
 const TOOL_BUTTON = "h-8 py-0 px-3 text-md tasks-touch:h-10";
+
+// The people a record is assigned to (#1121: with the person property's
+// icon), up to three avatars and "+n". #1131: with `onAssign` – where the
+// person may change who has it – a button that opens "Zuweisen …" (#1089)
+// at the chip; otherwise just the avatars.
+export function AssigneeChips({
+  people,
+  disabled,
+  onAssign,
+  open,
+}: {
+  people: { id: string; name: string }[];
+  disabled?: boolean;
+  onAssign?: (chip: HTMLElement) => void;
+  open?: boolean;
+}) {
+  const t = useT();
+  if (!people.length) return null;
+  const chips = (
+    <>
+      {people.slice(0, 3).map((p) => (
+        <Avatar key={p.id} name={p.name} userId={p.id} small />
+      ))}
+      {people.length > 3 && <span className={PEOPLE_MORE}>+{people.length - 3}</span>}
+    </>
+  );
+  if (!onAssign) return <span className={PEOPLE}>{chips}</span>;
+  const names = people.map((p) => p.name).join(", ");
+  return (
+    <button
+      type="button"
+      className={`${PEOPLE} ${PEOPLE_BUTTON}`}
+      data-assign-chip=""
+      aria-haspopup="dialog"
+      aria-expanded={open || undefined}
+      aria-label={t(`Zuweisung ändern (${names})`, `Change assignee (${names})`)}
+      title={t("Zuweisung ändern", "Change assignee")}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        onAssign(e.currentTarget);
+      }}
+    >
+      {chips}
+    </button>
+  );
+}
 
 // Database, search and "save as view" – labelled as applying to records
 // only, since tasks in documents have neither.

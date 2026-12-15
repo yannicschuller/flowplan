@@ -17,6 +17,7 @@ import { beginUndoStep, nodeTargetPosition, openedNode } from "@/modules/editor-
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { mathKeyAction, mathLeaveSide } from "@/modules/math/math-keys";
 import { COMMENT_SHEET_MAX_WIDTH, placeCommentPopover, placeFixed, unionBox, visibleViewport } from "@/modules/document-model/comment-popover-layout";
+import { stopFollowing } from "@/modules/ui/scroll-follow";
 export type MathTarget = {
   type: "mathBlock" | "mathInline";
   expression: string;
@@ -169,9 +170,14 @@ function MathPopover({
     const p = placeCommentPopover({ passage: box, size: { width: el.offsetWidth, height: el.offsetHeight }, viewport: visibleViewport(), beside: false, gap: 6 });
     el.dataset.side = p.side;
     el.style.setProperty("--popover-max-height", `${Math.round(p.maxHeight)}px`);
-    placeFixed(el, p.left, p.top);
+    // From there it moves with the formula while the page scrolls (#1189).
+    placeFixed(el, p.left, p.top, node ?? editor.view.dom);
   }, [anchor, editor]);
-  useLayoutSync(() => place(root.current), [place]);
+  useLayoutSync(() => {
+    const el = root.current;
+    place(el);
+    return () => stopFollowing(el);
+  }, [place]);
   useSubscription(() => {
     let frame = 0;
     const again = () => {
