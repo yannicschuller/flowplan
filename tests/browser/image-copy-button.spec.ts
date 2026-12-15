@@ -51,6 +51,7 @@ fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page, 
   const image = editor.locator("img").first();
   await expect(image).toBeVisible();
   await image.click();
+  await page.evaluate(() => navigator.clipboard.writeText("before the copy"));
   await page.getByRole("toolbar", { name: "Textformatierung" }).getByRole("button", { name: "Bild kopieren" }).click();
   await expect(page.getByText("Bild kopiert")).toBeVisible();
   expect(await page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types))).toEqual(["image/png"]);

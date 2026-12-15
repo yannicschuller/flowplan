@@ -58,10 +58,11 @@ test("switching record contents off keeps the records and files that changes on 
     [keys.conflicts, JSON.stringify([{ change: { id: "c5", kind: "update", pageId: page, rowId: r3, version: 1, cells: {}, base: {}, at: 1 }, current: null, fields: [] }])],
   ]) storage.setItem(key, value);
   const bridge = new MemoryBridge();
+  const savedWindow = globalThis.window;
+  const savedStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const window = Object.assign(new EventTarget(), { FlowplanApp: { offline: bridge }, isSecureContext: true });
-  const globals = { window, localStorage: storage };
-  const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  Object.assign(globalThis, { window });
+  Object.defineProperty(globalThis, "localStorage", { value: storage, configurable: true, writable: true });
   try {
     await bridge.put(SETTINGS_CACHE, OFFLINE_MARKER, await responseEntry(Response.json({ user: "u1", since: 1, workspace: "w1", includeRecords: true })));
     const stored = [`/api/pages/${page}`, ...[r1, r2, r3, r4].map((r) => `/api/pages/${page}/rows/${r}`), `/api/pages/${made}/rows/${r5}`, `/api/files/${f1}`, `/api/files/${f2}`];
@@ -74,7 +75,8 @@ test("switching record contents off keeps the records and files that changes on 
       stored.filter((key) => !key.endsWith(r4) && !key.endsWith(f2)),
     );
   } finally {
-    for (const [key, descriptor] of saved) Object.defineProperty(globalThis, key, descriptor ?? { value: undefined, configurable: true, writable: true });
+    Object.assign(globalThis, { window: savedWindow });
+    Object.defineProperty(globalThis, "localStorage", savedStorage ?? { value: undefined, configurable: true, writable: true });
   }
 });
 

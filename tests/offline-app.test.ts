@@ -27,9 +27,9 @@ import { pageOrigin } from "./helpers/page-origin";
 const ORIGIN = "https://flowplan.example";
 
 function installGlobals(window: EventTarget, fetch: Awaited<ReturnType<typeof pageOrigin>>["fetch"]) {
-  const values = { window, fetch };
-  const before = Object.keys(values).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(values)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const before = ["window", "fetch"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+  Object.assign(globalThis, { window });
+  Object.defineProperty(globalThis, "fetch", { configurable: true, writable: true, value: fetch });
   return () => {
     for (const [key, descriptor] of before) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

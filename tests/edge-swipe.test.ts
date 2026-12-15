@@ -10,7 +10,8 @@ const storageWindow = new Window({ url: "https://flowplan.test/" });
 const store = storageWindow.localStorage;
 after(() => storageWindow.happyDOM.close());
 const fakeWindow = new EventTarget() as EventTarget & { FlowplanApp?: unknown };
-for (const [key, value] of Object.entries({ localStorage: store, window: fakeWindow })) Object.assign(globalThis, { [key]: value });
+for (const [key, value] of Object.entries({ localStorage: store })) Object.assign(globalThis, { [key]: value });
+Object.assign(globalThis, { window: fakeWindow });
 const {
   BACK_EDGE,
   OVERLAY_MAX,

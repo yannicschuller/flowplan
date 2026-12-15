@@ -3038,7 +3038,7 @@
     },
     "tests/browser/image-copy-button.spec.ts": {
       "upstream": "887cc4b1d19ea4accf734265334b74716410f625",
-      "fork": "5e8da490724e66fc2de2e35c67c054b837511afd"
+      "fork": "3c97e5bdb69db86fcd2078fc849bb79993467733"
     },
     "tests/browser/image-copy.spec.ts": {
       "upstream": "51ee0252a314c6f34012cc35ecdef6341d919647",
@@ -5262,7 +5262,7 @@
     },
     "tests/edge-swipe.test.ts": {
       "upstream": "7f8d58515dacedcef0d89cca851952bebf8561fc",
-      "fork": "ea84f7537684e6cc14d5d19b647ab38f3b0b7285"
+      "fork": "e067df646cd1c4990ebff5b6b1b5a4d0678ac8b5"
     },
     "tests/editor-save-throttle.test.ts": {
       "upstream": "4719d59d76605c647391bdded647d08c451a97ff",
@@ -6430,7 +6430,7 @@
     },
     "tests/offline-app.test.ts": {
       "upstream": "ad7484deac12d46c8fc25f3989878bdeb3bc3430",
-      "fork": "6d0cfb96e505bbbbaab53b0d905c17fcf74e8378"
+      "fork": "da877397069f402bfb349ab48fcc31e74efad7e4"
     },
     "tests/offline-assets.test.ts": {
       "upstream": "9fc4f763c4e14ef8c1703f23abecd36feffd1ae5",
@@ -7242,7 +7242,7 @@
     },
     "tests/stale-copy.test.ts": {
       "upstream": "820dd6ea6da6a8e993d61aaa6eb73a119264d1b5",
-      "fork": "e4b68c13fa26e9bff54266a5da551497651e1117"
+      "fork": "53172b8102a8ef9c1568185cd8feae301a608f0a"
     },
     "tests/start-screen.test.ts": {
       "upstream": "163e49fdd9006d1f41f061de9442ad4551dc4cad",

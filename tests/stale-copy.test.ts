@@ -477,7 +477,7 @@ test("#182: the app's answers name the server's build", async () => {
   meta.setAttribute("name", BUILD_META);
   meta.setAttribute("content", "A");
   win.document.head.appendChild(meta);
-  win.addEventListener(STALE_BUILD_EVENT, (event) => events.push(event.type));
+  for (const type of [CHECK_EVENT, STALE_BUILD_EVENT, STALE_CHUNK_EVENT]) win.addEventListener(type, (event) => events.push(event.type));
   const browser = { document: win.document, window: win, Event: win.Event };
   const saved = Object.keys(browser).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   for (const [key, value] of Object.entries(browser)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });

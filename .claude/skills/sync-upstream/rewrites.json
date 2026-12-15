@@ -16890,7 +16890,7 @@
       "to": [
         "tests/offline-app.test.ts"
       ],
-      "note": "Untangle (offline, 2026-12-11): the 'off: nothing is kept' check waits 10 ms like the later ones; appOfflineFetch keeps answers without awaiting, so the check could not fail before. Remove the redundant cast through unknown for the image element's removed attributes while retaining the target type. Install the offline window fixture and typed fetch handlers and restore the original globals in order. Run set in block callbacks and return undefined explicitly to preserve the inferred return type. Check worker request and row handlers, type cache operations, observe actual image attribute removal and verify the PDF response survives a rejected cache write. The app files and the refresh are fetched over real HTTP from a 127.0.0.1 server through happy-dom's fetch (tests/helpers/page-origin.ts) instead of a replaced fetch (no-test-doubles)."
+      "note": "Untangle (offline, 2026-12-11): the 'off: nothing is kept' check waits 10 ms like the later ones; appOfflineFetch keeps answers without awaiting, so the check could not fail before. Remove the redundant cast through unknown for the image element's removed attributes while retaining the target type. Install the offline window fixture and typed fetch handlers and restore the original globals in order. Run set in block callbacks and return undefined explicitly to preserve the inferred return type. Check worker request and row handlers, type cache operations, observe actual image attribute removal and verify the PDF response survives a rejected cache write. The app files and the refresh are fetched over real HTTP from a 127.0.0.1 server through happy-dom's fetch (tests/helpers/page-origin.ts) instead of a replaced fetch (no-test-doubles); the app's window stays a stand-in with the offline bridge."
     },
     {
       "from": "modules/offline/offline-create.ts",
@@ -21127,7 +21127,7 @@
       "to": [
         "tests/edge-swipe.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles)."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles); the window stays a stand-in that carries the app bridge."
     },
     {
       "from": "tests/flow-diagram.test.ts",
@@ -22984,7 +22984,7 @@
       "to": [
         "tests/stale-copy.test.ts"
       ],
-      "note": "Cover a failed lazy view chunk after load but before the delayed boot check. noticeBuild reads the build from a real meta element and dispatches on a happy-dom window instead of stand-in document and window objects (no-test-doubles)."
+      "note": "Cover a failed lazy view chunk after load but before the delayed boot check. noticeBuild reads the build from a real meta element and dispatches on a happy-dom window instead of stand-in document and window objects (no-test-doubles); listeners record every build, check and chunk event, so a wrong event still fails."
     },
     {
       "from": "tests/helpers/git-http-server.mjs",
@@ -38417,7 +38417,7 @@
       "to": [
         "tests/browser/image-copy-button.spec.ts"
       ],
-      "note": "Enable the fixed toolbar for the demo account and target its image copy button directly, without waiting for new-account onboarding. Cast the existing browser API directly to the test override type. Install the clipboard item stand-in and typed copy log before recording image formats. Require the editor before inserting the image for the copy button test. Copy into Chromium's real clipboard (clipboard permissions) and read its item types back instead of a stand-in clipboard (no-test-doubles)."
+      "note": "Enable the fixed toolbar for the demo account and target its image copy button directly, without waiting for new-account onboarding. Cast the existing browser API directly to the test override type. Install the clipboard item stand-in and typed copy log before recording image formats. Require the editor before inserting the image for the copy button test. Copy into Chromium's real clipboard (clipboard permissions) and read its item types back instead of a stand-in clipboard (no-test-doubles); a text is written first so an earlier PNG cannot pass."
     },
     {
       "from": "tests/browser/indent.spec.ts",
