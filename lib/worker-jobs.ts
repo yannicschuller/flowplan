@@ -6,6 +6,7 @@ import { exportMarkdown } from "./markdown-export";
 import { exportDocx } from "./export-docx";
 import { exportEpub } from "./export-epub";
 import { exportPrintHtml } from "./export-pdf";
+import { nativePdfSource } from "./export-native-pdf";
 import { exportJira } from "./export-jira";
 import { exportConfluence } from "./export-confluence";
 import { parseImportData } from "./importers/parse-transfer";
@@ -20,6 +21,9 @@ export const workerJobs = {
   "export.docx": exportDocx,
   "export.epub": exportEpub,
   "export.print": exportPrintHtml,
+  // The server-side PDF's Typst document (#1205); the compiler runs in a
+  // child process of the request thread (lib/typst-pdf.ts).
+  "export.nativePdf": nativePdfSource,
   "export.jira": exportJira,
   "export.confluence": exportConfluence,
   "import.parse": parseImportData,

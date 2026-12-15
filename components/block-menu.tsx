@@ -15,11 +15,16 @@
 // (typing filters, ↵ runs the first hit) and, with a mouse, opens its
 // levels as flyouts beside the entry instead of in place; on phones the
 // levels stay in place. Entries can show their keyboard shortcut.
+//
+// The menu and its flyouts move with the document while it scrolls (#1187,
+// lib/scroll-follow.ts): the browser moves them with their block in the
+// same frame.
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, Check, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, SHEET_MEDIA } from "./ui";
 import { safeInsets } from "./safe-area";
+import { followScroll, scrollSnapshot, stopFollowing, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 
 export type BlockMenuItem =
@@ -132,33 +137,50 @@ export function BlockMenu({
   const back = view !== initial ? () => setView(initial) : null;
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
-  // Desktop: beside the handle (or below the button), inside the window.
+  // Desktop: beside the handle (or below the button), inside the window;
+  // from there it moves with the document while it scrolls, in the same
+  // frame (#1187, lib/scroll-follow.ts). `anchor` is where the handle was
+  // when the menu opened: it follows from the scroll offsets of then.
+  const anchorScroll = useRef<{ anchor: DOMRect; scroll: ScrollSnapshot } | null>(null);
+  useLayoutEffect(() => {
+    const el = menu.current;
+    if (!phone && el) return () => stopFollowing(el);
+  }, [phone]);
   useLayoutEffect(() => {
     if (phone) return;
+    const from = owner?.isConnected ? owner : root.current;
+    if (anchorScroll.current?.anchor !== anchor) anchorScroll.current = { anchor, scroll: scrollSnapshot(from) };
     const position = () => {
       const el = menu.current;
       if (!el) return;
       const safe = safeInsets();
       const width = el.offsetWidth,
         height = el.offsetHeight;
+      let at: { left: number; top: number; leftward?: boolean };
       if (placement === "below") {
         const box = owner?.isConnected ? owner.getBoundingClientRect() : anchor;
         const left = Math.max(8 + safe.left, Math.min(box.right - width, window.innerWidth - width - 8 - safe.right));
         let top = box.bottom + 4;
         if (top + height > window.innerHeight - 8 - safe.bottom && box.top - height - 4 >= 8 + safe.top) top = box.top - height - 4;
-        setPlace({ left, top: Math.max(8 + safe.top, top) });
-        return;
+        at = { left, top: Math.max(8 + safe.top, top) };
+      } else {
+        const right = anchor.right + 6,
+          before = anchor.left - width - 6;
+        const fitsRight = right + width <= window.innerWidth - 8 - safe.right,
+          fitsLeft = before >= 8 + safe.left;
+        const leftward = placement === "before" ? fitsLeft || !fitsRight : !fitsRight;
+        const left = Math.max(8 + safe.left, leftward ? before : right);
+        const top = Math.max(8 + safe.top, Math.min(anchor.top - 4, window.innerHeight - height - 8 - safe.bottom));
+        at = { left, top, leftward };
       }
-      const right = anchor.right + 6,
-        before = anchor.left - width - 6;
-      const fitsRight = right + width <= window.innerWidth - 8 - safe.right,
-        fitsLeft = before >= 8 + safe.left;
-      const leftward = placement === "before" ? fitsLeft || !fitsRight : !fitsRight;
-      const left = Math.max(8 + safe.left, leftward ? before : right);
-      const top = Math.max(8 + safe.top, Math.min(anchor.top - 4, window.innerHeight - height - 8 - safe.bottom));
-      setPlace({ left, top, leftward });
+      el.style.setProperty("--float-x", `${at.left}px`);
+      el.style.setProperty("--float-y", `${at.top}px`);
+      // Below its button: measured now; beside the handle: from `anchor`.
+      followScroll(el, placement === "below" && owner?.isConnected ? scrollSnapshot(owner) : anchorScroll.current!.scroll);
+      setPlace((last) => (last && last.left === at.left && last.top === at.top && last.leftward === at.leftward ? last : at));
     };
     position();
+    // Below a button it changes sides as the page scrolls.
     if (placement !== "below") return;
     window.addEventListener("scroll", position, true);
     return () => window.removeEventListener("scroll", position, true);
@@ -434,7 +456,6 @@ export function BlockMenu({
         role="menu"
         aria-label={label || current.title}
         tabIndex={-1}
-        style={{ position: "fixed", left: place?.left ?? -9999, top: place?.top ?? 0 }}
       >
         {!back && searchField}
         {!back && heading && !searching && (
@@ -490,10 +511,14 @@ function Flyout({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number; maxHeight?: number } | null>(null);
+  // Beside its entry as it is now (the menu may have moved with the
+  // document since it opened); from there it moves along with the menu
+  // (#1187, lib/scroll-follow.ts).
   useLayoutEffect(() => {
     const el = ref.current;
+    const menu = el?.parentElement?.querySelector<HTMLElement>("[data-flyout-level='0']");
     if (!el) return;
+    el.style.removeProperty("--float-max-height");
     const safe = safeInsets();
     const width = el.offsetWidth,
       height = el.offsetHeight;
@@ -502,6 +527,12 @@ function Flyout({
     const fitsRight = right + width <= window.innerWidth - 8 - safe.right,
       fitsLeft = before >= 8 + safe.left;
     const bottom = window.innerHeight - 8 - safe.bottom;
+    const setPlace = (at: { left: number; top: number; maxHeight?: number }) => {
+      if (at.maxHeight !== undefined) el.style.setProperty("--float-max-height", `${at.maxHeight}px`);
+      el.style.setProperty("--float-x", `${at.left}px`);
+      el.style.setProperty("--float-y", `${at.top}px`);
+      followScroll(el, menu ?? el.parentElement);
+    };
     const beside = (left: number) =>
       setPlace({ left: Math.max(8 + safe.left, left), top: Math.max(8 + safe.top, Math.min(entry.top - 6, bottom - height)) });
     if (!leftward) return beside(fitsRight ? right : before);
@@ -516,6 +547,10 @@ function Flyout({
       return setPlace({ left: Math.max(8 + safe.left, entry.left - 4), top: below, maxHeight: bottom - below });
     beside(entry.right + 4 - width);
   }, [entry, leftward]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    return () => stopFollowing(el);
+  }, []);
   return (
     <div
       ref={ref}
@@ -525,7 +560,6 @@ function Flyout({
       role="menu"
       aria-label={title}
       tabIndex={-1}
-      style={{ position: "fixed", left: place?.left ?? -9999, top: place?.top ?? 0, maxHeight: place?.maxHeight }}
     >
       <div className="block-menu-items" onKeyDown={onKeyDown}>
         {children}

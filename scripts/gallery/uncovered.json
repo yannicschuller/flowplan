@@ -22,7 +22,6 @@
     "components/dead-man-switch.tsx",
     "components/document-block-controls.tsx",
     "components/emergency-access.tsx",
-    "components/emoji-suggest.tsx",
     "components/expand-viewer.tsx",
     "components/file-page-uploads.tsx",
     "components/focus-bar.tsx",

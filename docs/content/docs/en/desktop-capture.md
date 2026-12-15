@@ -68,7 +68,7 @@ What a chip takes over disappears from the title. The **×** on a chip keeps the
 | Tag | `#client` | an option of a multi-select (“Tags” first), if it exists |
 | Heading | `#routines`, `#morning-routines` | into a page or journal: the end of that heading's section (**Under: Routines**), case and accents aside, spaces as `-`; otherwise text {since=0.14.3} |
 | Person | `@anna` | a person property (“Assignee” first) – first name, full name without spaces or e-mail name, when exactly one person matches |
-| Reminder | `!`, `!30m`, `!1h`, `!1d` | reminder at a task's due time or that long before {since=0.14.3}; into a database without “As a task” too, on the date property, like **Reminder (Start)** in the record {since=0.14.4} |
+| Reminder | `!`, `!30m`, `!1h`, `!1d` | reminder at a task's due time or that long before {since=0.14.3}; into a database without “As a task” too, on the date property, like **Reminder (Start)** in the record {since=0.15.0} |
 | Priority | `!hoch`, `!niedrig` · `!high`, `!urgent`, `!low` · `!haute`, `!basse` · `!1`–`!4`, `!!!`, `!!` | an option of a “Priority” select (or one with priority options) |
 | Linked record | `>094 - Højkant`, `>Højkant`, `>Project: 094 - Højkant` | a record of a relation that you may read {since=0.13.0} |
 
