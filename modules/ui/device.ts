@@ -295,7 +295,12 @@ function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: 
         signal?.removeEventListener("abort", abort);
         const r = (result || {}) as { text?: unknown; json?: unknown };
         if (prompt.schema) {
-          const json = "json" in r ? z.json().safeParse(r.json) : null;
+          let json: ReturnType<ReturnType<typeof z.json>["safeParse"]> | null = null;
+          try {
+            json = "json" in r ? z.json().safeParse(r.json) : null;
+          } catch {
+            json = null;
+          }
           return json?.success ? resolve(json.data) : reject(new DeviceAiError("error", "no json"));
         }
         resolve(typeof r.text === "string" ? r.text : "");
