@@ -43,6 +43,9 @@ import { exportPicture } from "./image-view-render";
 import { expandQueryBlocks } from "./query-block-export";
 import { expandPageBlocks } from "./page-blocks-server";
 import { expandPageEmbeds } from "./page-embed-export";
+import { metaFrontmatter } from "./page-properties-server";
+import { viewRowIds } from "./row-window";
+import { PDF_MAX_RECORDS } from "./print-options";
 
 export type ExportSelection = {
   pageId?: string;
@@ -51,6 +54,14 @@ export type ExportSelection = {
   children?: boolean;
   // One record of a database instead of the whole database.
   rowId?: string;
+  // Several records of a database, each a chapter of its own, in this
+  // order (the server-side PDF, #1205): the given ones (a selection), or
+  // those a view shows – its filters, sorts and search, on the server.
+  rowIds?: string[];
+  view?: { id: string; query?: string };
+  // The tags and properties of document pages (and the cover of records),
+  // for the formats that show them apart from the text (#1205).
+  meta?: boolean;
   // How many pages one export may hold, and the format's name for the error.
   maxPages: number;
   format: string;
@@ -69,6 +80,13 @@ export type ExportPage = {
   cover: string | null;
   // Who made a cover from the image library (#831, lib/cover-credit.ts).
   coverCredit?: CoverCredit | null;
+  // With `meta` (#1205): a record of a database (its id), the document
+  // without the property table that `html` starts with, the properties as
+  // name and text, and the page's tags.
+  rowId?: string;
+  body?: string;
+  properties?: { name: string; value: string }[];
+  tags?: string[];
 };
 export type ExportFileInfo = { id: string; name: string; mime: string; ext: string };
 export type ExportFile = ExportFileInfo & { bytes: Buffer };
@@ -100,6 +118,8 @@ export function withExportLookups<T>(content: CollectedExport, render: (content:
   const { fileInfo, file, readable, pageUrl, boardSvg, ink, ...data } = content;
   return withLookups<ExportLookups, T>({ fileInfo, file, readable, pageUrl, boardSvg, ink }, (lookups) => render({ ...data, ...lookups }));
 }
+// Records chosen one by one or through a view (#1205).
+export const MAX_CHOSEN_ROWS = PDF_MAX_RECORDS;
 const MAX_FILE_BYTES = 25 * 1024 * 1024,
   MAX_TOTAL_BYTES = 100 * 1024 * 1024,
   MAX_ROWS = 5000;
@@ -148,6 +168,12 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   }
   if (options.rowId && (root?.kind !== "database" || options.children))
     throw new HttpError(400, "Nur ein Eintrag einer Datenbank.");
+  if ((options.rowIds || options.view) && (root?.kind !== "database" || options.children || options.rowId))
+    throw new HttpError(400, "Nur Einträge einer Datenbank.");
+  // The records of a view, in its order, as this person sees them.
+  const chosenRows = options.view ? await viewRowIds(user, root!.id, options.view.id, options.view.query) : options.rowIds;
+  if (chosenRows && chosenRows.length > MAX_CHOSEN_ROWS)
+    throw new HttpError(413, `Bitte höchstens ${MAX_CHOSEN_ROWS.toLocaleString("de-DE")} Einträge je ${options.format}-Export auswählen.`);
   const workspaceId = space ? space.workspace_id : root!.workspace_id;
   const locked = await lockedPageIds(user, workspaceId);
   const visible = await filterAsync(await all<Page>(
@@ -322,7 +348,17 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   const embedMemo = new Map();
   const expand = async (host: Page, html: string) => await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo);
   let name = space ? space.name : root!.title;
-  const pages = await mapAsync(selected, async ({ page, depth }): Promise<ExportPage> => {
+  // Tags and properties of a document page (#1205), as text.
+  const pageMeta = async (page: Page) => {
+    if (!options.meta) return {};
+    const front = await metaFrontmatter(page.id, (uid) => members.get(uid));
+    const tags = Array.isArray(front.tags) ? front.tags.map(String) : [];
+    const properties = Object.entries(front)
+      .filter(([key]) => key !== "tags")
+      .map(([key, value]) => ({ name: key, value: Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? ct("Ja", "Yes") : ct("Nein", "No")) : String(value) }));
+    return { tags, properties };
+  };
+  const pages = (await mapAsync(selected, async ({ page, depth }): Promise<ExportPage | ExportPage[]> => {
     // A cropped or turned cover (#804) as the address the server draws.
     const cover = page.cover.startsWith("/api/files/") && await fileInfo(page.cover) ? viewSource(page.cover, splitViewSource(page.cover).view, "?") : null;
     if (page.kind === "whiteboard") return { page, depth, title: page.title, html: "", svg: await boardSvg(page.id), cover };
@@ -341,13 +377,21 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     if (page.kind === "notebook") return { page, depth, title: page.title, html: await notebookExportHtml(page), svg: null, cover };
     // Query blocks (#808) as their results for this person, at export time.
     if (page.kind === "document" || page.kind === "journal" || page.kind === "workflow")
-      return { page, depth, title: page.title, html: await expandPageBlocks(user, page, await expand(page, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "")), svg: null, cover };
+      return { page, depth, title: page.title, html: await expandPageBlocks(user, page, await expand(page, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "")), svg: null, cover, ...(await pageMeta(page)) };
     // A database: its records as a table, then every record's document.
     // Properties hidden from this person are left out (lib/field-access.ts).
     const schema = await readableDatabase(user, page, await database(page.id)),
       fields = schema.fields,
       related = await relatedData(user, page),
-      visibleRecords = (await visibleRows(user, page, await rows(page.id))).filter((row) => !options.rowId || row.id === options.rowId);
+      readableRecords = await visibleRows(user, page, await rows(page.id));
+    // Only the chosen records, in the chosen order; records the person
+    // may not see are left out (also when named).
+    const byId = new Map(readableRecords.map((row) => [row.id, row]));
+    const visibleRecords = options.rowId
+      ? readableRecords.filter((row) => row.id === options.rowId)
+      : chosenRows && page.id === root?.id
+        ? [...new Set(chosenRows)].flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []))
+        : readableRecords;
     if (options.rowId && !visibleRecords.length) throw new HttpError(404, "Datensatz fehlt.");
     rowCount += visibleRecords.length;
     if (rowCount > MAX_ROWS) throw new HttpError(413, `Bitte höchstens ${MAX_ROWS.toLocaleString("de-DE")} Datensätze je ${options.format}-Export auswählen.`);
@@ -361,27 +405,45 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     });
     const cell = (text: string) => escaped(text).replace(/\n/g, "<br>");
     let html = "";
-    if (options.rowId) {
-      const record = records[0];
-      name = record.title;
+    // A record as a page: its properties as a table, then its document.
+    const recordPage = async (record: (typeof records)[number]): Promise<ExportPage> => {
       // The properties in the record page's order (#305).
       const listed = orderRecordFields(fields.map((field, index) => ({ id: field.id, name: field.name, value: record.values[index] })), schema.recordLayout?.order);
-      html =
+      const html =
         `<table><tr><th>${escaped(ct("Eigenschaft", "Property"))}</th><th>${escaped(ct("Wert", "Value"))}</th></tr>` +
         listed.map((field) => `<tr><td>${cell(field.name)}</td><td>${cell(field.value)}</td></tr>`).join("") +
         `</table>` +
         record.body;
-      return { page, depth, title: record.title, html, svg: null, cover };
+      if (!options.meta) return { page, depth, title: record.title, html, svg: null, cover };
+      // The record's own cover (#1205), when the person may see the file.
+      const own = String(record.row.cover || "");
+      const rowCover = own.startsWith("/api/files/") && (await fileInfo(own)) ? viewSource(own, splitViewSource(own).view, "?") : null;
+      return {
+        page,
+        depth,
+        title: record.title,
+        html,
+        svg: null,
+        cover: rowCover,
+        rowId: record.row.id,
+        body: record.body,
+        properties: listed.filter((field) => field.id !== fields[0]?.id).map((field) => ({ name: field.name, value: field.value })),
+      };
+    };
+    if (options.rowId) {
+      name = records[0].title;
+      return await recordPage(records[0]);
     }
+    if (chosenRows && page.id === root?.id) return await mapAsync(records, recordPage);
     html =
       `<table><tr>${fields.map((field) => `<th>${cell(field.name)}</th>`).join("")}</tr>` +
       records.map((record) => `<tr>${record.values.map((value) => `<td>${cell(value)}</td>`).join("")}</tr>`).join("") +
       `</table>`;
     for (const record of records) if (record.body) html += `<h2>${escaped(record.title)}</h2>${record.body}`;
     return { page, depth, title: page.title, html, svg: null, cover };
-  });
+  })).flat();
   // Covers from the image library (#831) keep their attribution.
-  for (const entry of pages) if (entry.cover) entry.coverCredit = await fileCredit(imageFileId(entry.page.cover));
+  for (const entry of pages) if (entry.cover) entry.coverCredit = await fileCredit(imageFileId(entry.rowId ? entry.cover : entry.page.cover));
   const ink = async (pageId: string, attrs: { id?: unknown; height?: unknown; paper?: unknown }) => {
     const page = await readable(pageId);
     return page && !locked.has(page.id) ? (await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {})) : null;
