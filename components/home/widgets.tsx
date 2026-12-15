@@ -42,7 +42,7 @@ import { formatNumber } from "@/lib/field-format";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { notificationLine } from "@/lib/notification-display";
-import { formatDateValueHere } from "@/lib/clock";
+import { formatDateValueHere } from "@/lib/clock-date";
 import { notificationUrl, parsePageLocation, type PageLocation } from "@/lib/page-location";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { dueLabel, dueState } from "@/lib/task-due";

@@ -3,7 +3,8 @@
 // asks for something first), compact rows with the person or the type,
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
-import { formatDateTime, formatDateValueHere } from "@/lib/clock";
+import { formatDateTime } from "@/lib/clock";
+import { formatDateValueHere } from "@/lib/clock-date";
 import { useClockVersion } from "@/lib/use-clock";
 import { Fragment, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
