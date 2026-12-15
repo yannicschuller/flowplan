@@ -21,9 +21,13 @@ const fileCell = z
 export const fileUrls = fileCell.parse;
 // Rewrites every reference while keeping the stored shape.
 export function mapFileCell<T>(value: T, map: (url: string) => string) {
-  if (typeof value === "string") return value ? map(value) : value;
+  const text = z.string().safeParse(value);
+  if (text.success) return text.data ? map(text.data) : text.data;
   if (Array.isArray(value))
-    return value.map((v) => (typeof v === "string" ? map(v) : v));
+    return value.map((v) => {
+      const url = z.string().safeParse(v);
+      return url.success ? map(url.data) : v;
+    });
   return value;
 }
 export function fileLabel(url: string, names: ReadonlyMap<string, string>) {

@@ -23,6 +23,8 @@ import type { JsonValue } from "@/modules/shared/json-value";
 import type { ChannelSummary } from "./chat";
 import { badgeOf } from "./chat-client";
 import { SIDEBAR_TABS, type SidebarTab, type SidebarTabLayout } from "@/modules/shared/sidebar-tab-types";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 export { SIDEBAR_TABS, type SidebarTab, type SidebarTabLayout } from "@/modules/shared/sidebar-tab-types";
 
 export const SIDEBAR_TAB_KEY = "flowplan.sidebar-tab";
@@ -42,19 +44,19 @@ export const DEFAULT_SIDEBAR_TAB_LAYOUT: SidebarTabLayout = { order: [...SIDEBAR
 export function sidebarTabLayoutOf(value: JsonValue | undefined): SidebarTabLayout {
   let order: JsonValue[] = [],
     hidden: JsonValue[] = [];
-  if (typeof value === "string") {
-    for (const part of value.split(",")) {
+  const text = z.string().safeParse(value);
+  const stored = storedObject.safeParse(value).data;
+  if (text.success) {
+    for (const part of text.data.split(",")) {
       const off = part.startsWith("-");
       const id = off ? part.slice(1) : part;
       order.push(id);
       if (off) hidden.push(id);
     }
-  } else if (value && typeof value === "object") {
-    if (!Array.isArray(value)) {
-      if (Array.isArray(value.order)) order = value.order;
-      if (Array.isArray(value.hidden)) hidden = value.hidden;
-    }
-  } else return { order: [...DEFAULT_SIDEBAR_TAB_LAYOUT.order], hidden: [...DEFAULT_SIDEBAR_TAB_LAYOUT.hidden] };
+  } else if (stored) {
+    if (Array.isArray(stored.order)) order = stored.order;
+    if (Array.isArray(stored.hidden)) hidden = stored.hidden;
+  } else if (!Array.isArray(value)) return { order: [...DEFAULT_SIDEBAR_TAB_LAYOUT.order], hidden: [...DEFAULT_SIDEBAR_TAB_LAYOUT.hidden] };
   const seen: SidebarTab[] = [];
   for (const id of order) if (isSidebarTab(id) && !seen.includes(id)) seen.push(id);
   // A tab the stored order does not know (added later) follows at the end.
@@ -107,7 +109,7 @@ export function setSidebarTabShown(layout: SidebarTabLayout, tab: SidebarTab, sh
 export function moveSidebarTab(layout: SidebarTabLayout, tab: SidebarTab, shown: readonly SidebarTab[], step: -1 | 1 | { to: SidebarTab }): SidebarTabLayout {
   const from = shown.indexOf(tab);
   if (from < 0) return layout;
-  const target = typeof step === "number" ? shown[from + step] : step.to;
+  const target = step === -1 || step === 1 ? shown[from + step] : step.to;
   if (!target || target === tab || !shown.includes(target)) return layout;
   const right = shown.indexOf(target) > from;
   const order = layout.order.filter((x) => x !== tab);

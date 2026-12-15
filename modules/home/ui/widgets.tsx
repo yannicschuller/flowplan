@@ -61,6 +61,7 @@ import { taskTicked } from "@/modules/notifications/task-done-sound-client";
 import type { TimeTarget } from "@/modules/home/time-targets";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, longDate, relativeTime, trackedTime } from "@/modules/ui/ui/format";
+import { z } from "zod";
 
 // ---- What the widgets get from the start page ----
 
@@ -1246,7 +1247,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
       : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`);
     // #1107: "Rückgängig" like a view's ▶️ or the record's Start (#1030):
     // the new timer goes and the one it stopped runs on.
-    const entryId = typeof result.entryId === "string" ? result.entryId : undefined;
+    const entryId = z.string().safeParse(result.entryId).data;
     if (entryId) offerUndoStart(t, { pageId: target.pageId, entryId, title: target.title, text }, env.reload);
     else env.notify(text);
   };

@@ -72,6 +72,11 @@ export function frontmatterAliases(data: Frontmatter): string[] {
   const values = Object.entries(data)
     .filter(([key]) => ["aliases", "alias"].includes(key.trim().toLowerCase()))
     .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
-    .flatMap((value) => (typeof value === "string" ? value.split(",") : typeof value === "number" ? [String(value)] : []));
+    .flatMap((value) => {
+      const text = z.string().safeParse(value);
+      if (text.success) return text.data.split(",");
+      const number = anyNumber.safeParse(value);
+      return number.success ? [String(number.data)] : [];
+    });
   return aliasList(values);
 }

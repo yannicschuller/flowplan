@@ -14,6 +14,7 @@
 //
 // Other Obsidian symbols ("[?]", "[!]", "[<]" …) are kept in `symbol`: the
 // task counts as open and is written back with its own symbol.
+import { z } from "zod";
 export const TASK_STATUSES = ["open", "progress", "done", "cancelled", "deferred"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 // The values `status` may hold (open and done are `checked` alone).
@@ -119,12 +120,12 @@ type ContinuedAttrs =
   | null
   | undefined;
 export const isContinuedTask = (attrs: ContinuedAttrs) =>
-  typeof attrs?.journalContinued === "string" && !!attrs.journalContinued && taskStatusOf(attrs) === "cancelled";
+  !!z.string().safeParse(attrs?.journalContinued).data && taskStatusOf(attrs) === "cancelled";
 
 // The day a task was continued on (#469), whatever was done with it on its
 // own day since (#536): the marker stays until it is removed on purpose.
 export const continuedOn = (attrs: ContinuedAttrs): string | null =>
-  typeof attrs?.journalContinued === "string" && /^\d{4}-\d{2}-\d{2}$/.test(attrs.journalContinued) ? attrs.journalContinued : null;
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(attrs?.journalContinued).data ?? null;
 // The state a continued task shows on its day (#536, `journalWas`): stored
 // closed as cancelled for everything that counts, it keeps the look it had
 // when it was continued – open or in progress (or deferred) – or the one

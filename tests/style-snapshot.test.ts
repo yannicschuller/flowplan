@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { diffSnapshots as diffUntyped, load, pinLiveAdmin, save, unexpectedErrors, unknownStates } from "../scripts/style-snapshot.mjs";
 import type { JsonValue } from "../modules/shared/json-value";
+import { z } from "zod";
 
 type SeedSettings = { aiEnabled: unknown; startScreen: unknown; settingsLevel: unknown };
 type Snapshot = { meta: Record<string, never>; states: Record<string, { elements: Record<string, JsonValue> }> };
@@ -105,7 +106,7 @@ test("the administration's live measurements are the same on every run, times ar
   assert.equal(a.server.series.bucketMs, 300000);
   assert.equal(a.server.series.points[0].at, 1);
   assert.equal(a.system.instances[0].seenAt, 7);
-  assert.equal(typeof a.server.series.points[0].cpu, "number");
+  z.number().parse(a.server.series.points[0].cpu);
   const storage = (bytes: number) => ({ checkedAt: "x", local: { database: [{ name: "db", bytes }] } });
   assert.deepEqual(pinLiveAdmin("/api/admin/storage", storage(1)), pinLiveAdmin("/api/admin/storage", storage(2)));
   // Other answers pass unchanged.

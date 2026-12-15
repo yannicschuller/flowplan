@@ -19,6 +19,7 @@ import { RedisClient, encodeCommand, parseReply, parseRedisUrl, type RedisValue 
 import { createPostgresDb, postgresPrepare, postgresTimeouts } from "../modules/platform/db-driver/postgres";
 import { postgresSchema, postgresSessionUrl } from "../modules/platform/db-driver/context";
 import type { JsonValue } from "../modules/shared/json-value";
+import { z } from "zod";
 
 const fake = process.env.FLOWPLAN_TEST_REDIS_URL ? null : await startFakeRedis();
 const redisUrl = process.env.FLOWPLAN_TEST_REDIS_URL || fake!.url;
@@ -232,7 +233,8 @@ function startInstance(name: string, extra: Record<string, string> = {}): Instan
   createInterface({ input: child.stdout }).on("line", (line) => {
     try {
       const message = JSON.parse(line);
-      if (typeof message.leader === "boolean") instance.leader = message.leader;
+      const leader = z.boolean().safeParse(message.leader);
+      if (leader.success) instance.leader = leader.data;
       instance.messages.push(message);
       child.stdout.emit("line");
     } catch {}
@@ -279,10 +281,10 @@ test("two instances: one leader, heartbeats of both, live updates and rate limit
   // connected to the other (server-sent event of its hub).
   const key = `page-${randomBytes(3).toString("hex")}::gen`;
   await b.send({ op: "watch", key });
-  await b.waitFor((m) => typeof m.event === "string" && (m.event).includes('"ready"'));
+  await b.waitFor((m) => z.string().includes('"ready"').safeParse(m.event).success);
   await settle(200);
   await a.send({ op: "publish", key, update: "AAEC" });
-  const event = await b.waitFor((m) => typeof m.event === "string" && (m.event).includes("AAEC"));
+  const event = await b.waitFor((m) => z.string().includes("AAEC").safeParse(m.event).success);
   assert.match(event.event as string, /"type":"update","update":"AAEC"/);
   // Who else has the document open counts across instances
   // (modules/platform/live-audience.ts): b's editor alone, then a's arrives.
@@ -391,24 +393,24 @@ test("Redis away for a while: nothing fails, live updates between instances resu
     await oneLeader([a, b]);
     const key = `page-${tag}::gen`;
     await b.send({ op: "watch", key });
-    await b.waitFor((m) => typeof m.event === "string" && (m.event).includes('"ready"'));
+    await b.waitFor((m) => z.string().includes('"ready"').safeParse(m.event).success);
     await settle(300);
     await a.send({ op: "publish", key, update: "AAE1" });
-    await b.waitFor((m) => typeof m.event === "string" && (m.event).includes("AAE1"));
+    await b.waitFor((m) => z.string().includes("AAE1").safeParse(m.event).success);
     // Gone: publishing still answers (the update itself is in PostgreSQL;
     // the other instance's browsers fetch it with their next check).
     await redis.close();
     await settle(300);
     assert.equal((await a.send({ op: "publish", key, update: "AAE2" })).ok, true);
     await settle(500);
-    assert.ok(!b.messages.some((m) => typeof m.event === "string" && (m.event).includes("AAE2")), "lost while Redis was away");
+    assert.ok(!b.messages.some((m) => z.string().includes("AAE2").safeParse(m.event).success), "lost while Redis was away");
     // Back on the same address: both reconnect and subscribe again.
     redis = await startFakeRedis(port);
     let arrived = false;
     for (let i = 0; i < 60 && !arrived; i++) {
       await a.send({ op: "publish", key, update: `AAE3${i}` });
       await settle(250);
-      arrived = b.messages.some((m) => typeof m.event === "string" && /AAE3\d+/.test(m.event));
+      arrived = b.messages.some((m) => z.string().regex(/AAE3\d+/).safeParse(m.event).success);
     }
     assert.ok(arrived, "live updates flow again");
   } finally {

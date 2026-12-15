@@ -7,6 +7,8 @@
 //
 // Plain functions, no server imports: everything here runs in the browser.
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { CAPTURE_RULES, guessLanguage, SUMMARY_HEADINGS, WRITE_LANGUAGES, type AiLocale, type TextLanguage, type WriteRequest } from "./prompts";
 
 export const DEVICE_LIMITS = {
@@ -250,19 +252,20 @@ export function devicePartPrompt(content: string, part: number, parts: number, l
   };
 }
 
-const clean = (value: JsonValue | undefined, max = 2_000) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+const clean = (value: JsonValue | undefined, max = 2_000) => z.string().safeParse(value).data?.replace(/\s+/g, " ").trim().slice(0, max) ?? "";
 
 // The guided answer as the Markdown of a summary (modules/ai/prompts.ts
 // summaryPrompt: the three sections), so parseSummary, the callout and the
 // checklist work the same.
 export function deviceSummaryMarkdown(json: JsonValue | undefined, language: TextLanguage): string {
   const h = SUMMARY_HEADINGS[language];
-  const value = (json && typeof json === "object" ? json : {}) as { summary?: JsonValue; points?: JsonValue; tasks?: JsonValue };
+  const value = storedObject.safeParse(json).data ?? {};
   const points = (Array.isArray(value.points) ? value.points : []).map((p) => clean(p, 500)).filter(Boolean).slice(0, 8);
   const tasks = (Array.isArray(value.tasks) ? value.tasks : [])
     .map((entry) => {
-      const task = typeof entry === "string" ? clean(entry, 500) : clean((entry as { task?: JsonValue })?.task, 500);
-      const extra = typeof entry === "object" && entry ? [clean((entry as { who?: JsonValue }).who, 100), clean((entry as { due?: JsonValue }).due, 100)].filter(Boolean) : [];
+      const fields = storedObject.safeParse(entry).data;
+      const task = clean(fields ? fields.task : entry, 500);
+      const extra = fields ? [clean(fields.who, 100), clean(fields.due, 100)].filter(Boolean) : [];
       return task ? `${task}${extra.length ? ` (${extra.join(", ")})` : ""}` : "";
     })
     .filter(Boolean)

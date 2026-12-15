@@ -72,7 +72,7 @@ function arrow(view: EditorView, getPos: () => number | undefined, folded: boole
     e.preventDefault();
     e.stopPropagation();
     const pos = getPos();
-    if (typeof pos === "number") toggleFold(view, pos - 1);
+    if (pos !== undefined) toggleFold(view, pos - 1);
   });
   return button;
 }

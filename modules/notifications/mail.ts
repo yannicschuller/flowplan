@@ -27,6 +27,7 @@ import { registerShareMail } from "@/modules/workspaces/share-mail";
 import { mapAsync } from "@/modules/shared/each-async";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
+import { z } from "zod";
 
 export type MailConfig = {
   host: string;
@@ -225,8 +226,9 @@ async function queuedAttachments(value: string | null) {
   const { readUpload } = await import("@/modules/platform/storage");
   const out: { filename: string; content: Buffer; contentType: string }[] = [];
   for (const a of Array.isArray(list) ? list : []) {
-    if (typeof a.file !== "string" || !/^[a-f0-9-]{36}$/i.test(a.file)) continue;
-    const content = await readUpload(a.file);
+    const file = z.string().regex(/^[a-f0-9-]{36}$/i).safeParse(a.file).data;
+    if (file === undefined) continue;
+    const content = await readUpload(file);
     if (content) out.push({ filename: headerSafe(String(a.name || "file")).slice(0, 200) || "file", content, contentType: String(a.mime || "application/octet-stream") });
   }
   return out.length ? out : undefined;
@@ -535,7 +537,7 @@ function threadingOf(mail: { reply_to: string | null; message_id: string | null;
     ...(!!mail.reply_to && { replyTo: mail.reply_to }),
     ...(!!mail.message_id && { messageId: mail.message_id }),
     ...(!!refs.inReplyTo && { inReplyTo: refs.inReplyTo }),
-    ...(Array.isArray(refs.references) && refs.references.length > 0 && { references: refs.references.filter((r) => typeof r === "string") }),
+    ...(Array.isArray(refs.references) && refs.references.length > 0 && { references: refs.references.flatMap((r) => z.string().safeParse(r).data ?? []) }),
   };
 }
 

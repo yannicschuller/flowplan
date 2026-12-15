@@ -10,6 +10,8 @@
 import { isInkFont, type InkFont } from "./fonts";
 import { cleanShape, type InkShape } from "./shapes";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 
 export const INK_FORMAT = "flowplan-ink";
 export const INK_VERSION = 1;
@@ -132,13 +134,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STICKER = /^[a-z][a-z0-9-]{0,39}$/;
 const finite = (n: JsonValue | undefined): n is number => typeof n === "number" && Number.isFinite(n);
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+const ITEM_ID = /^[\w-]{1,40}$/;
+const storedRec = z.object({ id: z.string().regex(ITEM_ID), t: z.number() });
+const storedCrop = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
+const storedSource = z.object({ file: z.string().regex(UUID), page: z.number().min(1).max(100000), title: z.string().optional().catch(undefined) });
+const storedInk = z.object({ pages: z.record(z.string(), z.unknown()) });
 
 // The recording mark of a stored item, or null when it is unusable.
 export function cleanRec(raw: JsonValue | undefined): InkRec | null {
-  if (!raw || typeof raw !== "object") return null;
-  const { id, t } = raw as { id?: JsonValue; t?: JsonValue };
-  if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id) || !finite(t)) return null;
-  return { id, t: Math.round(clamp(t, 0, INK_REC_MAX_MS)) };
+  const rec = storedRec.safeParse(raw).data;
+  if (!rec) return null;
+  return { id: rec.id, t: Math.round(clamp(rec.t, 0, INK_REC_MAX_MS)) };
 }
 const withRec = (raw: Record<string, JsonValue | undefined>) => {
   const rec = cleanRec(raw.rec);
@@ -163,10 +169,10 @@ export function inkId() {
 
 // One item as stored, or null when it is unusable.
 export function cleanItem(raw: JsonValue | undefined): InkItem | null {
-  if (!raw || typeof raw !== "object") return null;
-  const item = raw as Record<string, JsonValue | undefined>;
-  const id = typeof item.id === "string" && /^[\w-]{1,40}$/.test(item.id) ? item.id : inkId();
-  const color = typeof item.color === "string" && COLOR.test(item.color) ? item.color.toLowerCase() : "#1f1f1f";
+  const item = storedObject.safeParse(raw).data;
+  if (!item) return null;
+  const id = z.string().regex(ITEM_ID).safeParse(item.id).data ?? inkId();
+  const color = z.string().regex(COLOR).safeParse(item.color).data?.toLowerCase() ?? "#1f1f1f";
   if (item.type === "pen" || item.type === "highlighter") {
     if (!Array.isArray(item.points) || !finite(item.width)) return null;
     const points: number[] = [];
@@ -181,7 +187,8 @@ export function cleanItem(raw: JsonValue | undefined): InkItem | null {
     return { id, type: item.type, color, width: round2(clamp(item.width, 0.1, 200)), points, ...(!!figure && { shape: figure }), ...withRec(item) };
   }
   if (item.type === "text") {
-    if (typeof item.text !== "string" || !item.text.trim() || !finite(item.x) || !finite(item.y) || !finite(item.size)) return null;
+    const text = z.string().safeParse(item.text).data;
+    if (!text?.trim() || !finite(item.x) || !finite(item.y) || !finite(item.size)) return null;
     return {
       id,
       type: "text",
@@ -189,7 +196,7 @@ export function cleanItem(raw: JsonValue | undefined): InkItem | null {
       size: round2(clamp(item.size, 2, 400)),
       x: round2(clamp(item.x, -1e5, 1e5)),
       y: round2(clamp(item.y, -1e5, 1e5)),
-      text: item.text.slice(0, INK_LIMITS.textLength),
+      text: text.slice(0, INK_LIMITS.textLength),
       ...(isInkFont(item.font) && { font: item.font }),
       ...cleanTextLook(item),
       ...(finite(item.rotation) && !!normalRotation(item.rotation) && { rotation: normalRotation(item.rotation) }),
@@ -201,8 +208,8 @@ export function cleanItem(raw: JsonValue | undefined): InkItem | null {
 }
 
 function cleanImage(item: Record<string, JsonValue | undefined>, id: string): InkImage | null {
-  const file = typeof item.file === "string" && UUID.test(item.file) ? item.file.toLowerCase() : undefined;
-  const sticker = !file && typeof item.sticker === "string" && STICKER.test(item.sticker) ? item.sticker : undefined;
+  const file = z.string().regex(UUID).safeParse(item.file).data?.toLowerCase();
+  const sticker = file ? undefined : z.string().regex(STICKER).safeParse(item.sticker).data;
   if ((!file && !sticker) || !finite(item.x) || !finite(item.y) || !finite(item.w) || !finite(item.h)) return null;
   const out: InkImage = {
     id,
@@ -213,13 +220,14 @@ function cleanImage(item: Record<string, JsonValue | undefined>, id: string): In
     h: round2(clamp(item.h, 1, 1e5)),
     ...(file ? { file } : { sticker }),
   };
-  if (sticker && typeof item.color === "string" && COLOR.test(item.color)) out.color = item.color.toLowerCase();
+  const tint = z.string().regex(COLOR).safeParse(item.color).data;
+  if (sticker && tint) out.color = tint.toLowerCase();
   if (finite(item.rotation)) {
     const turn = round2((((item.rotation % 360) + 540) % 360) - 180);
     if (turn) out.rotation = turn;
   }
-  const crop = item.crop as Record<string, JsonValue | undefined> | undefined;
-  if (crop && typeof crop === "object" && finite(crop.x) && finite(crop.y) && finite(crop.w) && finite(crop.h)) {
+  const crop = storedCrop.safeParse(item.crop).data;
+  if (crop) {
     const x = clamp(crop.x, 0, 0.99),
       y = clamp(crop.y, 0, 0.99);
     const w = clamp(crop.w, 0.01, 1 - x),
@@ -235,30 +243,29 @@ function cleanImage(item: Record<string, JsonValue | undefined>, id: string): In
   return out;
 }
 export function cleanSource(raw: JsonValue | undefined): InkSource | null {
-  if (!raw || typeof raw !== "object") return null;
-  const { file, page, title } = raw as Record<string, JsonValue | undefined>;
-  if (typeof file !== "string" || !UUID.test(file) || !finite(page) || page < 1 || page > 100000) return null;
-  const name = typeof title === "string" ? title.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200) : "";
-  return { file: file.toLowerCase(), page: Math.floor(page), title: name || "PDF" };
+  const source = storedSource.safeParse(raw).data;
+  if (!source) return null;
+  const name = source.title?.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200) ?? "";
+  return { file: source.file.toLowerCase(), page: Math.floor(source.page), title: name || "PDF" };
 }
 
 // Reads stored ink (an object or its JSON); anything unexpected is dropped.
 // Newer versions keep the item types this version knows.
 export function parseInk(value: JsonValue | undefined): InkDoc {
   let raw = value;
-  if (typeof raw === "string") {
+  const text = z.string().safeParse(raw);
+  if (text.success) {
     try {
-      raw = raw ? JSON.parse(raw) : null;
+      raw = text.data ? JSON.parse(text.data) : null;
     } catch {
       raw = null;
     }
   }
   const doc = emptyInk();
-  if (!raw || typeof raw !== "object") return doc;
-  const pages = (raw as { pages?: unknown }).pages;
-  if (!pages || typeof pages !== "object" || Array.isArray(pages)) return doc;
+  const pages = storedInk.safeParse(raw).data?.pages;
+  if (!pages) return doc;
   let count = 0;
-  for (const [key, list] of Object.entries(pages as Record<string, JsonValue | undefined>)) {
+  for (const [key, list] of Object.entries(pages)) {
     if (!KEY.test(key) || !Array.isArray(list) || ++count > INK_LIMITS.pages) continue;
     let images = 0;
     const items = list

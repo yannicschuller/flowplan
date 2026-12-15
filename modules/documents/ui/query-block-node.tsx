@@ -26,8 +26,8 @@ function QueryNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     return open;
   });
   const save = (config: string) => {
-    const pos = typeof getPos === "function" ? getPos() : undefined;
-    if (typeof pos !== "number" || !editor.isEditable) return;
+    const pos = getPos();
+    if (pos === undefined || !editor.isEditable) return;
     const at = editor.state.doc.nodeAt(pos);
     if (at?.type.name !== "queryBlock" || at.attrs.config === config) return;
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, config }));

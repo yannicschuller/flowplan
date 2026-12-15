@@ -19,6 +19,8 @@ import { toPlain } from "@/modules/shared/inline-markdown";
 import { MAX_TEXT, notionColor, type NotionExportNote, type NotionFile, type RichText } from "./notion-blocks";
 import type { Field } from "@/modules/shared/types";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 
 type Json = Record<string, JsonValue | undefined>;
 
@@ -38,10 +40,11 @@ const list = (value: JsonValue | undefined): string[] =>
 const textOf = (value: JsonValue | undefined): string => {
   if (value === null || value === undefined) return "";
   if (Array.isArray(value)) return value.map(textOf).filter(Boolean).join(", ");
-  if (typeof value === "object") {
+  const item = storedObject.safeParse(value);
+  if (item.success) {
     // Checklists: [{ text, done }].
-    const item = value as Json;
-    if (typeof item.text === "string") return `${item.done ? "☑" : "☐"} ${item.text}`;
+    const label = z.string().safeParse(item.data.text);
+    if (label.success) return `${item.data.done ? "☑" : "☐"} ${label.data}`;
     return JSON.stringify(value);
   }
   return toPlain(String(value));
@@ -131,8 +134,10 @@ function numberFormat(format: string | undefined) {
 
 // Notion wants a date or an ISO date-time with an offset; a local time
 // without one is taken as it reads.
-function dateValue(value: JsonValue | undefined) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+function dateValue(raw: JsonValue | undefined) {
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}/).safeParse(raw);
+  if (!day.success) return null;
+  const value = day.data;
   // SQLite timestamps of created/edited time: "YYYY-MM-DD HH:MM:SS" in UTC.
   const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(value) ? `${value.replace(" ", "T")}Z` : value;
   return { date: { start: iso } };
@@ -156,7 +161,7 @@ export function propertyValue(field: Field, value: JsonValue | undefined, ctx: P
     }
     case "number":
     case "progress": {
-      const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+      const number = z.number().safeParse(value).data ?? Number(z.string().trim().min(1).safeParse(value).data);
       return Number.isFinite(number) ? { number } : undefined;
     }
     case "select": {

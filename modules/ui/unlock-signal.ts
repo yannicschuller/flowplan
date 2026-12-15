@@ -1,8 +1,8 @@
-import type { z } from "zod";
 // Signals that an unlock ended – of a protected page's space (#950) or of a
 // journal's PIN – for open tabs to switch to the lock screen without a
 // reload (modules/documents/ui/unlock-watch.ts). Kept tiny: lib/ui's requests and the
 // "Sperren" buttons use it on every page.
+import { z } from "zod";
 
 // A request of this tab was answered 423 (locked).
 export const LOCKED_EVENT = "flowplan:locked";
@@ -12,7 +12,7 @@ export type LockedDetail = { url: string; pageId?: string };
 
 export function noteLocked(url: string, body?: z.core.$loose["in"]) {
   if (typeof window === "undefined") return;
-  const pageId = body && typeof body === "object" && typeof (body as { pageId?: unknown }).pageId === "string" ? (body as { pageId: string }).pageId : undefined;
+  const pageId = z.object({ pageId: z.string() }).safeParse(body).data?.pageId;
   window.dispatchEvent(new CustomEvent<LockedDetail>(LOCKED_EVENT, { detail: { url, pageId } }));
 }
 
@@ -48,7 +48,8 @@ export function shieldWatch(data: Shielded | null | undefined) {
   if (data.protection) {
     keys.push(`protected:${data.protection.spaceId}`);
     ids.push(data.protection.rootId);
-    if (typeof data.protection.until === "number") ends.push(data.protection.until);
+    const until = z.number().safeParse(data.protection.until).data;
+    if (until !== undefined) ends.push(until);
   }
   if (data.journalUnlock) {
     keys.push(`journal:${data.journalUnlock.journalId}`);

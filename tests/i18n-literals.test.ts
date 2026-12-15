@@ -23,7 +23,8 @@ const files = (dir: string, ext: RegExp): string[] =>
   );
 // modules/<module>/ui/… holds what was components/, the rest of a module what was lib/.
 const isUi = (file: string) => file.split(/[\\/]/)[2] === "ui";
-const astNode = z.custom<Node>((value) => z.util.isObject(value) && typeof value.type === "string");
+const typedNode = z.object({ type: z.string() });
+const astNode = z.custom<Node>((value) => typedNode.safeParse(value).success);
 function walk<T>(node: T, visit: (node: Node, parents: Node[]) => void, parents: Node[] = []) {
   const n = astNode.safeParse(node).data;
   if (!n) return;

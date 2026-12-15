@@ -49,14 +49,14 @@ export function drawioNodeView(onEdit: (target: DrawioTarget) => void) {
         const dom = document.createElement("div");
         dom.className = "drawio-block";
         dom.contentEditable = "false";
-        const position = () => (typeof getPos === "function" ? getPos() : undefined);
+        const position = () => getPos();
         const edit = () => {
           if (!editor.isEditable || !drawioEditor()) return;
           onEdit({ xml: String(current.attrs.xml || ""), getPos: position });
         };
         const remove = () => {
           const pos = position();
-          if (typeof pos !== "number" || !editor.isEditable) return;
+          if (pos === undefined || !editor.isEditable) return;
           const at = editor.state.doc.nodeAt(pos);
           if (at?.type.name === "drawioBlock") editor.view.dispatch(editor.state.tr.delete(pos, pos + at.nodeSize));
         };
@@ -209,8 +209,8 @@ export function DrawioEditorDialog({
       if (!editor?.isEditable) return fail(t("Das Dokument kann nicht bearbeitet werden.", "The document cannot be edited."));
       if (target.getPos) {
         const pos = nodeTargetPosition(editor.state, target, opened);
-        const node = typeof pos === "number" ? editor.state.doc.nodeAt(pos) : null;
-        if (typeof pos !== "number" || node?.type.name !== "drawioBlock" || node.attrs.xml !== target.xml)
+        const node = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+        if (pos === undefined || node?.type.name !== "drawioBlock" || node.attrs.xml !== target.xml)
           return fail(
             t(
               "Dieses Diagramm wurde inzwischen geändert oder gelöscht. Deine Änderungen sind noch in draw.io geöffnet – exportiere sie dort, bevor du schließt.",

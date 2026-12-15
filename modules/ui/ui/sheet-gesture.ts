@@ -60,7 +60,7 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
 
   const presented = () => {
     const media = options().media;
-    return !media || (typeof matchMedia === "function" && matchMedia(media).matches);
+    return !media || (typeof globalThis.matchMedia === "function" && matchMedia(media).matches);
   };
   // A transform makes the sheet the box that position: fixed inside it
   // refers to, scrolled with its content: what is fixed to the screen in it

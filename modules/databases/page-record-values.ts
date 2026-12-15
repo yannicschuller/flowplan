@@ -23,6 +23,7 @@ import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown"
 import { validDateValue } from "@/modules/shared/date-values";
 import { csvListValues } from "@/modules/shared/cell-text";
 import { fileIdOf } from "@/modules/shared/file-cells";
+import { z } from "zod";
 
 // One value a page brings.
 export type PageValue = {
@@ -131,18 +132,20 @@ function optionsFor(field: Field, wanted: string[], ctx: ValueContext): { values
 export async function convertPageValue(field: Field, fields: Field[], source: PageValue, ctx: ValueContext): Promise<Converted | null> {
   const text = source.text.trim();
   const same = source.type === field.type && source.value !== undefined && source.value !== null;
+  const storedText = z.string().safeParse(source.value).data;
   switch (field.type) {
     case "text": {
       // A record's value as it was; a page property's plain text escaped.
-      if (same && source.from === "list" && typeof source.value === "string") return { value: source.value };
+      if (same && source.from === "list" && storedText !== undefined) return { value: storedText };
       if (!text) return null;
       // The list shows a record's text as stored.
       return { value: source.from === "property" && isFormattedText(field, fields) ? escapeInline(text) : text };
     }
     case "phone":
-      return text ? { value: typeof source.value === "string" && typed(source, "phone", "text") ? source.value : text } : null;
+      return text ? { value: storedText !== undefined && typed(source, "phone", "text") ? storedText : text } : null;
     case "number": {
-      if (typeof source.value === "number" && Number.isFinite(source.value)) return { value: source.value };
+      const stored = z.number().safeParse(source.value);
+      if (stored.success) return { value: stored.data };
       const n = numberFrom(text);
       return n === null ? null : { value: n };
     }
@@ -152,7 +155,8 @@ export async function convertPageValue(field: Field, fields: Field[], source: Pa
       return { value: field.noTime ? value.slice(0, 10) : value };
     }
     case "checkbox": {
-      if (typeof source.value === "boolean") return { value: source.value };
+      const stored = z.boolean().safeParse(source.value);
+      if (stored.success) return { value: stored.data };
       const b = booleanFrom(text);
       return b === null ? null : { value: b };
     }
@@ -188,11 +192,11 @@ export async function convertPageValue(field: Field, fields: Field[], source: Pa
       return { value: field.multiPerson ? unique : unique[0] };
     }
     case "url": {
-      const value = typed(source, "url", "text") && typeof source.value === "string" ? source.value.trim() : text;
+      const value = typed(source, "url", "text") && storedText !== undefined ? storedText.trim() : text;
       return value && URL_TEXT.test(value) ? { value } : null;
     }
     case "email": {
-      const value = typed(source, "email", "text") && typeof source.value === "string" ? source.value.trim() : text;
+      const value = typed(source, "email", "text") && storedText !== undefined ? storedText.trim() : text;
       return EMAIL.test(value) ? { value } : null;
     }
     case "relation": {
@@ -305,11 +309,14 @@ export function carriedList(doc: Json): ListItem[] | null {
         .map((p) => (p.type === "text" ? p.text || "" : p.type === "pageLink" ? String(p.attrs?.title ?? "") : p.type === "hardBreak" ? "\n" : ""))
         .join("")
         .trim(),
-      links: rest.flatMap((p) =>
-        p.type === "pageLink" && typeof p.attrs?.href === "string"
-          ? [p.attrs.href]
-          : (p.marks || []).filter((m) => m.type === "link" && typeof m.attrs?.href === "string").map((m) => String(m.attrs!.href)),
-      ),
+      links: rest.flatMap((p) => {
+        const href = z.string().safeParse(p.attrs?.href);
+        if (p.type === "pageLink" && href.success) return [href.data];
+        return (p.marks || []).flatMap((m) => {
+          const link = z.string().safeParse(m.attrs?.href);
+          return m.type === "link" && link.success ? [link.data] : [];
+        });
+      }),
     });
   }
   return items;

@@ -5,7 +5,7 @@
 // the personal settings and the resolver pick it up from this list.
 //
 // Safe for the browser: no server imports.
-import type { z } from "zod";
+import { z } from "zod";
 
 // i18n-table: 1 – [German, English] pairs
 export const AI_FEATURES = [
@@ -165,7 +165,7 @@ export const REASONING_EFFORT_MAX = 32;
 export const REASONING_EFFORT_PATTERN = /^[a-z_-]+$/;
 // The value to send, or "" for none (not set or not a valid token).
 export const reasoningEffortValue = (raw: z.JSONType | undefined) => {
-  const value = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  const value = z.string().safeParse(raw).data?.trim().toLowerCase() ?? "";
   return value.length <= REASONING_EFFORT_MAX && REASONING_EFFORT_PATTERN.test(value) ? value : "";
 };
 

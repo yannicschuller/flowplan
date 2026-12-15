@@ -21,6 +21,7 @@
 // Client-safe (no server imports).
 import { cellText } from "@/modules/shared/cell-text";
 import type { Field, Row } from "@/modules/shared/types";
+import { z } from "zod";
 
 // One collator, as modules/database-model/database.ts uses.
 const collator = new Intl.Collator("de", { numeric: true });
@@ -46,7 +47,7 @@ export function optionKey(positions: Map<string, number>, value: Row["cells"][st
     unknown: string[] = [];
   for (const item of items) {
     if (item === null || item === undefined || item === "") continue;
-    const text = typeof item === "string" ? item : cellText(item);
+    const text = z.string().safeParse(item).data ?? cellText(item);
     const at = positions.get(text);
     if (at !== undefined) known.push(at);
     else unknown.push(text);

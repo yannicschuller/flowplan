@@ -19,7 +19,7 @@
 //
 // No server-only imports: the menu builds the links in the page.
 export { FEEDBACK_TARGETS, type FeedbackTarget, type FeedbackView } from "@/modules/shared/feedback-types";
-import type { z } from "zod";
+import { z } from "zod";
 import { DISCORD_URL } from "@/modules/instance/about";
 import { ISSUE_REPOSITORY } from "@/modules/platform/error-report";
 
@@ -54,7 +54,7 @@ export { DISCORD_URL };
 // URL, a host name like "intranet.example.org") are dropped; at most
 // `max` characters, cut at a word.
 export function cleanDiagnostic(value: z.JSONType | undefined, max = FEEDBACK_FIELD_MAX): string {
-  const words = (typeof value === "string" ? value : "")
+  const words = (z.string().safeParse(value).data ?? "")
     .replace(/[^\p{L}\p{N} ._+\-(),@:/]/gu, " ")
     .split(/\s+/)
     .filter(Boolean)
@@ -69,8 +69,8 @@ export function cleanDiagnostic(value: z.JSONType | undefined, max = FEEDBACK_FI
   return text;
 }
 
-const cleanVersion = (value: z.JSONType | undefined) => (typeof value === "string" && /^[0-9A-Za-z.+-]{1,40}$/.test(value) ? value : "");
-const cleanCommit = (value: z.JSONType | undefined) => (typeof value === "string" && /^[0-9a-f]{7,40}$/.test(value) ? value.slice(0, 7) : "");
+const cleanVersion = (value: z.JSONType | undefined) => z.string().regex(/^[0-9A-Za-z.+-]{1,40}$/).safeParse(value).data ?? "";
+const cleanCommit = (value: z.JSONType | undefined) => z.string().regex(/^[0-9a-f]{7,40}$/).safeParse(value).data?.slice(0, 7) ?? "";
 const cleanChannel = (value: z.JSONType | undefined) => (value === "beta" || value === "release" ? value : "");
 
 /* ---------- The kind of page ---------- */
@@ -169,7 +169,7 @@ type PrefillField = { id: string; name: string; type: string; options?: string[]
 type Params = { get(name: string): string | null } | Record<string, string | string[] | undefined>;
 const param = (params: Params, name: string): string => {
   const value = typeof (params as { get?: unknown }).get === "function" ? (params as { get(name: string): string | null }).get(name) : (params as Record<string, string | string[] | undefined>)[name];
-  return typeof value === "string" ? value : "";
+  return Array.isArray(value) ? "" : (value ?? "");
 };
 
 // The answers a feedback link fills in: only with "feedback=bug|idea",

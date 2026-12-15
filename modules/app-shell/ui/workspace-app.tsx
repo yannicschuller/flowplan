@@ -188,6 +188,7 @@ import {
   ListChecks,
   LockKey,
 } from "@phosphor-icons/react";
+import { z } from "zod";
 import { SidebarMore, type SidebarTool } from "./sidebar-tools";
 import { FeedbackSheetPart, feedbackEntries, HelpMenu } from "./help-menu";
 import { feedbackArea, type FeedbackContext } from "@/modules/app-shell/feedback";
@@ -1402,7 +1403,7 @@ export default function WorkspaceApp({
   useSubscription(() => {
     const original = window.fetch;
     window.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const url = input instanceof URL ? input.href : input instanceof Request ? input.url : input;
       // Signed out: answered here, without knocking at the server again.
       if (heldBySession(url)) return new Response(JSON.stringify({ error: "Bitte melde dich an." }), { status: 401, headers: { "Content-Type": "application/json" } });
       const response = await original(input, init);
@@ -1544,17 +1545,20 @@ export default function WorkspaceApp({
       // A page made offline that the server does not have yet (#370): a
       // new title or icon goes along with it, deleting it discards it,
       // records wait behind it in the queue; anything else needs it created.
-      const localTarget = typeof b.pageId === "string" ? localWaiting(b.pageId) : null;
-      if (localTarget && typeof b.pageId === "string") {
+      const targetId = z.string().safeParse(b.pageId).data;
+      const localTarget = targetId !== undefined ? localWaiting(targetId) : null;
+      if (localTarget && targetId !== undefined) {
         const patch = (b.patch || {}) as Record<string, unknown>;
         if (b.action === "page.update" && Object.keys(patch).every((k) => k === "title" || k === "icon")) {
-          offlineQueue.renamePage(b.pageId, patch);
-          if (dataRef.current?.page.id === b.pageId)
-            setData((d) => (d && d.page.id === b.pageId ? { ...d, page: { ...d.page, ...(typeof patch.title === "string" && !!patch.title.trim() && { title: patch.title }), ...(typeof patch.icon === "string" && { icon: patch.icon }) } } : d));
+          offlineQueue.renamePage(targetId, patch);
+          const title = z.string().safeParse(patch.title).data;
+          const icon = z.string().safeParse(patch.icon).data;
+          if (dataRef.current?.page.id === targetId)
+            setData((d) => (d && d.page.id === targetId ? { ...d, page: { ...d.page, ...(!!title?.trim() && { title }), ...(icon !== undefined && { icon }) } } : d));
           return { ok: true };
         }
         if (b.action === "page.delete") {
-          offlineQueue.discard(b.pageId);
+          offlineQueue.discard(targetId);
           return { ok: true };
         }
         if (isQueueable(b)) return offlineQueue.enqueue(b, rows());

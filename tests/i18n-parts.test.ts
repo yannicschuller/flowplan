@@ -156,7 +156,7 @@ test("translator calls through a property (tRef.current(de, en)) are not left ou
     if (!/\.(current|translate|t|tr|ct)\s*\(/.test(source)) continue;
     const ast = parse(source, { sourceType: "module", plugins: ["typescript", ...(file.endsWith(".tsx") ? (["jsx"] as const) : [])] });
     const visit = <T>(node: T): void => {
-      if (!node || typeof node !== "object") return;
+      if (!(node instanceof Object)) return;
       const n = node as { type?: string; loc?: { start: { line: number } }; callee?: unknown; arguments?: unknown };
       if (n.type === "CallExpression") {
         const callee = n.callee as { type: string; property?: { type: string; name?: string } };

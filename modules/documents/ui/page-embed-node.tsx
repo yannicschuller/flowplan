@@ -40,8 +40,8 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     return open;
   });
   const save = (attrs: Partial<PageEmbedAttrs>) => {
-    const pos = typeof getPos === "function" ? getPos() : undefined;
-    if (typeof pos !== "number" || !editor.isEditable) return;
+    const pos = getPos();
+    if (pos === undefined || !editor.isEditable) return;
     const at = editor.state.doc.nodeAt(pos);
     if (at?.type.name !== "pageEmbed") return;
     const next = { ...at.attrs, pageId: attrs.pageId ?? at.attrs.pageId, sectionId: attrs.blockId ?? at.attrs.sectionId, heading: attrs.heading ?? at.attrs.heading };

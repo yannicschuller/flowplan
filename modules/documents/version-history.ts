@@ -34,7 +34,7 @@ export type { DatabaseChanges, DocumentChanges };
 
 function documentChanges(before: string, after: string): DocumentChanges {
   const result = compareDocuments(before, after);
-  return typeof result === "string"
+  return result === "size" || result === "edits"
     ? { kind: "document", changes: null, words: null, limit: result }
     : { kind: "document", changes: result.changes, words: result.words };
 }

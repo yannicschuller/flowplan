@@ -46,11 +46,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ path: s
     const data = await readFormData(req);
     const file = data.get("file");
     if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
-    const workspaceId = data.get("workspaceId");
-    const brandingId = data.get("brandingId");
+    const workspaceId = z.string().safeParse(data.get("workspaceId")).data;
+    const brandingId = z.string().safeParse(data.get("brandingId")).data;
     return Response.json(
       await uploadBranding(user, {
-        ...(typeof workspaceId === "string" && workspaceId ? { workspaceId } : { brandingId: typeof brandingId === "string" && brandingId ? brandingId : undefined }),
+        ...(workspaceId ? { workspaceId } : { brandingId: brandingId || undefined }),
         slot: data.get("slot"),
         bytes: Buffer.from(await file.arrayBuffer()),
       }),

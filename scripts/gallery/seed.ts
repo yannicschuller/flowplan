@@ -7,6 +7,7 @@ import { seedErrorGroups } from "./errors-seed";
 import { seedCommsStats } from "./comms-seed";
 import { FIXED_TIME } from "../../tests/visual/shared";
 import type { JsonValue } from "../../modules/shared/json-value";
+import { z } from "zod";
 
 // The visual tests' example content (scripts/production-server.mjs, in its
 // English version) plus a page of every kind, a journal day, published
@@ -100,7 +101,7 @@ export async function seedGallery(api: APIRequestContext, origin: string, { fres
         workflowId: base.workflowId,
         documentTitle: (await read(base.documentId)).page.title,
         rowId: rows[0]?.id,
-        rowTitle: typeof rows[0]?.cells?.title === "string" ? rows[0].cells.title : undefined,
+        rowTitle: z.string().safeParse(rows[0]?.cells?.title).data,
       },
       FIXED_TIME,
     );

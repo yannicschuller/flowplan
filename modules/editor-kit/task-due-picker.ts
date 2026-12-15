@@ -179,7 +179,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   // Touch screens: a task with a date gets the popover first, so "Datum
   // entfernen" and the repeat can be reached – the system picker (a sheet
   // on Android, a popover on iOS) would cover it and swallow the tap.
-  if (current && typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+  if (current && typeof globalThis.matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
   input.focus();
   try {
     input.showPicker();

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { DeviceOS } from "@/modules/shared/device-os";
+import { z } from "zod";
 
 // The apps for iPhone, iPad and Android (flowplan-app) put `window.FlowplanApp`
 // into their web view. The page tells the app when something changed, so its
@@ -238,7 +239,8 @@ export function desktopOnMac(
   agent: string = typeof navigator === "undefined" ? "" : navigator.userAgent,
 ): boolean {
   if (!/FlowplanDesktop\//.test(agent)) return false;
-  if (typeof app?.os === "string" && app.os) return app.os === "darwin";
+  const os = z.string().min(1).safeParse(app?.os).data;
+  if (os) return os === "darwin";
   return /\bMacintosh\b|\bMac OS X\b/.test(agent);
 }
 // How the sign-in page offers passkeys in the desktop app: "browser" – the
@@ -293,15 +295,11 @@ export function appPasskeysInBrowser(
 // The device key of the app the page runs in, if it has one (checked; the
 // server checks again). Without one – a browser, or an older app – a
 // password sign-in lasts like a browser's.
+const deviceKeyOf = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/), secret: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/) });
 export function appDeviceKey(
   app: { deviceKey?: unknown } | undefined = nativeApp() ?? desktopApp(),
 ): AppDeviceKey | null {
-  const key = app?.deviceKey as Partial<AppDeviceKey> | undefined;
-  if (!key || typeof key !== "object") return null;
-  const { id, secret } = key;
-  return typeof id === "string" && typeof secret === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(id) && /^[A-Za-z0-9_-]{32,128}$/.test(secret)
-    ? { id, secret }
-    : null;
+  return deviceKeyOf.safeParse(app?.deviceKey).data ?? null;
 }
 export const inDesktopApp = () => typeof navigator !== "undefined" && /FlowplanDesktop\//.test(navigator.userAgent);
 
@@ -448,8 +446,9 @@ export function nativeScan(pageId: string, rowId?: string) {
 // Quick capture in the app's own sheet (flowplan#1042): true when the app
 // took it – the page then opens no dialog of its own.
 export function nativeQuickCapture() {
-  const open = nativeApp()?.quickCapture;
-  if (typeof open !== "function") return false;
+  const app = nativeApp();
+  if (typeof app?.quickCapture !== "function") return false;
+  const open = app.quickCapture;
   try {
     open();
     return true;

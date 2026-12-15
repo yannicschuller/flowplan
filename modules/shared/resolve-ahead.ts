@@ -14,20 +14,24 @@ export type Awaitable<C> = {
   [K in keyof C]: NonNullable<C[K]> extends (...args: infer A) => infer R ? (...args: A) => R | Promise<R> : C[K];
 };
 
+function isLookup<C, V>(value: V): value is V & Lookup<C> {
+  return typeof value === "function";
+}
+
 export async function withLookups<C extends object, T>(lookups: Awaitable<C>, render: (sync: C) => T, rounds = 6): Promise<T> {
   const answers = new Map<string, Answer<C> | null>();
   for (let round = 0; ; round++) {
     const pending: (() => Promise<void>)[] = [];
     const sync = {} as Record<string, unknown>;
     for (const [name, fn] of Object.entries(lookups)) {
-      if (typeof fn !== "function") {
+      if (!isLookup<C, typeof fn>(fn)) {
         sync[name] = fn;
         continue;
       }
       sync[name] = (...args: unknown[]) => {
         const key = `${name}\u0000${JSON.stringify(args)}`;
         if (answers.has(key)) return answers.get(key);
-        const result = (fn as Lookup<C>)(...(args as never[]));
+        const result = fn(...(args as never[]));
         if (!(result instanceof Promise)) {
           answers.set(key, result);
           return result;

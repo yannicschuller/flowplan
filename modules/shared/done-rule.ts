@@ -118,5 +118,6 @@ export function isDone(rule: Awaited<ReturnType<typeof doneRule>>, cells: Record
   if (!rule) return false;
   const value = cells[rule.field.id];
   if (rule.field.type === "checkbox") return value === true;
-  return typeof value === "string" && rule.values.includes(value);
+  const text = z.string().safeParse(value).data;
+  return text !== undefined && rule.values.includes(text);
 }

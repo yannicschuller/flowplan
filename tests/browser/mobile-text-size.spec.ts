@@ -25,7 +25,7 @@ async function smallText(page: Page, scope: string): Promise<Small[]> {
   return page.evaluate(
     ({ scope, allowed, min }) => {
       const out: Small[] = [];
-      const name = (el: Element) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className.trim() ? `.${el.className.trim().split(/\s+/).join(".")}` : ""}`;
+      const name = (el: Element) => `${el.tagName.toLowerCase()}${!(el instanceof SVGElement) && el.className.trim() ? `.${el.className.trim().split(/\s+/).join(".")}` : ""}`;
       const shown = (el: Element) => {
         for (let p: Element | null = el; p; p = p.parentElement) {
           const s = getComputedStyle(p);

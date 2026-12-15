@@ -31,6 +31,7 @@
 // Idempotency-Key (modules/platform/idempotency.ts) makes the offline queue's retries safe.
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { one, transaction } from "@/modules/platform/db";
@@ -208,7 +209,8 @@ function reminderIn(text: string, literal: string[]) {
 // The moment as local wall time: the applied date chip's day and time, else `fallback` (a day).
 function reminderWall(token: ReminderToken, chips: { kind: string; field: unknown; value?: unknown }[], fallback: string | null) {
   const chip = chips.find((c) => c.kind === "date" && c.field);
-  const value = chip && typeof chip.value === "object" && chip.value && "date" in chip.value ? (chip.value as { date: string; time?: string }) : null;
+  const fields = storedObject.safeParse(chip?.value).data;
+  const value = fields && "date" in fields ? (fields as { date: string; time?: string }) : null;
   const base = value ? (value.time ? `${value.date}T${value.time}` : value.date) : fallback;
   return base ? reminderWallTime(base, token.offset) : null;
 }
@@ -226,7 +228,7 @@ function propertyReminder(token: ReminderToken, chips: { kind: string; field: { 
   const chip = chips.find((c) => c.kind === "date" && c.field);
   const property = chip && properties.find((p) => p.id === chip.field!.id && p.type === "date");
   if (!chip || !property) return null;
-  const timed = !property.noTime && !!(chip.value && typeof chip.value === "object" && "time" in chip.value && (chip.value as { time?: string }).time);
+  const timed = !property.noTime && !!storedObject.safeParse(chip.value).data?.time;
   if (!(timed ? TIMED_OFFSETS : ALL_DAY_OFFSETS).includes(token.offset)) return null;
   return { id: property.id, name: property.name };
 }

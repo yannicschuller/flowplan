@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity, View } from "../modules/shared/types";
 import type { JsonValue } from "../modules/shared/json-value";
+import { z } from "zod";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-view-timer-"));
 const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -100,7 +101,7 @@ test("the button starts and stops the record's timer: one per person", async () 
   await act({ action: "time.stop", pageId: db, rowId: b, fieldId: "spent" }, editor);
   assert.equal(await runningTimer(editor), null);
   const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", b))!.cells);
-  assert.equal(typeof cells.spent, "number");
+  z.number().parse(cells.spent);
 });
 
 test("only people who may track time on the record get and use the button", async () => {

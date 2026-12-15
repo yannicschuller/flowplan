@@ -15,7 +15,7 @@ export function themeChoice(): ThemeChoice {
   }
 }
 
-export const systemDark = () => typeof matchMedia === "function" && matchMedia(SYSTEM_DARK).matches;
+export const systemDark = () => typeof globalThis.matchMedia === "function" && matchMedia(SYSTEM_DARK).matches;
 export const isDark = (choice: ThemeChoice) => choice === "dark" || (choice === "system" && systemDark());
 
 // The browser's and the installed app's bars (theme-color, #691): the
@@ -62,7 +62,7 @@ export function setThemeChoice(choice: ThemeChoice) {
 
 // Follows the system while "Automatic" is chosen, and other tabs' choices.
 export function watchTheme(onChange: (dark: boolean, choice: ThemeChoice) => void) {
-  const media = typeof matchMedia === "function" ? matchMedia(SYSTEM_DARK) : null;
+  const media = typeof globalThis.matchMedia === "function" ? matchMedia(SYSTEM_DARK) : null;
   const update = () => {
     const choice = themeChoice();
     onChange(applyTheme(choice), choice);

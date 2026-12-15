@@ -69,7 +69,7 @@ export type Sample = { t: number; y: number };
 // unless that is missing or implausible (not on that clock – off by more
 // than a minute), then the time of handling.
 export function eventTime(timeStamp: number | undefined, now: number): number {
-  return typeof timeStamp === "number" && Number.isFinite(timeStamp) && timeStamp > 0 && Math.abs(now - timeStamp) < 60_000 ? timeStamp : now;
+  return timeStamp !== undefined && Number.isFinite(timeStamp) && timeStamp > 0 && Math.abs(now - timeStamp) < 60_000 ? timeStamp : now;
 }
 export function releaseVelocity(samples: readonly Sample[], window = 100): number {
   if (samples.length < 2) return 0;

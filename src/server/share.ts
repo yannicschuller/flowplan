@@ -7,14 +7,17 @@ import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-sty
 import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style"
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit"
 import { shareWidgets, type ShareNode } from "./share-view"
+import { z } from "zod"
+import { anyNumber } from "@/modules/shared/stored-object"
 
 const widgetNames = new Map<unknown, string>(Object.entries(shareWidgets).map(([name, widget]) => [widget, "@" + name]))
 
 // Project the published page only after access checks and field filtering.
 // Never serialize an element's owner, key or server-side component props.
 export function shareNode(node: ReactNode): ShareNode {
-  if (node == null || typeof node === "boolean") return null
-  if (typeof node === "string" || typeof node === "number") return node
+  if (node == null || node === true || node === false) return null
+  const text = z.union([z.string(), anyNumber]).safeParse(node)
+  if (text.success) return text.data
   if (Array.isArray(node)) return node.map(shareNode)
   if (!isValidElement<{ children?: ReactNode }>(node)) throw new Error("Unexpected public page content")
   const { type } = node
@@ -24,7 +27,7 @@ export function shareNode(node: ReactNode): ShareNode {
   if (type === WorkspaceThemeStyle) return shareNode(WorkspaceThemeStyle(props as Parameters<typeof WorkspaceThemeStyle>[0]))
   if (type === PersonalFontStyle) return shareNode(PersonalFontStyle(props as Parameters<typeof PersonalFontStyle>[0]))
   if (type === CoverCreditLine) return shareNode(CoverCreditLine(props as Parameters<typeof CoverCreditLine>[0]))
-  const element = typeof type === "string" ? type : widgetNames.get(type)
+  const element = z.string().safeParse(type).data ?? widgetNames.get(type)
   if (!element) throw new Error("Unregistered public widget")
   return children === undefined ? { element, props } : { element, props, children: shareNode(children) }
 }

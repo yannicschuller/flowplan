@@ -199,8 +199,8 @@ export const WorkflowButtonView = WorkflowButton.extend<{ pageId: string; worksp
           workspaceId,
           editable: editor.isEditable,
           onConfigure: (attrs) => {
-            const pos = typeof getPos === "function" ? getPos() : undefined;
-            if (typeof pos !== "number" || !editor.isEditable) return;
+            const pos = getPos();
+            if (pos === undefined || !editor.isEditable) return;
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...attrs }));
           },
         });

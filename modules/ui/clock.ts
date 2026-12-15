@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { displayTime, displayDateTime } from "@/modules/shared/display-date";
 import { DEFAULT_CLOCK, clockHours, clockPrefOf, regionalHours24, withClock, type ClockHours, type ClockPref } from "@/modules/shared/clock-pref";
 
@@ -17,7 +17,7 @@ const changed = () => {
 type ClockHost = Window & { FlowplanApp?: { hours24?: z.JSONType }; FlowplanDesktop?: { hours24?: z.JSONType } };
 export function deviceHours24(host: ClockHost | undefined = typeof window === "undefined" ? undefined : window): boolean | null {
   const value = host?.FlowplanApp?.hours24 ?? host?.FlowplanDesktop?.hours24;
-  return typeof value === "boolean" ? value : null;
+  return z.boolean().safeParse(value).data ?? null;
 }
 // The browser's regional format for the language of `tag` (modules/shared/clock-pref.ts
 // regionalHours24; null: no browser, or none for that language).

@@ -416,7 +416,7 @@ test("without the View Transitions API the new view fades in", async ({ page }, 
   await newPage(`Fluss Zwei ${stamp}`);
   await page.goto(`/#page=${first.id}`);
   await expect(page.locator(".split-primary textarea.page-title")).toHaveValue(`Fluss Eins ${stamp}`);
-  expect(await page.evaluate(() => typeof document.startViewTransition)).toBe("undefined");
+  expect(await page.evaluate(() => "startViewTransition" in document)).toBe(false);
   await page.waitForTimeout(500);
   // What <html> said whenever data-view-fade appeared, with the pane's animation.
   await page.evaluate(() => {

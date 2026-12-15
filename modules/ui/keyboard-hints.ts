@@ -57,7 +57,7 @@ function mobileApp() {
   const w = window as { FlowplanApp?: unknown };
   return !!w.FlowplanApp || /FlowplanMobile\//.test(navigator.userAgent);
 }
-const media = (query: string) => typeof matchMedia === "function" && matchMedia(query).matches;
+const media = (query: string) => typeof globalThis.matchMedia === "function" && matchMedia(query).matches;
 
 function compute() {
   const next: KeyboardHints = {

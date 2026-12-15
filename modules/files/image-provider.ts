@@ -4,7 +4,7 @@
 // through the library's fetch (ctx.get), which first checks the address
 // against the provider's allow-list (allowedUrl) and then asks the host
 // through the SSRF-safe fetch, without redirects.
-import type { z } from "zod";
+import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import type { CoverCredit, CoverProvider } from "@/modules/ui/cover-credit";
 
@@ -74,8 +74,12 @@ export function httpsUrl(raw: string) {
   }
   return url.protocol === "https:" && !url.username && !url.password && !url.port ? url : null;
 }
-export const clip = (value: z.JSONType | undefined, max: number) => (typeof value === "string" ? value.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) : "");
-export const size = (value: z.JSONType | undefined) => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
+export const clip = (value: z.JSONType | undefined, max: number) =>
+  (z.string().safeParse(value).data ?? "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .trim()
+    .slice(0, max);
+export const size = (value: z.JSONType | undefined) => Math.max(0, Math.round(z.number().safeParse(value).data ?? 0));
 export function parseJson(answer: LibraryAnswer): z.JSONType {
   try {
     return JSON.parse(answer.data.toString("utf8"));

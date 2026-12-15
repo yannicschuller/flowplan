@@ -64,7 +64,7 @@ async function scrollWithin(page: Page, target: Locator, by: number | "top", ms 
   }, by);
   await page.waitForTimeout(ms);
 }
-const button =(scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
+const button =(scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: !(name instanceof RegExp) });
 const rx = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
 async function readPage(ctx: DemoContext, id: string) {
   return (await ctx.api.get(`/api/pages/${id}`)).json();

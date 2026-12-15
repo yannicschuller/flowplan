@@ -10,6 +10,7 @@ import type { Mark, Node as PMNode } from "@tiptap/pm/model";
 import { isIssueLinkCandidate } from "@/modules/shared/issue-link-url";
 import type { IssueState } from "@/modules/shared/issue-types";
 import { issuePreviewOf, issueStateElement, subscribeIssueLinks } from "./issue-links-store";
+import { z } from "zod";
 
 const statesKey = new PluginKey<DecorationSet>("issueLinkStates");
 function issueStateDecorations(doc: PMNode, label: (state: IssueState) => string) {
@@ -19,7 +20,7 @@ function issueStateDecorations(doc: PMNode, label: (state: IssueState) => string
     let previous: Mark | null = null;
     block.forEach((child, offset) => {
       const link = child.isText ? child.marks.find((mark) => mark.type.name === "link") : undefined;
-      const href = typeof link?.attrs.href === "string" ? link.attrs.href : null;
+      const href = z.string().safeParse(link?.attrs.href).data ?? null;
       if (link && href && isIssueLinkCandidate(href) && !previous?.eq(link)) {
         const result = issuePreviewOf(href);
         if (result && "state" in result) {

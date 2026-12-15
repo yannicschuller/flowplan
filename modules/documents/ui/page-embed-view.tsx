@@ -36,6 +36,7 @@ import {
   type PageEmbedResult,
 } from "@/modules/document-model/page-embed";
 import type { EmbedPage } from "@/modules/documents/ui/embed-page";
+import { z } from "zod";
 
 type T = ReturnType<typeof useT>;
 // The document an embed is drawn with: the read-only renderer the host
@@ -199,7 +200,8 @@ export default function PageEmbedView({
       last = 0;
     const changed = (event: Event) => {
       const detail = (event as CustomEvent<unknown>).detail;
-      const ids = Array.isArray(detail) ? detail : typeof detail === "string" ? [detail] : [];
+      const one = z.string().safeParse(detail).data;
+      const ids = Array.isArray(detail) ? detail : one !== undefined ? [one] : [];
       if (ids.length && !ids.includes(pageId)) return;
       if (timer !== null) return;
       const wait = Math.max(LIVE_DELAY_MS, last + LIVE_GAP_MS - Date.now());

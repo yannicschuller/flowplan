@@ -9,6 +9,10 @@
 // they read fetch()'s. Loaded only when a file is that large.
 import type { Progress } from "@/modules/ui/upload-types";
 import { ensureReadable } from "./unreadable-file";
+import { z } from "zod";
+import { anyNumber } from "@/modules/shared/stored-object";
+
+const uploadStatus = z.object({ size: z.number(), received: anyNumber, partSize: z.number() });
 
 // Which files go in parts: needsParts (modules/ui/upload-progress.ts, 64 MB). The
 // browser specs make small files go in small parts through this global
@@ -87,8 +91,8 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
   if (earlier) {
     const status = await probe(`/api/uploads/${encodeURIComponent(earlier)}`);
     const [metadata] = status?.ok ? await Promise.allSettled([status.json()]) : [];
-    const data = metadata?.status === "fulfilled" ? (metadata.value as { size?: number; received?: number; partSize?: number } | null) : null;
-    if (data?.size === total && typeof data.received === "number" && data.partSize) {
+    const data = metadata?.status === "fulfilled" ? uploadStatus.safeParse(metadata.value).data : undefined;
+    if (data?.size === total && data.partSize) {
       id = earlier;
       partSize = data.partSize;
       received = data.received;
@@ -168,6 +172,6 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
 export function partsOfForm(form: FormData) {
   const file = form.get("file");
   const fields: Record<string, string> = {};
-  for (const [name, value] of form.entries()) if (name !== "file" && typeof value === "string") fields[name] = value;
+  for (const [name, value] of form.entries()) if (name !== "file" && !(value instanceof Blob)) fields[name] = value;
   return { file: file instanceof Blob ? file : null, fields };
 }

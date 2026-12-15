@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 const font = JSON.parse(readFileSync(new URL("./hershey-script.json", import.meta.url), "utf8"));
-const glyph = (c) => typeof font[c] === "object" ? font[c] : null;
+const glyph = (c) => Array.isArray(font[c]) ? font[c] : null;
 function random(seed) {
   let a = seed >>> 0;
   return () => {

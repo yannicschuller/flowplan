@@ -166,7 +166,7 @@ export function ChipPopover({
           }}
         >
           <div className="chip-popover-body">
-            {typeof children === "function"
+            {children instanceof Function
               ? children(() => {
                   setOpen(false);
                   chip?.focus({ preventScroll: true });

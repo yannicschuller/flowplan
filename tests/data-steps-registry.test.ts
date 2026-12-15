@@ -149,5 +149,5 @@ process.stdout.write(JSON.stringify({ opening: openingState().state, steps: data
 
 test("data steps: the test harness registers them (tests/helpers/cleanup.mjs)", async () => {
   const { registeredDataSteps } = await import("../modules/platform/data-steps-registry");
-  assert.equal(typeof registeredDataSteps().runDataSteps, "function");
+  assert.ok(registeredDataSteps().runDataSteps instanceof Function);
 });

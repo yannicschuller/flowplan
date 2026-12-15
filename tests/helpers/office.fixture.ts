@@ -6,7 +6,7 @@ import { ZipFile } from "yazl";
 
 export async function zip(entries: Record<string, string | Buffer>) {
   const z = new ZipFile();
-  for (const [name, content] of Object.entries(entries)) z.addBuffer(typeof content === "string" ? Buffer.from(content) : content, name);
+  for (const [name, content] of Object.entries(entries)) z.addBuffer(Buffer.isBuffer(content) ? content : Buffer.from(content), name);
   z.end();
   const chunks: Buffer[] = [];
   for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
@@ -33,7 +33,7 @@ export type PptSlide = {
   hidden?: boolean;
 };
 const pptPara = (p: PptParagraph) => {
-  const { text, level = 0, bullet } = typeof p === "string" ? { text: p } : p;
+  const { text, level = 0, bullet } = p instanceof Object ? p : { text: p };
   const bu = bullet === "none" ? "<a:buNone/>" : bullet === "char" ? `<a:buChar char="•"/>` : bullet === "num" ? `<a:buAutoNum type="arabicPeriod"/>` : "";
   const runs = text
     .split("\n")
