@@ -7,7 +7,13 @@
 // Opened from the database's export menu and from Settings → Workspace →
 // Print / PDF; only people who may change templates there get it.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { FloppyDisk, Plus, Star, Trash, WarningCircle } from "@phosphor-icons/react";
+import {
+  FloppyDisk,
+  Plus,
+  Star,
+  Trash,
+  WarningCircle,
+} from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, api, reportError } from "./ui";
 import { Select } from "./select";
@@ -26,18 +32,39 @@ export type PdfTemplateItem = {
   version: number;
   canEdit: boolean;
 };
-type Diagnostic = { line: number | null; column: number | null; message: string; severity: "error" | "warning" };
-type Draft = { id?: string; name: string; source: string; logo: string; isDefault: boolean; version?: number; databaseId: string | null };
+type Diagnostic = {
+  line: number | null;
+  column: number | null;
+  message: string;
+  severity: "error" | "warning";
+};
+type Draft = {
+  id?: string;
+  name: string;
+  source: string;
+  logo: string;
+  isDefault: boolean;
+  version?: number;
+  databaseId: string | null;
+};
 const PREVIEW_PAGES = 3;
 const PREVIEW_WIDTH = 280;
 
 // The list of a scope's templates (for the PDF dialog too).
-export async function listPdfTemplates(scope: { workspaceId?: string; databaseId?: string | null }, full = false) {
-  return await api<{ templates: PdfTemplateItem[]; starter: string }>("/api/command", {
-    action: "pdfTemplate.list",
-    ...(scope.databaseId ? { databaseId: scope.databaseId } : { workspaceId: scope.workspaceId }),
-    full,
-  });
+export async function listPdfTemplates(
+  scope: { workspaceId?: string; databaseId?: string | null },
+  full = false,
+) {
+  return await api<{ templates: PdfTemplateItem[]; starter: string }>(
+    "/api/command",
+    {
+      action: "pdfTemplate.list",
+      ...(scope.databaseId
+        ? { databaseId: scope.databaseId }
+        : { workspaceId: scope.workspaceId }),
+      full,
+    },
+  );
 }
 
 export function PdfTemplateEditor({
@@ -67,18 +94,35 @@ export function PdfTemplateEditor({
   const [pages, setPages] = useState(0);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const own = (template: PdfTemplateItem) => (databaseId ? template.databaseId === databaseId : !template.databaseId);
+  const own = (template: PdfTemplateItem) =>
+    databaseId ? template.databaseId === databaseId : !template.databaseId;
 
   const load = useCallback(
     async (select?: string) => {
       const result = await listPdfTemplates({ workspaceId, databaseId }, true);
       setTemplates(result.templates);
       setStarter(result.starter);
-      const mine = result.templates.filter((template) => (databaseId ? template.databaseId === databaseId : !template.databaseId));
+      const mine = result.templates.filter((template) =>
+        databaseId ? template.databaseId === databaseId : !template.databaseId,
+      );
       const chosen = mine.find((template) => template.id === select) || mine[0];
       const next: Draft = chosen
-        ? { id: chosen.id, name: chosen.name, source: chosen.source, logo: chosen.logo, isDefault: chosen.isDefault, version: chosen.version, databaseId: chosen.databaseId }
-        : { name: t("Neue Vorlage", "New template"), source: result.starter, logo: "", isDefault: !!databaseId, databaseId };
+        ? {
+            id: chosen.id,
+            name: chosen.name,
+            source: chosen.source,
+            logo: chosen.logo,
+            isDefault: chosen.isDefault,
+            version: chosen.version,
+            databaseId: chosen.databaseId,
+          }
+        : {
+            name: t("Neue Vorlage", "New template"),
+            source: result.starter,
+            logo: "",
+            isDefault: !!databaseId,
+            databaseId,
+          };
       setDraft(next);
       setSaved(JSON.stringify(next));
     },
@@ -99,13 +143,27 @@ export function PdfTemplateEditor({
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ workspaceId, databaseId, source: draft.source, logo: draft.logo, ...(sample ? { rowId: sample } : {}) }),
+          body: JSON.stringify({
+            workspaceId,
+            databaseId,
+            source: draft.source,
+            logo: draft.logo,
+            ...(sample ? { rowId: sample } : {}),
+          }),
         });
         if (!alive) return;
         if (!response.ok) {
-          const body = (await response.json().catch(() => ({}))) as { error?: string; diagnostics?: Diagnostic[] };
+          const body = (await response.json().catch(() => ({}))) as {
+            error?: string;
+            diagnostics?: Diagnostic[];
+          };
           setDiagnostics(body.diagnostics || []);
-          setPreviewError(body.diagnostics?.length ? "" : serverMessage(body.error) || t("Die Vorschau ist fehlgeschlagen.", "The preview failed."));
+          setPreviewError(
+            body.diagnostics?.length
+              ? ""
+              : serverMessage(body.error) ||
+                  t("Die Vorschau ist fehlgeschlagen.", "The preview failed."),
+          );
           return;
         }
         setDiagnostics([]);
@@ -118,11 +176,15 @@ export function PdfTemplateEditor({
         requestAnimationFrame(() => {
           for (let n = 1; n <= count; n++) {
             const canvas = canvases.current[n - 1];
-            if (canvas) void renderPage(doc, n, canvas, PREVIEW_WIDTH).catch(() => {});
+            if (canvas)
+              void renderPage(doc, n, canvas, PREVIEW_WIDTH).catch(() => {});
           }
         });
       } catch (error) {
-        if (alive) setPreviewError(error instanceof Error ? error.message : String(error));
+        if (alive)
+          setPreviewError(
+            error instanceof Error ? error.message : String(error),
+          );
       } finally {
         if (alive) setPreviewing(false);
       }
@@ -133,7 +195,9 @@ export function PdfTemplateEditor({
     };
   }, [draft?.source, draft?.logo, sample, workspaceId, databaseId, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const editable = !draft?.id || templates.find((template) => template.id === draft.id)?.canEdit !== false;
+  const editable =
+    !draft?.id ||
+    templates.find((template) => template.id === draft.id)?.canEdit !== false;
   const changed = !!draft && JSON.stringify(draft) !== saved;
   async function save() {
     if (!draft) return;
@@ -141,7 +205,15 @@ export function PdfTemplateEditor({
     try {
       const result = await api<PdfTemplateItem>("/api/command", {
         action: "pdfTemplate.save",
-        template: { ...(draft.id ? { id: draft.id, version: draft.version } : { workspaceId, databaseId }), name: draft.name, source: draft.source, logo: draft.logo, isDefault: draft.isDefault },
+        template: {
+          ...(draft.id
+            ? { id: draft.id, version: draft.version }
+            : { workspaceId, databaseId }),
+          name: draft.name,
+          source: draft.source,
+          logo: draft.logo,
+          isDefault: draft.isDefault,
+        },
       });
       await load(result.id);
     } catch (error) {
@@ -151,7 +223,17 @@ export function PdfTemplateEditor({
     }
   }
   async function remove() {
-    if (!draft?.id || !(await confirmDanger(t(`PDF-Vorlage „${draft.name}“ löschen?`, `Delete the PDF template “${draft.name}”?`), t("Löschen", "Delete")))) return;
+    if (
+      !draft?.id ||
+      !(await confirmDanger(
+        t(
+          `PDF-Vorlage „${draft.name}“ löschen?`,
+          `Delete the PDF template “${draft.name}”?`,
+        ),
+        t("Löschen", "Delete"),
+      ))
+    )
+      return;
     setBusy(true);
     try {
       await api("/api/command", { action: "pdfTemplate.delete", id: draft.id });
@@ -168,19 +250,34 @@ export function PdfTemplateEditor({
     if (!area || !line) return;
     const lines = area.value.split("\n");
     let offset = 0;
-    for (let i = 0; i < Math.min(line - 1, lines.length); i++) offset += lines[i].length + 1;
+    for (let i = 0; i < Math.min(line - 1, lines.length); i++)
+      offset += lines[i].length + 1;
     offset += Math.max(0, (column || 1) - 1);
     area.focus();
     area.setSelectionRange(offset, offset);
   }
-  const set = (patch: Partial<Draft>) => setDraft((current) => (current ? { ...current, ...patch } : current));
+  const set = (patch: Partial<Draft>) =>
+    setDraft((current) => (current ? { ...current, ...patch } : current));
   const list = templates.filter(own);
-  const logoKind = !draft?.logo ? "" : draft.logo === "workspace" ? "workspace" : "file";
+  const logoKind = !draft?.logo
+    ? ""
+    : draft.logo === "workspace"
+      ? "workspace"
+      : "file";
 
   return (
-    <Modal open wide onClose={onClose} title={t("PDF-Vorlagen", "PDF templates")} className="pdf-template-editor">
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title={t("PDF-Vorlagen", "PDF templates")}
+      className="pdf-template-editor"
+    >
       <div className="pdf-template-layout">
-        <nav className="pdf-template-list" aria-label={t("Vorlagen", "Templates")}>
+        <nav
+          className="pdf-template-list"
+          aria-label={t("Vorlagen", "Templates")}
+        >
           {list.map((template) => (
             <button
               key={template.id}
@@ -188,19 +285,40 @@ export function PdfTemplateEditor({
               className="pdf-template-entry"
               aria-current={draft?.id === template.id || undefined}
               onClick={() => {
-                const next = { id: template.id, name: template.name, source: template.source, logo: template.logo, isDefault: template.isDefault, version: template.version, databaseId: template.databaseId };
+                const next = {
+                  id: template.id,
+                  name: template.name,
+                  source: template.source,
+                  logo: template.logo,
+                  isDefault: template.isDefault,
+                  version: template.version,
+                  databaseId: template.databaseId,
+                };
                 setDraft(next);
                 setSaved(JSON.stringify(next));
               }}
             >
-              {template.isDefault && <Star size={13} weight="fill" aria-label={t("Standard", "Default")} />} {template.name}
+              {template.isDefault && (
+                <Star
+                  size={13}
+                  weight="fill"
+                  aria-label={t("Standard", "Default")}
+                />
+              )}{" "}
+              {template.name}
             </button>
           ))}
           <button
             type="button"
             className="text-button"
             onClick={() => {
-              const next: Draft = { name: t("Neue Vorlage", "New template"), source: starter, logo: "", isDefault: !!databaseId && !list.length, databaseId };
+              const next: Draft = {
+                name: t("Neue Vorlage", "New template"),
+                source: starter,
+                logo: "",
+                isDefault: !!databaseId && !list.length,
+                databaseId,
+              };
               setDraft(next);
               setSaved("");
             }}
@@ -218,7 +336,12 @@ export function PdfTemplateEditor({
           >
             <label className="pdf-template-field">
               <span>{t("Name", "Name")}</span>
-              <input value={draft.name} maxLength={80} disabled={!editable} onChange={(e) => set({ name: e.target.value })} />
+              <input
+                value={draft.name}
+                maxLength={80}
+                disabled={!editable}
+                onChange={(e) => set({ name: e.target.value })}
+              />
             </label>
             <div className="pdf-template-row">
               <label className="pdf-template-field">
@@ -226,11 +349,26 @@ export function PdfTemplateEditor({
                 <Select
                   value={logoKind}
                   disabled={!editable}
-                  onChange={(e) => set({ logo: e.target.value === "workspace" ? "workspace" : e.target.value === "file" ? draft.logo.startsWith("/api/files/") ? draft.logo : "/api/files/" : "" })}
+                  onChange={(e) =>
+                    set({
+                      logo:
+                        e.target.value === "workspace"
+                          ? "workspace"
+                          : e.target.value === "file"
+                            ? draft.logo.startsWith("/api/files/")
+                              ? draft.logo
+                              : "/api/files/"
+                            : "",
+                    })
+                  }
                 >
                   <option value="">{t("Kein Logo", "No logo")}</option>
-                  <option value="workspace">{t("Logo des Arbeitsbereichs", "The workspace's logo")}</option>
-                  <option value="file">{t("Bild aus Flowplan …", "Picture from Flowplan …")}</option>
+                  <option value="workspace">
+                    {t("Logo des Arbeitsbereichs", "The workspace's logo")}
+                  </option>
+                  <option value="file">
+                    {t("Bild aus Flowplan …", "Picture from Flowplan …")}
+                  </option>
                 </Select>
               </label>
               {logoKind === "file" && (
@@ -242,16 +380,28 @@ export function PdfTemplateEditor({
                     disabled={!editable}
                     onChange={(e) => {
                       // A copied link of a picture, with or without the host.
-                      const match = /\/api\/files\/[0-9a-f-]{36}/i.exec(e.target.value);
-                      set({ logo: match ? match[0] : e.target.value.slice(0, 60) });
+                      const match = /\/api\/files\/[0-9a-f-]{36}/i.exec(
+                        e.target.value,
+                      );
+                      set({
+                        logo: match ? match[0] : e.target.value.slice(0, 60),
+                      });
                     }}
                   />
                 </label>
               )}
               {databaseId && (
                 <label className="pdf-template-check">
-                  <input type="checkbox" checked={draft.isDefault} disabled={!editable} onChange={(e) => set({ isDefault: e.target.checked })} />
-                  {t("Standard für diese Datenbank", "Default for this database")}
+                  <input
+                    type="checkbox"
+                    checked={draft.isDefault}
+                    disabled={!editable}
+                    onChange={(e) => set({ isDefault: e.target.checked })}
+                  />
+                  {t(
+                    "Standard für diese Datenbank",
+                    "Default for this database",
+                  )}
                 </label>
               )}
             </div>
@@ -271,9 +421,18 @@ export function PdfTemplateEditor({
               <ul className="pdf-template-errors" role="alert">
                 {diagnostics.map((d, index) => (
                   <li key={index}>
-                    <button type="button" className="text-button" onClick={() => goTo(d.line, d.column)}>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => goTo(d.line, d.column)}
+                    >
                       <WarningCircle size={14} aria-hidden />
-                      {d.line ? t(`Zeile ${d.line}, Spalte ${d.column}`, `Line ${d.line}, column ${d.column}`) : t("Vorlage", "Template")}
+                      {d.line
+                        ? t(
+                            `Zeile ${d.line}, Spalte ${d.column}`,
+                            `Line ${d.line}, column ${d.column}`,
+                          )
+                        : t("Vorlage", "Template")}
                     </button>{" "}
                     {d.message}
                   </li>
@@ -288,7 +447,12 @@ export function PdfTemplateEditor({
             </p>
             <div className="modal-actions">
               {draft.id && editable && (
-                <button type="button" className="button danger" disabled={busy} onClick={() => void remove()}>
+                <button
+                  type="button"
+                  className="button danger"
+                  disabled={busy}
+                  onClick={() => void remove()}
+                >
                   <Trash size={15} aria-hidden /> {t("Löschen", "Delete")}
                 </button>
               )}
@@ -296,14 +460,23 @@ export function PdfTemplateEditor({
                 {t("Schließen", "Close")}
               </button>
               {editable && (
-                <button className="button primary" disabled={busy || !draft.name.trim() || (!changed && !!draft.id)}>
+                <button
+                  className="button primary"
+                  disabled={
+                    busy || !draft.name.trim() || (!changed && !!draft.id)
+                  }
+                >
                   <FloppyDisk size={15} aria-hidden /> {t("Speichern", "Save")}
                 </button>
               )}
             </div>
           </form>
         )}
-        <section className="pdf-template-preview" aria-label={t("Vorschau", "Preview")} aria-busy={previewing || undefined}>
+        <section
+          className="pdf-template-preview"
+          aria-label={t("Vorschau", "Preview")}
+          aria-busy={previewing || undefined}
+        >
           <label className="pdf-template-field">
             <span>{t("Vorschau mit", "Preview with")}</span>
             <Select value={sample} onChange={(e) => setSample(e.target.value)}>
@@ -320,9 +493,15 @@ export function PdfTemplateEditor({
               {previewError}
             </p>
           )}
-          <div className={`pdf-template-pages${diagnostics.length ? " stale" : ""}`}>
+          <div
+            className={`pdf-template-pages${diagnostics.length ? " stale" : ""}`}
+          >
             {Array.from({ length: pages }, (_, index) => (
-              <canvas key={index} ref={(el) => void (canvases.current[index] = el)} className="pdf-template-page" />
+              <canvas
+                key={index}
+                ref={(el) => void (canvases.current[index] = el)}
+                className="pdf-template-page"
+              />
             ))}
           </div>
         </section>

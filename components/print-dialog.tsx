@@ -397,7 +397,8 @@ function PrintDialog({
           </label>
         )}
         {template && <p className="muted small">{t("Die Vorlage bestimmt das Layout; die Druckoptionen gelten nur für das Standardlayout.", "The template sets the layout; the print options apply to the standard layout only.")}</p>}
-        <div className="print-presets" hidden={!!template}>
+        {!template && (
+        <div className="print-presets">
           <label className="print-field">
             <span>{t("Druckvorlage", "Print preset")}</span>
             <Select
@@ -470,6 +471,7 @@ function PrintDialog({
             />
           )}
         </div>
+        )}
         {!template && <PrintOptionsForm options={options} onChange={setOptions} kind={request.kind} file={request.download} />}
         {error && (
           <p role="alert" className="math-validation">

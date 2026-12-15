@@ -213,9 +213,12 @@
 }
 /* PDF templates (#1206, components/pdf-template-editor.tsx): the list,
    the source with its messages, and the preview's pages. */
+.modal.pdf-template-editor {
+  width: min(1180px, calc(100% - 32px));
+}
 .pdf-template-layout {
   display: grid;
-  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr) minmax(220px, 300px);
+  grid-template-columns: minmax(130px, 170px) minmax(0, 1fr) minmax(240px, 320px);
   gap: 16px;
   align-items: start;
 }
@@ -256,6 +259,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  margin-bottom: 0;
+}
+.pdf-template-row > .pdf-template-field {
+  flex: 1 1 180px;
 }
 .pdf-template-field > span {
   font-size: 12px;
@@ -263,9 +270,14 @@
 }
 .pdf-template-check {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
-  padding-bottom: 6px;
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+.pdf-template-check input {
+  width: auto;
 }
 .pdf-template-source {
   min-height: 320px;

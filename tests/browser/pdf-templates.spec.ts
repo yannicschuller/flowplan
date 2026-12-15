@@ -37,10 +37,13 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await expect(editor.getByRole("alert")).toContainText("Zeile 3", { timeout: 30_000 });
   await source.fill(`#import "/flowplan.typ": *\n#show: flowplan-style\n#for r in data.records [\n  #pagebreak(weak: true)\n  = #r.title\n  #properties(r)\n]`);
   await expect(editor.getByRole("alert")).toHaveCount(0, { timeout: 30_000 });
+  // The pages drawn (pdf.js) before the screenshot.
+  await expect.poll(async () => await editor.locator(".pdf-template-page").first().evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 15_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
   await page.screenshot({ path: `test-results/pdf-templates-editor-${info.project.name}.png` });
   await editor.getByRole("button", { name: "Speichern" }).click();
   await expect(editor.locator(".pdf-template-list")).toContainText("Servicebericht");
-  await editor.getByRole("button", { name: "Schließen" }).click();
+  await editor.locator(".modal-actions").getByRole("button", { name: "Schließen" }).click();
 
   // The dialog offers it as the database's default.
   await page.getByRole("button", { name: "Exportieren", exact: true }).click();
