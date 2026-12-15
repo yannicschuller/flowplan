@@ -84,9 +84,14 @@ jobs:
           # route and turbopackServerSideNestedAsyncChunking (2026-11-19).
           key: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-build-v2-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      # The types were checked two steps above; Next.js's own check would
+      # start a second tsc on top of the build's memory. Without a build cache
+      # that is where the runner was lost (four builds on 2026-12-15, each at
+      # "Running TypeScript" after a cold compile).
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          FLOWPLAN_SKIP_TYPECHECK: "1"
       - run: npm run check:standalone
       # The standalone server for the check on PostgreSQL (postgres-standalone):
       # the same build, not a second one. One file: the artifact keeps
