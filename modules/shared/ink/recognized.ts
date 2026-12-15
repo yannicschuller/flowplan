@@ -33,7 +33,7 @@ export function cleanRecognizedMap(value: unknown, total = RECOGNIZED_LIMITS.fil
   const entries: [string, string][] = [];
   let used = 0;
   for (const [key, text] of Object.entries(value as Record<string, unknown>)) {
-    if (!/^[\w.-]{1,64}$/.test(key)) continue;
+    if (!/^[\w.-]{1,64}$/.test(key) || key === "__proto__") continue;
     const clean = cleanRecognizedText(text, Math.min(RECOGNIZED_LIMITS.surface, total - used));
     if (!clean) continue;
     entries.push([key, clean]);
