@@ -117,6 +117,8 @@ export function RecordRow({
   bell,
   onDue,
   dueOpen,
+  onAssign,
+  assignOpen,
   children,
 }: {
   record: TaskRecord;
@@ -148,6 +150,10 @@ export function RecordRow({
   // entfernen" – only where the person may change the date.
   onDue?: (button: HTMLElement) => void;
   dueOpen?: boolean;
+  // #1131: the people chip opens "Zuweisen …" – only where the person may
+  // change who has the record.
+  onAssign?: (chip: HTMLElement) => void;
+  assignOpen?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -264,14 +270,7 @@ export function RecordRow({
             <span className="my-record-status-text">{r.status}</span>
           </span>
         )}
-        {r.people.length > 0 && (
-          <span className="my-record-people">
-            {r.people.slice(0, 3).map((p) => (
-              <Avatar key={p.id} name={p.name} userId={p.id} small />
-            ))}
-            {r.people.length > 3 && <span className="my-record-more">+{r.people.length - 3}</span>}
-          </span>
-        )}
+        <AssigneeChips people={r.people} disabled={busy} onAssign={onAssign} open={assignOpen} />
         {r.due &&
           (onDue ? (
             <button
@@ -299,6 +298,53 @@ export function RecordRow({
       {properties}
       {children}
     </li>
+  );
+}
+
+// The people a record is assigned to (#1121: with the person property's
+// icon), up to three avatars and "+n". #1131: with `onAssign` – where the
+// person may change who has it – a button that opens "Zuweisen …" (#1089)
+// at the chip; otherwise just the avatars.
+export function AssigneeChips({
+  people,
+  disabled,
+  onAssign,
+  open,
+}: {
+  people: { id: string; name: string }[];
+  disabled?: boolean;
+  onAssign?: (chip: HTMLElement) => void;
+  open?: boolean;
+}) {
+  const t = useT();
+  if (!people.length) return null;
+  const chips = (
+    <>
+      {people.slice(0, 3).map((p) => (
+        <Avatar key={p.id} name={p.name} userId={p.id} small />
+      ))}
+      {people.length > 3 && <span className="my-record-more">+{people.length - 3}</span>}
+    </>
+  );
+  if (!onAssign) return <span className="my-record-people">{chips}</span>;
+  const names = people.map((p) => p.name).join(", ");
+  return (
+    <button
+      type="button"
+      className="my-record-people my-record-people-button"
+      data-assign-chip=""
+      aria-haspopup="dialog"
+      aria-expanded={open || undefined}
+      aria-label={t(`Zuweisung ändern (${names})`, `Change assignee (${names})`)}
+      title={t("Zuweisung ändern", "Change assignee")}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        onAssign(e.currentTarget);
+      }}
+    >
+      {chips}
+    </button>
   );
 }
 

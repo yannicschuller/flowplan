@@ -3696,6 +3696,8 @@
   "Change {0} of {1}": "第 {0} / {1} 處更改",
   "Change {0}'s name": "更改 {0} 的姓名",
   "Change answers": "修改回答",
+  "Change assignee": "變更分配",
+  "Change assignee ({0})": "變更分配（{0}）",
   "Change cancelled": "更改已取消",
   "Change cancelled.": "更改已取消。",
   "Change cover": "更換封面",
