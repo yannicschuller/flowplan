@@ -11,10 +11,16 @@
 //     grouped tables and lists …): every record, slim, once; later only
 //     what changed (the page's delta, lib/row-delta.ts).
 // A change of the records (the page's cursor moves) loads what is shown
-// anew, as many records as were loaded (up to REFRESH_MAX).
+// anew, as many records as were loaded (up to REFRESH_MAX). So does a
+// change of what the server reads from the view (#1169): its filters,
+// sorts, manual order or footer (windowSpec() in page-rows.ts) start from the first window
+// of the new result once the server has the view, and a newer version of
+// the database (the view stored, perhaps changed by someone else) loads
+// the window anew – the records the browser has are never filtered on
+// their own.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./ui";
-import { expandRows, mergeDelta, type RowsDelta, type RowWindowInfo } from "./page-rows";
+import { expandRows, mergeDelta, windowState, type RowsDelta, type RowWindowInfo, type WindowWant } from "./page-rows";
 import type { Row } from "@/lib/types";
 
 export const WINDOW_STEP = 200;
@@ -46,10 +52,6 @@ export function windowUrl(pageId: string, request: { view?: string; query?: stri
   }
   return `/api/pages/${pageId}/rows?${params}`;
 }
-const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
-// What the person may see (the cursor's print, lib/row-delta.ts).
-const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
-
 export function useRowWindow({
   pageId,
   paged,
@@ -58,6 +60,9 @@ export function useRowWindow({
   viewId,
   query,
   all,
+  spec,
+  version,
+  settling,
   info,
   loaded,
   rowId,
@@ -73,6 +78,12 @@ export function useRowWindow({
   query: string;
   // The view needs every record.
   all: boolean;
+  // windowSpec() of the view as shown, and the database's version.
+  spec: string;
+  version: number;
+  // A change of the database is on its way to the server: a window for a
+  // changed view waits for it (the server reads the stored view).
+  settling: boolean;
   info: RowWindowInfo | undefined;
   loaded: number;
   // The open record: loaded on its own when it is not in the window.
@@ -85,10 +96,9 @@ export function useRowWindow({
     const timer = setTimeout(() => setSearch(query), query ? QUERY_PAUSE_MS : 0);
     return () => clearTimeout(timer);
   }, [query]);
-  const want = { viewId: all ? "" : viewId, query: all ? "" : search, all };
-  const current = !!info && info.viewId === want.viewId && info.query === want.query && info.all === want.all;
-  // Up to date: loaded since the page's records last changed.
-  const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor);
+  const want: WindowWant = { viewId: all ? "" : viewId, query: all ? "" : search, all, spec: all ? "" : spec, version: all ? 0 : version };
+  // Up to date: loaded for this view since the page's records last changed.
+  const { current, fresh } = windowState(info, want, cursor);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
@@ -101,6 +111,8 @@ export function useRowWindow({
   loadedRef.current = loaded;
   const infoRef = useRef(info);
   infoRef.current = info;
+  const specRef = useRef(want.spec);
+  specRef.current = want.spec;
   // Nothing arrives after the view is gone (another page is open by then).
   useEffect(
     () => () => {
@@ -111,7 +123,9 @@ export function useRowWindow({
   );
   useEffect(() => {
     if (!active || fresh) return;
-    const key = `${cursor}|${want.viewId}|${want.query}|${want.all}`;
+    // The view changed: loaded once the server has it.
+    if (settling && !current) return;
+    const key = `${cursor}|${want.viewId}|${want.query}|${want.all}|${want.spec}|${want.version}`;
     if (asked.current === key) return;
     asked.current = key;
     const run = ++generation.current;
@@ -161,17 +175,19 @@ export function useRowWindow({
       });
     // `want` is spelled out in the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.all, current, role]);
+  }, [active, fresh, cursor, pageId, want.viewId, want.query, want.all, want.spec, want.version, current, settling, role]);
   // The next window, appended (records already there are not repeated).
   const more = useRef(false);
   const loadMore = useCallback(async () => {
     const shown = infoRef.current;
-    if (!active || !shown || shown.all || more.current || loadedRef.current >= shown.total) return;
+    // Never more of a window loaded for other filters or sorts: the next one
+    // is of the view's new result, from its start.
+    if (!active || !shown || shown.all || more.current || loadedRef.current >= shown.total || (shown.spec ?? "") !== specRef.current) return;
     more.current = true;
     try {
       const answer = await api<Answer>(windowUrl(pageId, { view: shown.viewId, query: shown.query, offset: loadedRef.current, limit: WINDOW_STEP }));
       onRowsRef.current?.((rows, info) => {
-        if (!info || info.viewId !== shown.viewId || info.query !== shown.query || info.all) return { rows, info: info ?? shown };
+        if (!info || info.viewId !== shown.viewId || info.query !== shown.query || info.all || info.spec !== shown.spec) return { rows, info: info ?? shown };
         const known = new Set(rows.map((r) => r.id));
         return { rows: [...rows, ...expandRows(answer.rows.filter((r) => !known.has(String(r.id))), pageId, role)], info: { ...info, total: answer.total } };
       });

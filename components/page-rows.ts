@@ -8,7 +8,7 @@
 // loads windows of them (components/row-window.ts) and keeps them in the
 // page's data; a refresh keeps those until the view loads them anew.
 import type { DocumentPreview } from "@/lib/document-preview";
-import type { Row } from "@/lib/types";
+import type { Row, View } from "@/lib/types";
 
 // What a slim record leaves out when empty (lib/row-delta.ts SLIM_TEXTS).
 const TEXTS = ["content", "icon", "cover", "recurrence", "repeat"] as const;
@@ -25,7 +25,39 @@ export type RowWindowInfo = {
   total: number;
   summaries?: Record<string, unknown>;
   cursor: string;
+  // What the window was loaded for (components/row-window.ts windowSpec())
+  // and the database's version then.
+  spec?: string;
+  version?: number;
 };
+// What the server reads from the view for a window (lib/row-window.ts,
+// lib/database-query.ts) besides its id: a window loaded for other filters,
+// sorts, manual order or footer calculations is not the view's.
+export function windowSpec(view: Pick<View, "type" | "filters" | "filterGroup" | "sorts" | "rowOrder" | "calculations">) {
+  const text = JSON.stringify([view.type, view.filters || [], view.filterGroup ?? null, view.sorts || [], view.rowOrder ?? null, view.calculations ?? null]);
+  // A short print (a manual order can name every record).
+  let a = 0x811c9dc5,
+    b = 0x9e3779b9;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return `${text.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+export type WindowWant = { viewId: string; query: string; all: boolean; spec: string; version: number };
+// Whether the loaded records are the view's (`current`: shown as they are)
+// and up to date (`fresh`: nothing to load anew) – for the records'
+// cursor and the database's version now.
+export function windowState(info: RowWindowInfo | undefined, want: WindowWant, cursor: string | undefined) {
+  const current = !!info && info.viewId === want.viewId && info.query === want.query && info.all === want.all && (info.spec ?? "") === want.spec;
+  const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor) && (info!.version ?? 0) >= want.version;
+  return { current, fresh };
+}
+const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
+// What the person may see (the cursor's print, lib/row-delta.ts).
+const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
+
 type AppRows = {
   page: { id: string };
   role?: string;

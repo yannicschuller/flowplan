@@ -8,7 +8,7 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { searchView, viewTabs } from "./database-controls";
+import { openAdvancedFilter, searchView, viewTabs } from "./database-controls";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const dataDir = process.env.FLOWPLAN_DATA_DIR;
@@ -128,6 +128,51 @@ test("above the threshold a table loads windows of the view from the server", as
   const all = page.waitForResponse((r) => r.url().includes(`/api/pages/${db.id}/rows?all=1`));
   await viewTabs(page).getByRole("button", { name: "Board", exact: true }).click();
   expect((await (await all).json()).rows).toHaveLength(450);
+});
+
+test("a filter set in the view loads its result from the server (#1169)", async ({ page }) => {
+  test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
+  writeFileSync(hook!, "50");
+  const db = await fixture(page, "Filter", 450);
+  await page.goto(`/#page=${db.id}`);
+  // The first window (Menge ascending): "Zeile 450" to "Zeile 251".
+  await expect(tableRows(page)).toHaveCount(200);
+  await expect(page.locator(".record-count")).toHaveText("450 Einträge");
+  // "Zeile 100" to "Zeile 199": none of them in the loaded window.
+  await openAdvancedFilter(page);
+  const filter = page.getByRole("dialog", { name: "Filter bearbeiten", exact: true });
+  await filter.getByRole("button", { name: "Bedingung hinzufügen", exact: true }).click();
+  await filter.getByLabel("Filter-Eigenschaft", { exact: true }).selectOption("title");
+  await filter.getByLabel("Filterbedingung", { exact: true }).selectOption("contains");
+  await filter.getByLabel("Filterwert", { exact: true }).fill("Zeile 1");
+  await filter.getByRole("button", { name: "Anwenden", exact: true }).click();
+  await expect(filter).not.toBeVisible({ timeout: 15_000 });
+  // Every match, in the view's order, as many as counted.
+  await expect(page.locator(".record-count")).toHaveText("100 Einträge");
+  await expect(tableRows(page)).toHaveCount(100);
+  await expect(tableRows(page).first()).toContainText("Zeile 199");
+  await expect(tableRows(page).last()).toContainText("Zeile 100");
+  // Sorted the other way: the server's order again.
+  await db.command({
+    action: "database.update",
+    pageId: db.id,
+    version: (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "n", name: "Menge", type: "number" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Fertig"] },
+    ],
+    views: [
+      { id: "table", name: "Tabelle", type: "table", filters: [{ field: "status", op: "eq", value: "Fertig" }], sorts: [{ field: "n", direction: "desc" }] },
+      { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] },
+    ],
+  });
+  // Changed elsewhere (another tab): the window loads the stored view.
+  await expect(page.locator(".record-count")).toHaveText("225 Einträge", { timeout: 15_000 });
+  await expect(tableRows(page)).toHaveCount(200);
+  await expect(tableRows(page).first()).toContainText("Zeile 001");
+  await page.locator(".more-rows").last().scrollIntoViewIfNeeded();
+  await expect(tableRows(page)).toHaveCount(225);
 });
 
 test("another tab gets only what changed", async ({ browser, page }) => {
