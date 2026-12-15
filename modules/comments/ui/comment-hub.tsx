@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatCircle, Quotes } from "@phosphor-icons/react";
 import { api, Avatar } from "@/modules/ui/ui/ui";
 import { PageComment } from "./page-comment";
@@ -55,10 +55,14 @@ export function CommentHub({
     setThreadsFor({ pageId, textComments });
     if (!textComments) setThreads([]);
   }
+  const latestThreadLoad = useRef(0);
   const load = useCallback(() => {
+    const run = ++latestThreadLoad.current;
     if (!textComments) return Promise.resolve();
     return api<InlineThread[]>(threadsUrl(pageId))
-      .then((list) => setThreads(list))
+      .then((list) => {
+        if (run === latestThreadLoad.current) setThreads(list);
+      })
       .catch((e) => setError((e as Error).message));
   }, [pageId, textComments]);
   useEffect(() => {
