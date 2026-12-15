@@ -43625,70 +43625,40 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
-.journal-month-picker header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-.journal-month-picker header strong {
-  display: grid;
-  text-align: center;
-  font-size: 14px;
-}
-.journal-month-picker header small {
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 400;
-}
-.journal-month-picker [role="row"] {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
-  margin-top: 3px;
-}
-.journal-month-picker-head span {
-  text-align: center;
-  font-size: 11px;
-  color: var(--muted);
-}
-.journal-month-picker [role="gridcell"] button {
+/* The shared month grid (components/calendar-grid.tsx, #1137) with the
+   journal's marks: days with an entry tinted, a past day without one
+   dashed on hover (a tap creates it, #288), the open day filled. */
+.journal-month-picker .dp-calendar,
+.journal-month-picker .dp-grid {
   width: 100%;
-  height: 34px;
-  justify-content: center;
-  padding: 0;
-  border-radius: 8px;
-  border: 1px solid transparent;
+}
+.journal-month-picker .dp-day {
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
-.journal-month-picker [role="gridcell"] button[aria-disabled="true"] {
-  cursor: default;
-}
-.journal-month-picker [role="gridcell"] button.has-entry {
+.journal-month-picker .dp-day.has-entry {
   background: var(--blue-light);
   color: var(--text);
   font-weight: 600;
 }
-.journal-month-picker [role="gridcell"] button.has-entry:hover {
+.journal-month-picker .dp-day.has-entry:hover {
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
 }
-/* A past day without an entry: a tap creates it (#288). */
-.journal-month-picker [role="gridcell"] button.can-create:hover {
+.journal-month-picker .dp-day.can-create:hover {
   border-style: dashed;
   border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
   color: var(--text);
 }
-.journal-month-picker [role="gridcell"] button.today {
-  border-color: var(--blue);
+.journal-month-picker .dp-day[aria-disabled="true"] {
+  opacity: 0.6;
 }
-.journal-month-picker [role="gridcell"] button.current {
+.journal-month-picker .dp-day.selected {
   background: var(--blue);
+  border-color: var(--blue);
   color: var(--on-accent);
 }
-.journal-month-picker [role="gridcell"] button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
+.journal-month-picker .dp-day.today:not(.selected) {
+  border-color: var(--blue);
+  color: var(--accent-strong);
 }
 /* "Mit KI zusammenfassen" in the review (#170): the preview above the buttons. */
 .journal-ai-summary {

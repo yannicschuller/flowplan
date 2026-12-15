@@ -1106,57 +1106,36 @@
   border-radius: 14px;
   background: var(--bg);
 }
-.phone-date-month-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+/* The shared month grid (components/calendar-grid.tsx, #1137), at the
+   size of a finger: the whole width, 44 px targets. */
+.phone-date-month .dp-calendar {
+  --calendar-cell: 44px;
+  width: 100%;
 }
-.phone-date-month-head strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-.phone-date-month-head .icon-button {
+.phone-date-month .dp-head .dp-nav {
   width: 44px;
   height: 44px;
 }
-.phone-date-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  justify-items: center;
-  row-gap: 2px;
+.phone-date-month .dp-title strong {
+  font-size: 15px;
 }
-.phone-date-weekday {
-  padding: 4px 0;
-  color: var(--muted);
+.phone-date-month .dp-grid {
+  width: 100%;
+}
+.phone-date-month .dp-grid th {
+  width: auto;
   font-size: 12px;
   font-weight: 600;
 }
-.phone-date-day {
-  width: 44px;
-  max-width: 100%;
-  height: 44px;
-  padding: 0;
-  border: 0;
+.phone-date-month .dp-day {
+  max-width: 44px;
   border-radius: 999px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
   font-size: 15px;
-  font-variant-numeric: tabular-nums;
 }
-.phone-date-day[aria-current="date"] {
-  color: var(--blue);
-  font-weight: 700;
+.phone-date-month .dp-grid td.range-start,
+.phone-date-month .dp-grid td.range-end {
+  border-radius: 999px;
 }
-.phone-date-day[aria-pressed="true"] {
-  background: var(--blue);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-.phone-date-day:active {
-  background: var(--hover);
-}
-.phone-date-day:focus-visible,
 .phone-date-chip:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
