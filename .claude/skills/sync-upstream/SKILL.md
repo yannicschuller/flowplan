@@ -7,7 +7,7 @@ description: Bring new upstream commits (yannicschuller/flowplan) into this fork
 
 Upstream keeps its sources in `lib/` and `components/`; the fork moved them to `modules/<m>/` and has since cut some files apart. A plain `git merge` conflicts everywhere. [sync-upstream.mjs](sync-upstream.mjs) moves the merge base and the upstream tip the same way first, so only real content conflicts remain, and [port-list.mjs](port-list.mjs) says, per upstream declaration, where its change has to land in the fork.
 
-This folder holds the tools (`move.mjs`, `redirect-imports.mjs`, `sync-upstream.mjs`, `port-list.mjs`, `upstream-tests.mjs`, `moved-tree.mjs` (an upstream revision moved into the fork's layout, for `sync-upstream.mjs` and `upstream-tests.mjs`), and `ts-parse.mjs`, the TypeScript parser the first two share), the mapping they read (`modules.json`, `redirects.json`, `rewrites.json`) and `upstream-tests.json` (upstream's test files at the last sync). Commands below run from the repository root.
+This folder holds the tools (`move.mjs`, `redirect-imports.mjs`, `sync-upstream.mjs`, `port-list.mjs`, `upstream-tests.mjs`, `moved-tree.mjs` (an upstream revision moved into the fork's layout, for `sync-upstream.mjs` and `upstream-tests.mjs`), and `ts-parse.mjs`, the TypeScript parser the first two share), the mapping they read (`modules.json`, `renames.json`, `redirects.json`, `rewrites.json`), `test-file-names.mjs` (the names the lint rule `anti-slop/test-file-names` rejects, for the port list) and `upstream-tests.json` (upstream's test files at the last sync). Commands below run from the repository root.
 
 The owner's rule (2026-12-07): refactors may cause conflicts; what must hold is that **every upstream change points at the exact place in the fork that needs it**. Your job is that every upstream change ends up in the right fork file, and every one that the tools could not place is named in your report.
 
@@ -38,10 +38,11 @@ Look at `## unmapped`. The preflight of `sync-upstream.mjs` only lists new **top
 - New folder `lib/<x>/` or `components/<x>/` → a line in `FOLDERS` in [move.mjs](move.mjs): `"lib/<x>": ["<module>", false]` (false: the folder name is dropped, `lib/calls/a.ts` → `modules/calls/a.ts`; `components/…` lands in `modules/<module>/ui/`).
 - `app/<name>.css` that upstream components import → `"app/<name>.css": "<module>"` in `modules.json`; it moves to `modules/<module>/ui/<name>.css`.
 - New feature area: folder and `lib/<x>*.ts` files form a new module named after the folder; it needs no `scripts/modules/layers.json` entry (feature is the default layer).
+- `rename needed: add it to renames.json` (a new upstream file whose name `anti-slop/test-file-names` rejects, e.g. `tests/image-providers-mock.ts`) → an entry in [renames.json](renames.json): `{ "from": "tests/image-providers-mock.ts", "to": "tests/image-providers.test-utils.ts", "note": "anti-slop/test-file-names: …" }` (a helper or mock is `<subject>.test-utils.ts`, test data `<subject>.fixture.ts`). Nothing to rename in the fork: the moved trees bring the file under its new name and upstream's imports of it already re-pointed.
 
 ```bash
 node .claude/skills/sync-upstream/port-list.mjs --only unmapped    # must show unmapped 0
-git add .claude/skills/sync-upstream/modules.json .claude/skills/sync-upstream/move.mjs
+git add .claude/skills/sync-upstream/modules.json .claude/skills/sync-upstream/move.mjs .claude/skills/sync-upstream/renames.json
 git commit                                             # chore: map upstream <area> to modules (cf. 01921b5f)
 node .claude/skills/sync-upstream/sync-upstream.mjs --dry-run       # needs the commit (clean tree); previews the conflicts
 ```
@@ -58,7 +59,7 @@ Every category, what to do with it, and the `pageShielded` worked example: [refe
 | `moved` | Apply the diff in the `→ fork` file by hand; the old file usually conflicts (HEAD deleted the code there). |
 | `new-in-split-file` | Decide: belongs with the moved code (the `hint` file) → port it there and add the name to `redirects.json`; unrelated → leave it, the merge carries it. |
 | `rewritten` | Port the behaviour into the fork's own version (`to`, `note`); never paste upstream's version over it. |
-| `unmapped` | Step 2. Must be 0 before merging. |
+| `unmapped` | Step 2 (also `rename needed`). Must be 0 before merging. |
 | `gone` | Find where the code went; record it ("When the fork changes code") and port, or ask the owner. |
 | `other` | Neither code nor CSS; merged as is. `package-lock.json` → step 5. |
 
@@ -210,6 +211,7 @@ The next sync can only point at fork code that is recorded. Any commit that move
 
 | The fork… | Record in | Effect at the next sync |
 |---|---|---|
+| renames a whole upstream file (any folder; e.g. a test helper for `anti-slop/test-file-names`: `tests/pexels-mock.ts` → `tests/pexels.test-utils.ts`) | [renames.json](renames.json) (`from` the upstream path, `to` the fork path, `note`), in the commit that renames it (`git mv`) and re-points the fork's importers. A content change of the renamed file still goes in `rewrites.json`, keyed by the fork path; a test file is then `--accept`ed under the fork path. `tests/upstream-tests.test.ts` fails while `upstream-tests.json` keys the old path: run `upstream-tests.mjs --write` | `move.mjs` renames it in the moved base and tip like a `modules.json` move: upstream's edits merge into the renamed file and show as `auto` under the fork path, upstream's imports and path mentions of the old path name the new one, `upstream-tests.json` keys and hashes the fork path. A collision with another path stops the move |
 | moves a whole file to another module, same name | [modules.json](modules.json): the upstream path's value becomes the new module (`"lib/cell-text.ts": "shared"`, `16d7d37a`). A file in a `FOLDERS` folder gets an entry of its own, which wins over the folder rule; only the module segment changes (`"lib/restarts/history.ts": "admin"` → `modules/admin/restarts/history.ts`) | upstream's edits follow the file |
 | cuts exports out of a file into another (a knot cut) | [redirects.json](redirects.json) (`from`, `to`, `names`; optional `importers`: fork paths of the production importers the cut re-pointed, only for a cut whose origin file re-exports the names as a facade – every other importer, tests included, keeps the facade) | `redirect-imports.mjs` re-points upstream callers (with `importers`: only those files; without: all); edits show as `moved`. When `to` is a wrapper or a re-export, set `implementation` to the fork file containing the declaration so the port list points there. Run `tests/port-list.test.ts` to check destinations and importer paths. |
 | re-implements declarations instead of moving them | [rewrites.json](rewrites.json) (`from`, `names`, `to`, `note`) | edits show as `rewritten` with their diff |
@@ -219,4 +221,4 @@ The next sync can only point at fork code that is recorded. Any commit that move
 | changes or deletes an upstream file under `tests/` (other texts, the fork's layout, an assertion for its own behaviour) | [rewrites.json](rewrites.json): `from` = `to` = the test file, `names: []`, `note` saying why (the layout, the fork's feature or decision, the commit), then `upstream-tests.mjs --accept <file>`; again after every later edit of that file. Fork-added lines need it too; a fork-only test file does not | `tests/upstream-tests.test.ts` fails on an unrecorded or unaccepted difference; an upstream edit of a recorded file is a problem until someone checked the merge kept it |
 | replaces an npm package by a file of its own with the same API (the Base UI dropdown menu for `@radix-ui/react-dropdown-menu`) | [redirects.json](redirects.json) `packages` (`from` the package, `to` the file, `note`) | `redirect-imports.mjs` points upstream's imports of the package at the file; a new upstream menu file merges with the fork's import |
 
-Private helpers that moved along with listed exports need no entry. `modules.json` cannot express a rename. A renamed or deleted file has no record of its own, so upstream's edits to it show up as `gone`. Renaming an upstream file is allowed (owner, 2026-12-15): record it in [rewrites.json](rewrites.json) with `from` the upstream path, `to` the new path and a `note`, and accept a test file under its old path. At the next sync, port upstream's edits of the old path into the new file by hand and point new upstream imports of the old path at the new one.
+Private helpers that moved along with listed exports need no entry. Renaming an upstream file is allowed (owner, 2026-12-15): record it in [renames.json](renames.json), never as prose in `rewrites.json`. A deleted file has no record of its own, so upstream's edits to it show up as `gone`.

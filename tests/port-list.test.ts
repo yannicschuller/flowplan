@@ -3,7 +3,8 @@
 // on inline fixtures (no upstream remote needed).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeFile, attribute, forkPathOf, parseFiles, parseHunks } from "../.claude/skills/sync-upstream/port-list.mjs";
+import { analyzeFile, attribute, forkPathOf, parseFiles, parseHunks, portList, render } from "../.claude/skills/sync-upstream/port-list.mjs";
+import { misnamed, nameKind } from "../.claude/skills/sync-upstream/test-file-names.mjs";
 import type { JsonValue } from "../modules/shared/json-value";
 
 type Item = { category: string; declaration?: string; kind?: string; to?: string; note?: string; derived?: boolean; diff?: string; hint?: { to: string; reasons: string[] }[] };
@@ -916,4 +917,74 @@ test("a removed group keeps partial CSS and full rewrite destinations together",
   assert.equal(items[0].category, "rewritten");
   assert.equal(items[0].to, ["two.tsx", CSS_FILE, VIEWER_TSX].join(", "));
   assert.match(items[0].note ?? "", /Full conversion.*gap/);
+});
+
+test("a file renames.json names has its fork path there, ahead of modules.json", () => {
+  const renamed = new Map([["tests/pexels-mock.ts", "tests/pexels.test-utils.ts"], ["lib/odd-mock.ts", "modules/media/odd.ts"]]);
+  assert.deepEqual(forkPathOf("tests/pexels-mock.ts", {}, new Set(), renamed), { path: "tests/pexels.test-utils.ts" });
+  assert.deepEqual(forkPathOf("lib/odd-mock.ts", { "lib/odd-mock.ts": "ai" }, new Set(), renamed), { path: "modules/media/odd.ts" });
+  assert.deepEqual(forkPathOf("tests/other.test.ts", {}, new Set(), renamed), { path: "tests/other.test.ts" });
+});
+
+test("the port list's names match the lint rule anti-slop/test-file-names", async () => {
+  const { nameKind: rule } = await import("../tools/oxlint/anti-slop/rules/test-file-names.ts");
+  const names = [
+    "pexels-mock.ts", "image-providers-mock.ts", "x-mocks.ts", "ai.test-utils.ts", "model-fixtures.ts", "migrate-fixture.ts", "office.fixture.ts",
+    "fixtures.ts", "a.spec.ts", "a.specs.ts", "a.tests.ts", "a.test.ts", "helpers.ts", "x.helper.ts", "x_stub.mjs", "harness.js", "fake-redis.ts",
+    "test-helpers.ts", "x.testutils.tsx", "mock-data.json", "x.mock.cts",
+  ];
+  for (const name of names) for (const inTests of [true, false]) assert.equal(nameKind(name, inTests), rule(name, inTests), `${name} (in a test folder: ${inTests})`);
+  assert.equal(misnamed("tests/visual/screens.spec.ts", 'import { test } from "@playwright/test";\n'), undefined);
+  assert.equal(misnamed("tests/unit.spec.ts", 'import { test } from "node:test";\n'), "test");
+  assert.equal(misnamed("lib/server-mock.ts", ""), undefined);
+});
+
+test("upstream's edit of a renamed file goes to its fork path; a new misnamed helper is unmapped until it is renamed", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const dir = mkdtempSync(path.join(tmpdir(), "port-list-renames-"));
+  const write = (files: Record<string, string>) => {
+    for (const [f, text] of Object.entries(files)) {
+      mkdirSync(path.join(dir, path.dirname(f)), { recursive: true });
+      writeFileSync(path.join(dir, f), text);
+    }
+  };
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
+  try {
+    const conf = ".claude/skills/sync-upstream";
+    write({
+      [`${conf}/modules.json`]: "{}",
+      [`${conf}/redirects.json`]: '{ "redirects": [] }',
+      [`${conf}/rewrites.json`]: '{ "rewrites": [] }',
+      [`${conf}/css-partials.json`]: "[]",
+      [`${conf}/renames.json`]: JSON.stringify({ renames: [{ from: "tests/pexels-mock.ts", to: "tests/pexels.test-utils.ts", note: "anti-slop/test-file-names" }] }),
+      "tests/pexels-mock.ts": "export const pexelsMock = () => 1;\n",
+    });
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "base");
+    const base = git("rev-parse", "HEAD");
+    write({
+      "tests/pexels-mock.ts": "export const pexelsMock = () => 2;\n",
+      "tests/image-providers-mock.ts": 'import { pexelsMock } from "./pexels-mock";\nexport const providersMock = pexelsMock;\n',
+      "tests/image-library-providers.test.ts": 'import { providersMock } from "./image-providers-mock";\nexport const p = providersMock;\n',
+    });
+    git("add", "-A");
+    git("commit", "-qm", "tip");
+    const tip = git("rev-parse", "HEAD");
+    // The fork at HEAD has the renamed file.
+    write({ "tests/pexels.test-utils.ts": "export const pexelsMock = () => 1;\n" });
+    const report = portList({ from: base, to: tip, repo: dir });
+    const of = (file: string) => report.items.filter((i: { file: string }) => i.file === file);
+    assert.deepEqual(of("tests/pexels-mock.ts").map((i: Item & { forkFile: string }) => [i.category, i.forkFile]), [["auto", "tests/pexels.test-utils.ts"]]);
+    assert.deepEqual(of("tests/image-providers-mock.ts").map((i: Item) => [i.category, i.note]), [
+      ["unmapped", "rename needed: add it to renames.json (anti-slop/test-file-names: Name test helpers, harnesses and mocks <subject>.test-utils.ts.)"],
+    ]);
+    assert.deepEqual(of("tests/image-library-providers.test.ts").map((i: Item) => i.category), ["auto"]);
+    assert.match(render(report), /## unmapped[\s\S]*`tests\/image-providers-mock\.ts` \(A\): rename needed: add it to renames\.json/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

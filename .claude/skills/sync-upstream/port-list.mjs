@@ -18,12 +18,14 @@
 //                      fork file and exists in the redirect's `to` file at HEAD: apply there
 //   new-in-split-file  added to a file the fork split, and it uses or sits next to moved
 //                      declarations: it probably belongs in their file (the hint)
-//   unmapped           a file without a fork path: map it in modules.json / move.mjs first
+//   unmapped           a file without a fork path: map it in modules.json / move.mjs first;
+//                      or a file whose fork path the lint rule anti-slop/test-file-names
+//                      rejects (tests/image-providers-mock.ts): add it to renames.json first
 //   gone               the fork deleted the file or declaration (or style sheet, or rule) and nothing says where it went
 //   other              a file that is neither code nor CSS: one line, its fork path
 //   auto               the three-way merge carries it
 //
-// Reads modules.json, redirects.json and rewrites.json of the checkout it runs
+// Reads modules.json, renames.json, redirects.json and rewrites.json of the checkout it runs
 // in (the fork state); the fork's files are read from the working tree.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -32,7 +34,8 @@ import path from "node:path";
 import { API } from "typescript/unstable/sync";
 import { createVirtualFileSystem } from "typescript/unstable/fs";
 import { SyntaxKind } from "typescript/unstable/ast";
-import { FOLDERS, targetOf } from "./move.mjs";
+import { FOLDERS, renamesOf, targetOf } from "./move.mjs";
+import { MESSAGES, misnamed } from "./test-file-names.mjs";
 import { cssRewritesOf, cssRulesOf, isCssEntry } from "./css-rules.mjs";
 
 export const CATEGORIES = ["rewritten", "moved", "new-in-split-file", "unmapped", "gone", "other", "auto"];
@@ -46,7 +49,9 @@ const git = (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8", ma
 
 // ---------------------------------------------------------------- fork paths
 // { path } or { unmapped: reason }: the same rules as move.mjs's map.
-export function forkPathOf(file, assigned, cssImported = new Set()) {
+// renamed: renames.json as a Map upstream path → fork path (renamesOf); it wins.
+export function forkPathOf(file, assigned, cssImported = new Set(), renamed = new Map()) {
+  if (renamed.has(file)) return { path: renamed.get(file) };
   const parts = file.split("/");
   if (/^(lib|components)\//.test(file)) {
     const rule = parts.length > 2 ? FOLDERS[`${parts[0]}/${parts[1]}`] : null;
@@ -369,6 +374,7 @@ export function upstreamCss(to, top = process.cwd()) {
   return new Set([...cssGrep.matchAll(/\bapp\/[^"'/]+\.css/g)].map((m) => m[0]));
 }
 
+/** @param {{ from?: string, to?: string, repo?: string, importedCss?: Set<string> }} [options] */
 export function portList({ from, to = "upstream/main", repo = process.cwd(), importedCss } = {}) {
   const top = git(["rev-parse", "--show-toplevel"], repo).trim();
   from = git(["rev-parse", "--verify", `${from ?? lastReviewed(top)}^{commit}`], top).trim();
@@ -379,13 +385,21 @@ export function portList({ from, to = "upstream/main", repo = process.cwd(), imp
   // Missing records must not turn manual ports into automatic merges.
   const conf = (name) => JSON.parse(readFileSync(path.join(top, ".claude/skills/sync-upstream", name), "utf8"));
   const assigned = conf("modules.json");
+  const renamed = existsSync(path.join(top, ".claude/skills/sync-upstream/renames.json")) ? renamesOf(conf("renames.json")) : new Map();
   const { redirects } = conf("redirects.json");
   const { rewrites } = conf("rewrites.json");
   const partials = conf("css-partials.json");
   const cssImported = importedCss ?? upstreamCss(to, top);
   const changed = git(["-c", "core.quotePath=false", "diff", "--name-status", "--no-renames", from, to], top)
     .split("\n").filter(Boolean).map((l) => l.split("\t")).map(([status, file]) => ({ status, file }));
-  for (const c of changed) c.where = forkPathOf(c.file, assigned, cssImported);
+  for (const c of changed) c.where = forkPathOf(c.file, assigned, cssImported, renamed);
+  // A file the lint rule rejects by name needs a rename before the merge.
+  const named = changed.filter((c) => c.status !== "D" && c.where.path && misnamed(c.where.path, ""));
+  const namedText = blobs(named.map((c) => `${to}:${c.file}`), top);
+  for (const c of named) {
+    const kind = misnamed(c.where.path, namedText.get(`${to}:${c.file}`));
+    if (kind) c.where = { unmapped: `rename needed: add it to renames.json (anti-slop/test-file-names: ${MESSAGES[kind]})` };
+  }
   // Code files to attribute: both upstream versions, the fork file and every split's destination, parsed at once.
   const code = changed.filter((c) => CODE.test(c.file) && c.where.path && c.status !== "A");
   // Style sheets: new ones too, a rule of them may use a converted class.
@@ -448,7 +462,7 @@ const INTRO = {
   rewritten: "The fork has its own implementation: port the upstream change by hand.",
   moved: "The declaration lives in another fork file: apply the change there.",
   "new-in-split-file": "Added to a file the fork split: it probably belongs with the moved code (hint).",
-  unmapped: "No fork path: add it to modules.json (or a folder rule to move.mjs) first.",
+  unmapped: "No fork path: add it to modules.json (or a folder rule to move.mjs) first; a name the lint rejects (rename needed): add it to renames.json.",
   gone: "The fork deleted the file or declaration and nothing records where it went: decide.",
   other: "Files that are neither code nor CSS, merged as they are.",
 };

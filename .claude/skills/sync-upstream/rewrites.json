@@ -76543,18 +76543,18 @@
       "note": "no-shape-in-symbol-names: The settings schema fields are checked with instanceSettingsSchema.pick({ key: true }).safeParse instead of zod's .shape.key."
     },
     {
-      "from": "tests/helpers/model-fixtures.ts",
+      "from": "tests/helpers/model.fixture.ts",
       "names": [],
       "to": [
-        "tests/helpers/model-fixtures.ts"
+        "tests/helpers/model.fixture.ts"
       ],
       "note": "no-shape-in-symbol-names: The local STEP entity id shape is definitionGeometry."
     },
     {
-      "from": "tests/helpers/office-fixtures.ts",
+      "from": "tests/helpers/office.fixture.ts",
       "names": [],
       "to": [
-        "tests/helpers/office-fixtures.ts"
+        "tests/helpers/office.fixture.ts"
       ],
       "note": "no-shape-in-symbol-names: The local helper shape (a pptx text element) is pptTextElement."
     },
@@ -76620,7 +76620,7 @@
       "to": [
         "tests/affine-import.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check [string, Buffer] and Identity values without casts. Name local bindings by role (shapeIds -> connectorTargetIds). Use startsWith for literal string checks in place of anchored regular expressions. Validate stored AFFiNE fields, views and template payloads, narrow Yjs children and use native block and delta types while keeping raw checks. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check [string, Buffer] and Identity values without casts. Name local bindings by role (shapeIds -> connectorTargetIds). Use startsWith for literal string checks in place of anchored regular expressions. Validate stored AFFiNE fields, views and template payloads, narrow Yjs children and use native block and delta types while keeping raw checks."
     },
     {
       "from": "tests/ai-actions.test.ts",
@@ -76628,7 +76628,7 @@
       "to": [
         "tests/ai-actions.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Type instance settings and require a create_record action before comparing its raw cells. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Type instance settings and require a create_record action before comparing its raw cells."
     },
     {
       "from": "tests/ai-ask-journal.test.ts",
@@ -76636,7 +76636,7 @@
       "to": [
         "tests/ai-ask-journal.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
     },
     {
       "from": "tests/ai-ask.test.ts",
@@ -76644,7 +76644,7 @@
       "to": [
         "tests/ai-ask.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings."
     },
     {
       "from": "tests/ai-database.test.ts",
@@ -76652,7 +76652,7 @@
       "to": [
         "tests/ai-database.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check raw stored cells and catalogue words, compare exact truncated text and test the summary prefix without coercion. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check raw stored cells and catalogue words, compare exact truncated text and test the summary prefix without coercion."
     },
     {
       "from": "tests/ai-digest.test.ts",
@@ -76660,7 +76660,7 @@
       "to": [
         "tests/ai-digest.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Expect the K-Note display name or fork link in the user interface. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Use partial instance settings for digest provider transitions with unchanged language fixtures. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Expect the K-Note display name or fork link in the user interface. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Use partial instance settings for digest provider transitions with unchanged language fixtures."
     },
     {
       "from": "tests/ai-handwriting.test.ts",
@@ -76668,7 +76668,7 @@
       "to": [
         "tests/ai-handwriting.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require the image field on the provider message before comparing the raw image array with the selected PNG. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require the image field on the provider message before comparing the raw image array with the selected PNG."
     },
     {
       "from": "tests/ai-page-context.test.ts",
@@ -76676,7 +76676,7 @@
       "to": [
         "tests/ai-page-context.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
     },
     {
       "from": "tests/ai-plan.test.ts",
@@ -76684,7 +76684,7 @@
       "to": [
         "tests/ai-plan.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop redundant casts because TypeScript already infers typeof planned. Require a plan outcome before checking continued reads, stop state and the low quota warning. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop redundant casts because TypeScript already infers typeof planned. Require a plan outcome before checking continued reads, stop state and the low quota warning."
     },
     {
       "from": "tests/ai-quota.test.ts",
@@ -76692,7 +76692,7 @@
       "to": [
         "tests/ai-quota.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Verify quota reset times in YYYY-MM-DD HH:mm for English and German. Drop the redundant cast because TypeScript already infers the resolved adminQuotaView type. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Type quota settings and inspect actual rejections for person, instance, embedding and continuation denials. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Verify quota reset times in YYYY-MM-DD HH:mm for English and German. Drop the redundant cast because TypeScript already infers the resolved adminQuotaView type. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Type quota settings and inspect actual rejections for person, instance, embedding and continuation denials."
     },
     {
       "from": "tests/block-captions.test.ts",
@@ -76700,7 +76700,7 @@
       "to": [
         "tests/block-captions.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.duplicate commands with createdResult before reading it."
     },
     {
       "from": "tests/browser/feature-media.spec.ts",
@@ -76716,7 +76716,7 @@
       "to": [
         "tests/calendar-sync-caldav-series.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The iCalendar event helpers moved to ical-event.ts. Require a string action in calendar-sync-caldav-series act input while preserving fields for page.create, database.update, calendarSync.map and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The iCalendar event helpers moved to ical-event.ts. Require a string action in calendar-sync-caldav-series act input while preserving fields for page.create, database.update, calendarSync.map and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
     },
     {
       "from": "tests/cluster.test.ts",
@@ -76742,7 +76742,7 @@
       "to": [
         "tests/helpers/affine-large-run.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps."
     },
     {
       "from": "tests/helpers/fuzz.ts",
@@ -76756,12 +76756,12 @@
       "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
     },
     {
-      "from": "tests/helpers/migrate-fixture.ts",
+      "from": "tests/helpers/migrate.fixture.ts",
       "names": [],
       "to": [
         "tests/helpers/migrate.fixture.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 2b8939f45 test(db): migration fixture seeds its example pages in German. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Renamed to tests/helpers/migrate.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Fork-added tests or assertions (upstream's stay): 2b8939f45 test(db): migration fixture seeds its example pages in German. Fork layout: the fixture registers the data steps (modules/api/data-steps, 326999e52) and the worker start (modules/api/job-worker-start, 9c33a6a52) before it opens the database, as the api module's registries need. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/i18n-literals.test.ts",
@@ -76777,7 +76777,7 @@
       "to": [
         "tests/journal-ai-summary.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Week titles use ISO date ranges while month titles keep the translated month. Use createdResult to verify a string id on page.create results while keeping each original object. Match numeric rejection codes without casts and retain the short-circuited 403 or 404 check. Type journal preview and save inputs and validate successful replies in place while preserving exact duplicate and replacement replies, malformed requests and privacy checks. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Week titles use ISO date ranges while month titles keep the translated month. Use createdResult to verify a string id on page.create results while keeping each original object. Match numeric rejection codes without casts and retain the short-circuited 403 or 404 check. Type journal preview and save inputs and validate successful replies in place while preserving exact duplicate and replacement replies, malformed requests and privacy checks."
     },
     {
       "from": "tests/meetings.test.ts",
@@ -76785,7 +76785,7 @@
       "to": [
         "tests/meetings.test.ts"
       ],
-      "note": "Layout: the citation helpers moved from meeting-core to modules/shared/meeting-cites.ts (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (core.circled → cites.circled). Japanese default: the test pins German. Untangle (meetings): MEETING_COPY is read from modules/meetings/meeting-store.ts; the ask prompt's transcript has the summary's times (S1 [00:02], promptTranscript), not 0:02. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate citation trees, DOM elements, meeting fields and MCP replies, and narrow AI denials. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Layout: the citation helpers moved from meeting-core to modules/shared/meeting-cites.ts (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (core.circled → cites.circled). Japanese default: the test pins German. Untangle (meetings): MEETING_COPY is read from modules/meetings/meeting-store.ts; the ask prompt's transcript has the summary's times (S1 [00:02], promptTranscript), not 0:02. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate citation trees, DOM elements, meeting fields and MCP replies, and narrow AI denials."
     },
     {
       "from": "tests/office-preview.test.ts",
@@ -76793,7 +76793,7 @@
       "to": [
         "tests/office-preview.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the optional paragraph list style. Use tokenResult to check for a string token in successful share.create results and keep the original object. Retain uploaded bytes and infer rejection types in Office format, size and permission checks. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the optional paragraph list style. Use tokenResult to check for a string token in successful share.create results and keep the original object. Retain uploaded bytes and infer rejection types in Office format, size and permission checks."
     },
     {
       "from": "tests/pages-reader.test.ts",
@@ -76801,7 +76801,7 @@
       "to": [
         "tests/pages-reader.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Remove the redundant cast through unknown for Parameters<typeof fields>[4] while retaining the target type. Provide the complete parser guard and infer rejection types while retaining corrupt input and depth checks. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Remove the redundant cast through unknown for Parameters<typeof fields>[4] while retaining the target type. Provide the complete parser guard and infer rejection types while retaining corrupt input and depth checks."
     },
     {
       "from": "tests/study-ai.test.ts",
@@ -76809,7 +76809,7 @@
       "to": [
         "tests/study-ai.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Remove the redundant cast through unknown for Settings while retaining the target type. Check the raw study queue before inspecting card sides and use the study settings schema and partial AI settings for fixtures. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Remove the redundant cast through unknown for Settings while retaining the target type. Check the raw study queue before inspecting card sides and use the study settings schema and partial AI settings for fixtures."
     },
     {
       "from": "tests/study-anki.test.ts",
@@ -76817,7 +76817,7 @@
       "to": [
         "tests/study-anki.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Untangle (study, 2026-12-10): the study.ts imports point at study-session.ts and study-export.ts. Use createdResult to verify a string id on page.create results while keeping each original object. Use startsWith for literal string checks in place of anchored regular expressions. Validate Anki previews and import counts, narrow configured queues and type note fixtures. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Untangle (study, 2026-12-10): the study.ts imports point at study-session.ts and study-export.ts. Use createdResult to verify a string id on page.create results while keeping each original object. Use startsWith for literal string checks in place of anchored regular expressions. Validate Anki previews and import counts, narrow configured queues and type note fixtures."
     },
     {
       "from": "tests/whiteboard-ai.test.ts",
@@ -76825,7 +76825,7 @@
       "to": [
         "tests/whiteboard-ai.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use contextual typing to check WhiteboardItem[] values without casts. Use typed AI and record inputs, bind board layout data to domain names and validate both raw conversion replies while retaining permission, size and idempotency checks. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use contextual typing to check WhiteboardItem[] values without casts. Use typed AI and record inputs, bind board layout data to domain names and validate both raw conversion replies while retaining permission, size and idempotency checks."
     },
     {
       "from": "tests/workflows-ai-title.test.ts",
@@ -76833,7 +76833,7 @@
       "to": [
         "tests/workflows-ai-title.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use contextual typing to check (typeof fields)[number] values without casts. Use a guarded spread to include the record title when defined, keeping empty titles. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, space.create commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use contextual typing to check (typeof fields)[number] values without casts. Use a guarded spread to include the record title when defined, keeping empty titles. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, space.create commands with createdResult before reading it."
     },
     {
       "from": "tests/workflows-ai.test.ts",
@@ -76841,7 +76841,7 @@
       "to": [
         "tests/workflows-ai.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, page.create commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, page.create commands with createdResult before reading it."
     },
     {
       "from": "tests/workflows-journal-midnight.test.ts",
@@ -76849,7 +76849,7 @@
       "to": [
         "tests/workflows-journal-midnight.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use a guarded spread to include optional workflow settings with the same trigger and limit overrides. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use a guarded spread to include optional workflow settings with the same trigger and limit overrides. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -76882,7 +76882,7 @@
       "to": [
         "tests/capture-all-day-1038.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de'), the language of upstream's expected texts. The task database of the test is created with German state names. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers string. Require a string action in capture-all-day-1038 act input while preserving fields for page.create, database.update, task.target and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it. Check phone row identifiers and JSON cells for date ranges and CalDAV sync. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de'), the language of upstream's expected texts. The task database of the test is created with German state names. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers string. Require a string action in capture-all-day-1038 act input while preserving fields for page.create, database.update, task.target and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it. Check phone row identifiers and JSON cells for date ranges and CalDAV sync."
     },
     {
       "from": "tests/ai-model-policy.test.ts",
@@ -76890,7 +76890,7 @@
       "to": [
         "tests/ai-model-policy.test.ts"
       ],
-      "note": "The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Type model and quota patches, surface failures before model contact and compare the raw quota rule returned by the save command. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Type model and quota patches, surface failures before model contact and compare the raw quota rule returned by the save command."
     },
     {
       "from": "tests/calendar-sync-caldav.test.ts",
@@ -76898,7 +76898,7 @@
       "to": [
         "tests/calendar-sync-caldav.test.ts"
       ],
-      "note": "Import event parsing and writing from ical-event.ts and DAV requests from caldav-client.ts. Use contextual typing to check Identity values without casts. Require a string action in calendar-sync-caldav act input while preserving fields for row.create, calendarSync.map, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Import event parsing and writing from ical-event.ts and DAV requests from caldav-client.ts. Use contextual typing to check Identity values without casts. Require a string action in calendar-sync-caldav act input while preserving fields for row.create, calendarSync.map, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
     },
     {
       "from": "tests/transcription.test.ts",
@@ -76906,7 +76906,7 @@
       "to": [
         "tests/transcription.test.ts"
       ],
-      "note": "Import staged uploads from transcription-upload and finish a successful upload whose chunks arrived out of order. Use guarded spreads to include speaker labels only when diarization is enabled. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Type the mutable Whisper mock mode and body collection for both verbose and legacy replies. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Import staged uploads from transcription-upload and finish a successful upload whose chunks arrived out of order. Use guarded spreads to include speaker labels only when diarization is enabled. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Type the mutable Whisper mock mode and body collection for both verbose and legacy replies."
     },
     {
       "from": "tests/ai-links.test.ts",
@@ -76914,7 +76914,7 @@
       "to": [
         "tests/ai-links.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/prompts, modules/ai/prompts). Only import paths and grouping differ. Type settings, include the missing-title entry in a malformed mixed header and check Markdown bytes before reading the renamed link. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Local main keeps its test imports after module splits (modules/shared/prompts, modules/ai/prompts). Only import paths and grouping differ. Type settings, include the missing-title entry in a malformed mixed header and check Markdown bytes before reading the renamed link."
     },
     {
       "from": "tests/caldav-attendees-1035.test.ts",
@@ -76922,7 +76922,7 @@
       "to": [
         "tests/caldav-attendees-1035.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/calendar/calendar-sync, modules/calendar/caldav-client, modules/calendar/ical-event). Only import paths and grouping differ. Use a guarded spread to include the optional calendar event text. Require a string action in caldav-attendees-1035 act input while preserving fields for row.create, calendarSync.map, calendarSync.unmap and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Local main keeps its test imports after module splits (modules/calendar/calendar-sync, modules/calendar/caldav-client, modules/calendar/ical-event). Only import paths and grouping differ. Use a guarded spread to include the optional calendar event text. Require a string action in caldav-attendees-1035 act input while preserving fields for row.create, calendarSync.map, calendarSync.unmap and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
     },
     {
       "from": "tests/kept-answers.test.ts",
@@ -76938,7 +76938,7 @@
       "to": [
         "tests/workflows-journal-read.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/import-export/nodes/, modules/workflows/nodes/). Only import paths and grouping differ. Use a guarded spread to include the parent page ID only when supplied. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Local main keeps its test imports after module splits (modules/import-export/nodes/, modules/workflows/nodes/). Only import paths and grouping differ. Use a guarded spread to include the parent page ID only when supplied. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
     },
     {
       "from": "tests/browser/html-viewer.spec.ts",
@@ -76956,7 +76956,7 @@
       "to": [
         "tests/browser/pages-files.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
     },
     {
       "from": "tests/browser/heading-typing-scroll.spec.ts",
@@ -77009,7 +77009,7 @@
       "to": [
         "tests/browser/sheet-numbers.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
     },
     {
       "from": "tests/browser/hide-keyboard.spec.ts",
@@ -77041,7 +77041,7 @@
       "to": [
         "tests/browser/viewer-dialogs.spec.ts"
       ],
-      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: openFrom's extra detail is { page?: number }, the only one passed, instead of a dictionary of unknown. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: openFrom's extra detail is { page?: number }, the only one passed, instead of a dictionary of unknown."
     },
     {
       "from": "tests/browser/database-drop.spec.ts",
@@ -77060,14 +77060,14 @@
       "note": "Measure card alignment after the margin transitions finish. Closing a thread on a shared line moves the preceding card back to its passage. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and text nodes before selecting the word for a margin comment. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
     },
     {
-      "from": "tests/helpers/numbers-fixture.ts",
+      "from": "tests/helpers/numbers.fixture.ts",
       "names": [
         "numbersFile"
       ],
       "to": [
         "tests/helpers/numbers.fixture.ts"
       ],
-      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times. Narrow the SheetJS template to a string or its default export before generating the Numbers fixture so both module loaders use the same template. Renamed to tests/helpers/numbers.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times. Narrow the SheetJS template to a string or its default export before generating the Numbers fixture so both module loaders use the same template."
     },
     {
       "from": "tests/browser/comment-popover.spec.ts",
@@ -77091,7 +77091,7 @@
       "to": [
         "tests/affine-backlinks.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields."
     },
     {
       "from": "tests/ai-fill-access.test.ts",
@@ -77099,7 +77099,7 @@
       "to": [
         "tests/ai-fill-access.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Select salary or project echo in one provider handler and restore its mode after the relation test while checking raw stripped cells. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Select salary or project echo in one provider handler and restore its mode after the relation test while checking raw stripped cells."
     },
     {
       "from": "tests/ai-table-data.test.ts",
@@ -77107,7 +77107,7 @@
       "to": [
         "tests/ai-table-data.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Type database fields and row fixtures for readable, restricted, private, trashed and journal data in prompts. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Type database fields and row fixtures for readable, restricted, private, trashed and journal data in prompts."
     },
     {
       "from": "tests/ai-titles.test.ts",
@@ -77115,7 +77115,7 @@
       "to": [
         "tests/ai-titles.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require a device reply before checking its instructions, prompt, required schema fields and token limit. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require a device reply before checking its instructions, prompt, required schema fields and token limit."
     },
     {
       "from": "tests/formatted-text.test.ts",
@@ -77123,7 +77123,7 @@
       "to": [
         "tests/formatted-text.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check View and Partial<View> values without casts. Require a string action in formatted-text act input while preserving fields for row.create, row.update, database.update and other commands. Type legacy text fixtures and use the search and AFFiNE contracts directly, preserving the original Markdown and link inputs. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check View and Partial<View> values without casts. Require a string action in formatted-text act input while preserving fields for row.create, row.update, database.update and other commands. Type legacy text fixtures and use the search and AFFiNE contracts directly, preserving the original Markdown and link inputs."
     },
     {
       "from": "tests/image-library.test.ts",
@@ -77131,7 +77131,7 @@
       "to": [
         "tests/image-library.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Recognize ZodError first, then validate the numeric library error status with the existing nullish 500 fallback. Check key leakage on the original admin response and read cover credits from the actual page result. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Recognize ZodError first, then validate the numeric library error status with the existing nullish 500 fallback. Check key leakage on the original admin response and read cover credits from the actual page result."
     },
     {
       "from": "tests/inbox-sort.test.ts",
@@ -77139,7 +77139,7 @@
       "to": [
         "tests/inbox-sort.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Remove the redundant cast through unknown for Bootstrap while retaining the target type. Validate capture and sorting results, use a complete bootstrap for undo and check the returned destination. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Remove the redundant cast through unknown for Bootstrap while retaining the target type. Validate capture and sorting results, use a complete bootstrap for undo and check the returned destination."
     },
     {
       "from": "tests/related-pages.test.ts",
@@ -77147,7 +77147,7 @@
       "to": [
         "tests/related-pages.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use partial instance AI settings for the related-page fixture without changing provider, semantic search or private-page filtering. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use partial instance AI settings for the related-page fixture without changing provider, semantic search or private-page filtering."
     },
     {
       "from": "tests/sheet-numbers.test.ts",
@@ -77155,7 +77155,7 @@
       "to": [
         "tests/sheet-numbers.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the parent page ID only when supplied. Check ZIP bytes, stored field metadata and cell values without coercion and distinguish database creation from sheet selection. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the parent page ID only when supplied. Check ZIP bytes, stored field metadata and cell values without coercion and distinguish database creation from sheet selection."
     },
     {
       "from": "tests/browser/file-pages.spec.ts",
@@ -77203,7 +77203,7 @@
       "to": [
         "tests/calendar-event-text.test.ts"
       ],
-      "note": "Use contextual typing to check Field values without casts. Use a guarded spread to include the optional calendar event text. Require a string action in calendar-event-text act input while preserving fields for page.create, row.create, database.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use contextual typing to check Field values without casts. Use a guarded spread to include the optional calendar event text. Require a string action in calendar-event-text act input while preserving fields for page.create, row.create, database.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
     },
     {
       "from": "tests/browser/ai-writer-actions.spec.ts",
@@ -77243,7 +77243,7 @@
       "to": [
         "tests/ai-journal-completed.test.ts"
       ],
-      "note": "Use a guarded spread to include the parent page ID only when supplied. Require a string action in ai-journal-completed act input while preserving fields for journal.completedMine, page.create, journal.lock and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use a guarded spread to include the parent page ID only when supplied. Require a string action in ai-journal-completed act input while preserving fields for journal.completedMine, page.create, journal.lock and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
     },
     {
       "from": "tests/ai-model-choice.test.ts",
@@ -77251,15 +77251,15 @@
       "to": [
         "tests/ai-model-choice.test.ts"
       ],
-      "note": "Use a guarded spread to include the optional aiDefault in the limits file. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use a guarded spread to include the optional aiDefault in the limits file."
     },
     {
-      "from": "tests/helpers/affine-fixture.ts",
+      "from": "tests/helpers/affine.fixture.ts",
       "names": [],
       "to": [
         "tests/helpers/affine.fixture.ts"
       ],
-      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue. Renamed to tests/helpers/affine.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue."
     },
     {
       "from": "tests/browser/calendar-wizard.spec.ts",
@@ -77267,7 +77267,7 @@
       "to": [
         "tests/browser/calendar-wizard.spec.ts"
       ],
-      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
     },
     {
       "from": "tests/browser/profile-switcher.spec.ts",
@@ -77283,7 +77283,7 @@
       "to": [
         "tests/browser/calendar-caldav.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
     },
     {
       "from": "tests/browser/calls.spec.ts",
@@ -77299,7 +77299,7 @@
       "to": [
         "tests/browser/drawing-viewer.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
     },
     {
       "from": "tests/browser/model-viewer-cube.spec.ts",
@@ -77307,7 +77307,7 @@
       "to": [
         "tests/browser/model-viewer-cube.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the HTML div rendered for viewcube-body in the viewer dialog for offsetWidth. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the HTML div rendered for viewcube-body in the viewer dialog for offsetWidth."
     },
     {
       "from": "tests/browser/model-viewer.spec.ts",
@@ -77315,7 +77315,7 @@
       "to": [
         "tests/browser/model-viewer.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
     },
     {
       "from": "tests/browser/record-toolbar-dock.spec.ts",
@@ -77331,7 +77331,7 @@
       "to": [
         "tests/calendar-sync-caldav-strato.test.ts"
       ],
-      "note": "Require a string action in calendar-sync-caldav-strato act input while preserving fields for row.schedule, row.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map, row.create commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Require a string action in calendar-sync-caldav-strato act input while preserving fields for row.schedule, row.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map, row.create commands with createdResult before reading it."
     },
     {
       "from": "tests/calendar-sync-caldav-unschedule.test.ts",
@@ -77339,15 +77339,15 @@
       "to": [
         "tests/calendar-sync-caldav-unschedule.test.ts"
       ],
-      "note": "Require a string action in calendar-sync-caldav-unschedule act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Require a string action in calendar-sync-caldav-unschedule act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it."
     },
     {
-      "from": "tests/caldav-server-mock.ts",
+      "from": "tests/caldav-server.test-utils.ts",
       "names": [],
       "to": [
         "tests/caldav-server.test-utils.ts"
       ],
-      "note": "Apply the default XML content type only to XML responses and preserve explicit header overrides. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Renamed to tests/caldav-server.test-utils.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Apply the default XML content type only to XML responses and preserve explicit header overrides. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
     },
     {
       "from": "tests/workflows-api.test.ts",
@@ -77355,7 +77355,7 @@
       "to": [
         "tests/workflows-api.test.ts"
       ],
-      "note": "Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate the string id returned by successful inbound.save, page.create commands with createdResult before reading it. Check raw template, AI, import, SQLite, REST and MCP results before reading them, retaining error replies and malformed import inputs. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate the string id returned by successful inbound.save, page.create commands with createdResult before reading it. Check raw template, AI, import, SQLite, REST and MCP results before reading them, retaining error replies and malformed import inputs."
     },
     {
       "from": "tests/workflows-runner-identity.test.ts",
@@ -77363,15 +77363,15 @@
       "to": [
         "tests/workflows-runner-identity.test.ts"
       ],
-      "note": "Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field."
     },
     {
-      "from": "tests/helpers/ai-mock.ts",
+      "from": "tests/helpers/ai.test-utils.ts",
       "names": [],
       "to": [
         "tests/helpers/ai.test-utils.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Renamed to tests/helpers/ai.test-utils.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
     },
     {
       "from": "tests/helpers/fake-s3.ts",
@@ -77405,7 +77405,7 @@
       "to": [
         "tests/ai-feature-suggest.test.ts"
       ],
-      "note": "Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or default 500 fallback. Check control characters by code point and narrow actual module changes before comparing saved lists and bootstrap onboarding state. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or default 500 fallback. Check control characters by code point and narrow actual module changes before comparing saved lists and bootstrap onboarding state."
     },
     {
       "from": "tests/swr-cache.test.ts",
@@ -77454,23 +77454,23 @@
       "note": "Use guarded object spreads for translated Anki tags, editor and whiteboard covers, property options and task due dates. Keep the Anki deck, field and tag tables in Maps and build the workbook entries in one literal. (anti-slop/no-known-value-widening) Import the renamed anki.fixture and office.fixture helpers (anti-slop/test-file-names)."
     },
     {
-      "from": "tests/helpers/office-fixtures.ts",
+      "from": "tests/helpers/office.fixture.ts",
       "names": [],
       "to": [
         "tests/helpers/office.fixture.ts"
       ],
-      "note": "Build the pptx package from an inferred literal of fixed parts and a separate map of slide parts, merged in the same key order (anti-slop/no-known-value-widening). Renamed to tests/helpers/office.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Build the pptx package from an inferred literal of fixed parts and a separate map of slide parts, merged in the same key order (anti-slop/no-known-value-widening)."
     },
     {
-      "from": "tests/helpers/pages-fixture.ts",
+      "from": "tests/helpers/pages.fixture.ts",
       "names": [],
       "to": [
         "tests/helpers/pages.fixture.ts"
       ],
-      "note": "Infer the iwa map from its literal (anti-slop/no-known-value-widening). Renamed to tests/helpers/pages.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
+      "note": "Infer the iwa map from its literal (anti-slop/no-known-value-widening)."
     },
     {
-      "from": "tests/caldav-server-mock.ts",
+      "from": "tests/caldav-server.test-utils.ts",
       "names": [],
       "to": [
         "tests/caldav-server.test-utils.ts"
@@ -77483,7 +77483,7 @@
       "to": [
         "tests/workflow-token-limit-1049.test.ts"
       ],
-      "note": "Use workflow limit names and numeric nullable overrides for the raw administration response including reset and retained step limits. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use workflow limit names and numeric nullable overrides for the raw administration response including reset and retained step limits."
     },
     {
       "from": "tests/ai-capture-suggest.test.ts",
@@ -77491,7 +77491,7 @@
       "to": [
         "tests/ai-capture-suggest.test.ts"
       ],
-      "note": "Check the server and device response variants before testing target selection and guest workspace exclusion. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Check the server and device response variants before testing target selection and guest workspace exclusion."
     },
     {
       "from": "tests/drawing-viewer.test.ts",
@@ -77499,7 +77499,7 @@
       "to": [
         "tests/drawing-viewer.test.ts"
       ],
-      "note": "Use the browser LibreDWG reader contract for conversion while retaining the broken inputs and optional real drawing guard. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Use the browser LibreDWG reader contract for conversion while retaining the broken inputs and optional real drawing guard."
     },
     {
       "from": "tests/model-viewer.test.ts",
@@ -77507,7 +77507,7 @@
       "to": [
         "tests/model-viewer.test.ts"
       ],
-      "note": "Calculate all three vector components directly and describe the STEP reader contract used by the fixture. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Calculate all three vector components directly and describe the STEP reader contract used by the fixture."
     },
     {
       "from": "tests/db-migrate.test.ts",
@@ -77515,7 +77515,7 @@
       "to": [
         "tests/db-migrate.test.ts"
       ],
-      "note": "Pass the merged child environment to execFileSync with its inferred type, preserving removed database keys and all migration options. Import the renamed test helpers (anti-slop/test-file-names)."
+      "note": "Pass the merged child environment to execFileSync with its inferred type, preserving removed database keys and all migration options."
     },
     {
       "from": "modules/ui/ui/block-menu.tsx",
@@ -77546,22 +77546,6 @@
       "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
     },
     {
-      "from": "tests/browser/affine-backlinks.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/affine-backlinks.spec.ts"
-      ],
-      "note": "Import the renamed test helpers (anti-slop/test-file-names)."
-    },
-    {
-      "from": "tests/browser/office-viewer.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/office-viewer.spec.ts"
-      ],
-      "note": "Import the renamed test helpers (anti-slop/test-file-names)."
-    },
-    {
       "from": "tests/browser/stale-build.spec.ts",
       "names": [],
       "to": [
@@ -77584,54 +77568,6 @@
         "tests/fsrs-optimize.test.ts"
       ],
       "note": "Drop the useless array copy before sort, or keep it as Array.from/slice where a loop mutates the collection (unicorn/no-useless-spread)."
-    },
-    {
-      "from": "tests/helpers/affine-sample.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/affine-sample.ts"
-      ],
-      "note": "Import the renamed test helpers (anti-slop/test-file-names)."
-    },
-    {
-      "from": "tests/helpers/anki-fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/anki.fixture.ts"
-      ],
-      "note": "Renamed to tests/helpers/anki.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
-    },
-    {
-      "from": "tests/helpers/drawing-fixtures.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/drawing.fixture.ts"
-      ],
-      "note": "Renamed to tests/helpers/drawing.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
-    },
-    {
-      "from": "tests/helpers/model-fixtures.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/model.fixture.ts"
-      ],
-      "note": "Renamed to tests/helpers/model.fixture.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
-    },
-    {
-      "from": "tests/pexels-mock.ts",
-      "names": [],
-      "to": [
-        "tests/pexels.test-utils.ts"
-      ],
-      "note": "Renamed to tests/pexels.test-utils.ts (anti-slop/test-file-names: a helper is named *.test-utils.ts or *.fixture.ts); the importers point at the new path."
-    },
-    {
-      "from": "tests/semantic-scan.test.ts",
-      "names": [],
-      "to": [
-        "tests/semantic-scan.test.ts"
-      ],
-      "note": "Import the renamed test helpers (anti-slop/test-file-names)."
     },
     {
       "from": "extensions/browser/api.js",

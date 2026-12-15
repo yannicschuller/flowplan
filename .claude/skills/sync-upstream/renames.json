@@ -1,0 +1,60 @@
+{
+  "$comment": "Whole upstream files the fork renamed: `from` the upstream path, `to` the fork path, `note` why. move.mjs applies them like modules.json when it builds the moved merge base and tip (moved-tree.mjs): upstream's edits merge into the renamed file, its imports and path mentions of the old path name the new one, and upstream-tests.json keys the file by its fork path. A content change of the renamed file still goes in rewrites.json, under the fork path. The port list reports a new upstream file the lint rule anti-slop/test-file-names rejects as unmapped until it has an entry here (SKILL.md, \"When the fork changes code\").",
+  "renames": [
+    {
+      "from": "tests/caldav-server-mock.ts",
+      "to": "tests/caldav-server.test-utils.ts",
+      "note": "anti-slop/test-file-names: a test helper is named <subject>.test-utils.ts"
+    },
+    {
+      "from": "tests/helpers/affine-fixture.ts",
+      "to": "tests/helpers/affine.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/ai-mock.ts",
+      "to": "tests/helpers/ai.test-utils.ts",
+      "note": "anti-slop/test-file-names: a test helper is named <subject>.test-utils.ts"
+    },
+    {
+      "from": "tests/helpers/anki-fixture.ts",
+      "to": "tests/helpers/anki.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/drawing-fixtures.ts",
+      "to": "tests/helpers/drawing.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/migrate-fixture.ts",
+      "to": "tests/helpers/migrate.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/model-fixtures.ts",
+      "to": "tests/helpers/model.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/numbers-fixture.ts",
+      "to": "tests/helpers/numbers.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/office-fixtures.ts",
+      "to": "tests/helpers/office.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/helpers/pages-fixture.ts",
+      "to": "tests/helpers/pages.fixture.ts",
+      "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
+    },
+    {
+      "from": "tests/pexels-mock.ts",
+      "to": "tests/pexels.test-utils.ts",
+      "note": "anti-slop/test-file-names: a test helper is named <subject>.test-utils.ts"
+    }
+  ]
+}
