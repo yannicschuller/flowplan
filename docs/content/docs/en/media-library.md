@@ -1,5 +1,5 @@
 ---
-keywords: media library, media, reuse, existing image, existing file, duplicate, duplicates, merge, identical, cover, mention
+keywords: media library, media, reuse, existing image, existing file, duplicate, duplicates, merge, identical, cover, mention, rename, file name
 ---
 
 # Media library
@@ -27,3 +27,16 @@ When files are there more than once, Media shows a hint such as **3 duplicates**
 Annotations on a PDF belong to its file: if one file of a group has annotations, merging always keeps that one; if several have annotations, the group shows **Different annotations, can't be merged** with the pages that show them – you can still delete one of them by hand.
 
 If you upload a file that already exists in the workspace with the same name and content and that you can read, it isn't stored a second time: the existing file is used. Attachments of comments and PDFs (because of their annotations) are always stored on their own.
+
+## Renaming files {since=0.14.4}
+
+Give an uploaded file a better name – a PDF called `scan-0042.pdf`, say, becomes **Booking confirmation.pdf** – without downloading and uploading it again. **Rename** is in these places:
+
+- the menu of a file, PDF, video, audio or image block (its handle),
+- a **Files** property of a record, next to the file (pencil icon),
+- the PDF viewer, the [PDF side panel](/media-and-files#pdf-in-the-side-panel) and the image viewer,
+- **Media**: the pencil icon on the file or its menu.
+
+You edit the name; the extension stays and is shown beside the field. **Enter** renames, **Escape** cancels. The name can't be empty, can't contain `/`, `\` or control characters, can't start with a dot and is at most 200 characters long with the extension. Names don't have to be unique.
+
+The file keeps its content, address, permissions and every link to it. Downloads, search, Media, exports and file cards show the new name; blocks that showed the old name show the new one, a label of your own stays. People who have the page open see it right away. Anyone who may edit the file's page may rename it – as for [deleting](/media-and-files#deleting-media). Files in [encrypted spaces](/encrypted-spaces) can't be renamed, because their name is encrypted with the content. Through the [API](/api-and-webhooks) it's the command `file.rename`, for AI assistants the [MCP tool](/mcp-tools) `rename_file`.

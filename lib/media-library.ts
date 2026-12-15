@@ -27,6 +27,9 @@ export type MediaItem = {
   // Why not, so the card can say it instead of leaving the trash out (#911):
   // the page is locked, or this person may only read it.
   deleteBlocked?: "locked" | "read-only";
+  // This person may rename it (#1138, lib/file-rename-server.ts): the same
+  // right as deleting, never in an end-to-end encrypted space.
+  canRename?: boolean;
   // A .csv, .xlsx or .numbers this person may make a database of, as in
   // its viewer (#796, lib/sheet-database.ts canMakeDatabase); only on
   // spreadsheets.
@@ -153,6 +156,7 @@ export async function mediaEntries(
       unused: !encrypted && !used.has(file_id.toLowerCase()),
       canDelete: !blocked,
       ...(blocked ? { deleteBlocked: blocked } : {}),
+      canRename: !blocked && !encrypted,
       page: page as Page,
       sha256: sha256 || null,
       encrypted: !!encrypted,
