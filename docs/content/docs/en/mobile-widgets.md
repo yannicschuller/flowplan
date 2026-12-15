@@ -55,12 +55,7 @@ Good to know:
 
 ### Next appointment, Recently opened, Key figure of a dashboard and Deadline {since=0.11.0}
 
-These need Flowplan 0.11.0 or newer on the server; older ones show *This widget needs a newer Flowplan on your instance* (**Today** then has no next appointment):
-
-- the **next appointment** in the small **Today** widget and **Join**,
-- **Pages** with *Recently opened* (with the reading progress of books from the [library](/library)),
-- **Key figure** with a dashboard as its source (its history as a line and the change since the day before),
-- **Deadline**.
+The next appointment in the small **Today** with **Join**, *Recently opened* in **Pages** (with books from the [library](/library)), **Key figure** from a dashboard and **Deadline** need Flowplan 0.11.0; older servers show *This widget needs a newer Flowplan on your instance*.
 
 - **Join** appears only for links of known video services – Zoom, Microsoft Teams, Google Meet, Webex, Jitsi Meet and Whereby – in the location, a link or text property or the appointment's description (where synced Google and Microsoft calendars put them). Administrators add their own services (such as BigBlueButton or their own Jitsi) as host names in `MEETING_HOSTS`, comma-separated: `MEETING_HOSTS=bbb.example.org,meet.example.org`. Other links never get a Join button.
 - **Reading progress:** for library books, the page you read last, measured against all pages of the book.
@@ -69,21 +64,7 @@ These need Flowplan 0.11.0 or newer on the server; older ones show *This widget 
 
 ### Fewer widgets
 
-The 14 configurable widgets have become fewer:
-
-- **Database counter** is now a source of **Key figure** (source *Database*),
-- **Continue reading** is *Recently opened* in the **Pages** widget (formerly *Page and favorites*),
-- **Next appointment** is the small **Today** widget,
-- **Mentions** and **Form responses** are gone; **Today** shows the number of unread mentions instead.
-
-Widgets already on your screen stay:
-
-::: tabs
-== iPhone and iPad
-*Database counter*, *Continue reading* and *Next appointment* keep working with their settings; in the gallery they are marked "(old)" (iOS cannot hide them there). *Mentions* and *Form responses* disappear with the update.
-== Android
-All five keep working, but are no longer offered in the widget picker.
-:::
+**Database counter** is a source of **Key figure**, **Continue reading** is *Recently opened* in **Pages**, **Next appointment** the small **Today**; **Mentions** and **Form responses** are gone (**Today** counts the unread mentions). Widgets already placed keep working – on iPhone marked "(old)" in the gallery (except *Mentions* and *Form responses*), on Android without an entry in the widget picker.
 
 ### Lock Screen (iPhone and iPad)
 
@@ -105,6 +86,14 @@ In the settings of every widget:
 #### Instant updates on iPhone
 
 From iOS 26 the instance has your iPhones reload their widgets as soon as something changes that they could show – new notifications, tasks, records and pages, time tracking, focus, flashcards, dashboards. To stay within what iOS allows, the instance collects changes for about 30 seconds and sends **at most one push per device every 5 minutes**; when nothing changes, none is sent. The push goes through the [push relay](/configuration-ai-push) like notifications and carries **no content** – only the signal to reload; the widget fetches its data from your instance itself. Without the push relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) the background updates remain.
+
+### Instance colour, Inbox and Instance status {since=0.14.4}
+
+- **Colour:** the accent of the instance's [branding](/workspace-appearance#instance-branding) (or a domain profile's) is the default, signed-out widgets included; without it the workspace's. Otherwise one Flowplan blue everywhere (#4146e6, dark #8f93ff).
+- **Inbox:** unread notifications or mentions, 1–10 rows, to mark read singly or all at once.
+- **Instance status:** the [widgets for administrators](#widgets-for-administrators) in one.
+- **Deadline** ticks off its record or task. **Tasks** and **Pages** show 1–10 rows.
+- **Android** reloads widgets after changes (at most every 2 minutes) by an encrypted, content-free signal through the [push relay](/configuration-ai-push).
 
 ## Widgets for administrators
 
