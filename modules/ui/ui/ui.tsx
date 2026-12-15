@@ -1,4 +1,5 @@
 "use client";
+import type { z } from "zod";
 import { useSubscription, useLayoutSync } from "./effects";
 import { cn } from "@/modules/ui/cn";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -808,7 +809,7 @@ export async function apiIfChanged<T = Record<string, JsonValue | undefined>>(ur
 }
 export async function api<T = Record<string, JsonValue | undefined>>(
   url: string,
-  body?: unknown,
+  body?: z.core.$loose["in"],
   headers: Record<string, string> = {},
   signal?: AbortSignal,
 ): Promise<T> {
@@ -846,7 +847,7 @@ function withRequestId(message: string, r: Response, data: { requestId?: unknown
   const id = r.headers.get("X-Request-Id") || (typeof data?.requestId === "string" ? data.requestId : "");
   return /^[A-Za-z0-9]{4,32}$/.test(id) ? `${message} ${tr(`Fehler-ID: ${id}`, `Error ID: ${id}`)}` : message;
 }
-async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T> {
+async function readAnswer<T>(r: Response, url: string, body: z.core.$loose["in"] | undefined): Promise<T> {
   // The server may run a newer build than this page (#182, modules/platform/stale-copy.ts).
   noticeBuild(r.headers);
   let data;

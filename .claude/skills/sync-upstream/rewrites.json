@@ -78922,6 +78922,27 @@
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. comment.moves parses b.movedComments with commentMovesInput and calls syncCommentMoves only with a parsed value; an invalid value is skipped as before."
     },
     {
+      "from": "modules/app-shell/optimistic-commands.ts",
+      "names": [
+        "str"
+      ],
+      "to": [
+        "modules/app-shell/optimistic-commands.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. str is a zod parse that keeps a string and gives undefined for anything else."
+    },
+    {
+      "from": "modules/app-shell/undo.ts",
+      "names": [
+        "str",
+        "undoFor"
+      ],
+      "to": [
+        "modules/app-shell/undo.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. str is a zod parse that keeps a string and gives undefined for anything else; undoFor takes the command answer as a generic."
+    },
+    {
       "from": "modules/comments/inline-comments.ts",
       "names": [
         "mentionQuery",
@@ -79022,12 +79043,32 @@
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     },
     {
+      "from": "modules/editor-kit/ui/workflow-button.ts",
+      "names": [
+        "request"
+      ],
+      "to": [
+        "modules/editor-kit/ui/workflow-button.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
       "from": "modules/files/ui/file-rename.ts",
       "names": [
         "renamableFileId"
       ],
       "to": [
         "modules/files/ui/file-rename.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/i18n/i18n.ts",
+      "names": [
+        "isLocale"
+      ],
+      "to": [
+        "modules/i18n/i18n.ts"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     },
@@ -79040,6 +79081,26 @@
         "modules/instance/instance-settings.ts"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. toolbarLayoutDefault reads parsedJson (non-JSON becomes undefined) before storedToolbarLayout."
+    },
+    {
+      "from": "modules/screens/ui/editor.tsx",
+      "names": [
+        "TiptapSession"
+      ],
+      "to": [
+        "modules/screens/ui/editor.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/settings/ui/user/appearance.tsx",
+      "names": [
+        "toolbarState"
+      ],
+      "to": [
+        "modules/settings/ui/user/appearance.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     },
     {
       "from": "modules/shared/aliases.ts",
@@ -79301,6 +79362,69 @@
       ],
       "to": [
         "modules/tasks/cross-records.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/ui/device.ts",
+      "names": [
+        "normalize"
+      ],
+      "to": [
+        "modules/ui/device.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/ui/keymap.ts",
+      "names": [
+        "cleanOverrides"
+      ],
+      "to": [
+        "modules/ui/keymap.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/ui/page-mode-client.ts",
+      "names": [
+        "creating",
+        "createdAnswer",
+        "noteCreated"
+      ],
+      "to": [
+        "modules/ui/page-mode-client.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input. noteCreated reads the action and the answer's id with zod object schemas."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "api",
+        "readAnswer"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/ui/unlock-signal.ts",
+      "names": [
+        "noteLocked"
+      ],
+      "to": [
+        "modules/ui/unlock-signal.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/ui/unreadable-file.ts",
+      "names": [
+        "explainFailure"
+      ],
+      "to": [
+        "modules/ui/unreadable-file.ts"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     }

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 // Signals that an unlock ended – of a protected page's space (#950) or of a
 // journal's PIN – for open tabs to switch to the lock screen without a
 // reload (modules/documents/ui/unlock-watch.ts). Kept tiny: lib/ui's requests and the
@@ -9,7 +10,7 @@ export const LOCKED_EVENT = "flowplan:locked";
 export const UNLOCK_CHANNEL = "flowplan-unlock";
 export type LockedDetail = { url: string; pageId?: string };
 
-export function noteLocked(url: string, body?: unknown) {
+export function noteLocked(url: string, body?: z.core.$loose["in"]) {
   if (typeof window === "undefined") return;
   const pageId = body && typeof body === "object" && typeof (body as { pageId?: unknown }).pageId === "string" ? (body as { pageId: string }).pageId : undefined;
   window.dispatchEvent(new CustomEvent<LockedDetail>(LOCKED_EVENT, { detail: { url, pageId } }));

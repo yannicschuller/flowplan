@@ -81,7 +81,7 @@ const testLocale = (code: string) =>
   (process.env.NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES || "").split(",").some((entry) => entry.trim() === code);
 export const LOCALE_COOKIE = "flowplan-lang";
 
-export function isLocale(value: unknown): value is Locale {
+export function isLocale<T>(value: T): value is T & Locale {
   return typeof value === "string" && ((LOCALES as string[]).includes(value) || testLocale(value));
 }
 // A language from a request or stored setting: itself when offered, else the default.

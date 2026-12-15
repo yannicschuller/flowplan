@@ -3,7 +3,7 @@
 // of the open page, used as layers by modules/app-shell/ui/workspace-app.tsx (see
 // modules/tasks/optimistic.ts). Only commands whose result is known in advance get
 // one; everything else waits for the server as before.
-import { util } from "zod";
+import { util, z } from "zod";
 import { cellText } from "@/modules/shared/cell-text";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { databaseGroups, groupCellValue, groupingField, subgroupingField } from "@/modules/database-model/database-groups";
@@ -32,7 +32,7 @@ export type CommandOverlay<D extends PageLike = PageLike> = {
   page?: (data: D) => D;
 };
 
-const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+const str = z.string().optional().catch(undefined).parse;
 // The server's CURRENT_TIMESTAMP format (UTC, without "T").
 export const sqlNow = (now = new Date()) => now.toISOString().replace("T", " ").slice(0, 19);
 

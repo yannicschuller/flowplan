@@ -413,7 +413,7 @@ export function resolveKeymap(overrides?: KeymapOverrides | null): Keymap {
 
 // Overrides in their written form: unknown actions and invalid combinations
 // dropped, duplicates removed, entries equal to the default left out.
-export function cleanOverrides(input: unknown): KeymapOverrides {
+export function cleanOverrides(input: JsonValue | undefined): KeymapOverrides {
   const out: KeymapOverrides = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return out;
   for (const action of ALL_SHORTCUTS) {
