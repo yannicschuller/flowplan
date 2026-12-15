@@ -25,7 +25,6 @@ import { WorkspaceFavicon } from "@/modules/appearance/ui/workspace-favicon";
 import { DocumentTitle } from "./document-title";
 import { motionAttribute } from "@/modules/shared/motion-pref";
 import { OpenAsMenu } from "@/modules/databases/ui/open-as-menu";
-// Calls (#952): the header's button and the call screen's place; the call
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "@/modules/calls/ui/other-device-call";
 import {
@@ -252,7 +251,6 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const { runShortcut, printOpenPageNow, describeTab } = shortcutActions;
   shortcutRef.current = runShortcut;
   printOpenPageRef.current = printOpenPageNow;
-  // Ref values the sections show: read here, at render, as before.
   const atRender: RenderReads = { openedLocally: !!data && openedLocal.current.has(data.page.id), branchId: branchRef.current };
   const shell: ShellModel = { atRender, props, env, core, shortcutState, newPageDraft, treeUi, dialogs, prefs, frames, selection, treeHandle, places, paletteHandle, newPageFlow, services, startChecklist, journalDay, protectedPages, undo, taskDay, titleFocus, sidebarTabState, pageOpening, navigation, addressNav, offlineSetup, pageView, sidePanels, paneChrome, view, spaceOrder, treeFolds, sidebarPlaces, journalOpeners, preload, treeBranchState, addPageFlow, pageSelection, docListPlace, treeDrag, spaceTree, commands, sidebarModel, shortcutActions };
   return (

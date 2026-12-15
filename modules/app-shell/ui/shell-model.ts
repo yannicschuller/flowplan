@@ -43,17 +43,11 @@ import type { ShellCommands } from "./use-shell-commands";
 import type { SidebarModel } from "./sidebar/use-sidebar-model";
 import type { Shortcuts } from "./shortcuts/use-shortcuts";
 
-/** Ref values WorkspaceApp reads at render for its sections (a section never
-  reads a ref while it renders). */
 export type RenderReads = {
-  /** The open page was made on this device and waits for the offline queue (#370). */
   openedLocally: boolean;
-  /** The page whose branch the sidebar's tree shows (#318), as just written to branchRef. */
   branchId: string | null;
 };
 
-/** What the sections of the workspace shell read: the object each feature hook of
-  WorkspaceApp returned, in the order the hooks run. */
 export type ShellModel = {
   atRender: RenderReads;
   props: WorkspaceAppProps;

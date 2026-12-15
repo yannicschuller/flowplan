@@ -22,8 +22,7 @@ import { FollowButton, ReadersButton } from "@/modules/documents/ui/page-activit
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
-// Calls (#952): the header's button; the call itself loads with the first
-// call (modules/calls/ui/call-host.tsx).
+// Calls (#952): the header's button; the call itself loads with the first call (modules/calls/ui/call-host.tsx).
 import { CallButton } from "@/modules/calls/ui/call-button";
 import { runWorkspaceAction } from "../background-tasks";
 import { BreadcrumbBar } from "../breadcrumb-bar";

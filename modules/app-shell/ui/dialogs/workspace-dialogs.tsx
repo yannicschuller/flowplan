@@ -11,8 +11,7 @@ import { PrintDialogHost } from "@/modules/import-export/ui/print-dialog";
 import { meetingHash } from "@/modules/calls/meeting-rules";
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 import { WhatsNew } from "@/modules/admin/ui/whats-new";
-// Calls (#952): the call screen's place; the call itself loads with the
-// first call.
+// Calls (#952): the call screen's place.
 import { CallHost } from "@/modules/calls/ui/call-host";
 import { SubspaceCreate, ContentManager, Onboarding, SetupLinkDialog, OfflineOfferPrompt, AskPanel, SpaceManager, ChatNewDialogs, MeetingWizard, CalendarWizard } from "../lazy-views";
 import { runWorkspaceAction, refreshFailed } from "../background-tasks";

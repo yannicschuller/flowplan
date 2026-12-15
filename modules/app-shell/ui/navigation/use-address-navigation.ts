@@ -57,8 +57,6 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
   const { setDark, setTheme } = prefs;
   const { useTemplate } = props;
   const { favoriteOpenersRef, printOpenPageRef, sequenceHint, shortcutRef } = shortcutState;
-  // The sidebar's tab keys, an effect event of the sidebar tabs: wrapped here so
-  // the keydown effect below does not resubscribe on every render.
   const sidebarTabKey = useEffectEvent((e: KeyboardEvent) => sidebarTabState.sidebarTabKey(e));
   // The shell stays inert until the other workspace has loaded, so settings,
   // exports and new pages cannot act on the one being left.
