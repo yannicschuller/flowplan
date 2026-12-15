@@ -218,7 +218,11 @@ export async function knock(token: unknown, name: unknown, address: string, now 
   const waiting = await one<{ n: number }>(`SELECT COUNT(*) n FROM sched_guests WHERE ${column}=? AND state='waiting'`, host.id);
   if (Number(waiting?.n) >= GUEST_LIMITS.waiting) fail(429, GUEST_TEXTS.full);
   const id = newId();
-  await run(`INSERT INTO sched_guests(id,${column},name,state,created_at,seen_at) VALUES(?,?,?,'waiting',?,?)`, id, host.id, shown, now, now);
+  // The line follows the knocks: two in the same millisecond would tie and
+  // fall back to the random id, so the later one comes one ms after.
+  const last = await one<{ m: number | null }>(`SELECT MAX(created_at) m FROM sched_guests WHERE ${column}=?`, host.id);
+  const at = Math.max(now, Number(last?.m ?? 0) + 1);
+  await run(`INSERT INTO sched_guests(id,${column},name,state,created_at,seen_at) VALUES(?,?,?,'waiting',?,?)`, id, host.id, shown, at, now);
   // A call's moderators see the waiting room in the call itself (#974).
   if (host.kind === "call") return { guest: id, key: guestKey(id), name: shown };
   const m = host.meeting!;
@@ -273,7 +277,7 @@ export async function waitingGuests(meetingId: string, now = Date.now()) {
   return await hostGuests({ kind: "meeting", id: meetingId }, now);
 }
 export async function hostGuests(host: GuestHost, now = Date.now()) {
-  return (await all<GuestRow>(`SELECT * FROM sched_guests WHERE ${hostColumn(host)}=? AND state IN ('waiting','admitted','incall') AND seen_at>=? ORDER BY created_at`, host.id, now - GUEST_STALE_MS)).map((g) => ({
+  return (await all<GuestRow>(`SELECT * FROM sched_guests WHERE ${hostColumn(host)}=? AND state IN ('waiting','admitted','incall') AND seen_at>=? ORDER BY created_at,id`, host.id, now - GUEST_STALE_MS)).map((g) => ({
     id: g.id,
     name: g.name,
     since: Number(g.created_at),
