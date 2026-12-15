@@ -107,6 +107,7 @@ import { DEFAULT_DIAGRAM } from "@/lib/mermaid-source";
 import { drawioNodeView, DrawioEditorDialog, type DrawioTarget } from "./drawio-editor";
 import { drawioEditor, drawioOpenQueued, takeDrawioOpen } from "@/lib/drawio-prefs";
 import { DocumentBlockControls } from "./document-block-controls";
+import { renameFileAt } from "./file-rename";
 import {
   BlockShortcuts,
   PlainNewLine,
@@ -4256,6 +4257,14 @@ export default function DocumentEditor({
                       if (!editor || editor.isDestroyed) return;
                       editor.chain().focus().setTextSelection({ from, to }).run();
                       openAi.current();
+                    }
+                  : undefined
+              }
+              onRenameFile={
+                editable && !draft
+                  ? (pos) => {
+                      const block = editor?.state.doc.nodeAt(pos);
+                      if (block) void renameFileAt(String(block.attrs.src || ""), String(block.attrs.title || block.attrs.alt || ""), t);
                     }
                   : undefined
               }

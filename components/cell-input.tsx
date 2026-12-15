@@ -27,7 +27,7 @@ import { TagCellInput } from "./tag-cell-input";
 import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/lib/person-values";
 import { PageIcon } from "./ui";
-import { Cube, Eye } from "@phosphor-icons/react";
+import { Cube, Eye, PencilSimple } from "@phosphor-icons/react";
 import { isModelName } from "@/lib/model-formats";
 import { isHtmlName } from "@/lib/html-files";
 import { openHtml } from "./html-viewer";
@@ -36,6 +36,8 @@ import { openSheet } from "./sheet-viewer";
 import { isPreviewableOffice } from "@/lib/office-files";
 import { openOffice } from "./office-viewer";
 import { fileImageProps } from "./file-image-viewer";
+import { FileNameField } from "./file-name-field";
+import { onFileRenamed } from "./file-rename";
 export type CellFile = { url: string; name: string; mime: string };
 // The editor of formatted text (#126) loads with the first text cell that
 // is edited (TipTap is shared with the comment composer's chunk). Without a
@@ -647,8 +649,13 @@ function FilesInput({
   const urls = fileUrls(value);
   const [link, setLink] = useState(""),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const names = new Map(files.map((file) => [file.url, file.name]));
+    [error, setError] = useState(""),
+    // Renaming a file in place (#1138): the one being renamed, and the new
+    // names until the database's files are fetched again.
+    [renaming, setRenaming] = useState<string | null>(null),
+    [renamed, setRenamed] = useState<Record<string, string>>({});
+  useEffect(() => onFileRenamed((file) => setRenamed((current) => ({ ...current, [file.url]: file.name }))), []);
+  const names = new Map(files.map((file) => [file.url, renamed[file.url] ?? file.name]));
   const image = (url: string) =>
     files.find((file) => file.url === url)?.mime.startsWith("image/") ||
     (!fileIdOf(url) && /\.(png|jpe?g|gif|webp|avif)$/i.test(url));
@@ -677,9 +684,13 @@ function FilesInput({
               {/* A 3D file (#384): the link opens the 3D viewer. */}
               {!image(url) && isModelName(fileLabel(url, names)) && <Cube size={16} aria-hidden className="file-model-icon" />}
               {/* An uploaded image opens the in-app viewer (#928, file-image-viewer.tsx). */}
-              <a href={url} target="_blank" rel="noreferrer noopener" {...(fileIdOf(url) ? fileImageProps(files.find((file) => file.url === url)?.mime) : {})}>
-                {fileLabel(url, names)}
-              </a>
+              {renaming === url && fileIdOf(url) ? (
+                <FileNameField fileId={fileIdOf(url)!} name={fileLabel(url, names)} onDone={() => setRenaming(null)} />
+              ) : (
+                <a href={url} target="_blank" rel="noreferrer noopener" {...(fileIdOf(url) ? fileImageProps(files.find((file) => file.url === url)?.mime) : {})}>
+                  {fileLabel(url, names)}
+                </a>
+              )}
               {/* An HTML file (#398): its sandboxed preview (the link opens it too). */}
               {fileIdOf(url) && isHtmlName(fileLabel(url, names)) && (
                 <button
@@ -714,6 +725,18 @@ function FilesInput({
                 >
                   <Eye size={13} aria-hidden />
                   {t("Vorschau", "Preview")}
+                </button>
+              )}
+              {/* Its stored name (#1138): an uploaded file of this database. */}
+              {!disabled && renaming !== url && fileIdOf(url) && names.has(url) && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  title={t("Umbenennen", "Rename")}
+                  aria-label={t(`${fileLabel(url, names)} umbenennen`, `Rename ${fileLabel(url, names)}`)}
+                  onClick={() => setRenaming(url)}
+                >
+                  <PencilSimple size={13} aria-hidden />
                 </button>
               )}
               {!disabled && (
