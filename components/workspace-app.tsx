@@ -3605,7 +3605,15 @@ export default function WorkspaceApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sidebarTab],
   );
+  // Only when the tab changes: on mount (hydration) the list stays where it
+  // is – someone may have scrolled the server-rendered sidebar already, and
+  // a click on it before hydration is replayed after it (a "…" menu then
+  // opened beside a trigger scrolled out of view).
+  const scrolledTab = useRef<SidebarTab | null>(null);
   useLayoutEffect(() => {
+    const previous = scrolledTab.current;
+    scrolledTab.current = sidebarTab;
+    if (previous === null || previous === sidebarTab) return;
     if (treeRoot.current && tabsActive) treeRoot.current.scrollTop = tabScroll.current[sidebarTab] ?? 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sidebarTab]);
