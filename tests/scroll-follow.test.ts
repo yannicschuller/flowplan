@@ -1,11 +1,13 @@
-// Popovers that move with the scrolled content in the same frame (#1189,
-// lib/scroll-follow.ts): the keyframes of the scroll-driven `translate`,
-// where a sticky anchor stops, and when two placements are the same.
+// Menus and popovers that move with the scrolled content in the same frame
+// (#1189, the text menu #1186, the block menus #1187; lib/scroll-follow.ts):
+// the keyframes of the scroll-driven `translate`, where a sticky anchor
+// stops, when two placements are the same, and the text menu's arithmetic.
 // The browser side (the animations on the containers' scroll timelines) is
-// covered by tests/browser/overlay-scroll.spec.ts.
+// covered by tests/browser/overlay-scroll.spec.ts and
+// tests/browser/menus-follow-scroll.spec.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FOLLOW_RANGE, followKeyframes, sameSnapshot, stickyEnd, type ScrollTrack } from "../lib/scroll-follow";
+import { FOLLOW_RANGE, followKeyframes, inView, keepInside, sameSnapshot, stickyEnd, translateParts, type ScrollTrack } from "../lib/scroll-follow";
 
 // The animation runs over offsets 0 … end; the value is at - offset.
 const valueAt = (track: { axis: "x" | "y"; at: number; end: number }, offset: number) => {
@@ -49,4 +51,32 @@ test("placements with the same containers at the same offsets are the same", () 
   assert.ok(!sameSnapshot(a, []));
   assert.ok(!sameSnapshot(a, null));
   assert.ok(sameSnapshot(null, null));
+});
+
+test("a menu with a translate of its own (the text menu, centred) keeps it", () => {
+  assert.deepEqual(translateParts("-50% calc(-100% - 10px)"), ["-50%", "calc(-100% - 10px)"]);
+  assert.deepEqual(translateParts("2px 2px"), ["2px", "2px"]);
+  assert.deepEqual(translateParts("4px"), ["4px", "0px"]);
+  assert.deepEqual(translateParts("none"), ["0px", "0px"]);
+  const track = { axis: "y" as const, at: 300, end: FOLLOW_RANGE };
+  assert.deepEqual(followKeyframes(track, "-50% calc(-100% - 10px)"), [
+    "-50% calc(calc(-100% - 10px) + 300px)",
+    `-50% calc(calc(-100% - 10px) + ${300 - FOLLOW_RANGE}px)`,
+  ]);
+  assert.deepEqual(followKeyframes({ ...track, axis: "x" }, "2px 2px"), ["calc(2px + 300px) 2px", `calc(2px + ${300 - FOLLOW_RANGE}px) 2px`]);
+});
+
+test("keepInside moves a box back between the edges, a too large one to the start", () => {
+  assert.equal(keepInside(100, 200, 8, 1000), 0);
+  assert.equal(keepInside(-40, 200, 8, 1000), 48);
+  assert.equal(keepInside(900, 200, 8, 1000), -100);
+  assert.equal(keepInside(50, 1200, 8, 1000), -42);
+});
+
+test("inView: a selection that left the visible height hides its menu", () => {
+  const area = { top: 57, bottom: 992 };
+  assert.equal(inView(500, 519, area), true);
+  assert.equal(inView(20, 57, area), false);
+  assert.equal(inView(40, 60, area), true);
+  assert.equal(inView(992, 1011, area), false);
 });
