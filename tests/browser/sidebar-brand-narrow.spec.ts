@@ -126,24 +126,34 @@ test("the sidebar's head fits the sidebar at every width, with and without the d
       check(await measure(page), `${where}, ${dark ? "dark" : "light"}, 200 px`);
     }
     await theme(page, false);
-    // At the narrowest width the traffic lights leave room only for the mark.
+    // At the narrowest width the traffic lights leave room only for the
+    // mark; in a browser the word stays.
     const narrow = await measure(page);
-    if (inset) expect(narrow.word?.shown).toBe(false);
-    else expect(narrow.word?.shown).toBe(true);
-    // Every width up to the widest, in the handle's keyboard steps.
+    expect(narrow.word?.shown, `${where}, 200 px: word`).toBe(!inset);
+    expect(narrow.name?.shown, `${where}, 200 px: name`).toBe(false);
+    // Every width up to the widest, in the handle's keyboard steps: the word
+    // from the default width on (with the traffic lights a smaller one up to
+    // 253 px), the name from 228 px in a browser and 297 px beside the
+    // traffic lights (the reporter's sidebar at rest, about 300 px).
     await handle.focus();
     for (let width = 200; width < 480; ) {
       await page.keyboard.press("ArrowRight");
       width = Math.min(480, width + 16);
       await expect(handle).toHaveAttribute("aria-valuenow", String(width));
-      check(await measure(page), `${where}, ${width} px`);
+      const head = await measure(page);
+      check(head, `${where}, ${width} px`);
+      if (width >= 246) expect(head.word?.shown, `${where}, ${width} px: word`).toBe(true);
+      if (width >= (inset ? 297 : 228)) expect(head.name?.shown, `${where}, ${width} px: name`).toBe(true);
     }
-    // Wide, everything shows.
-    const wide = await measure(page);
-    expect(wide.word?.shown).toBe(true);
-    expect(wide.name?.shown).toBe(true);
+    // The default width (Home): the word, and in a browser the name.
+    await page.keyboard.press("Home");
+    await expect(handle).toHaveAttribute("aria-valuenow", "246");
+    const usual = await measure(page);
+    check(usual, `${where}, 246 px`);
+    expect(usual.word?.shown, `${where}, 246 px: word`).toBe(true);
+    expect(usual.name?.shown, `${where}, 246 px: name`).toBe(!inset);
     // Back to the narrowest width.
-    for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.keyboard.press("Shift+ArrowLeft");
     await expect(handle).toHaveAttribute("aria-valuenow", "200");
   }
   await page.evaluate(() => document.documentElement.removeAttribute("data-desktop-titlebar"));
