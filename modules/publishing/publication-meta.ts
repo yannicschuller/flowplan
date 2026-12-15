@@ -86,7 +86,7 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
     if (record && !pageId) {
       // The workspace's own icon in the tab (#1127).
       const icon = (await publicBranding(record.page.workspace_id)).icon;
-      return { ...base, title: recordTitle(record) || record.page.title, ...(icon ? { icons: { icon } } : {}) };
+      return { ...base, title: recordTitle(record) || record.page.title, ...(!!icon && { icons: { icon } }) };
     }
     // A sub-page of the record (#231): its title, never indexed.
     if (record) {
@@ -156,8 +156,8 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
 // and name, else K-Note's. Never fails a page.
 export async function publicBranding(workspaceId: string) {
   const [own, host, workspace] = await Promise.all([
-    workspaceBrand(workspaceId).catch((error: unknown) => {
-      console.warn("Public branding: workspace brand failed", error);
+    workspaceBrand(workspaceId).catch((cause: unknown) => {
+      console.warn("Public branding: workspace brand failed", cause);
       return null;
     }),
     requestBrand(),
@@ -167,8 +167,8 @@ export async function publicBranding(workspaceId: string) {
       .where(eq(workspacesTable.id, workspaceId))
       .limit(1)
       .then((rows) => rows[0])
-      .catch((error: unknown) => {
-        console.warn("Public branding: workspace name failed", error);
+      .catch((cause: unknown) => {
+        console.warn("Public branding: workspace name failed", cause);
         return undefined;
       }),
   ]);

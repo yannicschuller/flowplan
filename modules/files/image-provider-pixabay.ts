@@ -25,7 +25,7 @@ const API_HOST = "pixabay.com",
 const PER_PAGE = 24;
 
 // A picture's address the API hands out, when it is one we take.
-export function pixabayPicture(raw: unknown) {
+export function pixabayPicture(raw: z.JSONType | undefined) {
   const url = typeof raw === "string" && raw.length <= 1000 ? httpsUrl(raw) : null;
   if (!url || url.search || url.hash) return null;
   if (url.hostname === API_HOST && /^\/get\/[A-Za-z0-9_-]{1,300}\.(jpe?g|png)$/i.test(url.pathname)) return url.href;
@@ -73,7 +73,7 @@ function known(hit: Hit): ProviderPhoto | null {
   if (!src || !downloads.length) return null;
   return { id: hit.id, width: size(hit.imageWidth), height: size(hit.imageHeight), alt: clip(hit.tags, 300), color: "", src, downloads, credit: creditFor(hit) };
 }
-function hits(data: unknown) {
+function hits(data: z.JSONType) {
   const body = z.object({ totalHits: z.number().nullish(), hits: z.array(z.unknown()) }).safeParse(data);
   if (!body.success) throw noAnswer(API_HOST);
   const found = body.data.hits.flatMap((raw) => {

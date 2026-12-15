@@ -14,11 +14,10 @@ import * as Y from "yjs";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-collaborator-caret-"));
 
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"]) {
-  if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
+for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser"] as const) {
+  if (!(key in globalThis)) Object.assign(globalThis, { [key]: key === "window" ? win : win[key] });
 }
-if (!("requestAnimationFrame" in g)) g.requestAnimationFrame = (f: () => void) => setTimeout(f, 0);
+if (!("requestAnimationFrame" in globalThis)) Object.assign(globalThis, { requestAnimationFrame: (f: () => void) => setTimeout(f, 0) });
 after(async () => {
   await win.happyDOM.close();
 });
@@ -44,10 +43,10 @@ async function editorOf(doc: Y.Doc) {
     name: "testCarets",
     addProseMirrorPlugins: () => [new Plugin({ props: { decorations: (state) => decorations(state, shown.peers) } })],
   });
-  const element = win.document.createElement("div");
-  win.document.body.appendChild(element);
+  const element = document.createElement("div");
+  document.body.appendChild(element);
   const editor = new Editor({
-    element: element as unknown as HTMLElement,
+    element,
     extensions: [...documentExtensions, HeadingLinks, Collaboration.configure({ document: doc }), Carets],
   });
   const show = (peers: Peers) => {
@@ -76,9 +75,9 @@ function around(editor: Awaited<ReturnType<typeof editorOf>>["editor"]) {
   assert.ok(caret, "the caret is drawn in the heading");
   let before = "";
   const heading = caret.closest("h1")!;
-  const walker = win.document.createTreeWalker(heading as never, 4 /* SHOW_TEXT */);
+  const walker = document.createTreeWalker(heading, 4 /* SHOW_TEXT */);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if ((caret as unknown as Node).compareDocumentPosition(n as unknown as Node) & 2 /* PRECEDING */) {
+    if (caret.compareDocumentPosition(n) & 2 /* PRECEDING */) {
       if (!(n.parentElement?.closest(".collaborator-cursor, .heading-link"))) before += n.textContent;
     }
   }

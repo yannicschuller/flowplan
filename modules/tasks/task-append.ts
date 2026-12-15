@@ -134,7 +134,7 @@ export function appendBlocks(doc: PMNode, nodes: PMNode[], options: { under?: st
   const make = (blocks: PMNode[], at: number, merged: number) => ({
     doc: doc.type.create(doc.attrs, blocks, doc.marks),
     merged,
-    ...(place && end < kept.length ? { at } : {}),
+    ...(!!place && end < kept.length && { at }),
   });
   if (first?.type.name === "taskList" && before?.type.name === "taskList" && first.childCount) {
     const joined = [...kept];

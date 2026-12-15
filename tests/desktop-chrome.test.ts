@@ -13,8 +13,11 @@ import { stepOf } from "../modules/settings-kit/navigation-place";
 const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 
 test("the workspace opts in to the window frame: title bar and material, once per load", () => {
-  const calls: unknown[] = [];
-  assert.equal(optInDesktopChrome({ windowChrome: { optIn: (features: unknown) => void calls.push(features) } }), true);
+  const calls: { titleBar: boolean; material: boolean }[] = [];
+  const optIn = (features: { titleBar: boolean; material: boolean }) => {
+    calls.push(features);
+  };
+  assert.equal(optInDesktopChrome({ windowChrome: { optIn } }), true);
   assert.deepEqual(calls, [{ titleBar: true, material: true }]);
   // A browser or an older app: nothing.
   assert.equal(optInDesktopChrome(undefined), false);

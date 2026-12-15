@@ -6,7 +6,9 @@ import { CAPTURE_TEXT_OPEN_KEY, captureTextShown, captureTextToggle, readCapture
 
 const memory = () => {
   const map = new Map<string, string>();
-  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), map };
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => {
+    map.set(k, v);
+  }, map };
 };
 
 test("larger screens always show the field and offer no control", () => {

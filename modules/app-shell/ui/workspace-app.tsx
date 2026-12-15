@@ -1619,8 +1619,6 @@ export default function WorkspaceApp({
   bootRef.current = boot;
   // The favourites in the order the sidebar shows them, as what a click on each does (the favourite chord, modules/app-shell/workspace-shortcuts.ts).
   const favoriteOpenersRef = useRef<(() => void)[]>([]);
-  // Alt + 1 / 2 / 3: the sidebar's tabs (#1082); true when it chose one.
-  const sidebarTabKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
   const busyRef = useRef(busy);
   busyRef.current = busy;
   // How a page may be kept: never for journals (a PIN may guard them), only
@@ -2227,7 +2225,7 @@ export default function WorkspaceApp({
   // while it is under way (backgroundRefresh), as for its own.
   const dayChecked = useRef("");
   const backgroundRefresh = useRef(false);
-  useEffect(() => {
+  const checkTaskDay = useCallback(async () => {
     const zone = deviceZone();
     if (!zone) return;
     if (zoneFromCookies(document.cookie) !== zone) document.cookie = zoneCookie(zone);
@@ -2236,12 +2234,13 @@ export default function WorkspaceApp({
     dayChecked.current = `${boot.taskDay}|${day}`;
     if (backgroundRefresh.current) return;
     backgroundRefresh.current = true;
-    refresh({ page: false })
+    await refresh({ page: false })
       .catch(refreshFailed)
       .finally(() => {
         backgroundRefresh.current = false;
       });
   }, [boot.taskDay, refresh]);
+  useAbortableTask(checkTaskDay, { onError: refreshFailed });
   const focusTitleOf = useRef<string | null>(null);
   useLayoutSync(() => {
     if (!shownPage || focusTitleOf.current !== shownPage) return;
@@ -2782,7 +2781,7 @@ export default function WorkspaceApp({
       }
       // The sidebar's tabs (#1082, modules/chat/sidebar-tabs.ts): Alt + 1 / 2 / 3,
       // not under a dialog, an own shortcut on it comes first.
-      if (!e.defaultPrevented && !document.querySelector('[role="dialog"][aria-modal="true"]') && !ownDigitShortcut(e, keymap, mac) && sidebarTabKeyRef.current(e)) {
+      if (!e.defaultPrevented && !document.querySelector('[role="dialog"][aria-modal="true"]') && !ownDigitShortcut(e, keymap, mac) && sidebarTabKey(e)) {
         e.preventDefault();
         cancelPendingSequence();
         return;
@@ -3619,18 +3618,17 @@ export default function WorkspaceApp({
       storeSidebarTab(placeTab);
     }
   }
-  // Alt + 1 / 2 / 3 from the workspace's keys (above).
-  useLayoutSync(() => {
-    sidebarTabKeyRef.current = (e: KeyboardEvent) => {
-      const tab = sidebarTabShortcut(e, sidebarTabs, isMacPlatform(), isTyping(e.target));
-      if (!tab) return false;
-      const scroller = treeRoot.current;
-      if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
-      setPickedTab(tab);
-      storeSidebarTab(tab);
-      return true;
-    };
-  }, [sidebarTabs, sidebarTab]);
+  // Alt + 1 / 2 / 3 from the workspace's keys (above): the sidebar's tabs
+  // (#1082); true when it chose one.
+  const sidebarTabKey = useEffectEvent((e: KeyboardEvent) => {
+    const tab = sidebarTabShortcut(e, sidebarTabs, isMacPlatform(), isTyping(e.target));
+    if (!tab) return false;
+    const scroller = treeRoot.current;
+    if (scroller) tabScroll.current[sidebarTab] = scroller.scrollTop;
+    setPickedTab(tab);
+    storeSidebarTab(tab);
+    return true;
+  });
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
     setMobile(false);
@@ -6877,7 +6875,9 @@ export default function WorkspaceApp({
                   go("tasks");
                 }}
                 onError={notifyError}
-                onChanged={() => void refresh()}
+                onChanged={async () => {
+                  await refresh();
+                }}
               />
             </SidebarPanel>
           )}
@@ -8623,7 +8623,9 @@ export default function WorkspaceApp({
           guest={!!boot.workspace.guest}
           demo={!!boot.user.demo}
           request
-          onEnabled={() => void offlineKeep.toggle(desktopOfflineAsk, true)}
+          onEnabled={async () => {
+            await offlineKeep.toggle(desktopOfflineAsk, true);
+          }}
           onClosed={() => setDesktopOfflineAsk(null)}
         />
       )}

@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-1098-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -26,14 +27,14 @@ const { htmlState } = await import("../modules/document-model/document-server");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await person("Anna Berg"),
   ben = await person("Ben Kurz");
 const wid = await createWorkspace(anna.id, "Values");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
 const sid = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (user: Identity, b: Record<string, unknown>) => (await command(user, { workspaceId: wid, ...b })) as Record<string, unknown>;
+const act = async <Input extends object>(user: Identity, b: Input) => (await command(user, { workspaceId: wid, ...b })) as Record<string, JsonValue | undefined>;
 const database = async (title: string, fields: Field[]) => {
   const db = String((await act(anna, { action: "page.create", spaceId: sid, title, kind: "database", databaseKind: "empty" })).id);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
@@ -41,7 +42,7 @@ const database = async (title: string, fields: Field[]) => {
 };
 const fieldsOf = async (db: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields) as Field[];
 const row = async (rid: string) => (await one<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE id=?", rid))!;
-const cellsOf = async (rid: string) => JSON.parse((await row(rid)).cells) as Record<string, unknown>;
+const cellsOf = async (rid: string) => JSON.parse((await row(rid)).cells) as Record<string, JsonValue>;
 const docOf = async (rid: string) => (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))!.html;
 const ctx = (over: Partial<import("../modules/databases/page-record-values").ValueContext> = {}): import("../modules/databases/page-record-values").ValueContext => ({
   members: [
@@ -258,14 +259,14 @@ test("a page with properties: what fits comes along, the rest stays as „Weiter
     { id: "tags", name: "Topics", type: "multiselect", tagOptions: true, options: [] },
   ]);
   const prop = async (name: string, type: string, options?: string[]) =>
-    String((await act(anna, { action: "property.save", name, type, ...(options ? { options } : {}) })).id);
+    String((await act(anna, { action: "property.save", name, type, ...(!!options && { options }) })).id);
   const prio = await prop("priority", "select", ["High", "Low"]),
     est = await prop("Estimate", "text"),
     done = await prop("Done", "checkbox"),
     who = await prop("Owner", "person"),
     approved = await prop("Approved", "checkbox"),
     color = await prop("Colour", "text");
-  const page = async (title: string, values: Record<string, unknown>) => {
+  const page = async (title: string, values: Record<string, JsonValue>) => {
     const pid = String((await act(anna, { action: "page.create", spaceId: sid, title, kind: "document" })).id);
     await act(anna, { action: "page.properties", pageId: pid, values });
     return pid;

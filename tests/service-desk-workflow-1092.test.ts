@@ -11,6 +11,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-service-desk-1092-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -53,13 +54,13 @@ const owner = await user("Olga Owner"),
 const wid = await createWorkspace(owner.id, "Service");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
 
 const { id: start } = await withContentLocale("de", () => act({ action: "page.create", workspaceId: wid, spaceId: space, title: "", kind: "document", starterTemplate: "serviceDesk" }));
 const tickets = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND kind='database' ORDER BY position", start))!.id;
 const flow = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND kind='workflow'", start))!.id;
 const version = async (rid: string) => (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rid))!.version;
-const ticket = async (cells: Record<string, unknown>) => (await act({ action: "row.create", pageId: tickets, cells: { status: "Neu", ...cells } })).id as string;
+const ticket = async (cells: Record<string, JsonValue>) => (await act({ action: "row.create", pageId: tickets, cells: { status: "Neu", ...cells } })).id as string;
 const setStatus = async (rid: string, status: string) => await act({ action: "row.update", pageId: tickets, rowId: rid, version: await version(rid), cells: { status } });
 const runs = async () => await all<{ status: string; error: string | null }>("SELECT status,error FROM workflow_runs WHERE page_id=? ORDER BY created_at,seq", flow);
 const replies = async (rid: string) => await all<{ body: string; kind: string; author_id: string }>("SELECT body,kind,author_id FROM comments WHERE row_id=? AND kind='external_reply'", rid);
@@ -72,7 +73,7 @@ test("the node: settings, check and catalogue", async () => {
   assert.deepEqual(spec.config.parse({}), { record: "", message: "" });
   // An empty text and no record to answer are errors of the check.
   const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Leer" })).id;
-  const node = (nid: string, type: string, config: Record<string, unknown>) => ({ id: nid, type, typeVersion: 1, label: type.split(".").pop()!, note: "", position: { x: 0, y: 0 }, disabled: false, config });
+  const node = (nid: string, type: string, config: Record<string, JsonValue>) => ({ id: nid, type, typeVersion: 1, label: type.split(".").pop()!, note: "", position: { x: 0, y: 0 }, disabled: false, config });
   const saved = await act({
     action: "workflow.draft",
     pageId: page,

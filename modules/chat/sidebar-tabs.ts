@@ -19,6 +19,7 @@
 // SidebarTabLayout below): the extra tabs Aufgaben and Favoriten, hiding
 // one, dragging them or Alt + ← / → to reorder.
 import type { KeyLike } from "@/modules/ui/keymap";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { ChannelSummary } from "./chat";
 import { badgeOf } from "./chat-client";
 import { SIDEBAR_TABS, type SidebarTab, type SidebarTabLayout } from "@/modules/shared/sidebar-tab-types";
@@ -38,9 +39,9 @@ export const DEFAULT_SIDEBAR_TAB_LAYOUT: SidebarTabLayout = { order: [...SIDEBAR
 // Any value read as a layout: unknown tabs and repeats drop out, missing
 // tabs follow at the end with their default visibility. A string (the column)
 // or an object (the API, the bootstrap).
-export function sidebarTabLayoutOf(value: unknown): SidebarTabLayout {
-  let order: unknown[] = [],
-    hidden: unknown[] = [];
+export function sidebarTabLayoutOf(value: JsonValue | undefined): SidebarTabLayout {
+  let order: JsonValue[] = [],
+    hidden: JsonValue[] = [];
   if (typeof value === "string") {
     for (const part of value.split(",")) {
       const off = part.startsWith("-");
@@ -49,9 +50,10 @@ export function sidebarTabLayoutOf(value: unknown): SidebarTabLayout {
       if (off) hidden.push(id);
     }
   } else if (value && typeof value === "object") {
-    const o = value as { order?: unknown; hidden?: unknown };
-    if (Array.isArray(o.order)) order = o.order;
-    if (Array.isArray(o.hidden)) hidden = o.hidden;
+    if (!Array.isArray(value)) {
+      if (Array.isArray(value.order)) order = value.order;
+      if (Array.isArray(value.hidden)) hidden = value.hidden;
+    }
   } else return { order: [...DEFAULT_SIDEBAR_TAB_LAYOUT.order], hidden: [...DEFAULT_SIDEBAR_TAB_LAYOUT.hidden] };
   const seen: SidebarTab[] = [];
   for (const id of order) if (isSidebarTab(id) && !seen.includes(id)) seen.push(id);
@@ -150,9 +152,9 @@ export function mentionTotal(list: readonly { mentions: number; notify?: string 
   return list.reduce((sum, c) => sum + (c.notify === "muted" ? 0 : Math.max(0, c.mentions || 0)), 0);
 }
 
-export const isSidebarTab = (value: unknown): value is SidebarTab => typeof value === "string" && (SIDEBAR_TABS as readonly string[]).includes(value);
+export const isSidebarTab = (value: JsonValue | undefined): value is SidebarTab => typeof value === "string" && (SIDEBAR_TABS as readonly string[]).includes(value);
 // The tab in effect: the chosen one while it is shown, else Pages.
-export const currentSidebarTab = (chosen: unknown, shown: readonly SidebarTab[]): SidebarTab =>
+export const currentSidebarTab = (chosen: string | null, shown: readonly SidebarTab[]): SidebarTab =>
   isSidebarTab(chosen) && shown.includes(chosen) ? chosen : "pages";
 
 // The tab a place belongs to when it is opened: a conversation shows the

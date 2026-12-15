@@ -438,7 +438,7 @@ export async function callState(user: Identity, context: CallContext): Promise<C
 // Workspace guests, tokens and the app's call tokens get none.
 export type MyCall = { call: string; context: CallContext; key: string; title: string; startedAt: number };
 export const MY_CALLS_MAX = 5;
-export async function myCalls(user: Identity, workspaceId: unknown, now = Date.now()): Promise<MyCall[]> {
+export async function myCalls(user: Identity, workspaceId: string | null, now = Date.now()): Promise<MyCall[]> {
   const wid = z.uuid().parse(workspaceId);
   if (user.apiScope) return [];
   const { isGuest, memberRole } = await import("@/modules/workspaces/permissions");

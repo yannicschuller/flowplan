@@ -68,14 +68,14 @@ export function creditOf(
 // cover-credit.tsx) and exports (modules/import-export/export-xhtml.ts) alike.
 export type CreditPiece = { text: string; href?: string };
 export function creditPieces(credit: CoverCredit, t: (de: string, en: string) => string): CreditPiece[] {
-  const author: CreditPiece = { text: credit.author, ...(credit.authorUrl ? { href: credit.authorUrl } : {}) };
+  const author: CreditPiece = { text: credit.author, ...(!!credit.authorUrl && { href: credit.authorUrl }) };
   if (credit.provider === "pexels")
     return [{ text: `${t("Foto von", "Photo by")} ` }, author, { text: ` ${t("auf", "on||photo credit")} ` }, { text: "Pexels", href: credit.sourceUrl || "https://www.pexels.com" }];
   if (credit.provider === "pixabay")
     return [{ text: `${t("Bild von", "Image by")} ` }, author, { text: ` ${t("auf", "on||photo credit")} ` }, { text: "Pixabay", href: credit.sourceUrl || "https://pixabay.com" }];
   // Quotes only (no letters): no catalogue entry, the other languages get English quotes.
-  const work: CreditPiece = { text: credit.title ? t(`„${credit.title}“`, `“${credit.title}”`) : t("Bild", "Image"), ...(credit.sourceUrl ? { href: credit.sourceUrl } : {}) };
-  const license: CreditPiece = { text: credit.license || "", ...(credit.licenseUrl ? { href: credit.licenseUrl } : {}) };
+  const work: CreditPiece = { text: credit.title ? t(`„${credit.title}“`, `“${credit.title}”`) : t("Bild", "Image"), ...(!!credit.sourceUrl && { href: credit.sourceUrl }) };
+  const license: CreditPiece = { text: credit.license || "", ...(!!credit.licenseUrl && { href: credit.licenseUrl }) };
   return [work, ...(credit.author ? [{ text: ` ${t("von", "by||image credit")} ` }, author] : []), { text: ", " }, license];
 }
 

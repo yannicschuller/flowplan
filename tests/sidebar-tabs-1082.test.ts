@@ -145,8 +145,12 @@ test("the tab is remembered on the device; storage that fails means Pages", () =
   const store = new Map<string, string>();
   const storage = {
     getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v),
-    removeItem: (k: string) => void store.delete(k),
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+    removeItem: (k: string) => {
+      store.delete(k);
+    },
   };
   assert.equal(tabs.storedSidebarTab(storage), "pages");
   tabs.storeSidebarTab("calendar", storage);

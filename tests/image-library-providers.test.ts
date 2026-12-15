@@ -51,7 +51,7 @@ const pexels = pexelsMock();
 const both: Parameters<typeof lib.setImageLibraryFetch>[0] = (url, request) => (/\.pexels\.com$/.test(new URL(url).hostname) ? pexels.fetch(url, request) : mock.fetch(url, request));
 lib.setImageLibraryFetch(both);
 
-const status = async (fn: () => Promise<unknown>) => {
+const status = async <Result>(fn: () => Promise<Result>) => {
   try {
     await fn();
     return 200;

@@ -73,7 +73,7 @@ const anna = await person("Anna");
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const act = async (input: Record<string, unknown>, as = anna) => (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = anna) => (await command(as, input)) as { id: string };
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const mention = `<span data-mention="${ben.id}" class="mention">@Ben</span>`;
 const item = (text: string, due: string) => `<li data-type="taskItem" data-checked="false" data-due="${due}"><p>${text} ${mention}</p></li>`;

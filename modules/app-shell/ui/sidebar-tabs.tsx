@@ -39,7 +39,7 @@ import type { MeetingListItem } from "@/modules/calls/meetings";
 export const sidebarTabId = (tab: SidebarTab) => `sidebar-tab-${tab}`;
 export const sidebarPanelId = (tab: SidebarTab) => `sidebar-panel-${tab}`;
 
-export function useSidebarTabNames(): Record<SidebarTab, string> {
+export function useSidebarTabNames() {
   const t = useT();
   return {
     pages: t("Seiten", "Pages"),
@@ -47,7 +47,7 @@ export function useSidebarTabNames(): Record<SidebarTab, string> {
     calendar: t("Kalender", "Calendar"),
     tasks: t("Aufgaben", "Tasks"),
     favorites: t("Favoriten", "Favourites"),
-  };
+  } satisfies Record<SidebarTab, string>;
 }
 const ICONS = { pages: Files, chat: ChatsCircle, calendar: CalendarBlank, tasks: CheckSquare, favorites: Star } as const;
 
@@ -387,7 +387,7 @@ function CalendarTabDot({ workspaceId }: { workspaceId: string }) {
       const q = new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(from + 2 * 86_400_000) });
       api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`).then(
         (answer) => !stopped && (setList(answer.meetings), setNow(Date.now())),
-        (error: unknown) => console.warn("Calendar tab dot: meetings failed", error),
+        (cause: unknown) => console.warn("Calendar tab dot: meetings failed", cause),
       );
     };
     load();

@@ -57,7 +57,7 @@ export { allowedPexelsUrl, PEXELS_API, PEXELS_IMAGES, photoPath, pictureUrl } fr
 export type { ProviderId } from "./image-provider";
 export { activeProvider, imageLibraryAdminView, libraryKey, providerKey, saveImageLibraryKey } from "./image-library-key";
 export { clearImageLibraryCache } from "./image-library-cache";
-const providers: Record<ProviderId, ImageProvider> = { pexels, pixabay, openverse };
+const providers = { pexels, pixabay, openverse } satisfies Record<ProviderId, ImageProvider>;
 export const providerOf = (id: ProviderId) => providers[id];
 
 const COVER_MAX_BYTES = 15 * 1024 * 1024;
@@ -84,11 +84,11 @@ export const setPexelsFetch = setImageLibraryFetch;
 export function allowedLibraryUrl(provider: ProviderId, raw: string) {
   return providers[provider].allowedUrl(raw);
 }
-const refusedKey: Record<ProviderId, string> = {
+const refusedKey = {
   pexels: "Pexels hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.",
   pixabay: "Pixabay hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.",
   openverse: "Openverse hat die Zugangsdaten abgelehnt. Bitte OPENVERSE_CLIENT_ID und OPENVERSE_CLIENT_SECRET prüfen.",
-};
+} satisfies Record<ProviderId, string>;
 function contextFor(provider: ImageProvider, key: string): ProviderContext {
   return {
     key,
@@ -253,7 +253,8 @@ function pictureType(answer: LibraryAnswer, url: string) {
 // an allowed host, then Openverse's thumbnails), the first that answers
 // with a picture within the limit.
 async function download(provider: ImageProvider, ctx: ProviderContext, photo: ProviderPhoto, maxBytes: number) {
-  let failure: unknown = new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: provider.apiHost });
+  let failure: unknown;
+  let failed = false;
   for (const url of photo.downloads) {
     try {
       const headers = provider.pictureHeaders ? await provider.pictureHeaders(ctx, url) : {};
@@ -261,10 +262,11 @@ async function download(provider: ImageProvider, ctx: ProviderContext, photo: Pr
       return { answer, mime: pictureType(answer, url) };
     } catch (error) {
       failure = error;
+      failed = true;
       if (error instanceof HttpError && (error.status === 429 || error.status === 400)) break;
     }
   }
-  throw failure;
+  throw failed ? failure : new HttpError(502, "Die Bildbibliothek hat kein Bild geliefert.", { service: "image-library", host: provider.apiHost });
 }
 
 // Takes a picture into the page as a file (like an uploaded cover) with its

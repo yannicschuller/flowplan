@@ -22,7 +22,7 @@ export function usedProvider(view: View, choice: View["choice"] | undefined): Pr
   if (chosen === "pexels" || chosen === "pixabay") return usable(view.keys[chosen]) ? chosen : null;
   return usable(view.keys.pexels) ? "pexels" : "openverse";
 }
-const NAMES: Record<Provider, string> = { pexels: "Pexels", pixabay: "Pixabay", openverse: "Openverse" };
+const NAMES = { pexels: "Pexels", pixabay: "Pixabay", openverse: "Openverse" } satisfies Record<Provider, string>;
 
 export function ImageLibrarySettings({ view }: { view: View }) {
   const t = useT();

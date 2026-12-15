@@ -57,14 +57,14 @@ test("each property chip of a record starts with its type's icon; the text is un
     { id: "c", name: "Billable", type: "checkbox" },
     { id: "t", name: "Note", type: "text" },
   ];
-  const values: Record<string, TaskPropertyValue> = {
+  const values = {
     s: { kind: "options", values: [{ text: "Review", color: null }] },
     m: { kind: "options", values: [{ text: "UI", color: null }, { text: "API", color: null }] },
     n: { kind: "number", value: 3 },
     d: { kind: "text", value: "2030-01-15" },
     c: { kind: "checkbox", value: true },
     t: { kind: "text", value: "Call first" },
-  };
+  } satisfies Record<string, TaskPropertyValue>;
   const html = renderToStaticMarkup(createElement(TaskPropertyChips, { fields, values, onOpen: () => {} }));
   const chips = [...html.matchAll(/<span class="my-task-prop[ "][^>]*data-type="([^"]+)">(.*?)(?=<span class="my-task-prop[ "]|<\/span>$)/g)];
   assert.deepEqual(chips.map((c) => c[1]), ["select", "multiselect", "number", "date", "checkbox", "text"]);

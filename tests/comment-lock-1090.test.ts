@@ -12,6 +12,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Comment, Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { mcpResult, toolList } from "./helpers/mcp-response";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comment-lock-"));
 const { one, all, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -31,7 +33,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
-const failure = async (fn: () => Promise<unknown>) => {
+const failure = async <Result>(fn: () => Promise<Result>) => {
   try {
     await fn();
     return { status: 200, message: "" };
@@ -47,13 +49,13 @@ const wid = await createWorkspace(owner.id, "Tickets");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (as: Identity, input: Record<string, unknown>) => ((await command(as, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(as: Identity, input: Input) => createdResult(await command(as, input)).id;
 const db = await create(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tickets", kind: "database" });
 const other = await create(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Notes", kind: "database" });
 const row = await create(owner, { action: "row.create", pageId: db, cells: { title: "Printer broken" } });
 const otherRow = await create(owner, { action: "row.create", pageId: other, cells: { title: "Free" } });
 const comment = async (as: Identity, body: string, pageId = db, rowId: string | null = row) =>
-  await create(as, { action: "comment.create", pageId, ...(rowId ? { rowId } : {}), body });
+  await create(as, { action: "comment.create", pageId, ...(!!rowId && { rowId }), body });
 const shown = async (as: Identity, cid: string, pageId = db) => ((await pageData(as, pageId)).comments as Comment[]).find((c) => c.id === cid)!;
 const stored = async (cid: string) =>
   await one<{ body: string; rich_body: string | null; version: number; edited_at: string | null; removed_by: string | null; removed_at: string | null }>(
@@ -173,9 +175,7 @@ test("locked comments stay locked when the record moves to an unlocked database,
 });
 
 test("MCP has no tool that edits or deletes comments", async () => {
-  const listed = (await handleMcpMessage({ ...owner, apiScope: "write" } as Identity, { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })) as unknown as {
-    result: { tools: { name: string }[] };
-  };
+  const listed = { result: mcpResult(await handleMcpMessage({ ...owner, apiScope: "write" } as Identity, { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }), 1, toolList) };
   const names = listed.result.tools.map((t) => t.name);
   assert.ok(names.length > 10);
   assert.deepEqual(names.filter((n) => /comment/i.test(n)), []);

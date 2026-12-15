@@ -7,8 +7,7 @@
 // No custom CSS: modules/appearance/workspace-theme.ts says why.
 import { z } from "zod";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useCallback, useEffectEvent, useRef, useState, type CSSProperties } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useCallback, useRef, useState, type CSSProperties } from "react";
 import { ArrowCounterClockwise, Check, Palette, TextAa, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -438,36 +437,29 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
 // links and publications (header, browser tab, link previews) and as the
 // tab's icon while it is open. Owners change them; "Mit Flowplan" stays in
 // the footer of shared pages.
-type BrandAssets = { assets: { logo?: string; icon?: string } };
+const brandAssetsAnswer = z.object({ assets: z.object({ logo: z.string().optional(), icon: z.string().optional() }) });
+type BrandAssets = z.output<typeof brandAssetsAnswer>;
 function WorkspaceBranding({ workspaceId, owner }: { workspaceId: string; owner: boolean }) {
   const t = useT();
   const { mutate, onError, onRefresh } = useUserSettings();
   const [assets, setAssets] = useState<BrandAssets["assets"]>({});
-  const loadFailed = useEffectEvent((e: unknown) => onError(e instanceof Error ? e.message : String(e)));
-  useSubscription(() => {
-    let live = true;
-    api<BrandAssets>("/api/command", { action: "workspace.branding", workspaceId })
-      .then((result) => live && setAssets(result.assets))
-      .catch(loadFailed);
-    return () => {
-      live = false;
-    };
-  }, [workspaceId]);
-  const done = async (result: unknown) => {
-    setAssets((result as BrandAssets).assets);
+  const loadAssets = useCallback(() => api<BrandAssets>("/api/command", { action: "workspace.branding", workspaceId }), [workspaceId]);
+  useAbortableTask(loadAssets, { onSuccess: (result) => setAssets(result.assets), onError: (error) => onError(error.message) });
+  const done = async (result: BrandAssets) => {
+    setAssets(result.assets);
     // The sidebar and the tab show it at once.
     await onRefresh();
   };
   const upload = (slot: "logo" | "icon") => async (file: File) => {
     try {
-      await done(await uploadBrandFile({ workspaceId }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed.")));
+      await done(brandAssetsAnswer.parse(await uploadBrandFile({ workspaceId }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))));
     } catch (e) {
       onError((e as Error).message);
     }
   };
   const remove = (slot: "logo" | "icon") => async () => {
     try {
-      await done(await mutate({ action: "workspace.branding.remove", workspaceId, slot }));
+      await done(brandAssetsAnswer.parse(await mutate({ action: "workspace.branding.remove", workspaceId, slot })));
     } catch (e) {
       onError((e as Error).message);
     }

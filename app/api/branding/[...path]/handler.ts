@@ -15,12 +15,12 @@ import { requireBodySize } from "@/modules/files/upload-safety";
 import { brandAsset, brandAssetResponse, uploadBranding } from "@/modules/publishing/branding";
 import { BRAND_SLOTS } from "@/modules/publishing/brand-images";
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-    { status: e instanceof HttpError ? e.status : serverError(e), headers: { "Cache-Control": "no-store" } },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause), headers: { "Cache-Control": "no-store" } },
   );
 }
 

@@ -24,6 +24,8 @@ const { createCollection } = await import("../modules/search/collections");
 const { queryDirectiveConfig, queryDirectiveAttributes } = await import("../modules/document-model/query-block-directive");
 const { normalizeQueryConfig } = await import("../modules/document-model/query-block");
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { mcpError, mcpResult, toolResult, type McpArguments } from "./helpers/mcp-response";
 
 async function person(name: string) {
   const uid = id();
@@ -37,15 +39,14 @@ async function tokenFor(user: Identity, scope = "write") {
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
 let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result?: { content: { text: string }[]; isError?: boolean };
-    error?: { message: string };
-  };
-  if (answer.error) return { error: true, text: answer.error.message, parts: [] as string[] };
-  return { error: !!answer.result!.isError, text: answer.result!.content[0].text, parts: answer.result!.content.map((c) => c.text) };
+async function call(user: Identity, name: string, args: McpArguments) {
+  const callId = ++seq;
+  const answer = await handleMcpMessage(user, { jsonrpc: "2.0", id: callId, method: "tools/call", params: { name, arguments: args } });
+  if (answer && "error" in answer) return { error: true, text: mcpError(answer, callId).message, parts: [] as string[] };
+  const result = mcpResult(answer, callId, toolResult);
+  return { error: !!result.isError, text: result.content[0].text, parts: result.content.map((c) => c.text) };
 }
-const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
+const ok = async (user: Identity, name: string, args: McpArguments) => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, false, answer.text);
   return JSON.parse(answer.text);
@@ -84,7 +85,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, vera.id, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
 await createWorkspace(olga.id, "Anderswo");
 const team = (await bootstrap(ana, wid)).spaces[0].id;
-const act = async (input: Record<string, unknown>, as = ana) => (await command(as, input)) as { id: string };
+const act = async <Input extends { action: string }>(input: Input, as = ana) => createdResult(await command(as, input));
 const secretSpace = (await act({ action: "space.create", workspaceId: wid, name: "Leitung", private: true })).id;
 const page = async (title: string, spaceId = team, kind = "document") => (await act({ action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 // A page shared with the guest Gus to edit (guests see only what is shared with them).

@@ -11,14 +11,16 @@ import { activityReporter } from "@/modules/chat/presence-activity";
 // next request (and returns true); else a request of its own marks the
 // person active (POST /api/chat/presence, no answer).
 let viaView: ((workspaceId: string) => boolean) | null = null;
-export const reportThroughViews = (send: (workspaceId: string) => boolean) => void (viaView = send);
+export const reportThroughViews = (send: (workspaceId: string) => boolean) => {
+  viaView = send;
+};
 
 export const activity = activityReporter({
   now: Date.now,
   visible: () => typeof document !== "undefined" && document.visibilityState === "visible",
   send(workspaceId) {
     if (viaView?.(workspaceId)) return;
-    fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}`, { method: "POST", cache: "no-store" }).catch((error: unknown) => console.warn("Presence report failed", error));
+    fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}`, { method: "POST", cache: "no-store" }).catch((cause: unknown) => console.warn("Presence report failed", cause));
   },
 });
 

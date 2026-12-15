@@ -11,6 +11,6 @@ export const DEFAULT_GOOGLE_EMBEDS_AUTO = false;
 export const googleEmbedsAutoSchema = z.boolean();
 
 // What a stored value means: only an explicit "on" loads right away.
-export function googleEmbedsAutoOf(value: unknown): boolean {
+export function googleEmbedsAutoOf(value: z.JSONType | undefined): boolean {
   return value === true || value === 1 || value === "1";
 }

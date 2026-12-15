@@ -97,7 +97,7 @@ function slashCommands() {
     const id = line.match(/^\s*id: "([^"]+)",/);
     if (id) {
       finish();
-      current = { id: id[1], ...(condition ? { condition } : {}) };
+      current = { id: id[1], ...(!!condition && { condition }) };
       continue;
     }
     if (!current) continue;

@@ -15,8 +15,8 @@ export default async function manifest() {
   const head = await headers();
   const locale = pickLocale((await cookies()).get(LOCALE_COOKIE)?.value, head.get("accept-language"));
   await ensureCatalog(locale);
-  const brand = await brandFor(head.get("host")).catch((error: unknown) => {
-    console.warn("Manifest: branding failed, using the default", error);
+  const brand = await brandFor(head.get("host")).catch((cause: unknown) => {
+    console.warn("Manifest: branding failed, using the default", cause);
     return null;
   });
   return webManifest(translate(locale), brand);

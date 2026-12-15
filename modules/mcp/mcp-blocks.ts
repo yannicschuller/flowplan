@@ -58,6 +58,7 @@ import { findEmbedPage } from "@/modules/document-model/page-embed";
 import { isGuest, memberRole, pageRole, requirePage, spaceRole } from "@/modules/workspaces/permissions";
 import { withLookups } from "@/modules/shared/resolve-ahead";
 import type { Identity, Page, Space, View } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { parseTaskAssignees } from "@/modules/document-model/task-assignee";
 
 // What the stored text holds that a write may keep: blocks behind
@@ -70,9 +71,10 @@ type Existing = {
   pictures: Set<string>;
   synced: Set<string>;
   queries: Map<string, string>;
-  linked: Map<string, Record<string, unknown>>;
+  linked: Map<string, BlockJson>;
 };
-const blockHtml = (node: Record<string, unknown>) => jsonHtml({ type: "doc", content: [node] });
+type BlockJson = { type: string; attrs?: { [key: string]: JsonValue | undefined }; content?: JsonValue[]; marks?: JsonValue[]; text?: string };
+const blockHtml = (node: BlockJson) => jsonHtml({ type: "doc", content: [node] });
 function existingBlocks(html: string | null | undefined): Existing {
   const existing: Existing = { kept: new Map(), labels: new Set(), pictures: new Set(), synced: new Set(), queries: new Map(), linked: new Map() };
   if (!html) return existing;
@@ -215,14 +217,14 @@ export async function mcpMarkdownHtml(
         const node = stored().linked.get(blockId);
         if (!node)
           throw new HttpError(409, "Diese verknüpfte Datenbank (id=) gibt es in diesem Text nicht. Lies ihn neu mit read_page; eine neue legt ::database{source=…} an.");
-        const attrs = node.attrs as Record<string, unknown>;
+        const attrs = node.attrs ?? {};
         if (source && source !== String(attrs.source).toLowerCase()) throw refused("Die Quelle einer bestehenden verknüpften Datenbank lässt sich nicht ändern; lege mit ::database{source=…} eine neue an.");
         return { html: blockHtml({ ...node, attrs: { ...attrs, compact: compact === "true", fullWidth: width === "full" } }) };
       }
       case "database": {
         const [source, viewId, compact, width] = args;
         const view = await linkedView(user, workspaceId, source, viewId);
-        const attrs: Record<string, unknown> = { id: randomUUID(), source, version: "1", views: JSON.stringify([{ ...view, id: randomUUID() }]), compact: compact === "true", fullWidth: width === "full" };
+        const attrs = { id: randomUUID(), source, version: "1", views: JSON.stringify([{ ...view, id: randomUUID() }]), compact: compact === "true", fullWidth: width === "full" };
         return { html: blockHtml({ type: "linkedDatabase", attrs }) };
       }
       default:

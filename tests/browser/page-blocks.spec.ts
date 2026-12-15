@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { createdResult } from "../helpers/created-result";
 
 // Knowledge-base blocks (#807): the table of contents, the sub-page list,
@@ -86,14 +87,14 @@ test("the sub-page list shows only each page's own icon, not the link chip's pag
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const stamp = `${info.project.name} ${Date.now()}`;
   const create = async (title: string, parentId?: string, icon?: string) => {
-    const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document", ...(parentId ? { parentId } : {}) })).id as string;
+    const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document", ...(!!parentId && { parentId }) })).id as string;
     if (icon) await command({ action: "page.update", pageId: id, patch: { icon } });
     return id;
   };

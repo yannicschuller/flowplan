@@ -61,7 +61,8 @@ export function identityWorkspace(workspace: { id: string; name: string; icon?: 
 // are known and whenever one changes (a moment later, so a burst of
 // changes is one report); the same state twice is reported once.
 type Bridge = { identity?: { version?: unknown; report?: unknown } } | undefined;
-const state: { workspace: DesktopIdentityWorkspace | null; call: boolean; dnd: boolean } = { workspace: null, call: false, dnd: false };
+type IdentityState = { workspace: DesktopIdentityWorkspace | null; call: boolean; dnd: boolean };
+const state: IdentityState = { workspace: null, call: false, dnd: false };
 let sent = "";
 let timer: ReturnType<typeof setTimeout> | undefined;
 

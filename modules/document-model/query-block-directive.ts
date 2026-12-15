@@ -35,6 +35,7 @@ import {
   normalizeQueryConfig,
   serializeQueryConfig,
   type QueryBlockConfig,
+  type QueryTaskFilter,
 } from "./query-block";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,7 +44,7 @@ const COMMON = ["mode", "display", "columns", "sort", "dir", "group", "limit"];
 const ITEMS = ["query", "collection"];
 const TASKS = ["status", "due", "from", "to", "tag", "assignee", "scope", "space", "page", "priority", "sources"];
 // The search language's errors (modules/shared/collection-query-parse.ts parseQuery).
-const QUERY_ERRORS: Record<string, string> = {
+const QUERY_ERRORS = {
   not: "NOT ohne Begriff danach",
   close: "eine Klammer wird nicht geschlossen",
   open: "eine Klammer zu viel geschlossen",
@@ -51,6 +52,25 @@ const QUERY_ERRORS: Record<string, string> = {
   and: "AND ohne Begriff",
   or: "OR ohne Begriff",
 };
+const isQueryError = (code: string): code is keyof typeof QUERY_ERRORS => Object.hasOwn(QUERY_ERRORS, code);
+
+type TaskInput = { [K in keyof QueryTaskFilter]: string };
+type DirectiveInput = {
+  v: number;
+  mode: string;
+  title: string;
+  display?: string;
+  columns?: string[];
+  sort?: string;
+  dir?: string;
+  group?: string;
+  limit?: number;
+  source?: string;
+  collection?: string;
+  query?: string;
+  tasks?: TaskInput;
+};
+type QueryDirective = { label: string; attrs: Record<string, string> };
 
 // A wrong value, with what is allowed.
 const wrong = (name: string, value: string, allowed: readonly string[]) =>
@@ -84,7 +104,7 @@ export function queryDirectiveConfig(label: string, attrs: Record<string, string
     errors.push(wrong(name, value, props ? [...list, "prop:<Name>"] : list));
     return fallback;
   };
-  const raw: Record<string, unknown> = { v: base.v, mode, title };
+  const raw: DirectiveInput = { v: base.v, mode, title };
   raw.display = pick("display", QUERY_DISPLAYS, base.display);
   if (attrs.columns !== undefined) {
     const list = attrs.columns === "none" ? [] : attrs.columns.split(",").map((c) => c.trim()).filter(Boolean);
@@ -111,11 +131,11 @@ export function queryDirectiveConfig(label: string, attrs: Record<string, string
       const query = attrs.query.trim();
       if (query.length > QUERY_TEXT_MAX) errors.push(`Die Abfrage in ::query hat höchstens ${QUERY_TEXT_MAX} Zeichen.`);
       const parsed = parseQuery(query);
-      if (parsed.errors.length) errors.push(`Die Abfrage in ::query ist fehlerhaft: ${QUERY_ERRORS[parsed.errors[0]] ?? parsed.errors[0]}.`);
+      if (parsed.errors.length) errors.push(`Die Abfrage in ::query ist fehlerhaft: ${isQueryError(parsed.errors[0]) ? QUERY_ERRORS[parsed.errors[0]] : parsed.errors[0]}.`);
       raw.query = query;
     }
   } else {
-    const t: Record<string, unknown> = { ...DEFAULT_TASK_FILTER };
+    const t: TaskInput = { ...DEFAULT_TASK_FILTER };
     t.status = pick("status", QUERY_TASK_STATUS, "open");
     t.due = pick("due", QUERY_TASK_DUE, "any");
     for (const name of ["from", "to"] as const) {
@@ -165,11 +185,12 @@ export function effectiveQueryConfig(raw: string): string {
 }
 
 // A stored configuration as the directive's label and attributes.
-export function queryDirectiveAttributes(raw: string): { label: string; attrs: Record<string, string> } {
+export function queryDirectiveAttributes(raw: string): QueryDirective {
   if (!raw) return { label: "", attrs: {} };
   const config = normalizeQueryConfig(raw);
   const base = defaultQueryConfig(config.mode);
-  const attrs: Record<string, string> = { mode: config.mode };
+  const attrs: QueryDirective["attrs"] = {};
+  attrs.mode = config.mode;
   if (config.mode === "items") {
     if (config.source === "collection") attrs.collection = config.collection;
     else if (config.query) attrs.query = config.query;

@@ -23,7 +23,7 @@ export function resolveMeGroup(group: FilterGroup, fields: Field[], me: string |
   const byId = new Map(fields.map((f) => [f.id, f]));
   return transformFilterGroup(group, (f) =>
     usesMe(f) && offersMe(byId.get(f.field))
-      ? { ...f, value: f.value === ME_FILTER ? me : f.value, ...(f.values ? { values: f.values.map((v) => (v === ME_FILTER ? me : v)) } : {}) }
+      ? { ...f, value: f.value === ME_FILTER ? me : f.value, ...(!!f.values && { values: f.values.map((v) => (v === ME_FILTER ? me : v)) }) }
       : f,
   );
 }

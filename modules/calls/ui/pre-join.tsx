@@ -7,12 +7,11 @@
 // says `prepare` (modules/calls/ui/call-store.ts).
 import { useState } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
-import { showError } from "@/modules/ui/ui/ui";
+import { showError, useAvatarPicture } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SidePanel } from "@/modules/settings-kit/ui/side-panel";
 import { activeCall, cancelJoin, closeCall, confirmJoin } from "./call-store";
 import { DeviceCheck, initialJoinStart } from "./device-check";
-import { useAvatarPicture } from "@/modules/ui/ui/ui";
 import type { JoinStart } from "./call-session";
 
 export function PreJoinPanel({ self }: { self: { id: string; name: string } }) {

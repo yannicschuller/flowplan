@@ -65,7 +65,7 @@ test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, sett
   await filter.fill("");
 
   // Alt + 2 / 3 / 1 from the page.
-  await page.locator("main").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await Promise.allSettled([page.locator("main").first().click({ position: { x: 5, y: 5 } })]);
   await page.keyboard.press("Alt+Digit2");
   await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Alt+Digit3");

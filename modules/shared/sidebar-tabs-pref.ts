@@ -12,7 +12,7 @@ export const DEFAULT_SIDEBAR_TABS = true;
 export const sidebarTabsSchema = z.boolean();
 
 // What a stored value means: only an explicit "off" turns the tabs off.
-export function sidebarTabsOf(value: unknown): boolean {
+export function sidebarTabsOf(value: z.JSONType | undefined): boolean {
   return !(value === false || value === 0 || value === "0");
 }
 

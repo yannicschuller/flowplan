@@ -389,7 +389,7 @@ type ShorthandContext = { today: string; locale?: "de" | "en" | "fr" };
 async function pageShorthand(user: Identity, page: Page, written: string, input: ShorthandContext, headings = false) {
   const people = await members(page.workspace_id);
   const { pageHeadingTitles } = await import("./page-headings");
-  const context = { today: input.today, locale: input.locale, task: true, members: people, ...(headings ? { headings: await pageHeadingTitles(page.id) } : {}) };
+  const context = { today: input.today, locale: input.locale, task: true, members: people, ...(headings && { headings: await pageHeadingTitles(page.id) }) };
   let parsed = parseCapture(written, context);
   // The member "@name" could not be given the task to (the client says why).
   let unassigned: string | null = null;

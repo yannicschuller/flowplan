@@ -523,18 +523,19 @@ export async function flushMailQueue(now = Date.now()) {
   await orm.delete(q).where(and(isNotNull(q.sent_at), lt(q.sent_at, now - 7 * 86400_000)));
 }
 
+type MailRefs = { inReplyTo?: string | null; references?: string[] };
 function threadingOf(mail: { reply_to: string | null; message_id: string | null; refs: string | null }) {
-  let refs: { inReplyTo?: string | null; references?: string[] } = {};
+  let refs: MailRefs = {};
   try {
     refs = mail.refs ? JSON.parse(mail.refs) : {};
   } catch {
     refs = {};
   }
   return {
-    ...(mail.reply_to ? { replyTo: mail.reply_to } : {}),
-    ...(mail.message_id ? { messageId: mail.message_id } : {}),
-    ...(refs.inReplyTo ? { inReplyTo: refs.inReplyTo } : {}),
-    ...(Array.isArray(refs.references) && refs.references.length ? { references: refs.references.filter((r) => typeof r === "string") } : {}),
+    ...(!!mail.reply_to && { replyTo: mail.reply_to }),
+    ...(!!mail.message_id && { messageId: mail.message_id }),
+    ...(!!refs.inReplyTo && { inReplyTo: refs.inReplyTo }),
+    ...(Array.isArray(refs.references) && refs.references.length > 0 && { references: refs.references.filter((r) => typeof r === "string") }),
   };
 }
 

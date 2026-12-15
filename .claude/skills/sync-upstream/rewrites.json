@@ -14904,7 +14904,7 @@
       "to": [
         "tests/clock.test.ts"
       ],
-      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Strict lint: browser() takes string[] and string instead of unknown, and the window object uses && spreads instead of empty-object spreads."
     },
     {
       "from": "app/api/meetings/[[...path]]/handler.ts",
@@ -41483,7 +41483,7 @@
       "to": [
         "tests/clipper-extension.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the test window's eval method while retaining the target type. Validate extension script functions and responses, use happy-dom elements and wait for visible setup within 1000 ms."
+      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the test window's eval method while retaining the target type. Validate extension script functions and responses, use happy-dom elements and wait for visible setup within 1000 ms. Strict lint: the happy-dom document is passed without a double cast."
     },
     {
       "from": "tests/clipper-odd-pages.test.ts",
@@ -44896,7 +44896,7 @@
       "to": [
         "tests/browser/page-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Table of contents entries are buttons that scroll to their heading, not links with href=\"#\"."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Table of contents entries are buttons that scroll to their heading, not links with href=\"#\". Strict lint: the command payload is Record<string, JsonValue | undefined>, and the parentId spread uses && instead of an empty object."
     },
     {
       "from": "tests/browser/page-chip-atomic.spec.ts",
@@ -77125,8 +77125,7 @@
       ],
       "note": "Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
-    {
-    },
+    {},
     {
       "from": "modules/publishing/web-manifest.ts",
       "names": [
@@ -77287,7 +77286,7 @@
       "to": [
         "tests/branding.test.ts"
       ],
-      "note": "The brand is K-Note instead of Flowplan (the default manifest name and the footer of shared pages), the API route is called with a plain Request (no Next), and branding-hosts.ts lives in modules/instance (auth reads it)."
+      "note": "The brand is K-Note instead of Flowplan (the default manifest name and the footer of shared pages), the API route is called with a plain Request (no Next), and branding-hosts.ts lives in modules/instance (auth reads it). Strict lint: the refuses helper is generic with a `cause` parameter, and the bootstrap result is read through its real type instead of a double cast."
     },
     {
       "from": "modules/scheduling/ui/sidebar-calendar.css",
@@ -77414,7 +77413,7 @@
       "to": [
         "tests/desktop-identity.test.ts"
       ],
-      "note": "The bridge type DesktopIdentityBridge lives in modules/shared/native-app-types.ts (ui must not import workspaces), so the native-app.ts check names that path instead of ./desktop-identity. The hook's two effects are useSubscription (modules/ui/ui/effects.ts), whose early return is the empty cleanup `return () => {};`."
+      "note": "The bridge type DesktopIdentityBridge lives in modules/shared/native-app-types.ts (ui must not import workspaces), so the native-app.ts check names that path instead of ./desktop-identity. The hook's two effects are useSubscription (modules/ui/ui/effects.ts), whose early return is the empty cleanup `return () => {};`. Strict lint: the report stub has a block body instead of void."
     },
     {
       "from": "tests/desktop-chrome.test.ts",
@@ -77422,7 +77421,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window)))."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",
@@ -77430,7 +77429,7 @@
       "to": [
         "tests/chip-type-icons-1121.test.ts"
       ],
-      "note": "The chip's classes are Tailwind utilities after the hook class my-task-prop (modules/tasks/ui/task-properties.tsx), so the chip pattern allows more classes after it."
+      "note": "The chip's classes are Tailwind utilities after the hook class my-task-prop (modules/tasks/ui/task-properties.tsx), so the chip pattern allows more classes after it. Strict lint: the values table uses satisfies instead of a wide annotation."
     },
     {
       "from": "tests/mcp-blocks-create.test.ts",
@@ -77438,7 +77437,7 @@
       "to": [
         "tests/mcp-blocks-create.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Strict lint: call uses mcpResult and mcpError, the arguments are McpArguments and act uses createdResult instead of `as unknown as` chains."
     },
     {
       "from": "tests/page-record-values-1098.test.ts",
@@ -77446,7 +77445,7 @@
       "to": [
         "tests/page-record-values-1098.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Strict lint: the act input, cells and values are JsonValue or generic, the identity has no double cast, and the options spread uses &&."
     },
     {
       "from": "tests/requester-mail-1093.test.ts",
@@ -77454,7 +77453,7 @@
       "to": [
         "tests/requester-mail-1093.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Strict lint: create and save use createdResult with generic input, and failure is generic instead of returning unknown."
     },
     {
       "from": "tests/sidebar-tabs-1082.test.ts",
@@ -77462,7 +77461,7 @@
       "to": [
         "tests/sidebar-tabs-1082.test.ts"
       ],
-      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks."
+      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void."
     },
     {
       "from": "modules/app-shell/ui/desktop-identity.tsx",
@@ -77613,7 +77612,263 @@
       "to": [
         "tests/task-badges-day.test.ts"
       ],
-      "note": "The fork's test bootstrap takes the zone as its third argument and returns the typed bootstrap, so the counts are read without the Counts cast."
+      "note": "The fork's test bootstrap takes the zone as its third argument and returns the typed bootstrap, so the counts are read without the Counts cast. Strict lint: the act input is generic instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/chat-notify-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-notify-menu.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/chat-presence-active.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-presence-active.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/comment-lock.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/comment-lock.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/cursor-heading-end.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/cursor-heading-end.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The caret-sampling loop waits one frame (nextFrame from tests/browser/frame-signals.ts) instead of waitForTimeout(15) (no-fixed-sleep)."
+    },
+    {
+      "from": "tests/browser/google-embeds.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/google-embeds.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/home-track-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-track-undo.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/my-tasks-badge-day.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-badge-day.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/my-tasks-record-align.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-record-align.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/my-tasks-record-bell.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-record-bell.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/option-order.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/option-order.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/quick-capture-task-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/quick-capture-task-list.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The optional welcome dialog is dismissed by branching on waitFor(...).then(() => true, () => false) instead of an empty rejection handler (no-empty-catch-handler)."
+    },
+    {
+      "from": "tests/browser/record-activity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-activity.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). read() types fields and views as JsonValue[] so they can be sent back in database.update."
+    },
+    {
+      "from": "tests/browser/requester-reply.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/requester-reply.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs-arrange.spec.ts"
+      ],
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler)."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs.spec.ts"
+      ],
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler)."
+    },
+    {
+      "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tap-no-scroll.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded."
+    },
+    {
+      "from": "tests/browser/sticky-table-footer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sticky-table-footer.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). scrollDown waits nextFrame(page, 2) instead of waitForTimeout(100) (no-fixed-sleep)."
+    },
+    {
+      "from": "tests/capture-heading-1122.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-heading-1122.test.ts"
+      ],
+      "note": "Strict lint: node attrs and the capture body are JsonValue, and the identity is typed `: Identity` instead of a double cast."
+    },
+    {
+      "from": "tests/capture-reminder-1116.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1116.test.ts"
+      ],
+      "note": "Strict lint: the preview and save bodies are JsonValue, and the identity is typed `: Identity` instead of a double cast."
+    },
+    {
+      "from": "tests/capture-text-field.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-text-field.test.ts"
+      ],
+      "note": "Strict lint: the storage stub's setItem has a block body instead of void (no-void)."
+    },
+    {
+      "from": "tests/collaborator-caret.test.ts",
+      "names": [],
+      "to": [
+        "tests/collaborator-caret.test.ts"
+      ],
+      "note": "Strict lint: happy-dom globals are set up as in the fork's editor tests and the global document is used, instead of four `as unknown as` casts."
+    },
+    {
+      "from": "tests/comment-lock-1090.test.ts",
+      "names": [],
+      "to": [
+        "tests/comment-lock-1090.test.ts"
+      ],
+      "note": "Strict lint: create uses createdResult (tests/helpers), failure is generic instead of returning unknown, the rowId spread uses &&, and the MCP tool list is read through mcpResult."
+    },
+    {
+      "from": "tests/desktop-notification-actions.test.ts",
+      "names": [],
+      "to": [
+        "tests/desktop-notification-actions.test.ts"
+      ],
+      "note": "Strict lint: post takes a JsonValue body and builds its headers with Headers instead of a widened Record."
+    },
+    {
+      "from": "tests/docs-content.test.ts",
+      "names": [],
+      "to": [
+        "tests/docs-content.test.ts"
+      ],
+      "note": "Strict lint: facts are JsonValue, NUMBER_WORDS uses satisfies, KEY is a Map, and marked's walkTokens runs inside a synchronous walk() helper that throws if a visit returns a promise (no-floating-promises)."
+    },
+    {
+      "from": "tests/image-library-providers.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library-providers.test.ts"
+      ],
+      "note": "Strict lint: the status helper is generic over its result instead of returning unknown (no-unknown-returns)."
+    },
+    {
+      "from": "tests/image-providers-mock.ts",
+      "names": [],
+      "to": [
+        "tests/image-providers-mock.ts"
+      ],
+      "note": "Strict lint: the extras of work() and hit() and the json() value are JsonValue instead of Record<string, unknown> and unknown."
+    },
+    {
+      "from": "tests/mcp-text-colors.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-text-colors.test.ts"
+      ],
+      "note": "Strict lint: call comes from mcpClient (tests/helpers) and the arguments are McpArguments instead of an `as unknown as` chain."
+    },
+    {
+      "from": "tests/row-activity-1091.test.ts",
+      "names": [],
+      "to": [
+        "tests/row-activity-1091.test.ts"
+      ],
+      "note": "Strict lint: act, create and update are generic over JsonValue, the OpenAPI paths are parsed with zod, and the MCP answer is read through mcpClient and mcpJson instead of `as unknown as` chains."
+    },
+    {
+      "from": "tests/service-desk-workflow-1092.test.ts",
+      "names": [],
+      "to": [
+        "tests/service-desk-workflow-1092.test.ts"
+      ],
+      "note": "Strict lint: the act input is generic, and the cells and node config are JsonValue instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/sort-option-order-1105.test.ts",
+      "names": [],
+      "to": [
+        "tests/sort-option-order-1105.test.ts"
+      ],
+      "note": "Strict lint: row() takes Row[\"cells\"] without a cast, and the act input is generic instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/sound-resume-1113.test.ts",
+      "names": [],
+      "to": [
+        "tests/sound-resume-1113.test.ts"
+      ],
+      "note": "Strict lint: created uses new Array<T>() instead of a wide annotation, and the window is set with Object.assign instead of a double cast."
+    },
+    {
+      "from": "tests/task-append-1111.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-append-1111.test.ts"
+      ],
+      "note": "Strict lint: node attrs and the save body are JsonValue, and the identity is typed `: Identity` instead of a double cast."
     }
   ]
 }

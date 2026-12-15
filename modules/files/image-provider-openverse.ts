@@ -46,14 +46,15 @@ const LICENSES = ["cc0", "pdm", "by", "by-sa"] as const;
 type License = (typeof LICENSES)[number];
 
 // The hosts a work's own picture is taken from, each with its pattern.
-export const OPENVERSE_IMAGE_HOSTS: Record<string, RegExp> = {
+export const OPENVERSE_IMAGE_HOSTS = {
   "live.staticflickr.com": /^\/\d{1,6}\/\d{1,15}_[0-9a-f]{4,20}(?:_[a-z0-9]{1,2})?\.(?:jpe?g|png)$/i,
   "upload.wikimedia.org": /^\/wikipedia\/commons\/[0-9a-f]\/[0-9a-f]{2}\/[A-Za-z0-9%._(),!~'*+-]{1,300}\.(?:jpe?g|png|webp)$/i,
 };
-export function openversePicture(raw: unknown) {
+const isOpenverseImageHost = (host: string): host is keyof typeof OPENVERSE_IMAGE_HOSTS => Object.hasOwn(OPENVERSE_IMAGE_HOSTS, host);
+export function openversePicture(raw: z.JSONType | undefined) {
   const url = typeof raw === "string" && raw.length <= 1000 ? httpsUrl(raw) : null;
   if (!url || url.search || url.hash) return null;
-  const pattern = Object.hasOwn(OPENVERSE_IMAGE_HOSTS, url.hostname) ? OPENVERSE_IMAGE_HOSTS[url.hostname] : null;
+  const pattern = isOpenverseImageHost(url.hostname) ? OPENVERSE_IMAGE_HOSTS[url.hostname] : null;
   return pattern && pattern.test(url.pathname) && !url.pathname.includes("..") ? url.href : null;
 }
 export function allowedOpenverseUrl(raw: string) {

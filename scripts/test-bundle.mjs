@@ -29,6 +29,9 @@ const OWN_PATH = ["tests/error-details.test.ts"];
 // - Playwright: they find their own files and optional packages at run time.
 // - react, react-dom: one copy for the bundle and for what node loads itself.
 // - tesseract.js, pdfjs-dist: they start worker scripts next to their own files.
+// - @tanstack/react-start/server: its handler imports the app's virtual
+//   entries (#tanstack-start-entry …) only when a request runs; the server
+//   projections in src/server/ load it (tests/share-node-widgets.test.ts).
 const EXTERNAL = [
   "@tailwindcss/postcss",
   "playwright",
@@ -45,6 +48,7 @@ const EXTERNAL = [
   "tesseract.js",
   "pdfjs-dist",
   "pdfjs-dist/*",
+  "@tanstack/react-start/server",
 ];
 
 // A bundled module no longer sits where its source did: its own location is

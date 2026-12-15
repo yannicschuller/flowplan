@@ -34,7 +34,7 @@ export default function PageCommentForm({
   initialFiles?: Dropped;
   // More fields of the command: "Antwort an Anfragende" (#1093) sends
   // `kind: "external_reply"`.
-  extra?: Record<string, unknown>;
+  extra?: Record<string, JsonValue | undefined>;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ body: string; content: CommentNode | null }>({ body: initialText, content: null });

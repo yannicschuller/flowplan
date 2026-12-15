@@ -11,6 +11,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Comment, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-requester-mail-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -56,7 +57,7 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
 }
-const failure = async (fn: () => Promise<unknown>) => {
+const failure = async <Result>(fn: () => Promise<Result>) => {
   try {
     await fn();
     return { status: 200, message: "" };
@@ -72,7 +73,7 @@ const wid = await createWorkspace(owner.id, "Service");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, reader.id, "viewer");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (as: Identity, input: Record<string, unknown>) => ((await command(as, input)) as { id: string }).id;
+const create = async <Input extends { action: string }>(as: Identity, input: Input) => createdResult(await command(as, input)).id;
 const desk = await create(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Service Desk", kind: "database" });
 await run(
   "UPDATE databases SET fields=? WHERE page_id=?",
@@ -83,7 +84,7 @@ await run(
   ]),
   desk,
 );
-const save = async (input: Record<string, unknown>, as = owner) => (await command(as, { action: "inbound.save", workspaceId: wid, ...input })) as { id: string };
+const save = async <Input extends object>(input: Input, as = owner) => createdResult(await command(as, { action: "inbound.save", workspaceId: wid, ...input }));
 const tokenOf = async (addressId: string) => (await one<{ token: string }>("SELECT token FROM inbound_addresses WHERE id=?", addressId))!.token;
 let n = 0;
 const mail = (over: Partial<import("../modules/capture/inbound-mail").InboundMail> = {}) => ({

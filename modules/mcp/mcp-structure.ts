@@ -230,7 +230,7 @@ export function viewInfo(view: View, fields: Field[]) {
     return out ? [out] : [];
   });
   const filterGroup = view.filterGroup ? groupOut(view.filterGroup) : undefined;
-  const sorts = (view.sorts || []).filter((s) => readable.has(s.field)).map((s) => ({ property: name(s.field), direction: s.direction, ...(hasSortByChoice(fields.find((f) => f.id === s.field)) ? { by: sortByOf(s) } : {}) }));
+  const sorts = (view.sorts || []).filter((s) => readable.has(s.field)).map((s) => ({ property: name(s.field), direction: s.direction, ...(hasSortByChoice(fields.find((f) => f.id === s.field)) && { by: sortByOf(s) }) }));
   const order = view.fieldOrder || [];
   const at = (id: string) => (order.includes(id) ? order.indexOf(id) : 999);
   const hiddenInView = new Set((view.hiddenFields || []).filter((id) => id !== fields[0]?.id));
@@ -426,7 +426,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       ...(args.sorts ?? []).map((s) => {
         const f = findProperty(fields, s.property);
         // A select or multi-select: the options' order unless "name" (#1105).
-        return { field: f.id, direction: s.direction, ...(hasSortByChoice(f) && s.by === "name" ? { by: "name" as const } : {}) };
+        return { field: f.id, direction: s.direction, ...(hasSortByChoice(f) && s.by === "name" && { by: "name" as const }) };
       }),
       ...keptSorts,
     ];

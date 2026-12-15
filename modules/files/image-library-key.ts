@@ -19,10 +19,10 @@ import { openverseCredentials } from "./image-provider-openverse";
 import { clearImageLibraryCache } from "./image-library-cache";
 
 type KeyedProvider = "pexels" | "pixabay";
-const keyStore: Record<KeyedProvider, { setting: string; aad: string; env: string }> = {
+const keyStore = {
   pexels: { setting: "imageLibraryKey", aad: "pexels-key:instance", env: "PEXELS_API_KEY" },
   pixabay: { setting: "imageLibraryPixabayKey", aad: "pixabay-key:instance", env: "PIXABAY_API_KEY" },
-};
+} satisfies Record<KeyedProvider, { setting: string; aad: string; env: string }>;
 
 const savedCipher = z.object({ cipher: z.string().min(1) });
 type StoredKey = { cipher: string; hint: string };
@@ -91,14 +91,14 @@ export type ImageLibraryAdminView = Awaited<ReturnType<typeof imageLibraryAdminV
 
 // Pexels keys are letters and digits (56 today), Pixabay's digits, a dash
 // and hex digits (about 34); a little room either way.
-const keySchemas: Record<KeyedProvider, z.ZodString> = {
+const keySchemas = {
   pexels: z.string().trim().min(20).max(200).regex(/^[A-Za-z0-9]+$/),
   pixabay: z.string().trim().min(10).max(200).regex(/^[A-Za-z0-9-]+$/),
-};
-const invalidKey: Record<KeyedProvider, string> = {
+} satisfies Record<KeyedProvider, z.ZodString>;
+const invalidKey = {
   pexels: "Bitte einen gültigen Pexels-API-Schlüssel eingeben.",
   pixabay: "Bitte einen gültigen Pixabay-API-Schlüssel eingeben.",
-};
+} satisfies Record<KeyedProvider, string>;
 // { apiKey, keyFor?: "pexels" | "pixabay" } – null removes the key.
 const keyInput = z.object({ apiKey: z.unknown(), keyFor: z.enum(["pexels", "pixabay"]).default("pexels") });
 export async function saveImageLibraryKey(user: Identity, raw: Partial<z.input<typeof keyInput>>) {

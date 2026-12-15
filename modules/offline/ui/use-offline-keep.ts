@@ -86,13 +86,17 @@ export function useDesktopOfflineKeep(userId: string, toggle: (item: KeepItem, o
     if (marker?.user === user) await toggle(request.item, request.on);
     else if (request.on) offer(request.item);
   });
-  useSubscription(() => {
-    reportDesktopOffline().catch(() => console.warn("Desktop offline report failed"));
-    const listen = (event: Event) => {
-      const request = desktopKeepRequest(event instanceof CustomEvent ? event.detail : null);
-      if (request) heard(userId, request).catch(() => console.warn("Desktop offline keep failed"));
-    };
-    window.addEventListener(DESKTOP_OFFLINE_KEEP, listen);
-    return () => window.removeEventListener(DESKTOP_OFFLINE_KEEP, listen);
-  }, [userId]);
+  useSubscription(
+    () =>
+      followDesktopKeep((event) => {
+        const request = desktopKeepRequest(event instanceof CustomEvent ? event.detail : null);
+        if (request) heard(userId, request).catch(() => console.warn("Desktop offline keep failed"));
+      }),
+    [userId],
+  );
+}
+function followDesktopKeep(listen: (event: Event) => void) {
+  reportDesktopOffline().catch(() => console.warn("Desktop offline report failed"));
+  window.addEventListener(DESKTOP_OFFLINE_KEEP, listen);
+  return () => window.removeEventListener(DESKTOP_OFFLINE_KEEP, listen);
 }

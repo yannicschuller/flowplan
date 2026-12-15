@@ -141,7 +141,6 @@ export type RecordMenuItem = { id: string; icon: ReactNode; label: string; run: 
 export function useRecordExportItems({ pageId, rowId, title, printRoot, onError, onToPage, onApplyTemplate, onQr, onSuggestTitle }: RecordExportProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const [withContent, setWithContent] = useState(false);
   const run = (format: "markdown" | "zip") => () => {
     downloadMarkdown(pageId, title, format, rowId).catch((e) => onError(actionMessage(e)));
   };

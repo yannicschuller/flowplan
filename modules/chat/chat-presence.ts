@@ -199,7 +199,7 @@ export async function workspacePresence(user: Identity, workspaceId: Parameters<
 // any input in the workspace, whatever it shows. Only marks the person
 // active (nothing to answer, nothing about the others); a full member of
 // the workspace only, as for the GET.
-export async function workspaceActive(user: Identity, workspaceId: unknown, now = Date.now()) {
+export async function workspaceActive(user: Identity, workspaceId: string | null, now = Date.now()) {
   const wid = uuid.parse(workspaceId);
   const { chatRole } = await import("@/modules/chat/chat-access");
   if (!(await chatRole(user, wid))) throw new HttpError(403, "Der Chat ist nur für Mitglieder des Arbeitsbereichs.");

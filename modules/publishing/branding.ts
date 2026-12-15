@@ -288,11 +288,12 @@ export async function deleteBrandingProfile(user: Identity, input: { brandingId:
 // ---- Views for the settings ----
 
 type AssetView = Partial<Record<BrandUploadSlot, string>>;
-const uploadsOf = (urls: Urls): AssetView => ({
-  ...(urls.logo ? { logo: urls.logo } : {}),
-  ...(urls["icon-192"] ? { icon: urls["icon-192"] } : {}),
-  ...(urls.background ? { background: urls.background } : {}),
-});
+const uploadsOf = (urls: Urls) =>
+  ({
+    ...(!!urls.logo && { logo: urls.logo }),
+    ...(!!urls["icon-192"] && { icon: urls["icon-192"] }),
+    ...(!!urls.background && { background: urls.background }),
+  }) satisfies AssetView;
 export type BrandingView = { id: string; host: string | null; settings: BrandingSettings; assets: AssetView };
 // Administration → Name & Version → Branding: the instance's branding, the
 // profiles and the hosts a profile may name.
@@ -317,7 +318,7 @@ export async function adminBrandingView(user: Identity) {
   };
 }
 // Settings → Workspace → Appearance: the workspace's logo and icon.
-export async function workspaceBrandingView(user: Identity, workspaceId: unknown) {
+export async function workspaceBrandingView(user: Identity, workspaceId: string) {
   const key = z.uuid().parse(workspaceId);
   await requireMember(user, key);
   const row = await one<{ id: string }>("SELECT id FROM brandings WHERE kind='workspace' AND workspace_id=?", key);

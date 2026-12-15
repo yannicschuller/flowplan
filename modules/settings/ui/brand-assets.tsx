@@ -12,11 +12,11 @@ import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 
 export type BrandSlot = "logo" | "icon" | "background";
-const ACCEPT: Record<BrandSlot, string> = {
+const ACCEPT = {
   logo: ".svg,.png,.webp,image/svg+xml,image/png,image/webp",
   icon: ".svg,.png,.webp,image/svg+xml,image/png,image/webp",
   background: ".png,.webp,.jpg,.jpeg,image/png,image/webp,image/jpeg",
-};
+} satisfies Record<BrandSlot, string>;
 
 // Sends one file; answers what the server answers (the branding's view).
 export async function uploadBrandFile(target: { workspaceId: string } | { brandingId: string }, slot: BrandSlot, file: File, failed: string) {
@@ -81,16 +81,23 @@ export function BrandAssetRow({
               accept={ACCEPT[slot]}
               hidden
               aria-label={label}
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) void run(() => onUpload(file));
+                if (file) await run(() => onUpload(file));
               }}
             />
             <button type="button" className="button compact" disabled={busy} onClick={() => input.current?.click()}>
               <UploadSimple aria-hidden /> {busy ? t("Lädt hoch …", "Uploading …") : t("Hochladen", "Upload")}
             </button>
             {url && (
-              <button type="button" className="button compact" disabled={busy} onClick={() => void run(onRemove)}>
+              <button
+                type="button"
+                className="button compact"
+                disabled={busy}
+                onClick={async () => {
+                  await run(onRemove);
+                }}
+              >
                 <Trash aria-hidden /> {t("Entfernen", "Remove")}
               </button>
             )}

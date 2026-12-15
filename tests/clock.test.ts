@@ -137,7 +137,7 @@ test("each person saves their choice; it comes with the bootstrap on every devic
 // with a clock set to 24 hours – the chips formatted in the bare "en" (US
 // English to Intl), and "Automatic" in a browser took the language's clock
 // even where the browser names a region with 24 hours (en-DK, en-GB).
-const browser = (languages: unknown, language?: unknown) => {
+const browser = (languages: string[], language?: string) => {
   g.window = { navigator: { languages, language } };
 };
 
@@ -187,7 +187,7 @@ test("no AM/PM and no 12-hour text, in any language, choice, device or browser",
     for (const device of [undefined, true, false])
       for (const languages of browsers)
         for (const tag of tags) {
-          g.window = { ...(languages ? { navigator: { languages } } : {}), ...(device === undefined ? {} : { FlowplanApp: { hours24: device } }) };
+          g.window = { ...(!!languages && { navigator: { languages } }), ...(device !== undefined && { FlowplanApp: { hours24: device } }) };
           clock.setClockPrefLocal(choice);
           const where = `${choice} ${device} ${languages} ${tag}`;
           for (const at of [morning, morningish]) {

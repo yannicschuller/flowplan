@@ -24,6 +24,7 @@ const { parseSpanAttributes } = await import("../modules/document-model/markdown
 // Highlights and text colours as the Notion importers write them.
 const { colored } = await import("../modules/import-export/importers/notion-html");
 import type { Identity } from "../modules/shared/types";
+import { mcpClient, type McpArguments } from "./helpers/mcp-response";
 
 async function person(name: string) {
   const uid = id();
@@ -32,14 +33,8 @@ async function person(name: string) {
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600_000);
   return (await identityFromToken(token))!;
 }
-let seq = 0;
-async function call(user: Identity, name: string, args: Record<string, unknown>) {
-  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  return { error: !!answer.result.isError, text: answer.result.content[0].text, parts: answer.result.content.map((c) => c.text) };
-}
-const ok = async (user: Identity, name: string, args: Record<string, unknown>) => {
+const { call } = mcpClient(handleMcpMessage);
+const ok = async (user: Identity, name: string, args: McpArguments) => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, false, answer.text);
   return JSON.parse(answer.text);

@@ -218,7 +218,7 @@ async function sortsByNameForExistingViews() {
   const { rewriteDocument } = await import("@/modules/document-model/document-rewrite");
   const { Transform } = await import("@tiptap/pm/transform");
   const change = (doc: import("@tiptap/pm/model").Node) => {
-    const edits: { pos: number; attrs: Record<string, unknown> }[] = [];
+    const edits: { pos: number; attrs: import("@tiptap/pm/model").Attrs }[] = [];
     doc.descendants((node, pos) => {
       if (node.type.name !== "linkedDatabase") return true;
       const fields = fieldsOf.get(String(node.attrs.source || ""));
@@ -233,8 +233,8 @@ async function sortsByNameForExistingViews() {
     return tr.doc;
   };
   for (const d of await all<{ page_id: string }>("SELECT page_id FROM documents WHERE html LIKE '%data-linked-views=%'")) {
-    const done = await rewriteDocument(d.page_id, null, "", change, { touch: false }).catch((error: unknown) => {
-      console.warn("Linked views migration: a document was skipped", error);
+    const done = await rewriteDocument(d.page_id, null, "", change, { touch: false }).catch((cause: unknown) => {
+      console.warn("Linked views migration: a document was skipped", cause);
       return null;
     });
     done?.publish();
@@ -242,8 +242,8 @@ async function sortsByNameForExistingViews() {
   for (const d of await all<{ row_id: string; page_id: string }>(
     "SELECT rd.row_id,r.page_id FROM row_documents rd JOIN rows r ON r.id=rd.row_id WHERE rd.html LIKE '%data-linked-views=%'",
   )) {
-    const done = await rewriteDocument(d.page_id, d.row_id, "", change, { touch: false }).catch((error: unknown) => {
-      console.warn("Linked views migration: a record document was skipped", error);
+    const done = await rewriteDocument(d.page_id, d.row_id, "", change, { touch: false }).catch((cause: unknown) => {
+      console.warn("Linked views migration: a record document was skipped", cause);
       return null;
     });
     done?.publish();

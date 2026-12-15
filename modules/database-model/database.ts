@@ -238,7 +238,7 @@ export function rowComparator(
     const f = byId.get(s.field);
     return s.by !== "name" && sortsByOptionOrder(f) ? { positions: optionPositions(f!), keys: new WeakMap<object, OptionKey>() } : null;
   });
-  const keyOf = (i: number, cells: Record<string, unknown>) => {
+  const keyOf = (i: number, cells: Row["cells"]) => {
     const o = optionSorts[i]!;
     let key = o.keys.get(cells);
     if (!key) {

@@ -180,7 +180,7 @@ export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pa
     pages,
     refused,
     databases: pages.some((p) => p.mode === "file") ? await withFileFields(user, databases) : databases,
-    ...(target ? { properties: await valuesPreview(user, movable, target) } : {}),
+    ...(!!target && { properties: await valuesPreview(user, movable, target) }),
   };
 }
 
@@ -228,7 +228,7 @@ async function metaCells(user: Identity, database: Page, fields: Field[], page: 
 
 // The page's property values (#1098) over `cells`; lists (tags) add up.
 // `over`: the values win over the template's (else the cells win).
-function withValues(values: Record<string, unknown>, cells: Record<string, unknown>, over = false) {
+function withValues(values: Row["cells"], cells: Row["cells"], over = false) {
   const out = over ? { ...cells, ...values } : { ...values, ...cells };
   for (const [key, value] of Object.entries(values)) {
     const other = cells[key];
@@ -270,7 +270,7 @@ async function recordFor(
   page: Page,
   file: { id: string; name: string; block: FileBlock | null } | null,
   choice: FileFieldChoice,
-  values: Record<string, unknown> = {},
+  values: Row["cells"] = {},
 ) {
   const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields);
   const extra = withValues(values, await metaCells(user, database, fields, page));
@@ -392,7 +392,7 @@ export async function pageToRecord(
 
 // A document page: the record with its text, cells as the default record
 // template has them.
-async function documentRecord(user: Identity, database: Page, page: Page, values: Record<string, unknown> = {}) {
+async function documentRecord(user: Identity, database: Page, page: Page, values: Row["cells"] = {}) {
   {
     const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields);
     const template = await selectedRowTemplate(database.id, undefined);

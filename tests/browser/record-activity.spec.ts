@@ -2,12 +2,13 @@
 // "Aktivität" lists the property changes (old → new) and the creation,
 // grouped by day; "Alles" adds the comments; the choice stays on reload.
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -22,7 +23,7 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   const { command, boot } = await signIn(page);
   const stamp = `${Date.now()}`;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aktivität ${stamp}`, kind: "database" });
-  const read = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()) as { database: { version: number; fields: unknown[]; views: unknown[] }; rows: { id: string; version: number }[] };
+  const read = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()) as { database: { version: number; fields: JsonValue[]; views: JsonValue[] }; rows: { id: string; version: number }[] };
   const { database } = await read();
   await command({
     action: "database.update",

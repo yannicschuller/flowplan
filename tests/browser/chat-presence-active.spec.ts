@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -43,7 +44,7 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     const wid = boot.workspace.id as string;
     // Bea: a member of Anna's workspace only (it is the one she opens).
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, bea.uid, "editor");
-    const command = async (request: typeof annaPage.request, data: Record<string, unknown>) => {
+    const command = async (request: typeof annaPage.request, data: Record<string, JsonValue | undefined>) => {
       const res = await request.post("/api/command", { headers: { origin }, data });
       expect(res.ok(), await res.text()).toBe(true);
       return res.json();

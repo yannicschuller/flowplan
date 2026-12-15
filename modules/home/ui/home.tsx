@@ -113,7 +113,7 @@ function WorkspaceHome(props: HomeProps) {
   }, 5 * 60_000);
 
   const action: HomeEnv["action"] = async (body) => {
-    const result = await api<Record<string, unknown>>("/api/home/action", body);
+    const result = await api("/api/home/action", body);
     reload();
     return result ?? {};
   };

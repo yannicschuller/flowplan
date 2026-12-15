@@ -74,9 +74,9 @@ export function httpsUrl(raw: string) {
   }
   return url.protocol === "https:" && !url.username && !url.password && !url.port ? url : null;
 }
-export const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) : "");
-export const size = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
-export function parseJson(answer: LibraryAnswer): unknown {
+export const clip = (value: z.JSONType | undefined, max: number) => (typeof value === "string" ? value.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max) : "");
+export const size = (value: z.JSONType | undefined) => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
+export function parseJson(answer: LibraryAnswer): z.JSONType {
   try {
     return JSON.parse(answer.data.toString("utf8"));
   } catch {

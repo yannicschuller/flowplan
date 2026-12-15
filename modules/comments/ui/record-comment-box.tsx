@@ -7,12 +7,13 @@
 // outgoing mail on the instance the choice shows, but can't be taken; the
 // same when none of the record's addresses wrote in yet (replies go only to
 // known addresses unless an owner allowed others).
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { EnvelopeSimple, LockSimple } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { PageCommentField } from "./page-comment-field";
 
 // Replying: the comment field is ringed in the reply colour.
@@ -30,23 +31,19 @@ export function RecordCommentBox({
 }: {
   pageId: string;
   rowId: string;
-  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
+  act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   // Changes when the record changes: its requester may have changed.
   refreshKey: string | number;
 }) {
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
   const [reply, setReply] = useState(false);
-  useSubscription(() => {
-    let live = true;
-    // refreshKey: asked again when the record changed (its requester may have).
-    api<Status>(`/api/pages/${pageId}/rows/${rowId}/requester?v=${encodeURIComponent(String(refreshKey))}`)
-      .then((s) => live && setStatus(s))
-      .catch(() => live && setStatus(null));
-    return () => {
-      live = false;
-    };
-  }, [pageId, rowId, refreshKey]);
+  // refreshKey: asked again when the record changed (its requester may have).
+  const loadStatus = useCallback(
+    (signal: AbortSignal) => api<Status>(`/api/pages/${pageId}/rows/${rowId}/requester?v=${encodeURIComponent(String(refreshKey))}`, undefined, {}, signal),
+    [pageId, rowId, refreshKey],
+  );
+  useAbortableTask(loadStatus, { onSuccess: setStatus, onError: () => setStatus(null) });
   const offered = !!status?.enabled && status.mayReply && status.requesters.length > 0;
   const recipients = status?.recipients ?? [];
   const blocked = status?.requesters.filter((a) => !recipients.includes(a)) ?? [];

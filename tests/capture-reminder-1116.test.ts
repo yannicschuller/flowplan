@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-reminder-1116-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -21,7 +22,7 @@ const D = await import("../modules/capture/desktop-capture");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Rem Owner", "rem-owner@example.test");
-const O = { id: uid, name: "Rem Owner", email: "rem-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const O: Identity = { id: uid, name: "Rem Owner", email: "rem-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(O.id, "Rem");
 const sid = (await bootstrap(O, wid)).spaces[0].id;
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
@@ -44,8 +45,8 @@ const dbId = ((await command(O, { action: "page.create", workspaceId: wid, space
   ];
   await command(O, { action: "database.update", pageId: dbId, version: current.version, fields, views: current.views });
 }
-const preview = (body: Record<string, unknown>) => en(() => D.capturePreview(O, { targetId: notes, today: TODAY, locale: "en", ...body }));
-const save = (body: Record<string, unknown>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", dueToday: false, ...body }));
+const preview = (body: Record<string, JsonValue>) => en(() => D.capturePreview(O, { targetId: notes, today: TODAY, locale: "en", ...body }));
+const save = (body: Record<string, JsonValue>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", locale: "en", dueToday: false, ...body }));
 const html = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
 const reminders = (pageId: string) => all<{ row_id: string | null; note: string; time_zone: string; at: number; user_id: string }>("SELECT row_id,note,time_zone,at,user_id FROM page_reminders WHERE page_id=? ORDER BY created_at", pageId);
 // The instant of a Berlin wall time.

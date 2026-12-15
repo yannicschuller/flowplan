@@ -16,7 +16,8 @@
 // computed properties and the others keep their template or default
 // values. What does not fit is "unmatched": modules/databases/page-to-record-values.ts
 // keeps it as a short list at the top of the record's text.
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { foldName } from "@/modules/shared/fold-name";
 import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown";
 import { validDateValue } from "@/modules/shared/date-values";
@@ -69,8 +70,8 @@ const RECORD_LINK = /#page=([0-9a-f-]{36})&row=([0-9a-f-]{36})/i;
 const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
 const URL_TEXT = /^(?:https?:\/\/|mailto:)\S+$|^[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+(?:[/?#]\S*)?$/iu;
 
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null || value === "" ? [] : [value]);
-const strings = (value: unknown) => list(value).filter((v): v is string => typeof v === "string" && !!v.trim());
+const list = (value: PageValue["value"]): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null || value === "" ? [] : [value]);
+const strings = (value: PageValue["value"]) => list(value).filter((v): v is string => typeof v === "string" && !!v.trim());
 // The typed value when it is of this type (a page property of that type,
 // or the record property it came from).
 const typed = (source: PageValue, ...types: string[]) => source.value !== undefined && source.value !== null && !!source.type && types.includes(source.type);
@@ -159,12 +160,12 @@ export async function convertPageValue(field: Field, fields: Field[], source: Pa
       const wanted = typed(source, "select", "multiselect") ? strings(source.value) : [text];
       if (wanted.length !== 1) return null;
       const chosen = optionsFor(field, wanted, ctx);
-      return chosen && { value: chosen.values[0], ...(chosen.added.length ? { options: chosen.added } : {}) };
+      return chosen && { value: chosen.values[0], ...(chosen.added.length > 0 && { options: chosen.added }) };
     }
     case "multiselect": {
       const wanted = typed(source, "select", "multiselect") ? strings(source.value) : csvListValues(text, field.options || []);
       const chosen = optionsFor(field, wanted, ctx);
-      return chosen && { value: chosen.values, ...(chosen.added.length ? { options: chosen.added } : {}) };
+      return chosen && { value: chosen.values, ...(chosen.added.length > 0 && { options: chosen.added }) };
     }
     case "person": {
       const byId = new Map(ctx.members.map((m) => [m.id, m]));
@@ -229,7 +230,7 @@ export async function convertPageValue(field: Field, fields: Field[], source: Pa
 }
 
 export type MatchResult = {
-  cells: Record<string, unknown>;
+  cells: Row["cells"];
   // New options per select property.
   options: Record<string, string[]>;
   matched: { name: string; field: string; source: PageValue }[];
@@ -279,7 +280,7 @@ export async function matchPageValues(databaseId: string, fields: Field[], writa
 
 // ---- The carried list ----
 
-type Json = { type?: string; text?: string; attrs?: Record<string, unknown>; content?: Json[]; marks?: Json[] };
+type Json = { type?: string; text?: string; attrs?: { [key: string]: JsonValue | undefined }; content?: Json[]; marks?: Json[] };
 export type ListItem = { name: string; text: string; links: string[] };
 // The list "Name: value" at the very top of a document (as ProseMirror
 // JSON), as "In Seite umwandeln" writes it: a bullet list whose every item

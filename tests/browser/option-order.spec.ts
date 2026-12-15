@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The order of a select's options (#1105): moved in the property settings
 // (dragging the handle, Alt + arrow key, the chip's menu); a table sorted by
 // the property follows it, and the sort menu switches to alphabetical.
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-async function command(page: Page, data: Record<string, unknown>) {
+async function command(page: Page, data: Record<string, JsonValue | undefined>) {
   const response = await page.request.post("/api/command", { headers: { origin: origin() }, data });
   expect(response.ok(), await response.text()).toBeTruthy();
   return response.json();

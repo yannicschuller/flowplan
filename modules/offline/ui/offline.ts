@@ -112,7 +112,7 @@ export async function reportDesktopOffline(marker?: OfflineMarker | null) {
     bridge.report({
       enabled: !!current,
       keep: (current?.keep || []).map((k) => ({ kind: k.kind, id: k.id })),
-      ...(current?.pageBytes ? { sizes: current.pageBytes } : {}),
+      ...(!!current?.pageBytes && { sizes: current.pageBytes }),
     });
   } catch {}
 }
@@ -147,7 +147,7 @@ async function writeMarker(marker: OfflineMarker) {
     new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }),
   );
   window.dispatchEvent(new Event(OFFLINE_CHANGED));
-  void reportDesktopOffline(marker);
+  reportDesktopOffline(marker).catch(() => console.warn("Desktop offline report failed"));
 }
 async function offlineOwner(): Promise<string | null> {
   return (await offlineMarker())?.user || null;
@@ -487,7 +487,7 @@ export function refreshOffline(
   running = run().finally(() => {
     running = null;
     syncChanged();
-    void reportDesktopOffline();
+    reportDesktopOffline().catch(() => console.warn("Desktop offline report failed"));
   });
   syncChanged();
   return running;

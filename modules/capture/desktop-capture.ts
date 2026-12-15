@@ -43,7 +43,7 @@ import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { HttpError } from "@/modules/platform/http-error";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
-import { ct } from "@/modules/platform/content-locale";
+import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { cleanHtml, escaped, htmlJson } from "@/modules/document-model/document-server";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
 import { visibleFields } from "@/modules/record-access/visible-fields";
@@ -60,7 +60,6 @@ import { syncDocTasks } from "@/modules/tasks/doc-tasks";
 import { appendBlocks, contentEnd } from "@/modules/tasks/task-append";
 import { pageHeadingTitles } from "@/modules/tasks/page-headings";
 import { reminderToken, reminderWallTime, type ReminderToken } from "@/modules/tasks/task-reminder-parse";
-import { contentLocale } from "@/modules/platform/content-locale";
 import { transcribe, transcriptionEnabled } from "@/modules/transcription/transcribe";
 import { enforceUserStorage, maxUploadMbFor } from "@/modules/admin/user-limits";
 import { allDayRange, parseCapture, type CaptureMember, type CaptureProperty } from "@/modules/database-model/capture-parse";
@@ -229,10 +228,11 @@ type PreviewChip = {
   type: string;
 };
 // The type a chip's kind fills when the target has no property for it.
-const KIND_TYPES: Record<string, string> = { date: "date", end: "date", tag: "multiselect", person: "person", priority: "select", relation: "relation", heading: "heading" };
+const KIND_TYPES = { date: "date", end: "date", tag: "multiselect", person: "person", priority: "select", relation: "relation", heading: "heading" };
+const isChipKind = (kind: string): kind is keyof typeof KIND_TYPES => Object.hasOwn(KIND_TYPES, kind);
 function chipType(kind: string, field: { id: string } | null, properties: readonly { id: string; type: string }[]) {
   const property = field ? properties.find((p) => p.id === field.id) : undefined;
-  return property?.type ?? KIND_TYPES[kind] ?? "text";
+  return property?.type ?? (isChipKind(kind) ? KIND_TYPES[kind] : "text");
 }
 // The chip: when, as My tasks shows it ("15:00" today, else with the day).
 function reminderChip(token: ReminderToken, wall: string, today: string, locale?: string): PreviewChip {
@@ -603,7 +603,7 @@ export async function desktopCaptureSave(user: Identity, raw: Parameters<typeof 
       // `at` (#1122): where the blocks start when not at the page's end.
       undo: {
         ...(merged ? { blocks: nodes.length - 1, items: merged, digest: digest([...itemsOf(nodes[0]), ...nodes.slice(1)]) } : { blocks: nodes.length, digest: digest(nodes) }),
-        ...(at !== undefined ? { at } : {}),
+        ...(at !== undefined && { at }),
       },
       reminder: reminded,
     };

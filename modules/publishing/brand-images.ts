@@ -16,7 +16,7 @@ import { sharpModule } from "@/modules/platform/sharp-module";
 import { HttpError } from "@/modules/platform/http-error";
 
 export type BrandImageType = "svg" | "png" | "webp" | "jpeg";
-export const BRAND_MIME: Record<BrandImageType, string> = { svg: "image/svg+xml", png: "image/png", webp: "image/webp", jpeg: "image/jpeg" };
+export const BRAND_MIME = { svg: "image/svg+xml", png: "image/png", webp: "image/webp", jpeg: "image/jpeg" } satisfies Record<BrandImageType, string>;
 
 // What may be uploaded into which slot, and how large it may be.
 export const BRAND_SLOTS = {

@@ -10,7 +10,7 @@ import type { Identity } from "@/modules/shared/types";
 export async function userSidebarTabs(userId: string) {
   return sidebarTabsOf((await one<{ sidebar_tabs: number | null }>("SELECT sidebar_tabs FROM users WHERE id=?", userId))?.sidebar_tabs);
 }
-export async function setUserSidebarTabs(user: Identity, input: unknown) {
+export async function setUserSidebarTabs(user: Identity, input: Parameters<typeof sidebarTabsSchema.parse>[0]) {
   const sidebarTabs = sidebarTabsSchema.parse(input);
   await run("UPDATE users SET sidebar_tabs=? WHERE id=?", sidebarTabs ? 1 : 0, user.id);
   return { sidebarTabs };
@@ -19,7 +19,7 @@ export async function userSidebarTabLayout(userId: string) {
   const stored = (await one<{ sidebar_tab_layout: string | null }>("SELECT sidebar_tab_layout FROM users WHERE id=?", userId))?.sidebar_tab_layout;
   return sidebarTabLayoutOf(stored ?? null);
 }
-export async function setUserSidebarTabLayout(user: Identity, input: unknown) {
+export async function setUserSidebarTabLayout(user: Identity, input: Parameters<typeof sidebarTabLayoutSchema.parse>[0]) {
   const sidebarTabLayout = sidebarTabLayoutOf(sidebarTabLayoutSchema.parse(input));
   await run("UPDATE users SET sidebar_tab_layout=? WHERE id=?", formatSidebarTabLayout(sidebarTabLayout), user.id);
   return { sidebarTabLayout };

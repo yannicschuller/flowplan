@@ -14,6 +14,7 @@ import { CalendarBlank, CalendarCheck, CaretLeft, CaretRight, PhoneCall } from "
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
 import { dayOf, meetingListed, meetingLive, monthGrid, shiftMonth, weekdayOrder } from "@/modules/scheduling/sidebar-month";
@@ -109,10 +110,10 @@ export default function SidebarCalendar({
     setFailed(results.some((r) => r.status === "rejected"));
   }, [workspaceId, meetings]);
   // First shown, and shown again after a while.
-  useSubscription(() => {
-    if (visible && Date.now() - loaded.current > STALE_MS) load().catch(reportError);
-    return () => {};
+  const loadWhenStale = useCallback(async () => {
+    if (visible && Date.now() - loaded.current > STALE_MS) await load();
   }, [visible, load]);
+  useAbortableTask(loadWhenStale, { onError: reportError });
   // A meeting's call started or ended (#1126): asked again while the tab
   // shows – a meeting whose call runs past its end stays with "Beitreten".
   useSubscription(() => {
@@ -138,9 +139,8 @@ export default function SidebarCalendar({
   }, [visible]);
 
   // The picked day's events and meetings (not today: today's are above).
-  useSubscription(() => {
-    if (!picked || picked === today) return () => {};
-    let cancelled = false;
+  const loadPicked = useCallback(async () => {
+    if (!picked || picked === today) return null;
     const from = new Date(`${picked}T00:00:00`).getTime();
     const asks: [Promise<DayEvent[]>, Promise<MeetingListItem[]>] = [
       api<WidgetAnswer>("/api/home/data", {
@@ -155,17 +155,20 @@ export default function SidebarCalendar({
           )
         : Promise.resolve([]),
     ];
-    Promise.allSettled(asks)
-      .then(([items, found]) => {
-        if (cancelled) return;
-        setPickedData({ day: picked, items: items.status === "fulfilled" ? items.value : [], meetings: found.status === "fulfilled" ? found.value : [] });
-        setFailed(items.status === "rejected" || found.status === "rejected");
-      })
-      .catch(reportError);
-    return () => {
-      cancelled = true;
+    const [items, found] = await Promise.allSettled(asks);
+    return {
+      shown: { day: picked, items: items.status === "fulfilled" ? items.value : [], meetings: found.status === "fulfilled" ? found.value : [] },
+      failed: items.status === "rejected" || found.status === "rejected",
     };
   }, [picked, today, workspaceId, meetings]);
+  useAbortableTask(loadPicked, {
+    onSuccess: (result) => {
+      if (!result) return;
+      setPickedData(result.shown);
+      setFailed(result.failed);
+    },
+    onError: reportError,
+  });
   const selected = picked && picked !== today ? picked : today;
   const pickedShown = selected !== today && pickedData?.day === selected ? pickedData : null;
   const dayTitle =

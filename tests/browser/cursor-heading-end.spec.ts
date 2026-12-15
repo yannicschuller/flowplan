@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
+import { nextFrame } from "./frame-signals";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
@@ -36,7 +38,7 @@ test("the caret of someone typing at the end of a heading stands right after the
     throw new Error("Cursor tests require their isolated data directory.");
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { data, headers: { origin } });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -91,7 +93,7 @@ test("the caret of someone typing at the end of a heading stands right after the
       while (typing) {
         const ahead = await caretAhead(page);
         if (ahead !== null) samples.push(ahead);
-        await page.waitForTimeout(15);
+        await nextFrame(page);
       }
     })();
     for (const char of "-Produktion") await other.keyboard.type(char, { delay: 40 });

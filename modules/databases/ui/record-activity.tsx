@@ -4,10 +4,11 @@
 // when it is shown, oldest at the top like the comments, grouped by day;
 // "Ältere laden" fetches the next page. The choice is remembered on this
 // device only.
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { ArrowBendUpLeft, EnvelopeSimple, ArrowRight, CheckSquare, ClockCounterClockwise, Copy, DownloadSimple, PencilSimple, Plus, Robot, Square, Trash, ArrowsLeftRight, Hash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { formatDateValue, sqlTimestampToIso } from "@/modules/shared/date-values";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { clockTime, localDay } from "@/modules/ui/ui/format";
@@ -38,7 +39,7 @@ export function RecordActivity({
   pageId: string;
   rowId: string;
   // Changes when the record changes: the activity is read again.
-  refreshKey: string | number;
+  refreshKey: number;
   comments: Comment[];
   renderComment: (comment: Comment, time?: string) => ReactNode;
   composer: ReactNode;
@@ -56,21 +57,20 @@ export function RecordActivity({
     } catch {}
   };
   const showsActivity = mode !== "comments";
-  useEffect(() => {
-    if (!showsActivity) return;
-    let live = true;
-    api<ActivityPage>(`/api/pages/${pageId}/rows/${rowId}/activity?limit=50`)
-      .then((page) => {
-        if (!live) return;
-        setEntries(page.entries);
-        setNext(page.next);
-        setFailed(false);
-      })
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [pageId, rowId, refreshKey, showsActivity]);
+  const loadActivity = useCallback(
+    async (signal: AbortSignal) => (showsActivity ? await api<ActivityPage>(`/api/pages/${pageId}/rows/${rowId}/activity?limit=50`, undefined, {}, signal) : null),
+    [pageId, rowId, showsActivity],
+  );
+  useAbortableTask(loadActivity, {
+    reload: refreshKey,
+    onSuccess: (page) => {
+      if (!page) return;
+      setEntries(page.entries);
+      setNext(page.next);
+      setFailed(false);
+    },
+    onError: () => setFailed(true),
+  });
   const older = async () => {
     if (!next) return;
     setLoading(true);
@@ -138,7 +138,7 @@ export function RecordActivity({
       ) : (
         <>
           {next && (
-            <button type="button" className="button compact record-feed-more" disabled={loading} onClick={() => void older()}>
+            <button type="button" className="button compact record-feed-more" disabled={loading} onClick={async () => { await older(); }}>
               {t("Ältere laden", "Load older")}
             </button>
           )}

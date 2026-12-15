@@ -20,7 +20,7 @@
 //
 // Client-safe (no server imports).
 import { cellText } from "@/modules/shared/cell-text";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // One collator, as modules/database-model/database.ts uses.
 const collator = new Intl.Collator("de", { numeric: true });
@@ -40,7 +40,7 @@ export function optionPositions(field: Pick<Field, "options">): Map<string, numb
   return positions;
 }
 
-export function optionKey(positions: Map<string, number>, value: unknown): OptionKey {
+export function optionKey(positions: Map<string, number>, value: Row["cells"][string]): OptionKey {
   const items = Array.isArray(value) ? value : [value];
   const known: number[] = [],
     unknown: string[] = [];
@@ -80,8 +80,8 @@ export function compareOptionKeys(a: OptionKey, b: OptionKey): number {
 // them; values that are no option come after the known ones either way.
 export function compareOptionValues(
   field: Pick<Field, "options">,
-  a: unknown,
-  b: unknown,
+  a: Row["cells"][string],
+  b: Row["cells"][string],
   direction: "asc" | "desc" = "asc",
   positions = optionPositions(field),
 ): number {

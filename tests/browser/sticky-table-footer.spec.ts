@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
+import { nextFrame } from "./frame-signals";
 
 // #1099: in a long table the footer (new row, count, calculations) and the
 // sideways scrollbar stay at the bottom of the pane while the table goes on
@@ -26,7 +28,7 @@ async function longTable(page: Page, rows: number) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -91,7 +93,7 @@ async function scrollDown(page: Page) {
       return rows >= 130 || end;
     });
     if (done) break;
-    await page.waitForTimeout(100);
+    await nextFrame(page, 2);
   }
   await expect(page.locator("table.configurable-table tbody tr[data-row-id]")).toHaveCount(130);
 }

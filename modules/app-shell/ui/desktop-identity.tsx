@@ -63,25 +63,31 @@ export function useDesktopIdentity(workspace: { id: string; name: string; icon?:
   }, [id, name, icon, accent]);
   useSubscription(() => {
     if (!desktopIdentityAvailable()) return () => {};
-    let stopped = false;
-    const ask = async () => {
-      try {
-        const response = await fetch("/api/chat/status", { cache: "no-store" });
-        if (!stopped) setIdentityDnd(response.ok && (await response.json())?.silenced === true);
-      } catch {
-        // Offline: the app shows that on its own; asked again later.
-      }
-    };
-    void ask();
-    const every = window.setInterval(() => void ask(), STATUS_EVERY);
-    const now = () => void ask();
-    window.addEventListener(OWN_STATUS_EVENT, now);
-    return () => {
-      stopped = true;
-      window.clearInterval(every);
-      window.removeEventListener(OWN_STATUS_EVENT, now);
-    };
+    return followOwnDnd();
   }, []);
+}
+
+function followOwnDnd() {
+  let stopped = false;
+  const ask = async () => {
+    try {
+      const response = await fetch("/api/chat/status", { cache: "no-store" });
+      if (!stopped) setIdentityDnd(response.ok && (await response.json())?.silenced === true);
+    } catch {
+      // Offline: the app shows that on its own; asked again later.
+    }
+  };
+  const now = () => {
+    ask().catch((cause: unknown) => console.debug("Desktop do-not-disturb check failed", cause));
+  };
+  now();
+  const every = window.setInterval(now, STATUS_EVERY);
+  window.addEventListener(OWN_STATUS_EVENT, now);
+  return () => {
+    stopped = true;
+    window.clearInterval(every);
+    window.removeEventListener(OWN_STATUS_EVENT, now);
+  };
 }
 
 // The hook as a component of its own, so the workspace loads this module

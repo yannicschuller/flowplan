@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-desktop-notification-actions-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -52,10 +53,10 @@ async function writeDoc(html: string) {
 const task = (text: string) => `<li data-type="taskItem" data-checked="false"><p>${text} <span data-mention="${ben.user.id}" class="mention">@Ben</span></p></li>`;
 const tasks = async () => (await import("../modules/platform/db")).all<{ text: string; due: string | null; checked: number }>("SELECT text,due,checked FROM doc_tasks WHERE page_id=? ORDER BY idx", docId);
 
-async function post(body: unknown, options: { token?: string; origin?: string | null; key?: string } = {}) {
-  const headers: Record<string, string> = { cookie: `${cookieName}=${options.token ?? ben.token}`, "content-type": "application/json" };
-  if (options.origin !== null) headers.origin = options.origin ?? APP;
-  if (options.key) headers["Idempotency-Key"] = options.key;
+async function post(body: JsonValue, options: { token?: string; origin?: string | null; key?: string } = {}) {
+  const headers = new Headers({ cookie: `${cookieName}=${options.token ?? ben.token}`, "content-type": "application/json" });
+  if (options.origin !== null) headers.set("origin", options.origin ?? APP);
+  if (options.key) headers.set("Idempotency-Key", options.key);
   const req = new Request(`${APP}/api/notifications/action`, { method: "POST", body: JSON.stringify(body), headers });
   const { value } = await inRequestScope(req, () => general.POST(req as never, { params: Promise.resolve({ path: ["notifications", "action"] }) }));
   return value;

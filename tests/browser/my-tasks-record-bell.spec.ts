@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { chooseSource } from "./my-tasks-filters";
 
 // #1108: a record's bell in My tasks behaves like a document task's (#973):
@@ -8,7 +9,7 @@ import { chooseSource } from "./my-tasks-filters";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();

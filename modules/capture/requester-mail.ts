@@ -317,7 +317,7 @@ export async function queueReply(user: Identity, ctx: ReplyContext, commentId: s
       fromName: workspace,
       replyTo,
       messageId,
-      ...(earlier.length ? { inReplyTo: earlier[earlier.length - 1], references: earlier.slice(-10) } : {}),
+      ...(earlier.length > 0 && { inReplyTo: earlier[earlier.length - 1], references: earlier.slice(-10) }),
       attachments: files,
     });
   await run(
@@ -337,7 +337,7 @@ export async function queueReply(user: Identity, ctx: ReplyContext, commentId: s
   // The owner's exception: the first reply to each address typed in by
   // hand, on its own (again without the address or the text).
   for (let i = 0; i < ctx.unknown.length; i++) await audit(user.id, "requester.reply.unknown", ctx.page.id, `row=${ctx.row.id} comment=${commentId}`);
-  dispatchMail();
+  dispatchMail().catch((cause: unknown) => console.error("E-Mail-Versand fehlgeschlagen", cause));
   return { messageId, attached: files.length, left };
 }
 
@@ -411,7 +411,7 @@ const SEPARATORS = [
   /^(from|von|de|van|od|от|发件人)\s*:\s.+$/i,
   /^-- ?$/,
 ];
-export function stripQuoted(text: string): { reply: string; quoted: boolean } {
+export function stripQuoted(text: string) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   let cut = lines.length;
   for (let i = 0; i < lines.length; i++) {
@@ -496,7 +496,7 @@ export async function storeAnswer(input: {
   await (await import("@/modules/databases/row-activity")).noteRowEvent(row.id, "reply_received", null, now);
   // Whoever answered has written to the address: known from now on.
   if (from) await noteKnownRequesters(row.id, page.id, input.address.id, [from], "mail", now);
-  await emitWebhook(page.workspace_id, "comment.created", { pageId: page.id, rowId: row.id, text: body, external: true, ...(input.files.length ? { attachments: input.files.length } : {}) }, ct("Anfragende Person", "Requester"));
+  await emitWebhook(page.workspace_id, "comment.created", { pageId: page.id, rowId: row.id, text: body, external: true, ...(input.files.length > 0 && { attachments: input.files.length }) }, ct("Anfragende Person", "Requester"));
   // The record's people as for a normal comment – nobody is the author.
   const fields = await fieldsOf(page.id);
   const title = cellText(cellsOf(row)[fields[0]?.id || "title"]).slice(0, 200) || page.title;

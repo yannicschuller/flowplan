@@ -135,7 +135,7 @@ async function recordProperties(user: Identity, database: Page, fields: Field[],
       name: field.name,
       text,
       html: parts.map((p) => p.html).join(", "),
-      origin: { id: field.id, name: field.name, type: field.type, text, value: listed, ...(field.type === "relation" ? { relationPage: field.relationPage } : {}) },
+      origin: { id: field.id, name: field.name, type: field.type, text, value: listed, ...(field.type === "relation" && { relationPage: field.relationPage }) },
     });
   }
   return out;

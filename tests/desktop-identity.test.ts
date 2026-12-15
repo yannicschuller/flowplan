@@ -61,7 +61,9 @@ test("the image's version follows the image; the endpoint's bytes and type", () 
 test("reports once all is known, once per state, and only with a bridge of version 1", async () => {
   resetDesktopIdentity();
   const reports: DesktopIdentity[] = [];
-  const app = { identity: { version: 1, report: (s: DesktopIdentity) => void reports.push(structuredClone(s)) } };
+  const app = { identity: { version: 1, report: (s: DesktopIdentity) => {
+    reports.push(structuredClone(s));
+  } } };
   // No workspace yet: nothing.
   setIdentityCall(true);
   assert.equal(flushDesktopIdentity(app), false);

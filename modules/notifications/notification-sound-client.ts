@@ -85,7 +85,7 @@ export function playTones(tones: readonly Tone[], gesture = false): boolean {
     ctx
       .resume()
       .then(() => ctx.state === "running" && scheduleTones(ctx, tones))
-      .catch((error: unknown) => console.warn("Notification sound: audio did not resume", error));
+      .catch((cause: unknown) => console.warn("Notification sound: audio did not resume", cause));
     return true;
   }
   return scheduleTones(ctx, tones);

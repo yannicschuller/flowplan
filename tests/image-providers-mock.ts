@@ -4,10 +4,11 @@
 // and cdn.pixabay.com (setImageLibraryFetch), record every request and never
 // touch the network.
 import type { LibraryFetch } from "../modules/files/image-library";
+import type { JsonValue } from "../modules/shared/json-value";
 import { pngWithExif } from "./pexels-mock";
 
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-export const work = (n: number, extra: Record<string, unknown> = {}) => ({
+export const work = (n: number, extra: Record<string, JsonValue> = {}) => ({
   id: uuid(n),
   title: `Work ${n}`,
   indexed_on: "2024-01-01T00:00:00Z",
@@ -27,7 +28,7 @@ export const work = (n: number, extra: Record<string, unknown> = {}) => ({
   height: 3000,
   ...extra,
 });
-export const hit = (n: number, extra: Record<string, unknown> = {}) => ({
+export const hit = (n: number, extra: Record<string, JsonValue> = {}) => ({
   id: n,
   pageURL: `https://pixabay.com/photos/flower-${n}/`,
   type: "photo",
@@ -55,7 +56,7 @@ export function providersMock(options: { works?: ReturnType<typeof work>[]; hits
     openverseStatus: 200,
     tokenStatus: 200,
   };
-  const json = (value: unknown, status = 200) => ({ status, type: "application/json", data: Buffer.from(JSON.stringify(value)) });
+  const json = (value: JsonValue, status = 200) => ({ status, type: "application/json", data: Buffer.from(JSON.stringify(value)) });
   const picture = () => ({ status: 200, type: "image/png", data: state.image });
   const fetch: LibraryFetch = async (raw, request) => {
     calls.push({ url: raw, headers: request.headers, maxBytes: request.maxBytes, method: request.method, body: request.body });

@@ -135,7 +135,7 @@ export function loadReleaseNotes(dir = RELEASE_NOTES_DIR, current = buildInfo().
     let notes = list.find((n) => n.version === next);
     if (!notes) list.push((notes = { version: next }));
     for (const { section, de, en, fr, zh, issues } of fragments)
-      (notes[section] ??= []).push({ de, en, ...(fr ? { fr } : {}), ...(zh ? { zh } : {}), ...(issues ? { issues } : {}) });
+      (notes[section] ??= []).push({ de, en, ...(!!fr && { fr }), ...(!!zh && { zh }), ...(!!issues && { issues }) });
   }
   list.sort((a, b) => compareVersions(b.version, a.version));
   // The image's files never change; while developing, edits show at once.

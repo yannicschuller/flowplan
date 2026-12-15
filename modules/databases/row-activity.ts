@@ -36,6 +36,7 @@ import { personIds } from "@/modules/database-model/person-values";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import type { ActivityVia } from "@/modules/platform/row-activity-context";
 import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // Rapid edits of one property by one person count as one change.
 export const COALESCE_MS = 120_000;
@@ -57,18 +58,18 @@ type Note = { id: number; row_id: string; page_id: string; old_page: string | nu
 /* ---------- Writing ---------- */
 
 // A value as stored: JSON, long texts and lists cut, at most VALUE_MAX.
-export function boundValue(value: unknown): string | null {
+export function boundValue(value: JsonValue | undefined): string | null {
   if (empty(value)) return null;
-  const cut = (v: unknown) => (typeof v === "string" && v.length > TEXT_MAX ? `${v.slice(0, TEXT_MAX)}…` : v);
+  const cut = (v: JsonValue | undefined) => (typeof v === "string" && v.length > TEXT_MAX ? `${v.slice(0, TEXT_MAX)}…` : v);
   const shaped = Array.isArray(value) ? value.slice(0, LIST_MAX).map(cut) : cut(value);
   const text = JSON.stringify(shaped);
   return text.length <= VALUE_MAX ? text : JSON.stringify(`${cellText(value).slice(0, TEXT_MAX)}…`);
 }
-const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
-const same = (a: unknown, b: unknown) => (empty(a) && empty(b)) || JSON.stringify(a) === JSON.stringify(b);
+const empty = (v: JsonValue | undefined) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+const same = (a: JsonValue | undefined, b: JsonValue | undefined) => (empty(a) && empty(b)) || JSON.stringify(a) === JSON.stringify(b);
 const parse = (text: string | null) => {
   try {
-    return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    return text ? (JSON.parse(text) as { [key: string]: JsonValue | undefined }) : {};
   } catch {
     return {};
   }
@@ -245,7 +246,7 @@ export type ActivityEntry = {
 export type ActivityPage = { entries: ActivityEntry[]; next: string | null };
 
 const SHORT = 140;
-const texts = (raw: unknown) => {
+const texts = (raw: JsonValue | undefined) => {
   const text = cellText(raw).replace(/\s+/g, " ").trim();
   return text.length > SHORT || text.endsWith("…") ? { kind: "text" as const, text: `${text.slice(0, SHORT).replace(/…$/, "")}…`, cut: true } : { kind: "text" as const, text };
 };
@@ -284,7 +285,7 @@ async function recordTitle(r: Reader, pageId: string, rowId: string) {
 
 async function display(r: Reader, f: Field, stored: string | null): Promise<ActivityValue> {
   if (stored === null) return { kind: "empty" };
-  let raw: unknown;
+  let raw: JsonValue;
   try {
     raw = JSON.parse(stored);
   } catch {
@@ -332,8 +333,7 @@ async function display(r: Reader, f: Field, stored: string | null): Promise<Acti
 const cursorOf = (e: { at: number; id: number }) => `${e.at}.${e.id}`;
 // The newest first, `limit` per page; `before` the cursor of the last page.
 export async function rowActivity(user: Identity, pageId: string, rowId: string, options: { before?: string | null; limit?: number } = {}): Promise<ActivityPage> {
-  const { page, row } = await requireRow(user, pageId, rowId);
-  void row;
+  const { page } = await requireRow(user, pageId, rowId);
   const limit = Math.min(Math.max(Math.floor(options.limit ?? 50), 1), 200);
   let cursor: { at: number; id: number } | null = null;
   if (options.before) {
@@ -387,8 +387,8 @@ async function present(r: Reader, page: Page, fields: Map<string, Field>, hidden
     kind: e.kind,
     at: new Date(Number(e.at)).toISOString(),
     actor: { id: e.user_id, name: e.user_id ? await nameOf(r, e.user_id) : null },
-    ...(automation !== undefined ? { automation } : {}),
-    ...(version ? { version } : {}),
+    ...(automation !== undefined && { automation }),
+    ...(!!version && { version }),
   };
   if (e.kind === "change") {
     const f = fields.get(e.field_id);

@@ -46,9 +46,9 @@ export const DEFAULT_FIELD_TYPE_ICON: Icon = Circle;
 export const REMINDER_ICON: Icon = Bell;
 export const REPEAT_ICON: Icon = Repeat;
 
+const hasFieldTypeIcon = (type: string): type is keyof typeof FIELD_TYPE_ICONS => Object.hasOwn(FIELD_TYPE_ICONS, type);
 export function fieldTypeIcon(type: string): Icon {
-  const icons: Readonly<Record<string, Icon | undefined>> = FIELD_TYPE_ICONS;
-  return (Object.hasOwn(icons, type) && icons[type]) || DEFAULT_FIELD_TYPE_ICON;
+  return hasFieldTypeIcon(type) ? FIELD_TYPE_ICONS[type] : DEFAULT_FIELD_TYPE_ICON;
 }
 
 export function FieldTypeIcon({ field }: { field: Pick<Field, "type" | "ai"> }) {

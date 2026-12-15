@@ -9,8 +9,8 @@
 //                 texts, and the workspace the app opens in on that host
 // Branding never changes permissions or sign-in; "Mit Flowplan" stays on
 // shared pages. Every change is in the audit log.
-import { useEffect, useEffectEvent, useId, useState } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useId, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
@@ -20,17 +20,19 @@ import { EmptyState, SaveState, useSaveState } from "@/modules/ui/ui/form-primit
 import { api } from "@/modules/ui/ui/ui";
 import { useAdmin } from "../admin-context";
 import { BrandAssetRow, uploadBrandFile, type BrandSlot } from "../brand-assets";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Settings = { name?: string; appName?: string; shortName?: string; accent?: string | null; workspaceId?: string | null };
 type View = { id: string; host: string | null; settings: Settings; assets: Partial<Record<BrandSlot, string>> };
 type AdminBranding = { instance: View; profiles: View[]; hosts: { host: string; profile: string | null }[]; unused: string[] };
+type Command = Record<string, JsonValue | undefined>;
+const loadBranding = () => api<AdminBranding>("/api/command", { action: "admin.branding" });
 
 export default function BrandingSettings() {
   const t = useT();
   const { onError, data } = useAdmin();
   const [view, setView] = useState<AdminBranding | null>(null);
-  const loadFailed = useEffectEvent((e: unknown) => onError(e instanceof Error ? e.message : String(e)));
-  const call = async (body: Record<string, unknown>) => {
+  const call = async (body: Command) => {
     try {
       setView(await api<AdminBranding>("/api/command", body));
       return true;
@@ -39,19 +41,7 @@ export default function BrandingSettings() {
       return false;
     }
   };
-  useSubscription(() => {
-    let live = true;
-    api<AdminBranding>("/api/command", { action: "admin.branding" })
-      .then((loaded) => {
-        if (live) setView(loaded);
-      })
-      .catch((e: unknown) => {
-        if (live) loadFailed(e);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  useAbortableTask(loadBranding, { onSuccess: setView, onError: (error) => onError(error.message) });
   if (!view) return null;
   const workspaces = (data?.workspaces ?? []).map((w) => ({ id: w.id, name: w.name }));
   return (
@@ -89,12 +79,10 @@ export default function BrandingSettings() {
               <button
                 type="button"
                 className="button compact"
-                onClick={() =>
-                  void (async () => {
-                    if (!(await confirmDanger(t(`Profil für ${profile.host} löschen? Die Adresse zeigt dann das Branding der Instanz.`, `Delete the profile for ${profile.host}? The address then shows the instance branding.`), t("Löschen", "Delete")))) return;
-                    await call({ action: "admin.branding.profile.delete", brandingId: profile.id });
-                  })()
-                }
+                onClick={async () => {
+                  if (!(await confirmDanger(t(`Profil für ${profile.host} löschen? Die Adresse zeigt dann das Branding der Instanz.`, `Delete the profile for ${profile.host}? The address then shows the instance branding.`), t("Löschen", "Delete")))) return;
+                  await call({ action: "admin.branding.profile.delete", brandingId: profile.id });
+                }}
               >
                 <Trash aria-hidden /> {t("Profil löschen", "Delete profile")}
               </button>
@@ -108,15 +96,14 @@ export default function BrandingSettings() {
   );
 }
 
-function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: (body: Record<string, unknown>) => Promise<boolean> }) {
+function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: (body: Command) => Promise<boolean> }) {
   const t = useT();
   const id = useId();
   const free = hosts.filter((h) => !h.profile);
   const [host, setHost] = useState(free[0]?.host ?? "");
   const [name, setName] = useState("");
-  useEffect(() => {
-    if (!free.some((h) => h.host === host)) setHost(free[0]?.host ?? "");
-  }, [free, host]);
+  const firstFree = free[0]?.host ?? "";
+  if (host !== firstFree && !free.some((h) => h.host === host)) setHost(firstFree);
   if (!free.length)
     return (
       <SettingRow label={t("Neues Profil", "New profile")} description={t("Jede Adresse der Instanz hat schon ein Profil. Weitere Adressen kommen über APP_ALIASES dazu.", "Every address of the instance has a profile already. Further addresses come through APP_ALIASES.")}>
@@ -127,10 +114,10 @@ function AddProfile({ hosts, onCall }: { hosts: AdminBranding["hosts"]; onCall: 
     <SettingRow label={t("Neues Profil", "New profile")} description={t("Adresse wählen und einen Namen geben, z. B. den der Firma.", "Choose an address and give it a name, e.g. the company's.")} id={id}>
       <form
         className="branding-add"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!host || !name.trim()) return;
-          void onCall({ action: "admin.branding.profile.create", host, name: name.trim() }).then((ok) => ok && setName(""));
+          if (await onCall({ action: "admin.branding.profile.create", host, name: name.trim() })) setName("");
         }}
       >
         <Select value={host} onChange={(e) => setHost(e.target.value)} aria-label={t("Adresse", "Address")}>
@@ -158,7 +145,7 @@ function BrandingEditor({
 }: {
   view: View;
   onView: (view: AdminBranding) => void;
-  onCall: (body: Record<string, unknown>) => Promise<boolean>;
+  onCall: (body: Command) => Promise<boolean>;
   // Only profiles choose a workspace.
   workspaces?: { id: string; name: string }[];
 }) {
@@ -212,7 +199,7 @@ function BrandingEditor({
   );
 }
 
-function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body: Record<string, unknown>) => Promise<boolean>; workspaces?: { id: string; name: string }[] }) {
+function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body: Command) => Promise<boolean>; workspaces?: { id: string; name: string }[] }) {
   const t = useT();
   const id = useId();
   const profile = view.id !== "instance";
@@ -227,10 +214,11 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
   const [status, run] = useSaveState();
   const dirty = JSON.stringify(draft) !== stored;
   const set = (key: keyof Settings, value: string | null) => setDraft((d) => ({ ...d, [key]: value || undefined }));
-  const save = () =>
-    void run(async () => {
+  const save = async () => {
+    await run(async () => {
       if (!(await onCall({ action: "admin.branding.save", brandingId: view.id, settings: draft }))) throw new Error(t("Nicht gespeichert.", "Not saved."));
     });
+  };
   return (
     <>
       {profile && (

@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { holdToShowHandles } from "./tree-handles";
 
 // #1100: in the iPhone app, tapping a page in the drawer's page list – the
@@ -28,7 +29,7 @@ async function setUp(page: Page, tabs: boolean) {
   // clicked, and Playwright scrolls the list to reach it (not the app).
   if (boot.gettingStarted && !boot.gettingStarted.hidden)
     await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -71,7 +72,8 @@ type Frame = { t: number; open: boolean; scrollTop: number; top: number; height:
 function record(row: Locator, ms: number) {
   return row.evaluate((el, ms) => {
     const frames: Frame[] = [];
-    (window as unknown as { __tapFrames: Frame[] }).__tapFrames = frames;
+    const w: Window & { __tapFrames?: Frame[] } = window;
+    w.__tapFrames = frames;
     const scroller = el.closest<HTMLElement>(".sidebar-scroll")!;
     const t0 = performance.now();
     const snap = () => {
@@ -89,13 +91,19 @@ function record(row: Locator, ms: number) {
     snap();
   }, ms);
 }
-const recorded = (page: Page) => page.evaluate(() => (window as unknown as { __tapFrames: Frame[] }).__tapFrames.slice());
+const recorded = (page: Page) =>
+  page.evaluate(() => {
+    const w: Window & { __tapFrames?: Frame[] } = window;
+    if (!w.__tapFrames) throw new Error("No frames recorded");
+    return w.__tapFrames.slice();
+  });
 
 // Whether the mouse event that follows the touch still focused by itself.
 function watchMouseDown(page: Page) {
   return page.evaluate(() => {
     const seen: { prevented: boolean }[] = [];
-    (window as unknown as { __mouseDowns: typeof seen }).__mouseDowns = seen;
+    const w: Window & { __mouseDowns?: typeof seen } = window;
+    w.__mouseDowns = seen;
     // Registered after the app's listener on window: sees its verdict.
     window.addEventListener("mousedown", (e) => seen.push({ prevented: e.defaultPrevented }));
   });
@@ -186,7 +194,11 @@ for (const tabs of [true, false])
       // The page opened; the row took the focus without the browser's own
       // focus of the mouse event (which WebKit scrolls into view).
       await expect(target).toHaveClass(/\bselected\b/);
-      expect(await page.evaluate(() => (window as unknown as { __mouseDowns: { prevented: boolean }[] }).__mouseDowns)).toEqual([{ prevented: true }]);
+      const mouseDowns = await page.evaluate(() => {
+        const w: Window & { __mouseDowns?: { prevented: boolean }[] } = window;
+        return w.__mouseDowns;
+      });
+      expect(mouseDowns).toEqual([{ prevented: true }]);
       await cdp.detach();
       expect(errors).toEqual([]);
     } finally {

@@ -257,12 +257,20 @@ async function github(method, path, body) {
       Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "flowplan-spam-guard",
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(!!body && { "Content-Type": "application/json" }),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) throw new Error(`${method} ${path.replace(/\?.*$/, "")}: HTTP ${response.status}`);
-  return response.status === 204 ? null : response.json().catch(() => null);
+  return response.status === 204 ? null : jsonOrNull(response);
+}
+
+async function jsonOrNull(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
 }
 
 /** Removes the content; returns what was done. */

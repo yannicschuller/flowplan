@@ -48,7 +48,7 @@ export function OtherDeviceCall({ workspaceId, self }: { workspaceId: string; se
         setCalls(Array.isArray(answer.calls) ? answer.calls : []);
         setSkip(null);
       },
-      (error: unknown) => console.warn("Calls on other devices failed", error),
+      (cause: unknown) => console.warn("Calls on other devices failed", cause),
     );
   }, [workspaceId]);
   useSubscription(() => {

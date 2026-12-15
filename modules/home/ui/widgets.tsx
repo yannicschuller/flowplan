@@ -41,6 +41,7 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { WidgetSkeleton } from "@/modules/ui/ui/skeleton";
 import { api, PageIcon, type reportError } from "@/modules/ui/ui/ui";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { BarChart, ChartTable } from "@/modules/ui/ui/charts";
 import { formatNumber } from "@/modules/database-model/field-format";
@@ -127,7 +128,7 @@ export type HomeEnv = {
   notifyError: (error: Parameters<typeof reportError>[0]) => void;
   // A widget action (modules/home/home-widgets.ts); the data reloads afterwards.
   // Its answer; a failure throws (runWidgetAction shows it).
-  action: (body: WidgetAction) => Promise<Record<string, unknown>>;
+  action: (body: WidgetAction) => Promise<Record<string, JsonValue | undefined>>;
   // Fetches the widgets' data again.
   reload: () => void;
   saveNote: (widgetId: string, text: string) => void;
@@ -135,7 +136,7 @@ export type HomeEnv = {
   saveConfig: (widgetId: string, config: Pick<WidgetConfig<"tasks">, "mine"> | Pick<WidgetConfig<"myActivity">, "period">) => void;
 };
 // Its answer, or null when it failed (the error is shown).
-async function runWidgetAction(env: HomeEnv, body: WidgetAction): Promise<Record<string, unknown> | null> {
+async function runWidgetAction(env: HomeEnv, body: WidgetAction): Promise<Record<string, JsonValue | undefined> | null> {
   try {
     return await env.action(body);
   } catch (error) {

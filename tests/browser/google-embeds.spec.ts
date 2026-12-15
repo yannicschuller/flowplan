@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
@@ -9,7 +10,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // creates the frame with the preview address. Google itself is never
 // loaded here – every request to it is answered locally. A test server may
 // sign every test in as the same person, so the test puts "always load" back.
-async function command(page: Page, data: Record<string, unknown>) {
+async function command(page: Page, data: Record<string, JsonValue | undefined>) {
   const r = await page.request.post("/api/command", { headers: { origin }, data });
   expect(r.ok(), await r.text()).toBe(true);
   return r.json();

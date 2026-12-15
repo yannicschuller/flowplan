@@ -12,7 +12,7 @@ class FakeParam {
   linearRampToValueAtTime() {}
   exponentialRampToValueAtTime() {}
 }
-const created: { starts: number[]; oscillators: FakeOscillator[]; outputs: (Node & { gain: FakeParam })[] } = { starts: [], oscillators: [], outputs: [] };
+const created = { starts: new Array<number>(), oscillators: new Array<FakeOscillator>(), outputs: new Array<Node & { gain: FakeParam }>() };
 class FakeOscillator {
   type = "sine";
   frequency = new FakeParam();
@@ -49,7 +49,7 @@ class FakeContext {
     return o;
   }
 }
-(globalThis as unknown as { window: unknown }).window = { AudioContext: FakeContext };
+Object.assign(globalThis, { window: { AudioContext: FakeContext } });
 
 const { playTones } = await import("../modules/notifications/notification-sound-client");
 

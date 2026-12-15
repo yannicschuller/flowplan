@@ -13,6 +13,7 @@ import { cellText } from "@/modules/shared/cell-text";
 import { databaseSettings } from "./database-settings-store";
 import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
 import type { Field, Row } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // The review list of an inbound address is kept this many days.
 export const INBOUND_REVIEW_DAYS = 14;
@@ -35,7 +36,7 @@ export type Thread = { row_id: string; page_id: string; address_id: string | nul
 export const tokenHash = (token: string) => createHash("sha256").update(`requester:${token}`).digest("hex");
 export const fieldsOf = async (pageId: string): Promise<Field[]> =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]");
-export const cellsOf = (row: Pick<Row, "cells">) => (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Record<string, unknown>;
+export const cellsOf = (row: Pick<Row, "cells">) => (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Row["cells"];
 
 // 32 characters of a–z and 0–9 (160 bits): safe in a URL and in the local
 // part of an e-mail address, which some servers lower-case.
@@ -63,7 +64,7 @@ export async function replyConfig(pageId: string, fields?: Field[]) {
 
 // The addresses in the requester property: one or several (comma,
 // semicolon or space), lower case, valid ones only, at most ten.
-export function requesterAddresses(value: unknown): string[] {
+export function requesterAddresses(value: Row["cells"][string]): string[] {
   const text = Array.isArray(value) ? value.map((v) => cellText(v)).join(",") : cellText(value);
   return [
     ...new Set(
@@ -110,7 +111,7 @@ async function legacyRecipients(rowId: string, fieldId: string, current: string[
     Number(last.at),
   );
   if (!change) return current;
-  let value: unknown = null;
+  let value: JsonValue = null;
   try {
     value = change.old_value ? JSON.parse(change.old_value) : null;
   } catch {}

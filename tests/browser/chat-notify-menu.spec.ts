@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -37,7 +38,7 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
     await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await page.request.get("/api/bootstrap")).json();
     const wid = boot.workspace.id as string;
-    const command = async (data: Record<string, unknown>) => {
+    const command = async (data: Record<string, JsonValue | undefined>) => {
       const answer = await page.request.post("/api/command", { headers: { origin }, data });
       expect(answer.ok(), await answer.text()).toBe(true);
       return await answer.json();

@@ -85,7 +85,7 @@ async function github(method, path, body) {
       Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "flowplan-flake-report",
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(!!body && { "Content-Type": "application/json" }),
     },
     body: body ? JSON.stringify(body) : undefined,
   });

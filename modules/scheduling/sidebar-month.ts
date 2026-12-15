@@ -20,7 +20,7 @@ export function monthGrid(year: number, month: number, weekStart: "monday" | "su
   return { year, month, weeks };
 }
 // The month before or after (step -1 / 1).
-export function shiftMonth(year: number, month: number, step: number): { year: number; month: number } {
+export function shiftMonth(year: number, month: number, step: number) {
   const at = year * 12 + (month - 1) + step;
   return { year: Math.floor(at / 12), month: (at % 12) + 1 };
 }

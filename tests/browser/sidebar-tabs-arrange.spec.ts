@@ -124,7 +124,7 @@ test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt 
   // Kept: after a reload the same row; Alt + 1 … follow it.
   await page.reload();
   await expect.poll(() => tabNames(page)).toEqual(["calendar", "chat", "pages", "tasks"]);
-  await page.locator("main").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await Promise.allSettled([page.locator("main").first().click({ position: { x: 5, y: 5 } })]);
   await page.keyboard.press("Alt+Digit1");
   await expect(tab(/^Kalender/)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Alt+Digit3");

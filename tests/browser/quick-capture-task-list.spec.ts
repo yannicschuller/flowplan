@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Quick capture "As a task" into a page (#1111): the second task joins the
 // task list the first one started instead of a task list of its own – also
@@ -9,7 +10,7 @@ const today = new Date().toISOString().slice(0, 10);
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return (await response.json()) as { id: string };
@@ -34,7 +35,7 @@ async function setup(page: Page) {
 async function open(page: Page, pageId: string) {
   await page.goto(`/#page=${pageId}`);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
   await expect(page.getByLabel("Dokumentinhalt", { exact: true }).getByText("Notizen")).toBeVisible({ timeout: 30_000 });
 }
 // Per task list of the document: its items' text.
@@ -47,7 +48,7 @@ const lists = (page: Page) =>
 const capture = async (page: Page, pageId: string, text: string) => {
   const response = await page.request.post("/api/capture/save", { headers: { origin }, data: { targetId: pageId, text, task: true, today, timeZone: "UTC" } });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()) as { kind: string; pageId: string; undo: Record<string, unknown> };
+  return (await response.json()) as { kind: string; pageId: string; undo: Record<string, JsonValue | undefined> };
 };
 
 test("quick capture twice into the same page: one task list with two items (#1111)", async ({ page }) => {

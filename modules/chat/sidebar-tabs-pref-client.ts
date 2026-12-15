@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SIDEBAR_TABS, sidebarTabsOf } from "@/modules/shared/sidebar-tabs-pref";
 import { DEFAULT_SIDEBAR_TAB_LAYOUT, sameSidebarTabLayout, sidebarTabLayoutOf, type SidebarTabLayout } from "./sidebar-tabs";
@@ -9,7 +10,7 @@ let current = DEFAULT_SIDEBAR_TABS;
 export function sidebarTabsPref(): boolean {
   return current;
 }
-export function setSidebarTabsLocal(value: unknown) {
+export function setSidebarTabsLocal(value: z.JSONType | undefined) {
   const next = sidebarTabsOf(value);
   if (next === current) return;
   current = next;
@@ -33,7 +34,7 @@ let layout: SidebarTabLayout = DEFAULT_SIDEBAR_TAB_LAYOUT;
 export function sidebarTabLayoutPref(): SidebarTabLayout {
   return layout;
 }
-export function setSidebarTabLayoutLocal(value: unknown) {
+export function setSidebarTabLayoutLocal(value: z.JSONType | undefined) {
   const next = sidebarTabLayoutOf(value ?? null);
   if (sameSidebarTabLayout(next, layout)) return;
   layout = next;

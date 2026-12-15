@@ -20,8 +20,8 @@ const plain: Field = { id: "plain", name: "Ohne Optionen", type: "select" };
 const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, status, tags, plain];
 
 let n = 0;
-const row = (cells: Record<string, unknown>): Row =>
-  ({ id: `r${++n}`, page_id: "db", cells: { title: `R${n}`, ...cells }, position: n, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 }) as Row;
+const row = (cells: Row["cells"]): Row =>
+  ({ id: `r${++n}`, page_id: "db", cells: { title: `R${n}`, ...cells }, position: n, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 });
 const sorted = (rows: Row[], sorts: View["sorts"], list = fields) =>
   queryRows(rows, list, { id: "v", name: "", type: "table", filters: [], sorts } as View).map((r) => r.id);
 const values = (rows: Row[], ids: string[], field: string) => ids.map((id) => rows.find((r) => r.id === id)!.cells[field]);
@@ -190,7 +190,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Sorting"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const act = (body: Record<string, unknown>, who = owner): Promise<any> => command(who, body);
+const act = <Input extends { action: string }>(body: Input, who = owner): Promise<any> => command(who, body);
 const newDatabase = async (title: string) =>
   (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title, kind: "database", databaseKind: "empty" })).id as string;
 

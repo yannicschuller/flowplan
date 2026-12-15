@@ -9,7 +9,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
+import { mcpClient, mcpJson } from "./helpers/mcp-response";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-row-activity-"));
 const { run, id, all, one, SCHEMA_VERSION, transaction, sql } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -31,7 +34,7 @@ const ben = await person("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
-const act = async (user: Identity, body: Record<string, unknown>) => (await command(user, body)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(user: Identity, body: Input) => (await command(user, body)) as Record<string, JsonValue | undefined>;
 const db = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Backlog", kind: "database" })).id as string;
 const FIELDS = [
   { id: "title", name: "Aufgabe", type: "text" },
@@ -47,9 +50,9 @@ const FIELDS = [
   await act(anna, { action: "database.update", pageId: db, version: d.version, fields: FIELDS, views: JSON.parse(d.views) });
 }
 const version = async (rowId: string) => Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", rowId))!.version);
-const update = async (user: Identity, rowId: string, cells: Record<string, unknown>) =>
+const update = async (user: Identity, rowId: string, cells: Record<string, JsonValue>) =>
   await act(user, { action: "row.update", pageId: db, rowId, version: await version(rowId), cells });
-const create = async (user: Identity, cells: Record<string, unknown>) => (await act(user, { action: "row.create", pageId: db, cells })).id as string;
+const create = async (user: Identity, cells: Record<string, JsonValue>) => (await act(user, { action: "row.create", pageId: db, cells })).id as string;
 const entries = async (user: Identity, rowId: string) => (await rowActivity(user, db, rowId)).entries;
 const changes = async (user: Identity, rowId: string) => (await entries(user, rowId)).filter((e) => e.kind === "change");
 // Entries older than the coalescing window.
@@ -238,17 +241,15 @@ test("pages of entries; the API, the MCP tool and the stamping of record writes"
   assert.equal(third.next, null);
   await assert.rejects(() => rowActivity(anna, db, rid, { before: "nope" }), /Cursor/);
   // Documented and routed.
-  const spec = openApiDocument() as unknown as { paths: Record<string, { get?: { operationId?: string } }> };
+  const spec = z.object({ paths: z.record(z.string(), z.object({ get: z.object({ operationId: z.string().optional() }).optional() })) }).parse(openApiDocument());
   assert.equal(spec.paths["/api/pages/{pageId}/rows/{rowId}/activity"]?.get?.operationId, "rowActivity");
   assert.match(readFileSync(join(import.meta.dirname, "../app/api/[...path]/handler.ts"), "utf8"), /path\[4\] === "activity"/);
   // MCP: read tokens may call it.
   const { token } = (await command(anna, { action: "token.create", name: "MCP", scope: "read" })) as { token: string };
   const mcpUser = (await identityFromApiToken(`Bearer ${token}`))!;
-  const answer = (await handleMcpMessage(mcpUser, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "record_activity", arguments: { databaseId: db, recordId: rid, limit: 2 } } })) as unknown as {
-    result: { content: { text: string }[]; isError?: boolean };
-  };
-  assert.equal(answer.result.isError ?? false, false);
-  assert.equal((JSON.parse(answer.result.content[0].text) as { entries: unknown[] }).entries.length, 2);
+  const answer = await mcpClient(handleMcpMessage).call(mcpUser, "record_activity", { databaseId: db, recordId: rid, limit: 2 });
+  assert.equal(answer.error, false);
+  assert.equal(mcpJson(answer, z.object({ entries: z.array(z.json()) })).entries.length, 2);
   // A write inside withRowActivity is stamped; others are not.
   const other = await create(anna, { title: "Stempel" });
   await withRowActivity({ k: "import" }, () => run("UPDATE rows SET cells=?,updated_by=? WHERE id=?", JSON.stringify({ title: "Stempel", notes: "x" }), anna.id, other));

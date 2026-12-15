@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { Marked, type Token, type Tokens } from "marked";
 import sharp from "sharp";
+import type { JsonValue } from "../modules/shared/json-value";
 
 const DOCS = join("docs", "content", "docs");
 const CONTENT = join("docs", "content");
@@ -45,11 +46,11 @@ function frontMatter(text: string) {
   return { keywords: list("keywords"), fresh: list("new"), filter: field("filter") === "true", body: text.slice(m[0].length), present: true };
 }
 
-const FACTS = readJson<Record<string, unknown>>("facts.json");
-const NUMBER_WORDS: Record<Locale, string[]> = {
+const FACTS = readJson<Record<string, JsonValue>>("facts.json");
+const NUMBER_WORDS = {
   de: ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"],
   en: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"],
-};
+} satisfies Record<Locale, string[]>;
 const FACT = /\{\{\s*facts\.([a-zA-Z]+)(\|word)?\s*\}\}/g;
 const fillFacts = (text: string, locale: Locale) =>
   text.replace(FACT, (match, key: string, word?: string) => {
@@ -88,10 +89,14 @@ function headingId(html: string) {
     .replace(/^-|-$/g, "");
 }
 const lexer = () => new Marked({ gfm: true });
+// Every visit here is synchronous: walkTokens then answers no promise.
+function walk(marked: Marked, markdown: string, visit: (token: Token) => void) {
+  if (marked.walkTokens(marked.lexer(markdown), visit).some((result) => result instanceof Promise)) throw new Error("walkTokens answered a promise");
+}
 function headingIds(markdown: string, locale: Locale) {
   const marked = lexer();
   const used = new Set<string>();
-  marked.walkTokens(marked.lexer(markdown), (token: Token) => {
+  walk(marked, markdown, (token) => {
     if (token.type !== "heading") return;
     const inner = marked.parseInline((token as Tokens.Heading).text.replace(SINCE, ""), { async: false }) as string;
     const base = headingId(inner);
@@ -142,7 +147,7 @@ function moved(slug: string, hash: string, locale: Locale) {
 function links(markdown: string) {
   const marked = lexer();
   const found: string[] = [];
-  marked.walkTokens(marked.lexer(markdown), (token: Token) => {
+  walk(marked, markdown, (token) => {
     if (token.type === "link" || token.type === "image") found.push((token as Tokens.Link).href);
     else if (token.type === "html") for (const m of token.raw.matchAll(/\s(?:href|src)="([^"]*)"/g)) found.push(m[1]);
   });
@@ -435,7 +440,7 @@ function keyGroups(markdown: string) {
   }
   return groups;
 }
-const KEY: Record<string, string> = { Mod: "⌘", Alt: "⌥", Shift: "⇧", Ctrl: "⌃", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓" };
+const KEY = new Map([["Mod", "⌘"], ["Alt", "⌥"], ["Shift", "⇧"], ["Ctrl", "⌃"], ["ArrowLeft", "←"], ["ArrowRight", "→"], ["ArrowUp", "↑"], ["ArrowDown", "↓"]]);
 // TipTap's own ⌘ ⌥ 4–6 (headings 4–6): the app's overview lists only 1–3 as well.
 const UNLISTED_SHORTCUTS = new Set(["Mod+Alt+4", "Mod+Alt+5", "Mod+Alt+6"]);
 
@@ -443,7 +448,7 @@ test("the keyboard shortcuts page names every default shortcut of the app", () =
   for (const locale of LOCALES) {
     const groups = keyGroups(pages[locale].get("keyboard-shortcuts")!.body);
     const combos = [...REFERENCE.shortcuts.global.flatMap((g) => g.combos), ...REFERENCE.shortcuts.editor.map((e) => e.combo)];
-    const missing = combos.filter((c) => !UNLISTED_SHORTCUTS.has(c) && !groups.has(c.split("+").map((k) => KEY[k] ?? k).sort().join(" ")));
+    const missing = combos.filter((c) => !UNLISTED_SHORTCUTS.has(c) && !groups.has(c.split("+").map((k) => KEY.get(k) ?? k).sort().join(" ")));
     assert.deepEqual(missing, [], `${locale}: shortcuts missing on /keyboard-shortcuts`);
   }
 });

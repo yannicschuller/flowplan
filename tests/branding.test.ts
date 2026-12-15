@@ -45,8 +45,8 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 const sharp = (await sharpModule())!;
 const png = (size: number, height = size) => sharp({ create: { width: size, height, channels: 4, background: "#3366ff" } }).png().toBuffer();
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#c00"/></svg>';
-const refuses = async (fn: () => Promise<unknown>, status: number) =>
-  assert.rejects(fn, (e: unknown) => (e instanceof HttpError && e.status === status) || (status === 400 && e instanceof Error && e.name === "ZodError"));
+const refuses = async <Result>(fn: () => Promise<Result>, status: number) =>
+  await assert.rejects(fn, (cause) => (cause instanceof HttpError && cause.status === status) || (status === 400 && cause instanceof Error && cause.name === "ZodError"));
 
 // ---- SVG and types ----
 
@@ -240,9 +240,9 @@ test("only administrators change the instance and profiles, only owners their wo
   assert.ok(await one("SELECT 1 FROM audit WHERE action='workspace.branding' AND resource_id=?", wid));
   assert.ok(await one("SELECT 1 FROM audit WHERE action='admin.branding' AND resource_id='team-a.example.test'"));
   // The bootstrap carries it for the sidebar and the tab.
-  const boot = (await bootstrap(editor, wid)) as unknown as { branding: { logo: string; icons: { png32: string } } | null };
+  const boot = await bootstrap(editor, wid);
   assert.equal(boot.branding?.logo, seen.assets.logo);
-  assert.match(boot.branding!.icons.png32, /icon-32/);
+  assert.match(boot.branding?.icons?.png32 ?? "", /icon-32/);
 });
 
 test("a workspace's own logo and icon show on its shared pages and link previews, with Flowplan still named", async () => {

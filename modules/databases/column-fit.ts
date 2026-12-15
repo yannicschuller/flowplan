@@ -18,7 +18,7 @@ export function headerMenuOptions(options: { fieldChanges: boolean; viewEditable
 // sorted alphabetically before stays so (#1105).
 export function sortByColumn(sorts: View["sorts"], field: string, direction: "asc" | "desc"): View["sorts"] {
   const by = sorts.find((s) => s.field === field)?.by;
-  return [{ field, direction, ...(by ? { by } : {}) }, ...sorts.filter((s) => s.field !== field)].slice(0, 20);
+  return [{ field, direction, ...(!!by && { by }) }, ...sorts.filter((s) => s.field !== field)].slice(0, 20);
 }
 
 // Room right of the widest content: the cell's padding (12 px) and some

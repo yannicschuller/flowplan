@@ -87,7 +87,7 @@ test("the content script reads a lazy image's address from its noscript text", (
   const window = new Window({ url: "https://news.example/blog/lazy.html" });
   window.document.write(ARTICLE.replace('<img data-src="/bilder/plan.png" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Plan">', '<img class="lazy" alt="Plan"><noscript id="ns"></noscript>'));
   window.document.getElementById("ns")!.textContent = '<img src="/bilder/echt.png" alt="Plan">';
-  const article = extract.extractArticle(window.document as unknown as Document);
+  const article = extract.extractArticle(window.document);
   assert.match(article.html, /src="https:\/\/news\.example\/bilder\/echt\.png"/);
   assert.doesNotMatch(article.html, /noscript/);
   window.close();

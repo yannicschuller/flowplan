@@ -79,7 +79,15 @@ async function github(method, path) {
     },
   });
   if (!response.ok) throw new Error(`${method} ${path.replace(/\?.*$/, "")}: HTTP ${response.status}`);
-  return response.status === 201 || response.status === 204 ? null : response.json().catch(() => null);
+  return response.status === 201 || response.status === 204 ? null : jsonOrNull(response);
+}
+
+async function jsonOrNull(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
 }
 
 async function main() {

@@ -9,6 +9,7 @@ import * as Y from "yjs";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-heading-1122-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -25,7 +26,7 @@ const D = await import("../modules/capture/desktop-capture");
 const { widgetAction } = await import("../modules/mobile/mobile-widget-actions");
 const { captureParse } = await import("../modules/mobile/mobile-capture");
 
-type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string };
+type Json = { type: string; attrs?: Record<string, JsonValue>; content?: Json[]; text?: string };
 const schema = rewriteSchema();
 const p = (text: string): Json => ({ type: "paragraph", content: [{ type: "text", text }] });
 const h = (level: number, text: string): Json => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
@@ -139,7 +140,7 @@ test("appendTask with `under`: the same place, never a new heading", () => {
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Hd Owner", "hd-owner@example.test");
-const O = { id: uid, name: "Hd Owner", email: "hd-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const O: Identity = { id: uid, name: "Hd Owner", email: "hd-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(O.id, "HD");
 const sid = (await bootstrap(O, wid)).spaces[0].id;
 const en = <T>(fn: () => T) => withContentLocale("en", fn);
@@ -148,7 +149,7 @@ const page = async (title: string, html: string) => {
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
   return pageId;
 };
-const save = (body: Record<string, unknown>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", task: true, locale: "en", ...body }));
+const save = (body: Record<string, JsonValue>) => en(() => D.desktopCaptureSave(O, { today: TODAY, timeZone: "Europe/Berlin", task: true, locale: "en", ...body }));
 const stored = async (pageId: string) => {
   const row = (await one<{ state: Uint8Array | null; html: string }>("SELECT state,html FROM documents WHERE page_id=?", pageId))!;
   const ydoc = new Y.Doc();

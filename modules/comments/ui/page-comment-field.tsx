@@ -28,7 +28,7 @@ export function PageCommentField({
   placeholder: string;
   submitLabel?: string;
   // More fields of the new comment (#1093: its kind).
-  extra?: Record<string, unknown>;
+  extra?: Record<string, JsonValue | undefined>;
 }) {
   const t = useT();
   // Folders kept apart (#799): the composer zips a package, refuses a folder.
