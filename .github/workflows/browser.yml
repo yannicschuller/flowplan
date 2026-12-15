@@ -50,14 +50,20 @@ env:
 jobs:
   # Pull requests that change only unit tests (tests/*.test.ts), Markdown
   # or .claude/ can't change what a browser sees: the jobs below are skipped
-  # and the required check passes. Every other event runs everything.
+  # and the required check passes. So are pull requests behind main: the
+  # ruleset wants a branch up to date before it merges, so their result would
+  # be thrown away when main is brought in, and the runners they take keep
+  # the next pull request to merge waiting. Bringing main in (or a push to a
+  # branch up to date) runs everything, as does every other event.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       run: ${{ steps.files.outputs.run }}
+      why: ${{ steps.files.outputs.why }}
     steps:
       - id: files
         env:
@@ -66,17 +72,32 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           CHANGED: ${{ github.event.pull_request.changed_files }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           run=true
-          if [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
+          why=""
+          # Commits of the base branch missing in the pull request (the head
+          # of the base branch now, not when the event fired). Unknown → run.
+          if [ "$EVENT" = pull_request ]; then
+            behind=$(gh api "repos/$REPO/compare/$BASE...$HEAD" --jq .behind_by 2>/dev/null || true)
+            case "$behind" in ''|*[!0-9]*) behind=0 ;; esac
+            if [ "${behind:-0}" -gt 0 ]; then
+              run=false
+              why="The branch is $behind commit(s) behind $BASE: bring $BASE in to run them."
+            fi
+          fi
+          if [ "$run" = true ] && [ "$EVENT" = pull_request ] && [ "$CHANGED" -gt 0 ] && [ "$CHANGED" -le 300 ]; then
             pages=$(( (CHANGED + 99) / 100 ))
             files=$(for p in $(seq 1 "$pages"); do gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$p" --jq '.[].filename'; done)
             echo "$files"
             if [ "$(echo "$files" | wc -l)" -eq "$CHANGED" ] && ! echo "$files" | grep -qvE '^(tests/[^/]+\.test\.ts|.+\.md|\.claude/.+)$'; then
               run=false
+              why="Only unit tests, Markdown or .claude/ changed."
             fi
           fi
           echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+          echo "why=$why" | tee -a "$GITHUB_OUTPUT"
 
   # One production build for all runners: `next build` with the switch that
   # lets its server take the demo sign-in every spec signs in with
@@ -271,12 +292,13 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           RUN: ${{ needs.changes.outputs.run }}
+          WHY: ${{ needs.changes.outputs.why }}
           BUILD: ${{ needs.build.result }}
           SHARD: ${{ needs.shard.result }}
           E2EE: ${{ needs.e2ee.result }}
         run: |
           echo "changes: $CHANGES (run: $RUN), build: $BUILD, shards: $SHARD, e2ee: $E2EE"
-          if [ "$CHANGES" = success ] && [ "$RUN" = false ]; then echo "Only unit tests, Markdown or .claude/ changed: no browser specs."; exit 0; fi
+          if [ "$CHANGES" = success ] && [ "$RUN" = false ]; then echo "$WHY No browser specs."; exit 0; fi
           test "$BUILD" = success && test "$SHARD" = success && test "$E2EE" = success
 
   # The nightly flake report: per test how often it passed at once, on the

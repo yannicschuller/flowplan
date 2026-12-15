@@ -14,7 +14,7 @@ Newly uploaded files – PDFs, 3D and CAD files, HTML files, spreadsheets, prese
 
 ⤢ at the top right of an image or Mermaid diagram in a document – or, while reading, a double-click on an image – opens it filling the window: images from the original file at full resolution, diagrams sharp at any zoom. Zoom with **+** and **−**, ⌘/Ctrl + wheel or two fingers, and drag to pan; **Fit to screen** (++0++) and **Actual size** (++1++) jump back. ++←++ and ++→++ step through all images and diagrams on the page, with the caption and a counter such as “3 / 7” at the top. Images can be opened as the original and downloaded, diagrams downloaded as SVG or PNG and their source copied. ++Esc++, ✕ or a click beside the picture closes it. Small images already shown at full size, and emoji, have no button. This works on shared and published pages too, and never changes the document.
 
-A cropped, turned or mirrored image shows as it does on the page; zoom and **Fit to screen** follow the turned picture. **Open original** and **Download original** get the unchanged file. {since=0.14.4}
+A cropped, turned or mirrored image shows as it does on the page; zoom and **Fit to screen** follow the turned picture. **Open original** and **Download original** get the unchanged file. {since=0.15.0}
 
 ## 3D and CAD files {since=0.11.0}
 

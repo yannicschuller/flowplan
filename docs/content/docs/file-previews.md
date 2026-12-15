@@ -14,7 +14,7 @@ Neu hochgeladene Dateien – PDFs, 3D- und CAD-Dateien, HTML-Dateien, Tabellen, 
 
 ⤢ oben rechts an einem Bild oder Mermaid-Diagramm in einem Dokument – beim Lesen auch ein Doppelklick aufs Bild – öffnet es fensterfüllend: Bilder aus der Originaldatei in voller Auflösung, Diagramme gestochen scharf. Zoome mit **+** und **−**, ⌘/Strg + Mausrad oder zwei Fingern und verschiebe durch Ziehen; **An Bildschirm anpassen** (++0++) und **Originalgröße** (++1++) springen zurück. ++←++ und ++→++ blättern durch alle Bilder und Diagramme der Seite, oben steht die Beschriftung und z. B. „3 / 7“. Bilder lassen sich im Original öffnen und herunterladen, Diagramme als SVG oder PNG laden und ihr Quelltext kopieren. ++Esc++, ✕ oder ein Klick daneben schließt. Kleine Bilder, die schon in voller Größe zu sehen sind, und Emojis haben keinen Knopf. Das gilt auch auf geteilten und veröffentlichten Seiten; das Dokument ändert sich dabei nicht.
 
-Ein zugeschnittenes, gedrehtes oder gespiegeltes Bild erscheint so wie auf der Seite; Zoom und **An Bildschirm anpassen** richten sich nach dem gedrehten Bild. **Original öffnen** und **Original herunterladen** liefern die unveränderte Datei. {since=0.14.4}
+Ein zugeschnittenes, gedrehtes oder gespiegeltes Bild erscheint so wie auf der Seite; Zoom und **An Bildschirm anpassen** richten sich nach dem gedrehten Bild. **Original öffnen** und **Original herunterladen** liefern die unveränderte Datei. {since=0.15.0}
 
 ## 3D- und CAD-Dateien {since=0.11.0}
 
