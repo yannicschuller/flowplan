@@ -258,15 +258,20 @@ test("every request of the Node.js server is counted through the diagnostics cha
   assert.equal(countedPath("/api/health"), false);
   assert.equal(countedPath("/api/healthy"), true);
   startRequestMetrics();
+  const paths = ["/a", "/b", "/boom", "/_next/static/x.js", "/api/health"];
+  let finished = 0;
+  const allFinished = Promise.withResolvers<void>();
   const server = createServer((req, res) => {
+    res.on("finish", () => ++finished === paths.length && allFinished.resolve());
     res.statusCode = req.url === "/boom" ? 500 : 200;
     res.end("ok");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
   const origin = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   try {
-    for (const path of ["/a", "/b", "/boom", "/_next/static/x.js", "/api/health"]) await (await fetch(origin + path)).text();
-    await new Promise((r) => setTimeout(r, 20));
+    for (const path of paths) await (await fetch(origin + path)).text();
+    await allFinished.promise;
+    await new Promise((r) => setImmediate(r));
     const live = await metrics.liveNumbers(Date.now() + MINUTE);
     assert.equal(live.requestsHour, 3);
     assert.equal(live.errorsHour, 1);

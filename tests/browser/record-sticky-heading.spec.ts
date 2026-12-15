@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // Issue #139: in a long record (centred dialog or bottom sheet, side panel)
 // title, actions and close button stay at the dialog's top edge
@@ -51,7 +52,7 @@ test("the record's heading stays at the top while the content scrolls", async ({
       }, html);
     }
     await expect.poll(() => editor.locator("p").count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(40);
-    await page.waitForTimeout(400); // the opening animation
+    await animationsDone(dialog); // the opening animation
     const heading = dialog.locator(".modal-heading");
     const close = dialog.getByRole("button", { name: "Schließen", exact: true });
 

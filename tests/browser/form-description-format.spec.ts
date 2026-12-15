@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { openView } from "./database-controls";
+import { nextFrame } from "./frame-signals";
 
 // Formatted form descriptions (#306): the form's description and a
 // question's hint get bold, italic, a link, a colour and underline in the
@@ -8,7 +9,7 @@ import { openView } from "./database-controls";
 const press = async (page: Page, key: string, times = 1) => {
   for (let i = 0; i < times; i++) {
     await page.keyboard.press(key);
-    await page.waitForTimeout(60);
+    await nextFrame(page, 2);
   }
 };
 

@@ -49,10 +49,13 @@ async function foreignJob(user: { id: string }, fields: { status: "running" | "d
   );
   return jobId;
 }
-// Until the launched jobs of the person ended (they run after "the request").
-async function settled(user: { id: string }) {
-  for (let i = 0; i < 200 && (await one("SELECT 1 AS ok FROM background_jobs WHERE user_id=? AND status='running' AND boot!='other-boot'", user.id)); i++)
-    await new Promise((resolve) => setTimeout(resolve, 10));
+// Until the launched jobs ended (they run after "the request", as by default).
+const runs: Promise<void>[] = [];
+const background = (task: () => Promise<void>) => {
+  runs.push(new Promise<void>((done) => setImmediate(() => done(task()))));
+};
+async function settled() {
+  await Promise.all(runs.splice(0));
 }
 const inCluster = async <T>(fn: () => Promise<T>) => {
   process.env.FLOWPLAN_CLUSTER = "1";
@@ -65,8 +68,8 @@ const inCluster = async <T>(fn: () => Promise<T>) => {
 
 test("a launched job's outcome is in the database: any instance answers the poll", async () => {
   const owner = await person();
-  const job = await jobs.launchJob(owner, "import", "big.zip", async () => ({ pages: 4 }));
-  await settled(owner);
+  const job = await jobs.launchJob(owner, "import", "big.zip", async () => ({ pages: 4 }), background);
+  await settled();
   const row = await one<{ launched: number; instance: string; outcome: string; expires_at: number; status: string }>("SELECT launched,instance,outcome,expires_at,status FROM background_jobs WHERE id=?", job);
   assert.equal(Number(row?.launched), 1);
   assert.ok(row?.instance, "the instance that ran it");
@@ -83,7 +86,7 @@ test("a launched job's outcome is in the database: any instance answers the poll
 
 test("errors keep what the route answers: status and text, invalid input, or a plain failure", async () => {
   const owner = await person();
-  const failing = (error: Error) => jobs.launchJob(owner, "import", "bad.zip", () => Promise.reject(error));
+  const failing = (error: Error) => jobs.launchJob(owner, "import", "bad.zip", () => Promise.reject(error), background);
   const http = await failing(new HttpError(413, "ZIP darf maximal 100 MB groß sein."));
   let input: unknown;
   try {
@@ -94,7 +97,7 @@ test("errors keep what the route answers: status and text, invalid input, or a p
   assert.ok(input instanceof z.ZodError);
   const invalid = await failing(input);
   const plain = await failing(new Error("disk on fire"));
-  await settled(owner);
+  await settled();
   const httpOutcome = await jobs.jobOutcome(owner, http);
   assert.equal(httpOutcome?.status, "failed");
   assert.ok(httpOutcome.error instanceof HttpError);
@@ -141,13 +144,13 @@ test("an import running on another instance blocks a second one; one whose insta
   const mine = await jobs.launchJob(owner, "import", "mine.zip", async () => {
     await waiting;
     return 1;
-  });
+  }, background);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(await jobs.runningJob(owner, "import"), true);
   await inCluster(async () => assert.equal(await jobs.runningJob(owner, "import"), true));
   assert.equal(await jobs.runningJob(owner, "export"), false, "per kind");
   release();
-  await settled(owner);
+  await settled();
   assert.equal(await jobs.runningJob(owner, "import"), false);
   assert.deepEqual(await jobs.jobOutcome(owner, mine), { status: "done", value: 1 });
   // Jobs that only record their request (trackJob) are no launched job.
@@ -181,7 +184,6 @@ test("parallel AI answers per person: shared through Redis in cluster mode, slot
     // The fourth – on whichever instance – is refused.
     assert.equal(await takeAiSlot(user, 3, now), null);
     a!();
-    await new Promise((resolve) => setTimeout(resolve, 20));
     const d = await takeAiSlot(user, 3, now);
     assert.ok(d, "a slot given back is free for every instance");
     // An instance that crashed never gives its slots back: they lapse.

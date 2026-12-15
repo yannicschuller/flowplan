@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { docChange } from "./frame-signals";
 
 // #916: typing with Gboard right after a page chip repeated the chip's
 // title in the text ("GlossaryGlossaryGlossary…"). Android's keyboards read
@@ -45,6 +46,7 @@ function gboard(page: Page, cdp: CDPSession) {
       let first = true;
       for (const letter of letters) {
         composed += letter;
+        const changed = await docChange(page);
         await key("rawKeyDown");
         await cdp.send("Input.imeSetComposition", {
           text: composed,
@@ -54,7 +56,7 @@ function gboard(page: Page, cdp: CDPSession) {
         });
         await key("keyUp");
         first = false;
-        await page.waitForTimeout(40);
+        await changed();
       }
       await cdp.send("Input.insertText", { text: composed });
       await page.waitForTimeout(150);

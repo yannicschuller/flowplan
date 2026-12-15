@@ -85,13 +85,14 @@ test.beforeAll(async ({}, info) => {
     },
     stdio: "ignore",
   });
-  for (let i = 0; i < 120; i++) {
+  const healthy = async () => {
     try {
-      if ((await fetch(`${origin}/api/health`)).ok) return;
-    } catch {}
-    await new Promise((done) => setTimeout(done, 500));
-  }
-  throw new Error("The server with e-mail did not start.");
+      return (await fetch(`${origin}/api/health`)).ok;
+    } catch {
+      return false;
+    }
+  };
+  await expect.poll(healthy, { timeout: 60_000, intervals: [500], message: "The server with e-mail did not start." }).toBe(true);
 });
 test.afterAll(async () => {
   if (!server) return;

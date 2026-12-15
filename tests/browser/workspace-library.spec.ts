@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // The workspace as a library (#564): Settings → Arbeitsbereich → Allgemein →
 // "Arbeitsbereich als Bibliothek". Switching it on asks which places to
@@ -44,9 +45,9 @@ async function shot(page: Page, name: string, mobile: boolean, around?: { open: 
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     // Past the colours' transitions.
-    await page.waitForTimeout(600);
+    await animationsDone(page);
     await around?.open();
-    await page.waitForTimeout(400);
+    await animationsDone(page);
     await page.screenshot({ path: join(dir, `564-library-${name}-${mobile ? "phone" : "desktop"}-${scheme}.png`) });
     await around?.close();
   }

@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import { onPostgres } from "./helpers/backend";
 import { startFakeRedis } from "./helpers/fake-redis";
+import { within } from "./helpers/within";
 import { clusterConfigProblems, clusterMode, requireClusterConfig } from "../modules/platform/cluster/config";
 import { RedisClient, encodeCommand, parseReply, parseRedisUrl } from "../modules/platform/cluster/redis";
 import { createPostgresDb, postgresPrepare, postgresTimeouts } from "../modules/platform/db-driver/postgres";
@@ -137,9 +138,14 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
     assert.deepEqual(await client.command("HGETALL", key), ["a", "1"]);
     await client.command("HDEL", key, "a");
     const received: string[] = [];
-    await subscriber.subscribe(`${key}:channel`, (message) => received.push(message));
-    for (let i = 0; i < 50 && (await client.command("PUBLISH", `${key}:channel`, "hello")) === 0; i++) await new Promise((r) => setTimeout(r, 20));
-    for (let i = 0; i < 50 && !received.length; i++) await new Promise((r) => setTimeout(r, 20));
+    let heard = Promise.withResolvers<void>();
+    await subscriber.subscribe(`${key}:channel`, (message) => {
+      received.push(message);
+      heard.resolve();
+    });
+    assert.equal(await subscriber.command("PING"), "PONG");
+    assert.equal(await client.command("PUBLISH", `${key}:channel`, "hello"), 1);
+    await within(heard.promise, 5000, "the subscriber heard hello");
     assert.deepEqual(received.slice(0, 1), ["hello"]);
     if (fake) {
       // Connections drop (a Redis restart): commands work again, the
@@ -151,11 +157,16 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
         pong = reply.status === "fulfilled" ? reply.value : null;
       }
       assert.equal(pong, "PONG");
-      received.length = 0;
-      for (let i = 0; i < 100 && !received.length; i++) {
-        await client.command("PUBLISH", `${key}:channel`, "again").catch(() => 0);
-        await new Promise((r) => setTimeout(r, 30));
+      let resubscribed = false;
+      for (let i = 0; i < 100 && !resubscribed; i++) {
+        const [reply] = await Promise.allSettled([subscriber.command("PING")]);
+        resubscribed = reply.status === "fulfilled" && reply.value === "PONG";
       }
+      assert.ok(resubscribed);
+      received.length = 0;
+      heard = Promise.withResolvers<void>();
+      assert.equal(await client.command("PUBLISH", `${key}:channel`, "again"), 1, "resubscribed after the drop");
+      await within(heard.promise, 5000, "the subscriber heard again");
       assert.ok(received.includes("again"), "resubscribed after the drop");
     }
   } finally {

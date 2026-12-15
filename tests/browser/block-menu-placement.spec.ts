@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { animationsDone, nextFrame } from "./frame-signals";
 
 // The block menu opens left of its handle (#253), like Notion: over the
 // page margin, not over the block; its flyouts open further left. Its
@@ -25,9 +26,10 @@ async function fixture(page: Page, title: string, html: string) {
 // A box once it stops moving (menus fade and slide in; the page may still
 // settle after loading).
 async function settled(locator: Locator) {
+  await animationsDone(locator.page());
   let last = await locator.boundingBox();
   for (let i = 0; i < 40; i++) {
-    await locator.page().waitForTimeout(50);
+    await nextFrame(locator.page());
     const next = await locator.boundingBox();
     if (next && last && next.x === last.x && next.y === last.y && next.width === last.width && next.height === last.height) return next;
     last = next;

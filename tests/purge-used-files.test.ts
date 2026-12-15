@@ -32,13 +32,6 @@ async function file(pageId: string, name: string) {
   return fid;
 }
 const owningPage = async (fid: string) => (await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", fid))?.page_id;
-const until = async (check: () => boolean, label: string) => {
-  for (let i = 0; i < 250; i++) {
-    if (check()) return;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  assert.fail(`timed out: ${label}`);
-};
 
 test("purging a page keeps its files other pages, records and boards still show, and deletes the rest", async () => {
   const source = await page("Quelle"),
@@ -98,7 +91,7 @@ test("purging a page keeps its files other pages, records and boards still show,
   // Unused (or used only on purged pages): gone, upload included.
   for (const gone of [onlyHere, inSibling]) {
     assert.equal(await owningPage(gone), undefined);
-    await until(() => !existsSync(join(uploads, gone)), "upload removed");
+    assert.equal(existsSync(join(uploads, gone)), false, "upload removed");
   }
 });
 
@@ -113,5 +106,5 @@ test("a file used only by a page in the trash stays with that page; emptying the
   assert.equal(await owningPage(fid), trashed);
   await act({ action: "trash.empty", workspaceId: wid });
   assert.equal(await owningPage(fid), undefined);
-  await until(() => !existsSync(join(uploads, fid)), "upload removed");
+  assert.equal(existsSync(join(uploads, fid)), false, "upload removed");
 });

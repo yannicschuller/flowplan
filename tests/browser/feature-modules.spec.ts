@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { FEATURE_MODULES, OPT_IN_MODULES } from "../../modules/instance/feature-modules";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // #378: features switched off per person (Settings → Funktionen, #836 –
 // before under Darstellung) leave "Neue Seite", the "/" menu and the sidebar – what exists
@@ -67,7 +68,7 @@ async function shot(page: Page, name: string) {
   if (!dir) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
+    await animationsDone(page);
     await page.screenshot({ path: join(dir, `${name}-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: "light" });

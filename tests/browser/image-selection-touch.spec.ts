@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // #642: on a phone every image of an editable document looked selected –
 // the resize handles (blue bars at the sides, squares at the corners)
@@ -114,7 +115,7 @@ test("images look selected only when tapped or clicked, in a record and on a pag
     await expect(editor).toHaveAttribute("contenteditable", "true");
     await expect.poll(() => one.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 15_000 }).toBe(300);
     await one.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400); // the sheet's opening, the handles' fade
+    await animationsDone(page); // the sheet's opening, the handles' fade
     // Opened: no image looks selected.
     expect(await looks(one), `${kind}: first image on opening`).toEqual(unselected);
     expect(await looks(two), `${kind}: second image on opening`).toEqual(unselected);
@@ -124,7 +125,7 @@ test("images look selected only when tapped or clicked, in a record and on a pag
     if (phone) await one.tap();
     else await one.click();
     await expect.poll(() => looks(one), `${kind}: the tapped image`).toMatchObject({ handles: 1, selected: true });
-    await page.waitForTimeout(300);
+    await animationsDone(page);
     expect(await looks(two), `${kind}: the other image`).toEqual(unselected);
     await shot(page, `${kind}-${info.project.name}-tapped`);
 

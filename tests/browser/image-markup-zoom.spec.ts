@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // Zooming while marking up an image (#404, modules/documents/ui/image-annotator.tsx,
 // modules/documents/image-markup-view.ts): the "Markieren" button in the image bar opens
@@ -238,6 +239,8 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
 test("screenshots: the markup editor zoomed in and the image bar", async ({ page }, info) => {
   test.skip(!shots || info.project.name !== "desktop", "Only when screenshots are asked for.");
   test.setTimeout(300_000);
+  await page.clock.install();
+  const { PALM_MS } = await import("../../modules/notebooks/stylus");
   const { pageId } = await worksheetPage(page);
   for (const [name, viewport, touch] of [
     ["ipad", { width: 1024, height: 1366 }, true],
@@ -249,7 +252,7 @@ test("screenshots: the markup editor zoomed in and the image bar", async ({ page
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(`/#page=${pageId}`);
       const { image, bar } = await showBar(page, touch);
-      await page.waitForTimeout(300);
+      await animationsDone(page);
       await page.screenshot({ path: `${shots}/image-bar-${name}-${scheme}.png` });
       await image.scrollIntoViewIfNeeded();
       const barBox = (await bar.boundingBox())!;
@@ -267,7 +270,7 @@ test("screenshots: the markup editor zoomed in and the image bar", async ({ page
       const centre = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.3 };
       if (touch) {
         await pen(cdp, line({ x: box.x + 10, y: box.y + 5 }, { x: box.x + 11, y: box.y + 5 }, 1));
-        await page.waitForTimeout(700);
+        await page.clock.fastForward(PALM_MS + 100);
         await pinch(cdp, centre, 100, 300);
       } else for (let i = 0; i < 6; i++) await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: centre.x, y: centre.y, deltaX: 0, deltaY: -30, modifiers: 2 });
       // Handwriting on the zoomed worksheet.
@@ -275,7 +278,7 @@ test("screenshots: the markup editor zoomed in and the image bar", async ({ page
         Array.from({ length: 25 }, (_, i) => ({ x: x + i * 6, y: y + Math.sin(i * 1.3) * 10 - (i % 5 === 0 ? 8 : 0) }));
       await pen(cdp, word(box.x + box.width * 0.2, centre.y + 30));
       await pen(cdp, word(box.x + box.width * 0.2 + 180, centre.y + 30));
-      await page.waitForTimeout(300);
+      await animationsDone(page);
       await page.screenshot({ path: `${shots}/markup-zoomed-${name}-${scheme}.png` });
       await dialog.getByRole("button", { name: "Abbrechen" }).click();
       await expect(dialog).toHaveCount(0);

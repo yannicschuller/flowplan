@@ -247,7 +247,7 @@ export async function setupStorage(d?: DatabaseSync) {
   const raw = process.env.S3_LOCAL_CACHE?.trim();
   if (raw && parseCacheSize(raw) === null)
     console.error(`Dateispeicher: S3_LOCAL_CACHE="${raw.slice(0, 40)}" nicht verstanden (z. B. 2GB, 500MB) – alle Dateien bleiben lokal.`);
-  if (!localCacheMode()) setImmediate(hydrate);
+  if (!localCacheMode()) current.hydrated = new Promise<void>((done) => setImmediate(() => done(hydrate())));
   else {
     const limit = cacheLimitBytes();
     if (!clusterMode()) console.log(`Dateispeicher: lokaler Zwischenspeicher auf ${formatSize(limit)} begrenzt (S3_LOCAL_CACHE), der Bucket hält alle Dateien.`);
@@ -291,6 +291,7 @@ export function kickStorage() {
     return;
   }
   s.draining = true;
+  s.settled ??= Promise.withResolvers<void>();
   drain()
     .catch((error) => console.error("Dateispeicher: Abgleich fehlgeschlagen", error))
     .finally(() => {
@@ -299,8 +300,14 @@ export function kickStorage() {
         s.again = false;
         kickStorage();
       }
+      if (!s.draining) {
+        s.settled?.resolve();
+        s.settled = undefined;
+      }
     });
 }
+export const storageSettled = () => state.flowplanStorage?.settled?.promise ?? Promise.resolve();
+export const storageHydrated = () => state.flowplanStorage?.hydrated ?? Promise.resolve();
 
 const MAX_ATTEMPTS = 12;
 // How long a claimed job stays with its worker before another may take it

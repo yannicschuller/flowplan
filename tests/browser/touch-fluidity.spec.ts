@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type CDPSession, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // Mobile touch fluidity (#777):
 // - press feedback under a finger (modules/ui/ui/touch-feedback.tsx): rows dim
@@ -302,7 +303,7 @@ test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swipe
   await touch(cdp, "touchStart", handle);
   for (let i = 1; i <= 8; i++) {
     await touch(cdp, "touchMove", { x: handle.x, y: handle.y + i * 10 });
-    await page.waitForTimeout(20);
+    await nextFrame(page);
   }
   const during = await overlay.evaluate((el: HTMLElement) => ({
     scrim: el.hasAttribute("data-sheet-scrim"),
@@ -330,7 +331,7 @@ test("a dragged sheet fades an unfiltered scrim, not the blurred backdrop; swipe
   await touch(cdp, "touchStart", handle);
   for (let i = 1; i <= 6; i++) {
     await touch(cdp, "touchMove", { x: handle.x, y: handle.y + i * 50 });
-    await page.waitForTimeout(15);
+    await nextFrame(page);
   }
   await touch(cdp, "touchEnd");
   await cdp.detach();

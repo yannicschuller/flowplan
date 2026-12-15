@@ -212,22 +212,35 @@ test("the app's page goes to the network first, keeps what it fetched and answer
   };
   const shim = appOfflineFetch(bridge, original, ORIGIN);
   const page = `${ORIGIN}/api/pages/p1`;
+  const writes: string[] = [];
+  let wrote = Promise.withResolvers<void>();
+  const put = bridge.put.bind(bridge);
+  bridge.put = async (cache, key, entry) => {
+    const taken = await put(cache, key, entry);
+    writes.push(key);
+    wrote.resolve();
+    return taken;
+  };
 
-  // Off: nothing is kept, nothing answered from the copy (the answer is
-  // kept without being awaited: wait as below before looking).
+  // Off: nothing is kept, nothing answered from the copy.
   await shim.fetch(page);
-  await new Promise((r) => setTimeout(r, 10));
   assert.equal(bridge.caches.size, 0);
 
   await enable(bridge);
+  assert.deepEqual(writes.splice(0), ["/__flowplan-offline"]);
+  wrote = Promise.withResolvers<void>();
   shim.reset();
   assert.equal(await (await shim.fetch(page)).json().then((b) => b.from), "network");
-  await new Promise((r) => setTimeout(r, 10));
+  await wrote.promise;
+  assert.deepEqual(writes, ["/api/pages/p1"]);
   assert.ok(bridge.caches.get("flowplan-data-v1")?.has("/api/pages/p1"));
   // Writes and requests the copy has no part in pass through untouched.
   await shim.fetch(`${ORIGIN}/api/command`, { method: "POST", body: "{}" });
   await shim.fetch(`${ORIGIN}/api/search?q=x`);
-  await new Promise((r) => setTimeout(r, 10));
+  wrote = Promise.withResolvers<void>();
+  await shim.fetch(page);
+  await wrote.promise;
+  assert.deepEqual(writes, ["/api/pages/p1", "/api/pages/p1"]);
   assert.deepEqual([...bridge.caches.get("flowplan-data-v1")!.keys()], ["/api/pages/p1"]);
 
   network = false;

@@ -87,23 +87,39 @@ test("a background job answers with its progress, result or error – only to th
   const other = await account("job-other");
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => (release = resolve));
-  const job = await launchJob(owner, "import", "gross.affine", async () => {
-    await waiting;
-    return { pages: 3 };
-  });
+  let ran!: Promise<void>;
+  const schedule = (task: () => Promise<void>) => {
+    ran = new Promise<void>((done) => setImmediate(() => done(task())));
+  };
+  const job = await launchJob(
+    owner,
+    "import",
+    "gross.affine",
+    async () => {
+      await waiting;
+      return { pages: 3 };
+    },
+    schedule,
+  );
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(await jobOutcome(owner, job), { status: "running", progress: null });
   assert.equal(await runningJob(owner, "import"), true, "a second import is refused meanwhile");
   assert.equal(await jobOutcome(other, job), null, "not theirs");
   release();
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await ran;
   assert.deepEqual(await jobOutcome(owner, job), { status: "done", value: { pages: 3 } });
   assert.equal(await runningJob(owner, "import"), false);
 
-  const failing = await launchJob(owner, "import", "kaputt.affine", () => {
-    throw new HttpError(400, "Die AFFiNE-Datei kann nicht gelesen werden.");
-  });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  const failing = await launchJob(
+    owner,
+    "import",
+    "kaputt.affine",
+    () => {
+      throw new HttpError(400, "Die AFFiNE-Datei kann nicht gelesen werden.");
+    },
+    schedule,
+  );
+  await ran;
   const failed = await jobOutcome(owner, failing);
   assert.equal(failed?.status, "failed");
   assert.equal(((failed as { error: Error }).error).message, "Die AFFiNE-Datei kann nicht gelesen werden.");

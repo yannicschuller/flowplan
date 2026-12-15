@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // Dragging a block across the gap between two others: the line stays in one
 // place (the middle of the gap) instead of jumping between the lower edge of
@@ -38,7 +39,7 @@ test("the drop line sits still in the gap between two blocks", async ({ page }, 
   for (const y of [second.y + second.height * 0.75, gapTop + 1, (gapTop + gapBottom) / 2, gapBottom - 1, third.y + third.height * 0.25]) {
     await page.mouse.move(x, y, { steps: 4 });
     await expect(line).toBeVisible();
-    await page.waitForTimeout(150);
+    await animationsDone(line);
     tops.push(Math.round((await line.boundingBox())!.y));
   }
   // One place for the whole way through the gap.

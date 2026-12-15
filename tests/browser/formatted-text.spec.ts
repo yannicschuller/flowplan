@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // Formatted text properties (#126): a table cell edits bold, links and line
 // breaks with the keyboard and shows them formatted; existing values with
@@ -8,11 +9,11 @@ const shots = process.env.RT126_SHOTS;
 // Chromium on macOS scrolls on Home/End. Command + arrows move the caret.
 const mac = process.platform === "darwin";
 // The editor reads the browser's selection after each key, as for a person
-// typing; keys a few milliseconds apart would outrun it.
+// typing; the next key waits two frames, by when it has reached the editor.
 const press = async (page: Page, key: string, times = 1) => {
   for (let i = 0; i < times; i++) {
     await page.keyboard.press(key);
-    await page.waitForTimeout(60);
+    await nextFrame(page, 2);
   }
 };
 

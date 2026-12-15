@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Upload progress in documents (#561): a file dropped or pasted into a
 // document shows a placeholder where it will go – its name, a progress bar
@@ -142,7 +143,7 @@ test("a pasted image: cancel removes the placeholder without an error, the next 
         el.style.setProperty("--upload-share", "0.37");
         el.querySelector(".upload-placeholder-status")!.textContent = "37 % · 17,8 MB von 48 MB";
       });
-      await page.waitForTimeout(400);
+      await animationsDone(page);
       const box = (await text.boundingBox())!;
       await page.screenshot({
         path: `${process.env.UPLOAD_SHOTS}/561-${info.project.name}-${scheme}.png`,

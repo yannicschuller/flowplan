@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // Issue #245: a record opened as a page of its own (#231) with the table of
 // contents open. The list is fixed at the window's right edge; the record
@@ -70,7 +71,7 @@ test("the open table of contents never covers a record page", async ({ page }, i
       await expect(outline).toBeVisible();
       // The layout follows the width (container queries, the outline's own
       // measurement) within a frame or two.
-      await page.waitForTimeout(150);
+      await animationsDone(page);
       const list = (await outline.boundingBox())!;
       for (const [name, part] of Object.entries(parts))
         expect(await right(part), `${name} ends before the list (${width} px${wide ? ", full width" : ""})`).toBeLessThanOrEqual(list.x + 1);

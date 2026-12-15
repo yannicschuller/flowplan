@@ -90,6 +90,7 @@ test("readiness waits for the opening steps and names a failed data step, which 
   // Tried again at the next probe (at most once a minute).
   const holder: typeof globalThis & {
     flowplanStepRetry?: number;
+    flowplanStepRetrying?: Promise<unknown>;
     flowplanOpening?: import("../modules/platform/db-driver/connection").OpeningState;
   } = globalThis;
   holder.flowplanStepRetry = Date.now();
@@ -98,7 +99,7 @@ test("readiness waits for the opening steps and names a failed data step, which 
   assert.match(String(failing.checks.opening.error), new RegExp(`data step ${step} failed: boom`));
   holder.flowplanStepRetry = 0;
   await readiness();
-  for (let i = 0; i < 100 && failedDataSteps().size; i++) await new Promise((r) => setTimeout(r, 20));
+  await holder.flowplanStepRetrying;
   assert.equal((await readiness()).ready, true, "the step went through on the retry");
   // Opening steps that failed keep the instance out of the rotation.
   const before = holder.flowplanOpening;

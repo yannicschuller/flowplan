@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // #343: on a phone two fingers zoom the picture of an image occlusion card
 // (modules/study/ui/occlusion-zoom.ts) – not the page – without clashing
@@ -16,7 +17,7 @@ async function shot(page: Page, name: string, project: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(250);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/${process.env.STUDY_SCREENSHOT_PREFIX || "fc6-"}${name}-${project === "mobile" ? 390 : 1440}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

@@ -140,6 +140,12 @@ function hookShutdown(s: State) {
 
 // The child's state (tests): whether one runs, its pid, how many started.
 export const fileTextChildState = () => ({ running: !!state().child, pid: state().child?.pid ?? null, started: state().started, pending: state().pending.size });
+export const fileTextChildEnded = () =>
+  new Promise<void>((resolve) => {
+    const child = state().child;
+    if (!child) resolve();
+    else child.once("exit", () => resolve());
+  });
 // Tests: another script in place of the child (or the real one again).
 export function useFileTextChildScript(script?: string) {
   stopFileTextChild();

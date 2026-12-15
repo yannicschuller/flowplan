@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
+import { nextFrame } from "./frame-signals";
 
 // "In Tabelle umwandeln" (#790): a spreadsheet card's block menu turns the
 // file into an embedded table – a database below the document, embedded at
@@ -60,7 +61,7 @@ async function cardMenu(page: Page, name: string) {
       const [current] = await Promise.allSettled([active.getAttribute("aria-label", { timeout: 1000 })]);
       if (current.status === "fulfilled" && current.value === `Blockaktionen: Medium · ${name}`) break;
       await page.keyboard.press("ArrowUp");
-      await page.waitForTimeout(150);
+      await nextFrame(page, 2);
     }
     await expect(active).toHaveAttribute("aria-label", `Blockaktionen: Medium · ${name}`);
     await handle.tap();

@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // A drawing block on an Android tablet with a stylus (as in the Android
 // app's web view, landscape):
@@ -53,7 +54,7 @@ async function drag(cdp: CDPSession, page: Page, start: Touch[], dy: number, ste
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
   for (let i = 1; i <= steps; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i) });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(400);
@@ -161,7 +162,7 @@ test("while drawing on a tablet, no touch scrolls the page; two fingers on the b
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [hand] });
   for (let i = 1; i <= 6; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...hand, y: hand.y + i * 8 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   const start = (await block.getByRole("button", { name: "Zeichnen" }).boundingBox())!;
   await penStroke(cdp, [{ x: start.x + start.width / 2, y: start.y + start.height / 2 }]);
@@ -170,7 +171,7 @@ test("while drawing on a tablet, no touch scrolls the page; two fingers on the b
   const drawing = await scrollTop();
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...hand, y: hand.y + 48 + i * 12 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(600);

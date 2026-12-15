@@ -1,5 +1,6 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // #100: dragging a database record showed the grab cursor until it moved,
 // then the browser's arrow (Safari): records were dragged with the browser's
@@ -254,7 +255,7 @@ async function touchDrag(
       type: "touchMove",
       touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }],
     });
-    await page.waitForTimeout(20);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
@@ -292,7 +293,7 @@ test("by touch a long press on the handle lifts a row; a swipe still scrolls", a
       type: "touchMove",
       touchPoints: [{ x: h.x, y: h.y + ((t.box.y + 6 - h.y) * i) / 10 }],
     });
-    await page.waitForTimeout(20);
+    await nextFrame(page);
   }
   await expect(page.locator(`.record-list-item[data-row-id="${db.rows[0]}"]`)).toHaveClass(/order-drop-before/);
   await shot(page, "list-touch-drag", info);

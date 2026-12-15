@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // "Aufgabe erstellen" (#380): a rule set up in the editor writes a task
 // into the record's document (it shows in "Meine Aufgaben") and another
@@ -116,7 +117,7 @@ async function shoot(page: Page, info: { project: { name: string } }, name: stri
     for (const scheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: width > 800 ? 1000 : 844 });
       await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(300);
+      await animationsDone(page);
       // The new action's fields whole, and the dialog as it is seen.
       await page.locator(".automation-task").last().screenshot({ path: `${dir}/auto380-${name}-${width}-${scheme}.png` });
       await page.screenshot({ path: `${dir}/auto380-${name}-${width}-${scheme}-dialog.png` });

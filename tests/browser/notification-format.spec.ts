@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone, nextFrame } from "./frame-signals";
 
 // Formatted notification messages (#330): a database rule's message gets
 // bold, a link, a mention of a member and a formula in the small editor;
@@ -13,7 +14,7 @@ import { createdResult } from "../helpers/created-result";
 const press = async (page: Page, key: string, times = 1) => {
   for (let i = 0; i < times; i++) {
     await page.keyboard.press(key);
-    await page.waitForTimeout(60);
+    await nextFrame(page, 2);
   }
 };
 
@@ -45,7 +46,7 @@ async function shots(page: Page, target: Locator, name: string, project: string)
   mkdirSync(dir, { recursive: true });
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(250);
+    await animationsDone(page);
     await target.screenshot({ path: join(dir, `${name}-${project}-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: "light" });

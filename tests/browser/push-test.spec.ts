@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { gate } from "./frame-signals";
 
 // Settings → Notifications → Push: "Send test notification" shows the
 // outcome per device. The delivery is mocked (the answer of POST /api/push);
@@ -38,12 +39,13 @@ test("the test notification shows a result per device", async ({ page }, info) =
   page.on("pageerror", (e) => errors.push(e.message));
   await signIn(page);
   let asked = 0;
+  const sending = gate();
   await page.route("**/api/push", async (route) => {
     const request = route.request();
     if (request.method() !== "POST" || request.postDataJSON()?.action !== "test") return route.fallback();
     asked++;
-    // A moment in flight, so the busy state can be seen.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // In flight until the busy state has been seen.
+    await sending.held;
     await route.fulfill({ json: report });
   });
   await page.goto("/#settings/notifications/push-test");
@@ -51,6 +53,7 @@ test("the test notification shows a result per device", async ({ page }, info) =
   await expect(button).toBeVisible();
   await button.click();
   await expect(page.getByRole("button", { name: "Wird gesendet …" })).toHaveAttribute("aria-busy", "true");
+  sending.release();
   const results = page.locator(".push-test-results > li");
   await expect(results).toHaveCount(5);
   expect(asked).toBe(1);

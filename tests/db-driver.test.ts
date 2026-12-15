@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-db-driver-"));
 process.env.APP_URL = "https://flowplan.example.test";
+if (Number(process.env.FLOWPLAN_PG_POOL) < 2) process.env.FLOWPLAN_PG_POOL = "2";
 const legacy = await import("../modules/platform/db");
 const { db, foreignKeyViolation, uniqueViolation } = await import("../modules/platform/db-driver");
 const { afterTransaction } = await import("../modules/platform/db-driver/context");
@@ -145,12 +146,19 @@ test("afterTransaction runs once the transaction has ended, outside it", async (
 
 test("a lock serialises transactions with the same key", async () => {
   const order: string[] = [];
+  const otherWaits = async () =>
+    backend !== "postgres" ||
+    !!(await db.one(
+      "SELECT 1 AS waits FROM pg_locks WHERE locktype='advisory' AND NOT granted AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('test-lock',0)",
+    ));
   const work = (name: string) =>
     db.tx(
       async () => {
         order.push(`${name}:start`);
         await db.one("SELECT 1");
-        await new Promise((r) => setTimeout(r, 30));
+        await new Promise((r) => setImmediate(r));
+        const giveUp = Date.now() + 10_000;
+        while (order.length < 2 && !(await otherWaits())) if (Date.now() > giveUp) throw new Error("the other transaction never waited for the lock");
         order.push(`${name}:end`);
       },
       { lock: "test-lock" },
@@ -162,16 +170,19 @@ test("a lock serialises transactions with the same key", async () => {
 test("calls from elsewhere wait while a transaction is open; the helpers of modules/platform/db.ts take part in it", async () => {
   const uid = await user("Sync");
   let release!: () => void;
+  const updated = Promise.withResolvers<void>();
   const open = db.tx(async () => {
     await db.run("UPDATE users SET name=? WHERE id=?", "Inside", uid);
+    updated.resolve();
     await new Promise<void>((r) => (release = r));
   });
-  await new Promise((r) => setTimeout(r, 20));
+  await updated.promise;
   // SQLite: the one connection is held, the read waits for the commit;
   // Postgres: READ COMMITTED, the read sees what was committed before.
   let read: string | undefined;
   const outside = legacy.one<{ name: string }>("SELECT name FROM users WHERE id=?", uid).then((r) => (read = r?.name));
-  await new Promise((r) => setTimeout(r, 20));
+  if (backend === "sqlite") await new Promise((r) => setImmediate(r));
+  else await outside;
   if (backend === "sqlite") {
     assert.equal(read, undefined, "waits for the transaction");
     // The synchronous SQLite statements (the driver's own) are refused from outside.

@@ -2,6 +2,7 @@ import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // #647: with "Wischen vom linken Rand" on "Zurück" (in the app), a swipe
 // from the right edge goes forward – only then, only with a step forward,
@@ -95,7 +96,7 @@ async function swipe(page: Page, x0: number, x1: number, y = 420, during?: () =>
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
   for (let i = 1; i <= steps; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + ((x1 - x0) * i) / steps, y }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await page.waitForTimeout(120);
   if (during) await during();

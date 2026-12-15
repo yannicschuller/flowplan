@@ -38,6 +38,8 @@ await import("../../modules/api/job-worker-start");
 
 await startInstance();
 onBus("test", (payload, origin) => say({ event: "got", payload, origin }));
+onBus("limit", (payload) => say({ event: "limit", payload }));
+onBus("presence", (payload) => say({ event: "presence", payload }));
 processes.answerPeers("who", () => ({ index, pid: process.pid }));
 onShutdownTask("probe", SHUTDOWN_PHASE.work, async () => {
   say({ event: "stopping" });

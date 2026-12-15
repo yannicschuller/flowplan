@@ -1,4 +1,5 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
+import { docChange } from "./frame-signals";
 
 // Typing with Android's on-screen keyboards (#207): every key arrives as
 // keydown "Unidentified" (key code 229) and the character as text input,
@@ -28,10 +29,11 @@ function keyboard(page: Page, cdp: CDPSession) {
     // focus moves on first: then the composition ends where it was.
     compose: async (steps: string[], commit = true) => {
       for (const step of steps) {
+        const changed = await docChange(page);
         await key("rawKeyDown");
         await cdp.send("Input.imeSetComposition", { text: step, selectionStart: step.length, selectionEnd: step.length });
         await key("keyUp");
-        await page.waitForTimeout(30);
+        await changed();
       }
       if (commit) await cdp.send("Input.insertText", { text: steps[steps.length - 1] });
       await page.waitForTimeout(50);

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { animationsDone } from "./frame-signals";
 
 // "Offene Aufgaben: kopieren" (#469): the original on the day before keeps
 // its state – an empty or half-filled box – with a ➔ badge on its corner
@@ -117,7 +118,7 @@ test("screenshots of a day with continued tasks", async ({ browser }, info) => {
     await page.mouse.move(0, 0);
     await editor.locator("ul[data-type=taskList]").screenshot({ path: `${dir}/source-day-${scheme}.png` });
     await editor.locator("ul[data-type=taskList] li").first().locator("> label input").hover();
-    await page.waitForTimeout(1200);
+    await animationsDone(page);
     await page.screenshot({ path: `${dir}/source-day-page-${scheme}.png` });
     await command({ action: "page.delete", pageId: journal.id });
     await context.close();

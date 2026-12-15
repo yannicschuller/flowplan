@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Another page starts at its top (#224): the pane the pages scroll in
 // (.main-scroll) kept the position of the page before whenever the new
@@ -81,7 +82,7 @@ test("a page opened from the sidebar, the address or back starts at its top; a b
     await expect.poll(() => scrollTop(page)).toBeGreaterThan(1000);
     await page.evaluate((hash) => (location.hash = hash), `page=${to}`);
     await expect(page.locator(".main-scroll").first().getByText(`${name} Zeile 59`).first()).toBeAttached();
-    await page.waitForTimeout(500);
+    await animationsDone(page);
     expect(await scrollTop(page)).toBe(0);
   }
 

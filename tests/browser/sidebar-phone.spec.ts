@@ -3,6 +3,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // The sidebar on phones (#613–#622): Favoriten and Sammlungen start folded
 // there, the spaces open (#616), and a page dragged by its handle with a
@@ -131,7 +132,7 @@ async function liftAndMove(page: Page, hand: ReturnType<typeof finger>, from: st
   const steps = 12;
   for (let i = 1; i <= steps; i++) {
     await hand.move(handle.x + ((x - handle.x) * i) / steps, handle.y + ((y - handle.y) * i) / steps);
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
 }
 

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { createdResult } from "../helpers/created-result";
+import { gate, animationsDone } from "./frame-signals";
 
 // Feeling instant: optimistic changes (shown before the server answers,
 // rolled back with its message when it refuses), "Rückgängig" toasts, and
@@ -84,14 +85,16 @@ test("a page moved to the trash comes back with Rückgängig", async ({ page }, 
   const id = await doc(title, "Inhalt, der zurückkommt.");
   await page.goto(`/#page=${id}`);
   await expect(page.getByText("Inhalt, der zurückkommt.")).toBeVisible({ timeout: 20_000 });
-  // Slow server: the page leaves the tree at once anyway.
+  // Slow server: the page leaves the tree before the server answers.
+  const deletion = gate();
   await page.route("**/api/command", async (route) => {
-    if (route.request().postData()?.includes('"page.delete"')) await new Promise((r) => setTimeout(r, 1200));
+    if (route.request().postData()?.includes('"page.delete"')) await deletion.held;
     await route.continue();
   });
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "In den Papierkorb" }).click();
   if (!mobile) await expect(tree(page, title)).toHaveCount(0, { timeout: 400 });
+  deletion.release();
   const toast = page.locator(".toast-undo");
   await expect(toast).toContainText(`„${title}“ in den Papierkorb gelegt`);
   // Not into the trash (#553): a top-level page leads to the start page.
@@ -125,7 +128,6 @@ test("a deleted record comes back with Mod+Z", async ({ page }, info) => {
   expect(errors).toEqual([]);
 });
 
-const LATENCY = 1500;
 // Milliseconds from the click on a page in the tree until its text shows,
 // measured in the browser (MutationObserver).
 const timeToText = (page: Page, pageId: string, text: string) =>
@@ -152,10 +154,14 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   const a = await doc(`Erste ${stamp}`, `Alter Stand ${stamp}`);
   const b = await doc(`Zweite ${stamp}`, `Die andere Seite ${stamp}`);
   const c = await doc(`Dritte ${stamp}`, `Noch nie geöffnet ${stamp}`);
-  // Every page load takes 1.5 s on this "slow connection".
+  // A "slow connection": while `slow` is set, page loads wait until let through.
   // The app asks for a page with `?rows=window` (modules/database-model/ui/page-rows.ts).
+  let slow: (ReturnType<typeof gate> & { asked: PromiseWithResolvers<void> }) | null = null;
+  const slowly = () => (slow = { ...gate(), asked: Promise.withResolvers<void>() });
   await page.route(/\/api\/pages\/[0-9a-f-]{36}(\?[^/]*)?$/, async (route) => {
-    await new Promise((r) => setTimeout(r, LATENCY));
+    const held = slow;
+    held?.asked.resolve();
+    await held?.held;
     await route.continue();
   });
   await page.goto("/#home");
@@ -166,28 +172,39 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   // The interactive tree replaces the server shell during hydration.
   await expect(page.locator(`.page-nav[data-page-id="${a}"] .page-nav-title`)).toBeAttached({ timeout: 20_000 });
   // First visit (also loads the editor's code): the placeholder in the shape of a page.
+  const firstLoad = slowly();
   const first = timeToText(page, a, `Alter Stand ${stamp}`);
   await expect(page.locator(".page-skeleton")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/ux-feel-skeleton-${info.project.name}.png` });
+  firstLoad.release();
   await first;
+  slow = null;
   await timeToText(page, b, `Die andere Seite ${stamp}`);
-  // Before: a page that is not kept waits for the server.
-  const cold = await timeToText(page, c, `Noch nie geöffnet ${stamp}`);
+  // Before: a page that is not kept waits for the server's answer.
+  const coldLoad = slowly();
+  let answered = false;
+  const cold = timeToText(page, c, `Noch nie geöffnet ${stamp}`).then((ms) => ({ ms, answered }));
+  await coldLoad.asked.promise;
+  await animationsDone(page);
+  answered = true;
+  coldLoad.release();
+  expect((await cold).answered, "the text of a page not kept came before the server's answer").toBe(true);
   // Meanwhile the first page changes on the server (its icon).
   await command({ action: "page.update", pageId: a, patch: { icon: "🚀" } });
   // After: the page opened before shows at once from the cache – while
-  // the fresh copy is still on its way …
+  // the fresh copy is still held on its way …
+  const warmLoad = slowly();
   const warm = await timeToText(page, a, `Alter Stand ${stamp}`);
   await expect(page.locator("article.page-content[data-revalidating]")).toHaveCount(1, { timeout: 100 });
   await expect(page.locator(".large-page-icon .page-emoji")).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/ux-feel-revisit-${info.project.name}.png` });
   // … then the fresh state arrives by itself.
+  warmLoad.release();
   await expect(page.locator(".large-page-icon")).toContainText("🚀", { timeout: 15_000 });
   await expect(page.locator("article.page-content[data-revalidating]")).toHaveCount(0);
-  info.annotations.push({ type: "time to content (ms)", description: `not kept ${cold}, kept ${warm}` });
-  console.log(`[ux-feel ${info.project.name}] time to content with ${LATENCY} ms latency: not kept ${cold} ms, revisit from cache ${warm} ms`);
-  expect(cold).toBeGreaterThan(LATENCY);
-  expect(warm).toBeLessThan(LATENCY);
+  info.annotations.push({ type: "time to content (ms)", description: `not kept ${(await cold).ms}, kept ${warm}` });
+  console.log(`[ux-feel ${info.project.name}] time to content: not kept ${(await cold).ms} ms (held until the spec answered), revisit from cache ${warm} ms`);
+  expect(warm).toBeLessThan(1500);
   expect(errors).toEqual([]);
 });
 

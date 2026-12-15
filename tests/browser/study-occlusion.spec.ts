@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Flashcards phase 6 (docs/specs/flashcards.md §5.5): the mask editor of
 // image occlusion from the image tools of a record's document – drawing
@@ -16,7 +17,7 @@ async function shot(page: Page, name: string, project: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(250);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/fc6-${name}-${project === "mobile" ? 390 : 1440}-${scheme}.png` });
   }
   await page.emulateMedia({ colorScheme: "light" });

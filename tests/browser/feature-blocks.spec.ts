@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { FEATURE_BLOCKS } from "../../modules/feature-modules/feature-blocks";
 import { FEATURE_MODULES, OPT_IN_MODULES } from "../../modules/instance/feature-modules";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // #836: the building blocks as cards (Settings → Funktionen), the workspace's
 // switches (Settings → Arbeitsbereich → Funktionen) and the hint on a page of
@@ -69,7 +70,7 @@ async function shot(page: Page, name: string) {
   if (!dir) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(300);
+    await animationsDone(page);
     await page.screenshot({ path: join(dir, `${name}-${scheme}.png`) });
   }
   await page.emulateMedia({ colorScheme: "light" });

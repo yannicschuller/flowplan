@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { gate } from "./frame-signals";
 
 // A slow connection: a changed status shows at once, not only after the
 // server answered and the database was reloaded.
@@ -34,13 +35,15 @@ test("changed cells show immediately on a slow connection", async ({ page }, inf
   };
   await expect(status).toHaveAccessibleName("Status: Nicht begonnen, ändern");
 
+  const answer = gate();
   await page.route("**/api/command", async (route) => {
-    if (route.request().postData()?.includes('"row.update"')) await new Promise((r) => setTimeout(r, 3000));
+    if (route.request().postData()?.includes('"row.update"')) await answer.held;
     await route.continue();
   });
   await choose("In Arbeit");
   await expect(status).toHaveAccessibleName("Status: In Arbeit, ändern", { timeout: 1000 });
   await expect(status.locator(".tag").filter({ hasText: "In Arbeit" })).toBeVisible({ timeout: 1000 });
+  answer.release();
   // After the answer the value stays.
   await expect
     .poll(async () => (await (await page.request.get(`/api/pages/${p.id}`)).json()).rows[0].cells.status)

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // Books are like shelves (#329 follow-up): "Neues Buch" asks for a name in
 // a small dialog that keeps its place while typing, and the new book opens
@@ -67,7 +68,7 @@ test("Neues Buch: a small dialog that stays in place, the new book opens as its 
   for (const text of ["H", "Handbuch", "Handbuch 2", "Test", "Test3"]) {
     await name.fill(text);
     if (!mobile) await page.mouse.move(before.x + before.width + 40 + text.length * 7, before.y + 20);
-    await page.waitForTimeout(250);
+    await animationsDone(page);
     const box = (await dialog.boundingBox())!;
     expect(Math.abs(box.x - before.x), `x after "${text}"`).toBeLessThan(1);
     expect(Math.abs(box.y - before.y), `y after "${text}"`).toBeLessThan(1);

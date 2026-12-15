@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // The phone shell's gestures and bottom bar:
 // - #682: only a touch screen has an on-screen keyboard. A desktop window
@@ -55,12 +56,12 @@ async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  // From x0 to x1 at y, in `steps` moves 16 ms apart.
+  // From x0 to x1 at y, in `steps` moves a frame apart.
   const drag = async (x0: number, x1: number, y = 420, steps = 8) => {
     await send("touchStart", x0, y);
     for (let i = 1; i <= steps; i++) {
       await send("touchMove", x0 + ((x1 - x0) * i) / steps, y);
-      await page.waitForTimeout(16);
+      await nextFrame(page);
     }
   };
   return { send, drag, detach: () => cdp.detach() };

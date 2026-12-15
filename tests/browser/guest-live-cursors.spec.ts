@@ -82,8 +82,12 @@ test("guests on edit links get changes at once and see members' cursors, and mem
     // first paragraph's text, independent of platform and line wrapping.
     await editor.locator("p").first().evaluate((line) => window.getSelection()!.collapse(line, line.childNodes.length));
     for (const char of " neu") {
+      const saved = guest.waitForResponse((response) => {
+        const request = response.request();
+        return request.method() === "POST" && new URL(request.url()).pathname === `/api/share/${link.token}` && !!request.postDataJSON()?.update;
+      });
       await guest.keyboard.type(char);
-      await guest.waitForTimeout(400);
+      await saved;
     }
     await expect(member).toContainText("Erste Zeile neu", { timeout: 5000 });
     expect(seen.saves, JSON.stringify(seen)).toBeGreaterThanOrEqual(3);

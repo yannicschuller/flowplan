@@ -51,13 +51,15 @@ async function importTwice(file: string) {
 
   // As the route with background=1 and GET /api/import/source/job.
   async function inBackground<T>(work: () => Promise<T>): Promise<T> {
-    const job = await launchJob(owner, "import", "large.affine", work);
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      const outcome = (await jobOutcome(owner, job))!;
-      if (outcome.status === "done") return outcome.value as T;
-      if (outcome.status === "failed") throw outcome.error;
-    }
+    let ran!: Promise<void>;
+    const job = await launchJob(owner, "import", "large.affine", work, (task) => {
+      ran = new Promise<void>((done) => setImmediate(() => done(task())));
+    });
+    await ran;
+    const outcome = (await jobOutcome(owner, job))!;
+    if (outcome.status === "done") return outcome.value as T;
+    if (outcome.status === "failed") throw outcome.error;
+    throw new Error(`the job did not end: ${JSON.stringify(outcome)}`);
   }
   const upload = () => {
     const path = join(process.env.FLOWPLAN_DATA_DIR!, `upload-${id()}`);

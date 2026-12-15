@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { FEATURE_BLOCKS } from "../../modules/feature-modules/feature-blocks";
 import { MEDIA_PENDING, featureMedia } from "../../modules/feature-modules/feature-media";
+import { animationsDone } from "./frame-signals";
 
 // #837: the pictures on the cards of Settings → Funktionen
 // (modules/feature-modules/ui/feature-cards.tsx, FeatureMediaSlot; files from
@@ -293,7 +294,7 @@ test.describe("feature media on the cards", () => {
         await flashcards.scrollIntoViewIfNeeded();
         await flashcards.locator(".feature-card-media").hover();
         await flashcards.getByRole("switch").focus();
-        await o.page.waitForTimeout(800);
+        await animationsDone(o.page);
         await expect(flashcards.locator(".feature-card-media img")).toHaveAttribute("src", "/features/de/flashcards.webp");
         await expect(flashcards.locator(".feature-card-media")).toHaveAttribute("data-media", "still");
         await expect(o.cards.locator("video")).toHaveCount(0);

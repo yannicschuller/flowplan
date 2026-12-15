@@ -20,7 +20,7 @@ test("entering full screen survives whatever the browser (or an extension) does"
   enterFullscreen(null);
   enterFullscreen({ isConnected: true } as Element);
   assert.equal(calls, 3);
-  await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setImmediate(r));
 });
 
 test("leaving full screen only when something is full screen, and never throwing", () => {

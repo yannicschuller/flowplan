@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // #648: on a phone the formatting toolbar of a record's content docks at the
 // bottom of the screen like a document's – not between "Inhalt" and the
@@ -119,7 +120,7 @@ test("a record's toolbar docks at the bottom of its sheet, also while one writes
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...from, id: 1 }] });
   for (let i = 1; i <= 8; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y + i * 10, id: 1 }] });
-    await page.waitForTimeout(20);
+    await nextFrame(page);
   }
   const offset = await dialog.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
   expect(offset).toBeGreaterThan(20);

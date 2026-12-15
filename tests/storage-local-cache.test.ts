@@ -14,6 +14,7 @@ import { pipeline } from "node:stream/promises";
 import yauzl from "yauzl";
 import { startFakeS3 } from "./helpers/fake-s3";
 import { startSftpServer } from "./helpers/sftp-server";
+import { within } from "./helpers/within";
 
 const s3 = await startFakeS3();
 const dir = mkdtempSync(join(tmpdir(), "flowplan-local-cache-"));
@@ -54,13 +55,23 @@ const page = { id: pageId, workspace_id: workspace };
 const uploads = join(dir, "uploads");
 const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
 const here = (key: string) => existsSync(join(uploads, key));
-const until = async (check: () => boolean | Promise<boolean>, label: string) => {
-  for (let i = 0; i < 500; i++) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  assert.fail(`timed out: ${label}`);
-};
+async function queueDone(request: string, count = 1) {
+  const seen = () => s3.requests.filter((r) => r === request).length >= count;
+  await within(
+    new Promise<void>((resolve) => {
+      const check = () => {
+        if (!seen()) return;
+        s3.events.off("answered", check);
+        resolve();
+      };
+      s3.events.on("answered", check);
+      check();
+    }),
+    5000,
+    request,
+  );
+  await storage.storageSettled();
+}
 const remote = mkdtempSync(join(tmpdir(), "flowplan-local-cache-sftp-"));
 const server = await startSftpServer(remote, { user: "backup", password: "richtig-geheim" });
 after(() => server.close());
@@ -71,7 +82,8 @@ const age = (key: string, at: number) => utimesSync(join(uploads, key), at / 100
 const stored = async (content: Buffer, name = "f.bin", mime = "application/octet-stream") => {
   const fid = id();
   await storeUpload(user, page, { id: fid, name, mime, content });
-  await until(async () => !!(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid)) && !(await one("SELECT 1 FROM storage_queue WHERE key=?", fid)), `${name} uploaded`);
+  await queueDone(`PUT ${object(fid)}`);
+  assert.ok(!!(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid)) && !(await one("SELECT 1 FROM storage_queue WHERE key=?", fid)), `${name} uploaded`);
   return fid;
 };
 const localBytes = () => readdirSync(uploads).filter(storage.validKey).reduce((sum, name) => sum + statSync(join(uploads, name)).size, 0);
@@ -130,7 +142,8 @@ test("least recently used first – and only files confirmed in the bucket", asy
   for (const name of ["c", "d", "unconfirmed", "wrongSize", "vanished", "queued"]) assert.equal(here(files[name]), true, name);
   assert.equal(here(recent), true, "used just now");
   // The vanished one is uploaded again.
-  await until(() => s3.objects.has(object(files.vanished)) && s3.requests.filter((r) => r === `PUT ${object(files.vanished)}`).length === 2, "vanished file uploaded again");
+  await queueDone(`PUT ${object(files.vanished)}`, 2);
+  assert.ok(s3.objects.has(object(files.vanished)) && s3.requests.filter((r) => r === `PUT ${object(files.vanished)}`).length === 2, "vanished file uploaded again");
   await run("DELETE FROM storage_queue WHERE key=?", files.queued);
   // Kept out of the next test's order.
   age(files.queued, Date.now());
@@ -181,14 +194,17 @@ test("the background restore at startup does not refill evicted files", async ()
   await evictOnly(fid);
   storage.stopStorage();
   await storage.setupStorage();
-  await new Promise((r) => setTimeout(r, 300));
+  await storage.storageHydrated();
+  await new Promise((r) => setImmediate(r));
+  await storage.storageSettled();
   assert.equal(here(fid), false, "stays in the bucket only");
   // Without the cache limit everything comes back (as before #389).
   delete process.env.S3_LOCAL_CACHE;
   try {
     storage.stopStorage();
     await storage.setupStorage();
-    await until(() => here(fid), "restored without S3_LOCAL_CACHE");
+    await storage.storageHydrated();
+    assert.ok(here(fid), "restored without S3_LOCAL_CACHE");
   } finally {
     process.env.S3_LOCAL_CACHE = "1GB";
     storage.stopStorage();

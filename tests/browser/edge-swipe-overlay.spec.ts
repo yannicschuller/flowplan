@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // #285: on iPhone and iPad a swipe from the left edge opens the sidebar over
 // the current page – nothing navigates. On the iPad the page stays visible
@@ -76,7 +77,7 @@ async function swipe(page: Page, x0: number, x1: number, y = 420) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
   for (let i = 1; i <= steps; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + ((x1 - x0) * i) / steps, y }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   // The finger rests a moment before it lifts: released while still moving,
   // the browser starts a fling, and the next tap only stops that fling – no
@@ -200,7 +201,7 @@ test.describe("iPhone (app)", () => {
     await touch("touchStart", 200, 600);
     for (let i = 1; i <= 8; i++) {
       await touch("touchMove", 200 - i * 3, 600 - i * 30);
-      await page.waitForTimeout(16);
+      await nextFrame(page);
     }
     await touch("touchEnd", 0, 0);
     await expect.poll(() => scroll.evaluate((state) => state.settled)).toBe(true);
@@ -218,13 +219,13 @@ test.describe("iPhone (app)", () => {
     await touch("touchStart", x, y);
     for (let i = 1; i <= 10; i++) {
       await touch("touchMove", x - i * 15, y);
-      await page.waitForTimeout(16);
+      await nextFrame(page);
     }
     await expect.poll(async () => Math.round((await sidebar(page).boundingBox())!.x)).toBe(-150);
     // Back to the right before letting go: it settles open again.
     for (let i = 1; i <= 10; i++) {
       await touch("touchMove", x - 150 + i * 15, y);
-      await page.waitForTimeout(16);
+      await nextFrame(page);
     }
     await page.waitForTimeout(150);
     await touch("touchEnd", 0, 0);

@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { nextFrame } from "./frame-signals";
 
 // The touch shield of a drawing block (#311, modules/notebooks/ui/ink/touch-shield.tsx):
 // on an iPad the hand rests beside the block while the pen draws. Entered by
@@ -25,7 +26,7 @@ async function swipe(cdp: CDPSession, page: Page, x: number, from: number, to: n
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * i) / 12 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(400);

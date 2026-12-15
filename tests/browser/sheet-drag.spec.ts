@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { nextFrame } from "./frame-signals";
 
 // Sheets on phones (modules/ui/ui/sheet-drag.ts): a dialog with `sheet` rises
 // from the bottom edge with a grab handle and is dragged down to close – by
@@ -31,14 +32,14 @@ async function setup(page: Page) {
 // over the moves, at least 8 ms apart – a 120 Hz screen – then `hold`
 // before letting go): the sheet times its release velocity by the events'
 // own timeStamp (modules/ui/ui/sheet-gesture.ts), so a busy runner that
-// delivers them late does not turn a flick into a pause. The clock starts
-// 100 ms back (after the page's time origin, before now), so no event lies
-// in the future even for a flick sent faster than its 8 ms steps.
+// delivers them late does not turn a flick into a pause. Moves go a frame
+// apart (a flick: at once); the clock starts their span plus 100 ms back, so
+// no event lies in the future however much faster than their steps they go.
 type Point = { x: number; y: number };
 async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, ms = 240, hold = 0 } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const step = Math.max(8, ms / steps);
-  let at = Date.now() - 100;
+  let at = Date.now() - 100 - step * steps;
   const touch = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number; id: number }[]) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints, timestamp: at / 1000 });
   await touch("touchStart", [{ x: from.x, y: from.y, id: 1 }]);
@@ -47,7 +48,7 @@ async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, ms = 
     const y = from.y + ((to.y - from.y) * i) / steps;
     at += step;
     await touch("touchMove", [{ x, y, id: 1 }]);
-    if (ms) await page.waitForTimeout(ms / steps);
+    if (ms) await nextFrame(page);
   }
   if (hold) await page.waitForTimeout(hold);
   at += Math.max(8, hold);

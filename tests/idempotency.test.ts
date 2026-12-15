@@ -122,8 +122,10 @@ test("a handler still running: 409 with Retry-After, then the stored answer", as
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
   let applied = 0;
+  const entered = Promise.withResolvers<void>();
   const slow = I.withIdempotency(async (req: Request) => {
     await req.text();
+    entered.resolve();
     await gate;
     applied++;
     return Response.json({ id: "upload-1", applied });
@@ -131,7 +133,7 @@ test("a handler still running: 409 with Retry-After, then the stored answer", as
   const request = () =>
     new Request("http://localhost/api/upload", { method: "POST", headers: { ...owner.auth, "Idempotency-Key": "upload-key-1" }, body: "file" });
   const first = slow(request());
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await entered.promise;
   const busy = await slow(request());
   assert.equal(busy.status, 409);
   assert.equal(busy.headers.get("Retry-After"), "2");
@@ -415,12 +417,15 @@ test("a large body refused before it is read is still taken in, and the key stay
   const chunk = new Uint8Array(1024 * 1024).fill(7),
     chunks = 32;
   let pulled = 0;
+  let drained = Promise.withResolvers<void>();
   const body = () =>
     new ReadableStream<Uint8Array>(
       {
         pull(controller) {
-          if (pulled % chunks === chunks - 1) controller.close();
-          else controller.enqueue(chunk);
+          if (pulled % chunks === chunks - 1) {
+            controller.close();
+            drained.resolve();
+          } else controller.enqueue(chunk);
           pulled++;
         },
       },
@@ -444,12 +449,13 @@ test("a large body refused before it is read is still taken in, and the key stay
   const refused = await upload(chunks * chunk.length);
   assert.equal(refused.status, 413);
   // The whole body is read (in the background), not just what the pipe held.
-  const until = Date.now() + 5000;
-  while (pulled < chunks && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
+  const late = AbortSignal.timeout(5000);
+  await Promise.race([drained.promise, new Promise((resolve) => late.addEventListener("abort", resolve))]);
   assert.equal(pulled, chunks);
   assert.equal(reads, 0);
   // The refusal kept no key: the same key goes through once the file fits.
   pulled = 0;
+  drained = Promise.withResolvers<void>();
   const accepted = await upload(9 * 1024 * 1024);
   assert.equal(accepted.status, 200);
   assert.equal(reads, 1);

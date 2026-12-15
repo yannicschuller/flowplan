@@ -7,6 +7,8 @@ type StorageState = {
     pruneSoon?: ReturnType<typeof setTimeout>;
     pruning?: boolean;
     unlisten?: () => void;
+    settled?: PromiseWithResolvers<void>;
+    hydrated?: Promise<void>;
   };
 };
 const holder: typeof globalThis & StorageState = globalThis;

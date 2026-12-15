@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { animationsDone } from "./frame-signals";
 
 // A page in the middle (#859, modules/app-shell/ui/center-page.tsx): right-click on a
 // page of a sub-space's overview → "In der Mitte öffnen" → a large window
@@ -28,7 +29,7 @@ async function shoot(page: Page, name: string, project: string) {
   if (!shots) return;
   for (const scheme of ["light", "dark"] as const) {
     await page.evaluate((s) => (document.documentElement.dataset.theme = s), scheme);
-    await page.waitForTimeout(300);
+    await animationsDone(page);
     await page.screenshot({ path: `${shots}/${name}-${project}-${scheme}.png` });
   }
   await page.evaluate(() => (document.documentElement.dataset.theme = "light"));

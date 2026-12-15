@@ -3,6 +3,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { animationsDone } from "./frame-signals";
 
 // #532: one settings screen with one sidebar. The start page (#settings)
 // shows "Konto & Sicherheit", "Dein Setup", the person's storage and AI as
@@ -463,7 +464,7 @@ test("screenshots of the live panels", async ({ browser }, info) => {
         await expect(page.locator('.sv-glance-panel[data-panel="errors"]')).toBeVisible({ timeout: 30_000 });
       }
       await expect(page.locator('.sv-glance-panel[data-panel="ai"]')).toBeVisible({ timeout: 30_000 });
-      await page.waitForTimeout(600);
+      await animationsDone(page);
       await page.locator(".sv-start-instance").scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(dir!, `start-${name}.png`) });
       if (name === "phone-light") {
