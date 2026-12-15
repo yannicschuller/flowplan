@@ -255,7 +255,7 @@ import { dayTitle as journalDayTitle } from "@/modules/journal/journal-title";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
 import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
-import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { useState, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
@@ -1301,8 +1301,8 @@ export default function WorkspaceApp({
     treeMark = useRef<{ row: HTMLElement; mark: string } | null>(null),
     // Whether the last press on a row of the tree was a finger.
     rowPressedByTouch = useRef(false);
-  // A page drag by the handle ends with the workspace (no stray drop marks).
-  useEffect(() => () => treeHandleEnd.current?.(), []);
+  // A page drag by the handle ends with the workspace (no stray drop marks), by the sidebar's ref.
+  const endTreeHandleWithSidebar = useCallback(() => () => treeHandleEnd.current?.(), []);
   // … and with the phone's drawer (#637).
   useLayoutSync(() => {
     if (!mobile) treeHandleEnd.current?.();
@@ -6311,6 +6311,7 @@ export default function WorkspaceApp({
         onClick={() => setMobile(false)}
       />
       <aside
+        ref={endTreeHandleWithSidebar}
         className="sidebar"
         inert={!hydrated}
         tabIndex={mobile ? -1 : undefined}

@@ -1,4 +1,4 @@
-import { test, type APIRequestContext } from "@playwright/test";
+import { test, type APIRequest, type APIRequestContext } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 
 // The instance's AI settings (Administration → KI, modules/ai/settings.ts) are
@@ -31,7 +31,7 @@ export function keepInstanceAi() {
 
 // The demo account administers the instance (POST /api/auth/demo); a
 // context of its own leaves the test's page and its cookies alone.
-async function withAdmin<T>(factory: { newContext: (options: object) => Promise<APIRequestContext> }, baseURL: string, run: (request: APIRequestContext) => Promise<T>) {
+async function withAdmin<T>(factory: Pick<APIRequest, "newContext">, baseURL: string, run: (request: APIRequestContext) => Promise<T>) {
   const request = await factory.newContext({ baseURL, extraHTTPHeaders: { origin: new URL(baseURL).origin, "Accept-Language": "de-DE,de;q=0.9" } });
   try {
     const signIn = await request.post("/api/auth/demo");

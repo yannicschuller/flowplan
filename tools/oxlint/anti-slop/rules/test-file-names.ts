@@ -21,7 +21,7 @@ const bareHelper = new RegExp(
   "u",
 )
 
-function nameKind(name: string, inTestDirectory: boolean) {
+export function nameKind(name: string, inTestDirectory: boolean) {
   if (misnamedTest.test(name)) return "test"
   if (fixtureWord.test(name) && !namedFixture.test(name)) return "fixture"
   if (!inTestDirectory) return undefined

@@ -21,7 +21,9 @@
 //
 // Before running: add every new upstream file under lib/ or components/
 // (top level), and every app/*.css that lib/ or components/ import, to
-// modules.json – the script lists the missing ones and stops.
+// modules.json, and every new upstream file the lint rule
+// anti-slop/test-file-names rejects by name (tests/x-mock.ts) to
+// renames.json – the script lists the missing ones and stops.
 // Result: one merge commit with parents HEAD and the upstream ref,
 // fast-forwarded onto the current branch. With conflicts nothing is changed;
 // the conflicted paths are printed.
@@ -30,7 +32,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { forkPathOf, portList, render, upstreamCss } from "./port-list.mjs";
-import { compareWarnings } from "./move.mjs";
+import { compareWarnings, renameProblems, renamesOf } from "./move.mjs";
 import { closeScratch, movedCommit, openScratch, upstreamSources as sources } from "./moved-tree.mjs";
 
 const argv = process.argv.slice(2);
@@ -63,10 +65,18 @@ if (base === tip) {
 }
 
 const assigned = JSON.parse(readFileSync(path.join(HERE, "modules.json"), "utf8"));
+const renameRecord = JSON.parse(readFileSync(path.join(HERE, "renames.json"), "utf8"));
+const badRenames = renameProblems(renameRecord);
+if (badRenames.length) die(badRenames.join("\n"));
+const renamed = renamesOf(renameRecord);
 // Use the same folder rules and imported CSS detection as the port list.
 // A failed classification must never be treated as a clean merge.
 const importedCss = upstreamCss(tip);
-const missing = [...sources(tip), ...importedCss].filter((file) => forkPathOf(file, assigned, importedCss).unmapped);
+const missing = new Map(); // upstream path → why it has no fork path
+for (const file of [...sources(tip), ...importedCss]) {
+  const why = forkPathOf(file, assigned, importedCss, renamed).unmapped;
+  if (why) missing.set(file, why);
+}
 let report;
 try {
   report = portList({ from: base, to: tip, importedCss });
@@ -74,9 +84,9 @@ try {
   die(`the port list failed: ${e.message}`);
 }
 for (const item of report.items) {
-  if (item.category === "unmapped" && !missing.includes(item.file)) missing.push(item.file);
+  if (item.category === "unmapped" && !missing.has(item.file)) missing.set(item.file, item.note);
 }
-if (missing.length) die(`map these upstream paths in modules.json or move.mjs first:\n  ${missing.join("\n  ")}`);
+if (missing.size) die(`map these upstream paths in modules.json, move.mjs or renames.json first:\n  ${[...missing].map(([file, why]) => `${file}: ${why}`).join("\n  ")}`);
 console.log(render(report, { skipAuto: true }));
 
 const scratch = openScratch();

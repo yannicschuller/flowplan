@@ -290,3 +290,17 @@ test("the moved page properties imports use the actual upstream module", () => {
   assert.match(text, /foldName \} from "@\/modules\/shared\/fold-name"/);
   assert.match(text, /isTagField \} from "@\/modules\/shared\/tag-field"/);
 });
+
+test("a cut out of a renamed file is keyed by its fork path: the import move.mjs re-pointed is redirected", () => {
+  // move.mjs (renames.json) already turned upstream's "./pexels-mock" into "./pexels.test-utils".
+  const split = [{ from: "tests/pexels.test-utils.ts", to: "tests/photos.test-utils.ts", names: ["photo"] }];
+  const source = 'import { EXIF_MARK, photo } from "./pexels.test-utils";\n';
+  assert.equal(redirect("tests/image-library.test.ts", source, split).text, 'import { EXIF_MARK } from "./pexels.test-utils";\nimport { photo } from "./photos.test-utils";\n');
+});
+
+test("redirects.json names fork paths, never an upstream path renames.json renamed", () => {
+  const { redirects } = JSON.parse(readFileSync(".claude/skills/sync-upstream/redirects.json", "utf8"));
+  const { renames } = JSON.parse(readFileSync(".claude/skills/sync-upstream/renames.json", "utf8"));
+  const old = new Set(renames.map((r: { from: string }) => r.from));
+  for (const r of redirects) for (const p of [r.from, r.to, r.implementation, ...(r.importers ?? [])].filter(Boolean)) assert.ok(!old.has(p), `${p} is renamed: use its fork path`);
+});

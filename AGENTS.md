@@ -6,6 +6,7 @@ A fork of `yannicschuller/flowplan` whose sources moved from `lib/` and `compone
 - `pnpm test` runs the boundary check (`tests/module-boundaries.test.ts`). A new violation is fixed, not added to `scripts/modules/boundaries-baseline.json`; an intended one is justified in the commit message. Outside an upstream sync the baseline should only shrink (`node scripts/modules/boundaries.mjs --write-baseline`).
 - Moving or re-implementing upstream code records it in the same commit, so the next sync can find it:
   - whole file to another module → `.claude/skills/sync-upstream/modules.json`
+  - whole file renamed (e.g. a test helper for `anti-slop/test-file-names`) → `.claude/skills/sync-upstream/renames.json`
   - exports cut into another file → `.claude/skills/sync-upstream/redirects.json`
   - declarations re-implemented → `.claude/skills/sync-upstream/rewrites.json`
   - an upstream test file changed or deleted → `.claude/skills/sync-upstream/rewrites.json` (`from` = the test file, `note` = why), then `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <file>`; `tests/upstream-tests.test.ts` fails without them

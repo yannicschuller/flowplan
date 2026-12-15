@@ -40,7 +40,8 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
   // The app's web view: the bridge with addPasskey (apps after 1.0.17).
   const app = await browser.newContext({ baseURL: base, userAgent: IPHONE });
   const links: string[] = [];
-  await app.exposeBinding("__flowplanAddPasskey", (_source, url: string) => { links.push(url); });
+  const arrivals = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];
+  await app.exposeBinding("__flowplanAddPasskey", (_source, url: string) => { arrivals[links.length]?.resolve(url); links.push(url); });
   await app.addInitScript(() => {
     const bridge = Object.freeze({
       platform: "ios",
@@ -71,8 +72,8 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     // The app's own way again – not "Im Browser hinzufügen".
     await expect(page.getByRole("button", { name: "Im Browser hinzufügen" })).toHaveCount(0);
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
-    await expect.poll(() => links.length).toBe(1);
-    const link = new URL(links[0]);
+    const link = new URL(await arrivals[0].promise);
+    expect(links).toHaveLength(1);
     expect(link.origin).toBe(new URL(base!).origin);
     expect(link.pathname).toBe("/passkey-add");
     expect(link.searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -108,7 +109,8 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
 
     // A cancelled sheet: the page frees the button and shows nothing wrong.
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
-    await expect.poll(() => links.length).toBe(2);
+    await arrivals[1].promise;
+    expect(links).toHaveLength(2);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:passkey", { detail: { status: "cancelled" } })));
     await expect(page.getByRole("button", { name: "Passkey hinzufügen" })).toBeEnabled();
     await expect(page.locator(".save-state.error")).toHaveCount(0);
@@ -143,7 +145,8 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
   const MAC_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
   const desktop = await browser.newContext({ baseURL: base, userAgent: MAC_APP });
   const links: string[] = [];
-  await desktop.exposeBinding("__flowplanPasskeyLink", (_source, url: string) => { links.push(url); });
+  const arrivals = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];
+  await desktop.exposeBinding("__flowplanPasskeyLink", (_source, url: string) => { arrivals[links.length]?.resolve(url); links.push(url); });
   await desktop.addInitScript(() => {
     const open = (url: string) => {
       const w: Window & { __flowplanPasskeyLink?: (url: string) => Promise<void> } = window;
@@ -170,9 +173,9 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     const choice = page.getByRole("group", { name: "Wo soll der Passkey liegen?" });
     await expect(choice.getByRole("button", { name: "Nur in dieser App (Touch ID)" })).toBeVisible();
     await choice.getByRole("button", { name: "Im Schlüsselbund (iCloud)" }).click();
-    await expect.poll(() => links.length).toBe(1);
+    const link = new URL(await arrivals[0].promise);
+    expect(links).toHaveLength(1);
     await expect(page.getByText("Im Browser fortfahren …")).toBeVisible();
-    const link = new URL(links[0]);
     expect(link.pathname).toBe("/passkey-add");
     expect([...link.searchParams.keys()]).toEqual(["token"]);
     // The window's own session can ask whether the link was used yet.
@@ -201,7 +204,8 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     // Cancelled in the window: the waiting ends, nothing else changes.
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
     await choice.getByRole("button", { name: "Im Schlüsselbund (iCloud)" }).click();
-    await expect.poll(() => links.length).toBe(2);
+    await arrivals[1].promise;
+    expect(links).toHaveLength(2);
     await page.getByRole("button", { name: "Abbrechen" }).click();
     await expect(page.getByRole("button", { name: "Passkey hinzufügen" })).toBeEnabled({ timeout: 10_000 });
     await expect(page.locator(".passkey-list li")).toHaveCount(1);

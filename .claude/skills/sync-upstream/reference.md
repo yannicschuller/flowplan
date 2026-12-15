@@ -12,7 +12,7 @@ Read from [SKILL.md](SKILL.md) when a step points here.
 | `moved` | `redirects.json` lists the name, or (private helper, marked `private helper, found there`) it is gone from the fork file and present in a redirect's `to` file. | Apply the diff in the `→ fork` file. The old file conflicts when the hunk touches lines HEAD deleted: keep HEAD's side there. |
 | `new-in-split-file` | Upstream added a declaration to a file the fork split, and it uses or sits next to moved declarations. The `hint` names the destination and why (`uses …`, `next to …`). | Belongs with the moved code → port it into the hint file, add the name to that redirect's `names`, fix its new callers' imports. Unrelated → nothing; it stays in the split file. Say which in the report. |
 | `rewritten` | A partial selector matches in `css-partials.json`, or `rewrites.json` lists the name, or (a CSS rule) a CSS entry covers its sheet (`"*"`), its selector or a class prefix it uses: the fork has its own implementation (`to`, `note`). | Read the upstream diff, port its behaviour into the fork's version. Keep the fork's code in any conflict. |
-| `unmapped` | No fork path: a new top-level file not in `modules.json`, a file in a folder with no `FOLDERS` rule in `move.mjs`, or an imported `app/*.css` not in `modules.json`. | Map it (SKILL.md step 2) before merging. |
+| `unmapped` | No fork path: a new top-level file not in `modules.json`, a file in a folder with no `FOLDERS` rule in `move.mjs`, or an imported `app/*.css` not in `modules.json`; or `rename needed`: a new upstream file whose fork path the lint rule `anti-slop/test-file-names` rejects (`tests/x-mock.ts`), not yet in `renames.json`. | Map it (SKILL.md step 2) before merging. |
 | `gone` | The fork deleted the file or declaration and no provenance file says where it went. | Search the fork for the name (`git grep -n '<name>' -- modules`). Found → add the missing record (`redirects.json` or `rewrites.json`) and port. Not found and the change matters (a bug fix, a behaviour change) → ask the owner. |
 | `other` | A file that is neither code nor CSS: its fork path, and a note when it has one (also a style sheet postcss cannot read). | Nothing, except: `package-lock.json` → lockfile step; a file "the fork deleted" → check it should stay deleted; `locales/*` → `pnpm run i18n` must leave `locales/` unchanged after the merge. |
 
@@ -62,11 +62,11 @@ SCRATCH=$(mktemp -d)
 moved() { # <rev> <name> → sha of <rev> after move.mjs and redirect-imports.mjs
   dir="$SCRATCH/$2"
   git worktree add -q --detach "$dir" "$1"
-  git ls-tree -r --name-only "$1" -- lib components app > "$dir.files"
-  # modules.json filtered to files this revision has (move.mjs refuses entries for missing files)
-  node -e 'const fs=require("fs");const [m,f,o]=process.argv.slice(1);const t=new Set(fs.readFileSync(f,"utf8").split("\n"));const a=JSON.parse(fs.readFileSync(m,"utf8"));fs.writeFileSync(o,JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k])=>t.has(k)))))' \
-    "$REPO/.claude/skills/sync-upstream/modules.json" "$dir.files" "$dir.map.json"
-  (cd "$dir" && node "$REPO/.claude/skills/sync-upstream/move.mjs" --repo . --map "$dir.map.json" --all >/dev/null \
+  git ls-tree -r --name-only "$1" > "$dir.files"
+  # modules.json and renames.json filtered to files this revision has (move.mjs refuses entries for missing files)
+  node -e 'const fs=require("fs");const [m,r,f,o,ro]=process.argv.slice(1);const t=new Set(fs.readFileSync(f,"utf8").split("\n"));const a=JSON.parse(fs.readFileSync(m,"utf8"));fs.writeFileSync(o,JSON.stringify(Object.fromEntries(Object.entries(a).filter(([k])=>t.has(k)))));fs.writeFileSync(ro,JSON.stringify({renames:JSON.parse(fs.readFileSync(r,"utf8")).renames.filter((x)=>t.has(x.from))}))' \
+    "$REPO/.claude/skills/sync-upstream/modules.json" "$REPO/.claude/skills/sync-upstream/renames.json" "$dir.files" "$dir.map.json" "$dir.renames.json"
+  (cd "$dir" && node "$REPO/.claude/skills/sync-upstream/move.mjs" --repo . --map "$dir.map.json" --renames "$dir.renames.json" --all >/dev/null \
     && node "$REPO/.claude/skills/sync-upstream/redirect-imports.mjs" --repo . --map "$REPO/.claude/skills/sync-upstream/redirects.json" >&2 \
     && git add -A && git -c user.name=sync -c user.email=sync@invalid commit -q --no-verify -m "moved $1" \
     && git rev-parse HEAD)
@@ -155,6 +155,7 @@ Found in review, not on upstream today, left as they are. If a sync shows one, f
 - A glob that names no tracked file is rewritten as a plain path, so after the move it may match a file it did not match before.
 - The exact-match rule may stop the run on a shell glob (the shell skips hidden files) or on a negated pattern.
 - Sync compares the mover's warnings of base and tip as text: a warning in a file upstream renamed shows as new.
+- A file `renames.json` renames outside `lib/`, `components/` and `app/` is found by specifier (`./pexels-mock`, resolved) and by its full path (`tests/pexels-mock.ts`, with or without the extension, after `./`, `../`, `/` or `@/`); a bare file name (`pexels-mock.ts` in prose) stays.
 
 ## Known limits in upstream's tests
 

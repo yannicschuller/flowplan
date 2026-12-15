@@ -25,6 +25,17 @@ await import("../../modules/api/data-steps");
 // Registers how worker threads start (modules/platform/job-worker-registry.ts).
 await import("../../modules/api/job-worker-start");
 
+type Reply = {
+  ok?: boolean;
+  allowed?: boolean;
+  ran?: boolean;
+  term?: number | null;
+  instances?: { id: string; leader: boolean }[];
+  self?: string;
+  stopped?: boolean;
+  error?: string;
+};
+
 const say = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
 onLeadership((leader) => say({ leader }));
 await startBus();
@@ -36,7 +47,7 @@ const alive = setInterval(() => {}, 1000);
 for await (const line of createInterface({ input: process.stdin })) {
   if (!line.trim()) continue;
   const command = JSON.parse(line) as { op: string; key?: string; client?: string; update?: string; max?: number; window?: number; id?: number; name?: string; ms?: number };
-  const reply = (data: object) => say({ id: command.id, ...data });
+  const reply = (data: Reply) => say({ id: command.id, ...data });
   try {
     switch (command.op) {
       case "watch":

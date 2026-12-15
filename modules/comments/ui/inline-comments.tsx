@@ -258,6 +258,13 @@ function DocumentComments({
       setCommentHighlights(editor, [...threads, pending], draft.threadId);
     } else setCommentHighlights(editor, threads, marginMode || open || (popoverMode && floating) ? active : null);
   }, [editor, threads, active, open, marginMode, popoverMode, floating, draft, pageId, rowId, userId]);
+  // Comments hidden meanwhile (#794): the passages lose their highlights, unless the editor leaves the page.
+  useSubscription(() => {
+    if (!editor) return () => {};
+    return () => {
+      if (!editor.isDestroyed && editor.view.dom.isConnected) setCommentHighlights(editor, [], null);
+    };
+  }, [editor]);
   useSubscription(() => {
     const readLink = () => {
       const threadId = linkedThreadId(pageId, rowId);

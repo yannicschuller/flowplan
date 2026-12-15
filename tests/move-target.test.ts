@@ -1,13 +1,14 @@
-// Fork paths of .claude/skills/sync-upstream/move.mjs: targetOf, and a modules.json entry
-// for one file inside a FOLDERS folder winning over the folder rule – as a
-// unit and in a real run of the tool on a scratch repository.
+// Fork paths of .claude/skills/sync-upstream/move.mjs: targetOf, a modules.json entry
+// for one file inside a FOLDERS folder winning over the folder rule, and
+// renames.json (a whole upstream file the fork renamed) – as a unit and in a
+// real run of the tool on a scratch repository.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { compareWarnings, plannedTreeProblems, targetOf } from "../.claude/skills/sync-upstream/move.mjs";
+import { compareWarnings, plannedTreeProblems, renameProblems, renamesOf, targetOf } from "../.claude/skills/sync-upstream/move.mjs";
 import { forkPathOf } from "../.claude/skills/sync-upstream/port-list.mjs";
 
 const MOVE = path.resolve(".claude/skills/sync-upstream/move.mjs");
@@ -430,4 +431,126 @@ test("an untracked file at a destination stops the move before the first rename"
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// renames.json: a whole upstream file the fork renamed (anti-slop/test-file-names: tests/pexels-mock.ts → tests/pexels.test-utils.ts).
+const RENAMES = { renames: [{ from: "tests/pexels-mock.ts", to: "tests/pexels.test-utils.ts", note: "anti-slop/test-file-names" }] };
+const PEXELS = {
+  "lib/image.ts": "export const image = 1;\n",
+  "tests/pexels-mock.ts": 'import { image } from "../lib/image";\nexport const pexelsMock = () => image;\n',
+  // An upstream test of the new image provider: its import, its comment and a path string name the old path.
+  "tests/image-library-providers.test.ts":
+    '// The providers are local mocks (tests/pexels-mock.ts), never the network.\nimport { pexelsMock } from "./pexels-mock";\nimport { readFileSync } from "node:fs";\nexport const src = readFileSync("tests/pexels-mock.ts", "utf8");\nexport const lazy = () => import("./pexels-mock.ts");\nexport const other = "tests/pexels-mock-extra.ts";\nexport const m = pexelsMock;\n',
+  "tests/helpers/deep.ts": 'export { pexelsMock } from "../pexels-mock";\n',
+};
+const renamedRepo = (files: Record<string, string>, renames: typeof RENAMES = RENAMES) => {
+  const dir = scratchRepo(files, { "lib/image.ts": "media" });
+  writeFileSync(path.join(dir, "renames.json"), JSON.stringify(renames));
+  return dir;
+};
+
+test("a renamed upstream file moves to its fork path, and upstream's imports and path mentions of the old path follow", () => {
+  const dir = renamedRepo(PEXELS);
+  try {
+    const out = run(dir);
+    assert.match(out, /\(1 renamed by renames\.json\)/);
+    assert.match(out, /self-check \(after the move\): 0 unresolved/);
+    assert.ok(!existsSync(path.join(dir, "tests/pexels-mock.ts")));
+    assert.match(readFileSync(path.join(dir, "tests/pexels.test-utils.ts"), "utf8"), /from "\.\.\/modules\/media\/image"/);
+    assert.equal(
+      readFileSync(path.join(dir, "tests/image-library-providers.test.ts"), "utf8"),
+      '// The providers are local mocks (tests/pexels.test-utils.ts), never the network.\nimport { pexelsMock } from "./pexels.test-utils";\nimport { readFileSync } from "node:fs";\nexport const src = readFileSync("tests/pexels.test-utils.ts", "utf8");\nexport const lazy = () => import("./pexels.test-utils.ts");\nexport const other = "tests/pexels-mock-extra.ts";\nexport const m = pexelsMock;\n',
+    );
+    assert.match(readFileSync(path.join(dir, "tests/helpers/deep.ts"), "utf8"), /from "\.\.\/pexels\.test-utils"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a regex of the old path follows the rename; a vendored file with the same relative name stays", () => {
+  const dir = renamedRepo({
+    ...PEXELS,
+    "tests/select.test.ts": 'export const only = /^tests\\/pexels-mock\\.ts$/;\nexport const stem = /tests\\/pexels-mock$/;\n',
+    "vendor/pkg/index.ts": 'import { v } from "./tests/pexels-mock";\nexport const x = v;\n',
+    "vendor/pkg/tests/pexels-mock.ts": "export const v = 1;\n",
+  });
+  try {
+    run(dir);
+    assert.equal(
+      readFileSync(path.join(dir, "tests/select.test.ts"), "utf8"),
+      'export const only = /^tests\\/pexels\\.test-utils\\.ts$/;\nexport const stem = /tests\\/pexels\\.test-utils$/;\n',
+    );
+    assert.equal(readFileSync(path.join(dir, "vendor/pkg/index.ts"), "utf8"), 'import { v } from "./tests/pexels-mock";\nexport const x = v;\n');
+    assert.ok(existsSync(path.join(dir, "vendor/pkg/tests/pexels-mock.ts")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a rename that would merge two keys of a JSON object stops the move", () => {
+  const json = `${JSON.stringify({ "tests/pexels-mock.ts": 1, "tests/pexels.test-utils.ts": 2 }, null, 2)}\n`;
+  fails({ ...PEXELS, "tests/paths.json": json, "renames.json": JSON.stringify(RENAMES) }, { "lib/image.ts": "media" }, /tests\/paths\.json: the rename turns two keys into one \(tests\/pexels-mock\.ts\)/, "tests/pexels-mock.ts");
+});
+
+test("an upstream edit to a renamed file merges into the fork's renamed file", () => {
+  // The sync's three-way merge: the merge base and the upstream tip moved with the same renames, the fork renamed and edited the file.
+  const v1 = 'export const pexelsMock = () => 1;\n\nexport const photo = (id: number) => id;\n';
+  const dir = renamedRepo({ "lib/image.ts": "export const image = 1;\n", "tests/pexels-mock.ts": v1, "tests/a.test.ts": 'import { photo } from "./pexels-mock";\nexport const p = photo;\n' });
+  try {
+    git(dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "upstream base");
+    const upstreamBase = git(dir, "rev-parse", "HEAD").trim();
+    // Upstream's tip: a new line in the helper and a new test importing the old path.
+    writeFileSync(path.join(dir, "tests/pexels-mock.ts"), v1.replace("=> id;", "=> id * 2;"));
+    writeFileSync(path.join(dir, "tests/b.test.ts"), 'import { pexelsMock } from "./pexels-mock";\nexport const b = pexelsMock;\n');
+    git(dir, "add", "tests"); // renames.json stays untracked, as in the scratch folder of moved-tree.mjs
+    git(dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "upstream tip");
+    const upstreamTip = git(dir, "rev-parse", "HEAD").trim();
+    const movedAt = (rev: string, branch: string) => {
+      git(dir, "checkout", "-q", "-B", branch, rev);
+      run(dir);
+      git(dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", `moved ${branch}`);
+      return git(dir, "rev-parse", "HEAD").trim();
+    };
+    const movedBase = movedAt(upstreamBase, "moved-base");
+    const movedTip = movedAt(upstreamTip, "moved-tip");
+    // The fork: the moved base, its own edit of the renamed file.
+    git(dir, "checkout", "-q", "-B", "fork", movedBase);
+    writeFileSync(path.join(dir, "tests/pexels.test-utils.ts"), readFileSync(path.join(dir, "tests/pexels.test-utils.ts"), "utf8").replace("=> 1;", "=> 2;"));
+    git(dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "fork edit");
+    const tree = git(dir, "merge-tree", "--write-tree", `--merge-base=${movedBase}`, "fork", movedTip).trim().split("\n")[0];
+    assert.equal(git(dir, "show", `${tree}:tests/pexels.test-utils.ts`), "export const pexelsMock = () => 2;\n\nexport const photo = (id: number) => id * 2;\n");
+    assert.match(git(dir, "show", `${tree}:tests/b.test.ts`), /from "\.\/pexels\.test-utils"/);
+    assert.throws(() => git(dir, "show", `${tree}:tests/pexels-mock.ts`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a rename onto a path that exists is a collision and moves nothing", () => {
+  fails(
+    { ...PEXELS, "tests/pexels.test-utils.ts": "export const x = 1;\n", "renames.json": JSON.stringify(RENAMES) },
+    { "lib/image.ts": "media" },
+    /collision: tests\/pexels-mock\.ts → tests\/pexels\.test-utils\.ts \(already exists\)/,
+    "tests/pexels-mock.ts",
+  );
+});
+
+test("a renames record that renames twice, chains, lands in upstream's layout or names nothing stops the move", () => {
+  const record = (...renames: { from: string; to: string; note?: string }[]) => JSON.stringify({ renames: renames.map((r) => ({ note: "why", ...r })) });
+  for (const [renames, error] of [
+    [record({ from: "tests/pexels-mock.ts", to: "tests/a.test-utils.ts" }, { from: "tests/pexels-mock.ts", to: "tests/b.test-utils.ts" }), /tests\/pexels-mock\.ts is renamed twice/],
+    [record({ from: "tests/pexels-mock.ts", to: "tests/helpers/deep.ts" }, { from: "tests/helpers/deep.ts", to: "tests/deep.test-utils.ts" }), /tests\/pexels-mock\.ts → tests\/helpers\/deep\.ts is itself renamed/],
+    [record({ from: "tests/pexels-mock.ts", to: "lib/pexels.ts" }), /lands in upstream's layout/],
+    [record({ from: "tests/pexels-mock.ts", to: "/tmp/photo.ts" }), /must be repository-relative paths/],
+    [record({ from: "tests/pexels-mock.ts", to: "tests/../photo.ts" }), /must be repository-relative paths/],
+    [record({ from: "tests/gone-mock.ts", to: "tests/gone.test-utils.ts" }), /renames\.json names tests\/gone-mock\.ts, which is neither tracked nor already renamed/],
+    [record({ from: "tests/pexels-mock.ts", to: "tests/pexels.test-utils.ts", note: " " }), /every entry needs from, to and a note/],
+  ] as const)
+    fails({ ...PEXELS, "renames.json": renames }, { "lib/image.ts": "media" }, error, "tests/pexels-mock.ts");
+});
+
+test("renameProblems and renamesOf read the record", () => {
+  assert.deepEqual(renameProblems(RENAMES), []);
+  assert.deepEqual([...renamesOf(RENAMES)], [["tests/pexels-mock.ts", "tests/pexels.test-utils.ts"]]);
+  assert.deepEqual(renameProblems({ renames: [{ from: "a", to: "b", note: "x" }, { from: "c", to: "b", note: "x" }] }), ["renames.json: a + c → b"]);
 });

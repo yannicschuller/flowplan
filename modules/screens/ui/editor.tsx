@@ -149,7 +149,6 @@ import {
   commentMarkedNodeView,
   inlineCommentExtension,
   pendingCommentMoves,
-  setCommentHighlights,
 } from "@/modules/comments/inline-comment-plugin";
 import { InlineComments } from "@/modules/comments/ui/inline-comments";
 import { EditableCodeBlock } from "@/modules/documents/ui/code-block";
@@ -186,7 +185,7 @@ import { useTagOptions } from "@/modules/document-model/ui/tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
-import { Fragment, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import * as Y from "yjs";
@@ -1621,10 +1620,6 @@ function TiptapSession({
       .run();
     setSyncedPicker(null);
   }
-  // Comments hidden meanwhile (#794): the passages lose their highlights.
-  useEffect(() => {
-    if (!commentsShown && editor) setCommentHighlights(editor, [], null);
-  }, [commentsShown, editor]);
   // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
   // node views as it unmounts, while the editor is still alive (it is
   // destroyed a tick later) – ProseMirror then draws the whole old document

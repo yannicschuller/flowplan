@@ -394,6 +394,8 @@ async function withHomeLayout(ctx: SceneContext, widgets: JsonValue[], show: () 
   await turn;
 }
 
+type MonitoringPoint = Record<string, JsonValue>;
+
 // Überwachung's overview as on a busy instance: the server's own answer
 // with the key figures' numbers and trends replaced (deterministic).
 async function busyMonitoring(page: Page) {
@@ -404,12 +406,12 @@ async function busyMonitoring(page: Page) {
     d.collecting = { ...d.collecting, enabled: true, since: 0 };
     d.kpis = { ...d.kpis, active24h: 83, activeNow: 16, activeToday: 74 };
     const people = wave(24, 30, 18);
-    d.active = (d.active?.length ? d.active : people.map((_, i) => ({ at: i }))).slice(-24).map((p: object, i: number) => ({ ...p, people: people[i] }));
+    d.active = (d.active?.length ? d.active : people.map((_, i) => ({ at: i }))).slice(-24).map((p: MonitoringPoint, i: number) => ({ ...p, people: people[i] }));
     d.storage = { ...d.storage, total: 1.8 * 1024 ** 3, weekDelta: 1.1 * 1024 ** 3, disk: { free: 77 * 1024 ** 3, total: 100 * 1024 ** 3 } };
     const sent = wave(7, 22, 9);
-    d.deliveries = { failed: 0, days: d.deliveries.days.map((x: object, i: number) => ({ ...x, webhooks: sent[i], push: 0, mail: 0 })) };
+    d.deliveries = { failed: 0, days: d.deliveries.days.map((x: MonitoringPoint, i: number) => ({ ...x, webhooks: sent[i], push: 0, mail: 0 })) };
     const tokens = wave(14, 46_000, 20_000);
-    d.ai = { ...d.ai, days: d.ai.days.map((x: object, i: number) => ({ ...x, tokensIn: Math.round(tokens[i] * 0.8), tokensOut: Math.round(tokens[i] * 0.2), requests: 12 + (i % 4) })) };
+    d.ai = { ...d.ai, days: d.ai.days.map((x: MonitoringPoint, i: number) => ({ ...x, tokensIn: Math.round(tokens[i] * 0.8), tokensOut: Math.round(tokens[i] * 0.2), requests: 12 + (i % 4) })) };
     d.health = { ...d.health, ai: { ...d.health.ai, enabled: true } };
     d.errorsDay = { errors: 0, previous: { errors: 2 }, requests: 117_903, hourly: Array.from({ length: 24 }, () => 0) };
     await route.fulfill({ response, json: d });

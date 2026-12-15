@@ -100,3 +100,23 @@ test("upstream-tests.json is of the last upstream merge", (t) => {
   if (!reviewed) return t.skip("a shallow clone");
   assert.equal(readLedger().reviewed, reviewed, "run node .claude/skills/sync-upstream/upstream-tests.mjs --write after the merge");
 });
+
+test("renamed upstream test files are tracked under their fork path, and their names pass the lint rule", async () => {
+  const { existsSync, readFileSync } = await import("node:fs");
+  const { renameProblems } = await import("../.claude/skills/sync-upstream/move.mjs");
+  const { misnamed } = await import("../.claude/skills/sync-upstream/test-file-names.mjs");
+  const record = JSON.parse(readFileSync(".claude/skills/sync-upstream/renames.json", "utf8"));
+  assert.deepEqual(renameProblems(record), []);
+  const ledger = readLedger();
+  const rewritten = new Set(readRewrites().map((r: { from: string }) => r.from));
+  for (const { from, to } of record.renames) {
+    assert.ok(existsSync(to), `${to} (renamed from ${from}) is missing`);
+    assert.equal(misnamed(to, readFileSync(to, "utf8")), undefined, `${to} breaks anti-slop/test-file-names`);
+    assert.ok(!existsSync(from), `${from} is renamed to ${to} but still exists`);
+    if (!from.startsWith("tests/")) continue;
+    // Keyed by the fork path, so a fork edit of the renamed file is compared with upstream's.
+    assert.ok(!(from in ledger.files) && !(from in ledger.accepted), `upstream-tests.json still keys ${from}: run upstream-tests.mjs --write`);
+    assert.ok(to in ledger.files, `upstream-tests.json has no ${to}: run upstream-tests.mjs --write`);
+    assert.ok(!rewritten.has(from), `rewrites.json records ${from}: record its content change under ${to}`);
+  }
+});
