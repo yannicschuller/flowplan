@@ -82,8 +82,8 @@ const sourceLocation = {
 // esbuild's split chunks only as `default`. A small ES module in between names
 // them, read from the package itself.
 const isCommonJs = (file) => {
-  if (/\.cjs$/.test(file)) return true;
-  if (!/\.js$/.test(file)) return false;
+  if (file.endsWith(".cjs")) return true;
+  if (!file.endsWith(".js")) return false;
   for (let dir = dirname(file); dir !== dirname(dir); dir = dirname(dir)) {
     const manifest = join(dir, "package.json");
     if (existsSync(manifest)) return JSON.parse(readFileSync(manifest, "utf8")).type !== "module";

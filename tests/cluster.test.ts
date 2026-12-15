@@ -89,7 +89,7 @@ test("liveness answers without the database; readiness checks it and turns 503 w
   const { readinessRequires } = await import("../modules/platform/cluster/health");
   assert.deepEqual([...readinessRequires({})].sort(), ["database", "objectStorage", "redis"]);
   assert.deepEqual([...readinessRequires({ FLOWPLAN_READY_REQUIRE: "database, objectStorage" })], ["database", "objectStorage"]);
-  const live = await (await import("../app/api/health/live/handler")).GET();
+  const live = (await import("../app/api/health/live/handler")).GET();
   assert.equal(live.status, 200);
   const { GET: ready } = await import("../app/api/health/ready/handler");
   const { openingState, startOpening } = await import("../modules/platform/db-driver");

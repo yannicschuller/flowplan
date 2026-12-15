@@ -69,8 +69,8 @@ const linkFor = (email: string) =>
   });
 
 let server: ChildProcess | null = null;
-test.beforeAll(async ({}, info) => {
-  if (!process.env.FLOWPLAN_DATA_DIR || info.project.name !== "desktop") return;
+test.beforeAll(async () => {
+  if (!process.env.FLOWPLAN_DATA_DIR || test.info().project.name !== "desktop") return;
   test.setTimeout(120_000);
   server = spawn(process.execPath, ["scripts/e2e-server.mjs"], {
     env: {

@@ -2,7 +2,7 @@
 // cleaning titles, the prompt with the content as delimited data, one model
 // call per request, the feature switch (following "write" while unset),
 // editors only, pages closed to the AI, guests, the quota and the
-// on-device prompt. Stub provider (tests/helpers/ai-mock.ts) – no real
+// on-device prompt. Stub provider (tests/helpers/ai.test-utils.ts) – no real
 // model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +28,7 @@ const { instanceAiSettings, userAiSettings } = await import("../modules/ai/setti
 const { withFeatureDefaults } = await import("../modules/shared/features");
 const { aiStatus } = await import("../modules/ai/resolve");
 const quota = await import("../modules/ai/quota");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 

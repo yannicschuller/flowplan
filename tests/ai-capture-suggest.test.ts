@@ -1,7 +1,7 @@
 // Quick capture suggestions (modules/ai/capture-suggest.ts): databases of a
 // workspace where the AI may not run for the person – e.g. one they are a
 // guest in while "no AI for guests" is set – never reach the model, also
-// when they are not the first candidate. Stub provider (tests/helpers/ai-mock.ts).
+// when they are not the first candidate. Stub provider (tests/helpers/ai.test-utils.ts).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -19,7 +19,7 @@ const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
 const { suggestCapture, checkDeviceSuggestion } = await import("../modules/ai/capture-suggest");
 const { resolveAi } = await import("../modules/ai/resolve");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 
 async function person(name: string): Promise<Identity> {

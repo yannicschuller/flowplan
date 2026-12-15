@@ -33,7 +33,7 @@ import { BYBLOCK, BYLAYER, DWG_READABLE, INK, aciColor, drawingUnit, dwgVersion,
 import { buildScene, initialVisibility, layerCounts, setAllLayers, shownBatches, shownBounds, shownTexts, toggleLayer, type DrawingScene } from "../modules/viewers/drawing-scene";
 import { decodeDxf, isBinaryDxf, readDxf } from "../modules/viewers/drawing-dxf";
 import { readDwgDatabase } from "../modules/viewers/drawing-dwg";
-import { dxfPlan, fakeDwg } from "./helpers/drawing-fixtures";
+import { dxfPlan, fakeDwg } from "./helpers/drawing.fixture";
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
 const nearPt = (a: Pt, b: Pt, eps = 1e-6) => near(a.x, b.x, eps) && near(a.y, b.y, eps);

@@ -18,7 +18,7 @@ delete process.env.FLOWPLAN_AI;
 const { one, all } = await import("../modules/platform/db");
 const { drainWorkflows } = await import("../modules/workflows/queue");
 const { envLimits, workflowLimits } = await import("../modules/platform/limits");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const { act, get, owner, node, chain, workflow, runsOf, manual } = await import("./helpers/workflow-setup");
 
 const admin = { ...owner, isAdmin: true };

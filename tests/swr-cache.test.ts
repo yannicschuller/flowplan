@@ -135,7 +135,7 @@ test("policies: journals and PIN pages never, encrypted spaces only in memory", 
   assert.equal(pageCachePolicy({ ...page("note", { parent_id: "day" }) } as never, pages), "none");
   assert.equal(pageCachePolicy({ ...page("e"), encrypted: { spaceId: "x" } } as never), "memory");
   assert.equal(pageCachePolicy({ ...page("e2", { space_id: "enc" }) } as never, [], ["enc"]), "memory");
-  assert.equal(pageCachePolicy({ ...page("big", { kind: "database" }), rows: new Array(301).fill({}) } as never), "memory", "large databases stay in memory");
+  assert.equal(pageCachePolicy({ ...page("big", { kind: "database" }), rows: Array.from({ length: 301 }, () => ({})) } as never), "memory", "large databases stay in memory");
   // Records follow their database; none without a kept copy of it.
   const cache = createSwrCache({ storage: memoryStorage() });
   cache.scope("u1");

@@ -117,7 +117,7 @@ Every entry point that opens the database loads the file first:
 |---|---|
 | Start server (`pnpm dev`, `pnpm start`, the standalone `server.js`, each process of `scripts/processes.mjs`) | `instrumentation.ts`, before `startInstance` and before the `!primary` return |
 | the tests (`pnpm test`, `test:db`, `fuzz`, children started with `cleanup.mjs`) | `tests/helpers/cleanup.mjs`: loads the file when the database opens |
-| test children without `cleanup.mjs` | `tests/helpers/cluster-instance.ts`, `process-worker.ts`, `workflow-instance.ts`, `migrate-fixture.ts` |
+| test children without `cleanup.mjs` | `tests/helpers/cluster-instance.ts`, `process-worker.ts`, `workflow-instance.ts`, `migrate.fixture.ts` |
 | scripts | `scripts/marketplace-official.mjs`, `push-relay-key.mjs`, `db-pg-schema.mjs`, `db-bench.mjs`, `bench-import.ts` |
 
 Worker threads (`platform/worker-pool.ts`, see "Worker jobs") read on a connection of their own
@@ -168,7 +168,7 @@ the registration and needs none. The entry imports the job list itself.
 |---|---|
 | Start server (`pnpm dev`, `pnpm start`, the standalone `server.js` of the image, each process of `scripts/processes.mjs`) | `instrumentation.ts`, next to the data steps, before `startInstance` and before the `!primary` return |
 | the tests (`pnpm test`, `test:db`, `fuzz`, children started with `cleanup.mjs`) | `tests/helpers/cleanup.mjs`, in the test's main thread |
-| test children without `cleanup.mjs` | `tests/helpers/cluster-instance.ts`, `process-worker.ts`, `workflow-instance.ts`, `migrate-fixture.ts` |
+| test children without `cleanup.mjs` | `tests/helpers/cluster-instance.ts`, `process-worker.ts`, `workflow-instance.ts`, `migrate.fixture.ts` |
 | scripts | `scripts/bench-import.ts`, `marketplace-official.mjs`, `push-relay-key.mjs`, `db-pg-schema.mjs`, `db-bench.mjs` |
 
 Every file that loads `modules/api/data-steps.ts` reaches the senders of

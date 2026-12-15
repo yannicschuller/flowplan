@@ -16,7 +16,7 @@ const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
 const { relatedPages, similarTitles, titleSimilarity, normalizeTitle } = await import("../modules/documents/related-pages");
 const { processEmbeddings } = await import("../modules/ai/semantic");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { AiInstanceSettings } from "../modules/ai/settings";
 import { createdResult } from "./helpers/created-result";

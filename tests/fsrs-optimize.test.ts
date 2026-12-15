@@ -184,7 +184,7 @@ test("too little to learn from: only w0–w3 are initialised (fewer than 8: the 
   const result = optimize(cards);
   assert.deepEqual(result.weights.slice(4), DEFAULT_WEIGHTS.slice(4));
   assert.ok(result.weights[2] > DEFAULT_WEIGHTS[2], "always remembered after two days: more stable than the default");
-  assert.deepEqual([...result.weights.slice(0, 4)].sort((a, b) => a - b), result.weights.slice(0, 4), "in order of the ratings");
+  assert.deepEqual(result.weights.slice(0, 4).sort((a, b) => a - b), result.weights.slice(0, 4), "in order of the ratings");
   assert.equal(result.after.items, MIN_ITEMS - 1);
   const few = optimize(cards.slice(0, MIN_START - 1));
   assert.deepEqual(few.weights, [...DEFAULT_WEIGHTS]);

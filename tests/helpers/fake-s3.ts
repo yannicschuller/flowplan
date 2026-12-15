@@ -50,7 +50,7 @@ export async function startFakeS3(): Promise<FakeS3> {
       const url = new URL(req.url || "", "http://x");
       const path = decodeURIComponent(url.pathname);
       requests.push(`${req.method} ${path}${url.search}`);
-      if (!/^AWS4-HMAC-SHA256 /.test(String(req.headers.authorization))) {
+      if (!String(req.headers.authorization).startsWith("AWS4-HMAC-SHA256 ")) {
         res.writeHead(403).end();
         return undefined;
       }

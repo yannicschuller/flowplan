@@ -2006,7 +2006,7 @@ SQLite **und** PostgreSQL 16 (bestehender `postgres`-Job in
   alt, Wiederholung same/other, nur Token); E-Mail nicht auf der Allowlist,
   `authenticated=fail`; KI: `aiMayRead`-Sperren, Klassifikation außerhalb der
   Liste → `unclear`, Prompt-Injection-Korpus ändert keine Aktion (Mock).
-  KI über `tests/helpers/ai-mock.ts`, HTTP über lokalen Testserver mit
+  KI über `tests/helpers/ai.test-utils.ts`, HTTP über lokalen Testserver mit
   `FLOWPLAN_WORKFLOW_HTTP_ALLOW_PRIVATE` nur im Test.
 - *Gleichzeitigkeit* (`tests/cluster-concurrency.test.ts`-Muster): 4
   parallele Worker, 500 Läufe mit internen Schritten → jeder Effekt genau

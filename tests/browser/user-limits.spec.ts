@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 // Admins set limits per person (and defaults for everyone); the person sees
 // them in the settings and the language chosen in the profile sticks.
-test("limits per person, shown to the person, and a fixed language", async ({ page, browser }, info) => {
+test("limits per person, shown to the person, and a fixed language", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.setTimeout(150_000);
   const errors: string[] = [];

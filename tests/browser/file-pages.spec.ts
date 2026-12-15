@@ -10,7 +10,7 @@ import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
 // Files are dragged from a computer onto the sidebar that stays in view:
 // the wide window.
-test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Dragging files from the computer onto the sidebar: desktop."));
+test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "Dragging files from the computer onto the sidebar: desktop."));
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");

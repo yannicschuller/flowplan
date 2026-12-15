@@ -1,6 +1,6 @@
 // Flashcards phase 3b (docs/specs/flashcards.md §8.1, §8.2): Anki packages
 // in the legacy (collection.anki2) and the new format (anki21b, zstd and
-// protobuf), built in the test (tests/helpers/anki-fixture.ts); note types
+// protobuf), built in the test (tests/helpers/anki.fixture.ts); note types
 // → card types, fields → sides, sanitised HTML, media and their limits,
 // decks → databases with a "Deck" property, the learning state replayed
 // through FSRS for the person importing, and the .apkg export read back.
@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
-import { ankiPackage, sampleFixture, BASIC, CLOZE, OCCLUSION, REVERSED, TYPED, VOCAB, PNG } from "./helpers/anki-fixture";
+import { ankiPackage, sampleFixture, BASIC, CLOZE, OCCLUSION, REVERSED, TYPED, VOCAB, PNG } from "./helpers/anki.fixture";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-anki-"));

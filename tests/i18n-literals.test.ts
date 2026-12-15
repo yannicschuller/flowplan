@@ -83,7 +83,7 @@ test("server messages with values have an English version", async () => {
     walk(ast(file), (node) => {
       if (node.type !== "NewExpression") return;
       const callee = node.callee as Node & { name?: string };
-      if (callee.type !== "Identifier" || !/Error$/.test(callee.name!)) return;
+      if (callee.type !== "Identifier" || !callee.name!.endsWith("Error")) return;
       for (const arg of node.arguments as Node[]) {
         if (arg.type !== "TemplateLiteral") continue;
         const quasis = arg.quasis as { value: { cooked: string } }[];

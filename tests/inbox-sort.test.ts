@@ -4,7 +4,7 @@
 // server's checks – the person's own inbox, writable destinations, no
 // encrypted spaces, no locked pages, no record changed meanwhile –, the
 // version kept when the AI's text is taken, undo, the capped history and
-// the AI suggestion against a stub provider (tests/helpers/ai-mock.ts).
+// the AI suggestion against a stub provider (tests/helpers/ai.test-utils.ts).
 import { z } from "zod";
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ const { HISTORY_MAX } = await import("../modules/capture/inbox-sort-match");
 const { suggestInboxSort } = await import("../modules/ai/inbox-sort");
 const { replaceRowDocument } = await import("../modules/document-model/row-document");
 const { undoFor } = await import("../modules/app-shell/undo");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 

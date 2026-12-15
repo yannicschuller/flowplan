@@ -18,7 +18,7 @@ const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
 const { semanticNeighbours, toVector } = await import("../modules/ai/semantic");
 const { relatedPages } = await import("../modules/documents/related-pages");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 
 async function person(name: string): Promise<Identity> {

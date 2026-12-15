@@ -21,7 +21,6 @@ const HTML =
   '<ul data-type="taskList">' +
   item("Anderes", true) +
   "</ul><p>Ende</p>";
-const ALL = ["Milch", "Koffer", "Socken", "Hemden", "Brot", "Eier", "Anderes"];
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });

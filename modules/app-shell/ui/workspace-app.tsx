@@ -3954,15 +3954,6 @@ export default function WorkspaceApp({
       .filter((p) => p.space_id === sid)
       .flatMap((p) => [{ page: p, level }, ...flatPages(p.id, sid, level + 1)]);
   }
-  function ancestorsOf(pid: string) {
-    const result: string[] = [];
-    let current = activePages.find((p) => p.id === pid);
-    while (current?.parent_id && result.length < 50) {
-      result.push(current.parent_id);
-      current = activePages.find((p) => p.id === current!.parent_id);
-    }
-    return result;
-  }
   function toggleSelected(pid: string, range: boolean) {
     setSelectedPages((previous) => {
       if (range && lastSelected.current) {

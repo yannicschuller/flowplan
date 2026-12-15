@@ -39,7 +39,7 @@ export async function notionMock(token: string) {
       return {
         type: "text",
         text: { content: item.text?.content || "", link },
-        annotations: { ...ANNOTATIONS, ...(item.annotations || {}) },
+        annotations: { ...ANNOTATIONS, ...item.annotations },
         plain_text: item.text?.content || "",
         href: link?.url || null,
       };
@@ -107,7 +107,7 @@ export async function notionMock(token: string) {
   };
   function schemaProperty(name: string, config: Json, id = name === "title" ? "title" : randomUUID().slice(0, 4)) {
     const type = Object.keys(config)[0];
-    const inner = { ...(config[type] || {}) };
+    const inner = { ...config[type] };
     if (type === "select" || type === "multi_select") inner.options = (inner.options || []).map((o: Json) => ({ id: randomUUID(), color: "default", ...o }));
     return { id, name, type, [type]: inner };
   }

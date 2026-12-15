@@ -356,7 +356,7 @@ for (const r of [...reads, ...calls]) {
   const triage = disposition(file, owner, endpoint)
   const stale = isQuery ? (file.endsWith("/ai-quota.tsx") ? "60000" : file.endsWith("/media-search.tsx") ? "Infinity" : "0") : ""
   const gc = isQuery ? stale : ""
-  const source = method === "wrapper" ? "wrapper" : /^use/.test(name) ? "hook" : "transport"
+  const source = method === "wrapper" ? "wrapper" : name.startsWith("use") ? "hook" : "transport"
   table.push({
     feature,
     file,

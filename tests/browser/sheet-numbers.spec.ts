@@ -6,7 +6,7 @@ import { nextFrame } from "./frame-signals";
 // spreadsheet card, the viewer shows its sheets (each table of the file),
 // and "In Tabelle umwandeln" turns a sheet into an embedded table – as for
 // an .xlsx. The file is written by SheetJS at test time
-// (tests/helpers/numbers-fixture.ts). Desktop and phone.
+// (tests/helpers/numbers.fixture.ts). Desktop and phone.
 
 // Files dropped onto the document, as from the desktop
 // (tests/browser/sheet-viewer.spec.ts).
@@ -52,7 +52,7 @@ test("a Numbers file in a document: the card, the viewer with its sheets, Conver
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const { NUMBERS_BOOK } = await import("../helpers/numbers-fixture");
+  const { NUMBERS_BOOK } = await import("../helpers/numbers.fixture");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

@@ -15,7 +15,7 @@ const { createWorkspace, createPage } = await import("../modules/workspaces/seed
 const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
 const { proposeActions, runActions, previewAction, tasksHtml, ACTIONS_SYSTEM } = await import("../modules/ai/actions");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 const { enterContentLocale } = await import("../modules/platform/content-locale");

@@ -44,7 +44,7 @@ import {
   type Vec3,
 } from "../modules/viewers/model-geometry";
 import { uploadMime } from "../modules/files/upload-safety";
-import { stepBox, stlCube } from "./helpers/model-fixtures";
+import { stepBox, stlCube } from "./helpers/model.fixture";
 
 test("3D files are recognised by their extension, in any case", () => {
   const cases: [string, string | null][] = [

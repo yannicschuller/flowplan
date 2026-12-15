@@ -65,8 +65,8 @@ test.use({ userAgent: IOS_APP_UA });
 
 for (const phone of [false, true]) {
   test.describe(phone ? "phone" : "wide window", () => {
-    test.beforeEach(async ({}, info) => {
-      test.skip(info.project.name !== (phone ? "mobile" : "desktop"), "one layout per project");
+    test.beforeEach(async () => {
+      test.skip(test.info().project.name !== (phone ? "mobile" : "desktop"), "one layout per project");
     });
 
     test("with the app's switcher: the menu entry calls openProfileSwitcher, with nothing", async ({ page }) => {

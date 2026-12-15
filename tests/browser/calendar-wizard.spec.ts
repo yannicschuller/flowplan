@@ -2,7 +2,7 @@ import { test, expect, type Browser, type Locator } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { CalDavMock } from "../caldav-server-mock";
+import { CalDavMock } from "../caldav-server.test-utils";
 
 // "Kalender verbinden" as steps (modules/calendar/ui/calendar-wizard.tsx):
 //   - the quick path: an iCal link pasted on the first step and "Verbinden"

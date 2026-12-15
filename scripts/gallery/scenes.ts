@@ -114,10 +114,10 @@ async function publishedDeck(ctx: SceneContext) {
   const { page } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   return page.public_token as string;
 }
-// The Anki deck of the import tests (tests/helpers/anki-fixture.ts) with
+// The Anki deck of the import tests (tests/helpers/anki.fixture.ts) with
 // English decks and notes: the same note types, cards, reviews and media.
 async function englishAnkiFixture() {
-  const { sampleFixture } = await import("../../tests/helpers/anki-fixture");
+  const { sampleFixture } = await import("../../tests/helpers/anki.fixture");
   const fixture = sampleFixture();
   const decks = new Map([
     [10, "Spanish"],
@@ -150,7 +150,7 @@ async function englishAnkiFixture() {
 // spec's (tests/browser/sheet-database.spec.ts): numbers as numbers, the
 // rest as inline strings.
 async function excelWorkbook(sheets: Record<string, string[][]>) {
-  const { zip } = await import("../../tests/helpers/office-fixtures");
+  const { zip } = await import("../../tests/helpers/office.fixture");
   const ns = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const xml = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>${body}`;
@@ -2042,7 +2042,7 @@ const databaseScenes: Scene[] = [
     title: "Flashcards: import from Anki",
     covers: ["modules/study/ui/anki-import.tsx"],
     steps: async (page, ctx) => {
-      const { ankiPackage } = await import("../../tests/helpers/anki-fixture");
+      const { ankiPackage } = await import("../../tests/helpers/anki.fixture");
       await ctx.open("#study");
       await button(page, "Import from Anki").click();
       const wizard = dialog(page, "Import from Anki");

@@ -102,7 +102,7 @@ export function readFork(file) {
 // The ledger with the named files accepted as they are now. Throws for a file without a record.
 export function accept(ledger, rewrites, read, files) {
   const why = new Set(rewrites.map((r) => r.from));
-  const accepted = { ...(ledger.accepted ?? {}) };
+  const accepted = { ...ledger.accepted };
   for (const file of files) {
     if (!(file in ledger.files)) throw new Error(`${file} is no upstream test file`);
     if (!why.has(file)) throw new Error(`${file} has no rewrites.json entry: record why first`);

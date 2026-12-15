@@ -48,7 +48,7 @@ async function drop(page: Page, selector: string, what: { files?: { name: string
 }
 
 test.describe("desktop", () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Dragging pages and files: desktop."));
+  test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "Dragging pages and files: desktop."));
 
   test("a file page dragged from the sidebar onto a table becomes a record with its picture in a Files property", async ({ page }) => {
     const { origin, space, database } = await setup(page);

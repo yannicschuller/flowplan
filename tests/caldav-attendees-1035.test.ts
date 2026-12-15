@@ -1,6 +1,6 @@
 // Location and attendees in the CalDAV sync (#1035, modules/database-model/calendar-event-extras.ts,
 // modules/calendar/calendar-sync.ts, modules/calendar/caldav-client.ts) against the local mock in
-// tests/caldav-server-mock.ts: LOCATION both ways, ATTENDEE lines from e-mail
+// tests/caldav-server.test-utils.ts: LOCATION both ways, ATTENDEE lines from e-mail
 // and person properties with ORGANIZER from the account's
 // calendar-user-address-set (RFC 6638), escaping and folding, answers
 // (PARTSTAT) that leave the list alone, only Flowplan's own attendees
@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Identity, View } from "../modules/shared/types";
-import { CalDavMock } from "./caldav-server-mock";
+import { CalDavMock } from "./caldav-server.test-utils";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-caldav-attendees-"));

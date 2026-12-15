@@ -16,7 +16,7 @@ import { uploadInParts } from "../modules/ui/chunked-upload-client";
 import { crc32, storedZip } from "../modules/import-export/stored-zip";
 import { officeKindOf } from "../modules/files/office-files";
 import { readPages } from "../modules/files/pages-reader";
-import { pagesParts, zipOf, LETTER } from "./helpers/pages-fixture";
+import { pagesParts, zipOf, LETTER } from "./helpers/pages.fixture";
 
 // A tree of FileSystemEntry look-alikes: a folder's entries come in
 // batches (as readEntries gives them) until an empty one.

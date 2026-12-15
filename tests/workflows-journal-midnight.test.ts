@@ -30,7 +30,7 @@ const { htmlState } = await import("../modules/document-model/document-server");
 const { drainWorkflows } = await import("../modules/workflows/queue");
 const { processWorkflowSchedules } = await import("../modules/workflows/schedules");
 const { draftGraph } = await import("../modules/workflows/draft");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const S = await import("./helpers/workflow-setup");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.

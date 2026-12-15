@@ -15,9 +15,9 @@ const { htmlState } = await import("../modules/document-model/document-server");
 const { exportToNotion } = await import("../modules/import-export/exporters/notion-export");
 const { parseNotionApi } = await import("../modules/import-export/importers/notion-api");
 const { importFileData } = await import("../modules/import-export/importers/types");
-const { notionMock } = await import("./helpers/notion-mock");
+const { notionMock } = await import("./helpers/notion.test-utils");
 
-// The export to Notion against an in-memory Notion (tests/helpers/notion-mock.ts):
+// The export to Notion against an in-memory Notion (tests/helpers/notion.test-utils.ts):
 // a workspace goes there and comes back through the Notion import, with its
 // pages, text, databases, properties, relations and files.
 

@@ -517,12 +517,12 @@ function chatter(line: string, kind: "intro" | "outro") {
   const text = line.replace(/^\s*(?:[-*+•]\s+)?/, "").replace(/^(\*\*|__)(.*)\1$/, "$2").trim();
   if (!text || text.length > 240) return false;
   if (kind === "outro") return SIGN_OFF.test(text);
-  if (PRESENTING.test(text)) return /:$/.test(text);
+  if (PRESENTING.test(text)) return text.endsWith(":");
   if (!INTERJECTION.test(text)) return false;
   // "Sure", "Sicher!", "Gerne, hier die Liste:", "Sure – here are …" – not
   // "Klar, das machen wir so." or "Natürlich gewachsene Strukturen …".
   const rest = text.replace(INTERJECTION, "").replace(/^[\s,!.:–—-]+/, "");
-  return !rest || /:$/.test(text) || PRESENTING.test(rest);
+  return !rest || text.endsWith(":") || PRESENTING.test(rest);
 }
 // Removes leading and trailing chatter lines, while content remains.
 export function stripChatter(text: string) {

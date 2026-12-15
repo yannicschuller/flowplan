@@ -27,7 +27,7 @@ for (const action of ["move", "extend"] as const) {
       window.setTimeout = new Proxy(original, {
         apply(target, receiver, args) {
           const [callback, delay, ...rest] = args;
-          if (delay !== 0 || typeof callback !== "function") return Reflect.apply(target, receiver, args);
+          if (delay !== 0 || typeof callback !== "function") return target.call(receiver, callback, delay, ...rest);
           timers.push(() => callback(...rest));
           return -timers.length;
         },

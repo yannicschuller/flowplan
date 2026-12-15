@@ -345,17 +345,14 @@ for (const mode of ["ios", "resize"] as const)
         if (!real) return;
         const target = new EventTarget();
         const state: KeyboardViewport = { height: null, offsetTop: 0 };
-        const fake = new Proxy(target, {
-          get(obj, key) {
-            if (key === "height") return state.height ?? real.height;
-            if (key === "offsetTop") return state.offsetTop;
-            if (key in obj) {
-              const value = Reflect.get(obj, key, obj);
-              return typeof value === "function" ? value.bind(obj) : value;
-            }
-            const value = Reflect.get(real, key, real);
-            return typeof value === "function" ? value.bind(real) : value;
-          },
+        const fake = Object.defineProperties(target, {
+          height: { get: () => state.height ?? real.height },
+          offsetTop: { get: () => state.offsetTop },
+          pageTop: { get: () => real.pageTop },
+          width: { get: () => real.width },
+          offsetLeft: { get: () => real.offsetLeft },
+          pageLeft: { get: () => real.pageLeft },
+          scale: { get: () => real.scale },
         });
         Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
         const inner = Object.getOwnPropertyDescriptor(window, "innerHeight")!.get!;
