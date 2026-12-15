@@ -1656,7 +1656,9 @@ async function runCommand(
         result = { templates: await listPdfTemplates(user, { workspaceId: b.workspaceId, databaseId: b.databaseId, full: b.full === true }), starter: starterSource() };
         break;
       case "pdfTemplate.get":
-        result = await usablePdfTemplate(user, String(b.id || ""), b.databaseId ? String(b.databaseId) : undefined);
+        // Ids as plain strings: String() of a deeply nested array overflows the stack.
+        if (typeof b.id !== "string" || (b.databaseId != null && typeof b.databaseId !== "string")) throw new HttpError(400, "Ungültige Anfrage.");
+        result = await usablePdfTemplate(user, b.id, b.databaseId || undefined);
         break;
       case "pdfTemplate.save":
         result = await savePdfTemplate(user, b.template);
