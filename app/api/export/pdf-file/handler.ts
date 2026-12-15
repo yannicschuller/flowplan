@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { checkOrigin, HttpError } from "@/lib/auth";
 import { exportNativePdf, type NativePdfSelection } from "@/lib/export-native-pdf";
+import { exportTemplatePdf } from "@/lib/pdf-template-render";
 import { MAX_CHOSEN_ROWS } from "@/lib/export-content";
 import { attachment, exportRoute, jsonBody, selection, uuid } from "@/lib/export-route";
 import { printOptionsFromQuery, printOptionsOf, type PrintOptions } from "@/lib/print-options";
@@ -19,8 +20,11 @@ export const dynamic = "force-dynamic";
 //                                               sorted and searched on the server
 //   POST { pageId, rowIds: [...] , print }       chosen records, in this order
 //        (or any of the above as pageId, spaceId, children, rowId, viewId, query)
-async function pdf(user: Identity, chosen: NativePdfSelection, print: PrintOptions, job: PoolJobOptions) {
-  const result = await trackJob(user, "export", "PDF", () => exportNativePdf(user, chosen, print, job));
+// `template` (GET) / `templateId` (POST): a PDF template (#1206,
+// lib/pdf-template-render.ts) instead of the standard layout – for a page,
+// a record, chosen records or a view; the print options do not apply.
+async function pdf(user: Identity, chosen: NativePdfSelection, print: PrintOptions, job: PoolJobOptions, templateId?: string) {
+  const result = await trackJob(user, "export", "PDF", () => (templateId ? exportTemplatePdf(user, { ...chosen, templateId }, job) : exportNativePdf(user, chosen, print, job)));
   return attachment(result.bytes, result.name, "application/pdf", "pdf");
 }
 
@@ -38,6 +42,7 @@ export const GET = exportRoute(async (user, query, job) => {
     },
     printOptionsFromQuery(query.get("print")),
     job,
+    query.get("template") ? uuid.parse(query.get("template")) : undefined,
   );
 });
 
@@ -51,6 +56,7 @@ const body = z
     viewId: z.string().min(1).max(64).optional(),
     query: z.string().max(200).optional(),
     print: z.unknown().optional(),
+    templateId: z.string().uuid().optional(),
   })
   .strict()
   .refine((o) => !!o.pageId !== !!o.spaceId, { message: "page or space" })
@@ -65,5 +71,6 @@ export const POST = exportRoute(async (user, _query, job, req) => {
     { pageId: o.pageId, spaceId: o.spaceId, children: o.children, rowId: o.rowId, rowIds: o.rowIds, view: o.viewId ? { id: o.viewId, query: o.query || "" } : undefined },
     printOptionsOf(o.print),
     job,
+    o.templateId,
   );
 });
