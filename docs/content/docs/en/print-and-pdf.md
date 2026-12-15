@@ -1,6 +1,6 @@
 ---
 keywords: print, pdf, pdf file, pdf template, typst, page break, print preset, landscape
-new: page-break 2026-11-12, printing-in-the-app 2026-11-22, download-a-pdf-file 2026-12-15, pdf-templates 2026-12-15
+new: page-break 2026-11-12, printing-in-the-app 2026-11-22, download-a-pdf-file 2026-12-15, pdf-templates 2026-12-15, pdfs-from-workflows-and-scripts 2026-12-15
 ---
 
 # Printing and PDF
@@ -54,7 +54,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 The layout is that of the print view: A4 or US Letter, page numbers at the bottom centre, cover image, tags and properties as the print options say. With several pages or records a title page and a table of contents with real page numbers come first; links between the chapters jump within the PDF, and the PDF has bookmarks. Headings, lists, tasks, tables, code with highlighting, formulas, callouts, columns, footnotes, pictures, draw.io and Sankey diagrams and whiteboards come along.
 
 - Only what you may read goes in – pages, records, properties and pictures as in the other exports. Encrypted spaces cannot be exported this way.
-- Fonts: Libertinus Serif and Liberation Sans (as **Body font** and **Heading font** say), DejaVu Sans Mono for code. The workspace's fonts, emoji and Chinese, Japanese or Korean characters are not among them – for those, **Print / PDF** in the browser stays. The **Icon** is not part of the PDF file.
+- Fonts: Libertinus Serif and Liberation Sans (as **Body font** and **Heading font** say), DejaVu Sans Mono for code, and Noto Sans CJK for Chinese (Simplified and Traditional; Japanese kana too, kanji in Chinese forms) – in the Docker image; elsewhere put the four fonts into the folder `FLOWPLAN_CJK_FONT_DIR` names. The workspace's fonts, emoji and Korean characters are not among them – for those, **Print / PDF** in the browser stays. The **Icon** is not part of the PDF file.
 - Mermaid diagrams appear as code; function plots, metrics, queries and embedded pages as a note; a formula that cannot be set as code.
 - Limits: 200 pages, 1,000 records, 2,500 pages in the PDF and two minutes per file – beyond that Flowplan says so.
 - For scripts with a read token: `GET /api/export/pdf-file?page=<id>` (plus `&children=1`, `&row=<id>` or `&view=<id>&q=<search>`) or `?space=<id>`, the print options as JSON in `print`; selected records with `POST /api/export/pdf-file` and `{"pageId": "…", "rowIds": […]}` (see [OpenAPI](/openapi)).
@@ -86,6 +86,12 @@ A new template starts with an example:
 - **Only what you may read:** properties hidden from you, private records and related records of databases you cannot open are not in the data at all; pictures come along only when you may read the file.
 - **Sealed off:** a template reads only `/data.json`, `/flowplan.typ` and the pictures handed in – no files of the server, no network, no Typst packages. Fonts: those of the PDF file (see above). The PDF file's limits apply; the preview has 20 seconds.
 - For scripts: `template=<id>` with `GET /api/export/pdf-file` (or `templateId` with the `POST`), the templates through `pdfTemplate.list`, `pdfTemplate.save` and `pdfTemplate.delete` in `/api/command`, the preview through `POST /api/pdf-templates/preview` ([OpenAPI](/openapi)).
+
+### PDFs from workflows and scripts {since=0.14.4}
+
+The same PDF file – standard layout or a PDF template – can be made without anybody clicking. The workflow node **Generate PDF** ([Workflow nodes](/workflow-nodes#pages)): **PDF of**: **A record** (empty: the triggering one, or a placeholder of an earlier step), **A page** (an id or a placeholder, **With sub-pages** if you like), **Records of an earlier step** (a placeholder on a list, such as `{{…records}}` of **Find records**; up to 1,000 from one database, in that order) or **The records of a view** (database and view, with its filters and sorting). **Layout**: the **Standard layout** with a **Print preset** of the workspace (empty: its default) or a [PDF template](#pdf-templates) of the workspace or the database. **Store**: **In the record's Files property** (the chosen one, or the only one; **Replace** swaps its files instead of adding), **At the end of a document** (a file block; empty: the page itself) or **Pass on only** – then the file belongs to the workflow page. **File name** takes placeholders; empty, it is the title. Outputs: `file` with `id`, `name`, `url`, `link` (the full address, for an e-mail or an HTTP request) and `size`, and `pages`. The step runs as the person who last activated the workflow: only what they may read goes into the PDF, and they must be allowed to change the record, property or document; encrypted spaces and journals with a PIN are refused. A workflow does not start itself again through its own PDF, and chains of workflows stop at the cascade depth. At most 60 PDFs per workspace and hour (`FLOWPLAN_WORKFLOW_PDFS_PER_HOUR`); beyond that, and when a PDF is too large, the step fails with the reason; a busy server is tried again later. A dry run checks source and target and stores nothing.
+
+**API:** `POST /api/pdf-files` takes the selection of `POST /api/export/pdf-file` plus `saveTo` – `{"pageId": "<database>", "rowId": "…", "fieldId": "…"}` for a record's Files property, `{"pageId": "<document>"}` for a file block at the end of a document – and answers with the new file's `id` and `url`. It needs a write token; send an `Idempotency-Key` so that a retry stores nothing twice ([OpenAPI](/openapi)). Downloading stays `GET`/`POST /api/export/pdf-file`, also with a read token.
 
 ## Page break
 
