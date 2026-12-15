@@ -10,6 +10,7 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Avatar } from "@/modules/ui/ui/ui";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { Reactions, quickReactions } from "@/modules/ui/ui/reactions";
 import { fileSizeText, attachmentKind } from "@/modules/editor-kit/ui/comment-body";
 import { ClipPlayer } from "@/modules/files/ui/clip-player";
@@ -234,7 +235,7 @@ export function ChatMessageItem({
               <DotsThree size={16} />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown" align="end">
+              <Dropdown.Content className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                 {m.mayEdit && readable && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(toComposer(text ?? "", refs, { untitled: t("Ohne Titel", "Untitled") }))}>
                     <PencilSimple /> {t("Bearbeiten", "Edit")}

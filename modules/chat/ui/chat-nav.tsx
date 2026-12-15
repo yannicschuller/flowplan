@@ -10,19 +10,26 @@
 // beside its row – one click joins its call – and the people in it listed
 // below (live: the list is fetched again when its call changes,
 // modules/chat/ui/chat-store.ts).
+// In the sidebar's Chat tab (#1082, modules/chat/sidebar-tabs.ts: `inTab`) the
+// section has the sidebar's whole height and does not fold; a field above
+// filters the conversations by name, and the toggle at its right end
+// ("Ungelesene zuerst", remembered on this device) puts those with new
+// messages first in each group.
 import "@/modules/chat/ui/chat.css";
 import { cn } from "@/modules/ui/cn";
 import { AVATAR_DOT, AVATAR_PRESENCE, STATUS_EMOJI } from "./chat-classes";
 import { useState, useSyncExternalStore } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { At, CaretRight, ChatsCircle, Hash, Lock, PhoneCall, Plus, Smiley, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
+import { At, CaretRight, ChatsCircle, Hash, Lock, MagnifyingGlass, PhoneCall, Plus, Smiley, SortDescending, SpeakerHigh, UsersThree } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Collapse } from "@/modules/ui/ui/motion";
 import { Avatar } from "@/modules/ui/ui/ui";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/modules/chat/chat-client";
+import { unreadFirstOrder } from "@/modules/chat/sidebar-tabs";
 import type { ChannelSummary } from "@/modules/chat/chat";
 import { PresenceDot, usePresence } from "./presence";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
@@ -52,6 +59,7 @@ export default function ChatNav({
   onOpen,
   onNewChannel,
   onNewDirect,
+  inTab = false,
 }: {
   workspaceId: string;
   userId: string;
@@ -66,9 +74,13 @@ export default function ChatNav({
   onOpen: (place: string, event: React.MouseEvent) => void;
   onNewChannel: (() => void) | null;
   onNewDirect: () => void;
+  // In the sidebar's Chat tab: no folding, a filter and "unread first".
+  inTab?: boolean;
 }) {
   const t = useT();
   const { list } = useChatList(workspaceId, userId);
+  // Folded only as a section of the one list, never in the tab.
+  const shut = folded && !inTab;
   // Who of the direct conversations is online (#951, modules/chat/ui/presence.tsx).
   const presence = usePresence(workspaceId, { viewer: userId });
   const [status, setStatus] = useState(false);
@@ -77,10 +89,18 @@ export default function ChatNav({
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   // Public channels one left (schema 185) stay out unless open; the
   // overview (#chat) lists them to join again.
-  const channels = (list?.channels ?? []).filter((c) => !c.archived && (c.joined !== false || c.id === current));
-  const direct = list?.direct ?? [];
-  const shownDirect = direct.filter((c, i) => i < DIRECT_SHOWN || c.unread > 0 || c.id === current);
-  const total = chatBadgeTotal([...channels, ...direct]);
+  const [filter, setFilter] = useState("");
+  const [unreadFirst, setUnreadFirst] = useState(storedUnreadFirst);
+  const words = useChatWords(list?.channels ?? []);
+  const query = inTab ? filter.trim().toLocaleLowerCase() : "";
+  const matches = (c: ChannelSummary) => !query || conversationTitle(c, userId, words).toLocaleLowerCase().includes(query);
+  const order = (items: ChannelSummary[]) => (inTab && unreadFirst ? unreadFirstOrder(items) : items);
+  const allChannels = (list?.channels ?? []).filter((c) => !c.archived && (c.joined !== false || c.id === current));
+  const channels = order(allChannels.filter(matches));
+  const allDirect = list?.direct ?? [];
+  const direct = order(allDirect.filter(matches));
+  const shownDirect = query ? direct : direct.filter((c, i) => i < DIRECT_SHOWN || c.unread > 0 || c.id === current);
+  const total = chatBadgeTotal([...allChannels, ...allDirect]);
   const spaceName = (id: string | null) => spaces.find((s) => s.id === id)?.name ?? "";
   // Spaces in the sidebar's order; a channel of a space not listed at the end.
   const bySpace = new Map<string, ChannelSummary[]>();
@@ -91,7 +111,6 @@ export default function ChatNav({
   const groups = [...bySpace.entries()].sort(
     (a, b) => (spaces.findIndex((s) => s.id === a[0]) + 1 || 1e6) - (spaces.findIndex((s) => s.id === b[0]) + 1 || 1e6),
   );
-  const words = useChatWords(channels);
   // `voice`: the row of a voice room (beside its "Beitreten"); `busy`: people are in it.
   const row = (c: ChannelSummary, voice?: { busy: boolean }) => {
     const title = conversationTitle(c, userId, words);
@@ -206,8 +225,13 @@ export default function ChatNav({
     );
   };
   return (
-    <section className={`nav-section chat-section${folded ? " space-collapsed" : ""}`} aria-label={t("Chat", "Chat")} data-chat-nav="">
+    <section className={`nav-section chat-section${shut ? " space-collapsed" : ""}`} aria-label={t("Chat", "Chat")} data-chat-nav="">
       <div className="nav-section-title">
+        {inTab ? (
+          <h2 className="space-toggle m-0 cursor-default font-inherit">
+            <span className="space-name">{t("Chat", "Chat")}</span>
+          </h2>
+        ) : (
         <button type="button" className="space-toggle" aria-expanded={!folded} aria-controls="chat-nav-list" onClick={() => onFold(!folded)}>
           <CaretRight size={10} className="space-caret" aria-hidden="true" />
           <span className="space-name">{t("Chat", "Chat")}</span>
@@ -217,6 +241,7 @@ export default function ChatNav({
             </span>
           )}
         </button>
+        )}
         <span className="nav-section-tools">
           <a
             href={`#${chatHash()}`}
@@ -240,7 +265,7 @@ export default function ChatNav({
               <Plus size={14} />
             </Dropdown.Trigger>
             <Dropdown.Portal>
-              <Dropdown.Content className="dropdown" align="end">
+              <Dropdown.Content className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                 {onNewChannel && (
                   <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
                     <Hash /> {t("Neuer Kanal", "New channel")}
@@ -254,9 +279,38 @@ export default function ChatNav({
           </Dropdown.Root>
         </span>
       </div>
-      <Collapse open={!folded} className="space-tree">
-        {!folded ? (
+      {inTab && (
+        <div className="position-sticky top-0 z-4 mx-2.5 mb-1.5 bg-sidebar">
+          <div className="tree-filter chat-nav-filter">
+            <MagnifyingGlass size={14} aria-hidden="true" />
+            <input
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setFilter("")}
+              placeholder={t("Unterhaltungen filtern", "Filter conversations")}
+              aria-label={t("Unterhaltungen filtern", "Filter conversations")}
+            />
+            <button
+              type="button"
+              className={`chat-nav-unread-first${unreadFirst ? " active" : ""}`}
+              aria-pressed={unreadFirst}
+              aria-label={t("Ungelesene zuerst", "Unread first")}
+              title={t("Ungelesene zuerst", "Unread first")}
+              onClick={() => {
+                setUnreadFirst(!unreadFirst);
+                storeUnreadFirst(!unreadFirst);
+              }}
+            >
+              <SortDescending size={15} weight={unreadFirst ? "bold" : "regular"} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+      <Collapse open={!shut} className="space-tree">
+        {!shut ? (
           <div id="chat-nav-list">
+            {list && query && !channels.length && !direct.length && <p className={cn("sidebar-empty pl-fixed-25", NAV_NOTE)}>{t("Keine Unterhaltung heißt so.", "No conversation has that name.")}</p>}
             {!list && <div className={cn("sidebar-empty pl-fixed-25", NAV_NOTE)}>{t("Lädt …", "Loading…")}</div>}
             {groups.map(([spaceId, items]) => (
               <div key={spaceId} role="group" aria-label={groups.length > 1 ? spaceName(spaceId) : t("Kanäle", "Channels")}>
@@ -264,17 +318,17 @@ export default function ChatNav({
                 {items.map(channelRow)}
               </div>
             ))}
-            {list && (
+            {list && (!query || direct.length > 0) && (
               <div role="group" aria-label={t("Direktnachrichten", "Direct messages")}>
                 <div className="collection-nav-heading text-muted-foreground text-sm font-semibold overflow-hidden whitespace-nowrap text-ellipsis mt-1.5">{t("Direktnachrichten", "Direct messages")}</div>
                 {shownDirect.map((c) => row(c))}
-                {!direct.length && (
+                {!allDirect.length && (
                   <button type="button" className="favorite-nav flex justify-start items-center text-left" onClick={onNewDirect}>
                     <Plus className={NAV_ICON} aria-hidden="true" />
                     <span>{t("Jemandem direkt schreiben", "Write to someone directly")}</span>
                   </button>
                 )}
-                {direct.length > shownDirect.length && (
+                {!query && direct.length > shownDirect.length && (
                   <a
                     href={`#${chatHash()}`}
                     className={cn("sidebar-empty pl-fixed-25", NAV_NOTE)}
@@ -294,4 +348,22 @@ export default function ChatNav({
       {status && <StatusDialog key={userId} workspaceId={workspaceId} onClose={() => setStatus(false)} />}
     </section>
   );
+}
+
+// "Ungelesene zuerst" in the Chat tab (#1082): on this device only.
+const UNREAD_FIRST_KEY = "flowplan.chat-unread-first";
+function storedUnreadFirst(): boolean {
+  try {
+    return localStorage.getItem(UNREAD_FIRST_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function storeUnreadFirst(on: boolean) {
+  try {
+    if (on) localStorage.setItem(UNREAD_FIRST_KEY, "1");
+    else localStorage.removeItem(UNREAD_FIRST_KEY);
+  } catch {
+    // Private mode or storage switched off: for this visit.
+  }
 }

@@ -1239,24 +1239,6 @@
       "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Defer opening services as well as migrations until after the test selects its data directory and metrics."
     },
     {
-      "from": "tests/helpers/cluster-instance.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/cluster-instance.ts"
-      ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Name the child's reply type instead of object (anti-slop/no-object-parameters)."
-    },
-    {
-      "from": "tests/helpers/postgres-backend.ts",
-      "names": [
-        "preparePostgres"
-      ],
-      "to": [
-        "tests/helpers/postgres-backend.ts"
-      ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Settle client shutdown during schema cleanup so a rejected disconnect preserves the original cleanup result. dropSchema tries again at once after a deadlock (40P01), up to 10 times, instead of sleeping between 5 attempts (anti-slop/no-fixed-sleep)."
-    },
-    {
       "from": "tests/helpers/process-worker.ts",
       "names": [],
       "to": [
@@ -1454,7 +1436,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -1857,14 +1839,6 @@
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Require a string action in personal-tasks act input while preserving fields for page.delete, page.update, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field. Type task inputs and page results, read typed badges and advance the test clock between assignment and seen events."
     },
     {
-      "from": "tests/phone-breakpoint.test.ts",
-      "names": [],
-      "to": [
-        "tests/phone-breakpoint.test.ts"
-      ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Drop the redundant width < 768 beside width <= 767.98 (oxc/const-comparisons)."
-    },
-    {
       "from": "tests/phone-media.test.ts",
       "names": [],
       "to": [
@@ -1982,7 +1956,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -2239,14 +2213,6 @@
         "tests/widget-push.test.ts"
       ],
       "note": "Fork-added tests or assertions (upstream's stay): a1fc22ff0 refactor(mobile): app registrations and widget pushes use the Drizzle query builder. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Narrow the DELETE reply before checking that the registered widget push was disabled."
-    },
-    {
-      "from": "tests/workflows-docs.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-docs.test.ts"
-      ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages."
     },
     {
       "from": "tests/workflows-push.test.ts",
@@ -4462,7 +4428,11 @@
       "from": "modules/files/image-library.ts",
       "names": [
         "storedKey",
-        "saveImageLibraryKey"
+        "saveImageLibraryKey",
+        "keyStore",
+        "providerKey",
+        "activeProvider",
+        "imageLibraryAdminView"
       ],
       "to": [
         "modules/files/image-library-key.ts"
@@ -12502,7 +12472,7 @@
       "to": [
         "tests/browser/meeting-block-ui.spec.ts"
       ],
-      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Wait for the second write through a deferred promise the recording handler resolves, not by polling the recorder (anti-slop/no-unsignaled-poll)."
+      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Upstream's click near the passage's end before End (5ccd4679) is not taken: the fork places the caret by selection, which needs neither End nor the click position."
     },
     {
       "from": "tests/browser/page-embed.spec.ts",
@@ -14646,7 +14616,7 @@
       "to": [
         "tests/clock.test.ts"
       ],
-      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Strict lint: browser() takes string[] and string instead of unknown, and the window object uses && spreads instead of empty-object spreads."
     },
     {
       "from": "app/api/meetings/[[...path]]/handler.ts",
@@ -15764,7 +15734,7 @@
       "to": [
         "tests/my-tasks-fold-edit.test.ts"
       ],
-      "note": "Tailwind (U4+ tasks): the group's toggle and list carry utilities after their hook class (my-tasks.tsx), so the source checks accept further classes: className=\"my-tasks-group-toggle[^\"]*\" and anything after hidden={isFolded || undefined} up to >. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Read only the validated message for RegExp checks. Otherwise match the numeric status or a ZodError for 400. Infer inline task fixtures, type rejection callbacks and read the rollback error message at the callback boundary."
+      "note": "Tailwind (U4+ tasks): the group's toggle and list carry utilities after their hook class (my-tasks.tsx), so the source checks accept further classes: className=\"my-tasks-group-toggle[^\"]*\" and anything after hidden={isFolded || undefined} up to >. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Read only the validated message for RegExp checks. Otherwise match the numeric status or a ZodError for 400. Infer inline task fixtures, type rejection callbacks and read the rollback error message at the callback boundary. The search state is the fork's search object (search.searching), and the stored fold's promise ends in .catch(reportError) instead of void (#1115 checks)."
     },
     {
       "from": "app/settings-screen.css",
@@ -16645,7 +16615,7 @@
       "to": [
         "tests/scheduling.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list; since upstream 2a23996b (e61e9109) knocks in the same millisecond keep their knock order, so the tied guests are expected in that order, not by id. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type."
     },
     {
       "from": "modules/scheduling/freebusy.ts",
@@ -17388,7 +17358,7 @@
       "to": [
         "tests/browser/sidebar-and-records.spec.ts"
       ],
-      "note": "Long press on phones: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Open the sidebar filter before using its search field and check Settings in the footer and other tools in the More popup on desktop. Expect the K-Note display name or fork link in the user interface. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Record the original blob size and require it before comparing the upload."
+      "note": "Long press on phones: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Open the sidebar filter before using its search field and check Settings in the footer and other tools in the More popup on desktop. Expect the K-Note display name or fork link in the user interface. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Record the original blob size and require it before comparing the upload. Upstream's phone-only fold of the filter (#1082) is the fork's filter toggle on every device, which the spec already opens."
     },
     {
       "from": "app/globals.css",
@@ -21730,7 +21700,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent."
     },
     {
       "from": "tests/browser/workspace-accent.spec.ts",
@@ -21802,7 +21772,7 @@
       "to": [
         "tests/browser/sidebar-more.spec.ts"
       ],
-      "note": "More sits beside the workspace switch. Cover keyboard navigation in the desktop popup, dismissal, and the selected place after reopening. Expect the K-Note display name or fork link in the user interface."
+      "note": "More sits beside the workspace switch. Cover keyboard navigation in the desktop popup, dismissal, and the selected place after reopening. Expect the K-Note display name or fork link in the user interface. Upstream's \"Bereich hinzufügen\" + More axes (#1082) do not apply: More is beside the workspace switch."
     },
     {
       "from": "tests/browser/hit-areas.spec.ts",
@@ -22238,14 +22208,6 @@
       "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
-      "from": "tests/browser/app-passkey.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/app-passkey.spec.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Install the frozen mobile and desktop passkey bridges and resolve their exposed bindings at invocation time. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Wait for each bridge link through a deferred promise the recording handler resolves, not by polling the recorded arrivals (anti-slop/no-unsignaled-poll)."
-    },
-    {
       "from": "tests/browser/workflows.spec.ts",
       "names": [
         "open"
@@ -22371,7 +22333,7 @@
       "to": [
         "tests/browser/database-cells-focus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. #1135's people check counts the row's avatars and type icons (only the state's), because the Tailwind people group has no .my-record-people class."
     },
     {
       "from": "tests/browser/scroll-past-end.spec.ts",
@@ -38142,16 +38104,6 @@
       "note": "Enable the fixed formatting toolbar for text menu conversions and restore the prior preference after the test."
     },
     {
-      "from": "tests/browser/upload-progress.spec.ts",
-      "names": [
-        "holdUploads"
-      ],
-      "to": [
-        "tests/browser/upload-progress.spec.ts"
-      ],
-      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point. Use createdResult in Playwright setup to check that page.create returns a string ID. Require the editor root while retaining the optional editor HTML fallback and check inline CSS support before styling the placeholder. Settle continuation of the held upload route so a closed request does not interrupt the progress checks. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Wait for the first held upload through a deferred promise, not by polling a counter (anti-slop/no-unsignaled-poll)."
-    },
-    {
       "from": "tests/browser/workspace-order.spec.ts",
       "names": [],
       "to": [
@@ -40984,7 +40936,7 @@
       "to": [
         "tests/clipper-extension.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the test window's eval method while retaining the target type. Validate extension script functions and responses, use happy-dom elements and wait for visible setup within 1000 ms."
+      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the test window's eval method while retaining the target type. Validate extension script functions and responses, use happy-dom elements and wait for visible setup within 1000 ms. Strict lint: the happy-dom document is passed without a double cast."
     },
     {
       "from": "tests/clipper-odd-pages.test.ts",
@@ -41843,14 +41795,6 @@
         "tests/pages-to-records.test.ts"
       ],
       "note": "Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for Plan and Moved while retaining the target type. Use a guarded spread to include the parent page ID only when supplied. Require a string action in pages-to-records act input while preserving fields for pages.toRecordsPlan, pages.toRecords, pages.bulk and other commands. Validate raw bulk plans and moves, preserving refused and skipped page details, permission failures and file rollback checks."
-    },
-    {
-      "from": "tests/personal-font.test.ts",
-      "names": [],
-      "to": [
-        "tests/personal-font.test.ts"
-      ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). personalFontVariables has optional keys, so the font variable is read with a fallback to the empty string (modules/appearance/personal-font.ts)."
     },
     {
       "from": "tests/pg-backup.test.ts",
@@ -43446,14 +43390,6 @@
       "note": "Remove the redundant cast through unknown for HTMLElement while retaining the target type."
     },
     {
-      "from": "tests/motion-leaving.test.ts",
-      "names": [],
-      "to": [
-        "tests/motion-leaving.test.ts"
-      ],
-      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles). shown() reads the rendered list items and their data-leaving attribute instead of a variable assigned during render (react/globals)."
-    },
-    {
       "from": "tests/motion.test.ts",
       "names": [],
       "to": [
@@ -44277,7 +44213,7 @@
       "to": [
         "tests/browser/page-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Table of contents entries are buttons that scroll to their heading, not links with href=\"#\"."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Table of contents entries are buttons that scroll to their heading, not links with href=\"#\". Strict lint: the command payload is Record<string, JsonValue | undefined>, and the parentId spread uses && instead of an empty object."
     },
     {
       "from": "tests/browser/page-chip-atomic.spec.ts",
@@ -46502,16 +46438,6 @@
       "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the selected non-swatch buttons for both offset checks."
     },
     {
-      "from": "tests/browser/workspace-lifecycle.spec.ts",
-      "names": [
-        "(module scope)"
-      ],
-      "to": [
-        "tests/browser/workspace-lifecycle.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Await pending route handlers during teardown and settle route removal separately so cleanup preserves the scenario outcome. The cleanup of the seeded account is a local function removeSeededAccount, called from the finally block, so nothing throws inside finally (eslint/no-unsafe-finally)."
-    },
-    {
       "from": "tests/browser/workspace-live.spec.ts",
       "names": [],
       "to": [
@@ -46912,14 +46838,6 @@
       "note": "Use typed happy-dom keys and install only missing browser globals, including checks for inherited values."
     },
     {
-      "from": "tests/drag-feedback.test.ts",
-      "names": [],
-      "to": [
-        "tests/drag-feedback.test.ts"
-      ],
-      "note": "Set haptic window fixtures explicitly and restore the saved window after the test. The memo's documents are typed as a named Doc type with a name each (anti-slop/no-object-parameters)."
-    },
-    {
       "from": "tests/export-clipboard.test.ts",
       "names": [],
       "to": [
@@ -47303,7 +47221,7 @@
         "itemTypeOf"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Narrow known item types with isOneOf before trying aliases."
     },
@@ -60780,7 +60698,7 @@
         "KEYS"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Check reserved condition keys with satisfies and retain the inferred spellings."
     },
@@ -60790,7 +60708,7 @@
         "TYPE_ALIASES"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Check type aliases against ItemType without widening the inferred keys."
     },
@@ -60800,7 +60718,7 @@
         "itemTypeOf"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Use the typed dynamic lookup while keeping canonical types, aliases and null fallback."
     },
@@ -60810,7 +60728,7 @@
         "keyNode"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Look up unquoted reserved keys without changing quoted properties or alternative values."
     },
@@ -60820,7 +60738,7 @@
         "tokenize"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Replace exactly UTF-16 units U+0000 through U+001F with spaces before the existing length cap."
     },
@@ -60830,7 +60748,7 @@
         "parseQuery"
       ],
       "to": [
-        "modules/database-model/collection-query.ts"
+        "modules/shared/collection-query-parse.ts"
       ],
       "note": "Track only joinable text conditions and keep the JSON round-trip that copies the parsed tree."
     },
@@ -70818,12 +70736,14 @@
       "from": "modules/templates/template-catalog-linked.ts",
       "names": [
         "view",
-        "callout"
+        "callout",
+        "task",
+        "tasks"
       ],
       "to": [
         "modules/shared/catalog-html.ts"
       ],
-      "note": "Reuse the identical shared view and callout builders for linked templates, preserving page links, example records and IDs."
+      "note": "Reuse the identical shared view, callout and task list builders for linked templates, preserving page links, example records and IDs."
     },
     {
       "from": "modules/templates/template-catalog.ts",
@@ -74675,7 +74595,7 @@
       "to": [
         "modules/ui/offline-disable.ts"
       ],
-      "note": "Finish disabling offline copies even if periodic sync cannot unregister."
+      "note": "Finish disabling offline copies even if periodic sync cannot unregister, and tell the desktop app the copy is off without importing modules/offline (reportDesktopOffline(null))."
     },
     {
       "from": "modules/ui/offline-store.ts",
@@ -76142,14 +76062,6 @@
       "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
-      "from": "tests/browser/instance-ai.ts",
-      "names": [],
-      "to": [
-        "tests/browser/instance-ai.ts"
-      ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Type the context factory as Pick<APIRequest, \"newContext\"> instead of object (anti-slop/no-object-parameters)."
-    },
-    {
       "from": "tests/browser/setup-wizards.ts",
       "names": [],
       "to": [
@@ -76196,6 +76108,751 @@
         "tests/helpers/properties.ts"
       ],
       "note": "Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+    },
+    {},
+    {
+      "from": "modules/publishing/web-manifest.ts",
+      "names": [
+        "webManifest",
+        "DEFAULT_APP_NAME"
+      ],
+      "to": [
+        "modules/publishing/web-manifest.ts"
+      ],
+      "note": "No Next MetadataRoute type: the manifest object is typed as const, with the K-Note name and colours."
+    },
+    {
+      "from": "modules/platform/row-activity-context.ts",
+      "names": [
+        "RECORD_WRITE"
+      ],
+      "to": [
+        "modules/platform/row-activity-context.ts"
+      ],
+      "note": "Also match the quoted \"rows\" table name that Drizzle writes (modules/platform/orm.ts)."
+    },
+    {
+      "from": "modules/workflows/apply-template-once.ts",
+      "names": [
+        "applyTemplateOnce"
+      ],
+      "to": [
+        "modules/workflows/apply-template-once.ts"
+      ],
+      "note": "Drizzle: the claim and template writes are query builder calls wrapped in withRowActivity; port an upstream SQL change into the query."
+    },
+    {
+      "from": "modules/capture/inbound-mail.ts",
+      "names": [
+        "decideInboundReview",
+        "storeAnswerMail"
+      ],
+      "to": [
+        "modules/capture/inbound-mail.ts"
+      ],
+      "note": "Drizzle: the review queue and requester thread SQL is the query builder (modules/platform/orm.ts); port an upstream SQL change into the query."
+    },
+    {
+      "from": "modules/ui/clock.ts",
+      "names": [
+        "clockOptions"
+      ],
+      "to": [
+        "modules/ui/clock.ts"
+      ],
+      "note": "The fork always uses a 24-hour clock, so the locale tag only picks the language, never the hour cycle."
+    },
+    {
+      "from": "modules/tasks/ui/my-records.tsx",
+      "names": [
+        "RecordRow"
+      ],
+      "to": [
+        "modules/tasks/ui/my-records.tsx",
+        "modules/tasks/ui/task-classes.ts"
+      ],
+      "note": "Converted to Tailwind: the row grid, placement and due chip hit area are classes in task-classes.ts instead of my-tasks.css rules."
+    },
+    {
+      "from": "modules/tasks/ui/task-bell.tsx",
+      "names": [
+        "TaskBell",
+        "bellClass"
+      ],
+      "to": [
+        "modules/tasks/ui/task-bell.tsx"
+      ],
+      "note": "Converted to Tailwind: the bell's classes come from bellClass and the record row places it in its own grid column."
+    },
+    {
+      "from": "modules/publishing/publication-meta.ts",
+      "names": [
+        "publicBranding"
+      ],
+      "to": [
+        "modules/publishing/publication-meta.ts"
+      ],
+      "note": "Drizzle: the branding lookup is the query builder; the brand types live in modules/shared/brand-types.ts."
+    },
+    {
+      "from": "modules/capture/ui/inbound-mail-settings.tsx",
+      "names": [
+        "WorkspaceAddresses"
+      ],
+      "to": [
+        "modules/capture/ui/inbound-mail-settings.tsx"
+      ],
+      "note": "Converted to Tailwind and the fork's abortable task hooks; actions report errors with .catch instead of void."
+    },
+    {
+      "from": "modules/workflows/inline.ts",
+      "names": [
+        "runInline"
+      ],
+      "to": [
+        "modules/workflows/inline.ts"
+      ],
+      "note": "Keep the fork's registered node implementations and row activity context around the inline run."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseView"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "The table ref is a plain function calling the sticky head, width and foot hooks, and the CSV export waits for open documents through a promise chain with .catch."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-actions.ts",
+      "names": [
+        "startTimer"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-actions.ts"
+      ],
+      "note": "Writes the record through the registered command runner and the Drizzle query builder."
+    },
+    {
+      "from": "modules/scheduling/ui/meeting-view.tsx",
+      "names": [
+        "MeetingView"
+      ],
+      "to": [
+        "modules/scheduling/ui/meeting-view.tsx"
+      ],
+      "note": "Converted to Tailwind and the fork's effect hooks."
+    },
+    {
+      "from": "modules/databases/ui/page-to-record.tsx",
+      "names": [
+        "PropertyValues"
+      ],
+      "to": [
+        "modules/databases/ui/page-to-record.tsx"
+      ],
+      "note": "Converted to Tailwind; values render with the fork's chip and field type icon components."
+    },
+    {
+      "from": "scripts/gallery/pr-scenes.ts",
+      "names": [
+        "isUiFile"
+      ],
+      "to": [
+        "scripts/gallery/pr-scenes.ts"
+      ],
+      "note": "UI files live in modules/<m>/ui/ instead of components/."
+    },
+    {
+      "from": "tests/branding.test.ts",
+      "names": [],
+      "to": [
+        "tests/branding.test.ts"
+      ],
+      "note": "The brand is K-Note instead of Flowplan (the default manifest name and the footer of shared pages), the API route is called with a plain Request (no Next), and branding-hosts.ts lives in modules/instance (auth reads it). Strict lint: the refuses helper is generic with a `cause` parameter, and the bootstrap result is read through its real type instead of a double cast."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar.tsx"
+      ],
+      "note": "Tailwind: the Calendar tab's month, events and meetings are utilities in sidebar-calendar.tsx (state classes today, picked, marked, running and live became conditional utilities); sidebar-calendar and sidebar-month-grid stay as hooks for tests/browser and scripts/gallery. The sheet is deleted."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".sidebar-tasks",
+        ".sidebar-tasks-head",
+        ".sidebar-tasks-title"
+      ],
+      "to": [
+        "modules/tasks/ui/sidebar-tasks.tsx"
+      ],
+      "note": "Tailwind: the Tasks tab's padding and heading are utilities in sidebar-tasks.tsx; nav-count, home-tasks-tools, home-more and sidebar-empty stay shared classes."
+    },
+    {
+      "from": "modules/calls/ui/call-button.css",
+      "names": [
+        ".other-device-call",
+        ".other-device-call > .call-running-dot",
+        ".other-device-call-text",
+        ".other-device-call-title",
+        ".other-device-call > .button",
+        ".other-device-call-close",
+        ".other-device-call-close:hover",
+        "@media print › .other-device-call"
+      ],
+      "to": [
+        "modules/calls/ui/other-device-call.tsx"
+      ],
+      "note": "Tailwind: the other device's call bar is utilities in other-device-call.tsx; other-device-call stays as the hook globals.css's banner rules (.main > :is(…)) find."
+    },
+    {
+      "from": "modules/chat/ui/chat.css",
+      "names": [
+        ".chat-nav-tab-title",
+        ".chat-nav-tools",
+        ".chat-nav-tools > .chat-nav-filter",
+        "@media (pointer: coarse) › .chat-menu .dropdown-item"
+      ],
+      "to": [
+        "modules/chat/ui/chat-nav.tsx",
+        "modules/chat/ui/chat-message.tsx",
+        "modules/chat/ui/chat-conversation.tsx",
+        "modules/chat/ui/chat.css"
+      ],
+      "note": "Tailwind: the Chat tab's heading and sticky filter row are utilities in chat-nav.tsx and the menus' 44 px touch rows pointer-coarse:[&_.dropdown-item]:min-h-11 on each Dropdown.Content; the filter field's own margin stays in chat.css as .chat-nav-filter.tree-filter (tests read the class string and the toggle's CSS)."
+    },
+    {
+      "from": "app/comment-content.css",
+      "names": [
+        ".page-comment-locked",
+        ".comment-removed-note",
+        ".comment-kind",
+        ".comment-kind-reply",
+        ".comment-external-answer > div > strong",
+        ".comment-external-reply, .comment-external-answer",
+        ".comment-mail-original",
+        ".comment-mail-original summary",
+        ".comment-mail-original pre",
+        ".record-comment-kind",
+        ".segmented.record-comment-kind > button",
+        ".record-comment-reply-note",
+        ".record-comment-box.replying .page-comment-field textarea, .record-comment-box.replying .page-comment-form",
+        ".inbound-review",
+        ".inbound-review > small",
+        ".inbound-review ul",
+        ".inbound-review li",
+        ".inbound-review-text",
+        ".inbound-review-text small"
+      ],
+      "to": [
+        "modules/comments/ui/page-comment.tsx",
+        "modules/comments/ui/record-comment-box.tsx",
+        "modules/capture/ui/inbound-mail-settings.tsx"
+      ],
+      "note": "Tailwind: the comment lock, removed note, reply and answer marks, the mail original, the record comment box's kind switch and reply ring, and the inbound review list are utilities; record-comment-kind, record-comment-reply-note, comment-mail-original, comment-removed and inbound-review stay as hooks for tests/browser and scripts/gallery."
+    },
+    {
+      "from": "app/whiteboard-board.css",
+      "names": [
+        ".wb-embed-open",
+        ".wb-embed-open:hover"
+      ],
+      "to": [
+        "modules/whiteboards/ui/embed-item.tsx"
+      ],
+      "note": "Tailwind: the embed's \"In Google öffnen\" link is utilities in embed-item.tsx with the colour as --color-wb-embed-link."
+    },
+    {
+      "from": "scripts/docs-reference.mjs",
+      "names": [
+        "slashCommands",
+        "shortcuts",
+        "environment"
+      ],
+      "to": [
+        "scripts/docs-reference.mjs"
+      ],
+      "note": "Read the fork's layout: the editor's list typed (SlashItem | SlashActionItem)[], SHORTCUT_ACTIONS from modules/shared/shortcut-actions.ts, and environment variables also from modules/ and src/."
+    },
+    {
+      "from": "modules/templates/template-exchange.ts",
+      "names": [
+        "importTemplate"
+      ],
+      "to": [
+        "modules/templates/template-exchange.ts",
+        "modules/marketplace/marketplace-package.ts"
+      ],
+      "note": "A marketplace package reaching the plain template import (#1097) goes to the importer marketplace-package.ts registers on load (registerPackageImport), not to a dynamic import of marketplace: marketplace imports templates, so that import closed a module cycle. Unregistered, the import throws PackageImportNotRegisteredError."
+    },
+    {
+      "from": "tests/desktop-identity.test.ts",
+      "names": [],
+      "to": [
+        "tests/desktop-identity.test.ts"
+      ],
+      "note": "The bridge type DesktopIdentityBridge lives in modules/shared/native-app-types.ts (ui must not import workspaces), so the native-app.ts check names that path instead of ./desktop-identity. The hook's two effects are useSubscription (modules/ui/ui/effects.ts), whose early return is the empty cleanup `return () => {};`. Strict lint: the report stub has a block body instead of void."
+    },
+    {
+      "from": "tests/desktop-chrome.test.ts",
+      "names": [],
+      "to": [
+        "tests/desktop-chrome.test.ts"
+      ],
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void."
+    },
+    {
+      "from": "tests/chip-type-icons-1121.test.ts",
+      "names": [],
+      "to": [
+        "tests/chip-type-icons-1121.test.ts"
+      ],
+      "note": "The chip's classes are Tailwind utilities after the hook class my-task-prop (modules/tasks/ui/task-properties.tsx), so the chip patterns (also #1135's) allow more classes after it. Strict lint: the values tables use satisfies instead of a wide annotation."
+    },
+    {
+      "from": "tests/mcp-blocks-create.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-blocks-create.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Strict lint: call uses mcpResult and mcpError, the arguments are McpArguments and act uses createdResult instead of `as unknown as` chains."
+    },
+    {
+      "from": "tests/page-record-values-1098.test.ts",
+      "names": [],
+      "to": [
+        "tests/page-record-values-1098.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Strict lint: the act input, cells and values are JsonValue or generic, the identity has no double cast, and the options spread uses &&."
+    },
+    {
+      "from": "tests/requester-mail-1093.test.ts",
+      "names": [],
+      "to": [
+        "tests/requester-mail-1093.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Strict lint: create and save use createdResult with generic input, and failure is generic instead of returning unknown."
+    },
+    {
+      "from": "tests/sidebar-tabs-1082.test.ts",
+      "names": [],
+      "to": [
+        "tests/sidebar-tabs-1082.test.ts"
+      ],
+      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void."
+    },
+    {
+      "from": "modules/app-shell/ui/desktop-identity.tsx",
+      "names": [
+        "useDesktopIdentity"
+      ],
+      "to": [
+        "modules/app-shell/ui/desktop-identity.tsx"
+      ],
+      "note": "Strict lint (effect-hooks-only): the two effects are useSubscription with an empty cleanup on the early return."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tab-swipe.ts",
+      "names": [
+        "useSidebarTabSwipe"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tab-swipe.ts"
+      ],
+      "note": "React Compiler and strict lint: the latest tabs and switch are read through useEffectEvent (neighbour, switchTo) instead of a ref written during render, and the listener is a useSubscription with an empty cleanup when off."
+    },
+    {
+      "from": "modules/databases/ui/sticky-table-foot.ts",
+      "names": [
+        "useStickyTableFoot"
+      ],
+      "to": [
+        "modules/databases/ui/sticky-table-foot.ts"
+      ],
+      "note": "Strict lint (effect-hooks-only): the listener is a useSubscription, as in sticky-table-head.ts, with an empty cleanup before the table mounts."
+    },
+    {
+      "from": "modules/editor-kit/ui/consent-embed.tsx",
+      "names": [
+        "EmbedPolicy"
+      ],
+      "to": [
+        "modules/editor-kit/ui/consent-embed.tsx"
+      ],
+      "note": "Strict lint (effect-hooks-only): the policy is a useSubscription that puts back the earlier Google setting when the published page unmounts."
+    },
+    {
+      "from": "modules/settings/ui/admin/branding.tsx",
+      "names": [
+        "BrandingSettings",
+        "BrandingTexts"
+      ],
+      "to": [
+        "modules/settings/ui/admin/branding.tsx"
+      ],
+      "note": "React Compiler and strict lint: the first load is a useSubscription that ignores a late answer after unmount, its error goes through useEffectEvent instead of a ref written during render, and the texts' draft restarts from the stored settings during render instead of in an effect."
+    },
+    {
+      "from": "modules/chat/ui/activity-report.ts",
+      "names": [
+        "useActivityReport",
+        "activity"
+      ],
+      "to": [
+        "modules/chat/ui/activity-report.ts"
+      ],
+      "note": "Strict lint: following the workspace is a useSubscription (empty cleanup without one), and a failed presence report is logged instead of dropped silently."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "Strict lint (effect-hooks-only): the desktop window frame opt-in is a useLayoutSync that reads the bridge off window, before the first paint."
+    },
+    {
+      "from": "modules/auth/ui/auth-layout.tsx",
+      "names": [
+        "AuthLayout"
+      ],
+      "to": [
+        "modules/auth/ui/auth-layout.tsx"
+      ],
+      "note": "Strict lint (effect-hooks-only): the desktop window frame opt-in is a useLayoutSync that reads the bridge off window, before the first paint."
+    },
+    {
+      "from": "modules/ui/native-app.ts",
+      "names": [
+        "desktopApp"
+      ],
+      "to": [
+        "modules/ui/native-app.ts"
+      ],
+      "note": "Takes the host object (default: window when there is one), so a layout sync can pass window itself."
+    },
+    {
+      "from": "modules/offline/ui/offline-offer.tsx",
+      "names": [
+        "OfflineOfferPrompt"
+      ],
+      "to": [
+        "modules/offline/ui/offline-offer.tsx"
+      ],
+      "note": "Strict lint (effect-hooks-only): a requested offer that cannot show closes through useTimeout(0), after the render, instead of a useSubscription without cleanup."
+    },
+    {
+      "from": "modules/databases/ui/field-type-icon.tsx",
+      "names": [
+        "FieldTypeIcon",
+        "PropertyChipIcon"
+      ],
+      "to": [
+        "modules/databases/ui/field-type-icon.tsx"
+      ],
+      "note": "React Compiler (static-components): the icon is rendered with createElement instead of a component variable chosen during render."
+    },
+    {
+      "from": "modules/databases/ui/page-to-record.tsx",
+      "names": [
+        "PageToRecordValues"
+      ],
+      "to": [
+        "modules/databases/ui/page-to-record.tsx"
+      ],
+      "note": "exhaustive-deps: the preview's key is passed into the load event, so the subscription depends on what it uses."
+    },
+    {
+      "from": "modules/offline/ui/use-offline-keep.ts",
+      "names": [
+        "useDesktopOfflineKeep"
+      ],
+      "to": [
+        "modules/offline/ui/use-offline-keep.ts"
+      ],
+      "note": "exhaustive-deps: the account is passed into the heard event, so the listener depends on what it uses."
+    },
+    {
+      "from": "modules/files/image-provider-openverse.ts",
+      "names": [
+        "tokens"
+      ],
+      "to": [
+        "modules/files/image-provider-openverse.ts"
+      ],
+      "note": "Strict lint (no-chained-type-assertions): the token cache is typed as typeof globalThis plus its field, as in modules/calls/hub.ts."
+    },
+    {
+      "from": "tests/task-badges-day.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-badges-day.test.ts"
+      ],
+      "note": "The fork's test bootstrap takes the zone as its third argument and returns the typed bootstrap, so the counts are read without the Counts cast. Strict lint: the act input is generic instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/chat-notify-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-notify-menu.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/chat-presence-active.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-presence-active.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). no-unsignaled-poll: the first presence report resolves a deferred instead of expect.poll on the recorder; the count is still checked."
+    },
+    {
+      "from": "tests/browser/comment-lock.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/comment-lock.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/cursor-heading-end.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/cursor-heading-end.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The caret-sampling loop waits one frame (nextFrame from tests/browser/frame-signals.ts) instead of waitForTimeout(15) (no-fixed-sleep)."
+    },
+    {
+      "from": "tests/browser/google-embeds.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/google-embeds.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/home-track-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-track-undo.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/my-tasks-badge-day.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-badge-day.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/my-tasks-record-align.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-record-align.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/my-tasks-record-bell.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-record-bell.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/option-order.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/option-order.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/quick-capture-task-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/quick-capture-task-list.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The optional welcome dialog is dismissed by branching on waitFor(...).then(() => true, () => false) instead of an empty rejection handler (no-empty-catch-handler)."
+    },
+    {
+      "from": "tests/browser/record-activity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-activity.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). read() types fields and views as JsonValue[] so they can be sent back in database.update."
+    },
+    {
+      "from": "tests/browser/requester-reply.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/requester-reply.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs-arrange.spec.ts"
+      ],
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The Aufgaben tab's title is checked for the device's system (⌥ 4 on Apple, Alt + 4 elsewhere, as favorite-shortcuts.spec.ts does): upstream's CI runs on Linux, the fork's local runs on macOS. After \"Nach rechts\" the spec waits until Seiten has the focus (focusTab moves it in the next animation frame) before it focuses Aufgaben: otherwise that frame can take the focus back and Alt + ← moves Seiten (reproduced 6 of 6 with tracing on macOS). The phone's pages filter opens and folds with the toolbar's funnel, as on every device in the fork (the magnifier beside the tabs is the Chat tab's only), so the spec taps the funnel twice instead of blurring the field."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs.spec.ts"
+      ],
+      "note": "Strict lint: the best-effort click on main is awaited with Promise.allSettled instead of .catch(() => {}) (no-empty-catch-handler). The fork folds the pages filter behind the toolbar's funnel (.tree-filter-toggle), so the spec opens it before typing."
+    },
+    {
+      "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tap-no-scroll.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The window records are read through typed Window locals instead of `as unknown as` chains (no-chained-type-assertions); recorded() throws when nothing was recorded. The desktop case waits for hydration (aside.sidebar:not([inert])): the fork renders the sidebar on the server, and the dev server's late hydration put the scrolled list back to the top."
+    },
+    {
+      "from": "tests/browser/sticky-table-footer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sticky-table-footer.spec.ts"
+      ],
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). scrollDown waits nextFrame(page, 2) instead of waitForTimeout(100) (no-fixed-sleep)."
+    },
+    {
+      "from": "tests/capture-heading-1122.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-heading-1122.test.ts"
+      ],
+      "note": "Strict lint: node attrs and the capture body are JsonValue, and the identity is typed `: Identity` instead of a double cast."
+    },
+    {
+      "from": "tests/capture-reminder-1116.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1116.test.ts"
+      ],
+      "note": "Strict lint: the preview and save bodies are JsonValue, and the identity is typed `: Identity` instead of a double cast."
+    },
+    {
+      "from": "tests/capture-text-field.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-text-field.test.ts"
+      ],
+      "note": "Strict lint: the storage stub's setItem has a block body instead of void (no-void)."
+    },
+    {
+      "from": "tests/collaborator-caret.test.ts",
+      "names": [],
+      "to": [
+        "tests/collaborator-caret.test.ts"
+      ],
+      "note": "Strict lint: happy-dom globals are set up as in the fork's editor tests and the global document is used, instead of four `as unknown as` casts."
+    },
+    {
+      "from": "tests/comment-lock-1090.test.ts",
+      "names": [],
+      "to": [
+        "tests/comment-lock-1090.test.ts"
+      ],
+      "note": "Strict lint: create uses createdResult (tests/helpers), failure is generic instead of returning unknown, the rowId spread uses &&, and the MCP tool list is read through mcpResult."
+    },
+    {
+      "from": "tests/desktop-notification-actions.test.ts",
+      "names": [],
+      "to": [
+        "tests/desktop-notification-actions.test.ts"
+      ],
+      "note": "Strict lint: post takes a JsonValue body and builds its headers with Headers instead of a widened Record."
+    },
+    {
+      "from": "tests/docs-content.test.ts",
+      "names": [],
+      "to": [
+        "tests/docs-content.test.ts"
+      ],
+      "note": "Strict lint: facts are JsonValue, NUMBER_WORDS uses satisfies, KEY is a Map, and marked's walkTokens runs inside a synchronous walk() helper that throws if a visit returns a promise (no-floating-promises)."
+    },
+    {
+      "from": "tests/image-library-providers.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library-providers.test.ts"
+      ],
+      "note": "Strict lint: the status helper is generic over its result instead of returning unknown (no-unknown-returns)."
+    },
+    {
+      "from": "tests/image-providers.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/image-providers.test-utils.ts"
+      ],
+      "note": "Strict lint: the extras of work() and hit() and the json() value are JsonValue instead of Record<string, unknown> and unknown."
+    },
+    {
+      "from": "tests/mcp-text-colors.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-text-colors.test.ts"
+      ],
+      "note": "Strict lint: call comes from mcpClient (tests/helpers) and the arguments are McpArguments instead of an `as unknown as` chain."
+    },
+    {
+      "from": "tests/row-activity-1091.test.ts",
+      "names": [],
+      "to": [
+        "tests/row-activity-1091.test.ts"
+      ],
+      "note": "Strict lint: act, create and update are generic over JsonValue, the OpenAPI paths are parsed with zod, and the MCP answer is read through mcpClient and mcpJson instead of `as unknown as` chains."
+    },
+    {
+      "from": "tests/service-desk-workflow-1092.test.ts",
+      "names": [],
+      "to": [
+        "tests/service-desk-workflow-1092.test.ts"
+      ],
+      "note": "Strict lint: the act input is generic, and the cells and node config are JsonValue instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/sort-option-order-1105.test.ts",
+      "names": [],
+      "to": [
+        "tests/sort-option-order-1105.test.ts"
+      ],
+      "note": "Strict lint: row() takes Row[\"cells\"] without a cast, and the act input is generic instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/sound-resume-1113.test.ts",
+      "names": [],
+      "to": [
+        "tests/sound-resume-1113.test.ts"
+      ],
+      "note": "Strict lint: created uses new Array<T>() instead of a wide annotation, and the window is set with Object.assign instead of a double cast."
+    },
+    {
+      "from": "tests/task-append-1111.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-append-1111.test.ts"
+      ],
+      "note": "Strict lint: node attrs and the save body are JsonValue, and the identity is typed `: Identity` instead of a double cast."
     },
     {
       "from": ".claude/skills/security-audit/validate-findings.test.cjs",
@@ -76543,22 +77200,6 @@
       "note": "no-shape-in-symbol-names: The settings schema fields are checked with instanceSettingsSchema.pick({ key: true }).safeParse instead of zod's .shape.key."
     },
     {
-      "from": "tests/helpers/model.fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/model.fixture.ts"
-      ],
-      "note": "no-shape-in-symbol-names: The local STEP entity id shape is definitionGeometry."
-    },
-    {
-      "from": "tests/helpers/office.fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/office.fixture.ts"
-      ],
-      "note": "no-shape-in-symbol-names: The local helper shape (a pptx text element) is pptTextElement."
-    },
-    {
       "from": "tests/ink-panels.test.ts",
       "names": [],
       "to": [
@@ -76615,108 +77256,12 @@
       "note": "no-shape-in-symbol-names: structureItems returns nodeDrafts instead of shapes (modules/whiteboards/whiteboard-ai.ts)."
     },
     {
-      "from": "tests/affine-import.test.ts",
-      "names": [],
-      "to": [
-        "tests/affine-import.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check [string, Buffer] and Identity values without casts. Name local bindings by role (shapeIds -> connectorTargetIds). Use startsWith for literal string checks in place of anchored regular expressions. Validate stored AFFiNE fields, views and template payloads, narrow Yjs children and use native block and delta types while keeping raw checks."
-    },
-    {
-      "from": "tests/ai-actions.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-actions.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Type instance settings and require a create_record action before comparing its raw cells."
-    },
-    {
-      "from": "tests/ai-ask-journal.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-ask-journal.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
-    },
-    {
-      "from": "tests/ai-ask.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-ask.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings."
-    },
-    {
-      "from": "tests/ai-database.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-database.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check raw stored cells and catalogue words, compare exact truncated text and test the summary prefix without coercion."
-    },
-    {
-      "from": "tests/ai-digest.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-digest.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Expect the K-Note display name or fork link in the user interface. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Use partial instance settings for digest provider transitions with unchanged language fixtures."
-    },
-    {
-      "from": "tests/ai-handwriting.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-handwriting.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require the image field on the provider message before comparing the raw image array with the selected PNG."
-    },
-    {
-      "from": "tests/ai-page-context.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-page-context.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
-    },
-    {
-      "from": "tests/ai-plan.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-plan.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop redundant casts because TypeScript already infers typeof planned. Require a plan outcome before checking continued reads, stop state and the low quota warning."
-    },
-    {
-      "from": "tests/ai-quota.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-quota.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Verify quota reset times in YYYY-MM-DD HH:mm for English and German. Drop the redundant cast because TypeScript already infers the resolved adminQuotaView type. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Type quota settings and inspect actual rejections for person, instance, embedding and continuation denials."
-    },
-    {
-      "from": "tests/block-captions.test.ts",
-      "names": [],
-      "to": [
-        "tests/block-captions.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.duplicate commands with createdResult before reading it."
-    },
-    {
       "from": "tests/browser/feature-media.spec.ts",
       "names": [],
       "to": [
         "tests/browser/feature-media.spec.ts"
       ],
       "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Type the feature-card-more buttons rendered by FeatureCards and the explicitly selected media images. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
-    },
-    {
-      "from": "tests/calendar-sync-caldav-series.test.ts",
-      "names": [],
-      "to": [
-        "tests/calendar-sync-caldav-series.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The iCalendar event helpers moved to ical-event.ts. Require a string action in calendar-sync-caldav-series act input while preserving fields for page.create, database.update, calendarSync.map and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
     },
     {
       "from": "tests/cluster.test.ts",
@@ -76737,14 +77282,6 @@
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create, space.create results while keeping each original object. Validate the string id returned by successful row.snapshot, row.template.save, page.create, page.duplicate commands with createdResult before reading it. Check Yjs nodes and success payloads and keep bulk refusal commands unparsed. Assert that the copy of the second page has its own id; the variable was set up but never used (eslint/no-unused-vars)."
     },
     {
-      "from": "tests/helpers/affine-large-run.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/affine-large-run.ts"
-      ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps."
-    },
-    {
       "from": "tests/helpers/fuzz.ts",
       "names": [
         "createWorld",
@@ -76756,100 +77293,12 @@
       "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
     },
     {
-      "from": "tests/helpers/migrate.fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/migrate.fixture.ts"
-      ],
-      "note": "Fork-added tests or assertions (upstream's stay): 2b8939f45 test(db): migration fixture seeds its example pages in German. Fork layout: the fixture registers the data steps (modules/api/data-steps, 326999e52) and the worker start (modules/api/job-worker-start, 9c33a6a52) before it opens the database, as the api module's registries need. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
-    },
-    {
       "from": "tests/i18n-literals.test.ts",
       "names": [],
       "to": [
         "tests/i18n-literals.test.ts"
       ],
       "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. no-unsafe-dictionary-type: the Babel node type lists the fields the checks read instead of an index signature of unknown; the walk reads Object.entries. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
-    },
-    {
-      "from": "tests/journal-ai-summary.test.ts",
-      "names": [],
-      "to": [
-        "tests/journal-ai-summary.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Week titles use ISO date ranges while month titles keep the translated month. Use createdResult to verify a string id on page.create results while keeping each original object. Match numeric rejection codes without casts and retain the short-circuited 403 or 404 check. Type journal preview and save inputs and validate successful replies in place while preserving exact duplicate and replacement replies, malformed requests and privacy checks."
-    },
-    {
-      "from": "tests/meetings.test.ts",
-      "names": [],
-      "to": [
-        "tests/meetings.test.ts"
-      ],
-      "note": "Layout: the citation helpers moved from meeting-core to modules/shared/meeting-cites.ts (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (core.circled → cites.circled). Japanese default: the test pins German. Untangle (meetings): MEETING_COPY is read from modules/meetings/meeting-store.ts; the ask prompt's transcript has the summary's times (S1 [00:02], promptTranscript), not 0:02. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate citation trees, DOM elements, meeting fields and MCP replies, and narrow AI denials."
-    },
-    {
-      "from": "tests/office-preview.test.ts",
-      "names": [],
-      "to": [
-        "tests/office-preview.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the optional paragraph list style. Use tokenResult to check for a string token in successful share.create results and keep the original object. Retain uploaded bytes and infer rejection types in Office format, size and permission checks."
-    },
-    {
-      "from": "tests/pages-reader.test.ts",
-      "names": [],
-      "to": [
-        "tests/pages-reader.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Remove the redundant cast through unknown for Parameters<typeof fields>[4] while retaining the target type. Provide the complete parser guard and infer rejection types while retaining corrupt input and depth checks."
-    },
-    {
-      "from": "tests/study-ai.test.ts",
-      "names": [],
-      "to": [
-        "tests/study-ai.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Remove the redundant cast through unknown for Settings while retaining the target type. Check the raw study queue before inspecting card sides and use the study settings schema and partial AI settings for fixtures."
-    },
-    {
-      "from": "tests/study-anki.test.ts",
-      "names": [],
-      "to": [
-        "tests/study-anki.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Untangle (study, 2026-12-10): the study.ts imports point at study-session.ts and study-export.ts. Use createdResult to verify a string id on page.create results while keeping each original object. Use startsWith for literal string checks in place of anchored regular expressions. Validate Anki previews and import counts, narrow configured queues and type note fixtures."
-    },
-    {
-      "from": "tests/whiteboard-ai.test.ts",
-      "names": [],
-      "to": [
-        "tests/whiteboard-ai.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use contextual typing to check WhiteboardItem[] values without casts. Use typed AI and record inputs, bind board layout data to domain names and validate both raw conversion replies while retaining permission, size and idempotency checks."
-    },
-    {
-      "from": "tests/workflows-ai-title.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-ai-title.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use contextual typing to check (typeof fields)[number] values without casts. Use a guarded spread to include the record title when defined, keeping empty titles. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, space.create commands with createdResult before reading it."
-    },
-    {
-      "from": "tests/workflows-ai.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-ai.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, page.create commands with createdResult before reading it."
-    },
-    {
-      "from": "tests/workflows-journal-midnight.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-journal-midnight.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use a guarded spread to include optional workflow settings with the same trigger and limit overrides. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -76877,54 +77326,6 @@
       "note": "Untangle (pdf): listens to FLASHCARDS_AI_EVENT and FLASHCARDS_AI_PROBE_EVENT of modules/ui/ui/flashcards-ai.ts instead of the string literals. Untangle (app-shell): useWorkspaceLayout owns drawer state, desktop collapse choice, pane widths and device layout hydration/persistence. Port those WorkspaceApp changes into the hook. Untangle (app-shell): useCenterPage owns the centred page (?center= address sync, close when the page underneath changes, focus back to the opening element) and the three ways to open a page. Port those WorkspaceApp changes into the hook. The sidebar footer, tool access and tree presentation follow the fork layout; port upstream sidebar changes here and into sidebar-tools.tsx or page-tree-row.tsx as applicable. Drop the unused nested helper ancestorsOf (eslint/no-unused-vars)."
     },
     {
-      "from": "tests/capture-all-day-1038.test.ts",
-      "names": [],
-      "to": [
-        "tests/capture-all-day-1038.test.ts"
-      ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de'), the language of upstream's expected texts. The task database of the test is created with German state names. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers string. Require a string action in capture-all-day-1038 act input while preserving fields for page.create, database.update, task.target and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it. Check phone row identifiers and JSON cells for date ranges and CalDAV sync."
-    },
-    {
-      "from": "tests/ai-model-policy.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-model-policy.test.ts"
-      ],
-      "note": "The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Type model and quota patches, surface failures before model contact and compare the raw quota rule returned by the save command."
-    },
-    {
-      "from": "tests/calendar-sync-caldav.test.ts",
-      "names": [],
-      "to": [
-        "tests/calendar-sync-caldav.test.ts"
-      ],
-      "note": "Import event parsing and writing from ical-event.ts and DAV requests from caldav-client.ts. Use contextual typing to check Identity values without casts. Require a string action in calendar-sync-caldav act input while preserving fields for row.create, calendarSync.map, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
-    },
-    {
-      "from": "tests/transcription.test.ts",
-      "names": [],
-      "to": [
-        "tests/transcription.test.ts"
-      ],
-      "note": "Import staged uploads from transcription-upload and finish a successful upload whose chunks arrived out of order. Use guarded spreads to include speaker labels only when diarization is enabled. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Type the mutable Whisper mock mode and body collection for both verbose and legacy replies."
-    },
-    {
-      "from": "tests/ai-links.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-links.test.ts"
-      ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/prompts, modules/ai/prompts). Only import paths and grouping differ. Type settings, include the missing-title entry in a malformed mixed header and check Markdown bytes before reading the renamed link."
-    },
-    {
-      "from": "tests/caldav-attendees-1035.test.ts",
-      "names": [],
-      "to": [
-        "tests/caldav-attendees-1035.test.ts"
-      ],
-      "note": "Local main keeps its test imports after module splits (modules/calendar/calendar-sync, modules/calendar/caldav-client, modules/calendar/ical-event). Only import paths and grouping differ. Use a guarded spread to include the optional calendar event text. Require a string action in caldav-attendees-1035 act input while preserving fields for row.create, calendarSync.map, calendarSync.unmap and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
-    },
-    {
       "from": "tests/kept-answers.test.ts",
       "names": [],
       "to": [
@@ -76933,30 +77334,12 @@
       "note": "Local main keeps its test imports after module splits (modules/platform/db, modules/platform/db-write-notes, modules/workspaces/page-presence, modules/document-model/page-activity, modules/document-model/page-presence, modules/documents/page-activity). Only import paths and grouping differ. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.create commands with createdResult before reading it. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drop an unused declaration or parameter (eslint/no-unused-vars)."
     },
     {
-      "from": "tests/workflows-journal-read.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-journal-read.test.ts"
-      ],
-      "note": "Local main keeps its test imports after module splits (modules/import-export/nodes/, modules/workflows/nodes/). Only import paths and grouping differ. Use a guarded spread to include the parent page ID only when supplied. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
-    },
-    {
       "from": "tests/browser/html-viewer.spec.ts",
       "names": [],
       "to": [
         "tests/browser/html-viewer.spec.ts"
       ],
       "note": "Wait for the hydrated document title before checking that the sandbox leaves it unchanged. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
-    },
-    {
-      "from": "tests/browser/pages-files.spec.ts",
-      "names": [
-        "(module scope)"
-      ],
-      "to": [
-        "tests/browser/pages-files.spec.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
     },
     {
       "from": "tests/browser/heading-typing-scroll.spec.ts",
@@ -77001,17 +77384,6 @@
       "note": "Expect the K-Note display name or fork link in the user interface. Verify the sheet and footer both meet the keyboard-resized viewport edge without rounding away a fractional gap. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get)."
     },
     {
-      "from": "tests/browser/sheet-numbers.spec.ts",
-      "names": [
-        "cardMenu",
-        "(module scope)"
-      ],
-      "to": [
-        "tests/browser/sheet-numbers.spec.ts"
-      ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
-    },
-    {
       "from": "tests/browser/hide-keyboard.spec.ts",
       "names": [],
       "to": [
@@ -77036,14 +77408,6 @@
       "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars)."
     },
     {
-      "from": "tests/browser/viewer-dialogs.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/viewer-dialogs.spec.ts"
-      ],
-      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: openFrom's extra detail is { page?: number }, the only one passed, instead of a dictionary of unknown."
-    },
-    {
       "from": "tests/browser/database-drop.spec.ts",
       "names": [],
       "to": [
@@ -77060,16 +77424,6 @@
       "note": "Measure card alignment after the margin transitions finish. Closing a thread on a shared line moves the preceding card back to its passage. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the Tiptap editor and text nodes before selecting the word for a margin comment. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
     },
     {
-      "from": "tests/helpers/numbers.fixture.ts",
-      "names": [
-        "numbersFile"
-      ],
-      "to": [
-        "tests/helpers/numbers.fixture.ts"
-      ],
-      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times. Narrow the SheetJS template to a string or its default export before generating the Numbers fixture so both module loaders use the same template."
-    },
-    {
       "from": "tests/browser/comment-popover.spec.ts",
       "names": [],
       "to": [
@@ -77084,78 +77438,6 @@
         "tests/browser/ipad-keyboard-topbar.spec.ts"
       ],
       "note": "Check the first line as well as the current line under the shifted iPad top bar, including typing at the start of the document with the keyboard open. Check the simulated keyboard handler and the captured top bar samples in their separate evaluations. Narrow the caret node and require the editor only when selecting a line obscured by the top bar. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get)."
-    },
-    {
-      "from": "tests/affine-backlinks.test.ts",
-      "names": [],
-      "to": [
-        "tests/affine-backlinks.test.ts"
-      ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields."
-    },
-    {
-      "from": "tests/ai-fill-access.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-fill-access.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Select salary or project echo in one provider handler and restore its mode after the relation test while checking raw stripped cells."
-    },
-    {
-      "from": "tests/ai-table-data.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-table-data.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Type database fields and row fixtures for readable, restricted, private, trashed and journal data in prompts."
-    },
-    {
-      "from": "tests/ai-titles.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-titles.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require a device reply before checking its instructions, prompt, required schema fields and token limit."
-    },
-    {
-      "from": "tests/formatted-text.test.ts",
-      "names": [],
-      "to": [
-        "tests/formatted-text.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check View and Partial<View> values without casts. Require a string action in formatted-text act input while preserving fields for row.create, row.update, database.update and other commands. Type legacy text fixtures and use the search and AFFiNE contracts directly, preserving the original Markdown and link inputs."
-    },
-    {
-      "from": "tests/image-library.test.ts",
-      "names": [],
-      "to": [
-        "tests/image-library.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Recognize ZodError first, then validate the numeric library error status with the existing nullish 500 fallback. Check key leakage on the original admin response and read cover credits from the actual page result."
-    },
-    {
-      "from": "tests/inbox-sort.test.ts",
-      "names": [],
-      "to": [
-        "tests/inbox-sort.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Remove the redundant cast through unknown for Bootstrap while retaining the target type. Validate capture and sorting results, use a complete bootstrap for undo and check the returned destination."
-    },
-    {
-      "from": "tests/related-pages.test.ts",
-      "names": [],
-      "to": [
-        "tests/related-pages.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use partial instance AI settings for the related-page fixture without changing provider, semantic search or private-page filtering."
-    },
-    {
-      "from": "tests/sheet-numbers.test.ts",
-      "names": [],
-      "to": [
-        "tests/sheet-numbers.test.ts"
-      ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the parent page ID only when supplied. Check ZIP bytes, stored field metadata and cell values without coercion and distinguish database creation from sheet selection."
     },
     {
       "from": "tests/browser/file-pages.spec.ts",
@@ -77198,14 +77480,6 @@
       "note": "Keep the page creation result type on the helper return signature. Document already declares startViewTransition for the typeof check. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the haptic, press, box, overlay and fade logs and resolve the exposed press callback when notified. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
     },
     {
-      "from": "tests/calendar-event-text.test.ts",
-      "names": [],
-      "to": [
-        "tests/calendar-event-text.test.ts"
-      ],
-      "note": "Use contextual typing to check Field values without casts. Use a guarded spread to include the optional calendar event text. Require a string action in calendar-event-text act input while preserving fields for page.create, row.create, database.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
-    },
-    {
       "from": "tests/browser/ai-writer-actions.spec.ts",
       "names": [],
       "to": [
@@ -77238,52 +77512,12 @@
       "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Do not await a synchronous value (typescript/await-thenable)."
     },
     {
-      "from": "tests/ai-journal-completed.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-journal-completed.test.ts"
-      ],
-      "note": "Use a guarded spread to include the parent page ID only when supplied. Require a string action in ai-journal-completed act input while preserving fields for journal.completedMine, page.create, journal.lock and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
-    },
-    {
-      "from": "tests/ai-model-choice.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-model-choice.test.ts"
-      ],
-      "note": "Use a guarded spread to include the optional aiDefault in the limits file."
-    },
-    {
-      "from": "tests/helpers/affine.fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/affine.fixture.ts"
-      ],
-      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue."
-    },
-    {
-      "from": "tests/browser/calendar-wizard.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/calendar-wizard.spec.ts"
-      ],
-      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
-    },
-    {
       "from": "tests/browser/profile-switcher.spec.ts",
       "names": [],
       "to": [
         "tests/browser/profile-switcher.spec.ts"
       ],
       "note": "Use guarded object spreads for the profile switcher bridge callback in Playwright setup. Preserve the none, profiles and switcher modes while exposing the call log and optional native bridge. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
-    },
-    {
-      "from": "tests/browser/calendar-caldav.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/calendar-caldav.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
     },
     {
       "from": "tests/browser/calls.spec.ts",
@@ -77294,84 +77528,12 @@
       "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the audio elements selected by .call-audio audio in the track check. Drop an unused declaration or parameter (eslint/no-unused-vars)."
     },
     {
-      "from": "tests/browser/drawing-viewer.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/drawing-viewer.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
-    },
-    {
-      "from": "tests/browser/model-viewer-cube.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/model-viewer-cube.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the HTML div rendered for viewcube-body in the viewer dialog for offsetWidth."
-    },
-    {
-      "from": "tests/browser/model-viewer.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/model-viewer.spec.ts"
-      ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
-    },
-    {
       "from": "tests/browser/record-toolbar-dock.spec.ts",
       "names": [],
       "to": [
         "tests/browser/record-toolbar-dock.spec.ts"
       ],
       "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
-    },
-    {
-      "from": "tests/calendar-sync-caldav-strato.test.ts",
-      "names": [],
-      "to": [
-        "tests/calendar-sync-caldav-strato.test.ts"
-      ],
-      "note": "Require a string action in calendar-sync-caldav-strato act input while preserving fields for row.schedule, row.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map, row.create commands with createdResult before reading it."
-    },
-    {
-      "from": "tests/calendar-sync-caldav-unschedule.test.ts",
-      "names": [],
-      "to": [
-        "tests/calendar-sync-caldav-unschedule.test.ts"
-      ],
-      "note": "Require a string action in calendar-sync-caldav-unschedule act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it."
-    },
-    {
-      "from": "tests/caldav-server.test-utils.ts",
-      "names": [],
-      "to": [
-        "tests/caldav-server.test-utils.ts"
-      ],
-      "note": "Apply the default XML content type only to XML responses and preserve explicit header overrides. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
-    },
-    {
-      "from": "tests/workflows-api.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-api.test.ts"
-      ],
-      "note": "Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate the string id returned by successful inbound.save, page.create commands with createdResult before reading it. Check raw template, AI, import, SQLite, REST and MCP results before reading them, retaining error replies and malformed import inputs."
-    },
-    {
-      "from": "tests/workflows-runner-identity.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-runner-identity.test.ts"
-      ],
-      "note": "Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field."
-    },
-    {
-      "from": "tests/helpers/ai.test-utils.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/ai.test-utils.ts"
-      ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
     },
     {
       "from": "tests/helpers/fake-s3.ts",
@@ -77398,14 +77560,6 @@
         "tests/processes.test.ts"
       ],
       "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for bus messages (limit, presence, a later message) instead of fixed pauses. no-unsafe-dictionary-type: worker events have their fields (payload, origin, code, respawned) instead of an index signature of unknown. Drop the useless array copy before sort, or keep it as Array.from/slice where a loop mutates the collection (unicorn/no-useless-spread)."
-    },
-    {
-      "from": "tests/ai-feature-suggest.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-feature-suggest.test.ts"
-      ],
-      "note": "Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or default 500 fallback. Check control characters by code point and narrow actual module changes before comparing saved lists and bootstrap onboarding state."
     },
     {
       "from": "tests/swr-cache.test.ts",
@@ -77454,70 +77608,6 @@
       "note": "Use guarded object spreads for translated Anki tags, editor and whiteboard covers, property options and task due dates. Keep the Anki deck, field and tag tables in Maps and build the workbook entries in one literal. (anti-slop/no-known-value-widening) Import the renamed anki.fixture and office.fixture helpers (anti-slop/test-file-names)."
     },
     {
-      "from": "tests/helpers/office.fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/office.fixture.ts"
-      ],
-      "note": "Build the pptx package from an inferred literal of fixed parts and a separate map of slide parts, merged in the same key order (anti-slop/no-known-value-widening)."
-    },
-    {
-      "from": "tests/helpers/pages.fixture.ts",
-      "names": [],
-      "to": [
-        "tests/helpers/pages.fixture.ts"
-      ],
-      "note": "Infer the iwa map from its literal (anti-slop/no-known-value-widening)."
-    },
-    {
-      "from": "tests/caldav-server.test-utils.ts",
-      "names": [],
-      "to": [
-        "tests/caldav-server.test-utils.ts"
-      ],
-      "note": "Read If-Match and If-None-Match directly from Node request headers for logging and preconditions. Keep the helper path for all nine importers."
-    },
-    {
-      "from": "tests/workflow-token-limit-1049.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflow-token-limit-1049.test.ts"
-      ],
-      "note": "Use workflow limit names and numeric nullable overrides for the raw administration response including reset and retained step limits."
-    },
-    {
-      "from": "tests/ai-capture-suggest.test.ts",
-      "names": [],
-      "to": [
-        "tests/ai-capture-suggest.test.ts"
-      ],
-      "note": "Check the server and device response variants before testing target selection and guest workspace exclusion."
-    },
-    {
-      "from": "tests/drawing-viewer.test.ts",
-      "names": [],
-      "to": [
-        "tests/drawing-viewer.test.ts"
-      ],
-      "note": "Use the browser LibreDWG reader contract for conversion while retaining the broken inputs and optional real drawing guard."
-    },
-    {
-      "from": "tests/model-viewer.test.ts",
-      "names": [],
-      "to": [
-        "tests/model-viewer.test.ts"
-      ],
-      "note": "Calculate all three vector components directly and describe the STEP reader contract used by the fixture."
-    },
-    {
-      "from": "tests/db-migrate.test.ts",
-      "names": [],
-      "to": [
-        "tests/db-migrate.test.ts"
-      ],
-      "note": "Pass the merged child environment to execFileSync with its inferred type, preserving removed database keys and all migration options."
-    },
-    {
       "from": "modules/ui/ui/block-menu.tsx",
       "names": [
         "BlockMenu"
@@ -77544,14 +77634,6 @@
         "tests/browser/unconfirmed-deletion.spec.ts"
       ],
       "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
-    },
-    {
-      "from": "tests/browser/stale-build.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/stale-build.spec.ts"
-      ],
-      "note": "Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). olderPages also returns a promise that resolves on the second page load, which the tests await instead of polling the loads (anti-slop/no-unsignaled-poll)."
     },
     {
       "from": "tests/browser/user-limits.spec.ts",
@@ -77693,6 +77775,836 @@
       "note": "Iterate over a copy made with Array.from instead of a spread of the generator (unicorn/no-useless-spread)."
     },
     {
+      "from": "tests/image-library-providers.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library-providers.test.ts"
+      ],
+      "note": "The Pexels host check uses endsWith(\".pexels.com\") (prefer-string-starts-ends-with)."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar.tsx",
+      "names": [
+        "SidebarCalendar"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar.tsx"
+      ],
+      "note": "no-month-day-format: the picked day title is displayWeekdayDate(..., \"long\", \"UTC\") (date with year plus weekday) instead of a weekday-day-month Intl format."
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "names": [
+        "reminderChip"
+      ],
+      "to": [
+        "modules/capture/desktop-capture.ts"
+      ],
+      "note": "no-month-day-format: a reminder chip on another day shows displayWeekdayDate(at, lang, \"short\", \"UTC\") (date with year plus weekday) before the time."
+    },
+    {
+      "from": "scripts/gallery/pr-scenes.ts",
+      "names": [
+        "isUiFile"
+      ],
+      "to": [
+        "scripts/gallery/pr-scenes.ts"
+      ],
+      "note": "prefer-string-starts-ends-with: app/api is checked with startsWith."
+    },
+    {
+      "from": "scripts/docs-reference.mjs",
+      "names": [
+        "environment"
+      ],
+      "to": [
+        "scripts/docs-reference.mjs"
+      ],
+      "note": "no-useless-spread: the loop that deletes names iterates over Array.from(found.keys())."
+    },
+    {
+      "from": "scripts/release-notes.mjs",
+      "names": [
+        "mergeFragments"
+      ],
+      "to": [
+        "scripts/release-notes.mjs"
+      ],
+      "note": "no-useless-fallback-in-spread: spreads notes directly (null spreads to nothing)."
+    },
+    {
+      "from": "tests/browser/home-track-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-track-undo.spec.ts"
+      ],
+      "note": "no-unused-vars: the unused testInfo parameter is dropped."
+    },
+    {
+      "from": "tests/browser/sidebar-nav-toggle.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-nav-toggle.spec.ts"
+      ],
+      "note": "The fork removed the caret that folds the navigation (4de62be92, K-Note UI), so upstream #1109 (centring that caret) does not apply: on a computer the spec checks that the navigation has no .main-nav-toggle and stays unfolded; the phone part is upstream's."
+    },
+    {
+      "from": "app/api/files/[id]/name/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/files/[id]/name/handler.ts",
+      "names": [
+        "GET"
+      ],
+      "to": [
+        "app/api/files/[id]/name/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "tests/capture-reminder-1136.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-1136.test.ts"
+      ],
+      "note": "Strict lint: the identity is typed `: Identity` instead of a double cast (no-chained-type-assertions), as in capture-reminder-1116.test.ts."
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "names": [
+        "recordReminder"
+      ],
+      "to": [
+        "modules/capture/desktop-capture.ts"
+      ],
+      "note": "Drizzle: recordReminder's read of the record's cells (upstream #1136) is the query builder (modules/platform/orm.ts) over rowsTable, as desktopCaptureSave's. Port an upstream SQL change into the query; the column names are the SQL's."
+    },
+    {
+      "from": "modules/files/file-rename.ts",
+      "names": [
+        "splitFileName",
+        "fileNameProblem"
+      ],
+      "to": [
+        "modules/files/file-rename.ts"
+      ],
+      "note": "Strict lint: splitFileName's return type is inferred; fileNameProblem tests control characters and slashes by char code (isControlOrSlash) instead of a control-character regex. Same characters as upstream's /[\\u0000-\\u001f\\u007f-\\u009f/\\\\]/."
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "PROBLEMS",
+        "renameFileBlocks",
+        "renameBlocked",
+        "renameFile",
+        "fileNameState"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "Fork style: PROBLEMS uses satisfies, block attributes are prosemirror Attrs, `blocked` is typed instead of cast, fileNameState spreads `...(!!blocked && { blocked })`, renameFile's `after` is `(() => void)[]`."
+    },
+    {
+      "from": "modules/files/ui/file-rename.ts",
+      "names": [
+        "useFileRename"
+      ],
+      "to": [
+        "modules/files/ui/file-rename.ts"
+      ],
+      "note": "Fork effects: useFileRename loads through useSubscription and keeps the answer with its address ({url, value}), so another file shows nothing until its own answer, instead of useEffect plus a reset. useFileRename: a rename event updates the cached name only when the cache holds that file (current.url === file.url); a cache of the previous file keeps its own name."
+    },
+    {
+      "from": "modules/files/ui/file-name-field.tsx",
+      "names": [
+        "FileNameField"
+      ],
+      "to": [
+        "modules/files/ui/file-name-field.tsx"
+      ],
+      "note": "Fork effects and lint: focus through useLayoutSync, save().catch(console.error), errors and relatedTarget narrowed with instanceof instead of casts."
+    },
+    {
+      "from": "tests/helpers/cluster-instance.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/cluster-instance.ts"
+      ],
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Name the child's reply type instead of object (anti-slop/no-object-parameters)."
+    },
+    {
+      "from": "tests/helpers/postgres-backend.ts",
+      "names": [
+        "preparePostgres"
+      ],
+      "to": [
+        "tests/helpers/postgres-backend.ts"
+      ],
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Settle client shutdown during schema cleanup so a rejected disconnect preserves the original cleanup result. dropSchema tries again at once after a deadlock (40P01), up to 10 times, instead of sleeping between 5 attempts (anti-slop/no-fixed-sleep)."
+    },
+    {
+      "from": "tests/phone-breakpoint.test.ts",
+      "names": [],
+      "to": [
+        "tests/phone-breakpoint.test.ts"
+      ],
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Drop the redundant width < 768 beside width <= 767.98 (oxc/const-comparisons)."
+    },
+    {
+      "from": "tests/browser/meeting-block-ui.spec.ts",
+      "names": [
+        "openMeeting"
+      ],
+      "to": [
+        "tests/browser/meeting-block-ui.spec.ts"
+      ],
+      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Wait for the second write through a deferred promise the recording handler resolves, not by polling the recorder (anti-slop/no-unsignaled-poll)."
+    },
+    {
+      "from": "tests/browser/app-passkey.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/app-passkey.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Install the frozen mobile and desktop passkey bridges and resolve their exposed bindings at invocation time. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Wait for each bridge link through a deferred promise the recording handler resolves, not by polling the recorded arrivals (anti-slop/no-unsignaled-poll)."
+    },
+    {
+      "from": "tests/browser/upload-progress.spec.ts",
+      "names": [
+        "holdUploads"
+      ],
+      "to": [
+        "tests/browser/upload-progress.spec.ts"
+      ],
+      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point. Use createdResult in Playwright setup to check that page.create returns a string ID. Require the editor root while retaining the optional editor HTML fallback and check inline CSS support before styling the placeholder. Settle continuation of the held upload route so a closed request does not interrupt the progress checks. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Wait for the first held upload through a deferred promise, not by polling a counter (anti-slop/no-unsignaled-poll)."
+    },
+    {
+      "from": "tests/personal-font.test.ts",
+      "names": [],
+      "to": [
+        "tests/personal-font.test.ts"
+      ],
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). personalFontVariables has optional keys, so the font variable is read with a fallback to the empty string (modules/appearance/personal-font.ts)."
+    },
+    {
+      "from": "tests/motion-leaving.test.ts",
+      "names": [],
+      "to": [
+        "tests/motion-leaving.test.ts"
+      ],
+      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles). shown() reads the rendered list items and their data-leaving attribute instead of a variable assigned during render (react/globals)."
+    },
+    {
+      "from": "tests/browser/workspace-lifecycle.spec.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "tests/browser/workspace-lifecycle.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Await pending route handlers during teardown and settle route removal separately so cleanup preserves the scenario outcome. The cleanup of the seeded account is a local function removeSeededAccount, called from the finally block, so nothing throws inside finally (eslint/no-unsafe-finally)."
+    },
+    {
+      "from": "tests/drag-feedback.test.ts",
+      "names": [],
+      "to": [
+        "tests/drag-feedback.test.ts"
+      ],
+      "note": "Set haptic window fixtures explicitly and restore the saved window after the test. The memo's documents are typed as a named Doc type with a name each (anti-slop/no-object-parameters)."
+    },
+    {
+      "from": "tests/browser/instance-ai.ts",
+      "names": [],
+      "to": [
+        "tests/browser/instance-ai.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Type the context factory as Pick<APIRequest, \"newContext\"> instead of object (anti-slop/no-object-parameters)."
+    },
+    {
+      "from": "tests/helpers/model.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/model.fixture.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The local STEP entity id shape is definitionGeometry."
+    },
+    {
+      "from": "tests/helpers/office.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office.fixture.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The local helper shape (a pptx text element) is pptTextElement."
+    },
+    {
+      "from": "tests/affine-import.test.ts",
+      "names": [],
+      "to": [
+        "tests/affine-import.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check [string, Buffer] and Identity values without casts. Name local bindings by role (shapeIds -> connectorTargetIds). Use startsWith for literal string checks in place of anchored regular expressions. Validate stored AFFiNE fields, views and template payloads, narrow Yjs children and use native block and delta types while keeping raw checks."
+    },
+    {
+      "from": "tests/ai-actions.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-actions.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Type instance settings and require a create_record action before comparing its raw cells."
+    },
+    {
+      "from": "tests/ai-ask-journal.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-ask-journal.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
+    },
+    {
+      "from": "tests/ai-ask.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-ask.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings."
+    },
+    {
+      "from": "tests/ai-database.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-database.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check raw stored cells and catalogue words, compare exact truncated text and test the summary prefix without coercion."
+    },
+    {
+      "from": "tests/ai-digest.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-digest.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Expect the K-Note display name or fork link in the user interface. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Use partial instance settings for digest provider transitions with unchanged language fixtures."
+    },
+    {
+      "from": "tests/ai-handwriting.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-handwriting.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require the image field on the provider message before comparing the raw image array with the selected PNG."
+    },
+    {
+      "from": "tests/ai-page-context.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-page-context.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts."
+    },
+    {
+      "from": "tests/ai-plan.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-plan.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop redundant casts because TypeScript already infers typeof planned. Require a plan outcome before checking continued reads, stop state and the low quota warning."
+    },
+    {
+      "from": "tests/ai-quota.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-quota.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Verify quota reset times in YYYY-MM-DD HH:mm for English and German. Drop the redundant cast because TypeScript already infers the resolved adminQuotaView type. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Type quota settings and inspect actual rejections for person, instance, embedding and continuation denials."
+    },
+    {
+      "from": "tests/block-captions.test.ts",
+      "names": [],
+      "to": [
+        "tests/block-captions.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.duplicate commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/calendar-sync-caldav-series.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-sync-caldav-series.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. The iCalendar event helpers moved to ical-event.ts. Require a string action in calendar-sync-caldav-series act input while preserving fields for page.create, database.update, calendarSync.map and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+    },
+    {
+      "from": "tests/helpers/affine-large-run.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/affine-large-run.ts"
+      ],
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps."
+    },
+    {
+      "from": "tests/helpers/migrate.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/migrate.fixture.ts"
+      ],
+      "note": "Fork-added tests or assertions (upstream's stay): 2b8939f45 test(db): migration fixture seeds its example pages in German. Fork layout: the fixture registers the data steps (modules/api/data-steps, 326999e52) and the worker start (modules/api/job-worker-start, 9c33a6a52) before it opens the database, as the api module's registries need. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+    },
+    {
+      "from": "tests/journal-ai-summary.test.ts",
+      "names": [],
+      "to": [
+        "tests/journal-ai-summary.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Week titles use ISO date ranges while month titles keep the translated month. Use createdResult to verify a string id on page.create results while keeping each original object. Match numeric rejection codes without casts and retain the short-circuited 403 or 404 check. Type journal preview and save inputs and validate successful replies in place while preserving exact duplicate and replacement replies, malformed requests and privacy checks."
+    },
+    {
+      "from": "tests/meetings.test.ts",
+      "names": [],
+      "to": [
+        "tests/meetings.test.ts"
+      ],
+      "note": "Layout: the citation helpers moved from meeting-core to modules/shared/meeting-cites.ts (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (core.circled → cites.circled). Japanese default: the test pins German. Untangle (meetings): MEETING_COPY is read from modules/meetings/meeting-store.ts; the ask prompt's transcript has the summary's times (S1 [00:02], promptTranscript), not 0:02. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate citation trees, DOM elements, meeting fields and MCP replies, and narrow AI denials."
+    },
+    {
+      "from": "tests/office-preview.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-preview.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the optional paragraph list style. Use tokenResult to check for a string token in successful share.create results and keep the original object. Retain uploaded bytes and infer rejection types in Office format, size and permission checks."
+    },
+    {
+      "from": "tests/pages-reader.test.ts",
+      "names": [],
+      "to": [
+        "tests/pages-reader.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create results while keeping each original object. Remove the redundant cast through unknown for Parameters<typeof fields>[4] while retaining the target type. Provide the complete parser guard and infer rejection types while retaining corrupt input and depth checks."
+    },
+    {
+      "from": "tests/study-ai.test.ts",
+      "names": [],
+      "to": [
+        "tests/study-ai.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Remove the redundant cast through unknown for Settings while retaining the target type. Check the raw study queue before inspecting card sides and use the study settings schema and partial AI settings for fixtures."
+    },
+    {
+      "from": "tests/study-anki.test.ts",
+      "names": [],
+      "to": [
+        "tests/study-anki.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Untangle (study, 2026-12-10): the study.ts imports point at study-session.ts and study-export.ts. Use createdResult to verify a string id on page.create results while keeping each original object. Use startsWith for literal string checks in place of anchored regular expressions. Validate Anki previews and import counts, narrow configured queues and type note fixtures."
+    },
+    {
+      "from": "tests/whiteboard-ai.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-ai.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use contextual typing to check WhiteboardItem[] values without casts. Use typed AI and record inputs, bind board layout data to domain names and validate both raw conversion replies while retaining permission, size and idempotency checks."
+    },
+    {
+      "from": "tests/workflows-ai-title.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-ai-title.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use contextual typing to check (typeof fields)[number] values without casts. Use a guarded spread to include the record title when defined, keeping empty titles. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, space.create commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/workflows-ai.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-ai.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, page.create commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/workflows-journal-midnight.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-journal-midnight.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use a guarded spread to include optional workflow settings with the same trigger and limit overrides. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/capture-all-day-1038.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-all-day-1038.test.ts"
+      ],
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de'), the language of upstream's expected texts. The task database of the test is created with German state names. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers string. Require a string action in capture-all-day-1038 act input while preserving fields for page.create, database.update, task.target and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it. Check phone row identifiers and JSON cells for date ranges and CalDAV sync."
+    },
+    {
+      "from": "tests/ai-model-policy.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-model-policy.test.ts"
+      ],
+      "note": "The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Type model and quota patches, surface failures before model contact and compare the raw quota rule returned by the save command."
+    },
+    {
+      "from": "tests/calendar-sync-caldav.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-sync-caldav.test.ts"
+      ],
+      "note": "Import event parsing and writing from ical-event.ts and DAV requests from caldav-client.ts. Use contextual typing to check Identity values without casts. Require a string action in calendar-sync-caldav act input while preserving fields for row.create, calendarSync.map, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+    },
+    {
+      "from": "tests/transcription.test.ts",
+      "names": [],
+      "to": [
+        "tests/transcription.test.ts"
+      ],
+      "note": "Import staged uploads from transcription-upload and finish a successful upload whose chunks arrived out of order. Use guarded spreads to include speaker labels only when diarization is enabled. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Type the mutable Whisper mock mode and body collection for both verbose and legacy replies."
+    },
+    {
+      "from": "tests/ai-links.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-links.test.ts"
+      ],
+      "note": "Local main keeps its test imports after module splits (modules/shared/prompts, modules/ai/prompts). Only import paths and grouping differ. Type settings, include the missing-title entry in a malformed mixed header and check Markdown bytes before reading the renamed link."
+    },
+    {
+      "from": "tests/caldav-attendees-1035.test.ts",
+      "names": [],
+      "to": [
+        "tests/caldav-attendees-1035.test.ts"
+      ],
+      "note": "Local main keeps its test imports after module splits (modules/calendar/calendar-sync, modules/calendar/caldav-client, modules/calendar/ical-event). Only import paths and grouping differ. Use a guarded spread to include the optional calendar event text. Require a string action in caldav-attendees-1035 act input while preserving fields for row.create, calendarSync.map, calendarSync.unmap and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/workflows-journal-read.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-journal-read.test.ts"
+      ],
+      "note": "Local main keeps its test imports after module splits (modules/import-export/nodes/, modules/workflows/nodes/). Only import paths and grouping differ. Use a guarded spread to include the parent page ID only when supplied. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
+    },
+    {
+      "from": "tests/browser/pages-files.spec.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "tests/browser/pages-files.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+    },
+    {
+      "from": "tests/browser/sheet-numbers.spec.ts",
+      "names": [
+        "cardMenu",
+        "(module scope)"
+      ],
+      "to": [
+        "tests/browser/sheet-numbers.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Keep Escape conditional on the welcome dialog and treat failed label reads as misses during the three menu attempts while retaining the final label assertion. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/viewer-dialogs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/viewer-dialogs.spec.ts"
+      ],
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: openFrom's extra detail is { page?: number }, the only one passed, instead of a dictionary of unknown."
+    },
+    {
+      "from": "tests/helpers/numbers.fixture.ts",
+      "names": [
+        "numbersFile"
+      ],
+      "to": [
+        "tests/helpers/numbers.fixture.ts"
+      ],
+      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times. Narrow the SheetJS template to a string or its default export before generating the Numbers fixture so both module loaders use the same template."
+    },
+    {
+      "from": "tests/affine-backlinks.test.ts",
+      "names": [],
+      "to": [
+        "tests/affine-backlinks.test.ts"
+      ],
+      "note": "Check complete fixtures against Identity without casting or changing their fields."
+    },
+    {
+      "from": "tests/ai-fill-access.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-fill-access.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Select salary or project echo in one provider handler and restore its mode after the relation test while checking raw stripped cells."
+    },
+    {
+      "from": "tests/ai-table-data.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-table-data.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Type database fields and row fixtures for readable, restricted, private, trashed and journal data in prompts."
+    },
+    {
+      "from": "tests/ai-titles.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-titles.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Validate the numeric rejection status and retain the 500 fallback only for a nullish status. Require a device reply before checking its instructions, prompt, required schema fields and token limit."
+    },
+    {
+      "from": "tests/formatted-text.test.ts",
+      "names": [],
+      "to": [
+        "tests/formatted-text.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use return types and contextual typing to check View and Partial<View> values without casts. Require a string action in formatted-text act input while preserving fields for row.create, row.update, database.update and other commands. Type legacy text fixtures and use the search and AFFiNE contracts directly, preserving the original Markdown and link inputs."
+    },
+    {
+      "from": "tests/image-library.test.ts",
+      "names": [],
+      "to": [
+        "tests/image-library.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Recognize ZodError first, then validate the numeric library error status with the existing nullish 500 fallback. Check key leakage on the original admin response and read cover credits from the actual page result."
+    },
+    {
+      "from": "tests/inbox-sort.test.ts",
+      "names": [],
+      "to": [
+        "tests/inbox-sort.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on space.create results while keeping each original object. Remove the redundant cast through unknown for Bootstrap while retaining the target type. Validate capture and sorting results, use a complete bootstrap for undo and check the returned destination."
+    },
+    {
+      "from": "tests/related-pages.test.ts",
+      "names": [],
+      "to": [
+        "tests/related-pages.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use partial instance AI settings for the related-page fixture without changing provider, semantic search or private-page filtering."
+    },
+    {
+      "from": "tests/sheet-numbers.test.ts",
+      "names": [],
+      "to": [
+        "tests/sheet-numbers.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the parent page ID only when supplied. Check ZIP bytes, stored field metadata and cell values without coercion and distinguish database creation from sheet selection."
+    },
+    {
+      "from": "tests/calendar-event-text.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-event-text.test.ts"
+      ],
+      "note": "Use contextual typing to check Field values without casts. Use a guarded spread to include the optional calendar event text. Require a string action in calendar-event-text act input while preserving fields for page.create, row.create, database.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
+    },
+    {
+      "from": "tests/ai-journal-completed.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-journal-completed.test.ts"
+      ],
+      "note": "Use a guarded spread to include the parent page ID only when supplied. Require a string action in ai-journal-completed act input while preserving fields for journal.completedMine, page.create, journal.lock and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful page.create commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/ai-model-choice.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-model-choice.test.ts"
+      ],
+      "note": "Use a guarded spread to include the optional aiDefault in the limits file."
+    },
+    {
+      "from": "tests/helpers/affine.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/affine.fixture.ts"
+      ],
+      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue."
+    },
+    {
+      "from": "tests/browser/calendar-wizard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calendar-wizard.spec.ts"
+      ],
+      "note": "Use guarded object spreads for the phone viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+    },
+    {
+      "from": "tests/browser/calendar-caldav.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calendar-caldav.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+    },
+    {
+      "from": "tests/browser/drawing-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawing-viewer.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+    },
+    {
+      "from": "tests/browser/model-viewer-cube.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/model-viewer-cube.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the HTML div rendered for viewcube-body in the viewer dialog for offsetWidth."
+    },
+    {
+      "from": "tests/browser/model-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/model-viewer.spec.ts"
+      ],
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+    },
+    {
+      "from": "tests/calendar-sync-caldav-strato.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-sync-caldav-strato.test.ts"
+      ],
+      "note": "Require a string action in calendar-sync-caldav-strato act input while preserving fields for row.schedule, row.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map, row.create commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/calendar-sync-caldav-unschedule.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-sync-caldav-unschedule.test.ts"
+      ],
+      "note": "Require a string action in calendar-sync-caldav-unschedule act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate the string id returned by successful calendarSync.map commands with createdResult before reading it."
+    },
+    {
+      "from": "tests/caldav-server.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/caldav-server.test-utils.ts"
+      ],
+      "note": "Apply the default XML content type only to XML responses and preserve explicit header overrides. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+    },
+    {
+      "from": "tests/workflows-api.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-api.test.ts"
+      ],
+      "note": "Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate the string id returned by successful inbound.save, page.create commands with createdResult before reading it. Check raw template, AI, import, SQLite, REST and MCP results before reading them, retaining error replies and malformed import inputs."
+    },
+    {
+      "from": "tests/workflows-runner-identity.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-runner-identity.test.ts"
+      ],
+      "note": "Validate the string ID with createdResult before reading .id from successful page.create, space.create responses instead of casting the field."
+    },
+    {
+      "from": "tests/helpers/ai.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/ai.test-utils.ts"
+      ],
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+    },
+    {
+      "from": "tests/ai-feature-suggest.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-feature-suggest.test.ts"
+      ],
+      "note": "Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or default 500 fallback. Check control characters by code point and narrow actual module changes before comparing saved lists and bootstrap onboarding state."
+    },
+    {
+      "from": "tests/helpers/office.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office.fixture.ts"
+      ],
+      "note": "Build the pptx package from an inferred literal of fixed parts and a separate map of slide parts, merged in the same key order (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "tests/helpers/pages.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pages.fixture.ts"
+      ],
+      "note": "Infer the iwa map from its literal (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "tests/caldav-server.test-utils.ts",
+      "names": [],
+      "to": [
+        "tests/caldav-server.test-utils.ts"
+      ],
+      "note": "Read If-Match and If-None-Match directly from Node request headers for logging and preconditions. Keep the helper path for all nine importers."
+    },
+    {
+      "from": "tests/workflow-token-limit-1049.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflow-token-limit-1049.test.ts"
+      ],
+      "note": "Use workflow limit names and numeric nullable overrides for the raw administration response including reset and retained step limits."
+    },
+    {
+      "from": "tests/ai-capture-suggest.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-capture-suggest.test.ts"
+      ],
+      "note": "Check the server and device response variants before testing target selection and guest workspace exclusion."
+    },
+    {
+      "from": "tests/drawing-viewer.test.ts",
+      "names": [],
+      "to": [
+        "tests/drawing-viewer.test.ts"
+      ],
+      "note": "Use the browser LibreDWG reader contract for conversion while retaining the broken inputs and optional real drawing guard."
+    },
+    {
+      "from": "tests/model-viewer.test.ts",
+      "names": [],
+      "to": [
+        "tests/model-viewer.test.ts"
+      ],
+      "note": "Calculate all three vector components directly and describe the STEP reader contract used by the fixture."
+    },
+    {
+      "from": "tests/db-migrate.test.ts",
+      "names": [],
+      "to": [
+        "tests/db-migrate.test.ts"
+      ],
+      "note": "Pass the merged child environment to execFileSync with its inferred type, preserving removed database keys and all migration options."
+    },
+    {
+      "from": "tests/browser/stale-build.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/stale-build.spec.ts"
+      ],
+      "note": "Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). olderPages also returns a promise that resolves on the second page load, which the tests await instead of polling the loads (anti-slop/no-unsignaled-poll)."
+    },
+    {
       "from": "tests/browser/mcp.spec.ts",
       "names": [],
       "to": [
@@ -77779,6 +78691,57 @@
         "modules/comments/ui/inline-comments.tsx"
       ],
       "note": "Hidden comments clear the highlights in the cleanup of DocumentComments (modules/comments/ui/inline-comments.tsx), shown only while comments are shown, instead of an effect of the editor (anti-slop/no-removable-effect)."
+    },
+    {
+      "from": "modules/databases/ui/record-activity.tsx",
+      "names": [
+        "RecordActivity"
+      ],
+      "to": [
+        "modules/databases/ui/record-activity.tsx"
+      ],
+      "note": "Strict lint (2b9293c1f): the activity load is a useAbortableTask instead of a useEffect with a live flag: it is aborted on unmount and when pageId, rowId or the shown mode changes, reloads when refreshKey (now a number) changes, and an error sets failed. Port an upstream change to the loading into loadActivity and the task options."
+    },
+    {
+      "from": "modules/ui/native-app.ts",
+      "names": [
+        "desktopApp"
+      ],
+      "to": [
+        "modules/ui/native-app.ts"
+      ],
+      "note": "no-object-parameters: the host is typed Partial<Window> & { FlowplanDesktop? } instead of object, so no cast is needed."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "SidebarTabBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tabs.tsx"
+      ],
+      "note": "Fork (4e4149b84): a `strip` prop draws the row as the phone compact drawer slim strip even without `after`, because the fork shows the magnifier only on the Chat tab."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "Fork (4e4149b84): in the phone compact drawer the pages filter keeps the toolbar funnel on every device; the magnifier beside the tabs is only the Chat tab conversations filter (upstream shows it for Pages and Chat). SidebarTabBar gets strip={chipNav}."
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "selectors": [
+        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact] .workspace-switch",
+        "@media (max-width: 767.98px) › .app-shell:not(.keyboard-open, .focus-mode) .sidebar[data-drawer-compact] .workspace-switch"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "Fork (4e4149b84): the workspace switch sits in the account row beside Mehr, so it has no margin of its own and the safe-top margin rule is dropped."
     }
   ]
 }

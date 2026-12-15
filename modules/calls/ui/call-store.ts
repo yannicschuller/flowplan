@@ -19,6 +19,12 @@ const emit = () => publishActiveCall(active);
 export { serverActiveCall, subscribeActiveCall };
 export const activeCall = () => active;
 export const callKey = (context: CallContext) => `${context.kind}:${context.id}`;
+// Calls handed to the iPhone/Android app's native call layer from this page
+// (#955): by context, when. The page does not see that call itself; the bar
+// for a call on another device (#1126, other-device-call.tsx) leaves out a
+// call that started before it was handed over here.
+const handedToApp = new Map<string, number>();
+export const handedToAppAt = (key: string) => handedToApp.get(key) ?? null;
 
 // A call token for the app (#955): POST /api/calls/app-token with this
 // page's session. null when the instance refuses (the app then falls back
@@ -58,6 +64,7 @@ export async function joinCall(context: CallContext, self: { id: string; name: s
       // the page's session (modules/calls/app-tokens.ts); an older app ignores it.
       const token = app ? await appCallToken(context) : null;
       if (app?.join({ kind: context.kind, id: context.id, ...token })) {
+        handedToApp.set(key, Date.now());
         if (active?.session) await active.session.leave();
         active = null;
         emit();

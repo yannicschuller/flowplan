@@ -13,4 +13,10 @@ export const commentsTable = pgTable("comments", {
   rich_body: text(),
   version: bigint({ mode: "number" }).notNull().default(sql`1`),
   edited_at: text(),
+  removed_by: text(),
+  removed_at: text(),
+  locked_at: text(),
+  kind: text(),
+  external_from: text(),
+  mail_original: text(),
 });

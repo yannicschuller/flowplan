@@ -20,6 +20,24 @@ import type { Identity } from "@/modules/shared/types";
 // Portable template files: template.json (manifest and content) plus the
 // attachments under files/<original id>, verified by SHA-256.
 export const TEMPLATE_FORMAT = "flowplan-template-1";
+// modules/marketplace/marketplace-package.ts MARKETPLACE_FORMAT (not imported: that module imports this one).
+const MARKETPLACE_PACKAGE_FORMAT = "flowplan-marketplace-1";
+// The marketplace's import of a package as a template (#1097,
+// importPackageAsTemplate), registered by modules/marketplace/marketplace-package.ts
+// when it loads: marketplace imports this module, so importing it here would
+// close a cycle. Every caller of importTemplate loads it (the API route,
+// marketplace-check, marketplace-package).
+type PackageImport = (user: Identity, workspaceId: string, bytes: Buffer, visibility: "private" | "workspace", spaceId: string | null) => Promise<{ id: string }>;
+let packageImport: PackageImport | null = null;
+export function registerPackageImport(fn: PackageImport) {
+  packageImport = fn;
+}
+export class PackageImportNotRegisteredError extends Error {
+  constructor() {
+    super('The marketplace package import is not registered: import "@/modules/marketplace/marketplace-package" in this entry point.');
+    this.name = "PackageImportNotRegisteredError";
+  }
+}
 const manifestSchema = z.object({
   format: z.literal(TEMPLATE_FORMAT),
   name: z.string().trim().min(1).max(200),
@@ -84,9 +102,23 @@ export async function importTemplate(
   const entries = await readZip(bytes, { foreign: true, maxEntries: 202 });
   const raw = entries.get("template.json");
   if (!raw) throw new HttpError(400, "template.json fehlt.");
+  let json: unknown;
+  try {
+    json = JSON.parse(raw.toString("utf8"));
+  } catch {
+    throw new HttpError(400, "Keine gültige Flowplan-Vorlage.");
+  }
+  // A marketplace package (`.flowplan-template`) that reached the plain
+  // template import: browsers that append ".zip" to the download (Safari,
+  // Firefox) name it like a template export (`.flowplan-template.zip`), so
+  // the template list sends it here (#1097). Imported as a package.
+  if ((json as { format?: unknown } | null)?.format === MARKETPLACE_PACKAGE_FORMAT) {
+    if (!packageImport) throw new PackageImportNotRegisteredError();
+    return packageImport(user, workspaceId, bytes, visibility, spaceId);
+  }
   let manifest: z.infer<typeof manifestSchema>;
   try {
-    manifest = manifestSchema.parse(JSON.parse(raw.toString("utf8")));
+    manifest = manifestSchema.parse(json);
   } catch {
     throw new HttpError(400, "Keine gültige Flowplan-Vorlage.");
   }

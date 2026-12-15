@@ -889,7 +889,8 @@
               "comment-preview-author",
               "comment-preview-resolved",
               "comment-preview-text",
-              "comment-preview-replies"
+              "comment-preview-replies",
+              "segmented", "record-comment-kind", "record-comment-reply-note", "comment-mail-original", "comment-removed"
             ]
           }
         ],
@@ -997,7 +998,8 @@
               "call-chat", "call-chat-list", "call-chat-form", "call-poll", "call-poll-form", "call-feature-tools", "call-share-banner",
               "call-network", "call-talking", "call-strokes", "call-audio", "call-promoted", "call-log", "call-log-button",
               "call-running", "mine", "call-running-dot", "call-start", "call-pip-picture", "call-bar", "call-tabpanel",
-              "dc-video", "dc-toggle", "dc-meter", "dc-devices", "dc-row", "pre-join", "waiting-banner"
+              "dc-video", "dc-toggle", "dc-meter", "dc-devices", "dc-row", "pre-join", "waiting-banner",
+              "other-device-call"
             ]
           }
         ],
@@ -1187,11 +1189,12 @@
               "wizard-tile-text", "wizard-hint", "wizard-preview-caption", "step-dialog-failed", "switch", "sr-only", "full",
               "mw-summary", "mw-card", "mw-card-title", "mw-note",
               "meetings-screen", "meetings-list", "meetings-empty", "meetings-item-open", "meeting-detail", "meeting-dialog", "meeting-wizard",
-              "mv", "mv-top", "mv-footer", "mv-link-field", "mv-guest", "meet-join", "meet-name", "meet-pulse", "meet-share-frame", "meet-error"
+              "mv", "mv-top", "mv-footer", "mv-link-field", "mv-guest", "meet-join", "meet-name", "meet-pulse", "meet-share-frame", "meet-error",
+              "text-button", "favorite-nav", "collection-nav-heading", "sidebar-empty", "sidebar-calendar", "sidebar-month-grid"
             ]
           }
         ],
-        "shadcn/no-raw-colors": "error",
+        "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
         "shadcn/no-arbitrary-values": [
           "error",
           {
@@ -1200,7 +1203,7 @@
               "*-[min(*", "*:*-[min(*", "*-[calc(*", "*:*-[calc(*", "[--meeting-pad:*]", "*:[--meeting-pad:*]", "grid-cols-[*", "*:grid-cols-[*",
               "flex-[1_1_*", "[align-items:start]", "[justify-self:start]", "[border:0]", "*:[border:0]", "[background:*", "*:[background:*",
               "[font-family:var(--font-mono)]", "[transform:*", "*:[transform:*", "[transition:*", "*:[transition:*",
-              "max-w-[*ch]", "[letter-spacing:normal]"
+              "max-w-[*ch]", "[letter-spacing:normal]", "after:content-['']"
             ]
           }
         ],
@@ -1249,7 +1252,8 @@
               "chip-button", "chip-remove", "task-date-suggest", "tasks-to-database", "tasks-to-database-map", "selected", "dragging", "flash", "overdue", "over", "drop-only", "folded",
               "my-reminder-note", "my-reminder-paused", "my-task-where", "my-task-where-sep", "my-task-record", "my-task-record-name", "my-task-more",
               "my-tasks-date-chip", "my-tasks-target-search", "my-tasks-compact", "my-tasks-compact-empty", "my-tasks-compact-more", "my-tasks-widget-filter",
-              "my-task-move-modal", "task-dialog", "task-move-dialog", "dropdown-item-hint", "postpone-pick-dialog", "postpone-pick-form", "postpone-pick-hint"
+              "my-task-move-modal", "task-dialog", "task-move-dialog", "dropdown-item-hint", "postpone-pick-dialog", "postpone-pick-form", "postpone-pick-hint",
+              "nav-count", "home-tasks-tools", "home-more", "sidebar-empty", "my-record-main", "my-record-meta", "my-task-prop"
             ]
           }
         ],
@@ -1832,7 +1836,8 @@
               "space-caret", "reaction-picker", "call-running", "mine", "call-running-dot", "avatar", "small",
               "chat-message", "chat-message-text", "chat-mention", "chat-page-link", "chat-header", "chat-call-start", "chat-bookmark", "chat-composer",
               "chat-composer-files", "chat-files", "chat-file-clip", "chat-nav-count", "chat-status-emoji", "chat-voice-bar", "chat-voice-people",
-              "chat-avatar-presence", "chat-presence", "chat-nav-title", "cs-linked-page", "chat-section", "self", "channel", "locked", "nav-section-title", "nav-section-tools", "space-name", "space-tree", "sidebar-empty"
+              "chat-avatar-presence", "chat-presence", "chat-nav-title", "cs-linked-page", "chat-section", "self", "channel", "locked", "nav-section-title", "nav-section-tools", "space-name", "space-tree", "sidebar-empty",
+              "tree-filter", "chat-nav-filter", "chat-nav-unread-first"
             ]
           }
         ],
@@ -2311,7 +2316,8 @@
               "inbox-sort-destination",
               "inbox-sort-tier",
               "start-splash",
-              "start-capture"
+              "start-capture",
+              "ws-check", "field-group", "inbound-review"
             ]
           }
         ],

@@ -18,6 +18,7 @@ import {
   SCROLL_EDGE,
   SCROLL_MAX,
   slotFor,
+  stepWithinTargets,
   TOUCH_SLOP,
   towards,
 } from "../modules/ui/pointer-drag";
@@ -135,4 +136,26 @@ test("the keyboard lifts, moves within and across lists, drops and cancels", () 
   assert.equal(keyboardStep(at, "Enter", sizes).command, "drop");
   assert.equal(keyboardStep(at, "Escape", sizes).command, "cancel");
   assert.equal(keyboardStep(at, "a", sizes).command, "none");
+});
+
+test("auto-scroll stops once the first or last drop target is a whole edge zone inside (#1082)", () => {
+  // A list from 360 to 788 (no sticky part), edge zone SCROLL_EDGE.
+  const [from, to] = [360, 788];
+  // The last target far below: the full step.
+  assert.equal(stepWithinTargets(SCROLL_MAX, from, to, 100, 2000), SCROLL_MAX);
+  // Nearly there: only what is left until its end is an edge zone inside.
+  assert.equal(stepWithinTargets(SCROLL_MAX, from, to, 100, to - SCROLL_EDGE + 5), 5);
+  // There, or past it (only "Mehr" and "Erste Schritte" below): no step.
+  assert.equal(stepWithinTargets(SCROLL_MAX, from, to, 100, to - SCROLL_EDGE), 0);
+  assert.equal(stepWithinTargets(SCROLL_MAX, from, to, 100, 378), 0);
+  // Upwards the same with the first target.
+  assert.equal(stepWithinTargets(-SCROLL_MAX, from, to, -500, 900), -SCROLL_MAX);
+  assert.equal(stepWithinTargets(-SCROLL_MAX, from, to, from + SCROLL_EDGE - 3, 900), -3);
+  assert.equal(stepWithinTargets(-SCROLL_MAX, from, to, from + SCROLL_EDGE, 900), 0);
+  // Without targets, or not moving: as it was.
+  assert.equal(stepWithinTargets(SCROLL_MAX, from, to, null, null), SCROLL_MAX);
+  assert.equal(stepWithinTargets(-SCROLL_MAX, from, to, null, null), -SCROLL_MAX);
+  assert.equal(stepWithinTargets(0, from, to, 100, 378), 0);
+  // A small list: the zone shrinks with it, as the edges themselves do.
+  assert.equal(stepWithinTargets(SCROLL_MAX, 0, 80, 0, 70), 10);
 });

@@ -113,9 +113,9 @@ function WorkspaceHome(props: HomeProps) {
   }, 5 * 60_000);
 
   const action: HomeEnv["action"] = async (body) => {
-    await api("/api/home/action", body);
+    const result = await api("/api/home/action", body);
     reload();
-    return true;
+    return result ?? {};
   };
   const { onHome } = props;
   const saveNote = (widgetId: string, text: string) => {

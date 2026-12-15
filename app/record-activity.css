@@ -1,0 +1,111 @@
+/* The record's comments and activity (#1091, modules/databases/ui/record-activity.tsx):
+   "Kommentare | Aktivität | Alles" beside the heading, the activity grouped
+   by day, one compact line per entry. Colours from the theme tokens, so
+   light and dark follow. */
+.record-feed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.record-feed-head h3 {
+  margin: 0;
+}
+.segmented.record-feed-switch > button {
+  padding: 4px 10px;
+  font-size: var(--text-sm);
+}
+.record-feed-more {
+  margin-bottom: 10px;
+}
+.record-feed-day + .record-feed-day {
+  margin-top: 12px;
+}
+.record-feed-day h4 {
+  margin: 0 0 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.record-feed-day ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record-feed-day li + li {
+  margin-top: 4px;
+}
+/* Comments inside "Alles" keep their own look, closer together. */
+.record-feed-day li > .comment {
+  margin: 8px 0 10px;
+}
+.activity-entry {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--secondary);
+}
+.activity-icon {
+  display: inline-flex;
+  align-self: start;
+  justify-content: center;
+  padding-top: 2px;
+  color: var(--muted);
+}
+.activity-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity-line strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.activity-field {
+  font-weight: 600;
+  color: var(--text);
+}
+.activity-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: bottom;
+}
+.activity-change > svg {
+  flex: none;
+  color: var(--muted);
+}
+.activity-change .tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.activity-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text);
+}
+.activity-empty {
+  font-style: italic;
+  color: var(--muted);
+}
+.activity-entry time {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .record-feed-switch {
+    width: 100%;
+  }
+  .segmented.record-feed-switch > button {
+    flex: 1;
+  }
+}

@@ -95,7 +95,10 @@ export function createSqliteDb({ connection, sqliteAll, sqliteOne, sqliteRun, sq
         connection().exec(readerThread() ? "BEGIN" : "BEGIN IMMEDIATE"); // sqlite-only
         try {
           const value = await dbContext.als.run(root, fn);
-          await dbContext.als.run(root, async () => dbContext.hooks.beforeCommit?.(options.actor));
+          await dbContext.als.run(root, async () => {
+            await dbContext.hooks.beforeCommit?.(options.actor);
+            await dbContext.hooks.drainActivity?.();
+          });
           connection().exec("COMMIT");
           committed = true;
           return value;

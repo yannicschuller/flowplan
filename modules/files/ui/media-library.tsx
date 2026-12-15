@@ -15,6 +15,7 @@ import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu"
 import { sheetAsDatabase } from "./sheet-as-database";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { MediaDuplicates, type MergeFiles } from "./media-duplicates";
+import { FileNameField } from "./file-name-field";
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
 import {
   ArrowSquareIn,
@@ -35,6 +36,7 @@ import {
   Images,
   SidebarSimple,
   LockSimple,
+  PencilSimple,
   Rows,
   Trash,
   UploadSimple,
@@ -124,6 +126,8 @@ export function MediaLibrary({
     [selected, setSelected] = useState<Set<string>>(new Set()),
     [confirmUnused, setConfirmUnused] = useState(false),
     [busy, setBusy] = useState(false),
+    // The file whose name is a field now (#1138).
+    [renaming, setRenaming] = useState<string | null>(null),
     [notice, setNotice] = useState(""),
     [reload, setReload] = useState(0);
   const requested = useRef(0);
@@ -214,6 +218,7 @@ export function MediaLibrary({
         { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
         { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
       );
+    if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => trash([item.id]).catch(console.error) });
     return items;
   }
@@ -503,9 +508,20 @@ export function MediaLibrary({
                 </label>
               )}
               {item.unused && <span className="media-unused absolute top-fixed-6 right-fixed-6 p-[theme(--spacing-fixed-1)_theme(--spacing-fixed-7)] rounded-control [background:var(--bg)] [box-shadow:theme(--media-unused-shadow)] text-secondary-text [font-size:var(--text-sm)] [font-weight:600] pointer-events-none">{t("Nicht verwendet", "Not used")}</span>}
-              <span className="media-name" title={item.name}>
-                {item.name}
-              </span>
+              {renaming === item.id ? (
+                <FileNameField
+                  fileId={item.id}
+                  name={item.name}
+                  onDone={(name) => {
+                    setRenaming(null);
+                    if (name) setItems((current) => current.map((i) => (i.id === item.id ? { ...i, name } : i)));
+                  }}
+                />
+              ) : (
+                <span className="media-name" title={item.name}>
+                  {item.name}
+                </span>
+              )}
               <small className="muted">
                 {size(item.size)} ·{" "}
                 {displayDate(new Date(item.created_at.replace(" ", "T") + "Z"))}
@@ -533,6 +549,17 @@ export function MediaLibrary({
                     aria-label={t(`${item.name} im Seitenfenster öffnen`, `Open ${item.name} in the side panel`)}
                   >
                     <SidebarSimple size={15} />
+                  </button>
+                )}
+                {item.canRename && (
+                  <button
+                    type="button"
+                    className="icon-button media-rename"
+                    onClick={() => setRenaming(item.id)}
+                    title={t("Umbenennen", "Rename")}
+                    aria-label={t(`${item.name} umbenennen`, `Rename ${item.name}`)}
+                  >
+                    <PencilSimple size={15} />
                   </button>
                 )}
                 {item.canDelete && (

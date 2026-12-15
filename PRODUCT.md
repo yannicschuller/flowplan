@@ -52,7 +52,8 @@ text.
 - Three repositories, three sites: the app (this repository,
   app.flowplan.org), the website ([flowplan-website](https://github.com/yannicschuller/flowplan-website),
   flowplan.org) and the documentation ([flowplan-docs](https://github.com/yannicschuller/flowplan-docs),
-  docs.flowplan.org). The app contains nothing of the website.
+  docs.flowplan.org; its content lives in `docs/` of this repository). The app
+  contains nothing of the website.
 - Sign-in with e-mail and password, passkeys or single sign-on (OIDC,
   optional). The first account administers the instance; sign-up is open or
   invitation-only (administration). A public demo can be switched on in the

@@ -38,6 +38,7 @@ import { changeableDatabase } from "./mcp-page-access";
 import { requirePlaintextSpace } from "@/modules/auth/e2ee-server";
 import { spaceColorSchema } from "@/modules/workspaces/space-appearance";
 import type { Field, Filter, FilterGroup, FilterNode, Identity, Page, Space, View } from "@/modules/shared/types";
+import { hasSortByChoice, sortByOf } from "@/modules/database-model/sort-by";
 
 export type StructureTool<Result = unknown> = {
   name: string;
@@ -65,6 +66,7 @@ const LAYOUT_SETTINGS = {
   checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
+  contentMark: ["table"],
   tintColumns: ["board"],
 } satisfies Partial<Record<keyof SettingsIn, View["type"][]>>;
 function hasLayoutRestriction(key: string): key is keyof typeof LAYOUT_SETTINGS {
@@ -120,6 +122,7 @@ const group: z.ZodType<GroupIn> = z.lazy(() =>
 const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
+  contentMark: z.boolean().optional().describe("table: a mark in the title cell of records with content (default true)"),
   tintColumns: z.boolean().optional().describe("board: columns lightly tinted with their option's colour (default true)"),
   recordOpen: z.enum(["center", "side", "full"]).optional().describe("How records open"),
   sidePanel: z.enum(["beside", "over"]).optional().describe("Side panel beside the view or over it"),
@@ -162,7 +165,16 @@ export const setViewInput = z.object({
   filters: z.array(condition).max(30).nullable().optional().describe("Conditions that all must hold (replaces the filters; null or [] removes them)"),
   filterGroup: group.nullable().optional().describe("Instead of filters: nested groups {join: and|or, rules: [conditions or groups]}"),
   sorts: z
-    .array(z.object({ property, direction: z.enum(["asc", "desc"]) }))
+    .array(
+      z.object({
+        property,
+        direction: z.enum(["asc", "desc"]),
+        by: z
+          .enum(["options", "name"])
+          .optional()
+          .describe("Select and multi-select only: options = the options' order, as the board columns (default); name = alphabetical"),
+      }),
+    )
     .max(20)
     .nullable()
     .optional()
@@ -218,7 +230,7 @@ export function viewInfo(view: View, fields: Field[]) {
     return out ? [out] : [];
   });
   const filterGroup = view.filterGroup ? groupOut(view.filterGroup) : undefined;
-  const sorts = (view.sorts || []).filter((s) => readable.has(s.field)).map((s) => ({ property: name(s.field), direction: s.direction }));
+  const sorts = (view.sorts || []).filter((s) => readable.has(s.field)).map((s) => ({ property: name(s.field), direction: s.direction, ...(hasSortByChoice(fields.find((f) => f.id === s.field)) && { by: sortByOf(s) }) }));
   const order = view.fieldOrder || [];
   const at = (id: string) => (order.includes(id) ? order.indexOf(id) : 999);
   const hiddenInView = new Set((view.hiddenFields || []).filter((id) => id !== fields[0]?.id));
@@ -228,6 +240,7 @@ export function viewInfo(view: View, fields: Field[]) {
   const extra = {
     ...(!!view.tree && { tree: true }),
     ...(!!view.wrapCells && { wrapCells: true }),
+    ...(view.type === "table" && view.contentMark === false && { contentMark: false }),
     ...(view.type === "board" && view.tintColumns === false && { tintColumns: false }),
     ...(!!view.recordOpen && { recordOpen: view.recordOpen }),
     ...(!!view.sidePanel && { sidePanel: view.sidePanel }),
@@ -409,7 +422,14 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
   }
   if (args.sorts !== undefined) {
     const keptSorts = (old?.sorts || []).filter((s) => !readable.has(s.field) && stored.some((f) => f.id === s.field));
-    next.sorts = [...(args.sorts ?? []).map((s) => ({ field: findProperty(fields, s.property).id, direction: s.direction })), ...keptSorts];
+    next.sorts = [
+      ...(args.sorts ?? []).map((s) => {
+        const f = findProperty(fields, s.property);
+        // A select or multi-select: the options' order unless "name" (#1105).
+        return { field: f.id, direction: s.direction, ...(hasSortByChoice(f) && s.by === "name" && { by: "name" as const }) };
+      }),
+      ...keptSorts,
+    ];
   }
   if (args.properties !== undefined) {
     const shown = [...new Set(args.properties.map((key) => findProperty(fields, key).id))];
@@ -435,6 +455,7 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       }
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
+    if (s.contentMark !== undefined) next.contentMark = s.contentMark ? undefined : false;
     if (s.tintColumns !== undefined) next.tintColumns = s.tintColumns ? undefined : false;
     if (s.recordOpen !== undefined) next.recordOpen = s.recordOpen;
     if (s.sidePanel !== undefined) next.sidePanel = s.sidePanel;

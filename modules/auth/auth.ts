@@ -20,6 +20,7 @@ import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-gue
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import type { Identity, User } from "@/modules/shared/types";
 import { isPublicApiPath, publicPagesOrigin } from "@/modules/instance/public-origin";
+import { aliasOriginAllowed } from "@/modules/instance/branding-hosts";
 import { identityFromApiToken } from "./api-tokens";
 import { needsTwoFactorSetup } from "./two-factor-policy";
 import { recordOpsEvent } from "@/modules/platform/ops-events";
@@ -473,6 +474,9 @@ export async function checkOrigin(req: Request) {
   // public APIs: shares, forms and reports.
   const publicPages = publicPagesOrigin();
   if (publicPages && origin === publicPages && isPublicApiPath(new URL(req.url).pathname)) return;
+  // A further address of the app (APP_ALIASES, #1127, modules/instance/branding-hosts.ts):
+  // only for requests that arrive on that address itself.
+  if (aliasOriginAllowed(origin, req.headers.get("host"))) return;
   if (origin !== new URL(appUrl()).origin) {
     securityEvent("request.origin", { headers: req.headers, detail: `${origin || "no origin"} → ${new URL(req.url).pathname}` });
     throw new HttpError(403, "Ungültiger Anfrageursprung.");

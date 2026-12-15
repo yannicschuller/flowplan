@@ -132,3 +132,81 @@ test("each person saves their choice; it comes with the bootstrap on every devic
   assert.deepEqual(await command(anna, { action: "profile.clock", clock: "auto" }), { clock: "auto" });
   assert.equal((await one<{ clock: string | null }>("SELECT clock FROM users WHERE id=?", anna.id))?.clock, null, "automatic is stored as NULL");
 });
+
+// #1117: "Hello today 13:00 !20m" in My tasks showed "01:00 PM" in English
+// with a clock set to 24 hours – the chips formatted in the bare "en" (US
+// English to Intl), and "Automatic" in a browser took the language's clock
+// even where the browser names a region with 24 hours (en-DK, en-GB).
+const browser = (languages: string[], language?: string) => {
+  g.window = { navigator: { languages, language } };
+};
+
+test("the clock that applies is always 24 hours, whatever the choice, device or browser", () => {
+  for (const choice of ["auto", "24", "12"] as const)
+    for (const device of [true, false, null, undefined])
+      for (const regional of [true, false, null, undefined]) assert.equal(pref.clockHours(choice, device, regional), 24, `${choice}, device ${device}, browser ${regional}`);
+});
+
+test("the browser's region counts for the page's language only, and only with a region", () => {
+  assert.equal(pref.regionalHours24(en, ["en-DK", "en-US"]), true);
+  assert.equal(pref.regionalHours24(en, ["en-US", "en-GB"]), false, "the first one in the browser's order");
+  assert.equal(pref.regionalHours24(us, ["de-DE", "en-GB"]), true);
+  assert.equal(pref.regionalHours24(de, ["en-US"]), null, "a German page in a US browser keeps German's clock");
+  assert.equal(pref.regionalHours24(en, ["en", "de-DE"]), null, "\"en\" alone names no region");
+  assert.equal(pref.regionalHours24(en, ["en-US-u-hc-h23"]), true, "an explicit hour cycle in the browser's tag");
+  assert.equal(pref.regionalHours24(undefined, ["en-GB"]), null);
+  assert.equal(pref.regionalHours24(en, [42, null, "en_GB"]), true);
+  assert.equal(pref.languageHours("en-GB"), 24);
+  assert.equal(pref.languageHours("en-US"), 12);
+  assert.equal(pref.languageHours("de-DE"), 24);
+  assert.equal(pref.languageHours(undefined), null);
+});
+
+test("a browser's region is read, but times of day stay HH:mm", () => {
+  browser(["en-DK", "en-US"]);
+  assert.equal(clock.browserHours24(us), true);
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "English (US) page in a browser set to English (Denmark)");
+  browser(["en-US"], "en-US");
+  assert.equal(clock.formatTimeOfDay(evening, en), "21:05", "English page in a US browser");
+  browser(["de-DE"], "de-DE");
+  assert.equal(clock.browserHours24(en), null);
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05");
+  g.window = { navigator: { languages: ["en-GB"] }, FlowplanApp: { hours24: false } };
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "an app's 12-hour setting");
+  clock.setClockPrefLocal("12");
+  assert.equal(clock.formatTimeOfDay(evening, us), "21:05", "a stored 12-hour choice");
+  clock.setClockPrefLocal("auto");
+  delete g.window;
+});
+
+test("no AM/PM and no 12-hour text, in any language, choice, device or browser", () => {
+  const morningish = new Date(2026, 11, 13, 13, 0);
+  const tags = [de, en, us, localeTag("zh-Hant"), localeTag("fr")];
+  const browsers = [undefined, ["en-US"], ["en-GB"], ["en-DK"], ["de-DE"]];
+  for (const choice of ["auto", "24", "12"] as const)
+    for (const device of [undefined, true, false])
+      for (const languages of browsers)
+        for (const tag of tags) {
+          g.window = { ...(!!languages && { navigator: { languages } }), ...(device !== undefined && { FlowplanApp: { hours24: device } }) };
+          clock.setClockPrefLocal(choice);
+          const where = `${choice} ${device} ${languages} ${tag}`;
+          for (const at of [morning, morningish]) {
+            assert.match(clock.formatTimeOfDay(at, tag), /^\d\d:\d\d$/, where);
+            // The options alone, as the chips of My tasks use them.
+            const chip = at.toLocaleTimeString(tag, clock.clockOptions({ hour: "2-digit", minute: "2-digit" }, tag));
+            assert.doesNotMatch(chip, /AM|PM|上午|下午/i, where);
+          }
+        }
+  delete g.window;
+  clock.setClockPrefLocal("auto");
+  assert.deepEqual(clock.clockOptions({ hour: "2-digit", minute: "2-digit" }, us), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+});
+
+test("the browser's copy is not primed on the server (one module for every request)", () => {
+  assert.match(read("modules/ui/clock.ts"), /if \(primed \|\| value === undefined \|\| typeof window === "undefined"\) return;/);
+});
+
+test("time chips never format in the bare language code", () => {
+  for (const file of ["modules/tasks/ui/my-tasks.tsx", "modules/notifications/ui/messenger-settings.tsx", "modules/meetings/ui/meeting-block.tsx", "modules/meetings/ui/meeting-pickers.tsx"])
+    assert.doesNotMatch(read(file), /(toLocale(Time|Date)?String|DateTimeFormat)\(locale\b/, file);
+});

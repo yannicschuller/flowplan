@@ -94,7 +94,9 @@
 // unfolds them again. Which groups are folded is kept per person on the
 // server (modules/shared/my-tasks-folded.ts, command `tasks.folded`, delivered with the
 // bootstrap), so every device shows the same; the board's columns do not
-// fold.
+// fold. #1115: while the search has text, every group with hits shows
+// unfolded; a group folded by hand then stays folded only for this search.
+// The stored folds are not touched – clearing the search brings them back.
 //
 // #962: a double click on a title (mouse and pen) makes it a field in its
 // place (modules/tasks/ui/task-title-edit.tsx) – Enter or leaving it saves,
@@ -128,7 +130,7 @@
 // due date property) – modules/tasks/ui/my-task-repeat-dialog.tsx. A record that
 // repeats shows 🔁 as a task does. A repeat in "Aufgabe hinzufügen …"
 // ("jeden Montag", "every 2 weeks", modules/tasks/task-repeat-parse.ts) shows as a
-// 🔁 chip below the field before saving.
+// repeat chip below the field before saving.
 //
 // #1023: Tab in "Aufgabe hinzufügen …" searches the destination as quick
 // capture does (modules/capture/capture-target-keys.ts): the target chip's panel opens
@@ -136,8 +138,14 @@
 // (modules/tasks/ui/my-tasks-add.tsx).
 //
 // #1024: the due date the text names ("morgen", "Freitag 15:00", or the
-// first day of a repeat) shows as a 📅 chip before the 🔁 and 🔔 ones
-// (modules/tasks/task-draft-due.ts).
+// first day of a repeat) shows as a date chip before the repeat and
+// reminder ones (modules/tasks/task-draft-due.ts).
+//
+// #1121: every chip – these three, a record's state, people and due date,
+// its properties (modules/tasks/ui/task-properties.tsx) – starts with the icon of
+// its property's type, as in the table's column headers
+// (modules/databases/ui/field-type-icon.tsx); the reminder with a bell, the repeat
+// with the repeat icon.
 //
 // #1026: ticking a task or record off shows "… erledigt · Rückgängig";
 // ⌘Z / Ctrl+Z brings back the last one ticked off here
@@ -186,7 +194,7 @@ import { showUndo } from "@/modules/ui/ui/toast";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { parseTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
-import { FOLDABLE_GROUPS, isFoldableGroup } from "@/modules/shared/my-tasks-folded";
+import { FOLDABLE_GROUPS, isFoldableGroup, shownFolded, withGroupFolded, type FoldableGroup } from "@/modules/shared/my-tasks-folded";
 import { matchesSearch } from "@/modules/tasks/task-search";
 import { assignEditable, menuSections, recordStatusChoices, titleEditable } from "@/modules/tasks/my-task-menu";
 import { foldGroup, useFoldedGroups } from "@/modules/tasks/my-tasks-folded-client";
@@ -201,7 +209,7 @@ import type { TaskTarget } from "@/modules/tasks/my-task-target";
 import { repeatEditable } from "@/modules/tasks/my-task-repeat";
 import { isTaskReminder } from "@/modules/tasks/task-reminder-parse";
 import type { BoardCard } from "./my-tasks-board";
-import { useMoveMenu } from "./move-to-menu";
+import { useMoveMenu, type MoveItem } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
 import { GROUP_HEADING, ROW_DRAGGABLE, ROW_DRAGGING, ROW_FLASH, ROW_SELECTED, WORKSPACE_IN, WORKSPACE_LETTER } from "./task-classes";
 import { journalDay, MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource } from "./my-task-move-dialog";
@@ -439,6 +447,15 @@ export function MyTasks({
   });
   // #961: the due groups folded (the person's, from the server).
   const folded = useFoldedGroups();
+  // #1115: the groups folded by hand during this search (all open at its
+  // start), forgotten when it is cleared.
+  const [searchFolded, setSearchFolded] = useState<FoldableGroup[]>([]);
+  const [foldSearching, setFoldSearching] = useState(search.searching);
+  if (foldSearching !== search.searching) {
+    setFoldSearching(search.searching);
+    setSearchFolded([]);
+  }
+  const shownFolds = shownFolded(folded, search.searching ? searchFolded : null);
   // #864: the row being dragged and the group it is over; "Verschieben nach …".
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -959,11 +976,10 @@ export function MyTasks({
   };
   // The widget (#1029): "⋯" opens the row's menu – the date, the destination,
   // the reminder, deleting – instead of the handle and the button.
-  const rowTools = (m: Mover, title: string, menuTarget: () => TaskMenuTarget, record = false) => (
+  const rowTools = (m: Mover, title: string, menuTarget: () => TaskMenuTarget) => (
     <RowTools
       m={m}
       title={title}
-      record={record}
       phone={phone}
       expanded={move.openKey === m.key}
       onMoveMenu={(button) => move.open(m, button)}
@@ -984,6 +1000,12 @@ export function MyTasks({
   const taskItem = (task: Task, m?: Mover) => {
     const key = taskKey(task);
     const menu = taskMenu.row(taskMenuTarget(task, m));
+    // The date chip's menu (#1118): where the person may change the task –
+    // in "Aus anderen Arbeitsbereichen" (no `m`) too.
+    const dueMenu: MoveItem | null =
+      task.editable === false
+        ? null
+        : (m ?? { key, due: task.due, dueAt: null, canTime: false, onMove: (due) => actions.change(task, { due }).catch(reportError) });
     return (
       <TaskRow
         key={`${key}:${task.text}`}
@@ -1001,7 +1023,9 @@ export function MyTasks({
         menu={m ? withSelect(key, menu) : menu}
         menuOpen={taskMenu.openKey === key}
         editTitle={titleEditable({ kind: "task", editable: task.editable }) ? editTitle(key, (text) => actions.renameTask(task, text)) : undefined}
-        bell={m && !compact && <TaskBell target={bellOfTask(task)} onError={onError} place="row" />}
+        bell={m && !compact && <TaskBell target={bellOfTask(task)} onError={onError} />}
+        onDue={dueMenu ? (button) => move.open(dueMenu, button, true) : undefined}
+        dueOpen={move.openKey === key}
         compact={compact}
       >
         {m && rowTools(m, task.text || t("Ohne Text", "No text"), () => taskMenuTarget(task, m))}
@@ -1027,7 +1051,10 @@ export function MyTasks({
         menu={menuOf(entry)}
         menuOpen={taskMenu.openKey === entry.key}
         onSource={entry.record.editable === true ? () => moveRecordTo(entry.record) : undefined}
-        bell={compact ? null : <TaskBell target={bellOfRecord(entry.record)} onError={onError} place="record" />}
+        bell={compact ? null : <TaskBell target={bellOfRecord(entry.record)} onError={onError} />}
+        // #1118: its date chip opens "Verschieben nach …" with "Datum entfernen".
+        onDue={mover(entry).movable ? (button) => move.open(mover(entry), button, true) : undefined}
+        dueOpen={move.openKey === entry.key}
         compact={compact}
         editTitle={
           entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
@@ -1035,7 +1062,7 @@ export function MyTasks({
             : undefined
         }
       >
-        {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"), () => recordMenuTarget(entry.record, mover(entry)), true)}
+        {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"), () => recordMenuTarget(entry.record, mover(entry)))}
       </RecordRow>
     );
   // The same entries as cards of the board (#564).
@@ -1360,7 +1387,7 @@ export function MyTasks({
           const target = DROP_TARGETS.some((column) => column === name);
           // #961: folded – unless a row in it is shown on request or edited.
           const foldable = isFoldableGroup(name) && group.length > 0;
-          const isFolded = foldable && folded.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
+          const isFolded = foldable && shownFolds.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
           const listId = `my-tasks-group-${FOLDABLE_GROUPS.findIndex((groupName) => groupName === name)}`;
           return (
             <section
@@ -1392,7 +1419,11 @@ export function MyTasks({
                     aria-expanded={!isFolded}
                     aria-controls={listId}
                     title={isFolded ? t("Aufklappen", "Expand") : t("Zuklappen", "Collapse")}
-                    onClick={() => foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError(e instanceof Error ? e.message : String(e))).catch(reportError)}
+                    onClick={() =>
+                      search.searching
+                        ? setSearchFolded((list) => withGroupFolded(list, name, !isFolded))
+                        : foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError(e instanceof Error ? e.message : String(e))).catch(reportError)
+                    }
                   >
                     <CaretRight
                       className="shrink-0 self-center [transform:rotate(90deg)] [transition:transform_0.15s_ease] motion-reduce:[transition:none] [[aria-expanded=false]>&]:[transform:none]"

@@ -5,10 +5,14 @@
 // German or the English text – so ids, options and example records stay
 // the same in modules/templates/template-catalog.ts and modules/templates/template-catalog-en.ts.
 // Client-safe: plain data only.
-import { callout, view } from "@/modules/shared/catalog-html";
-import type { Field } from "@/modules/shared/types";
-import type { CatalogTemplate } from "@/modules/document-model/template-catalog-types";
+import { callout, task, tasks, view } from "@/modules/shared/catalog-html";
+import type { Field, View } from "@/modules/shared/types";
+import type { CatalogTemplate as AnyCatalogTemplate } from "@/modules/document-model/template-catalog-types";
+import type { WorkflowGraph } from "@/modules/workflows/graph";
+// The service desk brings a workflow page (#1093): the catalog's workflow graph.
+type CatalogTemplate = AnyCatalogTemplate<WorkflowGraph>;
 import type { OptionColor } from "@/modules/shared/option-colors";
+import { ME_FILTER } from "@/modules/database-model/me-filter";
 
 type W = (de: string, en: string) => string;
 // A link to a page of the template (resolved when the template is applied).
@@ -203,9 +207,20 @@ export function novelTemplate(w: W): CatalogTemplate {
   };
 }
 
+
 // ------------------------------------------------------------ Service desk
+// A small ticket system from existing pieces (#1064, #1092): ticket
+// numbers, a status with done values, the requester's e-mail property that
+// an inbound address with "Antworten an Anfragende" picks (modules/capture/requester-
+// mail.ts ensureRequesterField: "Anfragende Person"/"Requester"), locked
+// comments, a retention for requester addresses, a request form (members
+// only until someone publishes it) and a workflow that answers the
+// requester once a ticket is solved – created as a draft, so nothing sends
+// mail until someone activates it.
+export const SERVICE_DESK_WORKFLOW = { trigger: "n_sdsolved", reply: "n_sdreply" } as const;
+const DOCS = (w: W) => w("https://docs.flowplan.org/de/inbound-email#service-desk-einrichten", "https://docs.flowplan.org/en/inbound-email#set-up-a-service-desk");
 export function serviceDeskTemplate(w: W): CatalogTemplate {
-  const [fresh, working, waiting, escalated, solved] = [w("Neu", "New"), w("In Arbeit", "In progress"), w("Wartet", "Waiting"), w("Eskaliert", "Escalated"), w("Gelöst", "Resolved")];
+  const [fresh, working, waiting, solved, closed] = [w("Neu", "New"), w("In Arbeit", "In progress"), w("Wartet auf Rückmeldung", "Waiting for reply"), w("Gelöst", "Resolved"), w("Geschlossen", "Closed")];
   const [critical, high, medium, low] = [w("Kritisch", "Critical"), w("Hoch", "High"), w("Mittel", "Medium"), w("Niedrig", "Low")];
   const [hardware, software, access, network, other] = ["Hardware", "Software", w("Zugang", "Access"), w("Netzwerk", "Network"), w("Sonstiges", "Other")];
   const [laptop, monitor, phone, printer, app, licence, accessory] = ["Laptop", "Monitor", w("Telefon", "Phone"), w("Drucker", "Printer"), "Software", w("Lizenz", "Licence"), w("Zubehör", "Accessory")];
@@ -214,29 +229,56 @@ export function serviceDeskTemplate(w: W): CatalogTemplate {
   const [berlin, hamburg, remote] = ["Berlin", "Hamburg", w("Homeoffice", "Remote")];
   const tickets = w("Tickets", "Tickets");
   const assetsName = w("Geräte", "Devices");
+  const workflowName = w("Bei Gelöst: Antwort an Anfragende", "When resolved: reply to requester");
+  const notDone = { field: "status", op: "none_of" as const, value: "", values: [solved, closed] };
+  const side = { recordOpen: "side", sidePanel: "beside" } as Partial<View>;
+  const { trigger, reply } = SERVICE_DESK_WORKFLOW;
   return {
     name: w("Service-Desk", "Service desk"),
     category: "other",
     icon: "🎧",
     kind: "document",
     description: w(
-      "Tickets mit Status, Priorität und Kategorie, verknüpft mit Kontakten und Geräten – Anfragende und Geräte neben dem Ticket.",
-      "Tickets with status, priority and category, linked to contacts and devices – the requester and their devices next to the ticket.",
+      "Kleines Ticketsystem: Tickets mit Nummer, Status, Priorität und anfragender Person, ein Anfrage-Formular, Antworten per E-Mail und ein Workflow für gelöste Tickets – verknüpft mit Kontakten und Geräten.",
+      "A small ticket system: tickets with number, status, priority and requester, a request form, replies by e-mail and a workflow for resolved tickets – linked to contacts and devices.",
     ),
     html:
       `<h2>${w("So arbeitet der Service-Desk", "How the service desk works")}</h2>` +
-      `<p>${w("Unter dieser Seite liegen drei verknüpfte Datenbanken:", "Below this page are three linked databases:")}</p><ul>` +
+      `<p>${w("Unter dieser Seite liegen drei verknüpfte Datenbanken und ein Workflow:", "Below this page are three linked databases and a workflow:")}</p><ul>` +
       `<li><p>${pageLink("tickets", tickets)} – ${w(
-        "jede Anfrage mit Status (Neu, In Arbeit, Wartet, Eskaliert, Gelöst), Priorität, Kategorie, Bearbeitung, anfragender Person und betroffenen Geräten. Das Board „Nach Status“ ist der Arbeitsplatz, „Offen“ zeigt alles, was noch nicht gelöst ist.",
-        "every request with status (New, In progress, Waiting, Escalated, Resolved), priority, category, assignee, requester and the devices concerned. The board “By status” is where the work happens, “Open” lists everything not yet resolved.",
+        "jede Anfrage mit Ticketnummer (SD-1, SD-2 …), Status (Neu, In Arbeit, Wartet auf Rückmeldung, Gelöst, Geschlossen), Priorität, Kategorie, Bearbeitung und der E-Mail-Adresse der anfragenden Person. „Offen“ ist das Board für die Arbeit, „Meine Tickets“ zeigt, was dir zugewiesen ist, „Neu und unzugewiesen“, was noch niemand übernommen hat. Kommentare lassen sich nach dem Absenden nicht mehr ändern.",
+        "every request with a ticket number (SD-1, SD-2 …), status (New, In progress, Waiting for reply, Resolved, Closed), priority, category, assignee and the requester's e-mail address. “Open” is the board to work on, “My tickets” shows what is assigned to you, “New and unassigned” what nobody has taken yet. Comments can't be changed once sent.",
       )}</p></li>` +
       `<li><p>${pageLink("contacts", w("Kontakte", "Contacts"))} – ${w("die Personen, die Tickets melden: Name, E-Mail, Telefon, Firma, Abteilung und Standort, mit ihren Tickets und Geräten.", "the people who report tickets: name, email, phone, company, department and location, with their tickets and devices.")}</p></li>` +
-      `<li><p>${pageLink("assets", assetsName)} – ${w("Hardware, Software und Lizenzen mit Art, Modell, Seriennummer, Ausstattung, Person, Kaufdatum, Garantie und Status.", "hardware, software and licences with type, model, serial number, specs, user, purchase date, warranty and status.")}</p></li></ul>` +
+      `<li><p>${pageLink("assets", assetsName)} – ${w("Hardware, Software und Lizenzen mit Art, Modell, Seriennummer, Ausstattung, Person, Kaufdatum, Garantie und Status.", "hardware, software and licences with type, model, serial number, specs, user, purchase date, warranty and status.")}</p></li>` +
+      `<li><p>${pageLink("replyWorkflow", workflowName)} – ${w(
+        "schickt der anfragenden Person eine Antwort per E-Mail, sobald ein Ticket auf „Gelöst“ steht. Er ist noch nicht aktiviert.",
+        "sends the requester a reply by e-mail as soon as a ticket is set to “Resolved”. It is not activated yet.",
+      )}</p></li></ul>` +
+      `<h2>${w("Einrichten in vier Schritten", "Set up in four steps")}</h2>` +
+      tasks(
+        task(w(
+          "<strong>E-Mail-Eingang:</strong> Unter Einstellungen → Allgemein → E-Mail-Eingang eine Adresse mit „Tickets“ als Ziel anlegen und „Antworten an Anfragende“ einschalten. Mails an die Adresse werden Tickets, die Absenderadresse landet in „Anfragende Person“.",
+          "<strong>Inbound e-mail:</strong> under Settings → General → Inbound e-mail, create an address with “Tickets” as its target and switch on “Replies to requesters”. Mail to the address becomes tickets, the sender's address goes into “Requester”.",
+        )),
+        task(w(
+          "<strong>Formular:</strong> In „Tickets“ die Ansicht „Anfrage-Formular“ öffnen. Es ist nur für Mitglieder aktiviert; wer es öffentlich teilen will, schaltet „Nur für Mitglieder“ aus.",
+          "<strong>Form:</strong> open the view “Request form” in “Tickets”. It is enabled for members only; to share it publicly, switch off “Members only”.",
+        )),
+        task(w(
+          `<strong>Workflow:</strong> „${workflowName}“ öffnen, den Text anpassen und aktivieren. Er antwortet als die Person, die ihn aktiviert.`,
+          `<strong>Workflow:</strong> open “${workflowName}”, adjust the text and activate it. It replies as the person who activates it.`,
+        )),
+        task(w(
+          "<strong>Wer antworten darf:</strong> Antworten an Anfragende schickt nur, wer Tickets bearbeiten darf. Leg in den Berechtigungen von „Tickets“ fest, wer das ist – alle anderen lesen nur mit.",
+          "<strong>Who may reply:</strong> only people who may edit tickets send replies to requesters. Set in the permissions of “Tickets” who that is – everyone else only reads along.",
+        )),
+      ) +
       callout(
         `<p>${w(
-          "Ein Klick auf ein Ticket öffnet es in der Seitenleiste neben dem Board: Dort stehen die anfragende Person mit E-Mail, Telefon, Abteilung und Standort und die betroffenen Geräte. Ein Klick auf die Person oder ein Gerät öffnet deren Eintrag mit allen Angaben.",
-          "A click on a ticket opens it in the side panel next to the board: there you see the requester with email, phone, department and location, and the devices concerned. A click on the person or a device opens its record with all details.",
-        )}</p>`,
+          "Adressen von Anfragenden löscht Flowplan 180 Tage, nachdem ein Ticket gelöst oder geschlossen ist (im Menü ⋯ von „Tickets“ änderbar). Mehr dazu: ",
+          "Flowplan deletes requester addresses 180 days after a ticket is resolved or closed (change it in the ⋯ menu of “Tickets”). More: ",
+        )}<a href="${DOCS(w)}">${w("Service-Desk einrichten", "Set up a service desk")}</a></p>`,
       ) +
       `<h2>${w("Beispiele", "Examples")}</h2><p>${w(
         "Die Tickets, Kontakte und Geräte sind Beispiele – lösch sie, bevor du loslegst. Eigene Kategorien, Arten und Eigenschaften fügst du in jeder Datenbank hinzu.",
@@ -248,41 +290,65 @@ export function serviceDeskTemplate(w: W): CatalogTemplate {
         name: tickets,
         icon: "🎫",
         fields: [
-          { id: "title", name: "Ticket", type: "text" },
-          select("status", "Status", [[fresh, "blue"], [working, "yellow"], [waiting, "orange"], [escalated, "red"], [solved, "green"]]),
+          { id: "title", name: w("Betreff", "Subject"), type: "text" },
+          { id: "number", name: w("Ticket-Nr.", "Ticket no."), type: "id", prefix: "SD" },
+          select("status", "Status", [[fresh, "blue"], [working, "yellow"], [waiting, "orange"], [solved, "green"], [closed, "gray"]]),
           select("priority", w("Priorität", "Priority"), [[critical, "red"], [high, "orange"], [medium, "yellow"], [low, "gray"]]),
           select("category", w("Kategorie", "Category"), [[hardware, "blue"], [software, "purple"], [access, "teal"], [network, "pink"], [other, "gray"]]),
-          { id: "requester", name: w("Anfragende Person", "Requester"), type: "relation", relationPage: "@contacts" },
-          { id: "assets", name: assetsName, type: "relation", relationPage: "@assets" },
+          { id: "description", name: w("Beschreibung", "Description"), type: "text" },
+          // The name an inbound address with replies on looks for.
+          { id: "requester", name: w("Anfragende Person", "Requester"), type: "email" },
           { id: "assignee", name: w("Bearbeitung", "Assignee"), type: "person" },
-          { id: "email", name: w("E-Mail", "Email"), type: "rollup", relationField: "requester", rollupField: "email", aggregate: "show_original" },
-          { id: "phone", name: w("Telefon", "Phone"), type: "rollup", relationField: "requester", rollupField: "phone", aggregate: "show_original" },
-          { id: "department", name: w("Abteilung", "Department"), type: "rollup", relationField: "requester", rollupField: "department", aggregate: "show_original" },
-          { id: "location", name: w("Standort", "Location"), type: "rollup", relationField: "requester", rollupField: "location", aggregate: "show_original" },
+          { id: "contact", name: w("Kontakt", "Contact"), type: "relation", relationPage: "@contacts" },
+          { id: "assets", name: assetsName, type: "relation", relationPage: "@assets" },
+          { id: "phone", name: w("Telefon", "Phone"), type: "rollup", relationField: "contact", rollupField: "phone", aggregate: "show_original" },
+          { id: "department", name: w("Abteilung", "Department"), type: "rollup", relationField: "contact", rollupField: "department", aggregate: "show_original" },
+          { id: "location", name: w("Standort", "Location"), type: "rollup", relationField: "contact", rollupField: "location", aggregate: "show_original" },
           { id: "created", name: w("Erstellt", "Created"), type: "created_at" },
           { id: "updated", name: w("Aktualisiert", "Updated"), type: "updated_at" },
         ],
         views: [
-          view("board", w("Nach Status", "By status"), "board", { groupBy: "status", recordOpen: "side", sidePanel: "beside" }),
-          view("open", w("Offen", "Open"), "table", {
-            filters: [{ field: "status", op: "none_of", value: "", values: [solved] }],
+          view("open", w("Offen", "Open"), "board", { groupBy: "status", filters: [notDone], sorts: [{ field: "priority", direction: "asc" }], ...side }),
+          view("mine", w("Meine Tickets", "My tickets"), "table", {
+            filters: [{ field: "assignee", op: "eq", value: ME_FILTER }, notDone],
             sorts: [{ field: "priority", direction: "asc" }],
-            recordOpen: "side",
-            sidePanel: "beside",
+            ...side,
           }),
-          view("assignee", w("Nach Bearbeitung", "By assignee"), "table", {
-            filters: [{ field: "status", op: "none_of", value: "", values: [solved] }],
-            groupBy: "assignee",
-            recordOpen: "side",
-            sidePanel: "beside",
+          view("unassigned", w("Neu und unzugewiesen", "New and unassigned"), "table", {
+            filters: [
+              { field: "status", op: "eq", value: fresh },
+              { field: "assignee", op: "empty", value: "" },
+            ],
+            sorts: [{ field: "created", direction: "asc" }],
+            ...side,
           }),
-          view("table", w("Alle Tickets", "All tickets"), "table", { sorts: [{ field: "updated", direction: "desc" }], recordOpen: "side", sidePanel: "beside" }),
+          view("form", w("Anfrage-Formular", "Request form"), "form"),
+          view("table", w("Alle Tickets", "All tickets"), "table", { sorts: [{ field: "updated", direction: "desc" }], ...side }),
         ],
+        // Solved and closed count as done (the retention below, My tasks);
+        // comments can't be changed once sent (#1090); requester addresses
+        // are cleared 180 days after a ticket is done (#1093).
+        settings: { done: { field: "status", values: [solved, closed] }, lockComments: true, requesterRetentionDays: 180 },
+        form: {
+          title: w("Anfrage an den Service-Desk", "Request to the service desk"),
+          description: w("Beschreib kurz, worum es geht – wir antworten dir per E-Mail.", "Tell us briefly what it is about – we will reply by e-mail."),
+          submitLabel: w("Anfrage senden", "Send request"),
+          successTitle: w("Danke!", "Thank you!"),
+          successMessage: w("Deine Anfrage ist bei uns angekommen.", "Your request has reached us."),
+          fieldOrder: ["title", "description", "requester", "category", "priority"],
+          hiddenFields: ["status", "assignee", "contact", "assets"],
+          requiredFields: ["title", "requester"],
+          descriptions: { requester: w("An diese Adresse gehen die Antworten zu deiner Anfrage.", "Replies to your request go to this address.") },
+          questionStyles: { description: "long", category: "buttons", priority: "buttons" },
+        },
         rows: [
-          { cells: { title: w("Laptop startet nicht mehr", "Laptop no longer starts"), status: fresh, priority: high, category: hardware, requester: ["u1"], assets: ["a1"] }, content: `<p>${w("Beispiel: Nach dem Update bleibt der Bildschirm schwarz.", "Example: after the update the screen stays black.")}</p>` },
-          { cells: { title: w("VPN-Zugang fürs Homeoffice", "VPN access for working remotely"), status: working, priority: medium, category: access, requester: ["u2"] } },
-          { cells: { title: w("Zweiter Monitor flackert", "Second monitor flickers"), status: waiting, priority: low, category: hardware, requester: ["u1"], assets: ["a2"] } },
-          { cells: { title: w("Diensthandy empfängt keine E-Mails", "Work phone gets no email"), status: solved, priority: high, category: software, requester: ["u2"], assets: ["a3"] } },
+          {
+            cells: { title: w("Laptop startet nicht mehr", "Laptop no longer starts"), status: fresh, priority: high, category: hardware, requester: "lena@example.com", contact: ["u1"], assets: ["a1"] },
+            content: `<p>${w("Beispiel: Nach dem Update bleibt der Bildschirm schwarz.", "Example: after the update the screen stays black.")}</p>`,
+          },
+          { cells: { title: w("VPN-Zugang fürs Homeoffice", "VPN access for working remotely"), status: working, priority: medium, category: access, requester: "tim@example.com", contact: ["u2"] } },
+          { cells: { title: w("Zweiter Monitor flackert", "Second monitor flickers"), status: waiting, priority: low, category: hardware, requester: "lena@example.com", contact: ["u1"], assets: ["a2"] } },
+          { cells: { title: w("Diensthandy empfängt keine E-Mails", "Work phone gets no email"), status: solved, priority: high, category: software, requester: "tim@example.com", contact: ["u2"], assets: ["a3"] } },
         ],
       },
       {
@@ -342,9 +408,51 @@ export function serviceDeskTemplate(w: W): CatalogTemplate {
       },
     ],
     links: [
-      ["tickets.requester", "contacts.tickets"],
+      ["tickets.contact", "contacts.tickets"],
       ["tickets.assets", "assets.tickets"],
       ["assets.owner", "contacts.assets"],
+    ],
+    // A draft: activated by hand (Workflow → Aktivieren), so no mail goes
+    // out without the person's say-so. "@tickets" is the tickets database.
+    workflows: [
+      {
+        key: "replyWorkflow",
+        name: workflowName,
+        graph: {
+          format: "flowplan.workflow" as const,
+          version: 1,
+          settings: { timeZone: "UTC", triggerOnOwnChanges: false, limits: {} },
+          nodes: [
+            {
+              id: trigger,
+              type: "trigger.record.changed",
+              typeVersion: 1,
+              label: w("Ticket gelöst", "Ticket resolved"),
+              note: "",
+              position: { x: 0, y: 0 },
+              disabled: false,
+              config: { database: "@tickets", fields: ["status"], to: solved },
+            },
+            {
+              id: reply,
+              type: "action.record.reply",
+              typeVersion: 1,
+              label: w("Antwort an Anfragende", "Reply to requester"),
+              note: "",
+              position: { x: 320, y: 0 },
+              disabled: false,
+              config: {
+                record: "",
+                message: w(
+                  `Hallo,\n\ndeine Anfrage „{{${trigger}.record.title}}“ ist gelöst. Ist noch etwas offen, antworte einfach auf diese E-Mail – deine Antwort landet direkt beim Ticket.\n\nViele Grüße\nDein Service-Desk`,
+                  `Hello,\n\nyour request “{{${trigger}.record.title}}” has been resolved. If anything is still open, simply reply to this e-mail – your answer goes straight to the ticket.\n\nBest regards\nYour service desk`,
+                ),
+              },
+            },
+          ],
+          edges: [{ id: "e_sd_reply", from: { node: trigger, port: "out" }, to: { node: reply, port: "in" } }],
+        },
+      },
     ],
   };
 }

@@ -8,6 +8,7 @@ import { eq, sql } from "drizzle-orm";
 import { id, nowText, one } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
+import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { automationRunsTable } from "./db-schema/automation-runs";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { applyTemplate, auditApply, fillNewRecord } from "@/modules/databases/record-template-apply";
@@ -67,10 +68,16 @@ export async function applyTemplateOnce(page: Page, rowId: string, key: string, 
   const applied = await applyTemplate({ page, row, template, actor, mode });
   if (Object.keys(applied.cells).length) {
     const next = { ...row.cells, ...applied.cells };
-    await orm
-      .update(rowsTable)
-      .set({ cells: JSON.stringify(next), version: sql`${rowsTable.version}+1`, updated_at: nowText() })
-      .where(eq(rowsTable.id, row.id));
+    // The record's activity names the rule or workflow (#1091).
+    await withRowActivity(
+      { k: "automation", name: label },
+      async () =>
+        await orm
+          .update(rowsTable)
+          .set({ cells: JSON.stringify(next), version: sql`${rowsTable.version}+1`, updated_at: nowText() })
+          .where(eq(rowsTable.id, row.id)),
+      by ?? actor?.id ?? null,
+    );
     await recordStatusChange(page.id, row.id, fields, settings, row.cells, next, by);
   }
   await auditApply(actor?.id || "system", row.id, template, `${label} · ${applied.document}`);

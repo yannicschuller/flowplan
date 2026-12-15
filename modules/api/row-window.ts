@@ -11,13 +11,15 @@
 //   - the number of records and the footer's calculations (`summaries`,
 //     columnSummary() over all of them, with the first window),
 //   - "select all" (`select=ids`: the ids and versions of all of them),
-//   - the CSV export (`format=csv`, written in chunks).
+//   - the CSV export (`format=csv`, written in chunks; with `content=1` a
+//     last column with each record's content as Markdown, #1096,
+//     modules/databases/content-column.ts – only of the records the person sees).
 // Records and cells hidden from the person never leave: the records come
 // through visibleRows()/hiddenFieldsFor(), the properties are the visible
 // ones, and only those may be named as CSV columns.
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq } from "drizzle-orm";
-import { all } from "@/modules/platform/db";
+import { all, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
 import { database, rows as allRows } from "@/modules/databases/database-row";
@@ -35,6 +37,8 @@ import { hiddenFileIds } from "@/modules/databases/row-files";
 import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import { ct } from "@/modules/platform/content-locale";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
+import { headerNames } from "@/modules/database-model/table-database";
+import { contentMarkdown } from "@/modules/databases/content-column";
 import type { Field, Identity, Row, View } from "@/modules/shared/types";
 
 // The largest window; the views ask for WINDOW_STEP at a time.
@@ -143,7 +147,7 @@ async function storedRows(pageId: string, ids: string[]) {
 // The CSV export of what the view shows (`columns`: the view's columns in
 // its order, as the browser shows them – only visible properties count),
 // in chunks: the header, then the records CSV_CHUNK at a time.
-export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; columns?: string[] }) {
+export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; columns?: string[]; content?: boolean }) {
   const access = await readable(user, pageId);
   const { page, fields } = access;
   const { view, options } = await viewQuery(user, access, request);
@@ -161,18 +165,38 @@ export async function windowCsv(user: Identity, pageId: string, request: { view?
     untitled: ct("Ohne Titel", "Untitled"),
     unavailable: ct("Nicht verfügbar", "Not available"),
   };
-  const header = databaseCsv(wanted, fields, [], ctx);
+  // The content column, named unlike the properties ("Inhalt 2").
+  const contentName = request.content
+    ? headerNames([...wanted.map((f) => ({ text: f.name })), { text: ct("Inhalt", "Content") }], wanted.length + 1)[wanted.length]
+    : "";
+  const note = ct("[… gekürzt]", "[… truncated]");
+  // The content of these records (the record document, else the legacy text).
+  const contents = async (records: readonly Row[]) => {
+    if (!request.content) return undefined;
+    const sources = new Map(
+      (
+        await all<{ id: string; source: string | null }>(
+          `SELECT r.id,COALESCE(d.html,r.content,'') AS source FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.page_id=? AND r.id IN ${sql.jsonValues()}`,
+          page.id,
+          JSON.stringify(records.map((r) => r.id)),
+        )
+      ).map((r) => [r.id, r.source || ""]),
+    );
+    return { name: contentName, values: records.map((r) => contentMarkdown(sources.get(r.id) || "", note)) };
+  };
+  const header = databaseCsv(wanted, fields, [], ctx, request.content ? { name: contentName, values: [] } : undefined);
   const rows = found.rows;
   return {
     name: `${page.title || ct("Ohne Titel", "Untitled")}.csv`,
     total: found.total,
-    *chunks(): Generator<string> {
+    async *chunks(): AsyncGenerator<string> {
       if (!rows.length) {
         yield header;
         return;
       }
       for (let i = 0; i < rows.length; i += CSV_CHUNK) {
-        const text = databaseCsv(wanted, fields, rows.slice(i, i + CSV_CHUNK), ctx);
+        const part = rows.slice(i, i + CSV_CHUNK);
+        const text = databaseCsv(wanted, fields, part, ctx, await contents(part));
         yield i === 0 ? text : text.slice(header.length);
       }
     },

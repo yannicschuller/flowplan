@@ -15,6 +15,8 @@ import { readOnlyState } from "@/modules/instance/instance-read-only"
 import { cookies, headers } from "@/modules/platform/http-context"
 import { WORKSPACE_COOKIE, lastWorkspace } from "@/modules/workspaces/last-workspace"
 import { LAYOUT_COOKIE, parseLayout } from "@/modules/app-shell/layout-cookie"
+import { ZONE_COOKIE, parseZone } from "@/modules/shared/person-day"
+import { requestBrand } from "@/modules/publishing/branding"
 import { maintenanceNotice } from "@/modules/admin/admin-ops"
 import { authFrame } from "@/modules/auth/auth-frame"
 import { loginOptions } from "@/modules/auth/local-auth"
@@ -52,8 +54,15 @@ export async function workspaceData() {
   const invited = invite && account ? await acceptInviteToken(account, invite) : null
   const joined = join && !invite && account ? await acceptInviteLink(account, join, clientAddress(head)) : null
   const jar = await cookies()
-  const remembered = lastWorkspace(jar.get(WORKSPACE_COOKIE)?.value)
-  const initial: Bootstrap = await bootstrap(user, invited || (joined && joined.status !== "refused" ? joined.workspaceId : null) || remembered)
+  // On a host with a domain branding profile (#1127, modules/publishing/branding.ts) the
+  // profile's workspace, until another one was used on this host (the
+  // cookie is the host's own); bootstrap ignores it for non-members.
+  const remembered = lastWorkspace(jar.get(WORKSPACE_COOKIE)?.value) || (await requestBrand())?.workspaceId || undefined
+  const initial: Bootstrap = await bootstrap(
+    user,
+    invited || (joined && joined.status !== "refused" ? joined.workspaceId : null) || remembered,
+    parseZone(jar.get(ZONE_COOKIE)?.value),
+  )
   const startGate =
     initial.startScreen === "capture" && !invite && !join && !useTemplate && phoneUserAgent(head.get("user-agent"), head.get("sec-ch-ua-mobile"))
   return {

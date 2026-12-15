@@ -137,6 +137,7 @@ const userReferences = {
   // Not an account.
   "git_links.author": "none",
   "file_credits.author": "none", // the photographer's name (#831)
+  "comments.removed_by": "none", // the remover's name as shown (#1090)
   // Everything else moves.
   "user_identities.user_id": "move",
   "passkeys.user_id": "move",
@@ -193,6 +194,10 @@ const userReferences = {
   "row_templates.created_by": "move",
   "row_trash.deleted_by": "move",
   "row_status_log.user_id": "move",
+  // Who changed a record (#1091, modules/databases/row-activity.ts).
+  "row_activity.user_id": "move",
+  // Who sent a reply to a requester (#1093, modules/capture/requester-mail.ts).
+  "requester_mails.user_id": "move",
   "row_favorites.user_id": "move",
   "favorites.user_id": "move",
   "today_favorites.user_id": "move",
@@ -276,6 +281,8 @@ const userReferences = {
   "notebook_templates.created_by": "move",
   // Faces uploaded for a workspace's look (modules/appearance/workspace-fonts.ts).
   "workspace_fonts.created_by": "move",
+  // Who last changed a branding (#1127, modules/publishing/branding.ts).
+  "brandings.updated_by": "move",
   "page_tags.created_by": "move",
   "page_property_defs.created_by": "move",
   "document_authors.user_id": "move",

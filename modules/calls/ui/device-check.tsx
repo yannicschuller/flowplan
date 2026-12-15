@@ -125,7 +125,22 @@ async function testSound(sink: string | undefined) {
   }
 }
 
-export function DeviceCheck({ value, onChange, remember, name }: { value: JoinStart; onChange: (value: JoinStart) => void; remember: boolean; name: string }) {
+export function DeviceCheck({
+  value,
+  onChange,
+  remember,
+  name,
+  picture = null,
+}: {
+  value: JoinStart;
+  onChange: (value: JoinStart) => void;
+  remember: boolean;
+  name: string;
+  // The person's profile picture (#1125), shown while the camera is off;
+  // initials without one (guests).
+  picture?: string | null;
+}) {
+  const [brokenPicture, setBrokenPicture] = useState<string | null>(null);
   const t = useT();
   const [devices, setDevices] = useState<Device[]>([]);
   const [micError, setMicError] = useState(false);
@@ -250,9 +265,13 @@ export function DeviceCheck({ value, onChange, remember, name }: { value: JoinSt
           <video ref={video} className="dc-video h-full w-full object-cover [transform:scaleX(-1)]" autoPlay playsInline muted aria-label={t("Vorschau deiner Kamera", "Preview of your camera")} />
         ) : (
           <div className="display-grid justify-items-center gap-2 pb-10 text-md opacity-90">
-            <span className="display-grid h-16 w-16 place-items-center rounded-[50%] bg-dc-initials text-[1.375rem] font-semibold text-white" aria-hidden>
-              {initials || "?"}
-            </span>
+            {picture && brokenPicture !== picture ? (
+              <img className="h-16 w-16 rounded-[50%] object-cover" src={picture} alt="" onError={() => setBrokenPicture(picture)} />
+            ) : (
+              <span className="display-grid h-16 w-16 place-items-center rounded-[50%] bg-dc-initials text-[1.375rem] font-semibold text-white" aria-hidden>
+                {initials || "?"}
+              </span>
+            )}
             <span>{(camError || !canCapture) && value.cam ? t("Kein Zugriff auf die Kamera", "No access to the camera") : t("Kamera aus", "Camera off")}</span>
           </div>
         )}

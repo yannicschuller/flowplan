@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Bildbibliothek für Cover: Neben Pexels gibt es Openverse und Pixabay. Ohne Pexels-Schlüssel nutzt sie Openverse – frei lizenzierte Werke ohne Schlüssel, mit Titel, Urheber und Lizenz am Cover. Pixabay geht mit API-Schlüssel; den Anbieter wählst du unter „Erweiterungen & Domains“.",
+  "en": "Cover image library: Openverse and Pixabay join Pexels. Without a Pexels key it uses Openverse – openly licensed works, no key needed, with title, creator and licence on the cover. Pixabay works with an API key; choose the provider under “Extensions & domains”.",
+  "issues": [
+    1128
+  ]
+}

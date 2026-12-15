@@ -230,6 +230,9 @@ export async function trashDroppedAttachments(
   page: Pick<Page, "id" | "workspace_id">,
   before: CommentNode | null,
   after: CommentNode | null,
+  // Whose uploads may go: the person's own, or – when a workspace owner
+  // removes a comment (#1090, comment.remove) – its author's.
+  uploaderId: string = user.id,
 ) {
   const kept = new Set(commentAttachments(after).map((a) => attachmentFileId(a.src)));
   const dropped = commentAttachments(before)
@@ -240,7 +243,7 @@ export async function trashDroppedAttachments(
     await orm
       .select({ id: filesTable.id })
       .from(filesTable)
-      .where(and(eq(filesTable.page_id, page.id), eq(filesTable.created_by, user.id), isNull(filesTable.deleted_at), inArray(filesTable.id, dropped)))
+      .where(and(eq(filesTable.page_id, page.id), eq(filesTable.created_by, uploaderId), isNull(filesTable.deleted_at), inArray(filesTable.id, dropped)))
   ).map((f) => f.id);
   if (!own.length) return [];
   const used = await usedFileIds(page.workspace_id, own);

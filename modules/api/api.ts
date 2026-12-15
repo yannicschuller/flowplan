@@ -4,6 +4,7 @@ import { fillPagePlaceholders } from "@/modules/templates/page-placeholders";
 import { replacedState } from "@/modules/document-model/document-lineage";
 import { rescuePageDocument, rescueRowDocument } from "@/modules/documents/document-rescue";
 import { withReadMemo } from "@/modules/platform/read-memo";
+import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { duplicateNewOptions } from "@/modules/database-model/option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import { noteRequestAction } from "@/modules/platform/request-context";
@@ -14,6 +15,7 @@ import { setUserPageIcon, userPageIcon } from "@/modules/documents/user-page-ico
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "@/modules/document-model/user-external-link-icon";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "@/modules/document-model/discovery-panels-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "@/modules/documents/user-quote-shortcut";
+import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "@/modules/document-model/user-google-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "@/modules/documents/user-formatting-toolbar";
 import { setUserToolbarLayout, userToolbarLayoutState } from "@/modules/documents/user-toolbar-layout";
 import { setUserMotion, userMotion } from "@/modules/appearance/user-motion";
@@ -22,6 +24,7 @@ import { setUserCommentMargin, userCommentMargin } from "@/modules/comments/user
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "@/modules/documents/user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "@/modules/whiteboards/user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "@/modules/documents/user-page-open";
+import { setUserSidebarTabLayout, setUserSidebarTabs, userSidebarTabLayout, userSidebarTabs } from "@/modules/app-shell/user-sidebar-tabs";
 import { inWorkspaceOrder, setWorkspaceOrder } from "@/modules/workspaces/user-workspace-order";
 import { setUserPageMode, userPageMode } from "@/modules/documents/user-page-mode";
 import { pageModeSchema, spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "@/modules/shared/page-mode";
@@ -78,6 +81,8 @@ import { setAiBlock, setAiRule } from "@/modules/ai/access";
 import { aiStatus } from "@/modules/ai/resolve";
 import { markdownSource } from "@/modules/import-export/markdown";
 import { markdownToHtml } from "@/modules/import-export/markdown-import";
+import { importContentHtml } from "@/modules/document-model/import-content";
+import { IMPORT_CONTENT_MAX } from "@/modules/databases/import-batches";
 import { legalLinks } from "@/modules/platform/legal-links";
 import { aboutInfo } from "@/modules/instance/about";
 import { backendDiagnostics } from "@/modules/admin/diagnostics";
@@ -126,6 +131,8 @@ import { saveSurvey } from "@/modules/forms/survey-server";
 import { transferRows } from "@/modules/databases/row-transfer";
 import { databaseSettings, updateDatabaseSettings } from "@/modules/databases/database-settings";
 import { clientSettings } from "@/modules/databases/database-settings-store";
+import { commentLocked, lockStampFor, mayRemoveComments, stampLockedComments } from "@/modules/databases/comment-lock-server";
+import { COMMENT_LOCKED, COMMENT_REMOVED, COMMENT_REMOVE_OWNERS, COMMENT_REMOVE_UNLOCKED, commentsLockedBy } from "@/modules/databases/comment-lock";
 import { database, publicRows, rows } from "@/modules/databases/database-row";
 export { database, publicRows, rows };
 export { pageData, type PageRowsOptions } from "./page-data";
@@ -141,6 +148,7 @@ import { setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedC
 import { saveSidebarState, sidebarState, sidebarStateInput } from "@/modules/app-shell/sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "@/modules/tasks/doc-tasks";
 import { taskBadges } from "@/modules/tasks/task-badges";
+import { dayIn } from "@/modules/shared/person-day";
 import { addPersonalTask } from "@/modules/tasks/personal-tasks";
 import { setMyTaskTarget } from "@/modules/tasks/my-task-target";
 import { setUserUnassignedTasks } from "@/modules/tasks/unassigned-tasks-pref";
@@ -152,7 +160,8 @@ import { linkMention } from "@/modules/documents/page-graph";
 import { followRename } from "@/modules/documents/link-titles";
 import { captureRecord, setCaptureTarget } from "@/modules/capture/capture";
 import { applySort, captureInboxBadge, saveSortRules } from "@/modules/capture/inbox-sort";
-import { deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "@/modules/capture/inbound-mail";
+import { decideInboundReview, deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "@/modules/capture/inbound-mail";
+import { prepareReply, queueReply } from "@/modules/capture/requester-mail";
 import { pageToRecord, pagesToRecords, pagesToRecordsPlan } from "@/modules/databases/page-to-record";
 import { fileFieldChoiceSchema } from "@/modules/databases/file-records";
 import { recordToPage } from "@/modules/databases/record-to-page";
@@ -227,6 +236,7 @@ import type { Filter, Identity, Page, Space, Field, Row, View, Workspace } from 
 import { captureTemplateFiles } from "@/modules/templates/template-files";
 import { detachOccurrence } from "@/modules/calendar/recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "@/modules/instance/instance-settings";
+import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "@/modules/publishing/branding";
 import { starterSettingsInput } from "@/modules/workspaces/starter-content";
 import { feedbackFor, feedbackSettingsInput } from "@/modules/admin-console/feedback-target";
 import { marketplaceConfig } from "@/modules/marketplace/marketplace-config";
@@ -462,7 +472,9 @@ async function bootstrapUpdate() {
   }
 }
 
-export async function bootstrap(user: Identity, wid?: string) {
+// `zone`: the browser's time zone (modules/shared/person-day.ts, the cookie
+// `flowplan-zone`), for the person's "today" of the task count.
+export async function bootstrap(user: Identity, wid?: string, zone?: string | null) {
   if (!user.demo && !user.apiScope) await acceptPendingInvites(user.id);
   // In the person's own order (#991, modules/workspaces/user-workspace-order.ts): the
   // workspace menu, its shortcuts and the apps list them so.
@@ -485,6 +497,7 @@ export async function bootstrap(user: Identity, wid?: string) {
   )).map(({ theme: _theme, link_rules: _rules, print_presets: _print, navigation: _navigation, ...w }) => w));
   const workspace = workspaces.find((w) => w.id === wid) || workspaces[0];
   if (!workspace) throw new HttpError(404, "Kein Arbeitsbereich.");
+  const personDay = dayIn(zone);
   // Workflow pages are not for guests (#168).
   const guestHere = !!workspace.guest;
   // The roles of all pages at once (#383); pageRole() below and in the
@@ -514,6 +527,9 @@ export async function bootstrap(user: Identity, wid?: string) {
     // person chose Flowplan's own look or their own colours instead (#796:
     // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
+    // The workspace's own logo and icon (#1127, modules/publishing/branding.ts): the
+    // sidebar's mark and the browser tab while it is open.
+    branding: await workspaceBrand(workspace.id),
     ...(await userLook(user.id)),
     // "Schriftart" (#512, modules/appearance/personal-font.ts): this person's typeface,
     // over the workspace's interface font.
@@ -541,6 +557,8 @@ export async function bootstrap(user: Identity, wid?: string) {
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
     // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
+    // "Google-Einbettungen immer laden" (#1095, modules/shared/google-embeds-pref.ts).
+    googleEmbedsAuto: await userGoogleEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts).
     formattingToolbar: await userFormattingToolbar(user.id),
     // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts).
@@ -559,6 +577,10 @@ export async function bootstrap(user: Identity, wid?: string) {
     whiteboardCanvas: await userWhiteboardCanvas(user.id),
     // "Seiten öffnen: ganz / in der Mitte / daneben" (#859, modules/database-model/page-open-pref.ts).
     pageOpen: await userPageOpen(user.id),
+    // "Seitenleiste mit Tabs" (#1082, modules/shared/sidebar-tabs-pref.ts).
+    sidebarTabs: await userSidebarTabs(user.id),
+    // Which of those tabs show, in which order (#1082, modules/chat/sidebar-tabs.ts).
+    sidebarTabLayout: await userSidebarTabLayout(user.id),
     // "Seiten öffnen zum: Bearbeiten / Lesen" (#938, modules/shared/page-mode.ts).
     pageMode: await userPageMode(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
@@ -627,7 +649,11 @@ export async function bootstrap(user: Identity, wid?: string) {
     // (modules/documents/page-properties-server.ts).
     taxonomy: await workspaceTaxonomy(user, workspace.id, pages),
     recentVisits: await recentVisits(user, workspace.id, 8),
-    ...(await taskBadges(user, workspace.id).then((b) => ({ dueTasks: b.due, newTasks: b.fresh }))),
+    // "Meine Aufgaben": due today or overdue (`dueTasks`, the number shown),
+    // of them overdue (`overdueTasks`), counted on `taskDay` – the person's
+    // day (#1112, modules/shared/person-day.ts) – and new (#208).
+    taskDay: personDay,
+    ...(await taskBadges(user, workspace.id, personDay).then((b) => ({ dueTasks: b.due, overdueTasks: b.overdue, newTasks: b.fresh }))),
     notificationPrefs: await notificationPrefs(user),
     ...(user.isAdmin && { incidentThreshold: await incidentThreshold(user.id) }),
     weeklyDigest: await weeklyDigestPrefs(user),
@@ -653,6 +679,8 @@ export async function bootstrap(user: Identity, wid?: string) {
       mail: !!mailConfig(),
       // Invitation links (#320): for the configurator of a new workspace.
       inviteLinks: await inviteLinksEnabled(),
+      // Google Drive and Docs as click-to-load embeds (#1095, modules/document-model/embed-providers.ts).
+      googleEmbeds: (await instanceSettings()).googleEmbeds,
       legal: legalLinks(),
       // The marketplace's origin and this version (modules/marketplace/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -1047,6 +1075,23 @@ async function runCommand(
       }
       // "Später" on the update hint (modules/admin/update-check.ts): this administrator
       // puts off this version; a newer one shows again.
+      // Branding (#1127, modules/publishing/branding.ts): the instance's logo, icon, app
+      // name and sign-in look, and the domain branding profiles.
+      case "admin.branding":
+        result = await adminBrandingView(user);
+        break;
+      case "admin.branding.save":
+        result = await saveBranding(user, { brandingId: b.brandingId, settings: b.settings });
+        break;
+      case "admin.branding.remove":
+        result = await removeBrandingAsset(user, { brandingId: b.brandingId ?? "instance", slot: b.slot });
+        break;
+      case "admin.branding.profile.create":
+        result = await createBrandingProfile(user, { host: b.host, name: b.name });
+        break;
+      case "admin.branding.profile.delete":
+        result = await deleteBrandingProfile(user, { brandingId: b.brandingId });
+        break;
       case "admin.updateLater":
         requireAdmin(user);
         result = await putOffUpdate(user.id, b.version);
@@ -1060,7 +1105,7 @@ async function runCommand(
       case "admin.ai":
         result = await saveInstanceAi(user, b);
         break;
-      // The Pexels key of the image library (#831, modules/files/image-library.ts).
+      // The Pexels or Pixabay key of the image library (#831, #1128, modules/files/image-library.ts).
       case "admin.imageLibrary":
         result = await saveImageLibraryKey(user, b);
         break;
@@ -1176,6 +1221,10 @@ async function runCommand(
       case "profile.quoteShortcut":
         result = await setUserQuoteShortcut(user, quoteShortcutSchema.parse(b.quoteShortcut));
         break;
+      // Google embeds load without their card first (#1095, modules/shared/google-embeds-pref.ts).
+      case "profile.googleEmbedsAuto":
+        result = await setUserGoogleEmbedsAuto(user, b.googleEmbedsAuto);
+        break;
       // The fixed formatting toolbar shown or hidden (#235, modules/shared/toolbar-pref.ts).
       case "profile.formattingToolbar":
         result = await setUserFormattingToolbar(user, formattingToolbarSchema.parse(b.formattingToolbar));
@@ -1215,6 +1264,14 @@ async function runCommand(
       // How clicks in overviews, database views and the search open pages (#859, modules/database-model/page-open-pref.ts).
       case "profile.pageOpen":
         result = await setUserPageOpen(user, pageOpenSchema.parse(b.pageOpen));
+        break;
+      // Tabs in the sidebar or one stacked list (#1082, modules/shared/sidebar-tabs-pref.ts).
+      case "profile.sidebarTabs":
+        result = await setUserSidebarTabs(user, b.sidebarTabs);
+        break;
+      // Which sidebar tabs show and their order (#1082, modules/chat/sidebar-tabs.ts).
+      case "profile.sidebarTabLayout":
+        result = await setUserSidebarTabLayout(user, b.sidebarTabLayout);
         break;
       // The own order of the workspaces (#991, modules/workspaces/user-workspace-order.ts).
       case "profile.workspaceOrder":
@@ -1300,6 +1357,14 @@ async function runCommand(
         break;
       case "workspace.theme":
         result = await saveWorkspaceTheme(user, wid(), b.theme === null ? null : workspaceThemeSchema.parse(b.theme));
+        break;
+      // The workspace's own logo and icon (#1127, modules/publishing/branding.ts): members
+      // read them, owners remove them (uploads: POST /api/branding/upload).
+      case "workspace.branding":
+        result = await workspaceBrandingView(user, wid());
+        break;
+      case "workspace.branding.remove":
+        result = await removeBrandingAsset(user, { workspaceId: wid(), slot: b.slot });
         break;
       // Automatic link rules (#202): owners replace the list.
       case "workspace.linkRules":
@@ -2633,6 +2698,10 @@ async function runCommand(
       case "file.purge":
         result = await purgeTrashedFile(user, b);
         break;
+      // A new stored name, the extension kept (#1138, modules/databases/file-rename-server.ts).
+      case "file.rename":
+        result = await renameFile(user, b, afterCommit);
+        break;
       // Files of the media library used elsewhere, duplicates merged (#947,
       // modules/files/file-links.ts, modules/databases/media-reuse.ts, modules/whiteboards/file-duplicates.ts).
       case "media.use":
@@ -2941,10 +3010,12 @@ async function runCommand(
               restoredHighest = Math.max(restoredHighest, r.number);
             }
           await raiseTicketCounter(p.id, restoredHighest);
-          // `?? null`: a value the version lacks is NULL, as with the raw
-          // statement (Drizzle would write the column's DEFAULT).
+          // "Version wiederhergestellt" in each record's activity (#1091);
+          // the records keep their earlier entries (same ids).
           for (const r of data.rows)
-            await orm.insert(rowsTable).values({
+            // `?? null`: a value the version lacks is NULL, as with the raw
+            // statement (Drizzle would write the column's DEFAULT).
+            await withRowActivity({ k: "version" }, async () => await orm.insert(rowsTable).values({
               id: r.id ?? null,
               page_id: p.id,
               cells: JSON.stringify(r.cells),
@@ -2958,7 +3029,7 @@ async function runCommand(
               access: ["readonly", "private"].includes(r.access) ? r.access : "inherit",
               number: restoredNumbers.get(r.id) ?? null,
               repeat: isText(r.repeat) && parseRepeat(r.repeat) ? r.repeat : "",
-            });
+            }), user.id);
           // INSERT … SELECT … WHERE: raw.
           for (const r of data.rows)
             for (const g of Array.isArray(r.grants) ? r.grants : [])
@@ -3254,7 +3325,9 @@ async function runCommand(
             fields.splice(fields.indexOf(after) + 1, 0, copy);
           }
           await databaseSnapshot(user, await write());
-          result = { ticketNumbers: await takeOverTicketNumbers(pid(), before, d.fields, copy), ...(!!copy && { copyField: copy.id }) };
+          // One entry per record in its activity, not one per value (#1091).
+          const numbers = await withRowActivity({ k: "tickets" }, () => takeOverTicketNumbers(pid(), before, d.fields, copy), user.id);
+          result = { ticketNumbers: numbers, ...(!!copy && { copyField: copy.id }) };
         }
         await orm
           .update(databasesTable)
@@ -3545,14 +3618,23 @@ async function runCommand(
           .max(imported.length)
           .optional()
           .parse(b.documents);
+        // Optional: each record's content as text from a column of the
+        // file (#1096, modules/document-model/import-content.ts) – Markdown converted, else a
+        // paragraph per line; a document of `documents` wins.
+        const contents = z
+          .array(z.string().max(IMPORT_CONTENT_MAX).nullable())
+          .max(imported.length)
+          .optional()
+          .parse(b.contents);
         result = { imported: imported.length, newOptions: options.added, ...(!!newFields.length && { newFields: newFields.map((f) => f.id) }) };
         // After the database's last record – also after the batch before,
         // when the batches of one file follow each other within seconds.
         const last = (await orm.select({ p: max(rowsTable.position) }).from(rowsTable).where(eq(rowsTable.page_id, pid())))[0]?.p;
         const start = Math.max(Date.now(), Number(last ?? 0) + 1);
-        await forEachAsync(imported, async (cells, i) => {
+        // One "imported" entry per record in its activity (#1091).
+        await withRowActivity({ k: "import" }, () => forEachAsync(imported, async (cells, i) => {
           const rid = id();
-          const html = documents?.[i] ? cleanHtml(documents[i]) : "";
+          const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]) : "";
           await orm.insert(rowsTable).values({
             id: rid,
             page_id: pid(),
@@ -3575,7 +3657,7 @@ async function runCommand(
             number: ticketNumbers?.[i] ?? null,
           });
           if (html) await orm.insert(rowDocumentsTable).values({ row_id: rid, state: htmlState(html), html, generation: id() });
-        });
+        }));
         break;
       }
       case "row.update": {
@@ -3649,7 +3731,11 @@ async function runCommand(
         const p = await write();
         await autoDatabaseSnapshot(user, p);
         const before = (await database(p.id)).fields;
+        const wasLocked = commentsLockedBy(await databaseSettings(p.id));
         const saved = await updateDatabaseSettings(user, p, before, b.settings);
+        // Switched on (#1090): the existing record comments are stamped and
+        // stay so, also when it is switched off again.
+        if (!wasLocked && commentsLockedBy(saved)) await stampLockedComments(p.id);
         // Progress properties follow the done rule.
         const fieldsNow = prepareSubtaskFields(p, structuredClone(before), saved);
         if (JSON.stringify(fieldsNow) !== JSON.stringify(before))
@@ -3813,9 +3899,11 @@ async function runCommand(
         // Comments behind a journal PIN not entered stay as they are.
         await requireUnlocked(user, p);
         const commentId = uuid.parse(b.commentId);
-        const [comment] = await orm.select({ row_id: commentsTable.row_id }).from(commentsTable).where(and(eq(commentsTable.id, commentId), eq(commentsTable.page_id, p.id))).limit(1);
+        const [comment] = await orm.select({ row_id: commentsTable.row_id, removed_at: commentsTable.removed_at }).from(commentsTable).where(and(eq(commentsTable.id, commentId), eq(commentsTable.page_id, p.id))).limit(1);
         if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
         if (comment.row_id) await requireRow(user, p.id, comment.row_id);
+        // A removed comment (#1090) has no reactions any more.
+        if (comment.removed_at) throw new HttpError(409, COMMENT_REMOVED);
         const emoji = reactionEmoji.parse(b.emoji);
         const cr = commentReactionsTable;
         if (b.active === false)
@@ -3837,10 +3925,16 @@ async function runCommand(
         // Shared in a call with "Lesen" only (modules/calls/page-share.ts): no comments.
         if ((await callShareOnly(user, p)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
         if (b.rowId) await requireRow(user, p.id, uuid.parse(b.rowId));
+        // "Intern" (the default) or "Antwort an Anfragende" (#1093,
+        // modules/capture/requester-mail.ts): a reply goes out by e-mail to the
+        // record's requester(s) – only from whoever may edit the record.
+        const external = z.enum(["internal", "external_reply"]).default("internal").parse(b.kind ?? undefined) === "external_reply";
+        if (external && !b.rowId) throw new HttpError(400, "Antworten an Anfragende gibt es nur bei Einträgen einer Datenbank.");
         // Plain text, or formatted like text comments (#450): people and
         // pages mentioned, attachments, link previews (modules/document-model/comment-extras.ts).
         const formatted = b.content == null ? null : await messageInput(b, p, user);
         const body = formatted ? formatted.body : z.string().trim().min(1).max(MAX_COMMENT_TEXT).parse(b.body);
+        const reply = external ? await prepareReply(user, p, uuid.parse(b.rowId), formatted?.content ?? null) : null;
         const commentId = id();
         await orm.insert(commentsTable).values({
           id: commentId,
@@ -3849,8 +3943,13 @@ async function runCommand(
           author_id: user.id,
           body,
           rich_body: formatted?.serialized ?? null,
+          // Can't be changed after sending (#1090): stamped, so it stays so
+          // wherever the record goes. A reply to the requester is sent: always.
+          locked_at: reply ? nowText() : await lockStampFor(p.id, b.rowId ? uuid.parse(b.rowId) : null),
+          kind: reply ? "external_reply" : null,
         });
-        result = { id: commentId };
+        result = { id: commentId, ...(!!reply && { kind: "external_reply" }) };
+        if (reply) await queueReply(user, reply, commentId, body, formatted?.content ?? null);
         const attachments = commentAttachments(formatted?.content).length;
         await emitWebhook(p.workspace_id, "comment.created", { pageId: p.id, rowId: b.rowId ? uuid.parse(b.rowId) : null, text: body, ...(!!attachments && { attachments }) }, user.name);
         await commentEvent(p.id, b.rowId ? uuid.parse(b.rowId) : null, user.id, { id: null, text: body, attachments });
@@ -3910,13 +4009,20 @@ async function runCommand(
         const commentId = uuid.parse(b.commentId);
         const c = commentsTable;
         const [comment] = await orm
-          .select({ row_id: c.row_id, author_id: c.author_id, body: c.body, rich_body: c.rich_body, version: c.version })
+          .select({ row_id: c.row_id, author_id: c.author_id, body: c.body, rich_body: c.rich_body, version: c.version, removed_at: c.removed_at, locked_at: c.locked_at, kind: c.kind })
           .from(c)
           .where(and(eq(c.id, commentId), eq(c.page_id, p.id)))
           .limit(1);
         if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
         if (comment.row_id) await requireRow(user, p.id, comment.row_id);
         if (comment.author_id !== user.id) throw new HttpError(403, "Nur eigene Kommentare können geändert werden.");
+        // "Kommentare nach dem Absenden nicht mehr änderbar" (#1090,
+        // modules/databases/comment-lock.ts): a stamped comment stays as sent wherever its
+        // record lives and after the switch is off again, a record comment
+        // of a locked database too – also when the edit was queued before
+        // the switch; a removed one stays a marker.
+        if (comment.removed_at) throw new HttpError(409, COMMENT_REMOVED);
+        if (await commentLocked(p.id, comment)) throw new HttpError(403, COMMENT_LOCKED);
         if (Number(comment.version) !== z.number().int().positive().parse(b.version))
           throw new HttpError(409, "Dieser Kommentar wurde inzwischen geändert. Dein Entwurf bleibt erhalten.");
         const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
@@ -3957,6 +4063,42 @@ async function runCommand(
           await trashDroppedAttachments(user, p, stored, null);
           result = { ok: true };
         }
+        break;
+      }
+      // A workspace owner removes a record comment that can't be changed
+      // any more (#1090, modules/databases/comment-lock.ts), e.g. for legal reasons: text,
+      // formatted content and reactions go, its attachments to the file
+      // trash when nothing else uses them; a marker with the owner's name
+      // keeps its place. The audit log names the comment, the record and
+      // the author – never the text.
+      case "comment.remove": {
+        const p = await requirePage(user, pid());
+        await requireUnlocked(user, p);
+        const commentId = uuid.parse(b.commentId);
+        const comment = await one<{ row_id: string | null; author_id: string | null; rich_body: string | null; removed_at: string | null; locked_at: string | null; kind: string | null }>(
+          "SELECT row_id,author_id,rich_body,removed_at,locked_at,kind FROM comments WHERE id=? AND page_id=?",
+          commentId,
+          p.id,
+        );
+        if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
+        if (comment.row_id) await requireRow(user, p.id, comment.row_id);
+        if (!(await mayRemoveComments(user, p.workspace_id))) throw new HttpError(403, COMMENT_REMOVE_OWNERS);
+        if (comment.removed_at) {
+          result = { ok: true };
+          break;
+        }
+        if (!(await commentLocked(p.id, comment))) throw new HttpError(400, COMMENT_REMOVE_UNLOCKED);
+        const stored = comment.rich_body ? richCommentSchema.parse(JSON.parse(comment.rich_body)) : null;
+        await run("DELETE FROM comment_reactions WHERE comment_id=?", commentId);
+        await run(
+          "UPDATE comments SET body='',rich_body=NULL,mail_original=NULL,removed_by=?,removed_at=?,version=version+1 WHERE id=?",
+          user.name,
+          nowText(),
+          commentId,
+        );
+        if (comment.author_id) await trashDroppedAttachments(user, p, stored, null, comment.author_id);
+        await audit(user.id, "comment.remove", p.id, `comment=${commentId} row=${comment.row_id ?? ""} author=${comment.author_id ?? ""}`);
+        result = { ok: true };
         break;
       }
       case "row.appearance":
@@ -4739,7 +4881,7 @@ async function runCommand(
         const ids = [...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds))];
         await requireMember(user, wid());
         if (action === "pages.toRecordsPlan") {
-          result = await pagesToRecordsPlan(user, wid(), ids);
+          result = await pagesToRecordsPlan(user, wid(), ids, b.databaseId ? uuid.parse(b.databaseId) : undefined);
           break;
         }
         const moved = await pagesToRecords(user, wid(), ids, uuid.parse(b.databaseId), fileFieldChoiceSchema.parse({ fileField: b.fileField, createFileField: b.createFileField }));
@@ -4833,6 +4975,10 @@ async function runCommand(
         break;
       case "inbound.rotate":
         result = await rotateInboundToken(user, b);
+        break;
+      case "inbound.review":
+        // Approve or reject a held-back mail (#1093).
+        result = await decideInboundReview(user, b);
         break;
       case "inbound.delete":
         result = await deleteInboundAddress(user, b);
@@ -5056,6 +5202,8 @@ async function runCommand(
         "study.reviews",
         "study.reminder",
         "study.undo",
+        // Logged with its details where it happens (#1090).
+        "comment.remove",
         // Own reminders are private (#810): no trace in the activity log.
         "pageReminder.set",
         "pageReminder.delete",
@@ -5294,6 +5442,7 @@ import { frontmatterAliases, storedAliases, aliasField, aliasList } from "@/modu
 import { copyPublication } from "@/modules/publishing/publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "@/modules/databases/row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "@/modules/files/file-trash";
+import { renameFile } from "@/modules/databases/file-rename-server";
 import { useFile } from "@/modules/files/file-links";
 import { mediaToPage, mediaToRecord } from "@/modules/databases/media-reuse";
 import { mergeFiles } from "@/modules/whiteboards/file-duplicates";

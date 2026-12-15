@@ -224,16 +224,20 @@ async function syncTasksForActor(user: Pick<Identity, "id" | "name">, page: Page
         // private record stays private): like My tasks and mentions.
         if (!(await mayHear(assignee, page, rowId))) continue;
         notified.add(assignee);
+        const notificationId = id();
         // Raw: NOTIFICATION_FIELDS is a column list shared by every notice.
         await run(
           `INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,'mention',${NOTIFICATION_FIELD_VALUES})`,
-          id(),
+          notificationId,
           assignee,
           `${user.name} hat dir eine Aufgabe in „${page.title || "Ohne Titel"}“ gegeben: ${task.text.slice(0, 120)}`,
           page.id,
           rowId,
           ...notificationFields({ actorId: user.id, subtype: "assignment", params: { actor: user.name, page: page.title, task: task.text.slice(0, 120) } }),
         );
+        // "Done" and "Tomorrow" on the notification in the apps and the
+        // desktop app (modules/notifications/notification-actions.ts), like a due task's.
+        await rememberTaskTarget(notificationId, { type: "doc", pageId: page.id, rowId: rowId || null, key: taskKey(text) });
       }
     }
   }

@@ -8,21 +8,27 @@
 # and the budgets after them on the same runner. On PostgreSQL only the test
 # files that reach the database run (scripts/db-tests.mjs), and the
 # standalone check there uses the build of the job "build". The jobs "test" and
-# "postgres" only collect their parts' results, so their names – what branch
-# protection asks for – stay as they were.
+# "postgres" only collect their parts' results, so their names – what the
+# branch ruleset requires ("test", with "browser" from browser.yml and
+# "visual" from visual.yml) – stay as they were.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  # A merge queue, should the ruleset ever use one.
+  merge_group:
 
 permissions:
   contents: read
 
+# A newer push to a pull request (or branch) cancels its run still going.
+# Runs on main are never cancelled: each commit of main has a group of its
+# own, so a push no longer cancels the build of the commit before it.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.ref == 'refs/heads/main' && format('-{0}', github.sha) || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   unit:
@@ -125,13 +131,11 @@ jobs:
         env:
           QUALITY_OPTIONAL: ${{ runner.environment == 'github-hosted' && '0' || '1' }}
 
-  # The AI help (modules/ai/help-docs.json) is generated from flowplan-docs
-  # (scripts/help-docs.mjs) and easily forgotten after a docs change. This
-  # regenerates it from flowplan-docs main and compares. The docs change on
-  # their own schedule, so on a pull request a difference is only a warning
-  # (an unrelated PR stays green); on a push to main it fails, which keeps a
-  # release (only from a green main) from shipping stale help. Cheap: no
-  # pnpm install --frozen-lockfile, no build – the generator needs only Node.
+  # The AI help (modules/ai/help-docs.json) is generated from the docs in this
+  # repository (docs/content/docs, scripts/help-docs.mjs) and easily
+  # forgotten after a docs change; the "Generated files" workflow commits it
+  # on pull requests, this fails when it is stale. Cheap: no pnpm install --frozen-lockfile, no
+  # build – the generator needs only Node.
   help-docs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -139,32 +143,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: yannicschuller/flowplan-docs
-          ref: main
-          path: .flowplan-docs
-          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - name: Compare with flowplan-docs main
-        env:
-          FLOWPLAN_DOCS_DIR: ${{ github.workspace }}/.flowplan-docs
-          EVENT: ${{ github.event_name }}
-        run: |
-          node scripts/help-docs.mjs
-          if git diff --quiet -- modules/ai/help-docs.json; then
-            echo "modules/ai/help-docs.json matches flowplan-docs main ($(git -C .flowplan-docs rev-parse --short HEAD))."
-            exit 0
-          fi
-          git diff --stat -- modules/ai/help-docs.json
-          msg="modules/ai/help-docs.json is out of date with flowplan-docs main ($(git -C .flowplan-docs rev-parse --short HEAD)). With flowplan-docs main checked out, run: FLOWPLAN_DOCS_DIR=/path/to/flowplan-docs pnpm run help-docs – then commit modules/ai/help-docs.json."
-          if [ "$EVENT" = push ]; then
-            echo "::error file=modules/ai/help-docs.json::$msg"
-            exit 1
-          fi
-          echo "::warning file=modules/ai/help-docs.json::$msg"
+      - name: Compare with docs/content/docs
+        run: node scripts/help-docs.mjs --check
 
   # The result of the tests on SQLite, the build and the budgets, under the
   # job's old name.

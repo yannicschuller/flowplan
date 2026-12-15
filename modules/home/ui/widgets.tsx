@@ -41,6 +41,7 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { WidgetSkeleton } from "@/modules/ui/ui/skeleton";
 import { api, PageIcon, type reportError } from "@/modules/ui/ui/ui";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { BarChart, ChartTable } from "@/modules/ui/ui/charts";
 import { formatNumber } from "@/modules/database-model/field-format";
@@ -126,19 +127,21 @@ export type HomeEnv = {
   notify: (message: string) => void;
   notifyError: (error: Parameters<typeof reportError>[0]) => void;
   // A widget action (modules/home/home-widgets.ts); the data reloads afterwards.
-  action: (body: WidgetAction) => Promise<boolean>;
+  // Its answer; a failure throws (runWidgetAction shows it).
+  action: (body: WidgetAction) => Promise<Record<string, JsonValue | undefined>>;
   // Fetches the widgets' data again.
   reload: () => void;
   saveNote: (widgetId: string, text: string) => void;
   // A setting changed on the widget itself (modules/home/home-layout.ts saveHomeConfig).
   saveConfig: (widgetId: string, config: Pick<WidgetConfig<"tasks">, "mine"> | Pick<WidgetConfig<"myActivity">, "period">) => void;
 };
-async function runWidgetAction(env: HomeEnv, body: WidgetAction) {
+// Its answer, or null when it failed (the error is shown).
+async function runWidgetAction(env: HomeEnv, body: WidgetAction): Promise<Record<string, JsonValue | undefined> | null> {
   try {
     return await env.action(body);
   } catch (error) {
     env.notifyError(error);
-    return false;
+    return null;
   }
 }
 
@@ -1231,13 +1234,21 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
   // One running timer per person: starting here stops the one before.
   const track = async (target: TimeTarget) => {
     const before = timer?.title && timer.rowId !== target.rowId ? timer.title : "";
-    if (!(await run({ action: "timer.start", pageId: target.pageId, rowId: target.rowId, fieldId: target.fieldId }))) return;
+    const result = await run({ action: "timer.start", pageId: target.pageId, rowId: target.rowId, fieldId: target.fieldId });
+    if (!result) return;
     setPicking(false);
-    env.notify(
-      before
-        ? t(`Zeit läuft jetzt auf „${target.title}“ – „${before}“ gestoppt.`, `Now tracking “${target.title}” – “${before}” stopped.`)
-        : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`),
-    );
+    // The timer's notices (modules/ui/ui/row-timer.tsx) load with the first
+    // start, not with every signed-in page that carries the start page.
+    const { offerUndoStart, timerChanged } = await import("@/modules/ui/ui/row-timer");
+    timerChanged();
+    const text = before
+      ? t(`Zeit läuft jetzt auf „${target.title}“ – „${before}“ gestoppt.`, `Now tracking “${target.title}” – “${before}” stopped.`)
+      : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`);
+    // #1107: "Rückgängig" like a view's ▶️ or the record's Start (#1030):
+    // the new timer goes and the one it stopped runs on.
+    const entryId = typeof result.entryId === "string" ? result.entryId : undefined;
+    if (entryId) offerUndoStart(t, { pageId: target.pageId, entryId, title: target.title, text }, env.reload);
+    else env.notify(text);
   };
   return (
     <>

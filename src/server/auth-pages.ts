@@ -11,6 +11,7 @@ import { welcomeAccount } from "@/modules/admin/account-create"
 import { clientAddress } from "@/modules/platform/client-address"
 import { cookies, headers } from "@/modules/platform/http-context"
 import { siteUrl } from "@/modules/publishing/seo"
+import { requestBrand } from "@/modules/publishing/branding"
 
 // Tokens and callback URLs are opaque strings. Repeated values are invalid,
 // including two identical callbacks. Do not JSON-coerce search parameters.
@@ -31,7 +32,9 @@ export async function loginData(mode: "login" | "register") {
   const get = search()
   const register = mode === "register"
   const options = register ? await loginOptions(get("setup"), get("invite"), get("join"), clientAddress(await headers())) : await loginOptions()
-  const title = register ? t("Konto erstellen · K-Note", "Create account · K-Note") : t("Anmelden · K-Note", "Sign in · K-Note")
+  // The host's or the instance's own app name (#1127).
+  const app = (await requestBrand())?.appName || "K-Note"
+  const title = register ? t("Konto erstellen · K-Note", "Create account · K-Note") : t(`Anmelden · ${app}`, `Sign in · ${app}`)
   const description = register
     ? t(
         "Erstelle ein K-Note-Konto: Dokumente, Datenbanken, Whiteboards und Journal in einem Arbeitsbereich.",

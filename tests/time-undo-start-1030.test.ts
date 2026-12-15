@@ -163,3 +163,25 @@ test("another person's timer is never touched", async () => {
   await undo(mine.entryId);
   assert.equal((await running(editor.id))[0].id, theirs.entryId);
 });
+
+// #1107: the start page's focus widget ("Worauf buchen?") starts the timer
+// through POST /api/home/action timer.start (also the mobile widgets'
+// action): it answers the entry's id too, so "Rückgängig" works there.
+test("timer.start of the start page answers the entry; undo resumes the one before", async () => {
+  await reset();
+  const { homeAction } = await import("../modules/home/home-widgets");
+  const prev = await runningSince(a, 30_000);
+  const since = (await one<{ start: number }>("SELECT start FROM time_entries WHERE id=?", prev))!.start;
+  const started = (await homeAction(owner, { action: "timer.start", pageId, rowId: b, fieldId: "spent" })) as { entryId: string; timer: { rowId: string } };
+  assert.match(started.entryId, /^[0-9a-f-]{36}$/);
+  assert.equal(started.timer.rowId, b);
+  assert.equal((await running(owner.id))[0].id, started.entryId);
+  const result = await undo(started.entryId);
+  assert.equal(result.resumed.rowId, a);
+  assert.equal(result.resumed.start, since);
+  assert.deepEqual(
+    (await running(owner.id)).map((e) => e.id),
+    [prev],
+  );
+  assert.equal(await count("row_id=?", b), 0);
+});

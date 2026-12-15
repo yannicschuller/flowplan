@@ -666,6 +666,8 @@ const sameMap = (a: Map<string, string>, b: Map<string, string>) =>
 // A person's picture for places drawn without React (a task's avatar in
 // the editor, #998, modules/editor-kit/task-due-plugin.ts).
 export const avatarPicture = (userId: string) => pictures.byId.get(userId) || null;
+// The same in React: follows the directory as it loads or changes.
+export const useAvatarPicture = (userId: string) => useSyncExternalStore(subscribePictures, () => avatarPicture(userId), () => avatarPicture(userId));
 export function Avatar({
   name,
   userId,

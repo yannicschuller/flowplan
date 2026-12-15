@@ -29,7 +29,7 @@ import { RecordPropertyValue } from "@/modules/databases/ui/record-property-valu
 import { LinkCellDisplay, LinkFileIcon, LinkValue } from "@/modules/databases/ui/link-cell";
 import { type CsvContext, csvImporter, databaseCsv, parseCsvFile, viewCsvFields } from "@/modules/databases/database-csv";
 import { takeDatabaseImport } from "@/modules/import-export/ui/pending-database-import";
-import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/modules/databases/import-batches";
+import { type BatchAnswer, type ImportProgress, IMPORT_BATCH_ROWS, IMPORT_CONTENT_MAX, IMPORT_MAX_FILE_BYTES, IMPORT_MAX_ROWS, IMPORT_NEW_OPTIONS_LIMIT, countNewOptions, importInBatches, mapInSlices } from "@/modules/databases/import-batches";
 import { recordsClipboard, type ClipboardContext } from "@/modules/databases/database-clipboard";
 import { suggestedPrefix } from "@/modules/database-model/ticket-ids";
 import { NextTicketNumber, TicketTakeover, useTicketPreview, type TakeoverChoice } from "@/modules/databases/ui/ticket-numbers";
@@ -56,6 +56,7 @@ import { RecordMenu, TransferDialog } from "@/modules/databases/ui/record-transf
 import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
 import { ApplyTemplateDialog } from "@/modules/databases/ui/apply-template";
 import { flushOpenDocuments } from "@/modules/document-model/document-flush";
+import { recordContentTip } from "@/modules/databases/content-mark";
 import { appCache, rowKey } from "@/modules/shared/swr-cache";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { formatDuration } from "@/modules/shared/durations";
@@ -223,6 +224,7 @@ import { CellInput, FieldLabel } from "@/modules/databases/ui/cell-input";
 import { CellPopover } from "@/modules/databases/ui/cell-popover";
 import { InlineCellEditor } from "@/modules/databases/ui/inline-cell-editor";
 import { useTableScrollWidth } from "@/modules/databases/ui/table-scroll-width";
+import { useStickyTableFoot } from "@/modules/databases/ui/sticky-table-foot";
 import { isMultiPerson, personIds, recordsWithSeveralPeople } from "@/modules/database-model/person-values";
 import { FieldAccessEditor, FieldLock } from "@/modules/databases/ui/field-access-editor";
 import { FieldDefaultEditor } from "@/modules/databases/ui/field-default-editor";
@@ -238,6 +240,7 @@ import {
   Plus,
   Sparkle,
   ArrowSquareOut,
+  TextAlignLeft,
   SidebarSimple,
   Trash,
   CalendarBlank,
@@ -308,13 +311,13 @@ import {
 } from "@/modules/database-model/field-format";
 import { DraftInput } from "@/modules/databases/ui/draft-input";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { PageCommentField } from "@/modules/comments/ui/page-comment-field";
+import { RecordActivity } from "@/modules/databases/ui/record-activity";
+import { RecordCommentBox } from "@/modules/comments/ui/record-comment-box";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { RecordSkeleton, rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
-import { OptionColorList } from "@/modules/databases/ui/option-color-list";
 import { FieldTypeIcon } from "@/modules/databases/ui/field-type-icon";
 // The views besides table, board, gallery and list load when a database
 // shows one; their placeholder has the view's shape.
@@ -365,11 +368,15 @@ import { ThisRecordContext } from "@/modules/databases/ui/this-record-context";
 import { resolveThisRecord, thisRecordCells } from "@/modules/database-model/this-record";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import { cellsFromFilters } from "@/modules/database-model/filter-cells";
+import { resolveMe } from "@/modules/database-model/me-filter";
 import { useRowWindow, type RowsUpdate } from "@/modules/databases/ui/row-window";
 import type { ApplyMode } from "@/modules/database-model/record-placeholders";
 import { downloadExport } from "@/modules/import-export/ui/export-download";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
+// The options of a select in the property settings, with their colours
+// and drag reordering (#1105): loaded when the settings open.
+const OptionColorList = dynamic(() => loadView(() => import("@/modules/databases/ui/option-color-list").then((m) => ({ default: m.OptionColorList }))), { ssr: false });
 const IconChoice = dynamic(() => loadView(() => import("@/modules/ui/ui/icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 // i18n-table: 1 – [German, English] pairs
 const fieldNames = {
@@ -680,10 +687,14 @@ function DatabaseViewBody({
   const stickyHead = useStickyTableHead();
   // Group headers and the footer stay in view while it scrolls sideways (#718).
   const scrollWidth = useTableScrollWidth();
+  // The footer and the sideways scrollbar stay at the bottom while a long
+  // table goes on below it (#1099).
+  const stickyFoot = useStickyTableFoot();
   const tableRef = (el: HTMLTableElement | null) => {
-      stickyHead(el);
-      scrollWidth(el);
-    };
+    stickyHead(el);
+    scrollWidth(el);
+    stickyFoot(el);
+  };
   // "Mit KI zusammenfassen" for the view's records or one record.
   const aiSummarize = useAiAvailability("summarize", page.id);
   // "Titel mit KI vorschlagen" (#805): the record whose popover is open, and
@@ -1105,6 +1116,11 @@ function DatabaseViewBody({
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
   const wrapCells = view.type === "table" && !!view.wrapCells;
+  // "Inhaltshinweis anzeigen" (#1096, on unless turned off): the table's
+  // title cell marks records with content, its tooltip the start of the
+  // record's preview (modules/databases/record-previews.ts) – no document is read for it.
+  const contentMarks = view.type === "table" && view.contentMark !== false;
+  const contentTip = (r: Row) => (contentMarks ? recordContentTip(r.preview, t("Hat Inhalt", "Has content")) : "");
   // "Zeiterfassung-Knopf zeigen" (#963, modules/ui/ui/row-timer.tsx): ▶️/⏹️
   // on every record for the view's time property.
   const timerField = viewTimerField(view, fields);
@@ -1352,10 +1368,10 @@ function DatabaseViewBody({
         related,
         data.relatedSchemas,
         new Date(filterNow),
-        { members, sprints: data.database.settings?.sprints },
+        { members, sprints: data.database.settings?.sprints, me: userId },
         queryCache,
       ),
-    [data, fields, view, appliedQuery, filterNow, members, related, queryCache, paging.ready],
+    [data, fields, view, appliedQuery, filterNow, members, related, queryCache, paging.ready, userId],
   );
   // How many records the view shows: all of them, also beyond the window.
   const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
@@ -2055,7 +2071,7 @@ function DatabaseViewBody({
   // reloads once at the end. Refused before anything was imported: throws
   // (the dialog stays open with the message).
   async function importCsvRows(
-    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[]; ticket?: { fieldId: string; values: string[] } },
+    result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[]; ticket?: { fieldId: string; values: string[] }; contents?: (string | null)[] },
     progress?: (p: ImportProgress) => void,
     signal?: AbortSignal,
   ) {
@@ -2085,9 +2101,20 @@ function DatabaseViewBody({
           `The import would add ${options} new select options (at most ${IMPORT_NEW_OPTIONS_LIMIT}). Does the column match the property?`,
         ),
       );
+    // The records' content from a column (#1096): too long a text stops
+    // the import before anything is sent.
+    const tooLong = result.contents?.findIndex((c) => !!c && c.length > IMPORT_CONTENT_MAX) ?? -1;
+    if (tooLong >= 0)
+      throw new Error(
+        t(
+          `Der Inhalt von Datensatz ${(tooLong + 1).toLocaleString(LOCALE_TAG)} ist zu lang (höchstens ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} Zeichen).`,
+          `The content of record ${(tooLong + 1).toLocaleString(LOCALE_TAG)} is too long (at most ${IMPORT_CONTENT_MAX.toLocaleString(LOCALE_TAG)} characters).`,
+        ),
+      );
     const timeZone = browserZone();
     const outcome = await importInBatches({
       records,
+      contents: result.contents,
       newFields: result.newFields,
       onProgress: progress,
       signal,
@@ -3095,7 +3122,7 @@ function DatabaseViewBody({
     // and leaves out what this person may not set. What is given wins.
     const filterCells = rawTemplate
       ? {}
-      : Object.fromEntries(Object.entries(cellsFromFilters(fields, view, data.readOnlyFields)).filter(([key]) => !(key in cells)));
+      : Object.fromEntries(Object.entries(cellsFromFilters(fields, resolveMe(view, fields, userId), data.readOnlyFields)).filter(([key]) => !(key in cells)));
     const id = crypto.randomUUID();
     let reportRefusal: (() => void) | undefined;
     const created = rowChange({
@@ -4478,7 +4505,11 @@ function DatabaseViewBody({
                   <button
                     type="button"
                     className="row-title-link"
-                    aria-label={t(`Eintrag öffnen: ${title}`, `Open record: ${title}`)}
+                    aria-label={
+                      contentTip(r)
+                        ? t(`Eintrag öffnen: ${title} (hat Inhalt)`, `Open record: ${title} (has content)`)
+                        : t(`Eintrag öffnen: ${title}`, `Open record: ${title}`)
+                    }
                     onClick={(e) => {
                       e.stopPropagation();
                       setRowId(r.id);
@@ -4486,6 +4517,14 @@ function DatabaseViewBody({
                   >
                     {r.icon && <PageIcon name={r.icon} size={15} className="row-icon" />}
                     <span className="row-title-text flex-1 min-w-[0]">{display(r, f)}</span>
+                    {contentTip(r) && (
+                      // The record has content (#1096): the start of its
+                      // preview on hover; a click opens the record, as on
+                      // the title.
+                      <span className="row-content-mark" title={contentTip(r)}>
+                        <TextAlignLeft size={13} aria-hidden="true" />
+                      </span>
+                    )}
                     <ArrowSquareOut size={14} className="row-open-mark" aria-hidden="true" />
                   </button>
                   {timerButton(r, title)}
@@ -4803,12 +4842,16 @@ function DatabaseViewBody({
             title={page.title}
             onError={onError}
             onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
-            onCsv={() =>
-              paging.window
+            // The records' content as a column (#1096): read by the server
+            // with the reader's rights – not in an embedded view, whose
+            // views the source database does not have.
+            contentColumn={data.sourceVersion === undefined}
+            onCsv={(content) =>
+              paging.window || content
                 ? // Every record of the view, written by the server (modules/api/row-window.ts).
-                  downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id)), `${page.title}.csv`).catch((error) =>
-                    onError(error instanceof Error ? error.message : String(error)),
-                  )
+                  (content ? flushOpenDocuments() : Promise.resolve())
+                    .then(() => downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id), content), `${page.title}.csv`))
+                    .catch((error) => onError(error instanceof Error ? error.message : String(error)))
                 : download(
                     `${page.title}.csv`,
                     // The view's columns, people and records by name (modules/databases/database-csv.ts).
@@ -4923,6 +4966,7 @@ function DatabaseViewBody({
               related={related}
               relatedSchemas={data.relatedSchemas}
               members={members}
+              me={userId}
               editable={viewEditable}
               save={(filterGroup) => updateView({ filters: [], filterGroup })}
               onAdvanced={() => {
@@ -5158,6 +5202,7 @@ function DatabaseViewBody({
             related={related}
             relatedSchemas={data.relatedSchemas}
             members={members}
+            me={userId}
             editable={viewEditable}
             groupSettings={groupSettings}
             updateView={updateView}
@@ -5302,6 +5347,14 @@ function DatabaseViewBody({
       {view.type === "table" && !phoneCards && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"
+          after={
+            // A stand-in for the table's scrollbar while that is below the
+            // visible bottom (#1099): a mouse can still drag it sideways.
+            // Hidden from assistive technology – the table scrolls itself.
+            <div className="table-hscroll" aria-hidden="true" tabIndex={-1}>
+              <div className="table-hscroll-track" />
+            </div>
+          }
           onScroll={(e) => {
             // Scrolled sideways: the pinned first column casts a shadow.
             const el = e.currentTarget;
@@ -6281,6 +6334,7 @@ function DatabaseViewBody({
             related={related}
             relatedSchemas={data.relatedSchemas}
             members={members}
+            me={userId}
             editable={viewEditable}
             onClose={() => setFilterOpen(false)}
             onSave={(filterGroup, version) =>
@@ -6638,6 +6692,15 @@ function DatabaseViewBody({
                         disabled={!viewEditable}
                         checked={!!view.wrapCells}
                         onChange={(checked) => updateView({ wrapCells: checked || undefined })}
+                      />
+                    )}
+                    {view.type === "table" && (
+                      // #1096: on unless turned off.
+                      <SettingsToggle
+                        label={t("Inhaltshinweis anzeigen", "Show content mark")}
+                        disabled={!viewEditable}
+                        checked={view.contentMark !== false}
+                        onChange={(checked) => updateView({ contentMark: checked ? undefined : false })}
                       />
                     )}
                     {view.type === "table" && (
@@ -7455,6 +7518,17 @@ function DatabaseViewBody({
                 colors={preview}
                 onChange={(option, color) => setFieldDraft((f) => ({ ...f, optionColors: { ...preview, ...f.optionColors, [option]: color } }))}
                 onReplace={(colors) => setFieldDraft((f) => ({ ...f, optionColors: colors }))}
+                // The options' order (#1105): saved with the property, the
+                // text field shows it at once.
+                onReorder={
+                  editable && allowFieldChanges && !schemaBusy
+                    ? (next) => {
+                        setOptionsText(null);
+                        setOptionConfirm(null);
+                        setFieldDraft((f) => ({ ...f, options: next }));
+                      }
+                    : undefined
+                }
               />
             );
           })()}
@@ -8655,23 +8729,21 @@ function DatabaseViewBody({
                     />
                   </>
                 )}
-                {commentsShown && <div className="settings-section">
-                  <h3>{t("Kommentare", "Comments")}</h3>
-                  {data.comments
-                    .filter((c) => c.row_id === selected.id)
-                    .map((c) => (
-                      <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} />
-                    ))}
-                  {/* Formatted, with attachments and page mentions (#450). */}
-                  <PageCommentField
-                    key={`comment-${selected.id}`}
-                    placeholder={t("Kommentar schreiben …", "Write a comment …")}
+                {/* The comments, and the record's activity beside them (#1091). */}
+                {commentsShown && (
+                  <RecordActivity
                     pageId={page.id}
                     rowId={selected.id}
-                    act={act}
-                    submitLabel={t("Senden", "Send")}
+                    refreshKey={selected.version}
+                    comments={data.comments.filter((c) => c.row_id === selected.id)}
+                    renderComment={(c, time) => <PageComment key={c.id} comment={c} pageId={page.id} userId={userId} act={act} time={time} />}
+                    composer={
+                      /* Formatted, with attachments and page mentions (#450);
+                         "Intern" / "Antwort an Anfragende" above it (#1093). */
+                      <RecordCommentBox key={`comment-${selected.id}`} pageId={page.id} rowId={selected.id} act={act} refreshKey={selected.version} />
+                    }
                   />
-                </div>}
+                )}
               </div>
             </div>
             {selectedEditable && !phoneRecord && (

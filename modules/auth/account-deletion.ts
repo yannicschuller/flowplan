@@ -444,6 +444,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   await orm.update(sp).set({ owner_id: null }).where(eq(sp.owner_id, userId));
   // Who made records done (schema 96): nobody any more.
   await orm.update(rowStatusLogTable).set({ user_id: null }).where(eq(rowStatusLogTable.user_id, userId));
+  // The records' activity keeps the changes, without the person (#1091).
+  await run("UPDATE row_activity SET user_id=NULL WHERE user_id=?", userId);
   // Share links keep working for those who have them; who created one is
   // no reason to keep the account as a shell.
   await orm.update(shareLinksTable).set({ created_by: null }).where(eq(shareLinksTable.created_by, userId));

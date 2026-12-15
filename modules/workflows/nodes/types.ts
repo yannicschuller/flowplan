@@ -35,6 +35,9 @@ export type InlineBatch = {
   // creator, a workflow's runner; null for nobody.
   setBy: Record<string, string | null>;
   templates: { key: string; template: string; mode: ApplyMode; label: string; by: string | null }[];
+  // The rule or workflow that set the values first, for the record's
+  // activity (#1091): "Automation „name“", acting as its owner.
+  via?: { name: string; by: string | null };
 };
 
 export type NodeRun = {

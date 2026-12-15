@@ -30,6 +30,14 @@ export type OfflineMarker = {
   spaces?: Record<string, SpaceUsage>;
   // The budget was lowered: the next refresh frees what is over it.
   trim?: boolean;
+  // The desktop app's "Available offline" (desktop 1.5.0,
+  // FlowplanDesktop.offline): its limit for record contents and files (the
+  // budget while none was chosen here), the pages it wanted kept at the
+  // last refresh, and the bytes of record contents and files per page
+  // reported back to it.
+  desktopLimit?: number;
+  desktopPages?: string[];
+  pageBytes?: Record<string, number>;
 };
 export type OfflineApp = {
   build: string;

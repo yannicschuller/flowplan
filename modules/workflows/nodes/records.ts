@@ -24,7 +24,8 @@ import { cellText } from "@/modules/shared/cell-text";
 import { APPLY_MODES } from "@/modules/shared/apply-modes";
 import type { Field, FilterNode, Page, Row } from "@/modules/shared/types";
 import { conditionGroupSchema, type WorkflowConditionGroup } from "../catalog";
-import { hasPlaceholders, isEmpty, renderCompare, renderValue } from "../placeholders";
+import { hasPlaceholders, isEmpty, renderCompare, renderText, renderValue } from "../placeholders";
+import { replyConfig, replyRecipients, requesterAddresses, REPLY_NO_REQUESTER, REPLY_OFF, REPLY_UNKNOWN } from "@/modules/databases/requester-records";
 import { coerceToField, compareNumberText } from "../values";
 import { dateOnly } from "@/modules/shared/date-values";
 import { personCell, personIds } from "@/modules/database-model/person-values";
@@ -172,6 +173,7 @@ export const recordUpdate: NodeImpl = async (ctx) => {
     const before = Object.fromEntries(Object.keys(values).map((k) => [k, { ...batch.row.cells, ...batch.patch }[k] ?? null]));
     Object.assign(batch.patch, values);
     for (const k of Object.keys(values)) batch.setBy[k] = setter(ctx);
+    if (Object.keys(values).length) batch.via ??= { name: ctx.legacy ? ctx.legacy.ruleName || "Automation" : ctx.workflowPage?.title || "Workflow", by: setter(ctx) };
     if (ctx.legacy) return { port: "out", output: { updated: Object.keys(values) } };
     return { port: "out", output: { record: await recordValue(ctx.runner, batch.rowId, batch.patch), before } };
   }
@@ -243,6 +245,39 @@ export const recordTemplate: NodeImpl = async (ctx) => {
   );
   if (fresh) await asCommand(ctx, { action: "row.template.apply", pageId: page.id, rowId: row.id, templateId: c.template, mode: c.mode });
   return { port: "out", output: { record: await recordValue(ctx.runner, row.id) } };
+};
+
+// "Antwort an Anfragende" (#1092): the reply goes through comment.create
+// with kind external_reply as the runner, so modules/capture/requester-mail.ts checks
+// the setting, the right to edit the record and read the requester
+// property, the mail setup, mentions and the limits, and sends it the same
+// way. A record without a requester address (made in the app) is skipped
+// with a warning, as is one whose addresses never wrote in (only known
+// addresses get replies, unless an owner allowed others). Nothing of the
+// addresses goes into the output.
+export const recordReply: NodeImpl = async (ctx) => {
+  const c = ctx.config as { record?: string; message?: string };
+  const text = renderText(c.message || "", ctx.scope).trim().slice(0, 5000);
+  if (!text) throw new StepError("Die Antwort braucht einen Text.", "validation");
+  const row = await targetRecord(ctx, c.record);
+  const page = await databasePage(ctx, row.page_id, true);
+  const fields = await databaseFields(page.id);
+  const config = await replyConfig(page.id, fields);
+  if (!config) throw new StepError(REPLY_OFF, "validation");
+  await requireRecordWrite(ctx, page, row.id, fields, []);
+  const requesters = requesterAddresses((JSON.parse(row.cells || "{}") as Cells)[config.field.id]);
+  if (!requesters.length) {
+    ctx.warn(REPLY_NO_REQUESTER);
+    return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: 0 } };
+  }
+  const count = (await replyRecipients({ id: row.id, page_id: page.id }, config.address, config.field.id, requesters)).allowed.length;
+  if (!count) {
+    ctx.warn(REPLY_UNKNOWN);
+    return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: 0 } };
+  }
+  if (dryRun(ctx)) return { port: "out", output: { wouldReply: { record: row.id, recipients: count, text } } };
+  await asCommand(ctx, { action: "comment.create", pageId: page.id, rowId: row.id, body: text, kind: "external_reply" });
+  return { port: "out", output: { record: await recordValue(ctx.runner, row.id), sent: count } };
 };
 
 // A template on the triggering record, once per rule (or node) and record:

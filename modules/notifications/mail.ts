@@ -74,7 +74,21 @@ export function tlsCaOf(value: string | undefined) {
 
 // ics: an iCalendar invitation (#953, modules/calls/ics.ts) sent as the
 // message's text/calendar part with its METHOD (REQUEST, CANCEL).
-type Message = { to: string; subject: string; text: string; html: string; from?: string | { name: string; address: string }; icalEvent?: { method: string; content: string } };
+// Replies to requesters (#1093, modules/capture/requester-mail.ts) add their Reply-To,
+// Message-ID, threading headers and the comment's files.
+type Message = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  from?: string | { name: string; address: string };
+  icalEvent?: { method: string; content: string };
+  replyTo?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
+};
 type Sender = (message: Message) => Promise<void>;
 const runtime: typeof globalThis & {
   flowplanMailTransport?: Transporter;
@@ -160,19 +174,62 @@ export const mailAppUrl = appUrl;
 // `fromName` replaces the display name of the sender (the address stays the
 // instance's): "<Name> via Flowplan (<instance>)" for the inactivity
 // message (#282, modules/auth/dead-man-switch.ts).
-export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } = {}) {
+export type MailThreading = {
+  // Reply-To, Message-ID ("<…@…>") and the earlier Message-IDs of the thread.
+  replyTo?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  // Uploaded files (modules/platform/storage.ts), read when the mail is sent.
+  attachments?: { file: string; name: string; mime: string }[];
+};
+// No line breaks in what goes into a header (subject, names, addresses):
+// a CR or LF there would start a header of its own.
+export const headerSafe = (value: string) => value.replace(/[\r\n\u0000-\u001f\u007f]+/g, " ").trim();
+const plainAddress = (value: string) => /^[^\s@<>"(),;:\\]+@[^\s@<>"(),;:\\]+$/.test(value);
+export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } & MailThreading = {}) {
   if (!mailConfig() || !/^[^\s@]+@[^\s@]+$/.test(to)) return false;
+  if (options.replyTo !== undefined && !plainAddress(options.replyTo)) return false;
+  const messageIds = [options.messageId, options.inReplyTo, ...(options.references || [])].filter((m): m is string => !!m);
+  if (messageIds.some((m) => !/^<[^\s<>]{1,250}@[^\s<>]{1,250}>$/.test(m))) return false;
   await orm.insert(mailQueueTable).values({
     id: id(),
     recipient: to,
-    subject: subject.slice(0, 250),
+    subject: headerSafe(subject).slice(0, 250),
     text,
     html,
     next_at: Date.now(),
     from_name: options.fromName ? senderName(options.fromName) : null,
     ics: options.ics ?? null,
+    reply_to: options.replyTo ?? null,
+    message_id: options.messageId ?? null,
+    refs: options.inReplyTo || options.references?.length ? JSON.stringify({ inReplyTo: options.inReplyTo || null, references: (options.references || []).slice(-20) }) : null,
+    attachments: options.attachments?.length ? JSON.stringify(options.attachments) : null,
   });
   return true;
+}
+// A new Message-ID in the domain of the instance's sender address.
+export function newMessageId(config = mailConfig()) {
+  const domain = (config ? senderAddress(config) : "").split("@")[1]?.replace(/[^a-z0-9.-]/gi, "") || "flowplan.invalid";
+  return `<${id()}@${domain}>`;
+}
+// The files of a queued mail; a file gone meanwhile is left out.
+async function queuedAttachments(value: string | null) {
+  if (!value) return undefined;
+  let list: { file?: unknown; name?: unknown; mime?: unknown }[] = [];
+  try {
+    list = JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+  const { readUpload } = await import("@/modules/platform/storage");
+  const out: { filename: string; content: Buffer; contentType: string }[] = [];
+  for (const a of Array.isArray(list) ? list : []) {
+    if (typeof a.file !== "string" || !/^[a-f0-9-]{36}$/i.test(a.file)) continue;
+    const content = await readUpload(a.file);
+    if (content) out.push({ filename: headerSafe(String(a.name || "file")).slice(0, 200) || "file", content, contentType: String(a.mime || "application/octet-stream") });
+  }
+  return out.length ? out : undefined;
 }
 // A display name without line breaks, quotes or angle brackets.
 export const senderName = (name: string) =>
@@ -432,7 +489,7 @@ export async function flushMailQueue(now = Date.now()) {
   if (!config || (await workersPaused())) return;
   const q = mailQueueTable;
   const due = await orm
-    .select({ id: q.id, recipient: q.recipient, subject: q.subject, text: q.text, html: q.html, attempts: q.attempts, from_name: q.from_name, ics: q.ics })
+    .select({ id: q.id, recipient: q.recipient, subject: q.subject, text: q.text, html: q.html, attempts: q.attempts, from_name: q.from_name, ics: q.ics, reply_to: q.reply_to, message_id: q.message_id, refs: q.refs, attachments: q.attachments })
     .from(q)
     .where(and(isNull(q.sent_at), lt(q.attempts, 8), lte(q.next_at, now)))
     .orderBy(asc(q.next_at))
@@ -450,6 +507,8 @@ export async function flushMailQueue(now = Date.now()) {
         html: mail.html,
         ...(!!mail.from_name && { from: { name: mail.from_name, address: senderAddress(config) } }),
         ...(!!mail.ics && { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } }),
+        ...threadingOf(mail),
+        ...(!!mail.attachments && { attachments: await queuedAttachments(mail.attachments) }),
       });
       await orm.update(q).set({ sent_at: Date.now(), error: null }).where(eq(q.id, mail.id));
     } catch (error) {
@@ -462,6 +521,22 @@ export async function flushMailQueue(now = Date.now()) {
   }
   // Sent mail is kept a week for the overview, then removed.
   await orm.delete(q).where(and(isNotNull(q.sent_at), lt(q.sent_at, now - 7 * 86400_000)));
+}
+
+type MailRefs = { inReplyTo?: string | null; references?: string[] };
+function threadingOf(mail: { reply_to: string | null; message_id: string | null; refs: string | null }) {
+  let refs: MailRefs = {};
+  try {
+    refs = mail.refs ? JSON.parse(mail.refs) : {};
+  } catch {
+    refs = {};
+  }
+  return {
+    ...(!!mail.reply_to && { replyTo: mail.reply_to }),
+    ...(!!mail.message_id && { messageId: mail.message_id }),
+    ...(!!refs.inReplyTo && { inReplyTo: refs.inReplyTo }),
+    ...(Array.isArray(refs.references) && refs.references.length > 0 && { references: refs.references.filter((r) => typeof r === "string") }),
+  };
 }
 
 export function dispatchMail() {

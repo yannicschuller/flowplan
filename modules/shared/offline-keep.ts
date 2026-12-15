@@ -25,8 +25,9 @@ export const MB = 1024 * 1024;
 export const GB = 1024 * MB;
 
 export type OfflinePlatform = "desktop" | "app" | "browser";
-// 200 MB · 1 GB · 2 GB · 5 GB · 10 GB.
-export const BUDGET_CHOICES = [200 * MB, GB, 2 * GB, 5 * GB, 10 * GB] as const;
+// 200 MB · 500 MB · 1 GB · 2 GB · 5 GB · 10 GB (500 MB: the desktop app's
+// own default for "Available offline", desktop 1.5.0).
+export const BUDGET_CHOICES = [200 * MB, 500 * MB, GB, 2 * GB, 5 * GB, 10 * GB] as const;
 export const BROWSER_BUDGET = 200 * MB;
 export const DESKTOP_BUDGET = 2 * GB;
 // The iPhone and iPad app keeps at most 2 GB per profile for the whole
@@ -38,13 +39,91 @@ export const APP_PROFILE_LIMIT = 2 * GB;
 export function budgetChoices(platform: OfflinePlatform): number[] {
   return BUDGET_CHOICES.filter((bytes) => platform !== "app" || bytes < APP_PROFILE_LIMIT);
 }
-export function defaultBudget(platform: OfflinePlatform): number {
+// The desktop app's limit (desktop 1.5.0: its Settings → Offline, 200 MB to
+// 5 GB, offline.pages() `limit`) is the default there when it names one
+// within these bounds.
+export const DESKTOP_LIMIT_MIN = 50 * MB;
+export const DESKTOP_LIMIT_MAX = 100 * GB;
+export const validDesktopLimit = (limit: z.JSONType | undefined): limit is number =>
+  typeof limit === "number" && Number.isFinite(limit) && limit >= DESKTOP_LIMIT_MIN && limit <= DESKTOP_LIMIT_MAX;
+export function defaultBudget(platform: OfflinePlatform, desktopLimit?: z.JSONType): number {
+  if (platform === "desktop" && validDesktopLimit(desktopLimit)) return Math.round(desktopLimit);
   return platform === "desktop" ? DESKTOP_BUDGET : BROWSER_BUDGET;
 }
 // The budget of this device: the stored choice when it is one of the
-// choices here, the platform's default otherwise.
-export function offlineBudget(chosen: z.JSONType | undefined, platform: OfflinePlatform): number {
-  return typeof chosen === "number" && budgetChoices(platform).includes(chosen) ? chosen : defaultBudget(platform);
+// choices here, the platform's default otherwise (in the desktop app the
+// limit it named, when it did).
+export function offlineBudget(chosen: z.JSONType | undefined, platform: OfflinePlatform, desktopLimit?: z.JSONType): number {
+  return typeof chosen === "number" && budgetChoices(platform).includes(chosen) ? chosen : defaultBudget(platform, desktopLimit);
+}
+// The choices to show: the platform's, with the budget in force among them
+// when it is none of them (a desktop app's own limit, e.g. 1000 MB).
+export function shownBudgetChoices(platform: OfflinePlatform, current: number): number[] {
+  const list = budgetChoices(platform);
+  return list.includes(current) ? list : [...list, current].sort((a, b) => a - b);
+}
+
+// "Available offline" of the desktop app (desktop 1.5.0,
+// FlowplanDesktop.offline.pages()): its limit and the pages it wants kept
+// besides the person's own "Keep offline" – checked, ids in lower case,
+// each once, at most MAX_DESKTOP_PAGES. null: no usable answer.
+export const MAX_DESKTOP_PAGES = 200;
+const PAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export type DesktopOfflineWish = { limit: number | null; pages: string[] };
+export function desktopOfflineWish(answer: z.JSONType | undefined): DesktopOfflineWish | null {
+  const value = answer as { version?: z.JSONType; limit?: z.JSONType; pages?: z.JSONType } | null;
+  if (!value || typeof value !== "object" || value.version !== 1) return null;
+  const pages = Array.isArray(value.pages)
+    ? [...new Set(value.pages.filter((id): id is string => typeof id === "string" && PAGE_ID.test(id)).map((id) => id.toLowerCase()))].slice(0, MAX_DESKTOP_PAGES)
+    : [];
+  return { limit: validDesktopLimit(value.limit) ? Math.round(value.limit) : null, pages };
+}
+// The desktop app's pages that are kept: each page alone (no pages below
+// it – the app names every page it wants), only pages of the tree, never one
+// of an encrypted space, none the person's own items cover already.
+export function desktopKeptPages(pages: readonly string[], tree: readonly TreePage[], encrypted: ReadonlySet<string>, personal: ReadonlySet<string>): string[] {
+  const known = new Map(tree.map((p) => [p.id.toLowerCase(), p]));
+  return pages.filter((id) => {
+    const page = known.get(id.toLowerCase());
+    return !!page && !encrypted.has(page.space_id) && !personal.has(id.toLowerCase());
+  });
+}
+// The order records and files of kept pages are fetched in: the person's
+// own items first (0), then the desktop app's pages (1), everything else
+// after (2). Stable within each.
+export function keepRank(personal: ReadonlySet<string>, desktop: ReadonlySet<string>) {
+  return (pages: Iterable<string>): 0 | 1 | 2 => {
+    let rank: 0 | 1 | 2 = 2;
+    for (const page of pages) {
+      const id = page.toLowerCase();
+      if (personal.has(id)) return 0;
+      if (desktop.has(id)) rank = 1;
+    }
+    return rank;
+  };
+}
+export function byRank<T>(items: readonly T[], rank: (item: T) => number): T[] {
+  return items.map((item, index) => ({ item, index, rank: rank(item) })).sort((a, b) => a.rank - b.rank || a.index - b.index).map((e) => e.item);
+}
+// The bytes of a page's record contents and files on this device, for the
+// desktop app's report (it fits its pages to its limit by them): each file
+// counts for the page `fileOwner` gives it. At most `max` pages, the
+// largest first.
+export function pageBytes({ sizes, fileOwner, max = 2000 }: { sizes: Iterable<[string, number]>; fileOwner: ReadonlyMap<string, string>; max?: number }): Record<string, number> {
+  const out = new Map<string, number>();
+  const add = (page: string | undefined | null, size: number) => {
+    if (page && Number.isFinite(size) && size > 0) out.set(page, (out.get(page) || 0) + size);
+  };
+  for (const [key, size] of sizes) {
+    const row = ROW_EXACT.exec(key);
+    if (row) {
+      add(row[1].toLowerCase(), size);
+      continue;
+    }
+    const file = fileOfKey(key);
+    if (file) add(fileOwner.get(file), size);
+  }
+  return Object.fromEntries([...out].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max));
 }
 
 export type KeepItem = { kind: "space" | "page"; id: string };
@@ -217,3 +296,18 @@ export function usageBySpace({
 
 // The page a record answer belongs to, or null.
 export const rowPage = (key: string) => ROW_EXACT.exec(key)?.[1]?.toLowerCase() ?? null;
+
+// The desktop app's "File → Available Offline" (desktop 1.5.0): the window
+// event "flowplan:offline-keep" with JSON text { kind: "page", id, on } –
+// text, so it crosses the app's isolated world. null for anything else.
+export const DESKTOP_OFFLINE_KEEP = "flowplan:offline-keep";
+export function desktopKeepRequest(detail: z.JSONType | undefined): { item: KeepItem; on: boolean } | null {
+  if (typeof detail !== "string" || detail.length > 200) return null;
+  try {
+    const value = JSON.parse(detail) as { kind?: z.JSONType; id?: z.JSONType; on?: z.JSONType } | null;
+    if (!value || value.kind !== "page" || typeof value.id !== "string" || !PAGE_ID.test(value.id) || typeof value.on !== "boolean") return null;
+    return { item: { kind: "page", id: value.id.toLowerCase() }, on: value.on };
+  } catch {
+    return null;
+  }
+}

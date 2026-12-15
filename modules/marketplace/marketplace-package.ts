@@ -37,7 +37,7 @@ import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { readZip, writeZip } from "@/modules/import-export/archive";
 import { templateCategoryIds } from "@/modules/platform/template-categories";
 import { requireTemplate, type PageTemplate } from "@/modules/templates/page-templates";
-import { exportTemplate, importTemplate, TEMPLATE_FORMAT } from "@/modules/templates/template-exchange";
+import { exportTemplate, importTemplate, registerPackageImport, TEMPLATE_FORMAT } from "@/modules/templates/template-exchange";
 import { exportWorkflow, parseExport, type WorkflowExport } from "@/modules/workflows/portable";
 import { requireWorkflow } from "@/modules/workflows/store";
 import { isConfigText, type WorkflowNode } from "@/modules/workflows/node-schema";
@@ -49,7 +49,7 @@ import { exportLook, FONT_LIMITS, importLook, sniffFont } from "@/modules/appear
 import { themeCustomFonts, workspaceThemeSchema } from "@/modules/appearance/workspace-theme";
 import { importLinkRules, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
 import { AUTO_LINK_LIMITS, autoLinkRuleSchema, ruleProblems } from "@/modules/editor-kit/auto-link";
-import { packageMinVersion } from "./marketplace-config";
+import { packageMinVersion, requireMarketplace } from "./marketplace-config";
 import { referenceGaps, workflowMeta, workflowMetaBytes, WORKFLOW_META_PATH } from "./marketplace-workflow-meta";
 import { packageFileName, packageTitle } from "@/modules/shared/marketplace-handover";
 import { STUDY_META_PATH, studyMetaBytes, templateStudyMeta } from "./marketplace-study-meta";
@@ -644,3 +644,21 @@ export async function importPackage(user: Identity, pkg: ParsedPackage, rawTarge
   await audit(user.id, "marketplace.import", wid, `${pkg.manifest.kind}: ${pkg.manifest.title}`.slice(0, 300));
   return { kind: pkg.manifest.kind, ...result };
 }
+
+// A marketplace package given to the plain template import
+// (POST /api/templates/import, modules/templates/template-exchange.ts importTemplate):
+// read and imported like the marketplace import does (marketplace switched
+// on, the package's checks, the kind's own import, the audit entry). Only
+// documents and databases – what that import creates; the other kinds go
+// through "Vorlage aus Datei importieren" (#1097).
+export async function importPackageAsTemplate(user: Identity, workspaceId: string, bytes: Buffer, visibility: "private" | "workspace", spaceId: string | null) {
+  await requireMarketplace();
+  const pkg = await readPackage(bytes);
+  if (pkg.payload.kind !== "document" && pkg.payload.kind !== "database") throw fail(NOT_A_PAGE_TEMPLATE);
+  const result = await importPackage(user, pkg, { workspaceId, spaceId, private: visibility === "private" });
+  return { id: result.templateId! };
+}
+export const NOT_A_PAGE_TEMPLATE = "Diese Marketplace-Vorlage ist keine Seiten- oder Datenbankvorlage – übernimm sie mit „Vorlage aus Datei importieren“.";
+// The plain template import hands a package to importPackageAsTemplate
+// (modules/templates/template-exchange.ts, registerPackageImport).
+registerPackageImport(importPackageAsTemplate);

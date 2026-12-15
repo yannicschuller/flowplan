@@ -248,6 +248,8 @@ export function categoryLabel(category: NotificationCategory, t: T): string {
       return t("Aufgaben", "Tasks");
     case "share":
       return t("Freigaben", "Shares and approvals");
+    case "meeting":
+      return t("Meetings", "Meetings");
     case "security":
       return t("Sicherheit", "Security");
     default:

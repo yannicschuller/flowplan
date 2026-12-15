@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { holdToShowHandles } from "./tree-handles";
 
 test("sidebar selects several pages for moving, duplicating and trashing and drags pages by handle", async ({
   page,
@@ -107,6 +108,12 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     await openNav();
     const handle = nav.getByRole("button", { name: `Gamma ${tag} ziehen` });
     const dest = nav.locator(`.page-nav[data-page-id="${target}"]`);
+    // On a phone a page's handle shows once the page was held (the
+    // compact drawer, #1082).
+    const row = nav.locator(`.page-nav[data-page-id="${c}"]`);
+    await row.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await row.boundingBox())?.x).toBeGreaterThanOrEqual(0);
+    await holdToShowHandles(page, row);
     await dest.scrollIntoViewIfNeeded();
     await handle.scrollIntoViewIfNeeded();
     // Wait until the sliding navigation has settled.

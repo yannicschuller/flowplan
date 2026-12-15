@@ -583,6 +583,8 @@ export type MeetingView = {
   calendar: { pageId: string; rowId: string } | null;
   next: number | null;
   running: boolean;
+  // Its call runs now – people are in it (#1126), also past the planned end.
+  callRunning: boolean;
   remindMin: number;
   link: string;
   calls: boolean;
@@ -649,6 +651,7 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     calendar: m.db_page_id && m.row_id ? { pageId: m.db_page_id, rowId: m.row_id } : null,
     next,
     running: runningAt(time, next, now),
+    callRunning: callsOn && m.status === "scheduled" && !!(await (await import("./store")).runningCall({ kind: "meeting", id: m.id })),
     remindMin: m.remind_min,
     link: meetingLink(m.id),
     calls: callsOn,
@@ -660,19 +663,53 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
 }
 
 // `people`: who takes part – the organiser and everyone invited who did
-// not decline; `call`: its call runs now (the meetings page offers "Join").
-export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: Response | null; organizer: boolean; people: number; call: boolean };
+// not decline; `call`: its call runs now (the meetings page offers "Join");
+// `callRunning` (#1126): this occurrence is the one the running call
+// belongs to (callOccurrence) – it stays listed, "Läuft" with "Beitreten",
+// while people are in the call, also past its planned end.
+export type MeetingListItem = {
+  id: string;
+  title: string;
+  start: number;
+  end: number;
+  timeZone: string;
+  status: "scheduled" | "poll";
+  series: boolean;
+  response: Response | null;
+  organizer: boolean;
+  people: number;
+  call: boolean;
+  callRunning: boolean;
+};
+// The occurrence a running call belongs to (#1126): the one going on now,
+// else the nearest one – one that ended a while ago (the call ran longer)
+// or one about to begin (the call started early). Pure (tests).
+const CALL_SEARCH_MS = 7 * DAY;
+export function callOccurrence(time: MeetingTime, now: number): number | null {
+  const length = time.duration_min * 60_000;
+  let best: number | null = null,
+    distance = Infinity;
+  for (const start of occurrenceStarts(time, now - CALL_SEARCH_MS, now + CALL_SEARCH_MS, 200)) {
+    const d = start > now ? start - now : now < start + length ? 0 : now - (start + length);
+    if (d < distance) (best = start), (distance = d);
+  }
+  return best;
+}
 // The meetings this person sees (organiser, invited or moderator) in a
 // workspace, one item per occurrence in [from, to) – and the polls.
 export const listInput = z.object({ workspaceId: uuid, from: z.number().int(), to: z.number().int() }).refine((b) => b.to > b.from && b.to - b.from <= 400 * DAY, "Zeitraum zu groß.");
-export async function listMeetings(user: Identity, input: Parameters<typeof listInput.parse>[0]) {
+// A meeting whose planned end lies before `from` is listed too while its
+// call runs (#1126) – with the occurrence the call belongs to.
+export async function listMeetings(user: Identity, input: Parameters<typeof listInput.parse>[0], now = Date.now()) {
   const b = listInput.parse(input);
   if (!(await fullMember(user, b.workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
   const rows = await all<MeetingRow>(
-    "SELECT * FROM sched_meetings WHERE workspace_id=? AND (status='poll' OR (starts_at<? AND (ends_at IS NULL OR ends_at>?))) ORDER BY starts_at LIMIT 2000",
+    `SELECT * FROM sched_meetings WHERE workspace_id=? AND (status='poll' OR (starts_at<? AND (ends_at IS NULL OR ends_at>?))
+       OR (status='scheduled' AND id IN (SELECT context_id FROM calls WHERE context_kind='meeting' AND workspace_id=?))) ORDER BY starts_at LIMIT 2000`,
     b.workspaceId,
     b.to,
     b.from,
+    b.workspaceId,
   );
   const items: MeetingListItem[] = [];
   const { runningCall } = await import("./store");
@@ -684,12 +721,17 @@ export async function listMeetings(user: Identity, input: Parameters<typeof list
     const [invited] = await orm.select({ n: sql<number>`count(*)` }).from(schedAttendeesTable).where(and(eq(schedAttendeesTable.meeting_id, m.id), ne(schedAttendeesTable.response, "declined")));
     const people = Number(invited?.n) + (m.organizer_id ? 1 : 0);
     if (m.status === "poll") {
-      items.push({ id: m.id, title: m.title, start: Number(m.starts_at), end: Number(m.starts_at) + m.duration_min * 60_000, timeZone: m.time_zone, status: "poll", series: false, response, organizer: access.organizer, people, call: false });
+      items.push({ id: m.id, title: m.title, start: Number(m.starts_at), end: Number(m.starts_at) + m.duration_min * 60_000, timeZone: m.time_zone, status: "poll", series: false, response, organizer: access.organizer, people, call: false, callRunning: false });
       continue;
     }
     const call = calls && !!(await runningCall({ kind: "meeting", id: m.id }));
-    for (const start of occurrenceStarts(timeOf(m), b.from, b.to, 400))
-      items.push({ id: m.id, title: m.title, start, end: start + m.duration_min * 60_000, timeZone: m.time_zone, status: "scheduled", series: !!m.rrule, response, organizer: access.organizer, people, call });
+    const time = timeOf(m);
+    const starts = occurrenceStarts(time, b.from, b.to, 400);
+    // The occurrence of the running call, also when it ended before `from`.
+    const running = call ? callOccurrence(time, now) : null;
+    if (running !== null && running < b.to && !starts.includes(running)) starts.push(running);
+    for (const start of starts)
+      items.push({ id: m.id, title: m.title, start, end: start + m.duration_min * 60_000, timeZone: m.time_zone, status: "scheduled", series: !!m.rrule, response, organizer: access.organizer, people, call, callRunning: start === running });
   }
   items.sort((x, y) => x.start - y.start);
   return { meetings: items.slice(0, 2000) };

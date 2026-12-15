@@ -37,6 +37,7 @@ import { settingsHandler, settingsError, useUserSettings } from "../user-context
 import { PublishButton } from "@/modules/editor-kit/ui/marketplace";
 import { BrandMark } from "@/modules/ui/ui/brand-mark";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
+import { BrandAssetRow, uploadBrandFile } from "../brand-assets";
 
 // Flowplan's own colours (app/globals.css), for the preview of the default.
 const DEFAULT_COLOURS = {
@@ -138,6 +139,8 @@ export default function WorkspaceLookSection() {
           <BackgroundPicker value={draft.background} disabled={!owner} onChange={(background) => setDraft((d) => ({ ...d, background }))} />
         </SettingRow>
       </SettingGroup>
+      {/* The workspace's own logo and icon (#1127), next to the colours. */}
+      <WorkspaceBranding workspaceId={workspaceId} owner={owner} />
       <SettingGroup id="look-fonts" title={t("Schriften", "Typefaces")} description={t("Alle Schriften liegen auf diesem Server – der Browser lädt nur die gewählten, und keine kommt von einem fremden Dienst.", "All typefaces are on this server – the browser loads only the chosen ones, and none comes from an outside service.")}>
         {FONT_SLOTS.map((slot) => (
           <SettingRow key={slot} label={slotLabel(slot, t)} description={slotDescription(slot, t)} id={`look-font-${slot}`}>
@@ -426,6 +429,70 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
           ))}
         </ul>
       )}
+    </SettingGroup>
+  );
+}
+
+// The workspace's own logo and icon (#1127, modules/publishing/branding.ts): on its shared
+// links and publications (header, browser tab, link previews) and as the
+// tab's icon while it is open. Owners change them; "Mit Flowplan" stays in
+// the footer of shared pages.
+const brandAssetsAnswer = z.object({ assets: z.object({ logo: z.string().optional(), icon: z.string().optional() }) });
+type BrandAssets = z.output<typeof brandAssetsAnswer>;
+function WorkspaceBranding({ workspaceId, owner }: { workspaceId: string; owner: boolean }) {
+  const t = useT();
+  const { mutate, onError, onRefresh } = useUserSettings();
+  const [assets, setAssets] = useState<BrandAssets["assets"]>({});
+  const loadAssets = useCallback(() => api<BrandAssets>("/api/command", { action: "workspace.branding", workspaceId }), [workspaceId]);
+  useAbortableTask(loadAssets, { onSuccess: (result) => setAssets(result.assets), onError: (error) => onError(error.message) });
+  const done = async (result: BrandAssets) => {
+    setAssets(result.assets);
+    // The sidebar and the tab show it at once.
+    await onRefresh();
+  };
+  const upload = (slot: "logo" | "icon") => async (file: File) => {
+    try {
+      await done(brandAssetsAnswer.parse(await uploadBrandFile({ workspaceId }, slot, file, t("Hochladen fehlgeschlagen.", "Upload failed."))));
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  const remove = (slot: "logo" | "icon") => async () => {
+    try {
+      await done(brandAssetsAnswer.parse(await mutate({ action: "workspace.branding.remove", workspaceId, slot })));
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  };
+  return (
+    <SettingGroup
+      id="look-branding"
+      title={t("Logo und Symbol", "Logo and icon")}
+      description={t(
+        "Erscheinen auf geteilten Links und Veröffentlichungen dieses Arbeitsbereichs, in Link-Vorschauen und als Symbol im Browser-Tab, solange er offen ist. Der Hinweis „Mit Flowplan“ bleibt im Fuß geteilter Seiten.",
+        "Shown on this workspace's shared links and publications, in link previews and as the browser tab's icon while it is open. The note “Made with Flowplan” stays in the footer of shared pages.",
+      )}
+    >
+      <BrandAssetRow
+        slot="logo"
+        anchor="look-branding-logo"
+        label={t("Logo", "Logo")}
+        description={t("SVG, PNG oder WebP bis 1 MB. Ersetzt Flowplans Zeichen in der Seitenleiste und im Kopf geteilter Seiten.", "SVG, PNG or WebP up to 1 MB. Replaces Flowplan's mark in the sidebar and in the header of shared pages.")}
+        url={assets.logo}
+        editable={owner}
+        onUpload={upload("logo")}
+        onRemove={remove("logo")}
+      />
+      <BrandAssetRow
+        slot="icon"
+        anchor="look-branding-icon"
+        label={t("Symbol", "Icon")}
+        description={t("Quadratisch: SVG oder PNG/WebP ab 512 × 512 Pixel, bis 2 MB. Der Server erzeugt daraus alle Größen für Browser-Tab und Vorschauen.", "Square: SVG or PNG/WebP of at least 512 × 512 pixels, up to 2 MB. The server draws every size for the browser tab and previews from it.")}
+        url={assets.icon}
+        editable={owner}
+        onUpload={upload("icon")}
+        onRemove={remove("icon")}
+      />
     </SettingGroup>
   );
 }

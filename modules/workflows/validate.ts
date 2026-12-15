@@ -28,6 +28,7 @@ import { workflowLimits } from "@/modules/platform/limits";
 import { resolveAi } from "@/modules/ai/resolve";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
 import { titlePatternProblems } from "./title-pattern";
+import { replyConfig } from "@/modules/databases/requester-records";
 
 const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -134,6 +135,14 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     if (n.type === "action.task.create" && (c.target || "page") === "page" && !String(c.page || "").trim())
       issues.push({ level: "error", code: "no_target_page", nodeId: n.id });
     if (n.type === "action.task.create" && !String(c.text || "").trim()) issues.push({ level: "error", code: "no_task_text", nodeId: n.id });
+    // "Antwort an Anfragende" (#1092): a text, and a record to answer.
+    if (n.type === "action.record.reply") {
+      if (!String(c.message || "").trim()) issues.push({ level: "error", code: "no_reply_text", nodeId: n.id });
+      if (!String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
+      // Without an inbound address with replies on, every run would fail.
+      const target = !String(c.record || "").trim() ? [...triggerDatabase.values()][0] : undefined;
+      if (target && UUID.test(target) && !(await replyConfig(target))) issues.push({ level: "warning", code: "no_reply_address", nodeId: n.id });
+    }
     if (n.type === "action.task.create")
       for (const to of configList(c.assignee))
         if (UUID.test(to) && !(await isMember(ctx.workspaceId, to)))

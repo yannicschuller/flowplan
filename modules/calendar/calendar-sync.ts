@@ -51,6 +51,7 @@ import { rowChanged, rowCreated } from "@/modules/workflows/automations";
 import { trashRow } from "@/modules/databases/row-trash";
 import { maintainRowOrders } from "@/modules/databases/row-order-server";
 import { cellsFromFilters } from "@/modules/database-model/filter-cells";
+import { resolveMe } from "@/modules/database-model/me-filter";
 import { validFilterCells } from "@/modules/databases/database-operations";
 import { escaped } from "@/modules/document-model/document-server";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
@@ -1634,7 +1635,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     await assertFieldsWritable(ctx.user, ctx.page, ctx.fields, Object.keys(patch));
     // The values the view's filters ask for (#828), so the record shows in
     // the view; the event's title and dates win.
-    const cells = { ...(await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, ctx.view, Object.keys(patch)))), ...patch };
+    const cells = { ...(await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, resolveMe(ctx.view, ctx.fields, ctx.user.id), Object.keys(patch)))), ...patch };
     const rid = id();
     const attendees = tracked ? withOwn(event.attendees, ctx.extras!.guests({ cells })) : event.attendees;
     await transaction(async () => {
@@ -1733,7 +1734,7 @@ const unchangedVersions = (item: Item) => (item.seen && item.seen !== item.hash 
 async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncResult, refused: Set<string>) {
   const byRow = new Map([...items.values()].map((i) => [i.row_id, i]));
   const rows = await rowsOf(ctx);
-  const inView = new Set(queryRows(rows, ctx.fields, ctx.view).map((r) => r.id));
+  const inView = new Set(queryRows(rows, ctx.fields, ctx.view, "", {}, {}, new Date(), { me: ctx.user.id }).map((r) => r.id));
   const now = Date.now();
   let budget = MAX_PUSHES;
   for (const row of rows) {

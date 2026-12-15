@@ -52,6 +52,11 @@
       "note": "anti-slop/test-file-names: test data is named <subject>.fixture.ts"
     },
     {
+      "from": "tests/image-providers-mock.ts",
+      "to": "tests/image-providers.test-utils.ts",
+      "note": "anti-slop/test-file-names: a test helper is named <subject>.test-utils.ts"
+    },
+    {
       "from": "tests/pexels-mock.ts",
       "to": "tests/pexels.test-utils.ts",
       "note": "anti-slop/test-file-names: a test helper is named <subject>.test-utils.ts"

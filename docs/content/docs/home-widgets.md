@@ -1,0 +1,72 @@
+---
+keywords: Startseite, Widget, Fokus, Pomodoro, Timer, Fokuszeit, Zeiterfassung, Stunden, focus
+---
+
+# Widgets der Startseite
+
+Was jedes Widget der Startseite zeigt – und wie du mit **Fokus & Zeit** konzentriert arbeitest und deine Stunden im Blick behältst.
+
+Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite anpassen](/first-steps#startseite-anpassen). Jedes Widget hat im Zahnrad eine eigene Überschrift und, wo es passt, weitere Einstellungen.
+
+## Die Widgets
+
+| Widget | Zeigt |
+| --- | --- |
+| **Begrüßung** | Deinen Namen, das Datum und einen Satz für den Tag. |
+| **Zuletzt bearbeitet** | Seiten, an denen zuletzt gearbeitet wurde – oder als **Zuletzt angesehen** die, die du zuletzt geöffnet hast. |
+| **Favoriten** | Seiten und Einträge mit Stern. |
+| **In deinem Arbeitsbereich** | Die obersten Seiten aller Bereiche oder eines Bereichs. |
+| **Posteingang** | Erwähnungen, Kommentare und Zuweisungen. |
+| **Aktivität** | Wer zuletzt was im Arbeitsbereich geändert hat. |
+| **Meine Aktivität** | Seiten, die du erstellt und bearbeitet hast – pro Woche, Monat oder Jahr, nur für dich sichtbar. |
+| **Diese Woche** | Bearbeitete Seiten, erledigte Einträge, offene Aufgaben und erfasste Zeit seit Montag. Erledigte Einträge zählen nur, wenn du sie und ihren Status sehen darfst. {since=0.11.5} |
+| **Meine Aufgaben** | Deine Aufgaben wie unter Meine Aufgaben – erfassen, filtern, abhaken und verschieben (siehe unten) – oder die offenen Einträge einer Datenbankansicht. |
+| **Termine** | Die nächsten Tage aus Kalenderansichten und verbundenen Kalendern. |
+| **Datenbankansicht** | Eine Ansicht als kompakte Liste, Tabelle oder Board. |
+| **Gewohnheiten** | Die Gewohnheiten von heute zum Abhaken. |
+| **Zähler** | Anzahl, Summe oder Durchschnitt einer Ansicht mit Verlauf. |
+| **Fällige Karten** | Was du heute in deinen [Lernkarten](/flashcards)-Stapeln wiederholen kannst, mit Serie und Start. |
+| **Was hast du heute vor?** | Schnellstarts für eine neue Seite, eine Notiz oder ein Projekt. |
+| **Journal heute** | Der heutige Eintrag mit Serie – und schnell ein paar Zeilen dazuschreiben. |
+| **Angeheftete Seite** | Eine Seite mit Vorschau und Unterseiten. |
+| **Schnell erfassen** | Eine Idee in die Erfassungsdatenbank schreiben. |
+| **Notizzettel** | Ein kleiner Zettel nur für dich, auf allen Geräten. |
+| **Fokus & Zeit** | Fokuszeit starten, Zeit auf einen Eintrag buchen, laufende Zeiterfassung und Stunden dieser Woche (siehe unten). |
+| **Links** | Deine Lesezeichen an einem Ort. |
+| **Instanz-Status** | Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – nur für Admins. |
+
+In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreiben & erfassen** und **Werkzeuge**.
+
+## Meine Aufgaben {since=0.14.1}
+
+Mit der Quelle **Meine Aufgaben** (Standard) ist das Widget eine kompakte Fassung von [Meine Aufgaben](/tasks-in-documents#aufgaben-mit-person-und-datum): dieselben Aufgaben aus Dokumenten und Einträge aus Datenbanken, dieselben Zeilen und Befehle.
+
+- **Aufgabe hinzufügen …**: Schreib die Aufgabe in natürlicher Sprache – „morgen“, „Freitag 15:00“, „jeden Montag“ oder „!1h“ zeigen sich vor dem Speichern als 📅-, 🔁- und 🔔-Chips. **Tab** öffnet die Suche nach dem Ziel (deine Seite „Aufgaben“, eine Aufgaben-Datenbank oder der heutige Tag eines Journals), **Enter** legt die Aufgabe an.
+- **Filter**: Der Chip neben dem Titel zeigt die Fälligkeit (etwa **Heute** oder **Nächste 7 Tage**) und öffnet dieselben Filter wie in Meine Aufgaben – Fälligkeit, Quelle, Person und **Erledigte zeigen**. Die Wahl gilt nur für dieses Widget und wird mit ihm gespeichert, auf allen Geräten.
+- **Zeilen**: Kästchen, Titel, die Seite oder der Eintrag, in dem die Aufgabe steht, Status und Datum – Überfälliges zuerst, innerhalb eines Tages nach Uhrzeit. Wie viele Zeilen das Widget zeigt, stellst du im Zahnrad unter **Anzahl** ein; **Alle** öffnet Meine Aufgaben.
+- **Abhaken**: Danach bietet ein Hinweis **Rückgängig** an. ⌘Z bzw. Strg + Z holt die zuletzt im Widget abgehakte Aufgabe zurück.
+- **⋯** am Ende einer Zeile öffnet ihr Menü: Status, **Verschieben nach …** (ein anderes Datum), **Titel bearbeiten**, **Erinnerung**, **Wiederholen …**, **In Seite verschieben …** (in ein anderes Dokument oder eine Datenbank; **Heute (Journal)** ganz oben legt sie in den heutigen Journal-Tag und legt den Tag bei Bedarf an {since=0.14.1}), **Öffnen** und **Aufgabe löschen**. Auf Touchscreens öffnet es auch ein langes Drücken auf die Zeile.
+
+Auswahl mehrerer Aufgaben, Ziehen, Suche und Board gibt es nur in Meine Aufgaben selbst. Mit der Quelle **Ansicht einer Datenbank** zeigt das Widget wie bisher die offenen Einträge dieser Ansicht zum Abhaken; was es zeigt, stellst du dann im Zahnrad ein.
+
+## Fokus & Zeit
+
+Das Widget verbindet einen Fokus-Timer nach der Pomodoro-Methode mit deiner Zeiterfassung.
+
+### Eine Fokuszeit starten
+
+Ohne laufende Fokuszeit zeigt das Widget Knöpfe mit Minuten: deine eingestellte Länge, 25 und 50 Minuten (doppelte fallen weg). Ein Klick startet die Fokuszeit. Die Länge stellst du im Zahnrad unter **Fokuszeit in Minuten** ein – 5 bis 120, Standard 25.
+
+Während sie läuft, steht dort **Fokus** mit der Restzeit (Minuten und Sekunden). Ist sie um, beginnt von selbst eine **Pause** von 5 Minuten mit eigener Restzeit; danach zeigt das Widget wieder die Start-Knöpfe. **Beenden** bricht die Fokuszeit oder die Pause sofort ab.
+
+Am Ende gibt es im Browser keinen Ton und keine Mitteilung – das Widget wechselt nur in die Pause. Startest du sie in der App für iPhone oder Android, zeigt die App die Restzeit als Live-Aktivität bzw. laufende Mitteilung und folgt dem Wechsel in die Pause ([Live-Aktivitäten](/mobile-widgets#live-aktivitaeten-und-laufende-mitteilungen)).
+
+Es gibt eine Fokuszeit pro Person: Startest du sie auf der Startseite, siehst du sie auch auf deinen anderen Geräten und in den Widgets der Apps – und kannst sie dort beenden.
+
+### Zeiterfassung und Stunden
+
+- **Laufende Zeiterfassung**: Läuft gerade eine [Zeiterfassung](/projects-and-tickets#zeiterfassung) an einem Eintrag, zeigt das Widget ihren Titel und die vergangene Zeit. Ein Klick auf den Titel öffnet den Eintrag, **Zeiterfassung stoppen** (das Stopp-Symbol) hält sie an.
+- **Worauf buchen?** {since=0.14.0}: Bis zu drei Vorschläge startest du mit einem Klick – was gerade geplant ist (**Jetzt**: ein Eintrag, dessen Zeitraum jetzt läuft oder dessen Uhrzeit vor Kurzem war), was heute als Nächstes kommt (mit Uhrzeit, ganztägige danach) und worauf du zuletzt gebucht hast (**Zuletzt**). Geplant ist, was heute im Datum des Kalenders oder der Timeline der Datenbank steht (sonst ihrer ersten Datumseigenschaft); erledigte Einträge fallen weg. Für alles andere öffnet **Worauf buchen?** eine Suche über die Einträge. Angeboten werden nur Einträge dieses Arbeitsbereichs aus Datenbanken mit Zeiterfassung, die du bearbeiten und deren Zeiterfassung du ändern darfst. Es läuft immer nur eine Zeiterfassung: Startest du eine neue, endet die alte, und ein Hinweis nennt beide.
+- **Heute · Diese Woche**: Unten stehen deine erfassten Stunden von heute und dieser Woche (Montag bis heute, in deiner Zeitzone) – aus allen deinen Zeiterfassungen, eine laufende eingerechnet. Eine Sitzung über Mitternacht zählt für beide Tage.
+
+Läuft eine Zeiterfassung, bucht eine neu gestartete Fokuszeit auf denselben Eintrag – das Widget sagt es unter den Knöpfen – und die Zeiterfassung endet mit der Fokuszeit. {since=0.14.0} Ohne laufende Zeiterfassung erfasst die Fokuszeit keine Zeit: In die Stunden geht nur ein, was über eine Zeiterfassung läuft.

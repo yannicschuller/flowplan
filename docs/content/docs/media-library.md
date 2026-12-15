@@ -1,0 +1,42 @@
+---
+keywords: mediathek, medien, wiederverwenden, vorhandenes bild, vorhandene datei, duplikat, duplikate, doppelt, zusammenführen, gleich, cover, erwähnung, umbenennen, dateiname
+---
+
+# Mediathek
+
+**Medien** in der Seitenleiste zeigt die Dateien aller Seiten, die du lesen kannst. Neben dem Finden und [Löschen](/media-and-files#medien-loeschen) kannst du eine Datei an anderen Stellen verwenden, ohne sie zu kopieren, und Dateien aufräumen, die doppelt da sind.
+
+## Dateien wiederverwenden {since=0.13.4}
+
+- **In einem Dokument**: Tippe `/mediathek` (oder `/media`) und wähle **Aus der Mediathek**. Suche nach dem Namen, filtere **Bilder** oder **Dokumente** und klicke eine Datei an: Sie erscheint als derselbe Block wie beim Hochladen – ein Bild, eine PDF-Karte, eine Dateikarte. **Vom Gerät hochladen …** im selben Dialog führt zum gewohnten Hochladen.
+- **Als Cover**: In **Cover ändern** listet der Reiter **Mediathek** die Bilder des Arbeitsbereichs.
+- **Mit @**: Der [Erwähnen-Dialog](/links-and-mentions) findet auch Dateien nach ihrem Namen und fügt einen Link auf die Datei ein.
+- **Aus Medien**: Das Menü jeder Datei (Rechtsklick, auf Touchscreens lange drücken) hat **Als Eintrag in Datenbank …** – ein neuer Eintrag mit dem Namen der Datei, die Datei in einer Dateien-Eigenschaft, wie wenn du [Dateien auf eine Datenbank ziehst](/databases#dateien-auf-eine-datenbank-ziehen) – und **In Seite einfügen …**, das den Block der Datei ans Ende einer Seite setzt.
+
+Die Datei wird nicht kopiert: Sie bleibt eine Datei ihrer Seite, belegt den Speicher einmal und behält ihre Adresse. Wer die Seite lesen kann, in die du sie eingefügt hast, sieht sie dort – solange die Seite sie zeigt, auch über einen Freigabelink oder eine Veröffentlichung dieser Seite. Sonst bekommt niemand so Zugriff: Eine Datei einer privaten Seite bleibt allen verborgen, die weder diese Seite noch eine Seite lesen können, die sie zeigt. In [verschlüsselten Bereichen](/encrypted-spaces) lassen sich Dateien nicht wiederverwenden. Eine Datei im Papierkorb fehlt überall, wo sie gezeigt wird.
+
+## Duplikate {since=0.13.4}
+
+Sind Dateien mehrfach da, zeigt Medien einen Hinweis wie **3 Duplikate**, und der Filter **Duplikate** listet sie in zwei Gruppen:
+
+- **Gleiche Dateien** haben denselben Inhalt, Byte für Byte – egal, wie sie heißen.
+- **Vielleicht gleich** haben denselben Namen und dieselbe Größe, aber einen anderen oder noch nicht geprüften Inhalt. Sieh sie dir an, bevor du eine löschst.
+
+**Zusammenführen** behält eine Datei einer Gruppe gleicher Dateien – die älteste oder die, die du mit **Behalten** wählst – und lässt jede Stelle, die eine der anderen zeigt, stattdessen sie zeigen: Dokumente, Einträge und ihre Dateien-Eigenschaften, Cover, Whiteboards, Kommentare, Notizbücher und Dashboards. Die anderen kommen in den [Papierkorb](/pages-and-spaces#papierkorb), von wo du sie wiederherstellen kannst. Zusammenführen kannst du, wenn du jede betroffene Seite bearbeiten darfst; sonst nennt die Gruppe die Seiten, die es verhindern – Seiten, die du nicht lesen kannst, werden nur gezählt.
+
+Anmerkungen auf einer PDF gehören zu ihrer Datei: Hat in einer Gruppe eine Datei Anmerkungen, bleibt beim Zusammenführen immer sie; haben mehrere Dateien Anmerkungen, zeigt die Gruppe **Unterschiedliche Anmerkungen, nicht zusammenführbar** mit den Seiten, die sie zeigen – löschen kannst du eine davon weiterhin von Hand.
+
+Lädst du eine Datei hoch, die es im Arbeitsbereich mit gleichem Namen und Inhalt schon gibt und die du lesen kannst, wird sie nicht ein zweites Mal gespeichert: Die vorhandene Datei wird verwendet. Anhänge von Kommentaren und PDFs (wegen ihrer Anmerkungen) werden immer eigens gespeichert.
+
+## Dateien umbenennen {since=0.14.4}
+
+Gib einer hochgeladenen Datei einen besseren Namen – aus `scan-0042.pdf` wird etwa **Buchungsbestätigung.pdf** –, ohne sie herunter- und wieder hochzuladen. **Umbenennen** findest du hier:
+
+- im Menü eines Datei-, PDF-, Video-, Audio- oder Bildblocks (über seinen Griff),
+- in einer **Dateien**-Eigenschaft eines Eintrags neben der Datei (Stift-Symbol),
+- im PDF-Viewer, im [PDF-Seitenfenster](/media-and-files#pdf-im-seitenfenster) und im Bildbetrachter,
+- in den **Medien** über das Stift-Symbol an der Datei oder ihr Menü.
+
+Du bearbeitest den Namen; die Endung bleibt und steht neben dem Feld. **Enter** benennt um, **Escape** bricht ab. Der Name darf nicht leer sein, kein `/`, `\` und keine Steuerzeichen enthalten, nicht mit einem Punkt beginnen und ist mit Endung höchstens 200 Zeichen lang. Namen müssen nicht eindeutig sein.
+
+Die Datei behält Inhalt, Adresse, Rechte und alle Links auf sie. Downloads, Suche, Medien, Exporte und Dateikarten zeigen den neuen Namen; Blöcke, die den alten Namen zeigten, zeigen den neuen, eine eigene Beschriftung bleibt. Wer die Seite offen hat, sieht es sofort. Umbenennen darf, wer die Seite der Datei bearbeiten darf – wie beim [Löschen](/media-and-files#medien-loeschen). In [verschlüsselten Bereichen](/encrypted-spaces) geht es nicht, weil der Name dort mit dem Inhalt verschlüsselt ist. Über die [API](/api-and-webhooks) ist es der Befehl `file.rename`, für KI-Assistenten das [MCP-Werkzeug](/mcp-tools) `rename_file`.

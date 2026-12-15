@@ -67,6 +67,32 @@ export function autoScrollStep(
 }
 
 /**
+ * An auto-scroll `step` along one axis cut so the box does not scroll past
+ * its drop targets: towards the end it stops once the last target (`last`,
+ * its far edge) sits a whole edge zone inside the box, so the pointer can
+ * rest on it – also on its lower half – without anything moving; towards
+ * the start the same with the first target (`first`, its near edge). What
+ * follows the targets (the sidebar's "Mehr" and "Erste Schritte" below the
+ * page tree) never pushes them all out of a short list. `from`/`to` are the
+ * visible part of the box along the axis, without what sticks over it
+ * (scroll-padding); `first`/`last` are null when there is nothing to keep in
+ * view, which leaves the step as it is.
+ */
+export function stepWithinTargets(
+  step: number,
+  from: number,
+  to: number,
+  first: number | null,
+  last: number | null,
+  edge = SCROLL_EDGE,
+): number {
+  const zone = Math.max(0, Math.min(edge, (to - from) / 4));
+  if (step > 0 && last !== null) return Math.max(0, Math.min(step, Math.ceil(last - (to - zone))));
+  if (step < 0 && first !== null) return Math.min(0, Math.max(step, -Math.ceil(from + zone - first))) || 0;
+  return step;
+}
+
+/**
  * Whether an edge may scroll by `step`: only towards where the pointer has
  * gone since the drag began (`moved`, more than a few pixels that way).
  */

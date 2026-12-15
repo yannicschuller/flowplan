@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { displayTime, displayDateTime } from "@/modules/shared/display-date";
-import { DEFAULT_CLOCK, clockHours, clockPrefOf, withClock, type ClockHours, type ClockPref } from "@/modules/shared/clock-pref";
+import { DEFAULT_CLOCK, clockHours, clockPrefOf, regionalHours24, withClock, type ClockHours, type ClockPref } from "@/modules/shared/clock-pref";
 
 // Preserve bootstrap and app bridge state for old clients. The UI uses
 // the same 24-hour clock for every device and language.
@@ -19,13 +19,24 @@ export function deviceHours24(host: ClockHost | undefined = typeof window === "u
   const value = host?.FlowplanApp?.hours24 ?? host?.FlowplanDesktop?.hours24;
   return typeof value === "boolean" ? value : null;
 }
+// The browser's regional format for the language of `tag` (modules/shared/clock-pref.ts
+// regionalHours24; null: no browser, or none for that language).
+type LanguageHost = { navigator?: { languages?: readonly z.JSONType[] | z.JSONType; language?: z.JSONType } };
+export function browserHours24(tag: string | undefined, host: LanguageHost | undefined = typeof window === "undefined" ? undefined : window): boolean | null {
+  const nav = host?.navigator;
+  if (!nav || !tag) return null;
+  const tags = [...(Array.isArray(nav.languages) ? nav.languages : []), nav.language];
+  return regionalHours24(tag, tags);
+}
 export function clockPref(): ClockPref {
   return pref;
 }
-// The first bootstrap, before anything renders (no one to tell yet).
+// The first bootstrap, before anything renders (no one to tell yet). Only
+// in the browser: on the server the module is shared by every request, and
+// one person's choice must not stay for the next.
 let primed = false;
 export function primeClockPref(value: z.JSONType | undefined) {
-  if (primed || value === undefined) return;
+  if (primed || value === undefined || typeof window === "undefined") return;
   primed = true;
   pref = clockPrefOf(value);
 }
@@ -37,11 +48,11 @@ export function setClockPrefLocal(value: z.JSONType | undefined) {
   pref = next;
   changed();
 }
-export function currentClockHours(): ClockHours {
+export function currentClockHours(_tag?: string): ClockHours {
   return clockHours(pref);
 }
 // Intl options for callers that also need localized components.
-export function clockOptions(options: Intl.DateTimeFormatOptions = {}): Intl.DateTimeFormatOptions {
+export function clockOptions(options: Intl.DateTimeFormatOptions = {}, _tag?: string): Intl.DateTimeFormatOptions {
   return withClock(options, currentClockHours());
 }
 // Keep the legacy signatures for callers. Absolute dates are always ISO.
@@ -62,4 +73,9 @@ export function subscribeClock(listener: () => void) {
   };
 }
 export const clockVersion = () => version;
-if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("flowplan:clock", changed);
+// The browser's languages changed (its settings): the regional format may
+// have, too.
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("flowplan:clock", changed);
+  window.addEventListener("languagechange", changed);
+}

@@ -428,6 +428,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "contentMark": bool,
     "tintColumns": bool,
     "phoneFields": list[str],
     "timerField": str,
@@ -474,6 +475,11 @@ Comment = TypedDict("Comment", {
     "created_at": Required[str],
     "version": int,  # Counts the author's edits; `comment.edit` and `comment.delete` name it
     "edited_at": Optional[str],  # When the author last edited the comment (null: never)
+    "locked": bool,  # Written under `lockComments` of its database (it stays so wherever the record goes and when the setting is off again), or a record's comment in a database with it: can't be edited or deleted
+    "removable": bool,  # Locked, and the reader is an owner of the workspace: `comment.remove` takes it
+    "removed": dict[str, Any],  # Removed by an owner of the workspace (`comment.remove`): `body` is empty, no content or reactions
+    "kind": Literal["external_reply", "external_answer"],  # Since 0.14.3 (#1093), read-only: absent for an internal note; `external_reply` a reply sent to the requester by e-mail, `external_answer` the requester's answer received by e-mail (no `author_id`; `name` is the sender). Both are always `locked`.
+    "external": dict[str, Any],  # An `external_answer`: `from` its sender (null once the database's retention cleared it), `original` the whole mail text when quoted history was stripped from `body`
 }, total=False)
 
 Member = TypedDict("Member", {
@@ -496,6 +502,10 @@ Bootstrap = TypedDict("Bootstrap", {
     "favorites": Required[list[str]],
     "members": Required[list["Member"]],
     "instance": dict[str, Any],
+    "dueTasks": int,  # My tasks: your open tasks and records due today or overdue (on `taskDay`)
+    "overdueTasks": int,  # Of `dueTasks`, those due before `taskDay`
+    "newTasks": int,  # Open tasks given to you by others since you last opened My tasks
+    "taskDay": str,  # The day `dueTasks` and `overdueTasks` count from: today in the time zone of the browser's `flowplan-zone` cookie, else the server's day
 }, total=False)
 
 # A page with its content. Documents carry `html`; databases `database`, `rows` and `related`; whiteboards `whiteboard`.
@@ -1218,6 +1228,27 @@ CommandWorkspaceThemeResult = TypedDict("CommandWorkspaceThemeResult", {
     "fonts": Required[list[dict[str, Any]]],
 }, total=False)
 
+# The workspace's own logo and icon. For members and guests. `assets.logo` and `assets.icon` (the 192 px icon) are the addresses of the workspace's own logo and icon (#1127), absent when none is uploaded. Owners upload them with POST /api/branding/upload and remove them with workspace.branding.remove. They show on the workspace's shared links and publications (header, browser tab, link previews) and as the browser tab's icon while the workspace is open; the note “Made with Flowplan” stays in the footer of every shared page.
+CommandWorkspaceBranding = TypedDict("CommandWorkspaceBranding", {
+    "action": Required[Literal["workspace.branding"]],
+    "workspaceId": Required[str],
+}, total=False)
+
+CommandWorkspaceBrandingResult = TypedDict("CommandWorkspaceBrandingResult", {
+    "assets": Required[dict[str, Any]],
+}, total=False)
+
+# Remove the workspace's own logo or icon. Needs the owner role. `slot` is `logo` or `icon` (with every size drawn from it). Answers like workspace.branding.
+CommandWorkspaceBrandingRemove = TypedDict("CommandWorkspaceBrandingRemove", {
+    "action": Required[Literal["workspace.branding.remove"]],
+    "workspaceId": Required[str],
+    "slot": Required[Literal["logo", "icon"]],
+}, total=False)
+
+CommandWorkspaceBrandingRemoveResult = TypedDict("CommandWorkspaceBrandingRemoveResult", {
+    "assets": Required[dict[str, Any]],
+}, total=False)
+
 # Set the workspace's automatic link rules. Needs the owner role. Replaces the whole list (at most 50 rules). Text that matches a rule's `pattern` (a JavaScript regular expression, at most 200 characters, run with the `g` and `u` flags; it may not match empty text or repeat a group that repeats itself) becomes a link while someone types or pastes it in a page, a record's document or a comment. `template` is an http(s) or mailto address with `{match}` (the whole match) and `$1`…`$9` or `{1}`…`{9}` (capture groups), each URL-encoded. Existing text is not changed. Every member and guest gets the rules in the bootstrap (`linkRules`).
 CommandWorkspaceLinkRules = TypedDict("CommandWorkspaceLinkRules", {
     "action": Required[Literal["workspace.linkRules"]],
@@ -1359,6 +1390,16 @@ CommandProfileQuoteShortcutResult = TypedDict("CommandProfileQuoteShortcutResult
     "quoteShortcut": Required[Literal["toggle", "quote"]],
 }, total=False)
 
+# Load Google embeds without their card. For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides and Forms load right away (true) or first show a card with "Load from Google" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all.
+CommandProfileGoogleEmbedsAuto = TypedDict("CommandProfileGoogleEmbedsAuto", {
+    "action": Required[Literal["profile.googleEmbedsAuto"]],
+    "googleEmbedsAuto": Required[bool],
+}, total=False)
+
+CommandProfileGoogleEmbedsAutoResult = TypedDict("CommandProfileGoogleEmbedsAutoResult", {
+    "googleEmbedsAuto": Required[bool],
+}, total=False)
+
 # Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show or hide (the default). Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
 CommandProfileFormattingToolbar = TypedDict("CommandProfileFormattingToolbar", {
     "action": Required[Literal["profile.formattingToolbar"]],
@@ -1450,6 +1491,26 @@ CommandProfilePageOpen = TypedDict("CommandProfilePageOpen", {
 
 CommandProfilePageOpenResult = TypedDict("CommandProfilePageOpenResult", {
     "pageOpen": Required[Literal["full", "center", "side"]],
+}, total=False)
+
+# Show the sidebar with tabs or as one list. For the caller, on all devices: true (the default) shows a row of tabs below the sidebar's navigation – Pages, Chat (while chat is on) and Calendar (while calendar or meetings are on) – each with its own list; false stacks everything in one list as before. Without chat and calendar there are no tabs either way. Display only. Delivered with the bootstrap as `sidebarTabs`.
+CommandProfileSidebarTabs = TypedDict("CommandProfileSidebarTabs", {
+    "action": Required[Literal["profile.sidebarTabs"]],
+    "sidebarTabs": Required[bool],
+}, total=False)
+
+CommandProfileSidebarTabsResult = TypedDict("CommandProfileSidebarTabsResult", {
+    "sidebarTabs": Required[bool],
+}, total=False)
+
+# Choose which sidebar tabs show and their order. For the caller, on all devices: the order of the sidebar's tabs – `pages`, `chat`, `calendar`, `tasks` (a compact My tasks) and `favorites` – and which of them are hidden. Missing tabs follow at the end; at least one tab stays shown. By default `tasks` and `favorites` are hidden. Display only. Delivered with the bootstrap as `sidebarTabLayout`.
+CommandProfileSidebarTabLayout = TypedDict("CommandProfileSidebarTabLayout", {
+    "action": Required[Literal["profile.sidebarTabLayout"]],
+    "sidebarTabLayout": Required[dict[str, Any]],
+}, total=False)
+
+CommandProfileSidebarTabLayoutResult = TypedDict("CommandProfileSidebarTabLayoutResult", {
+    "sidebarTabLayout": Required[dict[str, Any]],
 }, total=False)
 
 # Arrange the caller's own workspaces. For the caller, on all devices: the order of their workspaces in the workspace menu, its shortcuts (Ctrl/⌘ + Shift + 1 … 9 open the 1st … 9th) and the bootstrap's `workspaces`. `workspaceIds` come first in the given order (ids of workspaces the caller does not belong to are ignored); the caller's other workspaces keep their places after them, and workspaces joined or created later go to the end. Returns the whole order now in effect. Only the caller's view: nobody else's order changes.
@@ -2074,7 +2135,7 @@ CommandRowRepeatResult = TypedDict("CommandRowRepeatResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected.
+# Change the settings of a database (done rule, due date, workflow, automations, sprints, compact header, locked comments). Needs editor rights. Each key replaces that setting; `null` removes it. `due` is the date a record is due for My tasks, due notifications and the app's widgets: `{ field }` (a date property) or `{ none: true }` (no due date); without it a date property named like a due date is used, else the first. `mentionColor` is the id of a select property: mentions of the database's records show the colour of the record's option. Automations with a `schedule` trigger only take `create` actions (a new record from a record template, with dates relative to the run); they run as the person who last saved them, at most once per scheduled time. `createdBy` and `since` are set by the server. `compactHeader: true` shows the database, opened as a page (also in the split view and when published), with a compact header: the title on one line beside the view tabs, the toolbar in the same row where there is room, cover, icon and page properties hidden (kept); `null` switches it off. Inline databases in documents are not affected. `lockComments: true` – comments can't be changed after sending: the comments of the database's records can no longer be edited or deleted by anyone (`comment.edit` and `comment.delete` answer 403; reactions and resolving stay), owners of the workspace may remove one (`comment.remove`); `null` switches it off. Switching it on locks the existing record comments as well; earlier edits stay as they are. A locked comment stays locked when the setting is switched off again and when its record moves to another database or becomes a page (the comment's `locked`). Text comments on passages of a record's content are not affected. `requesterRetentionDays` (1–3650, #1093): the requester addresses of records solved (the done rule) for that many days are cleared – the requester property, the reply token and the senders of received answers; mails already sent stay sent. `null` keeps them.
 CommandDatabaseSettings = TypedDict("CommandDatabaseSettings", {
     "action": Required[Literal["database.settings"]],
     "pageId": Required[str],
@@ -2194,6 +2255,20 @@ CommandFilePurge = TypedDict("CommandFilePurge", {
 
 CommandFilePurgeResult = TypedDict("CommandFilePurgeResult", {
     "ok": Required[Literal[True]],
+}, total=False)
+
+# Rename an uploaded file. Changes the file's stored name – the name of downloads (`Content-Disposition`), the media library, search, file cards and exports. The extension stays: `name` is the new name without it, or with the same extension (`Booking confirmation` and `Booking confirmation.pdf` both give `Booking confirmation.pdf`; another extension is kept as part of the name). Content, id, address (`/api/files/<id>`), rights and links stay. Not empty, no slashes or control characters, not starting with a dot, at most 200 characters with the extension; names need not be unique. Blocks that showed the old name (a file card's title, an image's alternative text, a link whose text was the name) show the new one; open editors receive the change. The same rights as `file.delete`. 409 for files of end-to-end encrypted spaces (their name is encrypted) and of chat messages.
+CommandFileRename = TypedDict("CommandFileRename", {
+    "action": Required[Literal["file.rename"]],
+    "fileId": Required[str],
+    "name": Required[str],  # The new name, without the extension or with the file's own
+}, total=False)
+
+CommandFileRenameResult = TypedDict("CommandFileRenameResult", {
+    "ok": Required[Literal[True]],
+    "id": Required[str],
+    "name": Required[str],  # The stored name, with the extension
+    "url": Required[str],
 }, total=False)
 
 # Use a file of the media library on another page. For an image or file block, a cover or a mention: the file stays one file (same id, stored once) and is linked to the page. The caller must be able to read the file (`GET /api/files/<id>`) and edit the page (not locked, not end-to-end encrypted, same workspace). Write the returned `url` into the page: whoever may read that page may then read the file while the page shows it – and nobody else.
@@ -2749,7 +2824,7 @@ CommandWhiteboardToRecordsResult = TypedDict("CommandWhiteboardToRecordsResult",
     "records": Required[list[dict[str, Any]]],
 }, total=False)
 
-# Move a page into a database. Needs edit rights on the page and the right to create records in the database (same workspace, no encrypted space); GET /api/pages/{pageId}/to-record shows first what changes (`mode`, the databases with `fileFields` and `canAddFileField` for a file). By `mode`: `document`: the page becomes a record with its text, files, comments, text comments, versions and favourites; `file`: a page that is only its file (a page made from a file: a picture, PDF or other file block and empty lines) becomes a record whose file goes into a Files property (`fileField`; without it the only Files property you may change; with `createFileField` and none there, a new one named “Files”, which needs the right to change the database's properties); the file keeps its ID and bytes and belongs to the database, and the block the page showed it with (a picture, a PDF or other card, a player; not a plain link) also opens the record's document, referring to the same file; `subpage`: a whiteboard, notebook, journal, dashboard or workflow stays a page and moves with its sub-pages below a new record with its title and icon (into the database's space; tags and properties of another space are mapped or copied). For `document` and `file` links to the page are rewritten to the record, its sub-pages become the record's sub-pages and the page goes to the trash. In every mode grants, share links and the publication of the page end, and the record follows the database's permissions; the record takes the page's title, icon, aliases and tags and the database's default record template. Databases, journal days and synced blocks are refused (400). All in one transaction.
+# Move a page into a database. Needs edit rights on the page and the right to create records in the database (same workspace, no encrypted space); GET /api/pages/{pageId}/to-record shows first what changes (`mode`, the databases with `fileFields` and `canAddFileField` for a file). By `mode`: `document`: the page becomes a record with its text, files, comments, text comments, versions and favourites; `file`: a page that is only its file (a page made from a file: a picture, PDF or other file block and empty lines) becomes a record whose file goes into a Files property (`fileField`; without it the only Files property you may change; with `createFileField` and none there, a new one named “Files”, which needs the right to change the database's properties); the file keeps its ID and bytes and belongs to the database, and the block the page showed it with (a picture, a PDF or other card, a player; not a plain link) also opens the record's document, referring to the same file; `subpage`: a whiteboard, notebook, journal, dashboard or workflow stays a page and moves with its sub-pages below a new record with its title and icon (into the database's space; tags and properties of another space are mapped or copied). For `document` and `file` links to the page are rewritten to the record, its sub-pages become the record's sub-pages and the page goes to the trash. In every mode grants, share links and the publication of the page end, and the record follows the database's permissions; the record takes the page's title, icon, aliases and tags and the database's default record template. Property values (#1098): the page's properties and, on a page made by record.toPage, the values it listed go into the database's properties of the same name (case and surrounding spaces ignored; into the property they came from for that database), converted where the types fit (text, number, date, select and multi-select – missing options are added –, checkbox, person, URL, e-mail, phone, a relation to the same database, files of the page); back into the same database the values are restored exactly. Only properties you may change are filled; what does not fit stays as a list “Other properties” at the top of the record's text (in mode `subpage` it stays on the page). pages.toRecordsPlan with `databaseId` shows which values come along. Databases, journal days and synced blocks are refused (400). All in one transaction.
 CommandPageToRecord = TypedDict("CommandPageToRecord", {
     "action": Required[Literal["page.toRecord"]],
     "pageId": Required[str],  # The page to move
@@ -2769,12 +2844,14 @@ CommandPagesToRecordsPlan = TypedDict("CommandPagesToRecordsPlan", {
     "action": Required[Literal["pages.toRecordsPlan"]],
     "workspaceId": Required[str],
     "pageIds": Required[list[str]],
+    "databaseId": str,  # A database you may write to: also answer `properties` for it
 }, total=False)
 
 CommandPagesToRecordsPlanResult = TypedDict("CommandPagesToRecordsPlanResult", {
     "pages": Required[list[dict[str, Any]]],
     "refused": Required[list[dict[str, Any]]],
     "databases": Required[list[dict[str, Any]]],
+    "properties": dict[str, Any],  # With `databaseId`
 }, total=False)
 
 # Move several pages into a database. page.toRecord for up to 1000 pages of the workspace, in one transaction: every page is checked and converted like a single one (same rights and modes; `fileField` and `createFileField` apply to the file pages among them). A page that cannot go is skipped and listed in `skipped` with the reason, without stopping the others; a database you may not write to refuses the whole call (400). A page below another selected one becomes a record too.
@@ -2828,12 +2905,13 @@ CommandPageTasksToDatabaseUndoResult = TypedDict("CommandPageTasksToDatabaseUndo
     "removed": Required[int],
 }, total=False)
 
-# Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).
+# Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `contents` (optional, #1096) gives records their content as text, by the index of the record – a column of a CSV or Excel file: Markdown (headings, lists, quotes, code, tables, bold text, links) is converted, other text becomes a paragraph per line; empty or `null` makes no content, at most 100,000 characters each, and a document of `documents` for the same record wins. `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).
 CommandRowsImport = TypedDict("CommandRowsImport", {
     "action": Required[Literal["rows.import"]],
     "pageId": Required[str],
     "rows": Required[list[dict[str, Any]]],
     "documents": list[Optional[str]],
+    "contents": list[Optional[str]],
     "timeZone": str,
     "newFields": list[dict[str, Any]],
     "ticketFloor": int,  # #1087: take the values of the ticket number property's cells (17, 0042, PRJ-17) as the records' numbers. A number no record has keeps its record; empty or unreadable values and numbers taken already (by a record or earlier in the file) get new numbers after the highest. Send the highest number of the whole file with every call, so new numbers come after it. Without it, cells of the ticket number property are ignored. Not in an embedded view (400). Preview with `ticket.numbers` (`numbers`).
@@ -2845,17 +2923,19 @@ CommandRowsImportResult = TypedDict("CommandRowsImportResult", {
     "newFields": list[str],
 }, total=False)
 
-# Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody.
+# Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. Since 0.14.3 (#1093) a record comment can be a reply to the requester: `kind: "external_reply"` (default `internal`, an internal note) sends the comment by e-mail to the address(es) in the record's requester property – only when an inbound e-mail address into the database has replies on, only for people who may edit the record and read that property, without mentions (400), at most 10 per record and 30 per person and hour (429), and only to known addresses – ones that mailed the inbound address, sent a form of the database or already got a reply; addresses typed in by hand only when an owner switched on `repliesUnknown` for the inbound address (otherwise they are left out, and 403 when none is left). It goes out from the instance's address with a per-record Reply-To (`inbox+<token>-<ticket>@<INBOUND_MAIL_DOMAIN>`), the subject `[<ticket number>] <record title>`, threading headers and the comment's files up to 10 MB; nothing else of the record. Such a comment is always locked. The requester's answers come back as comments with `kind: "external_answer"` (no author).
 CommandCommentCreate = TypedDict("CommandCommentCreate", {
     "action": Required[Literal["comment.create"]],
     "pageId": Required[str],
     "rowId": str,
     "body": Required[str],
     "content": dict[str, Any],
+    "kind": Literal["internal", "external_reply"],  # `external_reply`: send to the record's requester by e-mail (#1093)
 }, total=False)
 
 CommandCommentCreateResult = TypedDict("CommandCommentCreateResult", {
     "id": Required[str],
+    "kind": Literal["external_reply"],
 }, total=False)
 
 # Resolve or reopen a comment
@@ -2870,7 +2950,7 @@ CommandCommentResolveResult = TypedDict("CommandCommentResolveResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Edit a page or record comment. Only the comment's author, with read access to the page (and the record). `version` is the comment's `version` as last read; a comment changed meanwhile is refused (409) and stays as it is. Takes `body` or `content` as `comment.create` does and replaces both; files and link previews the comment already had stay allowed. The comment gets `edited_at`. People mentioned anew are notified (and the `mention` webhook fires), nobody else; attachments the edit removes go to the file trash when nothing else uses them. Guests' comments cannot be edited.
+# Edit a page or record comment. Only the comment's author, with read access to the page (and the record). `version` is the comment's `version` as last read; a comment changed meanwhile is refused (409) and stays as it is. Takes `body` or `content` as `comment.create` does and replaces both; files and link previews the comment already had stay allowed. The comment gets `edited_at`. People mentioned anew are notified (and the `mention` webhook fires), nobody else; attachments the edit removes go to the file trash when nothing else uses them. Guests' comments cannot be edited. A locked comment (`locked`: written under `lockComments` of its database, or a record's comment in a database with it) can't be edited (403), a removed comment neither (409).
 CommandCommentEdit = TypedDict("CommandCommentEdit", {
     "action": Required[Literal["comment.edit"]],
     "pageId": Required[str],
@@ -2885,7 +2965,7 @@ CommandCommentEditResult = TypedDict("CommandCommentEditResult", {
     "version": Required[int],
 }, total=False)
 
-# Delete a page or record comment. Only the comment's author, with read access to the page (and the record), and the comment's current `version` (409 otherwise). Removes the comment with its reactions; its attachments go to the file trash when nothing else uses them. Notifies nobody.
+# Delete a page or record comment. Only the comment's author, with read access to the page (and the record), and the comment's current `version` (409 otherwise). Removes the comment with its reactions; its attachments go to the file trash when nothing else uses them. Notifies nobody. A locked comment (see `comment.edit`) can't be deleted (403), a removed comment neither (409).
 CommandCommentDelete = TypedDict("CommandCommentDelete", {
     "action": Required[Literal["comment.delete"]],
     "pageId": Required[str],
@@ -2894,6 +2974,17 @@ CommandCommentDelete = TypedDict("CommandCommentDelete", {
 }, total=False)
 
 CommandCommentDeleteResult = TypedDict("CommandCommentDeleteResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
+# Remove a record comment that can't be changed (workspace owners). Only for a locked comment (`locked`, see `comment.edit`; 400 otherwise) and only by an owner of the workspace (403 otherwise), with read access to the page and the record – e.g. for legal reasons. Text, formatted content and reactions are removed, its attachments go to the file trash when nothing else uses them; the comment keeps its place with `removed` (`by`: the owner's name, `at`), and the audit log records who removed which comment of whom (not its text). Removing a removed comment again changes nothing.
+CommandCommentRemove = TypedDict("CommandCommentRemove", {
+    "action": Required[Literal["comment.remove"]],
+    "pageId": Required[str],
+    "commentId": Required[str],
+}, total=False)
+
+CommandCommentRemoveResult = TypedDict("CommandCommentRemoveResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
@@ -2996,19 +3087,36 @@ CommandWebhookDeleteResult = TypedDict("CommandWebhookDeleteResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Create or change an inbound e-mail address. Workspace owners only. Mail to the address becomes a page below `pageId` (a document) or a record in it (a database). Only the listed senders (addresses or domains) get in. Without `id` a new address with a fresh token is created (at most 50 per workspace). `secret` sets a signing key for the HMAC check of the webhook ("" removes it).
+# Create or change an inbound e-mail address. Workspace owners only. Mail to the address becomes a page below `pageId` (a document) or a record in it (a database). Only the listed senders (addresses or domains) get in; `*` lets everyone in, with limits per sender, and mail without a passing sender check (SPF/DKIM/DMARC of the own mailbox, `INBOUND_MAIL_AUTHSERV_ID`, or a signed delivery) waits in the review list (`inbound.review`). Without `id` a new address with a fresh token is created (at most 50 per workspace). `secret` sets a signing key for the HMAC check of the webhook ("" removes it).
 CommandInboundSave = TypedDict("CommandInboundSave", {
     "action": Required[Literal["inbound.save"]],
     "workspaceId": Required[str],
     "id": str,  # Change this address instead of creating one
     "pageId": Required[str],  # Target page (document) or database
     "label": str,
-    "senders": Required[list[str]],  # Allowed senders: e-mail addresses or domains
+    "senders": Required[list[str]],  # Allowed senders: e-mail addresses, domains (`@customer.com`) or `*` for everyone
     "secret": str,  # Signing key (X-Flowplan-Signature or Mailgun signature)
+    "replies": bool,  # Replies to requesters (#1093, database targets only): the sender goes into the requester property, records can answer by e-mail
+    "requesterField": Optional[str],  # The requester property (an e-mail property of the database); empty: one named “Anfragende Person”/“Requester”, created when missing
+    "repliesUnknown": bool,  # Since 0.14.3: replies also to addresses typed into the requester property by hand (default false: only to addresses that mailed this inbound address, sent a form of the database or already got a reply); the first reply to each such address is audited
 }, total=False)
 
 CommandInboundSaveResult = TypedDict("CommandInboundSaveResult", {
     "id": Required[str],
+}, total=False)
+
+# Approve or reject a held-back e-mail. Since 0.14.3 (#1093). Workspace owners only. Mail an address held back – from an unlisted sender of an address open to everyone (`*`) without a passing sender check, or an answer to a record from someone else than its requester or with a failed sender check – waits in the address's `review` list (`GET /api/inbound-mail`) for 14 days. `approve` files it as if it had passed (a new record or page, or a comment of the record); `reject` drops it.
+CommandInboundReview = TypedDict("CommandInboundReview", {
+    "action": Required[Literal["inbound.review"]],
+    "workspaceId": Required[str],
+    "id": Required[str],  # The inbound address
+    "review": Required[str],  # The held-back mail
+    "decision": Required[Literal["approve", "reject"]],
+}, total=False)
+
+CommandInboundReviewResult = TypedDict("CommandInboundReviewResult", {
+    "ok": Required[Literal[True]],
+    "status": Required[str],
 }, total=False)
 
 # Give an inbound e-mail address a new token. Workspace owners only. The old webhook URL and address stop working at once.
@@ -3631,7 +3739,7 @@ CommandChatShowTypingResult = TypedDict("CommandChatShowTypingResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4007,6 +4115,11 @@ ListRowsQuery = TypedDict("ListRowsQuery", {
     "columns": str,  # With `format=csv`: property IDs, comma-separated
 }, total=False)
 
+RowActivityQuery = TypedDict("RowActivityQuery", {
+    "before": str,  # The `next` of the previous page
+    "limit": int,  # Entries per page (1–200, default 50)
+}, total=False)
+
 RowSnapshotChangesQuery = TypedDict("RowSnapshotChangesQuery", {
     "against": str,  # Compare with this version instead
 }, total=False)
@@ -4176,12 +4289,12 @@ ImageLibrarySearchQuery = TypedDict("ImageLibrarySearchQuery", {
 
 ImageLibraryRandomQuery = TypedDict("ImageLibraryRandomQuery", {
     "pageId": Required[str],  # Page ID
-    "q": str,  # Words the photo should match (at most 100 characters)
+    "q": str,  # Words the picture should match (at most 100 characters)
 }, total=False)
 
 ImageLibraryThumbnailQuery = TypedDict("ImageLibraryThumbnailQuery", {
     "pageId": Required[str],  # Page ID
-    "src": Required[str],  # Path of the photo on images.pexels.com
+    "src": Required[str],  # The picture, as the search result's `thumbnail` names it
 }, total=False)
 
 ImagePlaceholdersQuery = TypedDict("ImagePlaceholdersQuery", {
@@ -4200,6 +4313,12 @@ UploadWorkspaceFontForm = TypedDict("UploadWorkspaceFontForm", {
     "workspaceId": Required[str],
     "file": Required[FormFile],
     "name": str,
+}, total=False)
+
+UploadBrandingForm = TypedDict("UploadBrandingForm", {
+    "workspaceId": Required[str],
+    "slot": Required[Literal["logo", "icon"]],
+    "file": Required[FormFile],
 }, total=False)
 
 ExportDocxQuery = TypedDict("ExportDocxQuery", {
@@ -4622,8 +4741,12 @@ class FlowplanClient:
         return self._json("GET", "/api/search/recent", query=dict(query) if query else None, headers=headers)
 
     def notifications(self, query: Optional["NotificationsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """My newest notifications — What the inbox shows, in short: the line in the reader's language (`Accept-Language` or the language cookie), the record title as `detail`, where it leads and whether push is switched on for its kind (`push`, false for a page that is gone or no longer readable). Without `since` the latest 20; with `since` (server time, e.g. a previous `createdAt`) up to 50 from that second on, newest first. `unread` counts every unread notification. The desktop app polls this instead of Web Push. Marked read with `notification.mark` or `notification.read` via POST /api/command. (GET /api/notifications)"""
+        """My newest notifications — What the inbox shows, in short: the line in the reader's language (`Accept-Language` or the language cookie), the record title as `detail`, where it leads and whether push is switched on for its kind (`push`, false for a page that is gone or no longer readable). Without `since` the latest 20; with `since` (server time, e.g. a previous `createdAt`) up to 50 from that second on, newest first. `unread` counts every unread notification. The desktop app polls this instead of Web Push. `subtype` names the notification's type within its kind (e.g. `assignment`, `task_due`, `comment_mention`, `chat_mention`), `actions` the buttons a client may offer for it with POST /api/notifications/action (`read` always; `done` and `tomorrow` on a task due, a reminder or a task given to you; `reply` on comments, thread mentions and chat messages; only `read` on a page or record gone, hidden or behind a journal PIN). Marked read with `notification.mark` or `notification.read` via POST /api/command, or with the action `read`. (GET /api/notifications)"""
         return self._json("GET", "/api/notifications", query=dict(query) if query else None, headers=headers)
+
+    def notification_action(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
+        """Act on one of my notifications — What a button on a notification does, without opening it (the desktop app's system notifications): `done` ticks off the task the notification is about, `tomorrow` moves its due date to the day after `today` (the client's day, `YYYY-MM-DD`; the server's otherwise) – never earlier than it was –, `reply` answers a comment thread, comment or chat message with `text` (as `thread.reply`, `comment.create` or `chat.send`), `read` only marks it read. The task or thread comes from the notification itself; every change goes through the same command, permission checks, locks and activity log as in the web app. Afterwards the notification is read. Which actions a notification takes: `actions` of GET /api/notifications. Workflow approvals are decided only on the phone. 30 actions per person and minute. 404 for a notification that is not yours; 409 when the task changed meanwhile. (POST /api/notifications/action)"""
+        return self._json("POST", "/api/notifications/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def inbox_notifications(self, query: Optional["InboxNotificationsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Older inbox notifications — The inbox's rows after the newest 100 of the bootstrap, 50 at a time, newest first: `before` is the id of the last one you have. Each row has its German `body` and, where known, `actor_id`, `subtype`, `severity`, `params` (JSON) and `excerpt` the inbox builds its line from. `more` tells whether older ones follow. Several are marked read, unread or removed with `notification.bulk` via POST /api/command. (GET /api/notifications/inbox)"""
@@ -4746,15 +4869,15 @@ class FlowplanClient:
         return self._json("GET", "/api/capture/targets", headers=headers)
 
     def capture_preview(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. Nothing is saved. (POST /api/capture/preview)"""
+        """Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, an end (`15:00-15:30`, `von 15 bis 16 Uhr`, `for 30m`, `für 2 Std.`, `pendant 1h`: chip kind `end`, into the end date property a calendar or timeline view pairs with the start property, else the only date property named like an end), tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. A task's first line also takes the reminder shorthand of "Add a task" in My tasks (flowplan#1116): `!` on its own reminds at the due time, `!30m`, `!1h`, `!1d` that long before – chip kind `reminder` with `at` (local wall time YYYY-MM-DDTHH:MM) and `offset` (minutes), id `reminder:<token>`; only with a date in the text (or, with `dueToday`, today), otherwise the `!` stays text. A note keeps it as text – except into a database (flowplan#1136): a record is the task with `task` or without, and when the offset is one of the date property's reminder choices (timed: 0, 5, 10, 15, 30, 60, 120 minutes, 1, 2 days, 1 week; a day without time: 0, 1, 2 days, 1 week) the chip's `field.name` names the date property the text's date went into ("🔔 Reminder (Start)"). `!` alone and `!<n>m|h|d` never collide with the priority shorthand (`!!`, `!!!`, `!1`–`!4`, `!p1`, `!high`). Every chip has `type` (flowplan#1121): the type of the property it fills (`date`, `select`, `multiselect`, `person`, `relation`, … as GET /api/capture/fields names them), else the type its kind would fill, `reminder` for a reminder – for the icon it shows. Into a page or today's journal entry (flowplan#1122) the first `#word` of the first line that names an existing heading of the page (h1–h3; case, accents and spaces typed as `-` or `_` do not count; the first in document order) is chip kind and type `heading` with `field` `{id: "heading", name: "Under"}` and the heading as `label`: the capture goes to the end of that heading's section. Without a match it stays text. For a page or journal the answer also lists `headings` (the page's headings in document order, for suggestions while typing `#`). Nothing is saved. (POST /api/capture/preview)"""
         return self._json("POST", "/api/capture/preview", json_body=body, headers=headers)
 
     def capture_save(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's "As a task", flowplan#1032), then it has no date. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save)"""
+        """Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task – into a page or journal entry that ends with a task list as a new item of that list, else as a new task list at the end; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Its due date is the one the text names (`heute`, `morgen 15 Uhr`, `today` …); without one it is due today unless `dueToday` is `false` (the desktop app's "As a task", flowplan#1032), then it has no date. `#Heading` (flowplan#1122, see POST /api/capture/preview) puts the task or note at the end of that heading's section instead of the page's end – joining the task list that ends the section; `undo` then carries `at`. A reminder token in a task's first line (`!`, `!30m`, `!1h`, `!1d`, as in My tasks, flowplan#1116) leaves the title and sets your reminder of the page or record, counted from the task's date in `timeZone`; `reminder` in the answer is its moment (null when it has passed). Into a database (flowplan#1136) it applies with `task` or without and sets your reminder of the date property the text's date went into – the one "Reminder (Start)" in the record's properties sets – when its offset is one of that property's reminder choices and `timeZone` is given; otherwise an ordinary reminder of the record. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save)"""
         return self._json("POST", "/api/capture/save", json_body=body, headers=headers)
 
     def capture_fields(self, query: Optional["CaptureFieldsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields)"""
+        """Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database), `shorthand` (select, multi-select: what the shorthand in the text fills with it – `"tag"` for #tag, `"priority"` for !priority, null for neither); `shorthandTags` (the tag properties in the order a #tag is looked up) and `shorthandOptions` (a #tag or !priority matches only the first that many options of a property; `options` lists up to 500 for the picker); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields)"""
         return self._json("GET", "/api/capture/fields", query=dict(query) if query else None, headers=headers)
 
     def capture_records(self, query: Optional["CaptureRecordsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -4762,7 +4885,7 @@ class FlowplanClient:
         return self._json("GET", "/api/capture/records", query=dict(query) if query else None, headers=headers)
 
     def capture_undo(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged (`undo` from the save's answer). (POST /api/capture/undo)"""
+        """Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged, and a task that joined the task list the page ended with (`items`) while it is still that list's last item, unchanged (`undo` from the save's answer, sent back as it is). With `at` (a capture under a heading, flowplan#1122) the blocks are looked for there – or, after edits above them, at the one place they still are. (POST /api/capture/undo)"""
         return self._json("POST", "/api/capture/undo", json_body=body, headers=headers)
 
     def synced_blocks(self, query: "SyncedBlocksQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -4880,6 +5003,14 @@ class FlowplanClient:
     def row_backlinks(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Records relating to this one (GET /api/pages/{pageId}/rows/{rowId}/backlinks)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/backlinks", headers=headers)
+
+    def row_requester(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Whether the record can reply to its requester by e-mail — Since 0.14.3 (#1093). `enabled`: an inbound e-mail address into the database has replies on; `requesters` the addresses in its requester property (empty when you may not read it); `recipients` those a reply goes to (known addresses, or all with the inbound address's `repliesUnknown`); `mayReply` whether you may send `comment.create` with `kind: "external_reply"` (edit rights on the record and read access to the property); `mail` whether the instance has outgoing mail and an inbound domain; `field` the property's name. (GET /api/pages/{pageId}/rows/{rowId}/requester)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/requester", headers=headers)
+
+    def row_activity(self, page_id: str, row_id: str, query: Optional["RowActivityQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Who changed what in a record, and when — Since 0.14.3. The record's activity, newest first: changed properties (`field`, `from` → `to` as readable values – option names with their colours, people's names, record titles, dates as stored, long texts shortened), and when it was created, duplicated, moved, imported, deleted and restored. Edits of one property by one person within two minutes are one entry; `automation` names the rule or workflow that acted as its owner. Only properties you may read; kept as long as the database's versions. `next` is the `before` of the next page (null: no more). (GET /api/pages/{pageId}/rows/{rowId}/activity)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/rows/" + _p(row_id) + "/activity", query=dict(query) if query else None, headers=headers)
 
     def row_unlinked_mentions(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Texts naming this record without a link (GET /api/pages/{pageId}/rows/{rowId}/unlinked)"""
@@ -5029,6 +5160,10 @@ class FlowplanClient:
         """Download a file — Needs read access to the page the file belongs to. Supports `Range` requests. (GET /api/files/{fileId})"""
         return self._bytes("GET", "/api/files/" + _p(file_id), headers=headers)
 
+    def file_name(self, file_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Stored name of a file and whether it may be renamed — The same access as the download. `name` is the stored name (with its extension), `canRename` whether the caller may rename it with the command `file.rename`; otherwise `blocked` says why: `read-only` (no edit rights on the file's page, or the file is only seen through another page), `locked`, `encrypted` (end-to-end encrypted space) or `chat` (a file of a chat message). (GET /api/files/{fileId}/name)"""
+        return self._json("GET", "/api/files/" + _p(file_id) + "/name", headers=headers)
+
     def html_preview(self, file_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
         """Sandboxed preview of an HTML file — The same access as the download. Only files named `.html` or `.htm`, up to 5 MB (larger: 413, other files: 415). The bytes unchanged as `text/html` (character set from a byte order mark or `<meta charset>`, else UTF-8) with a policy that sandboxes the page and loads nothing: no scripts, forms or external resources, pictures and fonts only as `data:`. (GET /api/files/{fileId}/html)"""
         return self._bytes("GET", "/api/files/" + _p(file_id) + "/html", headers=headers)
@@ -5054,23 +5189,23 @@ class FlowplanClient:
         return self._json("POST", "/api/upload", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def image_library_status(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Whether the image library is available — `enabled` is true when the administration switched the image library on and a Pexels API key is set (never in the demo). The key itself is never sent. Answered with `Cache-Control: no-store`. (GET /api/image-library/status)"""
+        """Whether the image library is available — `enabled` is true when the administration switched the image library on and its provider can be used (never in the demo); `provider` then names it: `pexels` or `pixabay` (each with an API key the administration set) or `openverse` (no key needed). The default is Pexels while a Pexels key is set, else Openverse. Keys are never sent. Answered with `Cache-Control: no-store`. (GET /api/image-library/status)"""
         return self._json("GET", "/api/image-library/status", headers=headers)
 
     def image_library_search(self, query: "ImageLibrarySearchQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Search photos for a cover — Photos from Pexels for the cover of page `pageId` (needs editor rights; not in encrypted spaces or locked pages). Without `q` Pexels' curated photos. 24 per page; `more` says whether another page follows. Each photo carries its attribution (`credit`: photographer, links to them and to the photo on Pexels) and `thumbnail`, this server's address of a small picture (`GET /api/image-library/thumb`) – clients never contact Pexels. Answers 404 when the image library is off or has no key. 30 requests per person and minute, 300 per hour (429). Answered with `Cache-Control: no-store`. (GET /api/image-library/search)"""
+        """Search pictures for a cover — Pictures from the instance's provider for the cover of page `pageId` (needs editor rights; not in encrypted spaces or locked pages). Without `q` the provider's selection (Pexels' curated photos, Pixabay's Editor's Choice, Openverse landscapes). Openverse returns only works under CC0, the Public Domain Mark, CC BY or CC BY-SA. 24 per page (Openverse 20); `more` says whether another page follows. Each picture carries its attribution (`credit`: author and links; for Openverse also `title`, `license` and `licenseUrl`) and `thumbnail`, this server's address of a small picture (`GET /api/image-library/thumb`) – clients never contact the provider. Answers are cached on the server (Pixabay 24 hours). Answers 404 when the image library is off or its provider has no key. 30 requests per person and minute, 300 per hour (429). Answered with `Cache-Control: no-store`. (GET /api/image-library/search)"""
         return self._json("GET", "/api/image-library/search", query=dict(query) if query else None, headers=headers)
 
     def image_library_random(self, query: "ImageLibraryRandomQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """One photo at random — A random photo among the first results for `q` (e.g. the page title); with no `q` or nothing found, a random curated photo (`matched: false`). Rights, limits and 404 as for the search. Answered with `Cache-Control: no-store`. (GET /api/image-library/random)"""
+        """One picture at random — A random picture among the first results for `q` (e.g. the page title); with no `q` or nothing found, a random one of the provider's selection (`matched: false`). Rights, limits and 404 as for the search. Answered with `Cache-Control: no-store`. (GET /api/image-library/random)"""
         return self._json("GET", "/api/image-library/random", query=dict(query) if query else None, headers=headers)
 
     def image_library_thumbnail(self, query: "ImageLibraryThumbnailQuery", headers: Optional[dict[str, str]] = None) -> bytes:
-        """Thumbnail of a photo, through this server — The address a search result gives as `thumbnail`. `src` is the photo's path on images.pexels.com (`/photos/<id>/<file>.jpeg|jpg|png|webp`); any other value is refused (400) before a request is made. Rights and 404 as for the search; 400 thumbnails per person in 10 minutes. (GET /api/image-library/thumb)"""
+        """Thumbnail of a picture, through this server — The address a search result gives as `thumbnail`. `src` depends on the provider: for Pexels the photo's path on images.pexels.com (`/photos/<id>/<file>.jpeg|jpg|png|webp`), for Pixabay the picture's address on pixabay.com/get/ or cdn.pixabay.com/photo/, for Openverse the work's id (its thumbnail comes from api.openverse.org). Any other value is refused (400) before a request is made. Rights and 404 as for the search; 400 thumbnails per person in 10 minutes. (GET /api/image-library/thumb)"""
         return self._bytes("GET", "/api/image-library/thumb", query=dict(query) if query else None, headers=headers)
 
     def image_library_import(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Take a photo into the page as a file — Downloads photo `photoId` from Pexels in a cover size (about 1920 px wide) and stores it as a file of page `pageId`, like an upload: workspace quota and your storage, your upload limit (at most 15 MB), the type checked by its bytes, metadata removed, a placeholder. The attribution is stored with the file and returned as `credit`; set the file as cover with `page.update` (`cover`) or, for a record (`rowId`, whose rights are checked), `row.appearance`. Rights and 404 as for the search; 20 photos per person in 10 minutes. (POST /api/image-library/import)"""
+        """Take a picture into the page as a file — Downloads picture `photoId` (Pexels and Pixabay: a number, Openverse: a work's UUID) from the provider in a cover size (Pexels about 1920 px wide, Pixabay up to 1280 px; Openverse the original from Flickr or Wikimedia Commons, else Openverse's own thumbnail of it) and stores it as a file of page `pageId`, like an upload: workspace quota and your storage, your upload limit (at most 15 MB), the type checked by its bytes, metadata removed, a placeholder. The attribution is stored with the file and returned as `credit`; set the file as cover with `page.update` (`cover`) or, for a record (`rowId`, whose rights are checked), `row.appearance`. Rights and 404 as for the search; 20 pictures per person in 10 minutes. (POST /api/image-library/import)"""
         return self._json("POST", "/api/image-library/import", json_body=body, headers=headers)
 
     def image_placeholders(self, query: "ImagePlaceholdersQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5085,6 +5220,14 @@ class FlowplanClient:
         """Upload a font for the workspace's appearance — Needs the owner role in `workspaceId`. `file` is WOFF2, WOFF, TrueType or OpenType (checked by its content), at most 5 MB and 20 per workspace, counted against the workspace quota and the caller's storage. Choose it with `custom:<id>` in workspace.theme; delete it with workspace.font.delete. (POST /api/workspace-fonts)"""
         return self._json("POST", "/api/workspace-fonts", form=dict(form), headers=headers)
 
+    def upload_branding(self, form: "UploadBrandingForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Upload a workspace's own logo or icon — Needs the owner role in `workspaceId` (#1127). `slot` is `logo` (SVG, PNG or WebP, at most 1 MB) or `icon` (SVG, or PNG/WebP of at least 512 × 512 px, at most 2 MB); the type is checked by the content, an SVG is cleaned (no scripts, no external references, no foreignObject) and pictures are encoded anew without metadata. The icon is drawn in every size the browser and installed apps need (32, 180, 192, 512 and maskable 512 px). Replaces what the slot had. The instance's own branding and the domain profiles (`brandingId`) are changed by administrators in the browser only; API tokens are refused there. (POST /api/branding/upload)"""
+        return self._json("POST", "/api/branding/upload", form=dict(form), headers=headers)
+
+    def branding_image(self, branding_id: str, slot: str, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A picture of a branding — Without sign-in: the pictures show before signing in and on public pages. `brandingId` is `instance`, a domain profile's or a workspace's branding id (the addresses come from workspace.branding and the pages themselves). `slot`: logo, icon, icon-32, icon-180, icon-192, icon-512, icon-maskable or background. With the current `v` the answer is kept for a year. (GET /api/branding/{brandingId}/{slot})"""
+        return self._bytes("GET", "/api/branding/" + _p(branding_id) + "/" + _p(slot), headers=headers)
+
     def workspace_font_file(self, font_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
         """A font uploaded for a workspace's appearance — For members and guests of its workspace (publications and forms serve it under their own token). (GET /api/workspace-fonts/{fontId})"""
         return self._bytes("GET", "/api/workspace-fonts/" + _p(font_id), headers=headers)
@@ -5092,6 +5235,10 @@ class FlowplanClient:
     def notebook_library_file(self, asset_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
         """Picture of an own sticker or paper template — Stickers only for the person they belong to, paper templates for members of their workspace. (GET /api/notebook-library/{assetId})"""
         return self._bytes("GET", "/api/notebook-library/" + _p(asset_id), headers=headers)
+
+    def workspace_icon_image(self, workspace_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A workspace's uploaded symbol as an image — For members and guests of the workspace. Only for a symbol that is an uploaded image (PNG, JPEG or WebP); emoji and library symbols answer 404. The optional `v` is a version the desktop app's instance rail adds so its copy can be kept. (GET /api/workspace-icon/{workspaceId})"""
+        return self._bytes("GET", "/api/workspace-icon/" + _p(workspace_id), headers=headers)
 
     def avatar(self, user_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
         """Profile picture of a person you share a workspace with (GET /api/avatars/{userId})"""
@@ -5234,7 +5381,7 @@ class FlowplanClient:
         return self._json("POST", "/api/webhooks", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def list_inbound_mail(self, query: "ListInboundMailQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Inbound e-mail addresses of a workspace — Owners only. Each address with its target, allowed senders, webhook URL, e-mail address (IMAP mode, when INBOUND_MAIL_DOMAIN is set) and the last delivery. Created, rotated and removed with `inbound.save`, `inbound.rotate` and `inbound.delete`. (GET /api/inbound-mail)"""
+        """Inbound e-mail addresses of a workspace — Owners only. Each address with its target, allowed senders (`everyone` for `*`), webhook URL, e-mail address (IMAP mode, when INBOUND_MAIL_DOMAIN is set), the last delivery, `replies` and the requester property (#1093) and the `review` list of held-back mail (sender, subject, reason `auth` or `requester`, kind `new` or `answer`). Created, rotated and removed with `inbound.save`, `inbound.rotate` and `inbound.delete`. (GET /api/inbound-mail)"""
         return self._json("GET", "/api/inbound-mail", query=dict(query) if query else None, headers=headers)
 
     def receive_workflow_hook(self, token: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5302,7 +5449,7 @@ class FlowplanClient:
         return self._json("POST", "/api/mobile/widgets/data", json_body=body, headers=headers)
 
     def widget_action(self, body: "WidgetAction", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer or a focus session, mark mentions read, create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
+        """What a widget, Live Activity or Shortcut does — Capture a note or task, upload a photo or voice memo (`capture.upload` as multipart/form-data with the fields and `file`), save what was shared from another app (`capture.share`: title, text and link, with up to 10 photos or PDFs as repeated `file` parts), tick off a task or habit, track the journal, start and stop the timer (`timer.start` answers the new time entry's `entryId`, which the command time.undoStart takes back within two minutes) or a focus session, mark mentions read, create a meeting note. Goes through the same permission checks, versions and activity log as the web app. 30 actions per person and minute, 20 uploads per hour. (POST /api/mobile/widgets/action)"""
         return self._json("POST", "/api/mobile/widgets/action", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def intent_pages(self, query: Optional["IntentPagesQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5330,7 +5477,7 @@ class FlowplanClient:
         return self._json("POST", "/api/mobile/capture/save", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def mobile_capture_parse(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Read the shorthand of a capture title — For the capture sheet of the mobile apps (flowplan#1042): the due date (📅), repeat (🔁) and reminder (🔔) a title names – "Call Anna tomorrow 3pm every Friday !1h" – read as "Add task …" in My tasks and `capture.note` / `capture.task` with `parse: true` read it, and the title without that shorthand. `today` is the device's day; German, English and French are understood. Values, not labels: the app words the chips itself. With `targetId` (flowplan#1034) also what the target takes of quick capture's shorthand, as the save applies it: into a database `#tag`, `@person`, `!priority` and `>record` (`>Property: Title` names the relation; only records you may read, not when the title may mean several), into a document a task's `@person` – `@name` only for someone who may open the target. These chips carry `label` (the option, the person's name, the record's title) and `field` (the property's name); clients skip chip kinds they do not know. A target you cannot capture into gives the 📅/🔁/🔔 chips alone. Nothing is saved. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (POST /api/mobile/capture/parse)"""
+        """Read the shorthand of a capture title — For the capture sheet of the mobile apps (flowplan#1042): the due date (📅), repeat (🔁) and reminder (🔔) a title names – "Call Anna tomorrow 3pm every Friday !1h" – read as "Add task …" in My tasks and `capture.note` / `capture.task` with `parse: true` read it, and the title without that shorthand. `today` is the device's day; German, English and French are understood. Values, not labels: the app words the chips itself. With `targetId` (flowplan#1034) also what the target takes of quick capture's shorthand, as the save applies it: into a database `#tag`, `@person`, `!priority` and `>record` (`>Property: Title` names the relation; only records you may read, not when the title may mean several), into a document a task's `@person` – `@name` only for someone who may open the target – and `#Heading` (flowplan#1122: an existing heading of the document the task goes under, chip kind `heading` with the heading as `label`). These chips carry `label` (the option, the person's name, the record's title) and `field` (the property's name); clients skip chip kinds they do not know. A target you cannot capture into gives the 📅/🔁/🔔 chips alone. Nothing is saved. 120 requests per person and minute. Answered with `Cache-Control: no-store`. (POST /api/mobile/capture/parse)"""
         return self._json("POST", "/api/mobile/capture/parse", json_body=body, headers=headers)
 
     def mobile_spotlight(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5430,7 +5577,7 @@ class FlowplanClient:
         return self._json("POST", "/api/workflow-approvals/" + _p(approval_id), json_body=body, headers=headers)
 
     def mcp(self, body: "McpRequest", headers: Optional[dict[str, str]] = None) -> "McpResponse":
-        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, my_tasks, get_meeting_note, read_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
+        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
         return self._json("POST", "/api/mcp", json_body=body, headers=headers)
 
 

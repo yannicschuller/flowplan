@@ -309,6 +309,17 @@ label.hit-check {
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
   }
+  /* The small switches of a record's comments – "Kommentare | Aktivität |
+     Alles" (#1091) and "Intern | Antwort" (#1093): drawn as they are, 44 px
+     high to hit (side by side, so they only grow upwards and downwards). */
+  :where(.record-feed-switch, .record-comment-kind) > button {
+    position: relative;
+  }
+  :where(.record-feed-switch, .record-comment-kind) > button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
 }
 /* ===== Hit areas on touch screens of any width (#681): an iPad, a phone in
    landscape. From 768 px they keep the layout of a desktop window – its
@@ -326,6 +337,7 @@ label.hit-check {
   :is(
       .sidebar-account,
       .main-nav,
+      .sidebar-tabs,
       .nav-section-title,
       .sidebar-tools,
       .history-nav,
@@ -345,6 +357,7 @@ label.hit-check {
   :where(
       .sidebar-account,
       .main-nav,
+      .sidebar-tabs,
       .nav-section-title,
       .nav-section-tools,
       .sidebar-tools,
@@ -364,6 +377,7 @@ label.hit-check {
   :where(
       .sidebar-account,
       .main-nav,
+      .sidebar-tabs,
       .nav-section-title,
       .nav-section-tools,
       .sidebar-tools,
@@ -743,6 +757,11 @@ label.hit-check {
   .document-editor ul[data-type="taskList"] > li > label::after {
     inset: -11px -22px -11px -11px;
   }
+  /* The ↻ of a carried journal task (app/globals.css) fills the wider gap. */
+  .document-editor ul[data-type="taskList"] > li[data-journal-since] > label::before {
+    width: 23px;
+    font-size: 11px;
+  }
   /* A quote's handle and the one of the text in it stand side by side. */
   .document-editor blockquote {
     padding-left: 42px;
@@ -834,6 +853,11 @@ label.hit-check {
   /* The navigation drawer: rows and their tools. */
   .main-nav > button {
     min-height: 44px;
+  }
+  /* The tabs Seiten, Chat and Kalender (#1082): 44 px each. */
+  .sidebar-tab {
+    min-width: 44px;
+    height: 44px;
   }
   .page-nav {
     height: 44px;
@@ -983,6 +1007,9 @@ label.hit-check {
      other, the filter field close below. */
   .main-nav {
     padding-bottom: 4px;
+  }
+  .main-nav.compact > .main-nav-toggle {
+    bottom: 4px;
   }
   .main-nav > button {
     margin: 0;
@@ -1274,5 +1301,138 @@ label.hit-check {
       padding-left: 0;
       padding-right: 0;
     }
+  }
+}
+
+/* ===== The phone's compact drawer (#1082 follow-up, modules/app-shell/ui/
+   workspace-app.tsx data-drawer-compact): the page list starts about a
+   quarter down a 390 × 844 phone instead of near its middle.
+   - No logo header (the close button stays for the times the bottom bar
+     is gone: keyboard open, focus mode).
+   - The workspace switcher is one row: its tile, name and caret.
+   - Suchen, Startseite and Posteingang are the bottom bar's; KI fragen,
+     Bibliothek, Meetings and Meine Aufgaben (with its counts, #1112) are
+     one row of chips – 44 px to hit, the pill drawn inside.
+   - The tabs are a slim strip with an underline, a magnifier at its end
+     opens the tab's filter field, folded while empty.
+   - On a phone in the hand a page's handle and "+" show once it was held
+     (its menu has "Unterseite hinzufügen" and "Verschieben"). ===== */
+@media (max-width: 767.98px) {
+  .app-shell:not(.keyboard-open, .focus-mode) .sidebar[data-drawer-compact] > .sidebar-top {
+    display: none;
+  }
+  .sidebar[data-drawer-compact] > .sidebar-top {
+    justify-content: flex-end;
+  }
+  .sidebar[data-drawer-compact] > .sidebar-top .brand {
+    display: none;
+  }
+  /* The fork keeps the switcher in the account row beside "Mehr", centred
+     on it: no margin of its own. */
+  .sidebar[data-drawer-compact] .workspace-switch {
+    align-items: center;
+    min-height: 44px;
+    padding-block: 0;
+  }
+  .sidebar[data-drawer-compact] .workspace-switch small {
+    display: none;
+  }
+  .sidebar[data-drawer-compact] .workspace-switch .workspace-letter {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  .sidebar .main-nav.drawer-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 0 10px 2px;
+  }
+  .sidebar .main-nav.drawer-chips > button {
+    position: relative;
+    isolation: isolate;
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 12px;
+    gap: 6px;
+    background: none !important;
+    font-size: var(--text-base);
+  }
+  .sidebar .main-nav.drawer-chips > button::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .sidebar .main-nav.drawer-chips > button.selected::before {
+    border-color: transparent;
+    background: var(--blue-light);
+  }
+  .sidebar .main-nav.drawer-chips > button svg {
+    width: 16px;
+    height: 16px;
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab-strip {
+    display: flex;
+    align-items: stretch;
+    flex-shrink: 0;
+    margin: 0 0 4px;
+    padding: 0 2px 0 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab-strip > .sidebar-tabs {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    gap: 0;
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px;
+    gap: 4px;
+    border-radius: 0;
+    background: none;
+    font-size: var(--text-sm);
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab svg {
+    flex-shrink: 0;
+    width: 15px;
+    height: 15px;
+  }
+  .sidebar[data-drawer-compact] .sidebar-tab.active {
+    background: none;
+    box-shadow: inset 0 -2px 0 var(--blue);
+  }
+  /* Every tab with its name in the strip (not only the chosen one). */
+  .sidebar[data-drawer-compact] .sidebar-tab > .sidebar-tab-name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    clip-path: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sidebar[data-drawer-compact] .sidebar-filter-toggle {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:has(input:placeholder-shown) {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .sidebar .page-nav:not([data-handles]) > :is(.nav-drag, .nav-add) {
+    display: none;
   }
 }

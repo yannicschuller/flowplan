@@ -119,14 +119,40 @@ export function OfflineOfferPanel({
 }
 
 // The card on a device that was not asked yet (not while the introduction
-// runs: it has the question as a step).
-export default function OfflineOfferPrompt({ userId, workspaceId, guest, demo }: { userId: string; workspaceId: string; guest: boolean; demo: boolean }) {
+// runs: it has the question as a step). `request`: asked for now – the
+// desktop app's "File → Available Offline" while offline use is off here
+// (desktop 1.5.0) – at once, whatever was answered before. `onEnabled`:
+// switched on; `onClosed`: the card went.
+export default function OfflineOfferPrompt({
+  userId,
+  workspaceId,
+  guest,
+  demo,
+  request = false,
+  onEnabled,
+  onClosed,
+}: {
+  userId: string;
+  workspaceId: string;
+  guest: boolean;
+  demo: boolean;
+  request?: boolean;
+  onEnabled?: () => void;
+  onClosed?: () => void;
+}) {
   const t = useT();
-  const show = useOfflineOffer(userId, guest, demo, true);
-  const [ready, setReady] = useState(false);
+  const show = useOfflineOffer(userId, guest, demo, !request);
+  const [ready, setReady] = useState(request);
   const [closed, setClosed] = useState(false);
   // A moment after the workspace is there, not over its first paint.
-  useTimeout(() => setReady(true), 2500);
+  useTimeout(() => setReady(true), request ? null : 2500);
+  const close = () => {
+    setClosed(true);
+    onClosed?.();
+  };
+  // Asked for where it cannot be (a guest, the demo, no offline support).
+  // The parent's state changes after this render, not during it.
+  useTimeout(() => onClosed?.(), request && show === false ? 0 : null);
   if (!show || !ready || closed) return null;
   return (
     <section
@@ -142,20 +168,30 @@ export default function OfflineOfferPrompt({ userId, workspaceId, guest, demo }:
           aria-label={t("Später fragen", "Ask later")}
           title={t("Später fragen", "Ask later")}
           onClick={() => {
-            saveOfferAnswer("later");
-            setClosed(true);
+            if (!request) saveOfferAnswer("later");
+            close();
           }}
         >
           <X size={16} className="flex-none text-primary" />
         </button>
       </div>
+      {request && (
+        <p className="mt-2 mb-0 mx-0 font-semibold">
+          {t(
+            "„Offline verfügbar“ braucht die Offline-Nutzung auf diesem Gerät. Schalte sie ein, dann behält Flowplan die Seite hier.",
+            "“Available offline” needs offline use on this device. Switch it on and Flowplan keeps the page here.",
+          )}
+        </p>
+      )}
       <OfflineOfferPanel
         userId={userId}
         workspaceId={workspaceId}
         onAnswered={(answer) => {
           // After switching on the outcome stays a moment.
-          if (answer === "enabled") window.setTimeout(() => setClosed(true), 5000);
-          else setClosed(true);
+          if (answer === "enabled") {
+            onEnabled?.();
+            window.setTimeout(close, 5000);
+          } else close();
         }}
       />
     </section>

@@ -119,6 +119,9 @@ export async function notificationCategory(notification: CategoryInput, withCont
     if (target && (target.type === "doc" || await hasDoneState(target.pageId))) return NOTIFICATION_CATEGORIES.task;
     return NOTIFICATION_CATEGORIES.read;
   }
+  // A task given to the person (subtype "assignment", modules/tasks/doc-tasks.ts):
+  // "Done" and "Tomorrow" when the task is remembered.
+  if (notification.kind === "mention" && (await taskTarget(notification.id))?.type === "doc") return NOTIFICATION_CATEGORIES.task;
   // An open workflow approval: "Approve" (confirmed on the phone) and "Reject".
   if (notification.kind === "workflow_ops" && (await openApprovalOf(notification.id))) return NOTIFICATION_CATEGORIES.workflowApproval;
   // A chat message or mention (#951, #955): "Reply" answers in its
@@ -128,4 +131,14 @@ export async function notificationCategory(notification: CategoryInput, withCont
   if (notification.page_id && (notification.thread_id ? notification.kind === "comment" || notification.kind === "mention" : notification.kind === "comment"))
     return NOTIFICATION_CATEGORIES.comment;
   return NOTIFICATION_CATEGORIES.read;
+}
+
+// The buttons the desktop app may offer on a notification (GET
+// /api/notifications `actions`; POST /api/notifications/action): the
+// category's, without approvals (those need the phone). "read" always.
+export type DesktopNotificationAction = "done" | "tomorrow" | "reply" | "read";
+export function categoryActions(category: NotificationCategory): DesktopNotificationAction[] {
+  if (category === NOTIFICATION_CATEGORIES.task) return ["done", "tomorrow", "read"];
+  if (category === NOTIFICATION_CATEGORIES.comment) return ["reply", "read"];
+  return ["read"];
 }

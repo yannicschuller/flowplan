@@ -128,6 +128,8 @@ type EventData = {
   attachments?: number;
   anonymous?: boolean;
   encrypted?: boolean;
+  // A comment from outside (#1093, modules/capture/requester-mail.ts): a requester's reply by mail.
+  external?: boolean;
 };
 type DeliveryData = EventData & {
   workspace?: string;

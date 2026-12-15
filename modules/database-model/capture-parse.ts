@@ -25,11 +25,17 @@
 // 30m", "für 2 Std.", "pendant 1h", "(30 min)") is an "end" token. It goes
 // into the end date property that belongs to the start's property (see
 // endProperty()); without one it stays text.
+//
+// "#Heading" (#1122): into a page or the journal (no database, so "#" is
+// no tag there) "#word" in the first line names an existing heading of the
+// page (`headings` in the context, h1–h3 in document order): the capture
+// goes to the end of that heading's section. Case, accents and the spaces of
+// the heading (typed as "-" or "_") do not matter; the first match counts.
 import type { Row } from "@/modules/shared/types";
 import { isCellText } from "./empty-value";
 import { guessDueField } from "./database-settings-schema";
 
-export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation";
+export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation" | "heading";
 // A record ">Title" can link: one of a relation property's database.
 export type CaptureRecord = { id: string; title: string };
 export type RelationMatch = { field: { id: string; name: string }; id: string; title: string };
@@ -40,7 +46,9 @@ type TokenValues = {
   person: string;
   priority: number;
   relation: { matches: RelationMatch[] };
+  heading: HeadingMatch;
 };
+export type HeadingMatch = { index: number; title: string };
 export type CaptureToken = {
   // Stable while the text around it changes: kind and the words as typed.
   id: string;
@@ -51,7 +59,8 @@ export type CaptureToken = {
   // date: { date: YYYY-MM-DD, time?: HH:MM }; end: { date, time } (the
   // next day over midnight); tag/person: the word without
   // # or @; priority: 1 (urgent) … 4 (low); relation: the records it may
-  // mean (one: found; more: ambiguous, the preview offers them).
+  // mean (one: found; more: ambiguous, the preview offers them); heading:
+  // the heading's place in `headings` and its text (#1122).
   value: TokenValues[CaptureTokenKind];
   // A date token that is only a time ("15 Uhr": today at 15:00). A task
   // line's date suggestion (#996, modules/tasks/task-date-suggest.ts) leaves it out.
@@ -65,6 +74,9 @@ export type ParseContext = {
   literal?: readonly string[];
   // Relation properties with the records ">" may link (`records`).
   relations?: readonly CaptureProperty[];
+  // A page's headings (#1122): "#word" may name one of them. Only given for
+  // a page or the journal's day; a database's "#" is a tag.
+  headings?: readonly string[];
 };
 
 export const MAX_PARSE_TEXT = 20_000;
@@ -487,11 +499,15 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
   // like "high" ("094 - Højkant", "Launch 24.12.").
   for (const span of relationTokens(text, context.relations || [])) push("relation", span, span.value);
   // Tags, people and the priority next: "#2026-12-24" is a tag, not a date.
+  const firstLine = text.indexOf("\n") < 0 ? text.length : text.indexOf("\n");
   for (const m of text.matchAll(TAG)) {
     const start = m.index! + m[1].length;
     const word = m[2].replace(/[-/]+$/, "");
     if (/^\d+$/.test(word)) continue; // "#27" is an issue number
-    if (free(start, start + 1 + word.length)) push("tag", { start, end: start + 1 + word.length, raw: `#${word}` }, word);
+    // The first "#word" of the first line that names a heading of the page (#1122).
+    const heading = context.headings && start < firstLine && !found.some((t) => t.kind === "heading") ? matchHeading(word, context.headings) : -1;
+    if (heading >= 0 && free(start, start + 1 + word.length)) push("heading", { start, end: start + 1 + word.length, raw: `#${word}` }, { index: heading, title: context.headings![heading] });
+    else if (free(start, start + 1 + word.length)) push("tag", { start, end: start + 1 + word.length, raw: `#${word}` }, word);
   }
   for (const m of text.matchAll(PERSON)) {
     const start = m.index! + m[1].length;
@@ -584,6 +600,19 @@ export const norm = (value: string) =>
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+// "#morning-routines" → the heading "Morning routines" (#1122): compared
+// as norm() compares (case and accents do not count, "-" and "_" are
+// spaces), else without any spaces ("#morningroutines"). The index of the
+// first heading that fits – an exact one before one without spaces – or -1.
+export function matchHeading(word: string, headings: readonly string[]) {
+  const key = norm(word);
+  if (!key) return -1;
+  const keys = headings.map((h) => norm(h));
+  const exact = keys.indexOf(key);
+  if (exact >= 0) return exact;
+  const compact = key.replace(/ /g, "");
+  return keys.findIndex((k) => !!k && k.replace(/ /g, "") === compact);
+}
 const PRIORITY_LEVELS = {
   1: ["dringend", "urgent", "urgente", "kritisch", "critical", "critique", "sehr hoch", "very high", "tres haute", "tres eleve", "tres elevee", "hochste", "highest", "p1"],
   2: ["hoch", "high", "haute", "haut", "elevee", "eleve", "wichtig", "important", "p2"],
@@ -595,8 +624,32 @@ const priorityWords = new Set(Object.values(PRIORITY_LEVELS).flat());
 function priorityOption(options: string[] = [], level: number) {
   return options.find((o) => lookup(PRIORITY_LEVELS, level).includes(norm(o)));
 }
+// Options of a select or multi-select the shorthand looks at: the first
+// MAX_SHORTHAND_OPTIONS (captureProperties() hands no more). Matching a
+// "#tag" or "!priority" normalises every option, on every keystroke of the
+// preview – GET /api/capture/fields still lists up to 500 for the picker
+// and says which of them the shorthand takes (shorthandUses()).
+export const MAX_SHORTHAND_OPTIONS = 200;
+const shorthandOptions = (f: CaptureProperty) => (f.options || []).slice(0, MAX_SHORTHAND_OPTIONS);
+// A select is the priority property when it is named so or when two or more
+// of its options are priority words ("Hoch", "Low", "P1", …).
 function isPriorityField(f: CaptureProperty) {
-  return f.type === "select" && (/prio/i.test(f.name) || (f.options || []).filter((o) => priorityWords.has(norm(o))).length >= 2);
+  return f.type === "select" && (/prio/i.test(f.name) || shorthandOptions(f).filter((o) => priorityWords.has(norm(o))).length >= 2);
+}
+const TAG_NAME = /tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i;
+export type ShorthandUse = "tag" | "priority";
+// What the shorthand fills with each select and multi-select of a target
+// (one decision for the parser and GET /api/capture/fields): "!priority"
+// the first priority property, "#tag" every other select and multi-select
+// that is not priority-like, in the order a tag is looked up – multi-selects
+// first, those named like tags first. A priority-like select after the
+// first takes neither.
+export function shorthandUses(properties: CaptureProperty[]) {
+  const priority = properties.find(isPriorityField);
+  const tags = properties
+    .filter((f) => (f.type === "multiselect" || f.type === "select") && !isPriorityField(f))
+    .sort((a, b) => Number(b.type === "multiselect") - Number(a.type === "multiselect") || Number(TAG_NAME.test(b.name)) - Number(TAG_NAME.test(a.name)));
+  return { priority, tags };
 }
 // The due date: the one the server marked (none when the database has "no
 // due date" or the person may not write it), otherwise a property named
@@ -657,11 +710,8 @@ function personProperty(properties: CaptureProperty[]) {
 // named like tags first.
 function tagProperty(properties: CaptureProperty[], word: string) {
   const wanted = norm(word);
-  const candidates = properties
-    .filter((f) => (f.type === "multiselect" || f.type === "select") && !isPriorityField(f))
-    .sort((a, b) => Number(b.type === "multiselect") - Number(a.type === "multiselect") || Number(/tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i.test(b.name)) - Number(/tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i.test(a.name)));
-  for (const f of candidates) {
-    const option = (f.options || []).find((o) => norm(o) === wanted || norm(o).replace(/ /g, "") === wanted.replace(/ /g, ""));
+  for (const f of shorthandUses(properties).tags) {
+    const option = shorthandOptions(f).find((o) => norm(o) === wanted || norm(o).replace(/ /g, "") === wanted.replace(/ /g, ""));
     if (option) return { field: f, option };
   }
   return null;
@@ -729,9 +779,12 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
       const f = matches.length === 1 ? properties.find((p) => p.id === matches[0].field.id && p.type === "relation") : undefined;
       if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: [matches[0].id], label: matches[0].title };
       else if (matches.length > 1) chip.candidates = matches;
+    } else if (tokenIs(token, "heading")) {
+      // Where the capture goes in the page (#1122): the heading's place and text.
+      chip = { ...chip, field: { id: "heading", name: "" }, cell: token.value.index, label: token.value.title };
     } else if (tokenIs(token, "priority")) {
-      const f = properties.find(isPriorityField);
-      const option = f && priorityOption(f.options, token.value);
+      const f = shorthandUses(properties).priority;
+      const option = f && priorityOption(shorthandOptions(f), token.value);
       if (f && option && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: option, label: option };
     }
     // Single-value properties take the first; tags of one multi-select and
@@ -791,6 +844,7 @@ export function parseCapture(
   const [first, ...rest] = cleaned.split("\n");
   const taskValue = (kind: "date" | "person") =>
     chips.find((c): c is CaptureChip & { cell: string } => c.field?.id === "task" && c.kind === kind)?.cell || undefined;
+  const heading = chips.find((c): c is CaptureChip & { kind: "heading"; value: HeadingMatch } => c.kind === "heading" && !!c.field);
   return {
     chips,
     cells: cellsOf(chips, context.properties || []),
@@ -798,5 +852,8 @@ export function parseCapture(
     text: rest.join("\n").trim(),
     due: taskValue("date"),
     assignee: taskValue("person"),
+    // #1122: the heading the capture goes under – `word` as typed (without
+    // "#"), matched again against the page when it is written.
+    heading: heading ? { index: heading.value.index, title: heading.value.title, word: heading.raw.slice(1) } : undefined,
   };
 }

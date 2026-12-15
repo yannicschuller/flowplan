@@ -27,3 +27,21 @@ label.confirm-dialog-text {
 .confirm-prompt-field {
   width: 100%;
 }
+/* A fixed part after the field: a file's extension (#1138). */
+.confirm-prompt-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.confirm-prompt-row .confirm-prompt-field {
+  flex: 1;
+  min-width: 0;
+}
+.confirm-prompt-suffix {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.confirm-prompt-problem {
+  margin: 6px 0 0;
+}

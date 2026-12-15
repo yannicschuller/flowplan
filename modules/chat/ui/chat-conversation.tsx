@@ -44,6 +44,7 @@ const CONVERSATION = "flex h-full min-h-0 flex-1";
 const MESSAGES = "min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 pb-3";
 const LOADING = "muted px-5 py-4";
 const READONLY = "border-t border-t-border px-5 py-3 text-sm";
+import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 
 const ChannelSettingsDialog = dynamic(() => import("./channel-settings").then((m) => ({ default: m.ChannelSettingsDialog })), { ssr: false });
 const MessageToDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.MessageToDialog })), { ssr: false });
@@ -527,7 +528,7 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
                 {channel.notify === "muted" ? <BellSlash size={18} /> : channel.notify === "all" ? <BellSimpleRinging size={18} /> : <Bell size={18} />}
               </Dropdown.Trigger>
               <Dropdown.Portal>
-                <Dropdown.Content className="dropdown" align="end">
+                <Dropdown.Content className="dropdown pointer-coarse:[&_.dropdown-item]:min-h-11" data-chat-notify-menu="" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
                   <Dropdown.Label className="menu-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
                   <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => {
                     if (v === "all" || v === "mentions" || v === "muted") setLevel(v);
@@ -539,9 +540,12 @@ function OpenConversation({ ctx, channelId, messageId, onBack }: ConversationPro
                     ))}
                   </Dropdown.RadioGroup>
                   {channel.notifyOwn && (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
-                      {t("Standard", "Default")}
-                    </Dropdown.Item>
+                    <>
+                      <Dropdown.Separator className="dropdown-separator" />
+                      <Dropdown.Item className="dropdown-item" onSelect={() => setLevel(null)}>
+                        {t("Standard", "Default")}
+                      </Dropdown.Item>
+                    </>
                   )}
                 </Dropdown.Content>
               </Dropdown.Portal>

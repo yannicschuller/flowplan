@@ -10,13 +10,17 @@
 // tests/marketplace-workflow-meta.test.ts checks that the file is complete
 // and matches the installed icon package.
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const { NODE_TYPES } = await import("../modules/workflows/catalog.ts");
+// The icon package wherever Node finds it (a git worktree uses the main
+// checkout's node_modules).
+const icons = dirname(createRequire(import.meta.url).resolve("@phosphor-icons/react/package.json"));
 
 export async function iconPath(name) {
-  const mod = await import(join(root, "node_modules/@phosphor-icons/react/dist/defs", `${name}.es.js`));
+  const mod = await import(join(icons, "dist/defs", `${name}.es.js`));
   const element = mod.default.get("regular");
   const children = [element.props.children].flat();
   const paths = children.filter((c) => c && c.type === "path").map((c) => c.props.d);

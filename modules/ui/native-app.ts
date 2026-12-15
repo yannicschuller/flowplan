@@ -176,10 +176,50 @@ type FlowplanDesktop = {
   // sends the window event "flowplan:call-mute" (modules/calls/ui/
   // call-view-controls.tsx).
   callActive?: (on: boolean) => void;
+  // The window's frame (desktop 1.5.0, its README "Window frame", contract
+  // version 1; modules/ui/desktop-chrome.ts): the page opts in on every
+  // load – it leaves room for the traffic lights in its top bar (macOS) and
+  // lets Mica show through its sidebar (Windows 11). The state comes as
+  // attributes on <html> (data-desktop-titlebar="inset",
+  // data-desktop-material="mica", data-desktop-fullscreen) and the custom
+  // properties --desktop-titlebar-inset-left / --desktop-titlebar-height.
+  windowChrome?: {
+    get?: () => DesktopWindowChrome;
+    optIn: (features: { titleBar?: boolean; material?: boolean }) => void;
+    onChange?: (callback: (chrome: DesktopWindowChrome) => void) => void;
+  };
+  // false when the app's setting "Restore windows and tabs" is off: the
+  // tabs start without the layout kept on this device (modules/app-shell/ui/frame-tabs.tsx).
+  restoreLayout?: boolean;
+  // "Available offline" (desktop 1.5.0, its README; modules/offline/ui/offline.ts):
+  // the pages the app wants kept besides the person's own "Keep offline"
+  // (newest first) and its limit for record contents and files in bytes;
+  // the page reports its copy back – on or off, the kept items and the
+  // bytes per page where known. The menu item "File → Available Offline"
+  // sends the window event "flowplan:offline-keep" (DESKTOP_OFFLINE_KEEP).
+  offline?: {
+    version: 1;
+    pages(): Promise<{ version: 1; limit: number; pages: string[] }>;
+    report(state: { enabled: boolean; keep: import("@/modules/shared/offline-keep").KeepItem[]; sizes?: Record<string, number> }): void;
+  };
+  // The instance rail (desktop 1.5.0, its README "Instance rail", contract
+  // version 1; modules/workspaces/desktop-identity.ts): the workspace in front reports its
+  // symbol and accent and whether the signed-in person is in a call or has
+  // do-not-disturb on – the profile's tile and its dots. Nothing about
+  // anyone else.
+  identity?: import("@/modules/shared/native-app-types").DesktopIdentityBridge;
 };
-export function desktopApp(): FlowplanDesktop | undefined {
-  if (typeof window === "undefined") return undefined;
-  return (window as { FlowplanDesktop?: FlowplanDesktop }).FlowplanDesktop;
+export type DesktopWindowChrome = {
+  version: 1;
+  titleBar: "inset" | "native";
+  insetLeft: number;
+  height: number;
+  fullScreen: boolean;
+  material: "mica" | "none";
+  restoreLayout: boolean;
+};
+export function desktopApp(host: (Partial<Window> & { FlowplanDesktop?: FlowplanDesktop }) | undefined = typeof window === "undefined" ? undefined : window): FlowplanDesktop | undefined {
+  return host?.FlowplanDesktop;
 }
 // Passkeys right here in the desktop app's window (#165): only where the app
 // says so – on Windows, where Chromium hands WebAuthn to Windows Hello.

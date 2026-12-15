@@ -151,7 +151,7 @@ test("nothing hidden is in a window, the ids or the CSV", async () => {
   assert.ok(all.rows.every((r) => !hidden.has(String(r.id))));
   assert.ok(!JSON.stringify(all).includes("marge-"));
   let csv = "";
-  for (const chunk of (await windowCsv(ben, pid, { view: "all", columns: ["title", "secret", "amount"] })).chunks()) csv += chunk;
+  for await (const chunk of (await windowCsv(ben, pid, { view: "all", columns: ["title", "secret", "amount"] })).chunks()) csv += chunk;
   assert.ok(!csv.includes("marge-"), "a hidden property is no column");
   assert.ok(!csv.includes("Marge"));
   // Someone who may not open the database gets nothing.
@@ -189,7 +189,7 @@ test("the footer, select all and the CSV cover every record of the view", async 
       assert.deepEqual(ids.ids.map((r) => r.id), expected.rows.slice(0, ROWS_BULK_MAX + 1).map((r) => r.id));
       const out = await windowCsv(user, pid, { view: viewId, columns: ["title", "amount", "total"] });
       let csv = "";
-      for (const chunk of out.chunks()) csv += chunk;
+      for await (const chunk of out.chunks()) csv += chunk;
       const lines = csv.split("\r\n");
       assert.equal(lines[0], "Bestellung,Betrag,Summe");
       assert.equal(lines.length, expected.rows.length + 1);

@@ -17,6 +17,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ArrowsIn, ArrowsOut, CornersIn, CornersOut, PictureInPicture, SquaresFour, UserSquare, WifiLow, X } from "@phosphor-icons/react";
 import { formatCombo, isMacPlatform, matchAction } from "@/modules/ui/keymap";
 import { desktopApp } from "@/modules/ui/native-app";
+import { setIdentityCall } from "@/modules/workspaces/desktop-identity";
 import { callKeyAction, CALL_SHORTCUTS, focusContext } from "@/modules/calls/shortcuts";
 import { showError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -193,12 +194,15 @@ export function useCallKeys(session: CallSession | null, view: SessionView | nul
     } catch {
       console.warn("Desktop call shortcut unavailable");
     }
+    // The green dot by this profile's tile in the app's instance rail.
+    setIdentityCall(true);
     return () => {
       try {
         app?.callActive?.(false);
       } catch {
         console.warn("Desktop call shortcut could not be released");
       }
+      setIdentityCall(false);
       window.removeEventListener("flowplan:call-mute", muteFromApp);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);

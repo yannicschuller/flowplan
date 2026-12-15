@@ -6,7 +6,10 @@
 // the right the page's own column. Phones and narrow windows show only the
 // column (app/globals.css, "Sign-in: split layout").
 import type { ReactNode } from "react";
-import { BrandMark } from "@/modules/ui/ui/brand-mark";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { desktopApp } from "@/modules/ui/native-app";
+import { optInDesktopChrome } from "@/modules/ui/desktop-chrome";
+import { BrandLogo, useBrand } from "@/modules/ui/ui/brand-logo";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 export function AuthLayout({
@@ -25,6 +28,16 @@ export function AuthLayout({
   signedOut?: boolean;
 }) {
   const t = useT();
+  // The host's or the instance's own logo and name (#1127, modules/publishing/branding.ts).
+  const brand = useBrand();
+  const name = brand.name || instanceName;
+  // The desktop app's window frame (desktop 1.5.0, app/desktop-chrome.css):
+  // the sign-in pages leave the traffic lights room too, so a signed-out
+  // window keeps its frame.
+  // Before the first paint, so the frame does not change under the page.
+  useLayoutSync(() => {
+    optInDesktopChrome(desktopApp(window));
+  }, []);
   if (login) {
     return (
       <main className={`login auth-login${className ? ` ${className}` : ""}`} data-signed-out={signedOut ? "" : undefined}>
@@ -35,11 +48,19 @@ export function AuthLayout({
   return (
     <main className={`login auth-split${className ? ` ${className}` : ""}`} data-signed-out={signedOut ? "" : undefined}>
       <div className="auth-panel">
-        <div className="auth-panel-brand">
-          <BrandMark size={34} />
-          K-Note
-          {instanceName && <span className="auth-panel-instance"> · {instanceName}</span>}
-        </div>
+        {brand.logo ? (
+          // An own logo carries its own name; K-Note stays named below it.
+          <div className="auth-panel-brand auth-panel-own">
+            <BrandLogo size={40} alt={name} />
+            <span className="auth-panel-made">{t("Mit K-Note", "Made with K-Note")}</span>
+          </div>
+        ) : (
+          <div className="auth-panel-brand">
+            <BrandLogo size={34} />
+            K-Note
+            {name && <span className="auth-panel-instance"> · {name}</span>}
+          </div>
+        )}
         <p className="auth-panel-line">
           {t("Raum für deine", "Room for your")}
           <br />

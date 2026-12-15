@@ -25,6 +25,7 @@ const guests = await import("../modules/calls/guests");
 const guestCall = await import("../modules/calls/guest-call");
 const { freeBusy } = await import("../modules/scheduling/freebusy");
 const { schedulingDueRound } = await import("../modules/scheduling/reminders");
+const { notificationUrl } = await import("../modules/ui/page-location");
 const { signToken, readToken } = await import("../modules/calls/tokens");
 const callStore = await import("../modules/calls/store");
 const { watchCall } = await import("../modules/calls/hub");
@@ -111,6 +112,9 @@ test("create: members and an address invited, minutes page from the template, ma
   // with the answer link, no account.
   const note = await one<{ kind: string; subtype: string; link: string }>("SELECT kind,subtype,link FROM notifications WHERE user_id=? AND kind='meeting'", ben.id);
   assert.deepEqual(note, { kind: "meeting", subtype: "meeting_invite", link: `#meeting/${m.id}` });
+  // "Zum Meeting" in the inbox leads to the meeting (it went nowhere before).
+  assert.equal(notificationUrl({ page_id: null, link: note!.link }), `/#meeting/${m.id}`);
+  assert.equal(notificationUrl({ page_id: null, link: "#meeting/not-an-id" }), "/#inbox");
   const out = await mails();
   assert.deepEqual(out.map((x) => x.to).sort(), ["ben@example.com", "ext@example.org"]);
   for (const mail of out) {
@@ -354,6 +358,17 @@ test("guest links: their own switch, a waiting room, moderators admit, guests re
   await act(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["guestlinks"] });
 });
 
+test("guests who knock in the same millisecond keep their order in the line", async () => {
+  const link = await act(anna, { action: "scheduling.guestLink", meetingId, mode: "new" });
+  const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
+  const now = Date.now();
+  const knocks = [];
+  for (let i = 0; i < 6; i++) knocks.push(await guests.knock(token, `T${i}`, `tie-${i}`, now));
+  for (const [i, k] of knocks.entries()) assert.equal((await guests.guestState(token, k.guest, k.key, now)).position, i + 1);
+  assert.deepEqual((await guests.waitingGuests(meetingId)).map((g) => g.name).slice(0, 6), ["T0", "T1", "T2", "T3", "T4", "T5"]);
+  await act(anna, { action: "scheduling.guestLink", meetingId, mode: "off" });
+});
+
 test("the waiting room is rate limited per address and per meeting", async () => {
   const link = await act(anna, { action: "scheduling.guestLink", meetingId, mode: "new" });
   const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
@@ -361,11 +376,11 @@ test("the waiting room is rate limited per address and per meeting", async () =>
   const first = await guests.knock(token, "G0", "same-address", now - 2);
   const second = await guests.knock(token, "G1", "same-address", now - 1);
   // Everyone else arrives in the same millisecond. Moderators must see
-  // the same order by ID that guests see in their individual positions.
+  // the knock order that guests see in their individual positions.
   const tied = [];
   for (let i = 2; i < 10; i++) tied.push(await guests.knock(token, `G${i}`, "same-address", now));
   await fails(() => guests.knock(token, "One too many", "same-address", now), 429);
-  const expected = [first, second, ...tied.sort((a, b) => a.guest.localeCompare(b.guest))];
+  const expected = [first, second, ...tied];
   const waiting = await guests.waitingGuests(meetingId, now);
   assert.deepEqual(waiting.map((g) => g.id), expected.map((g) => g.guest));
   assert.deepEqual(waiting.slice(0, 2).map((g) => g.name), ["G0", "G1"]);

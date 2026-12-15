@@ -14,9 +14,11 @@ export function headerMenuOptions(options: { fieldChanges: boolean; viewEditable
 }
 
 // "Sort ascending / descending": the column becomes the first rule, the
-// others stay after it (as in the toolbar's sorting, at most 20).
+// others stay after it (as in the toolbar's sorting, at most 20). A select
+// sorted alphabetically before stays so (#1105).
 export function sortByColumn(sorts: View["sorts"], field: string, direction: "asc" | "desc"): View["sorts"] {
-  return [{ field, direction }, ...sorts.filter((s) => s.field !== field)].slice(0, 20);
+  const by = sorts.find((s) => s.field === field)?.by;
+  return [{ field, direction, ...(!!by && { by }) }, ...sorts.filter((s) => s.field !== field)].slice(0, 20);
 }
 
 // Room right of the widest content: the cell's padding (12 px) and some

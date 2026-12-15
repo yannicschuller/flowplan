@@ -28,6 +28,7 @@ import { all, sql } from "@/modules/platform/db";
 import type { Param } from "@/modules/platform/db-driver/types";
 import { computedCells, needsRelatedRows, queryRows, rowComparator, type QueryLabels } from "@/modules/database-model/database";
 import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "@/modules/database-model/database-filters";
+import { resolveMeGroup } from "@/modules/database-model/me-filter";
 import { calendarDay } from "@/modules/database-model/relative-dates";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { ticketId } from "@/modules/database-model/ticket-ids";
@@ -412,7 +413,9 @@ export async function queryDatabaseRows(
   const role = options.role !== undefined ? options.role : await pageRole(user, page);
   const hidden = await hiddenFieldsFor(user, page, undefined, role);
   const resolve = await rowRoleResolver(user, page, role);
-  const group = effectiveFilterGroup(view);
+  // "Ich" stands for the reader (modules/database-model/me-filter.ts).
+  const group = resolveMeGroup(effectiveFilterGroup(view), fields, user.id);
+  view = { ...view, filters: [], filterGroup: group };
   const where = filterSql(group, fields, hidden);
   if (where === FALSE) return { total: 0, rows: [] };
   const byId = new Map(fields.map((f) => [f.id, f]));

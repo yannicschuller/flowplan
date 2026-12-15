@@ -22,6 +22,7 @@ import {
   ListBullets,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
+  PencilSimple,
   PencilSimpleLine,
   Plus,
   X,
@@ -31,6 +32,7 @@ import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
+import { renameFileAsk, useFileRename } from "@/modules/files/ui/file-rename";
 import { SidePanel } from "@/modules/settings-kit/ui/side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { loadPdf, openPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
@@ -417,8 +419,13 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
   );
 }
 
-export default function PdfPanel({ src, title, page, request, onClose }: { src: string; title: string; page?: number; request: number; onClose: () => void }) {
+export default function PdfPanel({ src, title: given, page, request, onClose }: { src: string; title: string; page?: number; request: number; onClose: () => void }) {
   const t = useT();
+  // "Umbenennen" (#1138) for those who may edit the file's page; the new
+  // name shows here at once.
+  const renamable = useFileRename(src);
+  const [renamed, setRenamed] = useState<{ src: string; name: string } | null>(null);
+  const title = renamed?.src === src ? renamed.name : given;
   return (
     <SidePanel
       kind="pdf"
@@ -434,6 +441,23 @@ export default function PdfPanel({ src, title, page, request, onClose }: { src: 
           <a className="icon-button" href={src} download={title || "document.pdf"} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={17} />
           </a>
+          {renamable?.canRename && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Umbenennen", "Rename")}
+              title={t("Umbenennen", "Rename")}
+              onClick={() => {
+                renameFileAsk({ id: renamable.id, name: renamable.name }, t)
+                  .then((name) => {
+                    if (name) setRenamed({ src, name });
+                  })
+                  .catch(console.error);
+              }}
+            >
+              <PencilSimple size={17} />
+            </button>
+          )}
         </>
       }
       onClose={onClose}
