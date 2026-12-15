@@ -21,6 +21,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
 import { HttpError, appUrl } from "./auth";
+import { command } from "./api";
 import { requirePlaintext } from "./e2ee-server";
 import { mimeOf } from "./importers/html";
 import { requireUnlocked } from "./journal-extras";
@@ -59,6 +60,10 @@ export const uploadFileInput = z.object({
   parentId: uuid("asFilePage: the page the new page goes below (default: top level of the space)").optional(),
 });
 type UploadFileArgs = z.infer<typeof uploadFileInput>;
+export const renameFileInput = z.object({
+  fileId: uuid("The file (the id in its address /api/files/<id>)"),
+  name: z.string().trim().min(1).max(255).describe("The new name, without the extension or with the file's own; the extension never changes"),
+});
 
 export const UPLOAD_FILE_DESCRIPTION =
   "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
@@ -207,5 +212,16 @@ export const fileTools: FileTool[] = [
     // A url is downloaded from outside Flowplan.
     openWorld: true,
     run: (async (user: Identity, args: UploadFileArgs) => await uploadFile(user, args)) as FileTool["run"],
+  },
+  // A new stored name, the extension kept (#1138, lib/file-rename-server.ts).
+  {
+    name: "rename_file",
+    title: "Rename a file",
+    description:
+      "Renames an uploaded file (as Rename in Flowplan): downloads, the media library, search, file cards and exports show the new name. The extension stays – give the name without it, or with the file's own extension (`Booking confirmation` or `Booking confirmation.pdf` for a PDF). Content, id, address and links do not change. Needs edit rights on the file's page (not locked, not encrypted). The file's id is the uuid in its address /api/files/<id>.",
+    input: renameFileInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof renameFileInput>) =>
+      await command(user, { action: "file.rename", fileId: args.fileId, name: args.name })) as FileTool["run"],
   },
 ];
