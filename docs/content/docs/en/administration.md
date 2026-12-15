@@ -79,7 +79,7 @@ Choose pages and databases for the Markdown export, switch on the Git export of 
 
 **Sending e-mail** shows the configured server, the sender, the queue and the last error; without SMTP a note with the variables ([E-mail (SMTP)](/configuration-integrations#e-mail-smtp)). **Test e-mail** checks the connection right away.
 
-{since=0.14.4} **Given-up e-mails**: send again, mark as resolved or discard – see [Given-up e-mails](/troubleshooting#given-up-e-mails).
+{since=0.15.0} **Given-up e-mails**: send again, mark as resolved or discard – see [Given-up e-mails](/troubleshooting#given-up-e-mails).
 
 ## Push notifications
 
@@ -128,7 +128,7 @@ Health, usage and events of the instance – live: five key figures at the top (
 
 ## Instance
 
-The **Instance** section is in **Operations** (`/#settings/instance/general`). It has six tabs: **Instance** (name to settings level), [**Branding**](/workspace-appearance#instance-branding) {since=0.14.4}, **Features** (for the instance and new accounts), **New accounts** (formatting toolbar, starter content), **Calls** ([recordings, transcripts](/media-server)) and **Settings file** ([export, import](/move-instance)). {since=0.14.1}
+The **Instance** section is in **Operations** (`/#settings/instance/general`). It has six tabs: **Instance** (name to settings level), [**Branding**](/workspace-appearance#instance-branding) {since=0.15.0}, **Features** (for the instance and new accounts), **New accounts** (formatting toolbar, starter content), **Calls** ([recordings, transcripts](/media-server)) and **Settings file** ([export, import](/move-instance)). {since=0.14.1}
 
 | Setting | Effect |
 | --- | --- |

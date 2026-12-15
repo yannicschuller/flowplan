@@ -80,7 +80,7 @@ Flowplan: ANOTHER CONTAINER IS USING THE DATA FOLDER /app/data.
 
 **Settings → Instance → Monitoring** shows the warning "A second Flowplan container (*host*) has been using the same data folder since *time* …" on both containers. A few seconds during an update point to a rollout with overlap; a warning that stays points to a second resource, replica or `docker run` on the same volume. Find the other container (`docker ps`, the host name in the warning) and stop it. How to roll out without overlap, also in Coolify, is under [Roll out SQLite without overlap](/coolify-and-proxy#roll-out-sqlite-without-overlap).
 
-## Given-up e-mails {since=0.14.4}
+## Given-up e-mails {since=0.15.0}
 
 Flowplan tries every e-mail eight times with growing pauses, then gives it up. **Settings → Instance → E-mail → Given-up e-mails** lists these with the masked address (never subject or content), the error and the time. Until you act, they count as a problem on the e-mail tile and in the health status. First fix the cause ([When e-mail does not go out](/configuration-integrations#when-e-mail-does-not-go-out)), then:
 

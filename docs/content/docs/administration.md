@@ -79,7 +79,7 @@ Seiten und Datenbanken für den Markdown-Export wählen, den Git-Export der Bere
 
 **E-Mail-Versand** zeigt den eingerichteten Server, den Absender, die Warteschlange und den letzten Fehler; ohne SMTP einen Hinweis mit den Variablen ([E-Mail (SMTP)](/configuration-integrations#e-mail-smtp)). **Test-E-Mail** prüft die Verbindung sofort.
 
-{since=0.14.4} **Aufgegebene E-Mails**: erneut senden, als erledigt markieren oder verwerfen – siehe [Aufgegebene E-Mails](/troubleshooting#aufgegebene-e-mails).
+{since=0.15.0} **Aufgegebene E-Mails**: erneut senden, als erledigt markieren oder verwerfen – siehe [Aufgegebene E-Mails](/troubleshooting#aufgegebene-e-mails).
 
 ## Push-Benachrichtigungen
 
@@ -130,7 +130,7 @@ Zustand, Nutzung und Ereignisse der Instanz – live: oben fünf Kennzahlen (**A
 
 ## Instanz
 
-Der Abschnitt **Instanz** steht in der Gruppe **Betrieb** (`/#settings/instance/general`). Er hat sechs Tabs: **Instanz** (Name bis Einstellungsstufe), [**Branding**](/workspace-appearance#branding-der-instanz) {since=0.14.4}, **Funktionen** (Funktionen dieser Instanz und für neue Konten), **Neue Konten** (Standard-Formatierungsleiste und Startinhalt), **Anrufe** ([Aufzeichnungen und Transkripte](/media-server)) und **Einstellungsdatei** ([exportieren / importieren](/move-instance)). {since=0.14.1}
+Der Abschnitt **Instanz** steht in der Gruppe **Betrieb** (`/#settings/instance/general`). Er hat sechs Tabs: **Instanz** (Name bis Einstellungsstufe), [**Branding**](/workspace-appearance#branding-der-instanz) {since=0.15.0}, **Funktionen** (Funktionen dieser Instanz und für neue Konten), **Neue Konten** (Standard-Formatierungsleiste und Startinhalt), **Anrufe** ([Aufzeichnungen und Transkripte](/media-server)) und **Einstellungsdatei** ([exportieren / importieren](/move-instance)). {since=0.14.1}
 
 | Einstellung | Wirkung |
 | --- | --- |
