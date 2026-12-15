@@ -78958,9 +78958,19 @@
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     },
     {
+      "from": "modules/ai/client.ts",
+      "names": [
+        "postJson"
+      ],
+      "to": [
+        "modules/ui/ai-request.ts"
+      ],
+      "note": "The request body is typed as z.core.$loose input instead of unknown (anti-slop/no-unknown-parameters); same request and answer."
+    },
+    {
       "from": "app/api/auth/[action]/handler.ts",
       "names": [
-        "rememberChoice",
+        "wantsRemember",
         "handlePOST"
       ],
       "to": [

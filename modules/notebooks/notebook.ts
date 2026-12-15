@@ -346,7 +346,7 @@ export async function copyNotebook(fromPage: string, toPage: string, files: Map<
   await writeAttachments(toPage, remapAttachments((await notebookAttachments(fromPage)).map((a) => a.id), files));
 }
 export const notebookArchiveSchema = z.object({
-  paper: parsedJson.optional(),
+  paper: parsedJson,
   sheets: z
     .array(
       z.object({
