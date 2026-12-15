@@ -9,6 +9,7 @@
 import { tr } from "./locale-tag";
 import { localToday, dueLabel } from "./task-due";
 import { REPEAT_WEEKDAYS, firstTaskDue, formatTaskRepeat, nextTaskDue, parseTaskRepeat, type TaskRepeat } from "./task-repeat";
+import { followScroll, stopFollowing } from "./scroll-follow";
 import type { EditorView } from "@tiptap/pm/view";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
@@ -76,6 +77,7 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
     // After the click that may have closed it: not while React handles it.
     const unmount = unmountMonth;
     setTimeout(() => unmount?.());
+    stopFollowing(box);
     box.remove();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", escape, true);
@@ -212,6 +214,8 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   render();
 
   document.body.append(box);
+  // Moves with the task while the page scrolls (#1189).
+  followScroll(box, anchor);
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("keydown", escape, true);
   input.addEventListener("change", () => {

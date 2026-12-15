@@ -19,6 +19,7 @@ import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { closedShortcodeAt, emojiTriggerAt, type EmojiTrigger } from "@/lib/emoji-trigger";
 import { loadView } from "./view-fallback";
+import { layerHost } from "./layer-host";
 
 // What the loaded row offers the editor's keys.
 export type EmojiRow = {
@@ -168,6 +169,6 @@ export function EmojiSuggest({ suggest }: { suggest: ReturnType<typeof useEmojiS
   const { controller, trigger } = suggest;
   if (!trigger) return null;
   // Inside a dialog the row lives in the dialog (its focus trap).
-  const container = controller.view?.dom.closest<HTMLElement>('[role="dialog"]') || null;
+  const container = controller.view ? layerHost(controller.view.dom) : null;
   return <EmojiSuggestMenu controller={controller} trigger={trigger} container={container} />;
 }
