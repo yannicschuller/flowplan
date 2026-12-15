@@ -8,7 +8,8 @@
 // example.com?") and opens in a new tab without the opener or referrer.
 // Loaded with the viewer, the side panel and the notebook view.
 import { useNearOnce } from "./observer-effects";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "./use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
@@ -51,14 +52,13 @@ export function outlineOf(doc: PdfDocument): Promise<PdfOutlineItem[]> {
 // The outline of the document shown (empty while read or without one).
 export function usePdfOutline(doc: PdfDocument | null): PdfOutlineItem[] {
   const [outline, setOutline] = useState<{ doc: PdfDocument; items: PdfOutlineItem[] } | null>(null);
-  useEffect(() => {
-    if (!doc) return;
-    let alive = true;
-    void outlineOf(doc).then((items) => alive && setOutline({ doc, items }));
-    return () => {
-      alive = false;
-    };
-  }, [doc]);
+  const readOutline = useCallback(async () => (doc ? { doc, items: await outlineOf(doc) } : null), [doc]);
+  useAbortableTask(readOutline, {
+    onSuccess: (read) => {
+      if (read) setOutline(read);
+    },
+    onError: console.error,
+  });
   return outline && outline.doc === doc ? outline.items : [];
 }
 
@@ -94,14 +94,13 @@ export function PdfPageLinks({
   const t = useT();
   const [links, setLinks] = useState<PdfLink[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
-  useEffect(() => {
-    if (!doc) return;
-    let alive = true;
-    void linksOf(doc, page).then((found) => alive && setLinks(found));
-    return () => {
-      alive = false;
-    };
-  }, [doc, page]);
+  const readLinks = useCallback(async () => (doc ? linksOf(doc, page) : null), [doc, page]);
+  useAbortableTask(readLinks, {
+    onSuccess: (found) => {
+      if (found) setLinks(found);
+    },
+    onError: console.error,
+  });
   const close = () => setAsking(null);
   const shown = links.filter((link) => !isPlace(link.target) || !reachable || reachable(link.target.page));
   if (!shown.length) return null;
@@ -147,18 +146,15 @@ export function SheetPdfLinks({ src, ...props }: { src: string } & Omit<Paramete
   const anchor = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const near = useNearOnce(anchor, { rootMargin: "600px 0px", fallback: "skip", entries: "first" });
-  useEffect(() => {
-    if (!near) return;
-    let alive = true;
-    loadPdf(src)
-      .then((d) => alive && setDoc(d))
-      .catch(() => {
-        if (alive && navigator.onLine) console.debug("PDF links unavailable");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [near, src]);
+  const load = useCallback(async () => (near ? loadPdf(src) : null), [near, src]);
+  useAbortableTask(load, {
+    onSuccess: (loaded) => {
+      if (loaded) setDoc(loaded);
+    },
+    onError: () => {
+      if (navigator.onLine) console.debug("PDF links unavailable");
+    },
+  });
   return (
     <>
       <div ref={anchor} className="pointer-events-none absolute inset-0" aria-hidden="true" />

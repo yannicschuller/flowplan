@@ -15,7 +15,7 @@
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
 import { documentFailed } from "./document-action";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode, useMemo } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   CalendarBlank,
@@ -181,10 +181,12 @@ export function PagePropertyBar({
   const chevronRef = useRef<HTMLButtonElement>(null);
   const propertyTrigger = useRef<HTMLButtonElement>(null);
   const focusAfter = useRef<"summary" | "chevron" | null>(null);
-  useEffect(() => {
+  const [shownPage, setShownPage] = useState(page.id);
+  if (shownPage !== page.id) {
+    setShownPage(page.id);
     setAdded([]);
     setTagging(false);
-  }, [page.id]);
+  }
   useLayoutSync(() => {
     const target = fold.collapsed ? summaryRef.current : chevronRef.current;
     if (focusAfter.current !== (fold.collapsed ? "summary" : "chevron")) return;

@@ -22,7 +22,8 @@ import { cn } from "@/modules/ui/cn";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { PageCardDocument } from "@/modules/documents/ui/page-card-lazy";
 import { ViewBoundary, loadView } from "@/modules/ui/ui/view-fallback";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { usePageIconPref } from "@/modules/documents/page-icon-pref-client";
 import { api, ApiError, isTransient, PageSkeleton, reportError } from "@/modules/ui/ui/ui";
@@ -289,14 +290,15 @@ export function SplitPane({
       throw error;
     }
   }, []);
-  useEffect(() => {
+  const loadPane = useCallback(async () => {
     const copy = kept(pageId, workspaceId);
     setData(copy);
     setFailed(false);
     // With a kept copy showing, the failed fetch says nothing: the offline
     // icon in the top bar does (as in the main frame).
-    reload().catch((error) => reportError(error, { background: !!copy }));
+    await reload().catch((error) => reportError(error, { background: !!copy }));
   }, [pageId, workspaceId, reload]);
+  useAbortableTask(loadPane, { onError: (error) => reportError(error) });
   // Databases and dashboards follow changes made elsewhere (documents sync live).
   useSubscription(() => {
     if (!data || data.page.kind === "document") return () => {};

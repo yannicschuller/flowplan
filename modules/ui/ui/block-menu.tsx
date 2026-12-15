@@ -16,7 +16,7 @@
 // levels as flyouts beside the entry instead of in place; on phones the
 // levels stay in place. Entries can show their keyboard shortcut.
 import { useSubscription, useLayoutSync } from "./effects";
-import { Fragment, useEffectEvent, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, Check, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -119,7 +119,6 @@ export function BlockMenu({
   const side = flyouts && !phone;
   const current = views[view] || views[initial];
   const back = view !== initial ? () => setView(initial) : null;
-  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
   // Desktop: beside the handle (or below the button), inside the window.
   useLayoutSync(() => {

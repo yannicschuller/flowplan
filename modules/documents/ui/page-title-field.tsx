@@ -8,35 +8,39 @@
 import { useRef, type TextareaHTMLAttributes } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 
+function fitToLines(el: HTMLTextAreaElement) {
+  // As high as its lines (`field-sizing` is not everywhere yet).
+  const fit = () => {
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  };
+  fit();
+  let width = el.clientWidth;
+  const observer = new ResizeObserver(() => {
+    if (el.clientWidth === width) return;
+    width = el.clientWidth;
+    fit();
+  });
+  observer.observe(el);
+  el.addEventListener("input", fit);
+  // Web fonts change the width of the text.
+  let active = true;
+  const refit = () => { if (active) fit(); };
+  document.fonts?.ready.then(refit, refit);
+  return () => {
+    active = false;
+    observer.disconnect();
+    el.removeEventListener("input", fit);
+  };
+}
+
 export function PageTitleField(props: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "rows" | "value">) {
   const { onKeyDown, onInput, ...rest } = props;
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutSync(() => {
     const el = ref.current;
     if (!el) return;
-    // As high as its lines (`field-sizing` is not everywhere yet).
-    const fit = () => {
-      el.style.height = "auto";
-      el.style.height = `${el.scrollHeight}px`;
-    };
-    fit();
-    let width = el.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth === width) return;
-      width = el.clientWidth;
-      fit();
-    });
-    observer.observe(el);
-    el.addEventListener("input", fit);
-    // Web fonts change the width of the text.
-    let active = true;
-    const refit = () => { if (active) fit(); };
-    document.fonts?.ready.then(refit, refit);
-    return () => {
-      active = false;
-      observer.disconnect();
-      el.removeEventListener("input", fit);
-    };
+    return fitToLines(el);
   }, []);
   return (
     <textarea

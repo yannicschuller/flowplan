@@ -5,9 +5,10 @@
 // come from /api/image-library/thumb, a chosen photo is stored as a file of
 // the page with its attribution, then chosen like an upload. Loaded only
 // when the tab opens (modules/documents/ui/cover-picker.tsx).
-import { documentError, documentFailed, useDocumentScope } from "./document-action";
+import { documentError, useDocumentScope } from "./document-action";
 import "@/modules/documents/ui/cover-library.css";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { CaretLeft, CaretRight, MagnifyingGlass, Shuffle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ApiError, needsConnection } from "@/modules/ui/ui/ui";
@@ -52,33 +53,30 @@ export function CoverLibrary({
   const list = useRef<HTMLUListElement>(null);
   const failed = t("Die Bildbibliothek hat nicht geantwortet.", "The image library did not answer.");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    (async () => {
-      try {
-        const params = new URLSearchParams({ pageId, resultPage: String(shown.page) });
-        if (shown.q) params.set("q", shown.q);
-        const result = await json<{ photos: LibraryPhoto[]; more: boolean }>(
-          await fetch(`/api/image-library/search?${params}`, { signal: controller.signal, cache: "no-store" }),
-          failed,
-        );
-        if (controller.signal.aborted) return;
-        setPhotos(result.photos);
-        setMore(result.more);
-        onError("");
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setPhotos([]);
-        setMore(false);
-        onError(documentError(error, shown.q));
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    })().catch(documentFailed);
-    return () => controller.abort();
+  const search = useCallback(async (signal: AbortSignal) => {
+    const params = new URLSearchParams({ pageId, resultPage: String(shown.page) });
+    if (shown.q) params.set("q", shown.q);
+    return await json<{ photos: LibraryPhoto[]; more: boolean }>(
+      await fetch(`/api/image-library/search?${params}`, { signal, cache: "no-store" }),
+      failed,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, shown.q, shown.page]);
+  useAbortableTask(search, {
+    onStart: () => setLoading(true),
+    onSuccess: (result) => {
+      setPhotos(result.photos);
+      setMore(result.more);
+      onError("");
+      setLoading(false);
+    },
+    onError: (error) => {
+      setPhotos([]);
+      setMore(false);
+      onError(documentError(error, shown.q));
+      setLoading(false);
+    },
+  });
 
   // Downloads the photo into the page (POST /api/image-library/import).
   async function choose(photo: Pick<LibraryPhoto, "id">, fromRandom = false) {

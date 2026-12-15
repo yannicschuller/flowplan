@@ -7,7 +7,7 @@
 // change are skipped and counted). Opened from a space's "…" menu
 // ("Inhaltspflege …", "Archiv"), the space settings and Settings →
 // Arbeitsbereich. Loaded only when opened (modules/app-shell/ui/workspace-app.tsx).
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useCallback, useRef, useState, useMemo } from "react";
@@ -107,16 +107,18 @@ export default function ContentManager({
         if (mine === request.current) setLoading(false);
       });
     }, [workspaceId, spaceId, filter, months]);
-  useSubscription(() => {
-    setSelected(new Set());
-    setItems([]);
-    setTotal(0);
-    setNext(null);
-    setStatus("");
-    setBusy(false);
-    load(0).catch(documentFailed);
-    return () => { request.current++; };
-  }, [load]);
+  const loadFirst = useCallback(() => load(0), [load]);
+  useAbortableTask(loadFirst, {
+    onStart: () => {
+      setSelected(new Set());
+      setItems([]);
+      setTotal(0);
+      setNext(null);
+      setStatus("");
+      setBusy(false);
+    },
+    onError: documentFailed,
+  });
 
   const editable = items.filter((i) => i.editable);
   const allChosen = editable.length > 0 && editable.every((i) => selected.has(i.id));

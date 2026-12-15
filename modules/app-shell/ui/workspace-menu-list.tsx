@@ -7,8 +7,7 @@
 // (`profile.workspaceOrder`, modules/workspaces/user-workspace-order.ts). Holding
 // Ctrl/⌘ + Shift shows each entry's number for Ctrl/⌘ + Shift + 1 … 9
 // (modules/app-shell/ui/held-keys.tsx).
-import { useSubscription } from "@/modules/ui/ui/effects";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowsDownUp, Check, DotsSixVertical } from "@phosphor-icons/react";
 import { activeKeymap, formatCombo } from "@/modules/ui/keymap";
@@ -75,7 +74,13 @@ export function WorkspaceMenuList({
     dragRef.current = next;
     setDrag(next);
   };
-  useSubscription(() => () => document.documentElement.classList.remove("workspace-dragging"), []);
+  const listRef = useCallback((element: HTMLDivElement | null) => {
+    list.current = element;
+    return () => {
+      list.current = null;
+      document.documentElement.classList.remove("workspace-dragging");
+    };
+  }, []);
 
   const move = (id: string, next: string[], focus: boolean) => {
     if (next.every((x, i) => x === ids[i])) return;
@@ -135,7 +140,7 @@ export function WorkspaceMenuList({
   };
 
   return (
-    <div ref={list} role="none" className={`workspace-menu-list${arrange ? " arranging" : ""}`}>
+    <div ref={listRef} role="none" className={`workspace-menu-list${arrange ? " arranging" : ""}`}>
       {workspaces.map((w, i) => {
         const number = i < WORKSPACE_SHORTCUT_COUNT ? i + 1 : null;
         const own = number ? workspaceShortcutCombo(number) : "";

@@ -4,7 +4,8 @@
 // first page as a thumbnail, a PDF block at full width (PdfInline), and
 // the requests to the viewer host: openPdf() and openPdfPanel(), with the
 // event the annotations send when they were saved.
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useAbortableTask } from "./use-abortable-task";
 import { ArrowsOut, CaretLeft, CaretRight, FilePdf } from "@phosphor-icons/react";
 import { useNearOnce, useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -137,17 +138,11 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    loadPdf(src)
-      .then((doc) => {
-        if (alive && canvas.current) return renderPage(doc, 1, canvas.current, width);
-      })
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
+  const draw = useCallback(async (signal: AbortSignal) => {
+    const doc = await loadPdf(src);
+    if (!signal.aborted && canvas.current) await renderPage(doc, 1, canvas.current, width);
   }, [src, width]);
+  useAbortableTask(draw, { onError: () => setFailed(true) });
   return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
 }
 
@@ -172,36 +167,31 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
   useResizeMeasure(box, el => {
     if (el.clientWidth) setWidth(Math.max(100, Math.ceil(el.clientWidth / 50) * 50));
   });
-  useEffect(() => {
+  const load = useCallback(async (signal: AbortSignal) => {
     if (!near) return;
-    let alive = true;
-    loadPdf(src)
-      .then((loaded) => {
-        if (!alive) return;
-        setDoc(loaded);
-        // The size of the data pdf.js was given: known without a request.
-        loaded.getDownloadInfo().then(
-          (info) => alive && setBytes(info.length),
-          () => alive && setBytes(null),
-        );
-      })
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
+    const loaded = await loadPdf(src);
+    if (signal.aborted) return;
+    setDoc(loaded);
+    // The size of the data pdf.js was given: known without a request.
+    loaded.getDownloadInfo().then(
+      (info) => !signal.aborted && setBytes(info.length),
+      () => !signal.aborted && setBytes(null),
+    );
   }, [near, src]);
+  useAbortableTask(load, { onError: () => setFailed(true) });
   const total = doc?.numPages ?? 0;
   const current = total ? Math.min(Math.max(1, page), total) : 1;
-  useEffect(() => {
-    if (!doc || !width || !canvas.current) return;
-    let alive = true;
-    renderPage(doc, current, canvas.current, width)
-      .then(() => alive && setDrawn(true))
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
+  const drawPage = useCallback(async () => {
+    if (!doc || !width || !canvas.current) return false;
+    await renderPage(doc, current, canvas.current, width);
+    return true;
   }, [doc, current, width]);
+  useAbortableTask(drawPage, {
+    onSuccess: (done) => {
+      if (done) setDrawn(true);
+    },
+    onError: () => setFailed(true),
+  });
   const go = (to: number) => {
     if (total) setPage(Math.min(Math.max(1, to), total));
   };

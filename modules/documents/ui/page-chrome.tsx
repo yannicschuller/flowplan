@@ -10,7 +10,8 @@
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useHydrated } from "@tanstack/react-router";
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
@@ -113,10 +114,13 @@ export function PageHeader({
   // A title applied from the popover: the field shows it at once.
   const [applied, setApplied] = useState<{ pageId: string; title: string; n: number } | null>(null);
   const titles = !!aiTitle && !readOnly && !title;
-  useEffect(() => {
+  const hydrated = useHydrated();
+  const [hintFor, setHintFor] = useState<string | null>(null);
+  if (hydrated && hintFor !== page.id) {
+    setHintFor(page.id);
     setSuggest(false);
     setDismissed(titleHintDismissed(page.id));
-  }, [page.id]);
+  }
   useSubscription(() => {
     if (!titles) return () => {};
     const open = (e: Event) => (e as CustomEvent<string>).detail === page.id && setSuggest(true);

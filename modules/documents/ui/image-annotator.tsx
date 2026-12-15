@@ -24,7 +24,7 @@ import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, useDocumentScope } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
-import { Fragment, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffectEvent, useId, useRef, useState } from "react";
 import {
   ArrowArcLeft,
   ArrowArcRight,
@@ -44,7 +44,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { drawsWith, isEraser, notePen, notePenActivity, onPencilAction, palmLikely, penOnlySetting, samples, stylusTouch } from "@/modules/notebooks/stylus";
+import { drawsWith, isEraser, notePen, notePenActivity, onPencilAction as subscribePencilActions, palmLikely, penOnlySetting, samples, stylusTouch, type PencilAction } from "@/modules/notebooks/stylus";
 import { FRAME_VIEW, distance, frameZoom, framePan, framePinch, midpoint, pinchFactor, resizeView, settleView, wheelFactor, type FrameView, type XY } from "@/modules/shared/pinch-zoom";
 import { MARKUP_ZOOM, clampView, imageToScreen, pixelScale, screenToImage, stepView, wheelPan } from "@/modules/documents/image-markup-view";
 import {
@@ -397,14 +397,12 @@ function ImageForm({
     });
   }
   // Apple Pencil double-tap and squeeze (iPad app): eraser, previous tool or pen.
-  useEffect(
-    () =>
-      onPencilAction(({ preferred }) => {
-        if (preferred === "switchEraser") choose(tool === "eraser" ? (previousTool.current === "eraser" ? "pen" : previousTool.current) : "eraser");
-        else if (preferred === "switchPrevious") choose(previousTool.current);
-        else if (preferred !== "ignore") choose("pen");
-      }),
-  );
+  const pencilAction = useEffectEvent(({ preferred }: PencilAction) => {
+    if (preferred === "switchEraser") choose(tool === "eraser" ? (previousTool.current === "eraser" ? "pen" : previousTool.current) : "eraser");
+    else if (preferred === "switchPrevious") choose(previousTool.current);
+    else if (preferred !== "ignore") choose("pen");
+  });
+  useSubscription(() => subscribePencilActions((action) => pencilAction(action)), []);
   // Erasing changes the list as the eraser moves; the stroke is recorded as
   // one undo step when it ends.
   function erase(points: Point[]) {

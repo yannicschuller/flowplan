@@ -1,7 +1,7 @@
 "use client";
 import { useLiveRef } from "./use-live-ref";
 import { useSubscription, useLayoutSync } from "./effects";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
+import { useCallback, useImperativeHandle, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./escape-layers";
 import { safeInsets } from "./safe-area";
@@ -170,7 +170,6 @@ export function Select({
       syncLabel();
   }, [value, selected, label, labelFont, syncLabel]);
   const graceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(graceTimer.current), []);
   const read = () => {
     const el = native.current;
     if (!el) return [];

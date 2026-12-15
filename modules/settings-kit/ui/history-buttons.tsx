@@ -7,7 +7,7 @@
 // current one marked (#647) – back or forward through the history where it
 // can, otherwise as a new step. Disabled where there is nothing to go to.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useEffectEvent, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -50,9 +50,11 @@ function HistoryButton({
   const listed = places ? places.some((p) => !p.current) : !noStep;
   const disabled = noStep && !listed;
   const label = direction === "back" ? t("Zurück", "Back") : t("Vorwärts", "Forward");
-  useEffect(() => {
+  const [wasDisabled, setWasDisabled] = useState(disabled);
+  if (wasDisabled !== disabled) {
+    setWasDisabled(disabled);
     if (disabled) setOpen(false);
-  }, [disabled]);
+  }
   const go = () => {
     if (steps[0]) goToStep(steps[0]);
   };

@@ -8,7 +8,8 @@
 // On the Flowplan apps for iPhone, iPad and Mac some features also run on
 // the device (Apple's model, modules/ui/device.ts): entry points that pass
 // { device: true } appear there even without the server's AI.
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { useSubscription } from "./effects";
 import { Cloud, DeviceMobile, HardDrives } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { AI_PROVIDER_NAMES, AI_PROVIDER_NAMES_EN, type AiFeature, type AiStatus } from "@/modules/shared/features";
@@ -43,17 +44,17 @@ export function useAiAvailability(feature: AiFeature, pageId: string | null | un
 // it here, again when the app comes back to the foreground).
 const SERVER_STATE: DeviceAiState = { bridge: false, checked: false, availability: null };
 const serverState = () => SERVER_STATE;
+function watchDeviceAi() {
+  void checkDeviceAi();
+  const again = () => {
+    if (document.visibilityState === "visible") void checkDeviceAi(true);
+  };
+  document.addEventListener("visibilitychange", again);
+  return () => document.removeEventListener("visibilitychange", again);
+}
 export function useDeviceAi(wanted: boolean): DeviceAiState {
   const state = useSyncExternalStore(subscribeDeviceAi, deviceAiState, serverState);
-  useEffect(() => {
-    if (!wanted) return;
-    void checkDeviceAi();
-    const again = () => {
-      if (document.visibilityState === "visible") void checkDeviceAi(true);
-    };
-    document.addEventListener("visibilitychange", again);
-    return () => document.removeEventListener("visibilitychange", again);
-  }, [wanted]);
+  useSubscription(() => (wanted ? watchDeviceAi() : () => {}), [wanted]);
   return state;
 }
 // Where an action runs (modules/ai/device.ts aiRoute). With enabled: false the

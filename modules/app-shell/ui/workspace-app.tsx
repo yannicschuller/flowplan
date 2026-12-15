@@ -240,6 +240,7 @@ import type { TemplateDraftInfo } from "@/modules/templates/template-drafts";
 import { MarketplaceLink, MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { useState, useEffect, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
@@ -726,6 +727,22 @@ function backgroundFailure(operation: "refresh" | "preload" | "study sync" | "of
 }
 const preloadFailed = backgroundFailure("preload");
 const refreshFailed = backgroundFailure("refresh");
+async function preloadOpeningPage(kind: string | undefined) {
+  const database = kind === "database" ? loadDatabaseView().catch(preloadFailed) : undefined;
+  const editor = kind === "document" || (kind === "database" && parsePageLocation(location.hash)?.rowId) ? loadEditor().catch(preloadFailed) : undefined;
+  await Promise.all([database, editor]);
+}
+async function preloadCatalog() {
+  await loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
+}
+async function takeOverDiscoveryChoice(...args: Parameters<typeof takeOverDeviceChoice>) {
+  await takeOverDeviceChoice(...args).catch(backgroundFailure("discovery preferences"));
+}
+async function startOfflineSetup(userId: string) {
+  await registerServiceWorker()
+    .then(() => checkOfflineOwner(userId))
+    .catch(backgroundFailure("offline setup"));
+}
 
 export function usePageDragEnd(active: boolean, end: () => void) {
   const target = active ? globalThis.document : null;
@@ -1082,19 +1099,17 @@ export default function WorkspaceApp({
     });
   }, [boot, myTasksFolded, postponeKey, signedOut]);
   // The share dialog loads with its first opening and stays mounted.
-  useEffect(() => {
-    if (share) setShareMounted(true);
-  }, [share]);
+  if (share && !shareMounted) setShareMounted(true);
   useWindowListener(PAGE_REMINDER_EVENT, (event) => setReminderFor((event as CustomEvent<PageReminderTarget>).detail));
   // A document known from the page tree, or a record in the address (its
   // own document): the editor (with TipTap) starts loading together with
   // the page's data instead of after it; so does a database's code.
   const openingPage = screen === "page" && pageId ? boot.pages.find((p) => p.id === pageId) : undefined;
   const openingKind = openingPage?.kind;
-  useEffect(() => {
-    if (openingKind === "database") loadDatabaseView().catch(preloadFailed);
-    if (openingKind === "document" || (openingKind === "database" && parsePageLocation(location.hash)?.rowId)) loadEditor().catch(preloadFailed);
+  const preloadOpening = useCallback(async () => {
+    if (pageId) await preloadOpeningPage(openingKind);
   }, [openingKind, pageId]);
+  useAbortableTask(preloadOpening, { onError: preloadFailed });
   const linkIcon = useExternalLinkIcon();
   useSubscription(() => {
     const root = document.documentElement;
@@ -1271,28 +1286,33 @@ export default function WorkspaceApp({
   const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
   // Pages of encrypted spaces carry no properties.
   const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace) as { encrypted?: number } | undefined)?.encrypted;
-  useEffect(() => {
-    setTemplateFields(null);
-    setTemplateValues({});
-    if (!savedTemplate || !templateFieldsSpace || templateSpaceEncrypted) return;
-    let live = true;
-    api<{ properties: TemplatePropertyField[] }>("/api/command", {
-      action: "template.properties",
-      workspaceId: boot.workspace.id,
-      templateId: savedTemplate.id,
-      spaceId: templateFieldsSpace,
-      ...(!!templateFieldsMeta && { meta: templateFieldsMeta }),
-    }).then(
-      (result) => {
-        if (live) setTemplateFields(result.properties);
-      },
+  const loadTemplateFields = useCallback(async () => {
+    if (!savedTemplate || !templateFieldsSpace || templateSpaceEncrypted) return null;
+    try {
+      const result = await api<{ properties: TemplatePropertyField[] }>("/api/command", {
+        action: "template.properties",
+        workspaceId: boot.workspace.id,
+        templateId: savedTemplate.id,
+        spaceId: templateFieldsSpace,
+        ...(!!templateFieldsMeta && { meta: templateFieldsMeta }),
+      });
+      return result.properties;
+    } catch (cause) {
       // Without them the page is made as before: with the template's values.
-      preloadFailed,
-    );
-    return () => {
-      live = false;
-    };
+      preloadFailed(cause);
+      return null;
+    }
   }, [savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, boot.workspace.id]);
+  useAbortableTask(loadTemplateFields, {
+    onStart: () => {
+      setTemplateFields(null);
+      setTemplateValues({});
+    },
+    onSuccess: (properties) => {
+      if (properties) setTemplateFields(properties);
+    },
+    onError: preloadFailed,
+  });
   const [versionChanges, setVersionChanges] = useState<{
     id: string;
     label: string;
@@ -1375,9 +1395,10 @@ export default function WorkspaceApp({
     return () => request.abort();
   }, [createScope]);
   // The "New page" dialog fetches it ahead, for "From template".
-  useEffect(() => {
-    if (create) loadCatalog(CATALOG_LOCALE).catch(preloadFailed);
+  const preloadCreateCatalog = useCallback(async () => {
+    if (create) await preloadCatalog();
   }, [create]);
+  useAbortableTask(preloadCreateCatalog, { onError: preloadFailed });
   const setHtml = useCallback((s: string) => {
     html.current = s;
   }, []);
@@ -1818,9 +1839,11 @@ export default function WorkspaceApp({
   );
   // This device's "off" for the panels below pages from before 0.14.1
   // becomes the account's choice once (#1015, modules/document-model/discovery-panels-prefs.ts).
-  useEffect(() => {
-    takeOverDeviceChoice(mutate, boot.discoveryPanels).catch(backgroundFailure("discovery preferences"));
-  }, [mutate, boot.discoveryPanels]);
+  const takeOverDiscovery = useCallback(
+    () => takeOverDiscoveryChoice(mutate, boot.discoveryPanels),
+    [mutate, boot.discoveryPanels],
+  );
+  useAbortableTask(takeOverDiscovery, { onError: backgroundFailure("discovery preferences") });
   // "Erste Schritte" (modules/onboarding/getting-started.ts): the browser reports what the
   // server cannot see – the quick search opened, the app in use (installed
   // web app, desktop or phone app). Once each.
@@ -2145,30 +2168,34 @@ export default function WorkspaceApp({
     if (title && title.value === t("Ohne Titel", "Untitled")) title.select();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownPage]);
-  useEffect(() => {
-    if (!shownPage || screenRef.current !== "page") return;
-    setBoot((b) => ({
-      ...b,
-      recentVisits: [
-        { pageId: shownPage, seenAt: Date.now() },
-        ...(b.recentVisits || []).filter((v) => v.pageId !== shownPage),
-      ].slice(0, 8),
-    }));
-  }, [shownPage]);
+  const [visitedPage, setVisitedPage] = useState<string | undefined>(undefined);
+  if (visitedPage !== shownPage) {
+    setVisitedPage(shownPage);
+    if (shownPage && screenRef.current === "page")
+      setBoot((b) => ({
+        ...b,
+        recentVisits: [
+          { pageId: shownPage, seenAt: Date.now() },
+          ...(b.recentVisits || []).filter((v) => v.pageId !== shownPage),
+        ].slice(0, 8),
+      }));
+  }
   // What changed since the last visit: kept for the page while it stays open
   // (later loads of the same page count as a new visit).
   const [since, setSince] = useState<{
     pageId: string;
     value: SinceVisit | null;
   } | null>(null);
-  useEffect(() => {
-    if (!data) return;
-    setSince((current) =>
-      current?.pageId === data.page.id && !data.sinceVisit
-        ? current
-        : { pageId: data.page.id, value: data.sinceVisit || null },
-    );
-  }, [data]);
+  const [sinceFrom, setSinceFrom] = useState<typeof data | undefined>(undefined);
+  if (sinceFrom !== data) {
+    setSinceFrom(data);
+    if (data)
+      setSince((current) =>
+        current?.pageId === data.page.id && !data.sinceVisit
+          ? current
+          : { pageId: data.page.id, value: data.sinceVisit || null },
+      );
+  }
   // A page made offline as the views open it (#370): what the server will
   // create – a document (a template's text), a database with its fields,
   // views and the template's records, an empty board, a notebook with its
@@ -2711,7 +2738,7 @@ export default function WorkspaceApp({
     setRouteSettled(true);
   }, [screen]);
   const templateUsed = useRef(false);
-  useEffect(() => {
+  const applyUrlTemplate = useCallback(async () => {
     if (!useTemplate || templateUsed.current) return;
     templateUsed.current = true;
     window.history.replaceState(null, "", location.pathname + location.hash);
@@ -2738,9 +2765,10 @@ export default function WorkspaceApp({
         throw new Error(t("Diese Vorlage ist nicht mehr verfügbar.", "This template is no longer available."));
       newPageFromTemplate({ saved: template.id, name: template.name, kind: template.kind }, sid, null, false);
     };
-    applyTemplate().catch(notifyError);
+    await applyTemplate().catch(notifyError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useTemplate]);
+  useAbortableTask(applyUrlTemplate, { onError: notifyError });
   // The offline copy follows the workspace while the app is open.
   const offlineNotice = useOfflineRefresh(boot.user.id, online, !signedOut);
   // The iPhone, iPad and Android app offers offline use once and switches it
@@ -2771,11 +2799,8 @@ export default function WorkspaceApp({
     };
   }, [offlineKeep.enabled]);
   // The service worker serves offline copies once enabled in the settings.
-  useEffect(() => {
-    registerServiceWorker()
-      .then(() => checkOfflineOwner(boot.user.id))
-      .catch(backgroundFailure("offline setup"));
-  }, [boot.user.id]);
+  const setUpOffline = useCallback(() => startOfflineSetup(boot.user.id), [boot.user.id]);
+  useAbortableTask(setUpOffline, { onError: backgroundFailure("offline setup") });
   // The workspace's live signal (#383, modules/ui/ui/workspace-live.ts): what
   // changed is fetched when it changes; the timed refresh below is then
   // only a safety net.
@@ -2902,22 +2927,22 @@ export default function WorkspaceApp({
   // and comes back when it closes or lies over the page again – unless the
   // person changed it in between.
   const askDockedNarrow = askOpen && askPinned && askNarrowWindow;
-  const askCollapsed = useRef(false);
-  useLayoutSync(() => {
+  const [askCollapsed, setAskCollapsed] = useState(false);
+  const [askNarrowSeen, setAskNarrowSeen] = useState<boolean | null>(null);
+  if (askNarrowSeen !== askDockedNarrow) {
+    const mounting = askNarrowSeen === null;
+    setAskNarrowSeen(askDockedNarrow);
     if (askDockedNarrow) {
       if (!desktopCollapsed) {
-        askCollapsed.current = true;
+        if (!mounting) setAskCollapsed(true);
         setDesktopCollapsed(true);
       }
-    } else if (askCollapsed.current) {
-      askCollapsed.current = false;
+    } else if (askCollapsed) {
+      setAskCollapsed(false);
       setDesktopCollapsed(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askDockedNarrow]);
-  useEffect(() => {
-    if (!desktopCollapsed) askCollapsed.current = false;
-  }, [desktopCollapsed]);
+  }
+  if (!desktopCollapsed && askCollapsed) setAskCollapsed(false);
   const runShortcut = (action: ShortcutAction) => {
     switch (action) {
       case "search":
@@ -4371,9 +4396,11 @@ export default function WorkspaceApp({
   const [docListScreen, setDocListScreen] = useState(false);
   // The screen gives way to the drawer and to any other place opened
   // meanwhile (the tab bar, a link).
-  useEffect(() => {
+  const [drawerSeen, setDrawerSeen] = useState(mobile);
+  if (drawerSeen !== mobile) {
+    setDrawerSeen(mobile);
     if (mobile) setDocListScreen(false);
-  }, [mobile]);
+  }
   const [listLocation, setListLocation] = useState({ screen, pageId });
   if (listLocation.screen !== screen || listLocation.pageId !== pageId) {
     setListLocation({ screen, pageId });

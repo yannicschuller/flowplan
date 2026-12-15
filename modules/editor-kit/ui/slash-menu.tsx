@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/react";
 import type { SlashCommand, SlashGroup, SlashSection } from "@/modules/editor-kit/slash-commands";
 import { placeAtCaret, type Placement } from "@/modules/ui/caret-popover";
-import { onKeyboardMove, popoverArea, remeasureKeyboard } from "@/modules/ui/ui/keyboard-area";
+import { onKeyboardMove as subscribeKeyboard, popoverArea, remeasureKeyboard } from "@/modules/ui/ui/keyboard-area";
 
 export type SlashItem = SlashCommand & {
   id: string;
@@ -177,7 +177,7 @@ export function SlashMenu({
       if (!(event.target instanceof Node && box.current?.contains(event.target))) again();
     };
     window.addEventListener("scroll", scrolled, true);
-    const stop = onKeyboardMove(again);
+    const stop = subscribeKeyboard(again);
     remeasureKeyboard();
     const timers = [80, 200, 400, 700, 1100].map((ms) => setTimeout(again, ms));
     return () => {

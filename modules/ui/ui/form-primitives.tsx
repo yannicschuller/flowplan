@@ -5,7 +5,8 @@
 // becomes a list on phones. The level-aware cards and rows that hold them
 // are in modules/settings-kit/ui/settings-ui.tsx.
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
+import { useSubscription } from "./effects";
 import { CheckCircle, CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 
@@ -122,15 +123,16 @@ export function StatusBadge({ tone, children, title }: { tone: Tone; children: R
 export type SaveStatus = { state: "idle" | "saving" | "saved" | "error"; error?: string };
 export function useSaveState(): [SaveStatus, <T>(fn: () => Promise<T>) => Promise<T | undefined>] {
   const [status, setStatus] = useState<SaveStatus>({ state: "idle" });
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useSubscription(() => {
+    if (status.state !== "saved") return () => {};
+    const timer = setTimeout(() => setStatus({ state: "idle" }), 3000);
+    return () => clearTimeout(timer);
+  }, [status]);
   const run = useCallback(async <T,>(fn: () => Promise<T>) => {
-    clearTimeout(timer.current);
     setStatus({ state: "saving" });
     try {
       const result = await fn();
       setStatus({ state: "saved" });
-      timer.current = setTimeout(() => setStatus({ state: "idle" }), 3000);
       return result;
     } catch (e) {
       setStatus({ state: "error", error: (e as Error).message });

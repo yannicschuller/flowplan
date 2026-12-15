@@ -21,7 +21,7 @@
 // modules/screens/ui/editor.tsx).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
@@ -180,13 +180,13 @@ export function MentionPicker({
   const activeFound = items.findIndex((item) => item.key === active);
   const index = Math.max(0, activeFound);
   const optionId = (i: number) => `${listId}-option-${i}`;
-  useEffect(() => {
+  const [searched, setSearched] = useState({ open, query });
+  if (searched.open !== open || searched.query !== query) {
+    setSearched({ open, query });
     setActive(null);
-  }, [open, query]);
+  }
   const gone = active !== null && activeFound < 0;
-  useEffect(() => {
-    if (gone) setActive(null);
-  }, [gone]);
+  if (gone) setActive(null);
   useLayoutSync(() => {
     if (open) document.getElementById(optionId(index))?.scrollIntoView({ block: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps

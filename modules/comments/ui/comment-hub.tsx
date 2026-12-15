@@ -1,7 +1,9 @@
 "use client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { ChatCircle, Quotes } from "@phosphor-icons/react";
 import { api, Avatar } from "@/modules/ui/ui/ui";
 import { PageComment } from "./page-comment";
@@ -57,11 +59,8 @@ export function CommentHub({
       setError((e as Error).message);
     }
   }, [pageId, textComments]);
-  useEffect(() => {
-    void load();
-    if (!textComments) return;
-    return watchThreads(pageId, undefined, () => void load());
-  }, [load, pageId, textComments]);
+  useAbortableTask(load, { onError: (e) => setError(e.message) });
+  useSubscription(() => (textComments ? watchThreads(pageId, undefined, () => void load()) : () => {}), [load, pageId, textComments]);
   const items: Item[] = [
     ...comments
       .filter((c) => !c.row_id)

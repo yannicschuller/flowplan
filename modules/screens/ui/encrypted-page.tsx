@@ -6,7 +6,8 @@
 // editor's plugins and the document schema, which sit above auth; only the
 // shell (workspace-app.tsx) shows it.
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LockKey } from "@phosphor-icons/react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -41,24 +42,22 @@ export function EncryptedPage({
   const state = useE2ee();
   const [dialog, setDialog] = useState<"setup" | "unlock" | null>(null);
   const [space, setSpace] = useState<"loading" | "missing" | "open">("loading");
-  const reportError = useEffectEvent(onError);
-  useEffect(() => {
-    void loadIdentity(userId).catch((e) => reportError((e as Error).message));
-  }, [userId]);
-  useEffect(() => {
-    if (!state.unlocked) return setSpace("loading");
-    let alive = true;
-    openSpace(spaceId)
-      .then((open) => alive && setSpace(open ? "open" : "missing"))
-      .catch((e) => {
-        if (!alive) return;
-        setSpace("missing");
-        reportError((e as Error).message);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [state.unlocked, spaceId]);
+  const loadOwnIdentity = useCallback(() => loadIdentity(userId), [userId]);
+  useAbortableTask(loadOwnIdentity, { onError: (e) => onError(e.message) });
+  const unlocked = state.unlocked;
+  const openOwnSpace = useCallback(async () => (unlocked ? { open: await openSpace(spaceId) } : null), [unlocked, spaceId]);
+  useAbortableTask(openOwnSpace, {
+    onStart: () => {
+      if (!unlocked) setSpace("loading");
+    },
+    onSuccess: (opened) => {
+      if (opened) setSpace(opened.open ? "open" : "missing");
+    },
+    onError: (e) => {
+      setSpace("missing");
+      onError(e.message);
+    },
+  });
   const gate = (text: string, action?: { label: string; run: () => void }) => (
     <div className="e2ee-gate flex flex-col items-center gap-fixed-12 m-[theme(--spacing-fixed-48)_auto] max-w-fixed-440 p-[theme(--spacing-fixed-28)_theme(--spacing-fixed-24)] [background:var(--surface)] text-secondary-text text-center">
       <LockKey size={40} weight="duotone" />

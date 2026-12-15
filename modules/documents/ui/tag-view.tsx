@@ -13,7 +13,8 @@
 // as a tree: each below its parent, by its last segment, the counts with
 // the tags below; a tag's list holds the pages and records of those too.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useState, useMemo } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -72,16 +73,13 @@ export function TagView({
   const links = useMemo(() => taxonomy?.links ?? {}, [taxonomy]);
   // Records with tags: counts for the cloud, the records of the chosen tag.
   const [listing, setListing] = useState<Listing | null>(null);
-  useEffect(() => {
-    let live = true;
+  const loadListing = useCallback(() => {
     const path = selected ? `/api/tags/${selected}` : "/api/tags";
-    api<Listing>(`${path}?workspace=${boot.workspace.id}${selected && sameName ? "&sameName=1" : ""}`)
-      .then((result) => live && setListing(result))
-      .catch(() => live && setListing(null));
-    return () => {
-      live = false;
-    };
-  }, [selected, boot.workspace.id, taxonomy, sameName]);
+    return api<Listing>(`${path}?workspace=${boot.workspace.id}${selected && sameName ? "&sameName=1" : ""}`);
+  }, [selected, boot.workspace.id, sameName]);
+  const [taxonomyRound, setTaxonomyRound] = useState({ taxonomy, round: 0 });
+  if (taxonomyRound.taxonomy !== taxonomy) setTaxonomyRound({ taxonomy, round: taxonomyRound.round + 1 });
+  useAbortableTask(loadListing, { reload: taxonomyRound.round, onSuccess: setListing, onError: () => setListing(null) });
   const tags = useMemo(() => taxonomy?.tags ?? [], [taxonomy]);
   // With the tags below each (#1045): a page or record counts once.
   const recordCounts = new Map((listing?.tags ?? []).map((x) => [x.id, x.recordsWithin ?? x.records ?? 0]));

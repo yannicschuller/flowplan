@@ -16,7 +16,8 @@
 // comes through the link (only pages the link shares, modules/publishing/publication.ts).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed } from "./document-action";
-import { useEffectEvent, useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffectEvent, useEffect, useRef, useState, type ComponentType } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { createRoot } from "react-dom/client";
 import { ArrowSquareOut, ArrowsClockwise, GearSix, LockSimple } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
@@ -152,7 +153,7 @@ export default function PageEmbedView({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
-  const load = async (id: string, block: string, section: string, token?: string) => {
+  const load = useCallback(async (id: string, block: string, section: string, token?: string) => {
     const mine = ++request.current;
     setLoading(true);
     const work = async () => {
@@ -168,18 +169,23 @@ export default function PageEmbedView({
     await work().finally(() => {
       if (mine === request.current) setLoading(false);
     });
-  };
+  }, []);
   const reload = () => {
     if (!blocked) load(pageId, blockId, heading, shareToken).catch(documentFailed);
   };
   const reloadFromSignal = useEffectEvent(reload);
-  useSubscription(() => {
-    setResult(null);
-    setError("");
-    setLoading(false);
-    if (!blocked) load(pageId, blockId, heading, shareToken).catch(documentFailed);
-    return () => { request.current++; };
-  }, [blocked, pageId, blockId, heading, shareToken]);
+  const loadShown = useCallback(async () => {
+    if (!blocked) await load(pageId, blockId, heading, shareToken);
+  }, [load, blocked, pageId, blockId, heading, shareToken]);
+  useAbortableTask(loadShown, {
+    onStart: () => {
+      request.current++;
+      setResult(null);
+      setError("");
+      setLoading(false);
+    },
+    onError: documentFailed,
+  });
   // The section found by its heading's text: its block id is kept from now
   // on (a renamed heading stays embedded).
   const found = result?.section?.id || "";
@@ -322,17 +328,14 @@ function EmbedPicker({
   useLayoutSync(() => {
     if (!pageId) input.current?.focus({ preventScroll: true });
   }, [pageId]);
-  useEffect(() => {
-    setOutline(null);
-    if (!chosen) return;
-    let alive = true;
-    fetchEmbed(chosen, "", "", undefined, true)
-      .then((r) => alive && setOutline(r.outline || []))
-      .catch(() => alive && setOutline([]));
-    return () => {
-      alive = false;
-    };
-  }, [chosen]);
+  const loadOutline = useCallback(async () => (chosen ? (await fetchEmbed(chosen, "", "", undefined, true)).outline || [] : null), [chosen]);
+  useAbortableTask(loadOutline, {
+    onStart: () => setOutline(null),
+    onSuccess: (found) => {
+      if (found) setOutline(found);
+    },
+    onError: () => setOutline([]),
+  });
   const term = query.trim().toLocaleLowerCase();
   const hits = pages()
     .filter((p) => p.kind === "document" && !p.deleted_at && !p.archived_at && p.id !== hostId && (!term || p.title.toLocaleLowerCase().includes(term)))

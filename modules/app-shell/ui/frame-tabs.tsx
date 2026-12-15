@@ -13,8 +13,8 @@
 // other frames show their active tab's page (modules/app-shell/ui/split-pane.tsx).
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useEventListener } from "@/modules/ui/ui/browser-effects";
-import { Fragment, useCallback, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { Fragment, useCallback, useEffectEvent, useRef, useState } from "react";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   ArrowLeft,
@@ -111,6 +111,7 @@ const readStored = (storage: () => Storage, key: string) => {
   }
 };
 const hashPlace = () => (typeof location === "undefined" ? null : stepOf(location.hash));
+const startLayout = (l: Layout, action: boolean) => (action && activePlace(l, 0) !== "home" ? navigate(l, 0, "home") : l);
 
 // The tabs follow the address before anything else hears of its change:
 // one listener, added with this module – before the workspace adds its own
@@ -305,7 +306,7 @@ export function useFrameTabs({
   const loadLayout = useEffectEvent((id: string, here: string | null) => load(id, here, valid));
   // Starts (or stops) with the tabs; a workspace opened by other means
   // (a link into another workspace) brings its own layout.
-  useLayoutEffect(() => {
+  useLayoutSync(() => {
     if (!enabled) {
       ref.current = null;
       owner.current = null;
@@ -318,7 +319,7 @@ export function useFrameTabs({
     const next = loadLayout(workspaceId, here);
     // The workspace consumes one-shot actions after layout, over the home screen.
     const action = !here && /^#(?:(?:new|capture|search|setup)$|setup\?|(?:workspace|search)=)/.test(location.hash);
-    commitFromEvent(action && activePlace(next, 0) !== "home" ? navigate(next, 0, "home") : next, { save: false, address: !action });
+    commitFromEvent(startLayout(next, action), { save: false, address: !action });
   }, [enabled, workspaceId]);
 
   // Switching the workspace (modules/app-shell/ui/workspace-app.tsx): its layout,

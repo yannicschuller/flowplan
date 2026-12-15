@@ -6,7 +6,8 @@
 // server – not encryption: for that there are encrypted spaces.
 // Loaded with the dialog (modules/settings/ui/space-manager.tsx).
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useRef, useState, type KeyboardEvent } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LockKey } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
@@ -35,7 +36,7 @@ function ProtectionForm({ spaceId, onError }: { spaceId: string; onError: (messa
         .then((value) => { if (active() && mine === request.current) setStatus(value); })
         .catch((e) => { if (active() && mine === request.current) onError(documentError(e)); });
     }, [spaceId, onError, active]);
-  useEffect(() => { load().catch(documentFailed); }, [load]);
+  useAbortableTask(load, { onError: documentFailed });
   if (!status?.manage) return null;
   const save = async (remove: boolean) => {
     if (!remove && next !== repeat) return onError(t("Die beiden Passwörter sind nicht gleich.", "The two passwords differ."));

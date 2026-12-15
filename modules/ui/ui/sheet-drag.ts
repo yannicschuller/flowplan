@@ -10,30 +10,35 @@
 // (modules/settings-kit/app-back.ts): `onDismiss` is the dialog's own close.
 // The gesture itself (modules/ui/ui/sheet-gesture.ts) loads when a sheet first
 // opens, not with every page that has dialogs.
-import { useEffectEvent, useEffect } from "react";
+import { useEffectEvent } from "react";
+import { useSubscription } from "./effects";
 import type { SheetDragOptions } from "./sheet-drag-shared";
 
 export type { SheetDragOptions } from "./sheet-drag-shared";
 export { SHEET_HANDLE } from "./sheet-drag-shared";
 
+function attachWhenLoaded(element: HTMLElement, options: () => SheetDragOptions) {
+  let detach: (() => void) | null = null,
+    gone = false;
+  import("./sheet-gesture").then(
+    ({ attachSheetDrag }) => {
+      if (!gone) detach = attachSheetDrag(element, options);
+    },
+    () => {
+      if (!gone && navigator.onLine) console.debug("Sheet gestures unavailable");
+    },
+  );
+  return () => {
+    gone = true;
+    detach?.();
+  };
+}
+
 // Attaches the gesture while `element` is there and `enabled`.
 export function useSheetDrag(element: HTMLElement | null, enabled: boolean, options: SheetDragOptions) {
   const dragOptions = useEffectEvent(() => options);
-  useEffect(() => {
-    if (!element || !enabled) return;
-    let detach: (() => void) | null = null,
-      gone = false;
-    import("./sheet-gesture").then(
-      ({ attachSheetDrag }) => {
-        if (!gone) detach = attachSheetDrag(element, () => dragOptions());
-      },
-      () => {
-        if (!gone && navigator.onLine) console.debug("Sheet gestures unavailable");
-      },
-    );
-    return () => {
-      gone = true;
-      detach?.();
-    };
+  useSubscription(() => {
+    if (!element || !enabled) return () => {};
+    return attachWhenLoaded(element, () => dragOptions());
   }, [element, enabled]);
 }

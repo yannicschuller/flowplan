@@ -22,6 +22,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { templateCategoryLabels, templateCategoryIds } from "@/modules/platform/template-categories";
 import {
   MAX_PACKAGE_BYTES,
@@ -219,16 +220,13 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
   }, []);
   // Blob URLs of the pictures: a removed one is revoked in removePicture, the
   // rest only on unmount – never those still shown (#760).
-  const shownPictures = useRef<Picture[]>([]);
-  useEffect(() => {
-    shownPictures.current = pictures;
-  }, [pictures]);
-  useEffect(() => () => shownPictures.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+  const revokeShownPictures = useEffectEvent(() => pictures.forEach((p) => URL.revokeObjectURL(p.url)));
+  useEffect(() => () => revokeShownPictures(), []);
   function removePicture(picture: Picture) {
     URL.revokeObjectURL(picture.url);
     setPictures(pictures.filter((x) => x !== picture));
   }
-  const showDraft = useEffectEvent((d: Draft) => {
+  const showDraft = (d: Draft) => {
     setDraft(d);
     const name = d.title || source.title || (d.kind === "appearance" ? t("Erscheinungsbild", "Appearance") : d.kind === "link-rules" ? t("Automatische Links", "Automatic links") : "");
     // The page's title goes into the field of the interface language
@@ -240,25 +238,15 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     setSummaryDe(s.de.slice(0, PACKAGE_LIMITS.summary));
     setSummaryEn(s.en.slice(0, PACKAGE_LIMITS.summary));
     setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
-  });
-  const showDraftError = useEffectEvent((e: unknown) => setLoadError(editorFailure(e, t("Das hat nicht geklappt.", "That didn't work."))));
-  useEffect(() => {
-    let live = true;
+  };
+  const showDraftError = (e: unknown) => setLoadError(editorFailure(e, t("Das hat nicht geklappt.", "That didn't work.")));
+  const loadDraft = useCallback(async (): Promise<Draft> => {
     const query = new URLSearchParams({ kind: source.kind, workspace: source.workspaceId, ...(!!source.id && { id: source.id }) });
-    fetch(`/api/marketplace/draft?${query}`)
-      .then(async (r): Promise<Draft> => {
-        await checkEditorResponse(r);
-        return await r.json();
-      })
-      .then((d) => {
-        if (!live) return;
-        showDraft(d);
-      })
-      .catch((e) => live && showDraftError(e));
-    return () => {
-      live = false;
-    };
+    const r = await fetch(`/api/marketplace/draft?${query}`);
+    await checkEditorResponse(r);
+    return await r.json();
   }, [source.kind, source.workspaceId, source.id]);
+  useAbortableTask(loadDraft, { onSuccess: showDraft, onError: showDraftError });
 
   function addPictures(files: FileList | null) {
     setPictureError("");
@@ -741,17 +729,17 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   }, [origin]);
 
   // Signed in: a template that waited for it.
-  useEffect(() => {
+  const loadWaiting = useCallback(async (signal: AbortSignal) => {
     if (!config || !signedIn) return;
-    let active = true;
     const current = selection.current;
-    loadPending().then((p) => {
-      if (active && current === selection.current && p) setSelected((now) => now ?? { item: p, id: current });
-    }).catch((error) => {
-      if (active && current === selection.current) setRejected(editorFailure(error));
-    });
-    return () => { active = false; };
+    try {
+      const p = await loadPending();
+      if (!signal.aborted && current === selection.current && p) setSelected((now) => now ?? { item: p, id: current });
+    } catch (error) {
+      if (!signal.aborted && current === selection.current) setRejected(editorFailure(error));
+    }
   }, [config, signedIn]);
+  useAbortableTask(loadWaiting, { onError: (error) => setRejected(editorFailure(error)) });
 
   // A file from "Vorlage aus Datei importieren".
   useSubscription(() => {
@@ -845,22 +833,15 @@ function ImportDialog({
     [parentId, setParentId] = useState(""),
     [mine, setMine] = useState(false);
   const file = useCallback(() => new File([pending.bytes], pending.name || "vorlage.flowplan-template", { type: "application/zip" }), [pending]);
-  useEffect(() => {
-    let live = true;
+  const loadPreview = useCallback(async (): Promise<Preview> => {
     const body = new FormData();
     body.set("file", file());
     body.set("preview", "1");
-    fetch("/api/marketplace/import", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } })
-      .then(async (r): Promise<Preview> => {
-        await checkEditorResponse(r);
-        return await r.json();
-      })
-      .then((result) => live && setPreview(result))
-      .catch((e) => live && setError(editorFailure(e)));
-    return () => {
-      live = false;
-    };
+    const r = await fetch("/api/marketplace/import", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
+    await checkEditorResponse(r);
+    return await r.json();
   }, [file]);
+  useAbortableTask(loadPreview, { onSuccess: setPreview, onError: (e) => setError(editorFailure(e)) });
 
   const ws = boot.workspace;
   const kind = preview?.kind;

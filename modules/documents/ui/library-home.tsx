@@ -8,7 +8,8 @@
 // own: "Wer sieht dieses Regal?" leads to the space's access, a book's to
 // its page sharing. Loaded when the library opens.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, useMemo } from "react";
+import { useCallback, useId, useRef, useState, type KeyboardEvent, useMemo } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { BookOpen, Books, CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon } from "@/modules/ui/ui/ui";
@@ -202,18 +203,17 @@ function ContinueReading({ pages, shelfIds, visits, workspaceId, clock }: { page
   const id = useId();
   const local: Reading[] = readingNow(pages, shelfIds, visits).map((r) => ({ spaceId: r.spaceId, book: r.book, page: r.page, position: r.position, total: r.total, seenAt: r.seenAt }));
   const [remote, setRemote] = useState<Reading[] | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/library?${new URLSearchParams({ workspace: workspaceId })}`, { signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { continueReading?: (Omit<Reading, "seenAt"> & { visitedAt: string })[] } | null) => {
-        if (!controller.signal.aborted && Array.isArray(data?.continueReading)) setRemote(data.continueReading.map((r) => ({ ...r, seenAt: Date.parse(r.visitedAt) })));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setRemote(null);
-      });
-    return () => controller.abort();
+  const loadReading = useCallback(async (signal: AbortSignal) => {
+    const r = await fetch(`/api/library?${new URLSearchParams({ workspace: workspaceId })}`, { signal });
+    const data: { continueReading?: (Omit<Reading, "seenAt"> & { visitedAt: string })[] } | null = r.ok ? await r.json() : null;
+    return Array.isArray(data?.continueReading) ? data.continueReading.map((entry) => ({ ...entry, seenAt: Date.parse(entry.visitedAt) })) : null;
   }, [workspaceId]);
+  useAbortableTask(loadReading, {
+    onSuccess: (reading) => {
+      if (reading) setRemote(reading);
+    },
+    onError: () => setRemote(null),
+  });
   // Titles from the pages here (renamed since, decrypted); gone ones drop.
   const byId = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
   const list = (remote ?? local).filter((r) => byId.has(r.page.id) && byId.has(r.book.id));

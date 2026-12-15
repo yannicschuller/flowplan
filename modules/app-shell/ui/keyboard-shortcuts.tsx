@@ -8,7 +8,7 @@
 // listed for reference.
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useTimeout, useEventListener } from "@/modules/ui/ui/browser-effects";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ArrowCounterClockwise, MagnifyingGlass, PencilSimple, Warning, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, reportError } from "@/modules/ui/ui/ui";
@@ -388,17 +388,21 @@ export function KeyboardShortcuts({
     [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const { mac } = useKeyboardHints();
-  useEffect(() => {
-    setFirstStep(null);
-    setRefused(false);
-  }, [recording]);
-  useEffect(() => {
+  const [openSeen, setOpenSeen] = useState(open);
+  if (openSeen !== open) {
+    setOpenSeen(open);
     if (!open) {
       setRecording(null);
       setPending(null);
       setQuery("");
     }
-  }, [open]);
+  }
+  const [recorded, setRecorded] = useState(recording);
+  if (recorded !== recording) {
+    setRecorded(recording);
+    setFirstStep(null);
+    setRefused(false);
+  }
   const map = resolveKeymap(overrides);
   // `next` null: "Alle zurücksetzen" – the whole set goes back to the defaults.
   const save = async (next: KeymapOverrides | null, message: string) => {

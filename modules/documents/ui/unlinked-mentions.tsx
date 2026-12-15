@@ -3,7 +3,8 @@
 // "Verlinken" turns the first mention there into a link.
 import { documentError, documentFailed, useDocumentScope } from "./document-action";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { CaretDown, CaretRight, LinkSimple } from "@phosphor-icons/react";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { recordPart } from "@/modules/databases/record-context-client";
@@ -41,11 +42,14 @@ export function UnlinkedMentions({
         if (current()) setMentions([]);
       }
     }, [pageId, rowId, current]);
-  useEffect(() => {
-    setBusy("");
-    setMentions([]);
-    load(true).catch(documentFailed);
-  }, [load]);
+  const loadFirst = useCallback(() => load(true), [load]);
+  useAbortableTask(loadFirst, {
+    onStart: () => {
+      setBusy("");
+      setMentions([]);
+    },
+    onError: documentFailed,
+  });
   if (!mentions.length) return null;
   return (
     <section className="unlinked-mentions">

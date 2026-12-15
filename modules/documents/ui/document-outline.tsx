@@ -9,7 +9,7 @@
 // the list gives way: its button opens it as a popover that closes again
 // on a heading, Escape or a click elsewhere (useOutline).
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
-import { useEffectEvent, useEffect, useState } from "react";
+import { useEffectEvent, useState } from "react";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import type { Editor } from "@tiptap/react";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, Link as LinkIcon, TreeView, X } from "@phosphor-icons/react";
@@ -76,9 +76,7 @@ export function useOutline(giveWay = false) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const narrow = useOutlineNarrow(anchor) || giveWay;
   const [popover, setPopover] = useState(false);
-  useEffect(() => {
-    if (!narrow) setPopover(false);
-  }, [narrow]);
+  if (!narrow && popover) setPopover(false);
   return {
     anchorRef: setAnchor,
     buttonRef: setButton,
