@@ -5,19 +5,24 @@
 //   node .claude/skills/sync-upstream/move.mjs [--repo DIR] [--map FILE] [--dry-run] [--verbose] <module…> | --all
 //   node .claude/skills/sync-upstream/move.mjs --check  only the resolution self-check of the current tree
 //   --ts-from DIR: where to load typescript from when the tool runs outside the fork (sync-upstream.mjs)
+//   --renames FILE: the renames record (default: renames.json next to the --map file; none if it is absent)
 //
 // 1. Builds the full old→new map for every tracked file under lib/ and
 //    components/ (modules.json + folder inference for unmapped siblings; a
-//    modules.json entry wins over its folder's rule, see targetOf) and
-//    fails on any collision in the WHOLE map.
+//    modules.json entry wins over its folder's rule, see targetOf), plus
+//    every tracked file renames.json names (upstream path → fork path, any
+//    folder: tests/pexels-mock.ts → tests/pexels.test-utils.ts; it wins over
+//    modules.json), and fails on any collision in the WHOLE map.
 // 2. For the selected modules: rewrites module specifiers (any quoted string
 //    that resolves to a moved file, or sits in a moved file), path strings and
-//    path mentions (plain, regex-escaped, join("lib", "x") segments), then
+//    path mentions (plain, regex-escaped, join("lib", "x") segments; a renamed
+//    file outside lib/, components/ and app/: its full path, with or without
+//    the extension), then
 //    renames the files (fs rename + git add, i.e. git mv) and stages the result.
 // 3. Self-check: every relative / @/ specifier in an import position resolves.
 // Idempotent: a module already moved has nothing left that resolves to an old path.
 // Imported (port-list.mjs, sync-upstream.mjs, tests): FOLDERS, targetOf,
-// plannedTreeProblems, compareWarnings; nothing runs.
+// plannedTreeProblems, compareWarnings, renamesOf, renameProblems; nothing runs.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmdirSync, realpathSync, lstatSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -41,6 +46,7 @@ const flag = (name) => {
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const REPO = path.resolve(opt("--repo", process.cwd()));
 const MAP_FILE = opt("--map", path.join(HERE, "modules.json"));
+const RENAMES_FILE = opt("--renames", path.join(path.dirname(path.resolve(MAP_FILE)), "renames.json"));
 const tsFrom = opt("--ts-from", null); // a folder whose node_modules has typescript (sync-upstream.mjs: the fork)
 const TS_FROM = tsFrom && path.resolve(tsFrom);
 const DRY = flag("--dry-run");
@@ -125,12 +131,60 @@ export function targetOf(file, mod) {
   return `modules/${mod}/${top === "components" ? "ui/" : ""}${rest}`;
 }
 
+// renames.json: whole files the fork renamed, upstream path → fork path. → Map from → to.
+export function renamesOf(record) {
+  return new Map((record?.renames ?? []).map((r) => [r.from, r.to]));
+}
+function readRenames(file) {
+  if (!existsSync(file)) return { renames: [] };
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+// What makes a renames record unusable: a missing field, a file renamed twice
+// or two files renamed to one path, a chain (a destination that is another
+// entry's upstream path), a destination in upstream's layout (lib/, components/).
+export function renameProblems(record) {
+  const out = [];
+  const list = record?.renames;
+  if (!Array.isArray(list)) return ["renames.json: `renames` must be an array"];
+  const froms = new Map();
+  const tos = new Map();
+  for (const r of list) {
+    if (typeof r?.from !== "string" || typeof r?.to !== "string" || typeof r?.note !== "string" || !r.from || !r.to || !r.note.trim()) {
+      out.push(`renames.json: every entry needs from, to and a note (${JSON.stringify(r)})`);
+      continue;
+    }
+    const unsafe = (p) => p.startsWith("/") || p.includes("\\") || p.split("/").some((part) => part === "" || part === "." || part === "..");
+    if (unsafe(r.from) || unsafe(r.to)) {
+      out.push(`renames.json: ${r.from} → ${r.to} must be repository-relative paths without ., .. or empty parts`);
+      continue;
+    }
+    if (r.from === r.to) out.push(`renames.json: ${r.from} is renamed to itself`);
+    if (/^(lib|components)\//.test(r.to)) out.push(`renames.json: ${r.from} → ${r.to} lands in upstream's layout`);
+    if (froms.has(r.from)) out.push(`renames.json: ${r.from} is renamed twice`);
+    if (tos.has(r.to)) out.push(`renames.json: ${tos.get(r.to)} + ${r.from} → ${r.to}`);
+    froms.set(r.from, r.to);
+    tos.set(r.to, r.from);
+  }
+  for (const [from, to] of froms) if (froms.has(to)) out.push(`renames.json: ${from} → ${to} is itself renamed (name the final path)`);
+  return out;
+}
+
 function buildMap(files) {
   const assigned = JSON.parse(readFileSync(MAP_FILE, "utf8"));
-  const problems = [];
+  const renameRecord = readRenames(RENAMES_FILE);
+  const problems = [...renameProblems(renameRecord)];
+  // A broken record moves nothing (an absolute or ../ destination would not even map).
+  const renamed = problems.length ? new Map() : renamesOf(renameRecord);
   const unmapped = [];
   const map = new Map(); // old → { to, mod }
   for (const f of files) {
+    // A renamed file goes where renames.json says, in any folder.
+    if (renamed.has(f)) {
+      const to = renamed.get(f);
+      map.set(f, { to, mod: moduleOf(to) ?? "(renamed)", renamed: true });
+      continue;
+    }
     // app/ files move only when modules.json names them (the CSS of a component).
     if (!/^(lib|components)\//.test(f) && !(f.startsWith("app/") && assigned[f])) continue;
     let mod = assigned[f];
@@ -155,6 +209,10 @@ function buildMap(files) {
     let t = null;
     try { t = targetOf(k, mod); } catch {}
     if (!t || !existsSync(t)) problems.push(`modules.json names ${k}, which is neither tracked nor already moved`);
+  }
+  for (const [from, to] of renamed) {
+    if (map.has(from) || existsSync(from)) continue;
+    if (!existsSync(to)) problems.push(`${path.basename(RENAMES_FILE)} names ${from}, which is neither tracked nor already renamed to ${to}`);
   }
   // Collisions over the whole map.
   const byTarget = new Map();
@@ -626,6 +684,65 @@ function pathPass(file, text, table, stats) {
   return changed;
 }
 
+// Path mentions of renamed files outside lib/, components/ and app/, which
+// the plain pass does not read (tests/pexels-mock.ts in a comment, a
+// readFileSync("tests/helpers/ai-mock.ts")): the full path, with or without
+// its extension, after ./, ../, / or @/. A bare file name stays.
+function renameTable(moving, renamedFiles) {
+  const EXT = /\.(d\.ts|tsx?|mts|cts|mjs|cjs|jsx?)$/;
+  return [...moving]
+    .filter(([from]) => renamedFiles.has(from) && !/^(lib|components|app)\//.test(from))
+    .map(([from, to]) => {
+      const ext = from.match(EXT)?.[0] ?? "";
+      const toExt = to.match(EXT)?.[0] ?? "";
+      const stem = from.slice(0, from.length - ext.length);
+      const re = new RegExp(`(?<![\\w@.\\-/\\\\:])((?:@\\/|\\/|(?:\\.{1,2}\\/)*))${escRe(stem)}(${escRe(ext)})?(?![\\w\\-/]|\\.\\w)`, "g");
+      return { re, from, to, toStem: to.slice(0, to.length - toExt.length), stem };
+    });
+}
+// A regex literal's or RegExp string's form of a path: tests\/x-mock\.ts.
+const regexForm = (p) => p.replace(/[./]/g, "\\$&");
+function renamePass(file, text, table, stats) {
+  let out = text;
+  for (const { re, from, to, toStem, stem } of table) {
+    for (const [a, b] of [[from, to], [stem, toStem]]) {
+      const escaped = new RegExp(`(?<![\\w\\-])${escRe(regexForm(a))}(?![\\w\\-]|\\\\\\.\\w)`, "g");
+      out = out.replace(escaped, () => {
+        stats.escaped++;
+        return regexForm(b).replaceAll("$", "$$$$");
+      });
+    }
+    if (!out.includes(stem)) continue;
+    out = out.replace(re, (whole, prefix, ext) => {
+      // ./ or ../ is relative to this file: it is the renamed file only if it resolves there
+      // (a vendored tests/x-mock.ts next to this file stays).
+      if (prefix.startsWith(".") && path.posix.normalize(path.posix.join(path.posix.dirname(file), prefix + stem)) !== stem) return whole;
+      stats.paths++;
+      if (VERBOSE) console.log(`  path  ${file}: ${whole} → ${prefix}${ext ? to : toStem}`);
+      return prefix + (ext ? to : toStem);
+    });
+  }
+  return out;
+}
+
+// The keys a rewrite merged into another one in a JSON object, or null.
+function lostJsonKeys(before, after) {
+  let a, b;
+  try { a = JSON.parse(before); b = JSON.parse(after); } catch { return null; }
+  const walk = (x, y) => {
+    if (Array.isArray(x) && Array.isArray(y)) {
+      for (let i = 0; i < Math.min(x.length, y.length); i++) { const r = walk(x[i], y[i]); if (r) return r; }
+      return null;
+    }
+    if (!x || !y || typeof x !== "object" || typeof y !== "object") return null;
+    const xs = Object.keys(x), ys = Object.keys(y);
+    if (ys.length < xs.length) return xs.filter((k) => !(k in y)).join(", ");
+    for (let i = 0; i < xs.length; i++) { const r = walk(x[xs[i]], y[ys[i]]); if (r) return r; }
+    return null;
+  };
+  return walk(a, b);
+}
+
 // A sorted list of paths in a canonical JSON file stays sorted after the rewrite.
 function resortJson(file, before, after, stats) {
   let a, b;
@@ -741,6 +858,7 @@ function main() {
     process.exit(0);
   }
   const { map, problems, unmapped, ambiguous, shadow } = buildMap(files);
+  const renamedFiles = new Set([...map].filter(([, v]) => v.renamed).map(([k]) => k));
   console.log(`map: ${map.size} files under lib/ and components/ still to place (of ${map.size} tracked there)`);
   for (const u of unmapped) console.log(`  unmapped: ${u}`);
   for (const a of ambiguous) console.log(`  warning: ${a}`);
@@ -753,7 +871,7 @@ function main() {
   const mods = new Set([...map.values()].map((v) => v.mod));
   for (const m of selected) if (!mods.has(m) && !existsSync(`modules/${m}`)) die(`unknown module "${m}"`);
   const moving = new Map([...map].filter(([, v]) => ALL || selected.has(v.mod)).map(([k, v]) => [k, v.to]));
-  console.log(`moving ${moving.size} file(s) of ${ALL ? "all modules" : [...selected].join(", ")}`);
+  console.log(`moving ${moving.size} file(s) of ${ALL ? "all modules" : [...selected].join(", ")}${renamedFiles.size ? ` (${[...renamedFiles].filter((f) => moving.has(f)).length} renamed by ${path.basename(RENAMES_FILE)})` : ""}`);
   if (!moving.size) {
     console.log("nothing to move (already done?)");
     selfCheck(files, "current tree");
@@ -762,6 +880,7 @@ function main() {
   dirMap = buildDirMap(files, moving, new Map([...map].map(([k, v]) => [k, v.to])));
   const world = makeWorld(files);
   const table = buildPathTable(moving, world);
+  const renames = renameTable(moving, renamedFiles);
   const stats = { specifiers: 0, paths: 0, globs: 0, wrapped: 0, escaped: 0, segments: 0, resorted: 0, filesChanged: 0 };
   const writes = new Map(); // final path → content
   for (const f of files) {
@@ -771,7 +890,12 @@ function main() {
     const nf = moving.get(f) ?? f;
     let next = CODE.test(f) ? specifierPass(f, nf, text, world, moving, stats) : text;
     next = pathPass(f, next, table, stats);
-    if (next !== text && f.endsWith(".json")) next = resortJson(f, text, next, stats);
+    if (renames.length) next = renamePass(f, next, renames, stats);
+    if (next !== text && f.endsWith(".json")) {
+      const lost = lostJsonKeys(text, next);
+      if (lost) die(`${f}: the rename turns two keys into one (${lost}) – a value would be lost; rename the key in the fork first`);
+      next = resortJson(f, text, next, stats);
+    }
     if (next !== text) {
       writes.set(nf, next);
       stats.filesChanged++;

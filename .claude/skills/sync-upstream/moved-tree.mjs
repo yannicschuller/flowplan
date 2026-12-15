@@ -1,5 +1,5 @@
 // An upstream revision as it looks in the fork's layout: move.mjs with
-// modules.json, then redirect-imports.mjs with redirects.json, committed in a
+// modules.json and renames.json, then redirect-imports.mjs with redirects.json, committed in a
 // scratch worktree. Used by sync-upstream.mjs (merge base and tip) and
 // upstream-tests.mjs (the last reviewed upstream sha).
 //
@@ -21,7 +21,7 @@ export const upstreamSources = (rev) => git(["ls-tree", "-rz", "--name-only", re
 export function openScratch() {
   const dir = mkdtempSync(path.join(tmpdir(), "flowplan-sync-"));
   try {
-    for (const f of ["move.mjs", "ts-parse.mjs", "redirect-imports.mjs", "redirects.json", "modules.json"]) copyFileSync(path.join(HERE, f), path.join(dir, f));
+    for (const f of ["move.mjs", "ts-parse.mjs", "redirect-imports.mjs", "redirects.json", "modules.json", "renames.json"]) copyFileSync(path.join(HERE, f), path.join(dir, f));
     return { dir, worktrees: [] };
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
@@ -49,10 +49,15 @@ export function movedCommit(rev, name, scratch) {
   const tracked = new Set(git(["ls-tree", "-rz", "--name-only", rev, "--", "lib", "components", "app"]).split("\0"));
   const map = path.join(scratch.dir, `${name}.json`);
   writeFileSync(map, JSON.stringify(Object.fromEntries(Object.entries(assigned).filter(([f]) => tracked.has(f)))));
+  // Likewise the renames of files this revision has (a rename of a file upstream added later).
+  const { renames = [] } = JSON.parse(readFileSync(path.join(scratch.dir, "renames.json"), "utf8"));
+  const present = new Set(renames.length ? git(["--literal-pathspecs", "ls-tree", "-rz", "--name-only", rev, "--", ...renames.map((r) => r.from)]).split("\0") : []);
+  const renamesFile = path.join(scratch.dir, `${name}-renames.json`);
+  writeFileSync(renamesFile, JSON.stringify({ renames: renames.filter((r) => present.has(r.from)) }));
   let moverOut;
   try {
     // The copied tool loads typescript (its comment parser) from the fork.
-    moverOut = execFileSync("node", [path.join(scratch.dir, "move.mjs"), "--repo", dir, "--map", map, "--all", "--ts-from", FORK], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
+    moverOut = execFileSync("node", [path.join(scratch.dir, "move.mjs"), "--repo", dir, "--map", map, "--renames", renamesFile, "--all", "--ts-from", FORK], { cwd: dir, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e) {
     throw new Error(`move.mjs failed on ${rev}:\n${e.stdout ?? ""}${e.stderr ?? ""}`);
   }

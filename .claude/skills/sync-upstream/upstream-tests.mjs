@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Upstream's tests as the measure of a sync: every upstream file under tests/
-// stays as upstream wrote it (after move.mjs and redirect-imports.mjs), or the
+// stays as upstream wrote it (after move.mjs and redirect-imports.mjs, under
+// its fork path: renames.json applies, tests/pexels-mock.ts is
+// tests/pexels.test-utils.ts), or the
 // fork's difference is recorded in rewrites.json (an entry whose `from` is the
 // test file, `note` saying why) and acknowledged in upstream-tests.json. Then
 // an upstream test that the merge brings fails when the fork did not port the
@@ -30,7 +32,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
 export const LEDGER = path.join(HERE, "upstream-tests.json");
 const COMMENT =
-  "Written by upstream-tests.mjs. `files`: the git blob of every upstream file under tests/, in the fork's layout (move.mjs, redirect-imports.mjs), at `reviewed` (--write after each upstream merge). `accepted`: for each file the fork changes (its reason in rewrites.json), the upstream and fork blobs that reason was checked against (--accept). tests/upstream-tests.test.ts fails on any other difference.";
+  "Written by upstream-tests.mjs. `files`: the git blob of every upstream file under tests/, in the fork's layout and under its fork path (move.mjs with modules.json and renames.json, redirect-imports.mjs), at `reviewed` (--write after each upstream merge). `accepted`: for each file the fork changes (its reason in rewrites.json), the upstream and fork blobs that reason was checked against (--accept). tests/upstream-tests.test.ts fails on any other difference.";
 const git = (args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 // The id git gives a file's content.
