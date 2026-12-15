@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { randomBytes, createHash } from "node:crypto";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-db-driver-"));
 process.env.APP_URL = "https://flowplan.example.test";
+if (Number(process.env.FLOWPLAN_PG_POOL) < 2) process.env.FLOWPLAN_PG_POOL = "2";
 const legacy = await import("../modules/platform/db");
 const { db, foreignKeyViolation, uniqueViolation } = await import("../modules/platform/db-driver");
 const { afterTransaction } = await import("../modules/platform/db-driver/context");
@@ -156,7 +157,8 @@ test("a lock serialises transactions with the same key", async () => {
         order.push(`${name}:start`);
         await db.one("SELECT 1");
         await new Promise((r) => setImmediate(r));
-        while (order.length < 2 && !(await otherWaits()));
+        const giveUp = Date.now() + 10_000;
+        while (order.length < 2 && !(await otherWaits())) if (Date.now() > giveUp) throw new Error("the other transaction never waited for the lock");
         order.push(`${name}:end`);
       },
       { lock: "test-lock" },

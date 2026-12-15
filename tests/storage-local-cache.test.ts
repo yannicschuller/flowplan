@@ -14,6 +14,7 @@ import { pipeline } from "node:stream/promises";
 import yauzl from "yauzl";
 import { startFakeS3 } from "./helpers/fake-s3";
 import { startSftpServer } from "./helpers/sftp-server";
+import { within } from "./helpers/within";
 
 const s3 = await startFakeS3();
 const dir = mkdtempSync(join(tmpdir(), "flowplan-local-cache-"));
@@ -54,9 +55,21 @@ const page = { id: pageId, workspace_id: workspace };
 const uploads = join(dir, "uploads");
 const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
 const here = (key: string) => existsSync(join(uploads, key));
-async function queueDone() {
-  await new Promise((r) => setImmediate(r));
-  storage.kickStorage();
+async function queueDone(request: string, count = 1) {
+  const seen = () => s3.requests.filter((r) => r === request).length >= count;
+  await within(
+    new Promise<void>((resolve) => {
+      const check = () => {
+        if (!seen()) return;
+        s3.events.off("answered", check);
+        resolve();
+      };
+      s3.events.on("answered", check);
+      check();
+    }),
+    5000,
+    request,
+  );
   await storage.storageSettled();
 }
 const remote = mkdtempSync(join(tmpdir(), "flowplan-local-cache-sftp-"));
@@ -69,7 +82,7 @@ const age = (key: string, at: number) => utimesSync(join(uploads, key), at / 100
 const stored = async (content: Buffer, name = "f.bin", mime = "application/octet-stream") => {
   const fid = id();
   await storeUpload(user, page, { id: fid, name, mime, content });
-  await queueDone();
+  await queueDone(`PUT ${object(fid)}`);
   assert.ok(!!(await one("SELECT 1 FROM storage_sealed WHERE key=?", fid)) && !(await one("SELECT 1 FROM storage_queue WHERE key=?", fid)), `${name} uploaded`);
   return fid;
 };
@@ -129,7 +142,7 @@ test("least recently used first – and only files confirmed in the bucket", asy
   for (const name of ["c", "d", "unconfirmed", "wrongSize", "vanished", "queued"]) assert.equal(here(files[name]), true, name);
   assert.equal(here(recent), true, "used just now");
   // The vanished one is uploaded again.
-  await queueDone();
+  await queueDone(`PUT ${object(files.vanished)}`, 2);
   assert.ok(s3.objects.has(object(files.vanished)) && s3.requests.filter((r) => r === `PUT ${object(files.vanished)}`).length === 2, "vanished file uploaded again");
   await run("DELETE FROM storage_queue WHERE key=?", files.queued);
   // Kept out of the next test's order.
@@ -182,7 +195,8 @@ test("the background restore at startup does not refill evicted files", async ()
   storage.stopStorage();
   await storage.setupStorage();
   await storage.storageHydrated();
-  await queueDone();
+  await new Promise((r) => setImmediate(r));
+  await storage.storageSettled();
   assert.equal(here(fid), false, "stays in the bucket only");
   // Without the cache limit everything comes back (as before #389).
   delete process.env.S3_LOCAL_CACHE;

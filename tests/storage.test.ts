@@ -4,18 +4,22 @@ import { createServer } from "node:http";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { EventEmitter } from "node:events";
 import { tcpAddress } from "./helpers/tcp-address";
+import { within } from "./helpers/within";
 
 // A minimal S3 stand-in: path-style objects in memory.
 const objects = new Map<string, Buffer>();
 const requests: string[] = [];
 const failing = new Set<string>();
+const received = new EventEmitter();
 const server = createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on("data", (c) => chunks.push(c));
   req.on("end", () => {
     const path = decodeURIComponent(req.url || "");
     requests.push(`${req.method} ${path}`);
+    received.emit("request");
     assert.match(String(req.headers.authorization), /^AWS4-HMAC-SHA256 /);
     if ([...failing].some((key) => path.endsWith(key))) {
       res.writeHead(500).end();
@@ -79,9 +83,21 @@ const page = await createPage(workspace, space, user, "Dateien");
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 const object = (key: string) => `/bucket/flowplan/uploads/${key}`;
-async function queueDone() {
-  await new Promise((r) => setImmediate(r));
-  kickStorage();
+async function queueDone(request: string, count = 1) {
+  const seen = () => requests.filter((r) => r === request).length >= count;
+  await within(
+    new Promise<void>((resolve) => {
+      const check = () => {
+        if (!seen()) return;
+        received.off("request", check);
+        resolve();
+      };
+      received.on("request", check);
+      check();
+    }),
+    5000,
+    request,
+  );
   await storageSettled();
 }
 async function addFile(content: string) {
@@ -101,7 +117,7 @@ async function addFile(content: string) {
 
 test("new files are uploaded, deleted files removed, rolled back files never sent", async () => {
   const fid = await addFile("hallo");
-  await queueDone();
+  await queueDone(`PUT ${object(fid)}`);
   assert.ok(objects.has(object(fid)), "upload");
   assert.equal(objects.get(object(fid))!.toString(), "hallo");
   const status = await storageStatus();
@@ -118,7 +134,7 @@ test("new files are uploaded, deleted files removed, rolled back files never sen
   assert.equal(await one("SELECT 1 FROM storage_queue WHERE key=?", ghost), undefined);
 
   await run("DELETE FROM files WHERE id=?", fid);
-  await queueDone();
+  await queueDone(`DELETE ${object(fid)}`);
   assert.ok(!objects.has(object(fid)), "delete");
   // Moved aside, not lost: the scheduled backups may still refer to it.
   const moved = [...objects.keys()].filter((k) => k.startsWith(`/bucket/flowplan/.deleted/uploads/${fid}.`));
@@ -129,7 +145,7 @@ test("new files are uploaded, deleted files removed, rolled back files never sen
 
 test("a container without the local file fetches it from the bucket", async () => {
   const fid = await addFile("aus dem Bucket");
-  await queueDone();
+  await queueDone(`PUT ${object(fid)}`);
   assert.ok(objects.has(object(fid)), "upload");
   rmSync(join(uploads, fid));
   assert.equal(await ensureLocal(fid), true);
@@ -143,7 +159,7 @@ test("failed uploads are retried with backoff instead of lost", async () => {
   failing.add(fid);
   writeFileSync(join(uploads, fid), "später");
   await run("INSERT INTO files(id,page_id,name,mime,size) VALUES(?,?,?,?,?)", fid, page, "c", "text/plain", 6);
-  await queueDone();
+  await queueDone(`PUT ${object(fid)}`);
   assert.ok(Number((await one<{ attempts: number }>("SELECT attempts FROM storage_queue WHERE key=?", fid))?.attempts) > 0, "retry scheduled");
   assert.equal((await storageStatus()).enabled && (await storageStatus()).failing, true);
   failing.delete(fid);
@@ -164,7 +180,7 @@ test("deleted files leave the bucket once no kept backup refers to them", async 
   const recent = trash(id(), now - 3 * 86_400_000);
   // Moved before, but the instance has it again: goes.
   const back = await addFile("wieder da");
-  await queueDone();
+  await queueDone(`PUT ${object(back)}`);
   assert.ok(objects.has(object(back)), "upload");
   assert.equal(await one("SELECT 1 FROM storage_queue WHERE key=?", back), undefined, "queue empty");
   const again = trash(back, now - 60_000);
@@ -180,7 +196,7 @@ test("deleted files leave the bucket once no kept backup refers to them", async 
   // Without scheduled backups nothing would remove it: deleted right away.
   await run("INSERT INTO instance_settings(key,value) VALUES('backupSchedule','false') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
   await run("DELETE FROM files WHERE id=?", back);
-  await queueDone();
+  await queueDone(`DELETE ${object(back)}`);
   assert.ok(!objects.has(object(back)), "delete");
   assert.equal([...objects.keys()].filter((k) => k.includes(`/.deleted/uploads/${back}.`)).length, 0);
   await run("DELETE FROM instance_settings WHERE key='backupSchedule'");

@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline";
 import { onPostgres } from "./helpers/backend";
 import { startFakeRedis } from "./helpers/fake-redis";
+import { within } from "./helpers/within";
 import { clusterConfigProblems, clusterMode, requireClusterConfig } from "../modules/platform/cluster/config";
 import { RedisClient, encodeCommand, parseReply, parseRedisUrl } from "../modules/platform/cluster/redis";
 import { createPostgresDb, postgresPrepare, postgresTimeouts } from "../modules/platform/db-driver/postgres";
@@ -144,7 +145,7 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
     });
     assert.equal(await subscriber.command("PING"), "PONG");
     assert.equal(await client.command("PUBLISH", `${key}:channel`, "hello"), 1);
-    await heard.promise;
+    await within(heard.promise, 5000, "the subscriber heard hello");
     assert.deepEqual(received.slice(0, 1), ["hello"]);
     if (fake) {
       // Connections drop (a Redis restart): commands work again, the
@@ -164,8 +165,8 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
       assert.ok(resubscribed);
       received.length = 0;
       heard = Promise.withResolvers<void>();
-      await client.command("PUBLISH", `${key}:channel`, "again");
-      await heard.promise;
+      assert.equal(await client.command("PUBLISH", `${key}:channel`, "again"), 1, "resubscribed after the drop");
+      await within(heard.promise, 5000, "the subscriber heard again");
       assert.ok(received.includes("again"), "resubscribed after the drop");
     }
   } finally {

@@ -1060,7 +1060,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps."
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging."
     },
     {
       "from": "tests/code-blocks.test.ts",
@@ -22918,7 +22918,7 @@
       "to": [
         "tests/browser/ux-feel.spec.ts"
       ],
-      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms."
     },
     {
       "from": "tests/word-import.test.ts",
@@ -42157,7 +42157,7 @@
       "to": [
         "tests/native-memory-1054.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. no-fixed-sleep: Awaits the file-text child's exit (fileTextChildEnded) instead of polling with sleeps."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. no-fixed-sleep: Awaits the file-text child's exit (fileTextChildEnded) within a 5 s deadline (tests/helpers/within.ts) instead of polling with sleeps."
     },
     {
       "from": "tests/nested-tags-1045.test.ts",
@@ -42727,7 +42727,7 @@
       "to": [
         "tests/storage-local-cache.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Read the health response directly and compare its raw cache limit, bucket file count and byte count with local state. no-fixed-sleep: Waits for the storage queue's rounds and the start's restore (storageSettled, storageHydrated) instead of polling with sleeps."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Read the health response directly and compare its raw cache limit, bucket file count and byte count with local state. no-fixed-sleep: Waits up to 5 s for the expected bucket request (fake S3 answered events, tests/helpers/within.ts), then for the queue's round (storageSettled), and for the start's restore (storageHydrated) instead of polling with sleeps; no explicit kick, so the queue's own wake-up is tested."
     },
     {
       "from": "tests/study-hidden-filter.test.ts",
@@ -49426,7 +49426,7 @@
       "to": [
         "tests/storage.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits for the storage queue's rounds (storageSettled) instead of polling with sleeps."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits up to 5 s for the expected bucket request (tests/helpers/within.ts), then for the queue's round (storageSettled) instead of polling with sleeps; only the manual retry kicks the queue, so the trigger's wake-up is tested."
     },
     {
       "from": "tests/tls-trust.test.ts",
@@ -54678,7 +54678,7 @@
       "to": [
         "tests/db-driver.test.ts"
       ],
-      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock, the next turn on SQLite."
+      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite."
     },
     {
       "from": "tests/number-unit.test.ts",

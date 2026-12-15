@@ -204,6 +204,7 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   await expect(page.locator("article.page-content[data-revalidating]")).toHaveCount(0);
   info.annotations.push({ type: "time to content (ms)", description: `not kept ${(await cold).ms}, kept ${warm}` });
   console.log(`[ux-feel ${info.project.name}] time to content: not kept ${(await cold).ms} ms (held until the spec answered), revisit from cache ${warm} ms`);
+  expect(warm).toBeLessThan(1500);
   expect(errors).toEqual([]);
 });
 

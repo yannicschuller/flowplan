@@ -4490,7 +4490,7 @@
     },
     "tests/browser/ux-feel.spec.ts": {
       "upstream": "8433cb032e3ba6f690f06d3302aea41344c88001",
-      "fork": "feb7f24316d5bae20c45febe2ad3ade01c82f5c9"
+      "fork": "df8b0326cae62daf487f1b9c6ca4fe5b0187f112"
     },
     "tests/browser/version-history.spec.ts": {
       "upstream": "8fdfb52f73f9c52da4938d1f18f520b39b524eab",
@@ -4914,7 +4914,7 @@
     },
     "tests/cluster.test.ts": {
       "upstream": "3d5a74fa017cd48a0f53ec83c10e02cd5486d581",
-      "fork": "e91b807fcb93577e4778034591f8ca674e4c8ec6"
+      "fork": "2a5f04d1614c4b223723e4d6f13f6a53c3ec4fa7"
     },
     "tests/code-block-extras.test.ts": {
       "upstream": "e26d51cc275bd9b84f2ae6fd3aad74b2407767d7",
@@ -5130,7 +5130,7 @@
     },
     "tests/db-driver.test.ts": {
       "upstream": "decc43be2c6e81032e8a264f94564c6265a53485",
-      "fork": "c871cc3478248c124d8e081085c41fa8bc9bcf85"
+      "fork": "de754313ac673b59015686647084bc1f7bf8ce89"
     },
     "tests/db-indexes-383.test.ts": {
       "upstream": "50f8c75ef44ac390713dbfbb725819572351ba7f",
@@ -6350,7 +6350,7 @@
     },
     "tests/native-memory-1054.test.ts": {
       "upstream": "b6df4aa1f54eccde8d63bbbd3b913a8906b38806",
-      "fork": "3d00dcf4e80dbb5b7290ccbac019530f001f42e4"
+      "fork": "76cf3ffc09f3611eb58358927c5ff55d6b04bb5a"
     },
     "tests/nested-tags-1045.test.ts": {
       "upstream": "1f216ee56c54a6991a0c6daa094d2e4e098379fe",
@@ -7282,7 +7282,7 @@
     },
     "tests/storage-local-cache.test.ts": {
       "upstream": "0a5daad405b2ee6136608e6004afc6bcf83c3b7c",
-      "fork": "20ede5bd3c62bd8f4279ff8c0711e0f0385e5fac"
+      "fork": "86ede10a70e0d25a184f8678b30aeb5d0d868cad"
     },
     "tests/storage-other-tables.test.ts": {
       "upstream": "40e14f584fe2ce4f2de15a86d4430870e3888957",
@@ -7294,7 +7294,7 @@
     },
     "tests/storage.test.ts": {
       "upstream": "e18a3aa123a3d3a1b23e4fe3f947230e6292cf24",
-      "fork": "e809037ddccff35435936585c1815ef40984bde1"
+      "fork": "6c82acb19924ac43dc69bd0fcea7115f338de1aa"
     },
     "tests/study-ai.test.ts": {
       "upstream": "3d6015e49ab1fc40ac4ecc8e8e082a06baf230c7",
