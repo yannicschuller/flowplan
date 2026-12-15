@@ -45,6 +45,34 @@ RUN --mount=type=cache,target=/root/.cache/drawio node scripts/drawio-fetch.mjs 
   && chmod -R a+rX /out/drawio
 # Per target platform, still without emulation: packages built for another
 # CPU are swapped for their twin of the target (e.g. sharp for arm64).
+# Noto Sans CJK, Simplified and Traditional Chinese, Regular and Bold
+# (#1207): the PDF files made on the server (lib/workers/typst-child.mjs)
+# set Chinese text (and Japanese kana and kanji, in Chinese glyph forms)
+# with them instead of leaving it out; Korean Hangul is not in these
+# subsets. The region-specific subset OTFs of the release Sans2.004 of
+# notofonts/noto-cjk (SIL Open Font License 1.1, the licence goes along),
+# the archives and the four fonts checked by their SHA-256. About 28 MB.
+# Fonts are the same for every platform: fetched once, on the build
+# machine, in a stage of its own (no curl in the image).
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS cjkfonts
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
+  && base=https://github.com/notofonts/noto-cjk/releases/download/Sans2.004 \
+  && mkdir -p /tmp/noto /out/noto-cjk && cd /tmp/noto \
+  && curl -fsSL --retry 3 -o sc.zip "$base/18_NotoSansSC.zip" \
+  && curl -fsSL --retry 3 -o tc.zip "$base/19_NotoSansTC.zip" \
+  && printf '%s  %s\n' \
+       4d107c09ada479d3e48b6e78c83835773cbd9214bf6e12cdb7b60f8e068292ec sc.zip \
+       fbbcb216be8056a436c7ec142847f302bb1932d07bdad8b322f4953a389d7cbc tc.zip | sha256sum -c - \
+  && unzip -q -j sc.zip NotoSansSC-Regular.otf NotoSansSC-Bold.otf LICENSE -d /out/noto-cjk \
+  && unzip -q -j tc.zip NotoSansTC-Regular.otf NotoSansTC-Bold.otf -d /out/noto-cjk \
+  && cd /out/noto-cjk \
+  && printf '%s  %s\n' \
+       faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9 NotoSansSC-Regular.otf \
+       c6cb5a93abaa9edc8ee7463b7ebb7f42d618d40e6ed2f7a5371c97b0b64767c0 NotoSansSC-Bold.otf \
+       5bab0cb3c1cf89dde07c4a95a4054b195afbcfe784d69d75c340780712237537 NotoSansTC-Regular.otf \
+       55420b259eb119bf5f2a0aadba10cf9d736c12d64ab93e78546d69ef5f43558b NotoSansTC-Bold.otf | sha256sum -c - \
+  && grep -q "SIL Open Font License" LICENSE \
+  && chmod 644 /out/noto-cjk/* && rm -rf /tmp/noto
 FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS standalone
 ARG TARGETARCH
 COPY --from=build /app/.next/standalone /out
@@ -160,6 +188,8 @@ COPY --from=build --chown=node:node /app/public ./public
 # The shipped draw.io (lib/drawio-bundle.ts reads /app/vendor/drawio), owned
 # by root and read-only for the app like its code.
 COPY --from=drawio /out/drawio ./vendor/drawio
+# The CJK fonts of the server's PDF files (stage "cjkfonts"), root-owned too.
+COPY --from=cjkfonts /out/noto-cjk ./vendor/fonts/noto-cjk
 # The curated release notes for "Neu in Flowplan" (#223; next.config.ts also
 # traces them into the standalone output).
 COPY --from=build --chown=node:node /app/release-notes ./release-notes

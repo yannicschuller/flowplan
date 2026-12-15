@@ -301,3 +301,17 @@ test("the messages are in English too", () => {
   ])
     assert.notEqual(englishMessage(message), message, message);
 });
+
+test("CJK fonts (#1207): the preamble names Noto Sans SC/TC after the Latin fonts (TC first for zh-Hant); without the files the PDF still compiles", async () => {
+  const { withContentLocale } = await import("../lib/content-locale");
+  const de = typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A");
+  assert.match(de, /set text\(font: \("Libertinus Serif", "Liberation Sans", "Noto Sans SC", "Noto Sans TC", "DejaVu Sans Mono"\)/);
+  assert.match(de, /show heading: set text\(font: \("Liberation Sans", "Liberation Sans", "Noto Sans SC", "Noto Sans TC"\)\)/);
+  const hant = withContentLocale("zh-Hant", () => typstPreamble(DEFAULT_PRINT_OPTIONS, "T", "A"));
+  assert.match(hant, /"Noto Sans TC", "Noto Sans SC"/);
+  assert.match(hant, /region: "TW"/);
+  // In the tests the fonts are not there (vendor/fonts/noto-cjk is the
+  // image's): the names are skipped, Chinese text does not fail the PDF.
+  const compiled = await compileTypst({ main: `${de}\n\n${typstText("会议纪要 會議紀要")}`, files: [] });
+  assert.ok(compiled.pages >= 1);
+});
