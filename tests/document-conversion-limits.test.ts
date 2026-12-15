@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { Window } from "happy-dom";
 import { DOMParser as SchemaParser } from "@tiptap/pm/model";
 import type { Identity } from "../lib/types";
@@ -51,6 +53,16 @@ async function longestGap<T>(work: () => Promise<T>) {
     clearInterval(timer);
   }
 }
+// V8's full collection without --expose-gc on the test runner's command
+// line: with the flag set now, a new context gets its gc().
+const collectGarbage = (() => {
+  try {
+    setFlagsFromString("--expose-gc");
+    return runInNewContext("gc") as () => void;
+  } catch {
+    return () => {};
+  }
+})();
 const pageCount = async (spaceId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE space_id=?", spaceId))!.n);
 
 test("htmlJson gives what ProseMirror gives on a fresh DOM, also for long lists a parse rule changes", () => {
@@ -166,23 +178,36 @@ test("an import of a note with many embeds within the limits keeps the event loo
 // Last: it leaves a large heap behind, whose collection would count as
 // a gap of the tests above.
 test("htmlJson's time grows in proportion to the number of blocks", () => {
-  const time = (n: number) => {
-    const html = "<p>w</p>".repeat(n);
-    htmlJson(html);
-    // Best of four: a busy CI runner or a collection of the large heap can
-    // slow one run by half, which alone crossed the bound (8x blocks, 11.5x time).
-    let best = Infinity;
-    for (let i = 0; i < 4; i++) {
-      const t0 = performance.now();
-      htmlJson(html);
-      best = Math.min(best, performance.now() - t0);
-    }
-    return best;
+  // Eight conversions of 8,000 blocks against one of 64,000: the same work
+  // when the time is linear, and the two measurements about as long. They
+  // take turns, so a busy runner (six test files at a time) slows both alike;
+  // before, the short runs of 8,000 blocks found quiet moments that runs of
+  // seconds could not (on CI 8,000 blocks 506 ms, 64,000 blocks 6171 ms:
+  // 12.2 times, where a quiet machine gives 7–9.5). The time counted is the
+  // process's CPU time (the collector's threads included), not the wall
+  // clock, which also counts the time other processes had the core; and each
+  // measurement starts on a collected heap, not on the garbage of the last.
+  const smallHtml = "<p>w</p>".repeat(8000),
+    largeHtml = "<p>w</p>".repeat(64000);
+  const cpuTime = (work: () => void) => {
+    collectGarbage();
+    const start = process.cpuUsage();
+    work();
+    const { user, system } = process.cpuUsage(start);
+    return (user + system) / 1000;
   };
-  time(2000);
-  const small = time(8000),
-    large = time(64000);
-  // Eight times the blocks: some eight times the time (it was 14–16 times,
-  // the square showing; 64,000 blocks took over 5 s instead of 2).
-  assert.ok(large < small * 11, `8,000 blocks ${small.toFixed(0)} ms, 64,000 blocks ${large.toFixed(0)} ms`);
+  htmlJson(smallHtml);
+  htmlJson(largeHtml);
+  let small = Infinity,
+    large = Infinity;
+  for (let i = 0; i < 3; i++) {
+    small = Math.min(small, cpuTime(() => Array.from({ length: 8 }, () => htmlJson(smallHtml))));
+    large = Math.min(large, cpuTime(() => htmlJson(largeHtml)));
+  }
+  // The same time, give or take (1.1–1.2 here, also next to other test
+  // files); the bound is the 11 times of before over eight. The square showed
+  // as 1.75–2 times (14–16 times the time for eight times the blocks, 64,000
+  // blocks over 5 s instead of 2); happy-dom's own sibling lookup and removal
+  // back in place give 2 to 2.4.
+  assert.ok(large < small * 1.375, `8 × 8,000 blocks ${small.toFixed(0)} ms, 64,000 blocks ${large.toFixed(0)} ms of CPU time`);
 });
