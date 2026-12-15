@@ -28,7 +28,7 @@ Annotations on a PDF belong to its file: if one file of a group has annotations,
 
 If you upload a file that already exists in the workspace with the same name and content and that you can read, it isn't stored a second time: the existing file is used. Attachments of comments and PDFs (because of their annotations) are always stored on their own.
 
-## Renaming files {since=0.14.4}
+## Renaming files {since=0.15.0}
 
 Give an uploaded file a better name – a PDF called `scan-0042.pdf`, say, becomes **Booking confirmation.pdf** – without downloading and uploading it again. **Rename** is in these places:
 

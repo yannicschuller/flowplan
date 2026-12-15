@@ -9,6 +9,7 @@ import { serverMessage } from "@/lib/server-message";
 import { reveal } from "@/lib/motion";
 import { nativeScan, nativeScanAvailable } from "@/lib/native-app";
 import { useLocale, useT } from "./i18n";
+import { layerHost } from "./layer-host";
 import { MentionPicker, linkJournalDay, type MentionChoice, type ReferenceOptionProps } from "./mention-picker";
 import { DateChipDialog } from "./date-chip-dialog";
 import { DATE_CHIP, DateChip, chipValue } from "@/lib/date-chip-node";
@@ -3092,13 +3093,8 @@ export default function DocumentEditor({
     if (slash?.mode === "inline" && slash.query && !slashMatches.length)
       setSlash(null);
   }, [slash, slashMatches.length]);
-  // The menu stays next to the text while the page scrolls.
-  useEffect(() => {
-    if (!slash) return;
-    const follow = () => setTick((t) => t + 1);
-    window.addEventListener("scroll", follow, true);
-    return () => window.removeEventListener("scroll", follow, true);
-  }, [slash]);
+  // While the page scrolls the menu follows the "/" on its own
+  // (components/slash-menu.tsx, #1189) – the editor does not render again.
   let slashAnchor: { left: number; top: number; bottom: number } | null =
     null;
   if (slash && editor && !editor.isDestroyed)
@@ -4328,6 +4324,7 @@ export default function DocumentEditor({
               return null;
             }
           }}
+          scrollAnchor={editor && !editor.isDestroyed ? editor.view.dom : null}
           search={slash.mode === "button" ? slash.query : undefined}
           focusSearch={!slash.touch}
           parent={slashParent}
@@ -4362,9 +4359,7 @@ export default function DocumentEditor({
           onPick={(index) => slashPick.current(index)}
           onHover={setSlashActive}
           onClose={() => setSlash(null)}
-          container={
-            editor?.view.dom.closest<HTMLElement>('[role="dialog"]') || null
-          }
+          container={editor && !editor.isDestroyed ? layerHost(editor.view.dom) : null}
         />
       )}
       <EmojiSuggest suggest={emojiSuggest} />

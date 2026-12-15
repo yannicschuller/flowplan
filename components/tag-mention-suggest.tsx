@@ -18,8 +18,10 @@ import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { Plus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { layerHost } from "./layer-host";
 import { TagSymbol } from "./tag-symbol";
 import { placeAtCaret } from "@/lib/caret-popover";
+import { followScroll, stopFollowing } from "@/lib/scroll-follow";
 import { popoverArea } from "./slash-menu";
 import { TAG_MENTION, tagChoices, tagTriggerAt, type TagTrigger } from "@/lib/tag-mention";
 import type { PageTag } from "@/lib/page-properties";
@@ -166,7 +168,7 @@ export function TagSuggest({
 }) {
   const { controller, trigger } = suggest;
   if (!trigger) return null;
-  const container = controller.view?.dom.closest<HTMLElement>('[role="dialog"]') || null;
+  const container = controller.view ? layerHost(controller.view.dom) : null;
   return <TagSuggestMenu controller={controller} trigger={trigger} tags={tags} createTags={createTags} create={create} container={container} />;
 }
 
@@ -262,7 +264,13 @@ function TagSuggestMenu({
     el.style.maxHeight = `${place.maxHeight}px`;
     el.style.left = `${Math.max(8, Math.min(caret.left, window.innerWidth - el.offsetWidth - 8))}px`;
     el.style.top = `${place.top}px`;
+    // From there it moves with the text while the page scrolls (#1189).
+    followScroll(el, view.dom);
   });
+  useLayoutEffect(() => {
+    const el = box.current;
+    return () => stopFollowing(el);
+  }, [count]);
   if (!count) return null;
   return createPortal(
     <div

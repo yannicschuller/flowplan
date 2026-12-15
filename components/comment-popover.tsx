@@ -21,6 +21,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import type { Editor } from "@tiptap/core";
 import { X } from "@phosphor-icons/react";
 import { COMMENT_SHEET_MAX_WIDTH, placeCommentPopover, placeFixed, unionBox, visibleViewport } from "@/lib/comment-popover-layout";
+import { stopFollowing } from "@/lib/scroll-follow";
 import { addBackCloser } from "@/lib/app-back";
 import { prefersReducedMotion } from "@/lib/motion";
 import { SHEET_HANDLE, useSheetDrag } from "./sheet-drag";
@@ -76,6 +77,7 @@ export default function CommentPopover({
     if (!el || editor.isDestroyed) return;
     const view = visibleViewport();
     if (sheet) {
+      stopFollowing(el);
       // On the keyboard: the sheet's bottom where the visible area ends.
       el.style.setProperty("--sheet-bottom", `${Math.max(0, Math.round(window.innerHeight - view.bottom))}px`);
       el.style.setProperty("--sheet-height", `${Math.round(view.bottom - view.top)}px`);
@@ -88,7 +90,8 @@ export default function CommentPopover({
     const p = placeCommentPopover({ passage, text: editor.view.dom.getBoundingClientRect(), size, viewport: view });
     el.dataset.side = p.side;
     el.style.setProperty("--popover-max-height", `${Math.round(p.maxHeight)}px`);
-    placeFixed(el, p.left, p.top);
+    // From there it moves with the text while the page scrolls (#1189).
+    placeFixed(el, p.left, p.top, editor.view.dom);
   };
   const schedule = useRef(() => {
     cancelAnimationFrame(frame.current);
@@ -98,6 +101,10 @@ export default function CommentPopover({
   useLayoutEffect(() => {
     place.current();
   }, [id, sheet]);
+  useLayoutEffect(() => {
+    const el = root.current;
+    return () => stopFollowing(el);
+  }, []);
   useEffect(() => {
     const again = schedule.current;
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(again);

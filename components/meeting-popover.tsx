@@ -13,6 +13,7 @@ import { Modal } from "./ui";
 import { usePhone } from "./block-menu";
 import { safeInsets } from "./safe-area";
 import { escapeForLayer, layerHost } from "./layer-host";
+import { sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 
 export function AnchoredPopover({
   anchor,
@@ -35,11 +36,14 @@ export function AnchoredPopover({
   // Below the anchor from the first render on (fields inside that measure
   // where they are, a select's list, see the right place); adjusted once the
   // panel's size is known.
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(() => {
+  // `scroll`: the containers around the anchor when it was measured; the
+  // panel moves with them from there in the same frame (#1189).
+  const [place, setPlace] = useState<{ left: number; top: number; scroll: ScrollSnapshot } | null>(() => {
     if (!anchor?.isConnected) return null;
     const box = anchor.getBoundingClientRect();
-    return { left: Math.max(8, box.left), top: box.bottom + 4 };
+    return { left: Math.max(8, box.left), top: box.bottom + 4, scroll: scrollSnapshot(anchor) };
   });
+  useFollowScroll(panel, phone ? null : place?.scroll);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -55,7 +59,10 @@ export function AnchoredPopover({
       const left = Math.max(8 + safe.left, Math.min(box.left, window.innerWidth - width - 8 - safe.right));
       let top = box.bottom + 4;
       if (top + height > window.innerHeight - 8 - safe.bottom && box.top - height - 4 >= 8 + safe.top) top = box.top - height - 4;
-      setPlace((current) => (current && Math.abs(current.left - left) < 1 && Math.abs(current.top - top) < 1 ? current : { left, top }));
+      const scroll = scrollSnapshot(anchor);
+      setPlace((current) =>
+        current && Math.abs(current.left - left) < 1 && Math.abs(current.top - top) < 1 && sameSnapshot(current.scroll, scroll) ? current : { left, top, scroll },
+      );
     };
     position();
     // The content changes its height (a search narrows the list).
@@ -77,7 +84,9 @@ export function AnchoredPopover({
       if (panel.current?.contains(target) || anchor?.contains(target)) return;
       // The list of a select or search inside the panel goes to the
       // dialog or the window, outside the panel.
-      if (target instanceof Element && target.closest(".fp-select-list, [data-radix-popper-content-wrapper]")) return;
+      // So does a date picker or a suggestion list opened from it, beside it
+      // while it moves with the page (components/layer-host.ts).
+      if (target instanceof Element && target.closest(".fp-select-list, [data-radix-popper-content-wrapper], .date-picker-popover, [role=listbox]")) return;
       close.current("away");
     };
     document.addEventListener("pointerdown", away, true);

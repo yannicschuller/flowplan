@@ -45,8 +45,8 @@ An opened meeting shows a card at the top with the title, the time, the time zon
 - **Members** answer in the meeting with **Accept**, **Maybe** or **Decline**. The reminder comes as a notification; a click opens the meeting.
 - **People without an account** use the **Respond** button in their e-mail. The page shows the title, the time, the agenda and the organiser's name – nothing about the others invited – and takes the answer only with a click, so a mail program that opens links in advance answers nothing. The link is signed, lasts until a week after the meeting and stops working once the person is uninvited or the meeting is deleted.
 - **Join** opens the meeting's call ([Calls](/calls)) – with the [device check](/calls#before-you-join-the-device-check) first. {since=0.14.0} the organiser, everyone invited who did not decline and whoever manages the meeting speak with audio, video and screen.
-- **Longer than planned:** when the call runs past the planned end, the meeting stays under **Meetings** and in the **Calendar** tab with **Live** and **Join** until the call ends. {since=0.14.4}
-- **On another device:** when you are already in the call on one device, your other devices show **You are in a call on another device** at the top with **Join here** – then you choose as usual whether the device joins as well or takes over ([On more than one device](/calls#on-more-than-one-device)). {since=0.14.4}
+- **Longer than planned:** when the call runs past the planned end, the meeting stays under **Meetings** and in the **Calendar** tab with **Live** and **Join** until the call ends. {since=0.15.0}
+- **On another device:** when you are already in the call on one device, your other devices show **You are in a call on another device** at the top with **Join here** – then you choose as usual whether the device joins as well or takes over ([On more than one device](/calls#on-more-than-one-device)). {since=0.15.0}
 
 While a meeting you accepted (or organise) runs, Flowplan shows you as **in a meeting** ([presence](/chat#presence-and-status)) – only that, never which meeting.
 
