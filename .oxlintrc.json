@@ -518,7 +518,7 @@
     "anti-slop/no-conditional-empty-object-spread": "error",
     "anti-slop/no-empty-catch-handler": "error",
     "anti-slop/no-fixed-sleep": "error",
-    "anti-slop/no-flake-masking": "warn",
+    "anti-slop/no-flake-masking": "error",
     "anti-slop/no-known-value-widening": "error",
     "anti-slop/no-module-mocking": "error",
     "anti-slop/no-month-day-format": "error",
