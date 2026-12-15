@@ -145,7 +145,8 @@ export function CellPopover({
       else target.blur();
       close();
     } else if (e.key === "Tab") {
-      const inside = shownFocusable(box.current!);
+      // Not the days of a calendar grid that only the arrow keys reach (#1137).
+      const inside = shownFocusable(box.current!).filter((el) => el.tabIndex >= 0);
       const edge = e.shiftKey ? inside[0] : inside.at(-1);
       if (target !== edge) return;
       e.preventDefault();
