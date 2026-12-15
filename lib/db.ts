@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 205;
+export const SCHEMA_VERSION = 206;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1976,6 +1976,8 @@ function migrate(d: DatabaseSync) {
   // Schema 205 – instance and workspace branding and domain branding
   // profiles (#1127, lib/branding.ts): brandings and branding_assets.
   migrateBranding(d);
+  // Schema 206 – PDF templates (#1206, lib/pdf-templates.ts): pdf_templates.
+  migratePdfTemplates(d);
   // The search of a database's records (#1170, lib/cell-search.ts): the
   // text of every cell in cell_search. An older version leaves it alone and
   // the index catches up from row_changes (schema 196), so no new number.
@@ -3692,6 +3694,16 @@ export function migrateRequesterKnown(d: DatabaseSync) {
 export function migrateBranding(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS brandings(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('instance','workspace','host')),workspace_id TEXT UNIQUE REFERENCES workspaces(id) ON DELETE CASCADE,host TEXT UNIQUE,settings TEXT NOT NULL DEFAULT '{}',updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS branding_assets(branding_id TEXT NOT NULL REFERENCES brandings(id) ON DELETE CASCADE,slot TEXT NOT NULL,mime TEXT NOT NULL,data BLOB NOT NULL,version TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(branding_id,slot));`);
+}
+// Schema 206 – PDF templates (#1206, lib/pdf-templates.ts): Typst templates
+// of a workspace (database_id NULL) or of one database, with their name,
+// their Typst source, their logo ('' none, 'workspace' the workspace's logo,
+// or /api/files/<id> – shown only to whoever may read that file) and
+// whether they are the database's default. Removed with the workspace or
+// the database.
+export function migratePdfTemplates(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS pdf_templates(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,database_id TEXT REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,source TEXT NOT NULL,logo TEXT NOT NULL DEFAULT '',is_default INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS pdf_templates_scope ON pdf_templates(workspace_id,database_id);`);
 }
 // The text of a database's cells for its search (#1170, lib/cell-search.ts):
 // one entry per record, `text` the texts of its cells lower case (as the

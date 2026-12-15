@@ -87,7 +87,19 @@ export type ExportPage = {
   body?: string;
   properties?: { name: string; value: string }[];
   tags?: string[];
+  // With `meta`, a record's properties as data for PDF templates (#1206):
+  // every readable property in the record page's order with its text and
+  // its value (lib/pdf-template-data.ts), its running number and times.
+  cells?: ExportCell[];
+  number?: number | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
+// A property as data: `value` is JSON – a number, text, ISO date, boolean,
+// a list of options, people as names, related records as { id, title }
+// as { id, title, database } (only those the person may read), files as
+// { name, url }.
+export type ExportCell = { id: string; name: string; type: string; text: string; value: unknown; isTitle?: boolean };
 export type ExportFileInfo = { id: string; name: string; mime: string; ext: string };
 export type ExportFile = ExportFileInfo & { bytes: Buffer };
 export type ExportContent = {
@@ -399,9 +411,10 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       const computed = computedCells(row, fields, related.related, related.relatedSchemas);
       const title = cellText(computed[fields[0].id]) || recordWord();
       const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members));
+      const data = options.meta ? await mapAsync(fields, async (field, index) => ({ id: field.id, name: field.name, type: field.type, text: values[index], value: await propertyValue(computed[field.id], field, related, members), isTitle: index === 0 })) : [];
       const content = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "";
       const body = content.trimStart().startsWith("<") ? await expandPageBlocks(user, page, await expand(page, content)) : content ? `<p>${escaped(content)}</p>` : "";
-      return { row, title, values, body };
+      return { row, title, values, data, body };
     });
     const cell = (text: string) => escaped(text).replace(/\n/g, "<br>");
     let html = "";
@@ -428,6 +441,10 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
         rowId: record.row.id,
         body: record.body,
         properties: listed.filter((field) => field.id !== fields[0]?.id).map((field) => ({ name: field.name, value: field.value })),
+        cells: listed.map((field) => record.data.find((cell) => cell.id === field.id)!).filter(Boolean),
+        number: record.row.number ?? null,
+        createdAt: sqlTimestampToIso(record.row.created_at) as string | null,
+        updatedAt: sqlTimestampToIso(record.row.updated_at) as string | null,
       };
     };
     if (options.rowId) {
@@ -449,6 +466,42 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     return page && !locked.has(page.id) ? (await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {})) : null;
   };
   return { root, space, name, pages, fileInfo, file, readable, pageUrl, boardSvg, ink };
+}
+
+// A property as data (#1206): what propertyText() shows, as JSON values.
+async function propertyValue(
+  value: unknown,
+  field: Field,
+  data: { related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> },
+  members: Map<string, string>,
+): Promise<unknown> {
+  const values = Array.isArray(value) ? value : value === null || value === undefined || value === "" ? [] : [value];
+  if (value === "#ACCESS") return null;
+  if (field.type === "relation") {
+    const target = field.relationPage || "",
+      available = data.related[target],
+      titleField = data.relatedSchemas[target]?.[0]?.id || "title";
+    if (!available) return [];
+    return values
+      .map((id) => available.find((row) => row.id === String(id)))
+      .filter((row): row is Row => !!row)
+      .map((row) => ({ id: row.id, title: cellText(row.cells[titleField]) || recordWord(), database: target }));
+  }
+  if (["person", "created_by", "updated_by"].includes(field.type)) return values.map((id) => members.get(String(id))).filter((name): name is string => !!name);
+  if (field.type === "files")
+    return await mapAsync(fileUrls(value), async (raw) => {
+      const id = fileId(raw);
+      const file = id ? await one<{ name: string }>("SELECT name FROM files WHERE id=?", id) : null;
+      return { name: id ? file?.name || "" : raw, url: raw };
+    });
+  if (field.type === "checkbox") return !!value;
+  if (field.type === "created_at" || field.type === "updated_at") return sqlTimestampToIso(value) ?? null;
+  if (field.type === "multiselect") return values.map(String);
+  if (field.type === "checklist") return (values as { text?: string; done?: boolean }[]).map((item) => ({ text: String(item?.text || ""), done: !!item?.done }));
+  if (value === undefined) return null;
+  // Numbers, texts, dates, selects, formulas and rollups as computed – only
+  // plain JSON.
+  return JSON.parse(JSON.stringify(value ?? null));
 }
 
 // A property as plain text, like the Markdown export shows it.
