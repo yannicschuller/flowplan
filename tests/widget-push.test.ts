@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createDecipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, randomUUID, type KeyObject } from "node:crypto";
 import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widget-push-"));
@@ -20,7 +20,7 @@ const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { flushPushQueue } = await import("../lib/push");
 const devices = await import("../lib/mobile-devices");
-const { flushWidgetPushes, expandWidgetMarks, WIDGET_PUSH_DEBOUNCE_MS, WIDGET_PUSH_INTERVAL_MS } = await import("../lib/widget-push");
+const { flushWidgetPushes, expandWidgetMarks, widgetPushWaiting, WIDGET_PUSH_DEBOUNCE_MS, WIDGET_PUSH_INTERVAL_MS, WIDGET_PUSH_INTERVAL_ANDROID_MS } = await import("../lib/widget-push");
 const { mySessions } = await import("../lib/my-sessions");
 const route = await import("../app/api/mobile/[action]/handler");
 import type { RelayMessage, RelayResult } from "../lib/push-relay";
@@ -274,4 +274,108 @@ test("two profiles on one phone share its widget token: one push, one budget", a
   const gone = recorder(() => ({ status: "gone" }));
   assert.equal(await flushWidgetPushes(gone.send, now + 2 * WIDGET_PUSH_INTERVAL_MS), 1);
   assert.equal(await one("SELECT 1 FROM mobile_widget_push WHERE device_id IN (?,?)", ...both), undefined);
+});
+
+// ---- Android (#1147): the notification registration carries the widget push ----
+
+const INSTANCE = "https://app.example.test";
+const rawX = (key: KeyObject) => Buffer.from(key.export({ format: "jwk" }).x as string, "base64url");
+function deviceKeys() {
+  const { privateKey, publicKey } = generateKeyPairSync("x25519");
+  return { privateKey, publicKey: rawX(publicKey).toString("base64url") };
+}
+// PROTOCOL §4, as the app opens it.
+function decrypt(devicePrivate: KeyObject, payload: string) {
+  const bytes = Buffer.from(payload, "base64url");
+  const ePublic = bytes.subarray(1, 33),
+    nonce = bytes.subarray(33, 45),
+    ct = bytes.subarray(45, bytes.length - 16),
+    tag = bytes.subarray(bytes.length - 16);
+  const shared = diffieHellman({ privateKey: devicePrivate, publicKey: createPublicKey({ key: { kty: "OKP", crv: "X25519", x: ePublic.toString("base64url") }, format: "jwk" }) });
+  const info = Buffer.from(`flowplan-push-v1\n${INSTANCE}`, "utf8");
+  const key = Buffer.from(hkdfSync("sha256", shared, Buffer.concat([ePublic, rawX(createPublicKey(devicePrivate))]), info, 32));
+  const decipher = createDecipheriv("aes-256-gcm", key, nonce);
+  decipher.setAAD(info);
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ct), decipher.final()]).toString("utf8");
+}
+
+test("Android: widget pushes switched on through the notification registration, sent as an encrypted background message, 2-minute budget", async () => {
+  await reset();
+  const fay = await account("wp-android");
+  const keys = deviceKeys();
+  const push = relayToken();
+  const installationId = randomUUID();
+  const ctx = { params: Promise.resolve({ action: "widget-push" }) };
+  const post = async (deviceToken: string, body: unknown) =>
+    await route.POST(new Request("http://localhost/api/mobile/widget-push", { method: "POST", headers: { authorization: bearer(deviceToken) }, body: JSON.stringify(body) }), ctx);
+
+  // Without a relay registration for notifications: refused with a reason.
+  const bare = await registerMobileDevice(fay.user, fay.token, { installationId, platform: "android" });
+  assert.deepEqual(await (await post(bare.deviceToken, { platform: "android" })).json(), {
+    ok: false,
+    widgetPush: false,
+    pushRelay: { version: 1, url: RELAY, instance: INSTANCE },
+    reason: "registration",
+  });
+  // Registered with the relay: on by the endpoint ({ platform: "android" }).
+  const registered = await registerMobileDevice(fay.user, fay.token, { installationId, platform: "android", relayToken: push, publicKey: keys.publicKey });
+  assert.equal(registered.widgetPush, false);
+  const on = await post(registered.deviceToken, { platform: "android", relayUrl: RELAY });
+  assert.deepEqual(await on.json(), { ok: true, widgetPush: true, pushRelay: { version: 1, url: RELAY, instance: INSTANCE } });
+  // Another relay token than the registration's: refused; an iPhone's
+  // installation cannot ask for it.
+  assert.equal(((await (await post(registered.deviceToken, { platform: "android", relayToken: relayToken() })).json()) as { reason: string }).reason, "registration");
+  const iphone = await registerMobileDevice(fay.user, fay.token, { installationId: randomUUID(), platform: "ios" });
+  assert.equal(((await (await post(iphone.deviceToken, { platform: "android" })).json()) as { reason: string }).reason, "platform");
+  await run("DELETE FROM mobile_devices WHERE installation_id<>? AND user_id=?", installationId, fay.user.id);
+
+  // A renewal with a new relay token keeps it on, with the new token.
+  const renewedToken = relayToken();
+  const renewed = await registerMobileDevice(fay.user, fay.token, { installationId, platform: "android", relayToken: renewedToken, publicKey: keys.publicKey });
+  assert.equal(renewed.widgetPush, true);
+
+  // A change: one background message to the registration, nothing to read
+  // but that the widgets should reload.
+  await run("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)", id(), fay.user.id, "Hello");
+  const t0 = Number((await one<{ at: number }>("SELECT at FROM widget_push_dirty WHERE scope='u' AND key=?", fay.user.id))!.at);
+  const relay = recorder();
+  const t1 = t0 + WIDGET_PUSH_DEBOUNCE_MS + 1;
+  assert.equal(await flushWidgetPushes(relay.send, t1), 1);
+  const [message] = relay.sent;
+  assert.deepEqual({ ...message, payload: undefined }, { to: renewedToken, type: "background", payload: undefined, category: null, collapseId: "widgets", badge: null, priority: "normal", ttl: 3600, liveActivity: null });
+  const plain = JSON.parse(decrypt(keys.privateKey, message.payload!));
+  assert.deepEqual(plain.data, { type: "widgets" });
+  assert.equal(plain.body, "");
+  assert.equal(plain.url, null);
+  assert.ok(!JSON.stringify(plain).includes("Hello"));
+  // The Android budget: 2 minutes (not iOS's 5).
+  assert.ok(WIDGET_PUSH_INTERVAL_ANDROID_MS < WIDGET_PUSH_INTERVAL_MS);
+  await run("INSERT INTO widget_push_dirty(scope,key,at) VALUES('u',?,?)", fay.user.id, t1);
+  const t2 = t1 + WIDGET_PUSH_DEBOUNCE_MS;
+  assert.equal(await flushWidgetPushes(relay.send, t2), 0);
+  assert.equal(await widgetPushWaiting(t2), false);
+  assert.equal(await widgetPushWaiting(t1 + WIDGET_PUSH_INTERVAL_ANDROID_MS), true);
+  assert.equal(await flushWidgetPushes(relay.send, t1 + WIDGET_PUSH_INTERVAL_ANDROID_MS), 1);
+
+  // The relay drops the registration ("gone"): the widget push goes; the
+  // notification part is left to the notification queue.
+  await run("INSERT INTO widget_push_dirty(scope,key,at) VALUES('u',?,?)", fay.user.id, t1 + WIDGET_PUSH_INTERVAL_ANDROID_MS);
+  const gone = recorder(() => ({ status: "gone" }));
+  assert.equal(await flushWidgetPushes(gone.send, t1 + 3 * WIDGET_PUSH_INTERVAL_ANDROID_MS), 1);
+  assert.equal(await one("SELECT 1 FROM mobile_widget_push WHERE device_id=?", await deviceOf(fay.user.id)), undefined);
+
+  // Off again: relayToken null (or DELETE).
+  await post(renewed.deviceToken, { platform: "android" });
+  assert.deepEqual(await (await post(renewed.deviceToken, { platform: "android", relayToken: null })).json(), { ok: true, widgetPush: false, pushRelay: { version: 1, url: RELAY, instance: INSTANCE } });
+  // At registration: `widgetPush: { platform: "android" }`.
+  const atRegistration = await registerMobileDevice(fay.user, fay.token, { installationId, platform: "android", relayToken: relayToken(), publicKey: keys.publicKey, widgetPush: { platform: "android" } });
+  assert.equal(atRegistration.widgetPush, true);
+  // Its relay registration gone meanwhile: nothing is sent, the widget push goes.
+  await run("DELETE FROM mobile_push_relay WHERE device_id=?", await deviceOf(fay.user.id));
+  await run("INSERT INTO widget_push_dirty(scope,key,at) VALUES('u',?,?)", fay.user.id, 1000);
+  const none = recorder();
+  assert.equal(await flushWidgetPushes(none.send, Date.now() + WIDGET_PUSH_INTERVAL_MS), 0);
+  assert.equal(none.sent.length, 0);
+  assert.equal(await one("SELECT 1 FROM mobile_widget_push WHERE device_id=?", await deviceOf(fay.user.id)), undefined);
 });

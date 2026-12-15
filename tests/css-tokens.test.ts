@@ -27,6 +27,8 @@ const RUNTIME: [string, string[], string][] = [
   ["components/ai-ask.tsx", ["--ask-field-height", "--ask-vv-height", "--ask-vv-top"], "the ask panel over the on-screen keyboard"],
   ["components/viewer3d/dialog.tsx", ["--viewcube-transform", "--viewer3d-menu-x", "--dimension-x", "--dimension-y"], "the 3D viewer's view cube, View menu and dimension labels (#791)"],
   ["components/sidebar-resize.tsx", ["--ask-width", "--sidebar-width"], "dragged widths"],
+  ["components/text-menu.tsx", ["--float-x", "--float-y"], "the text menu's place, from which it moves with the document (#1186)"],
+  ["components/block-menu.tsx", ["--float-x", "--float-y", "--float-max-height"], "a block menu's place and its level below its entry (#253, #1187)"],
   ["components/my-task-assign-dialog.tsx", ["--assign-left", "--assign-top"], "\"Zuweisen …\" opened at a record's people chip (#1131)"],
   ["components/workspace-app.tsx", ["--overlay-width", "--side-dock-width", "--doclist-width"], "the workspace's panes"],
   ["components/frame-tabs.tsx", ["--frame-left", "--frame-top", "--frame-right", "--frame-bottom", "--frame-share"], "a frame's box in the split tree (#993)"],

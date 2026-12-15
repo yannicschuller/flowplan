@@ -36,7 +36,7 @@ A click on the chip (or <kbd>Enter</kbd> while it is selected) opens **Change da
 
 What is stored is an unambiguous value: the day, with a time together with its time zone. Search finds it as an ISO date (`2026-12-24`); copied as text and in the Markdown export it reads like that (`2026-12-24`, with a time `2026-12-24T14:00+01:00`). Over [MCP](/mcp-blocks) it is `:date[2026-12-24T14:00+01:00]{zone=Europe/Berlin}` – written like that, the Markdown import turns it back into a chip. In reading mode and on published pages it appears in the reader's format. A date chip has no reminder; use [reminders for pages](/tasks-in-documents#reminders-for-pages) for that.
 
-### Picking a date in the calendar {since=0.14.4}
+### Picking a date in the calendar {since=0.15.0}
 
 Every small date picker shows the same calendar: a month with the weekdays in your language's order, arrows to the previous and next month, today highlighted and the picked day in the accent colour. In **Change date** and in **Pick a date …** in [My tasks](/tasks-in-documents) it is open right away; in a date property's field **Calendar** opens it. In filters, in **Remind me …** and on a task's **+ Date**, the calendar icon or a click on the field opens it; for "between" a filter takes the start and the end with two clicks. Typing in the field still works, and on a phone so does the system's picker.
 

@@ -1,6 +1,6 @@
 ---
-keywords: print, pdf, page break, print preset, landscape
-new: page-break 2026-11-12, printing-in-the-app 2026-11-22
+keywords: print, pdf, pdf file, page break, print preset, landscape
+new: page-break 2026-11-12, printing-in-the-app 2026-11-22, download-a-pdf-file 2026-12-15
 ---
 
 # Printing and PDF
@@ -42,6 +42,22 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 - **Workspace presets** are created by workspace owners – in the print window (**Save for → For the workspace**) or under **Settings → Workspace → Print presets**. All members and guests can pick them but not change them; in the print window they carry a **Workspace** badge. The star makes one of them the **default preset**: the print window starts with it for everyone who has not chosen yet.
 - At most 30 presets per person and per workspace. The workspace's presets travel in the [content archive](/import-export-versions#content-archive) and the JSON export; on import they are added to the existing ones (presets with the same name stay as they are).
 - For scripts: `profile.print` (your own choice and presets) and `workspace.printPresets` (the workspace's presets, owners only) via `/api/command`; the PDF with sub-pages takes the options as JSON in the `print` parameter (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
+
+## Download a PDF file {since=0.15.0}
+
+**Page actions → Download PDF** makes a real PDF file on the server and downloads it – without the browser's print dialog, the same in every browser, in the desktop app and in the apps. First the same window asks for the [print options](#print-and-pdf) and presets; **Print / PDF** through the browser stays next to it.
+
+- **A page or a record:** in the page actions, or for a record under **⋯ → Download PDF**.
+- **Records of a database:** **Export → PDF (current view)** takes the view's records with its filters, sorting and search; with records selected the entry reads **PDF of the … selected records**. Every record becomes a chapter with its properties and content.
+- **With sub-pages or a whole space:** **Page actions → Export → As PDF file** (with **Include accessible sub-pages**), or **Space as PDF file** in a space's export.
+
+The layout is that of the print view: A4 or US Letter, page numbers at the bottom centre, cover image, tags and properties as the print options say. With several pages or records a title page and a table of contents with real page numbers come first; links between the chapters jump within the PDF, and the PDF has bookmarks. Headings, lists, tasks, tables, code with highlighting, formulas, callouts, columns, footnotes, pictures, draw.io and Sankey diagrams and whiteboards come along.
+
+- Only what you may read goes in – pages, records, properties and pictures as in the other exports. Encrypted spaces cannot be exported this way.
+- Fonts: Libertinus Serif and Liberation Sans (as **Body font** and **Heading font** say), DejaVu Sans Mono for code. The workspace's fonts, emoji and Chinese, Japanese or Korean characters are not among them – for those, **Print / PDF** in the browser stays. The **Icon** is not part of the PDF file.
+- Mermaid diagrams appear as code; function plots, metrics, queries and embedded pages as a note; a formula that cannot be set as code.
+- Limits: 200 pages, 1,000 records, 2,500 pages in the PDF and two minutes per file – beyond that Flowplan says so.
+- For scripts with a read token: `GET /api/export/pdf-file?page=<id>` (plus `&children=1`, `&row=<id>` or `&view=<id>&q=<search>`) or `?space=<id>`, the print options as JSON in `print`; selected records with `POST /api/export/pdf-file` and `{"pageId": "…", "rowIds": […]}` (see [OpenAPI](/openapi)).
 
 ## Page break
 

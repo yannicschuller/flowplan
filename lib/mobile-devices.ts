@@ -24,7 +24,9 @@
 // - Widget pushes (iOS 26, lib/widget-push.ts): the relay token of the
 //   app's widget push registration (platform "ios-widgets" at the relay);
 //   when something the widgets show changes, the instance tells iOS to
-//   reload them (no content).
+//   reload them (no content). Android (#1147): the installation's own
+//   notification registration at the relay carries them (a background
+//   message, lib/widget-push.ts); the app only switches them on.
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { all, id, lockFor, one, run, transaction } from "./db";
@@ -111,8 +113,16 @@ const registration = z
     // active one); missing means true, as before.
     push: z.boolean().optional(),
     // The widget push registration (iOS 26): missing keeps the one stored
-    // for this installation, null removes it.
-    widgetPush: z.object({ relayToken: relayTokenSchema, relayUrl: z.string().max(300).nullable().optional() }).strict().nullable().optional(),
+    // for this installation, null removes it. Android (#1147):
+    // `{ platform: "android" }` switches widget pushes on through this
+    // registration's relay token (relayToken, if sent, must be that one).
+    widgetPush: z
+      .union([
+        z.object({ platform: z.literal("ios").optional(), relayToken: relayTokenSchema, relayUrl: z.string().max(300).nullable().optional() }).strict(),
+        z.object({ platform: z.literal("android"), relayToken: relayTokenSchema.optional(), relayUrl: z.string().max(300).nullable().optional() }).strict(),
+      ])
+      .nullable()
+      .optional(),
     // A share token for the app's share extension (#955,
     // lib/mobile-chat-share.ts): sharing into a conversation only. Only from
     // the web view (the session); a new registration makes a new one.
@@ -200,8 +210,10 @@ export async function registerMobileDevice(user: Identity, sessionToken: string,
     // The widget push registration outlives a renewal unless the app sends
     // its own (re-sealed for the new entry below).
     let keptWidgetToken: string | null = null;
+    let keptWidgetPush = false;
     if (existing && b.widgetPush === undefined) {
       const stored = await one<{ relay_token: string }>("SELECT relay_token FROM mobile_widget_push WHERE device_id=?", existing.id);
+      keptWidgetPush = !!stored;
       if (stored)
         try {
           keptWidgetToken = openWidgetToken(existing.id, stored.relay_token);
@@ -276,8 +288,20 @@ export async function registerMobileDevice(user: Identity, sessionToken: string,
         if (value) await storeLiveToken(deviceId, kind, value, labels);
       }
     }
-    // Widget pushes need no notification permission, only the relay.
-    const widgetToken = b.widgetPush === undefined ? keptWidgetToken : b.widgetPush && relay && (!b.widgetPush.relayUrl || strictOrigin(b.widgetPush.relayUrl) === relay.url) ? b.widgetPush.relayToken : null;
+    // Widget pushes need no notification permission, only the relay. On
+    // Android they go through this registration's relay token (renewed
+    // with it), on iOS through WidgetKit's own.
+    const wp = b.widgetPush;
+    const widgetToken =
+      b.platform === "android"
+        ? (wp === undefined ? keptWidgetPush : wp?.platform === "android" && (!wp.relayToken || wp.relayToken === b.relayToken)) && withRelay && subscription
+          ? b.relayToken!
+          : null
+        : wp === undefined
+          ? keptWidgetToken
+          : wp && wp.platform !== "android" && relay && (!wp.relayUrl || strictOrigin(wp.relayUrl) === relay.url)
+            ? wp.relayToken
+            : null;
     if (widgetToken) await storeWidgetToken(deviceId, widgetToken);
     return {
       deviceToken: token,
@@ -330,14 +354,45 @@ export async function setLiveActivityToken(authorization: string | null, input: 
 // "ios-widgets" at the relay), sent after the registration whenever WidgetKit
 // hands the app a new token: { relayToken, relayUrl? }; a null relayToken (or
 // DELETE) removes it. A token from another relay is not stored.
-const widgetInput = z.object({ relayToken: relayTokenSchema.nullable(), relayUrl: z.string().max(300).nullable().optional() }).strict();
+//
+// Android (#1147): { platform: "android", relayToken?, relayUrl? } switches
+// widget pushes on for the installation; they go through its notification
+// registration at the relay (an FCM token has one per instance), so the
+// installation needs one (registered with relayToken + publicKey), and a
+// relayToken sent along must be that one. { platform: "android",
+// relayToken: null } (or DELETE) switches them off. Not possible: ok false
+// with `reason` – "relay" (no relay, or another one), "registration" (no
+// relay registration for notifications, or a different token), "platform"
+// (an iPhone's installation).
+const widgetInput = z.union([
+  z.object({ platform: z.literal("ios").optional(), relayToken: relayTokenSchema.nullable(), relayUrl: z.string().max(300).nullable().optional() }).strict(),
+  z.object({ platform: z.literal("android"), relayToken: relayTokenSchema.nullable().optional(), relayUrl: z.string().max(300).nullable().optional() }).strict(),
+]);
 export async function setWidgetPushToken(authorization: string | null, input: unknown) {
   const device = await requireDevice(authorization);
   const b = widgetInput.parse(input);
   const relay = pushRelayInfo();
-  if (b.relayToken && (!relay || (b.relayUrl && strictOrigin(b.relayUrl) !== relay.url))) return { ok: false, widgetPush: await hasWidgetPush(device.id), pushRelay: relay };
+  const refused = async (reason: "relay" | "registration" | "platform") => ({ ok: false, widgetPush: await hasWidgetPush(device.id), pushRelay: relay, reason });
+  if (b.relayToken === null) {
+    await storeWidgetToken(device.id, null);
+    return { ok: true, widgetPush: false, pushRelay: relay };
+  }
+  if (!relay || (b.relayUrl && strictOrigin(b.relayUrl) !== relay.url)) return await refused("relay");
+  if (b.platform === "android") {
+    if (device.platform !== "android") return await refused("platform");
+    const registered = await one<{ relay_token: string; token_hash: string }>("SELECT relay_token,token_hash FROM mobile_push_relay WHERE device_id=?", device.id);
+    if (!registered || (b.relayToken && hashToken(b.relayToken) !== registered.token_hash)) return await refused("registration");
+    let token: string;
+    try {
+      token = openSecret(registered.relay_token, relayAad(device.id));
+    } catch {
+      return await refused("registration");
+    }
+    await storeWidgetToken(device.id, token);
+    return { ok: true, widgetPush: true, pushRelay: relay };
+  }
   await storeWidgetToken(device.id, b.relayToken);
-  return { ok: true, widgetPush: !!b.relayToken, pushRelay: relay };
+  return { ok: true, widgetPush: true, pushRelay: relay };
 }
 
 // The app switched profiles: `push: false` for the installation of the

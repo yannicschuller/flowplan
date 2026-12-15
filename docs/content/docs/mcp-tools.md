@@ -38,7 +38,7 @@ Mit `properties` bekommt eine neue Datenbank aus `create_page` genau diese [Eige
 
 `upload_file` legt ein Bild oder eine Datei bei einer Seite ab – als Base64 in `content` mit `name` oder von einer öffentlichen https-Adresse in `url` (keine internen Adressen). Zurück kommen `/api/files/<ID>` und ein `markdown` (Bild oder Link) für `update_page` oder `append_to_page`; mit `asFilePage` wird die Datei eine eigene Seite. Es gelten die Regeln der Oberfläche: Schreibrechte, deine Upload-Größe, dein Speicher und das Kontingent des Arbeitsbereichs; SVG und HTML werden Downloads. Eine Anfrage darf 2 MB haben, Base64 nimmt also etwa 1,4 MB – größere Dateien über `url`.
 
-`rename_file` benennt eine hochgeladene Datei um (`fileId`, die ID in `/api/files/<ID>`, und der neue `name`); die Endung bleibt, wie beim [Umbenennen in Flowplan](/media-library#dateien-umbenennen). {since=0.14.4}
+`rename_file` benennt eine hochgeladene Datei um (`fileId`, die ID in `/api/files/<ID>`, und der neue `name`); die Endung bleibt, wie beim [Umbenennen in Flowplan](/media-library#dateien-umbenennen). {since=0.15.0}
 
 ## Workflows
 
