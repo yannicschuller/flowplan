@@ -76,7 +76,7 @@ test("paper templates: ruling, grid, dots, Cornell and staves stay on the sheet"
   assert.deepEqual(a4, { width: 595.28, height: 841.89 });
   assert.deepEqual(paper.paperSize({ size: "letter", orientation: "landscape" }), { width: 792, height: 612 });
   const inside = (layout: Awaited<ReturnType<typeof paper.paperLayout>>) =>
-    layout.shapes.every((s) =>
+    layout.marks.every((s) =>
       s.type === "line"
         ? [s.x1, s.x2].every((x) => x >= 0 && x <= layout.width + 0.01) && [s.y1, s.y2].every((y) => y >= 0 && y <= layout.height + 0.01)
         : s.x > 0 && s.x < layout.width && s.y > 0 && s.y < layout.height,
@@ -91,7 +91,7 @@ test("paper templates: ruling, grid, dots, Cornell and staves stay on the sheet"
   const rules = (template: "lined-college" | "lined-wide") =>
     paper
       .paperLayout({ ...paper.DEFAULT_PAPER, template })
-      .shapes.filter((s) => s.type === "line" && s.y1 === s.y2)
+      .marks.filter((s) => s.type === "line" && s.y1 === s.y2)
       .map((s) => (s.type === "line" ? s.y1 : 0));
   const college = rules("lined-college");
   assert.equal(college[0], 72);
@@ -99,19 +99,19 @@ test("paper templates: ruling, grid, dots, Cornell and staves stay on the sheet"
   assert.ok(Math.abs(rules("lined-wide")[1] - rules("lined-wide")[0] - 24.75) < 0.02, "wide ruled: 11/32 in");
   assert.ok(college.length > rules("lined-wide").length);
   // Margin line on lined paper.
-  assert.ok(paper.paperLayout({ ...paper.DEFAULT_PAPER }).shapes.some((s) => s.type === "line" && s.x1 === 90 && s.x2 === 90));
+  assert.ok(paper.paperLayout({ ...paper.DEFAULT_PAPER }).marks.some((s) => s.type === "line" && s.x1 === 90 && s.x2 === 90));
   // Grid: 5 mm.
   const grid = paper.paperLayout({ ...paper.DEFAULT_PAPER, template: "grid" });
-  const xs = grid.shapes.filter((s) => s.type === "line" && s.x1 === s.x2).map((s) => (s.type === "line" ? s.x1 : 0));
+  const xs = grid.marks.filter((s) => s.type === "line" && s.x1 === s.x2).map((s) => (s.type === "line" ? s.x1 : 0));
   assert.ok(Math.abs(xs[1] - xs[0] - 5 * paper.MM) < 0.02);
   assert.ok(Math.abs(xs[0] - (grid.width - xs[xs.length - 1])) < 0.02, "centred");
-  const dots = paper.paperLayout({ ...paper.DEFAULT_PAPER, template: "dotted" }).shapes;
+  const dots = paper.paperLayout({ ...paper.DEFAULT_PAPER, template: "dotted" }).marks;
   assert.ok(dots.length > 500 && dots.every((s) => s.type === "dot"));
   const cornell = paper.paperLayout({ ...paper.DEFAULT_PAPER, template: "cornell" });
-  const cue = cornell.shapes.find((s) => s.type === "line" && s.x1 === s.x2);
+  const cue = cornell.marks.find((s) => s.type === "line" && s.x1 === s.x2);
   assert.ok(cue && cue.type === "line" && cue.x1 > 100 && cue.x1 < cornell.width / 2, "cue column");
   // Music: 12 staves of 5 equally spaced lines (portrait), 8 in landscape.
-  const staves = (orientation: "portrait" | "landscape") => paper.paperLayout({ ...paper.DEFAULT_PAPER, template: "music", orientation }).shapes;
+  const staves = (orientation: "portrait" | "landscape") => paper.paperLayout({ ...paper.DEFAULT_PAPER, template: "music", orientation }).marks;
   assert.equal(staves("portrait").length, 60);
   assert.equal(staves("landscape").length, 40);
   const first = staves("portrait").slice(0, 5).map((s) => (s.type === "line" ? s.y1 : 0));
@@ -120,14 +120,14 @@ test("paper templates: ruling, grid, dots, Cornell and staves stay on the sheet"
   // Dark paper: dark background, the same geometry.
   const dark = paper.paperLayout({ ...paper.DEFAULT_PAPER, color: "dark" });
   assert.equal(dark.background, paper.PAPER_TONES.dark.background);
-  assert.equal(dark.shapes.length, paper.paperLayout(paper.DEFAULT_PAPER).shapes.length);
+  assert.equal(dark.marks.length, paper.paperLayout(paper.DEFAULT_PAPER).marks.length);
   // Overrides: unknown values are dropped, the sheet wins over the notebook.
   assert.deepEqual(paper.cleanPaper({ template: "x", size: "letter", color: "dark", extra: 1 }), { size: "letter", color: "dark" });
   assert.deepEqual(paper.effectivePaper(paper.DEFAULT_PAPER, { template: "grid" }), { ...paper.DEFAULT_PAPER, template: "grid" });
   // Drawing blocks: lines without margins, transparent.
   const block = paper.blockPaperLayout("lined", { width: 720, height: 300 });
   assert.equal(block.background, "transparent");
-  assert.ok(block.shapes.length >= 10 && block.shapes.every((s) => s.type === "line" && s.x1 === 0));
+  assert.ok(block.marks.length >= 10 && block.marks.every((s) => s.type === "line" && s.x1 === 0));
   assert.ok(!paper.paperSvg(block).includes("<rect"));
 });
 
@@ -496,7 +496,7 @@ test("PDF export: one page per sheet, paper and PDF backgrounds, ink as vectors"
   assert.equal(pages.length, 4);
   assert.equal(pages[1].dark, true);
   assert.equal(pages[2].dark, false);
-  assert.deepEqual(pages[2].paper, { width: 612, height: 792, background: "#ffffff", shapes: [] });
+  assert.deepEqual(pages[2].paper, { width: 612, height: 792, background: "#ffffff", marks: [] });
   const bytes = await notebookPdf(pages, async (file) => (file === fileId ? source : null), { title: "Heft" });
   const pdf = await PDFDocument.load(bytes);
   assert.equal(pdf.getPageCount(), 4);

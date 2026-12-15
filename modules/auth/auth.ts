@@ -440,7 +440,7 @@ export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
 // is the way in on instances without e-mail, where an address cannot be
 // confirmed. Returns the workspace, or null for an unknown or used link.
 const inviteTokenPattern = /^[A-Za-z0-9_-]{20,64}$/;
-export { inviteTokenPattern as inviteTokenShape };
+export { inviteTokenPattern };
 export async function acceptInviteToken(user: User, token: string) {
   if (!inviteTokenPattern.test(token)) return null;
   // Raw: a whole-row read of invites (the Invite handed on).

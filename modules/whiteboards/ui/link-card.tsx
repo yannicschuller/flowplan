@@ -75,7 +75,7 @@ function WebImage({ src, className }: { src?: string; className: string }) {
   return <img className={className} src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />;
 }
 
-export function LinkCardShape({ item, transform }: { item: WhiteboardItem; transform: string }) {
+export function LinkCardItem({ item, transform }: { item: WhiteboardItem; transform: string }) {
   const colors = useBoardColors();
   const embed = boardEmbed(item);
   if (embed?.kind !== "link") return null;

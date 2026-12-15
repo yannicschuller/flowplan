@@ -236,7 +236,7 @@ export function useBoardAi(ctl: BoardAiControl) {
     // Checked again here: only the shapes and links the board knows.
     const parsed = generatedSchema.safeParse(result);
     if (!parsed.success || !parsed.data.nodes.length) return setError(t("Die KI hat keine verwertbare Antwort geliefert. Bitte erneut versuchen.", "The AI did not give a usable answer. Please try again."));
-    const { shapes: nodeDrafts, connectors } = structureItems(parsed.data, ctl.center());
+    const { nodeDrafts, connectors } = structureItems(parsed.data, ctl.center());
     // Not on top of what is already there: moved right to free space.
     const left = Math.min(...nodeDrafts.map((s) => s.item.x)),
       top = Math.min(...nodeDrafts.map((s) => s.item.y));

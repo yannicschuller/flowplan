@@ -389,7 +389,7 @@ export function structureItems(structure: GeneratedStructure, at: { x: number; y
       ...(!!l.label && { text: l.label }),
     },
   }));
-  return { shapes: nodeDrafts, connectors };
+  return { nodeDrafts, connectors };
 }
 
 // Where generated content goes: at `box` when that is free, else moved right

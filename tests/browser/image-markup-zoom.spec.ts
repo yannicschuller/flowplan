@@ -200,20 +200,20 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(image).toHaveAttribute("data-original", src);
-  const shapes = JSON.parse((await image.getAttribute("data-annotations"))!) as { type: string; points: [number, number][] }[];
-  expect(shapes.map((s) => s.type)).toEqual(["pen", "pen"]);
+  const annotations = JSON.parse((await image.getAttribute("data-annotations"))!) as { type: string; points: [number, number][] }[];
+  expect(annotations.map((s) => s.type)).toEqual(["pen", "pen"]);
   // Within a pixel of the screen, in image pixels: 1 / fit unzoomed, half that zoomed.
   const close = (got: [number, number], want: Point, tolerance: number) => {
     expect(Math.abs(got[0] - want.x), `x ${got[0]} ≈ ${want.x}`).toBeLessThan(tolerance);
     expect(Math.abs(got[1] - want.y), `y ${got[1]} ≈ ${want.y}`).toBeLessThan(tolerance);
   };
-  const [first, second] = shapes;
+  const [first, second] = annotations;
   close(first.points[0], a, 1.5 / fit);
   close(first.points[first.points.length - 1], b, 1.5 / fit);
   close(second.points[0], a2, 1 / fit);
   close(second.points[second.points.length - 1], b2, 1 / fit);
   // The zoomed stroke is as straight and as long as drawn – not scaled.
-  const length = (s: (typeof shapes)[number]) => s.points[s.points.length - 1][0] - s.points[0][0];
+  const length = (s: (typeof annotations)[number]) => s.points[s.points.length - 1][0] - s.points[0][0];
   expect(Math.abs(length(second) - (b2.x - a2.x))).toBeLessThan(1 / fit);
 
   // 7. Without pen-only drawing: one finger draws, two fingers zoom and draw nothing.

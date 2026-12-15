@@ -201,9 +201,9 @@ test("a shaky pen stroke with sharp turns has no gaps; a cancel keeps the stroke
   await expect(stroke).toHaveAttribute("stroke", "none");
   // Every point the pen passed is inside the filled stroke.
   const missed = await stroke.evaluate((el: SVGPathElement, points) => {
-    const shape = el;
-    const toLocal = shape.getScreenCTM()!.inverse();
-    return points.filter((p) => !shape.isPointInFill(new DOMPoint(p.x, p.y).matrixTransform(toLocal))).length;
+    const strokePath = el;
+    const toLocal = strokePath.getScreenCTM()!.inverse();
+    return points.filter((p) => !strokePath.isPointInFill(new DOMPoint(p.x, p.y).matrixTransform(toLocal))).length;
   }, path.slice(2, -2));
   expect(missed).toBe(0);
 

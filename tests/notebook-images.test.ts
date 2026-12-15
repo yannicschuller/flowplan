@@ -316,13 +316,13 @@ test("own paper templates: kept by the paper, lines replaced, tiles, older paper
   assert.equal(effectivePaper(notebook, { image: null }).image, undefined);
   assert.equal(effectivePaper(notebook, {}).image?.file, FILE);
   const layout = paperLayout(notebook);
-  assert.equal(layout.shapes.length, 0);
+  assert.equal(layout.marks.length, 0);
   assert.match(paperSvg(layout, { imageHref: (f) => `/api/files/${f}` }), /<image href="\/api\/files\/0b7c6c5e/);
   assert.ok(!paperSvg(layout).includes("<image"));
   assert.equal(paperImageTiles({ fit: "tile", width: 100, height: 100 }, { width: 250, height: 150 }).length, 6);
   assert.equal(paperImageTiles({ fit: "stretch", width: 100, height: 100 }, { width: 250, height: 150 }).length, 1);
   // Without an own template nothing changes.
-  assert.deepEqual(paperLayout(DEFAULT_PAPER).shapes.length > 0, true);
+  assert.deepEqual(paperLayout(DEFAULT_PAPER).marks.length > 0, true);
   // In the PDF: the picture under the ink.
   const sheets = notebookPdfSheets(notebook, [{ id: "s1", paper: {}, background: null, ink: withPage(emptyInk(), "s1", [picture()]) }]);
   const bytes = await notebookPdf(sheets, async () => null, { loadImage: async () => ({ bytes: png(2, 2), type: "png" }) });

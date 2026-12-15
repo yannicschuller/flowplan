@@ -43,6 +43,7 @@ import {
   sameCommentQuote,
 } from "@/modules/document-model/comment-positions";
 import { withCommentDocument } from "@/modules/document-model/comment-document";
+import { cursorSchema } from "@/modules/document-model/cursor-protocol";
 import english from "emojibase-data/en/data.json";
 import { emojiPresentation } from "@/modules/document-model/emoji-presentation";
 import type { Identity, Page } from "@/modules/shared/types";
@@ -347,7 +348,7 @@ export async function syncCommentMoves(user: Identity, pageId: string, rowId: st
   if (!input || typeof input !== "object" || Array.isArray(input)) return false;
   const ids = Object.keys(input);
   if (!ids.length || ids.length > 500) return false;
-  const moves = z.record(z.uuid(), commentAnchorSchema.shape.positions).safeParse(input);
+  const moves = z.record(z.uuid(), cursorSchema).safeParse(input);
   if (!moves.success) return false;
   const page = await scope(user, pageId, rowId);
   if ((await pageRole(user, page)) === "viewer") return false;

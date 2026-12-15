@@ -3080,9 +3080,13 @@ async function runCommand(
               next.formula &&
               next.formula === old?.formula
             )
-              next.formula = field.shape.formula.parse(
-                rewriteFormulaReferences(next.formula, d.fields, "store"),
-              );
+              next.formula = field.pick({ formula: true }).parse({
+                formula: rewriteFormulaReferences(
+                  next.formula,
+                  d.fields,
+                  "store",
+                ),
+              }).formula;
           }
         }
         const currentFields = new Set(fields.map((f) => f.id)),
