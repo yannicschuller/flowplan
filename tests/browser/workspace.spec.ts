@@ -3,6 +3,7 @@ import { openSidebarTool } from "./sidebar-tools";
 import { openShare } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, openAdvancedFilter, openView } from "./database-controls";
+import { ensureAccount } from "./sign-in-form";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
 // when it is left empty).
@@ -17,7 +18,9 @@ test("workspace, documents, databases and mobile navigation", async ({
 }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // Visitors get the sign-in page.
+  // Visitors get the sign-in page (not the first-account setup of a fresh
+  // server: the spec may be the first on its shard server).
+  await ensureAccount();
   await page.goto("/");
   await page
     .getByRole("button", { name: "Lokalen Arbeitsbereich öffnen" })
