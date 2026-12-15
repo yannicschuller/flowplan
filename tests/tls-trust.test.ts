@@ -206,7 +206,9 @@ test("LDAP over ldaps://: name mismatch with a hint, servername connects, switch
   );
   t.after(() => {
     for (const socket of sockets) socket.destroy();
-    void server.close();
+    server.close().catch((error) => {
+      throw error;
+    });
   });
   t.after(clean);
   const open = (extra: Partial<import("../modules/auth/ldap").LdapConfig>) =>

@@ -68,7 +68,7 @@ export function autoLinkPlugin(options: { rules?: () => readonly CompiledRule[];
   return new Plugin<State>({
     view(view) {
       editorView = view;
-      return { destroy: () => void (editorView = null) };
+      return { destroy: () => { editorView = null; } };
     },
     key: autoLinkKey,
     state: {

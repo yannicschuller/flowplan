@@ -205,11 +205,11 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
     empty.textContent = tr("Noch nichts zum Anzeigen.", "Nothing to show yet.");
     element.replaceChildren(empty);
     onResult?.(null);
-    return () => void (cancelled = true);
+    return () => { cancelled = true; };
   }
   if (text.length > MAX_PREVIEW_LENGTH) {
     setPreviewResult(tr("Zu lang für eine Vorschau.", "Too long for a preview."));
-    return () => void (cancelled = true);
+    return () => { cancelled = true; };
   }
   const loading = document.createElement("p");
   loading.className = "code-preview-loading";
@@ -227,23 +227,27 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
     }
     case "mermaid":
       // In the page's light or dark colours, drawn again on a switch (#241).
-      void import("@/modules/editor-kit/mermaid-render").then(({ renderDiagram, pageDiagramTheme, watchDiagramTheme }) => {
+      import("@/modules/editor-kit/mermaid-render").then(({ renderDiagram, pageDiagramTheme, watchDiagramTheme }) => {
         if (cancelled) return;
         let drawn = 0;
         const draw = (theme: ReturnType<typeof pageDiagramTheme>) => {
           const run = ++drawn;
-          void renderDiagram(text, theme).then((url) => {
+          renderDiagram(text, theme).then((url) => {
             if (cancelled || run !== drawn) return;
             element.dataset.diagramTheme = theme;
             picture(element, url, tr("Mermaid-Diagramm", "Mermaid diagram"), setPreviewResult, isCancelled);
-          }, fail);
+          }, fail).catch((error) => {
+            throw error;
+          });
         };
         draw(pageDiagramTheme());
         stop = watchDiagramTheme(draw);
-      }, fail);
+      }, fail).catch((error) => {
+        throw error;
+      });
       break;
     case "typst":
-      void import("./typst-render")
+      import("./typst-render")
         .then(({ renderTypst }) => renderTypst(text, (n) => tr(`Zeile ${n}`, `Line ${n}`)))
         .then(
           // Typst measures in points: shown at its real size (1 pt = 4/3 px).
@@ -258,7 +262,10 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
               (Number(/<svg[^>]*\swidth="([\d.]+)"/.exec(svg)?.[1]) || 0) * (4 / 3),
             ),
           fail,
-        );
+        )
+        .catch((error) => {
+          throw error;
+        });
       break;
     case "latex": {
       const formulas = latexFormulas(text);
@@ -266,7 +273,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
         setPreviewResult(tr("Die Vorschau zeigt Formeln (KaTeX), keine ganzen LaTeX-Dokumente.", "The preview shows formulas (KaTeX), not whole LaTeX documents."));
         break;
       }
-      void loadMath().then(({ renderMath }) => {
+      loadMath().then(({ renderMath }) => {
         if (cancelled) return;
         const box = document.createElement("div");
         box.className = "code-preview-math";
@@ -274,11 +281,13 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
         box.innerHTML = formulas.map((formula) => `<div class="code-preview-formula">${renderMath(formula, false)}</div>`).join("");
         element.replaceChildren(box);
         setPreviewResult(null);
-      }, fail);
+      }, fail).catch((error) => {
+        throw error;
+      });
       break;
     }
     case "markdown":
-      void Promise.all([import("@/modules/document-model/markdown-html"), purify(), loadMath()]).then(([{ markdownToRawHtml }, DOMPurify, { renderMath }]) => {
+      Promise.all([import("@/modules/document-model/markdown-html"), purify(), loadMath()]).then(([{ markdownToRawHtml }, DOMPurify, { renderMath }]) => {
         if (cancelled) return;
         const box = document.createElement("div");
         box.className = "code-preview-markdown";
@@ -296,7 +305,9 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
         }
         element.replaceChildren(box);
         setPreviewResult(null);
-      }, fail);
+      }, fail).catch((error) => {
+        throw error;
+      });
       break;
   }
   return () => {

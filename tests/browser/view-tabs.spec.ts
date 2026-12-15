@@ -7,7 +7,7 @@ test("view tabs can be renamed, duplicated, reordered and deleted", async ({ pag
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("dialog", (d) => void d.accept());
+  page.on("dialog", async (d) => { await d.accept(); });
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

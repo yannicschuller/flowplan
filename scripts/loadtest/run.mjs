@@ -231,7 +231,9 @@ async function heavyLoop(kind) {
     await sleep(Number(opt["heavy-interval"]) * 1000);
   }
 }
-if (opt.heavy !== "none") void heavyLoop(opt.heavy);
+if (opt.heavy !== "none") heavyLoop(opt.heavy).catch((error) => {
+  throw error;
+});
 
 // --- Statistics --------------------------------------------------------------
 const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] : null);

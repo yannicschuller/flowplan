@@ -200,7 +200,10 @@ export function flip(tree: SplitTree, leaf: number): SplitTree {
 export function rects(tree: SplitTree, flat = false): Map<number, Rect> {
   const out = new Map<number, Rect>();
   const visit = (t: SplitTree, r: Rect) => {
-    if (!isNode(t)) return void out.set(t, r);
+    if (!isNode(t)) {
+      out.set(t, r);
+      return;
+    }
     const row = t.direction === "row" || flat;
     let at = 0;
     t.children.forEach((child, i) => {

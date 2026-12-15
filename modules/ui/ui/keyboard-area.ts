@@ -28,7 +28,7 @@ export function scrollPane(from: Element | null): HTMLElement | null {
 const keyboardMoveListeners = new Set<() => void>();
 export function onKeyboardMove(listener: () => void) {
   keyboardMoveListeners.add(listener);
-  return () => void keyboardMoveListeners.delete(listener);
+  return () => { keyboardMoveListeners.delete(listener); };
 }
 export function keyboardMoved() {
   for (const listener of keyboardMoveListeners) listener();

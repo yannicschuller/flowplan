@@ -90,7 +90,7 @@ export function mountDiagram(
   const draw = (theme: DiagramTheme) => {
     const run = ++drawn;
     const stale = () => cancelled || run !== drawn;
-    void renderDiagram(source, theme).then(
+    renderDiagram(source, theme).then(
       (url) => {
         if (stale()) return;
         const image = document.createElement("img");
@@ -120,7 +120,9 @@ export function mountDiagram(
         element.dataset.diagramState = "error";
         onResult?.(element.textContent);
       },
-    );
+    ).catch((error) => {
+      throw error;
+    });
   };
   draw(pageDiagramTheme());
   // Light ⇄ dark while the page is open: drawn again in the new colours.

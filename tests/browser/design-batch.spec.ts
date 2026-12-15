@@ -133,9 +133,9 @@ test("footnotes take bold, italic, code and links – never HTML", async ({ page
   test.skip(info.project.name !== "desktop", "Keyboard test on the desktop.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("dialog", (d) => {
+  page.on("dialog", async (d) => {
     errors.push(`dialog: ${d.message()}`);
-    void d.dismiss();
+    await d.dismiss();
   });
   const { create } = await signIn(page);
   const id = await create("Formatierte Fußnoten", "document");

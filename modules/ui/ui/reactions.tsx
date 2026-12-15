@@ -46,7 +46,7 @@ export function Reactions({
           title={r.names.join(", ")}
           aria-label={`${r.emoji} ${r.count} ${r.count === 1 ? t("Reaktion", "reaction") : t("Reaktionen", "reactions")}`}
           disabled={disabled}
-          onClick={() => void onToggle(r.emoji, !r.mine)}
+          onClick={async () => { await onToggle(r.emoji, !r.mine); }}
         >
           {r.emoji} {r.count}
         </button>
@@ -85,10 +85,10 @@ export function Reactions({
                 type="button"
                 key={emoji}
                 aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
-                onClick={() => {
+                onClick={async () => {
                   setOpen(false);
                   const existing = reactions.find((r) => r.emoji === emoji);
-                  void onToggle(emoji, !existing?.mine);
+                  await onToggle(emoji, !existing?.mine);
                 }}
               >
                 {emoji}

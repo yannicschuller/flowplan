@@ -2,7 +2,7 @@
 // another volume) – rename() fails with EXDEV there.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { moveFile } from "../modules/admin/move-file";
@@ -34,5 +34,4 @@ test("other errors still fail, and a failed copy leaves no partial file", () => 
   assert.throws(() => moveFile(join(dir, "missing"), join(dir, "b")), /ENOENT/);
   assert.throws(() => moveFile(join(dir, "missing"), join(dir, "b"), crossDevice), /ENOENT/);
   assert.deepEqual(readdirSync(dir), []);
-  void renameSync;
 });

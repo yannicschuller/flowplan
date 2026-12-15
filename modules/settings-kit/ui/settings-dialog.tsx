@@ -291,7 +291,11 @@ function usePending<V, R>(value: V, onPick: (value: V) => R): [V, (value: V) => 
   const [pending, setPending] = useState<{ value: V } | null>(null);
   const pick = (next: V) => {
     setPending({ value: next });
-    void Promise.resolve(onPick(next)).finally(() => setPending(null));
+    Promise.resolve(onPick(next))
+      .finally(() => setPending(null))
+      .catch((error) => {
+        throw error;
+      });
   };
   return [pending ? pending.value : value, pick];
 }

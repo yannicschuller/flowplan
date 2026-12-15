@@ -72,7 +72,9 @@ export function localeParts(locale: string): Promise<LocaleParts | null> {
   if (!pending) {
     pending = ensureCatalog(locale).then((catalog) => (catalog ? build(locale, catalog) : null));
     // A catalogue that failed to load is tried again next time.
-    void pending.then((result) => (result ? undefined : built.delete(locale)));
+    pending.then((result) => (result ? undefined : built.delete(locale))).catch((error) => {
+      throw error;
+    });
     built.set(locale, pending);
   }
   return pending;

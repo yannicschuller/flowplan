@@ -58,7 +58,7 @@ export default function CommentHubReply({
             ))}
           </ul>
         ) : (
-          <button type="button" className="text-button [justify-self:start]" aria-expanded={false} disabled={loading} onClick={() => void loadReplies()}>
+          <button type="button" className="text-button [justify-self:start]" aria-expanded={false} disabled={loading} onClick={async () => { await loadReplies(); }}>
             {count === 1 ? t("1 Antwort zeigen", "Show 1 reply") : t(`${count} Antworten zeigen`, `Show ${count} replies`)}
           </button>
         ))}

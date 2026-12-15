@@ -17,7 +17,9 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 
 export const taskDueKey = new PluginKey("taskDue");
 function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
-  void import("./task-due-picker").then((m) => m.pickDate(view, pos, anchor));
+  import("./task-due-picker").then((m) => m.pickDate(view, pos, anchor)).catch((error) => {
+    throw error;
+  });
 }
 
 // The task whose own line (its first paragraph) holds the cursor (#997, #998:
@@ -140,9 +142,9 @@ function people(view: EditorView, pos: number, node: PMNode, editable: boolean, 
       el.type = "button";
       el.setAttribute("aria-haspopup", "dialog");
       el.addEventListener("mousedown", (event) => event.preventDefault());
-      el.addEventListener("click", (event) => {
+      el.addEventListener("click", async (event) => {
         event.preventDefault();
-        void import("./task-assignee-menu").then((m) => m.assigneeMenu(view, pos, person.id, name, el));
+        await import("./task-assignee-menu").then((m) => m.assigneeMenu(view, pos, person.id, name, el));
       });
     }
     box.append(el);

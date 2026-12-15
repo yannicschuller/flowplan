@@ -365,7 +365,7 @@ function parsedComments(file, text) {
       // trivia; a token (identifier, literal, regex, JSX text) has trivia before it only.
       const walk = (node) => {
         const kids = [];
-        node.forEachChild((c) => void kids.push(c), (cs) => void kids.push(...cs));
+        node.forEachChild((c) => { kids.push(c); }, (cs) => { kids.push(...cs); });
         if (!kids.length && node.kind < K.FirstNode) {
           if (node.kind !== K.JsxText && node.kind !== K.JsxTextAllWhiteSpaces) scan(node.pos, node.end, true);
           return;

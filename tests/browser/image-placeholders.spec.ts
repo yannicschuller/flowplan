@@ -38,7 +38,10 @@ async function setup(page: Page) {
 async function holdImage(page: Page, url: string) {
   const held: Route[] = [];
   let open = false;
-  await page.route(`**${url}`, (route) => (open ? route.continue() : void held.push(route)));
+  await page.route(`**${url}`, (route) => {
+    if (open) return route.continue();
+    held.push(route);
+  });
   return async () => {
     open = true;
     for (const route of held.splice(0)) await route.continue();

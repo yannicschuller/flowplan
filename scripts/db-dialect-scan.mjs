@@ -126,10 +126,8 @@ function literals(src) {
       }
       if (src[i] === "$" && src[i + 1] === "{") {
         i += 2;
-        const exprStart = i;
         code("}");
         // The substitution itself is code (dialect helpers): not counted.
-        void exprStart;
         text += "${}";
         i++;
         continue;

@@ -54,7 +54,9 @@ export function usePdfOutline(doc: PdfDocument | null): PdfOutlineItem[] {
   useEffect(() => {
     if (!doc) return;
     let alive = true;
-    void outlineOf(doc).then((items) => alive && setOutline({ doc, items }));
+    outlineOf(doc).then((items) => alive && setOutline({ doc, items })).catch((error) => {
+      throw error;
+    });
     return () => {
       alive = false;
     };
@@ -97,7 +99,9 @@ export function PdfPageLinks({
   useEffect(() => {
     if (!doc) return;
     let alive = true;
-    void linksOf(doc, page).then((found) => alive && setLinks(found));
+    linksOf(doc, page).then((found) => alive && setLinks(found)).catch((error) => {
+      throw error;
+    });
     return () => {
       alive = false;
     };

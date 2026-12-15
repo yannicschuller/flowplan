@@ -105,7 +105,7 @@ export function touchClipTarget(id: string) {
 }
 export const onClipTargets = (listener: () => void) => {
   changes.add(listener);
-  return () => void changes.delete(listener);
+  return () => { changes.delete(listener); };
 };
 // The target that takes "Einfügen": the last touched one still on screen.
 export function clipTarget(): ClipTarget | null {

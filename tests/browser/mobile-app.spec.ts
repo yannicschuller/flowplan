@@ -51,7 +51,7 @@ test("quick actions open search and a new page; changes tell the app to refresh"
 });
 
 test("the app registers for the session, reads its summary and leaves again", async ({ page }) => {
-  const origin = await asApp(page);
+  await asApp(page);
   await page.goto("/");
   const installationId = crypto.randomUUID();
   const registered = await page.evaluate(async (id) => {
@@ -79,7 +79,6 @@ test("the app registers for the session, reads its summary and leaves again", as
   // Leaving with the device token alone.
   expect((await page.request.post("/api/mobile/unregister", { headers })).ok()).toBe(true);
   expect((await page.request.get("/api/mobile/summary", { headers })).status()).toBe(401);
-  void origin;
 });
 
 test("in the app, push settings point to the app settings", async ({ page }) => {

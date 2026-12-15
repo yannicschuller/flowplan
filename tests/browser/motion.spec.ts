@@ -239,7 +239,7 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
     const start = await menu.evaluate((el: HTMLElement) => {
       const sheet = el;
       sheet.style.animation = "none";
-      void sheet.offsetWidth;
+      sheet.getBoundingClientRect();
       sheet.style.animation = "";
       const animation = sheet.getAnimations().find((a) => (a as CSSAnimation).animationName === "sheet-in")!;
       animation.pause();

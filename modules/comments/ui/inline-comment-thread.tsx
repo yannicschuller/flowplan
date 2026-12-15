@@ -110,12 +110,12 @@ export default function InlineCommentThread({
           <button
             className={cn("button compact", compact && "text-sm-plus")}
             disabled={busy}
-            onClick={() =>
-              void act("thread.resolve", {
+            onClick={async () => {
+              await act("thread.resolve", {
                 version: thread.version,
                 resolved: !thread.resolved,
-              })
-            }
+              });
+            }}
           >
             {thread.resolved ? <ArrowCounterClockwise /> : <Check />}
             {thread.resolved ? t("Wieder öffnen", "Reopen") : t("Thread erledigen", "Resolve thread")}
@@ -126,7 +126,7 @@ export default function InlineCommentThread({
           <CommentColorPicker
             value={commentColorOf(thread.color)}
             disabled={busy}
-            onChange={(color) => void act("thread.color", { color })}
+            onChange={async (color) => { await act("thread.color", { color }); }}
           />
         )}
       </div>
@@ -189,13 +189,13 @@ export default function InlineCommentThread({
                     aria-label={t(`${r.emoji} ${r.count} Reaktionen`, `${r.emoji} ${r.count} reactions`)}
                     key={r.emoji}
                     disabled={busy}
-                    onClick={() =>
-                      void act("thread.react", {
+                    onClick={async () => {
+                      await act("thread.react", {
                         messageId: m.id,
                         emoji: r.emoji,
                         active: !r.mine,
-                      })
-                    }
+                      });
+                    }}
                   >
                     {r.emoji} {r.count}
                   </button>

@@ -27,7 +27,7 @@ async function startMock(answer: string): Promise<Mock> {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
-      if (!req.url?.endsWith("/chat/completions")) return void res.writeHead(404).end();
+      if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
       mock.prompts.push(((body.messages || []) as { content: string }[]).map((m) => m.content).join("\n"));
       res.writeHead(200, { "content-type": "text/event-stream" });

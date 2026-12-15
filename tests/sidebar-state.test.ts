@@ -38,7 +38,7 @@ const stateOf = async (as = owner) => (await bootstrap(as, wid)).sidebar;
 
 const projekte = await page("Projekte");
 const kunde = await page("Kunde A", projekte);
-const notizen = await page("Notizen", kunde);
+await page("Notizen", kunde);
 const leer = await page("Leer");
 
 test("schema 87: the table exists", async () => {
@@ -64,7 +64,6 @@ test("changes per person, the same in every bootstrap (all devices)", async () =
   await save({ [`p:${projekte}`]: true }, viewer);
   assert.deepEqual((await stateOf(viewer))?.keys, [`p:${projekte}`]);
   assert.deepEqual((await stateOf())?.keys, [`p:${projekte}`, `s:${team}`, "g:favorites", "g:collections"]);
-  void notizen;
 });
 
 test("pages without sub-pages, unknown keys and other workspaces' pages drop out", async () => {

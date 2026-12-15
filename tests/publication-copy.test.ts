@@ -70,8 +70,8 @@ async function file(pageId: string, name: string) {
 const root = await create("Handbuch"),
   child = await create("Kapitel", "document", root),
   table = await create("Kontakte", "database", root);
-const shown = await file(root, "shown.png"),
-  hidden = await file(root, "hidden.png");
+const shown = await file(root, "shown.png");
+await file(root, "hidden.png");
 await run(
   "UPDATE documents SET html=? WHERE page_id=?",
   `<p>Siehe <a href="/#page=${child}">Kapitel</a> und <a href="/#page=${wid}">fremd</a></p><p><img src="${shown}"></p><div data-linked-database="1" data-linked-source="${table}"></div>`,
@@ -160,7 +160,6 @@ test("visitors copy only the published pages, public properties and published fi
     pageId: copy,
     patch: { title: "Mein Handbuch" },
   });
-  void hidden;
 });
 
 test("copying requires a publication that allows it and write access to the target", async () => {

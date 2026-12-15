@@ -18,13 +18,13 @@ async function createMenus() {
   ext.contextMenus.create({ id: "flowplan-highlight", title: msg("menuHighlight"), contexts: ["selection"] });
   ext.contextMenus.create({ id: "flowplan-save-page", title: msg("menuSavePage"), contexts: ["page"] });
 }
-ext.runtime.onInstalled.addListener(() => void createMenus());
+ext.runtime.onInstalled.addListener(async () => { await createMenus(); });
 
 async function badge(text, color) {
   try {
     await ext.action.setBadgeBackgroundColor({ color });
     await ext.action.setBadgeText({ text });
-    setTimeout(() => void ext.action.setBadgeText({ text: "" }), 3000);
+    setTimeout(async () => { await ext.action.setBadgeText({ text: "" }); }, 3000);
   } catch {}
 }
 
@@ -93,14 +93,14 @@ async function savePage(tab) {
   }
 }
 
-ext.contextMenus.onClicked.addListener((info, tab) => {
+ext.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!tab) return;
-  if (info.menuItemId === "flowplan-highlight") void highlight(tab, info.selectionText);
-  if (info.menuItemId === "flowplan-save-page") void savePage(tab);
+  if (info.menuItemId === "flowplan-highlight") await highlight(tab, info.selectionText);
+  if (info.menuItemId === "flowplan-save-page") await savePage(tab);
 });
 
 ext.commands.onCommand.addListener(async (command, tab) => {
   if (command !== "highlight-selection") return;
   const active = tab || (await ext.tabs.query({ active: true, currentWindow: true }))[0];
-  if (active) void highlight(active);
+  if (active) await highlight(active);
 });

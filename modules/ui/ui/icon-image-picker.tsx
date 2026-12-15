@@ -116,7 +116,7 @@ export function IconImagePicker({
               aria-selected={current === image.url}
               aria-label={t(`${image.name} als Seitensymbol`, `${image.name} as page icon`)}
               disabled={busy}
-              onClick={() => void choose(image.url)}
+              onClick={async () => { await choose(image.url); }}
             >
               <img src={image.url} alt="" />
             </button>

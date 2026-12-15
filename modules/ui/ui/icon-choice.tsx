@@ -72,7 +72,7 @@ export function IconChoice({
       </div>
       {children}
       {tab === "library" ? (
-        <IconLibraryPicker current={current} tinted={tinted} onSelect={(icon) => void onSelect(icon)} />
+        <IconLibraryPicker current={current} tinted={tinted} onSelect={async (icon) => { await onSelect(icon); }} />
       ) : tab === "image" && image ? (
         <IconImagePicker pageId={image.pageId} current={current} images={image.images} onSelect={onSelect} />
       ) : (

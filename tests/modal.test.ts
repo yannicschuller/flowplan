@@ -41,7 +41,7 @@ const { escapeLayerCount } = await import("../modules/ui/ui/escape-layers");
 type Node = import("react").ReactNode;
 type ModalProps = Parameters<typeof Modal>[0];
 const modal = (props: Omit<ModalProps, "children">, ...children: Node[]) => h(Modal, { ...props, children });
-const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 30)); });
 // A failed assertion leaves its menu open, which keeps the run waiting:
 // whatever a test mounted goes away after it.
 const mounted: (() => Promise<void>)[] = [];

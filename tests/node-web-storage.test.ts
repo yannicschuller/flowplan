@@ -29,7 +29,7 @@ test("the getter is replaced without being called", () => {
 test("with --localstorage-file, or a value someone set, nothing changes", () => {
   const { target, reads } = nodeLike();
   assert.equal(quietUnconfiguredLocalStorage(target, true), false);
-  void target.localStorage;
+  assert.equal(target.localStorage, undefined);
   assert.equal(reads(), 1);
   const plain: Record<string, unknown> = { localStorage: { getItem: () => null } };
   assert.equal(quietUnconfiguredLocalStorage(plain, false), false);

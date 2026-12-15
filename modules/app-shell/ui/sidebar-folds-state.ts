@@ -70,7 +70,7 @@ export function useSidebarFolds(workspaceId: string, server: StoredSidebar) {
       });
       return;
     }
-    void api<{ keys: string[]; updatedAt: number }>("/api/command", body)
+    api<{ keys: string[]; updatedAt: number }>("/api/command", body)
       .then((saved) => {
         // The server's list (pruned); unless more changes came meanwhile.
         if (pending.current || batch.workspaceId !== workspaceRef.current) return;

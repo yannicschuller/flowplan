@@ -40,7 +40,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
   // The app's web view: the bridge with addPasskey (apps after 1.0.17).
   const app = await browser.newContext({ baseURL: base, userAgent: IPHONE });
   const links: string[] = [];
-  await app.exposeBinding("__flowplanAddPasskey", (_source, url: string) => void links.push(url));
+  await app.exposeBinding("__flowplanAddPasskey", (_source, url: string) => { links.push(url); });
   await app.addInitScript(() => {
     const bridge = Object.freeze({
       platform: "ios",
@@ -143,7 +143,7 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
   const MAC_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
   const desktop = await browser.newContext({ baseURL: base, userAgent: MAC_APP });
   const links: string[] = [];
-  await desktop.exposeBinding("__flowplanPasskeyLink", (_source, url: string) => void links.push(url));
+  await desktop.exposeBinding("__flowplanPasskeyLink", (_source, url: string) => { links.push(url); });
   await desktop.addInitScript(() => {
     const open = (url: string) => {
       const w: Window & { __flowplanPasskeyLink?: (url: string) => Promise<void> } = window;

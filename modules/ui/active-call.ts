@@ -11,7 +11,7 @@ const state = (): Holder => (holder.flowplanActiveCall ??= { value: null, listen
 export const subscribeActiveCall = (listener: () => void) => {
   const { listeners } = state();
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => { listeners.delete(listener); };
 };
 export const publishActiveCall = (value: unknown) => {
   const current = state();

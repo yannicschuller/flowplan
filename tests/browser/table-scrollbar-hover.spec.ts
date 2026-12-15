@@ -115,9 +115,9 @@ test("#870: hovering the rows of a searched table never moves them (classic scro
     // pointer moved over the table.
     await page.locator(".data-table").evaluate((table: HTMLElement) => {
       table.style.display = "none";
-      void table.offsetHeight;
+      table.getBoundingClientRect();
       table.style.display = "";
-      void table.offsetHeight;
+      table.getBoundingClientRect();
     });
     await page.waitForTimeout(50);
     const before = await geometry(page);

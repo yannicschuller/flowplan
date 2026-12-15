@@ -132,7 +132,7 @@ export function TagPicker({
           className={i === active ? "active" : ""}
           onMouseDown={(e) => e.preventDefault()}
           onMouseEnter={() => setActive(i)}
-          onClick={() => void pick(option.ref, option.scope, option.tag)}
+          onClick={async () => { await pick(option.ref, option.scope, option.tag); }}
         >
           {option.tag ? (
             <>
@@ -158,8 +158,11 @@ export function TagPicker({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const option = options[active];
-      if (option) void pick(option.ref, option.scope, option.tag);
-      else if (!typed) onClose();
+      if (option) {
+        pick(option.ref, option.scope, option.tag).catch((error) => {
+          throw error;
+        });
+      } else if (!typed) onClose();
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();

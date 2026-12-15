@@ -60,7 +60,7 @@ export function cssRulesOf(text) {
   // outer.classes: the classes of the @scope preludes around it.
   const add = (key, node, selectors, startLine, outer) => {
     const classes = [];
-    node.walkRules?.((r) => void classes.push(...r.selectors.flatMap(classesOf)));
+    node.walkRules?.((r) => { classes.push(...r.selectors.flatMap(classesOf)); });
     classes.push(...selectors.flatMap(classesOf), ...outer.classes);
     const headers = outer.headers;
     const r = byKey.get(key) ?? { key, names: [key], ranges: [], selectors: [], classes: [] };

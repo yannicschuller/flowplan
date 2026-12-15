@@ -470,7 +470,10 @@ export function chunkText(text: string, size: number): string[] {
   // Pieces stay a little smaller than a part, so a heading fits in front.
   const piece = Math.max(1, Math.min(size, Math.max(Math.floor(size * 0.9), size - 200)));
   const split = (part: string, separators: RegExp[]) => {
-    if (part.length <= piece) return void pieces.push(part);
+    if (part.length <= piece) {
+      pieces.push(part);
+      return;
+    }
     const [separator, ...rest] = separators;
     if (!separator) {
       for (let i = 0; i < part.length; i += piece) pieces.push(part.slice(i, i + piece));

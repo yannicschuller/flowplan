@@ -887,7 +887,9 @@ export function download(name: string, content: string, type = "text/plain") {
 // download.
 export function downloadBlob(name: string, blob: Blob) {
   if (nativeApp()?.saveFile) {
-    void nativeSaveFile(name, blob);
+    nativeSaveFile(name, blob).catch((error) => {
+      throw error;
+    });
     return;
   }
   const url = URL.createObjectURL(blob);

@@ -90,7 +90,10 @@ export default function DateInput({
     try {
       const next = resolve(text, mode, occurrence);
       setError("");
-      if (commit === "change") void onChange(next);
+      if (commit === "change")
+        Promise.resolve(onChange(next)).catch((error) => {
+          throw error;
+        });
     } catch (e) {
       setError(serverMessage((e as Error).message));
     }
@@ -180,9 +183,9 @@ export default function DateInput({
       // iOS shows an empty date field as a blank box; the stylesheet puts
       // this hint in it on touch screens (app/globals.css, .date-input).
       data-placeholder={draft || disabled ? undefined : t("Datum wählen", "Pick a date")}
-      onBlur={(e) => {
+      onBlur={async (e) => {
         if (!e.currentTarget.contains(e.relatedTarget))
-          void save();
+          await save();
       }}
     >
       <DatePart
@@ -243,10 +246,10 @@ export default function DateInput({
               title={t("Datum entfernen", "Remove date")}
               // A tap must not reach the date input: inside a <label> WebKit
               // hands the click on to it, which opens the picker and keeps the date.
-              onClick={(e) => {
+              onClick={async (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                void clear(e.detail === 0);
+                await clear(e.detail === 0);
               }}
             >
               {t("Datum entfernen", "Remove date")}

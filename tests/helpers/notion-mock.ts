@@ -281,7 +281,7 @@ export async function notionMock(token: string) {
     }
   }
 
-  const server = createServer((req, res) => void handle(req, res));
+  const server = createServer(async (req, res) => { await handle(req, res); });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

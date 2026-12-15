@@ -39,7 +39,7 @@ const { escapeLayerCount } = await import("../modules/ui/ui/escape-layers");
 type Node = import("react").ReactNode;
 
 // Lets Base UI's microtasks, frames and timers run.
-const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
 
 // A failed assertion leaves its menu open, which keeps the run waiting:
 // whatever a test mounted goes away after it.

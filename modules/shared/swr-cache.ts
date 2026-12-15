@@ -215,7 +215,7 @@ export function createSwrCache({
     keys: () => [...order.keys()],
     subscribe(listener: (key: string) => void) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => { listeners.delete(listener); };
     },
   };
   return cache;

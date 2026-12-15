@@ -34,10 +34,10 @@ async function openPage(page: Page, patch: Record<string, unknown> = {}) {
       const frame = document.querySelector<HTMLIFrameElement & { stubbed?: boolean }>("iframe.print-frame");
       if (frame?.contentWindow && !frame.stubbed) {
         frame.stubbed = true;
-        frame.contentWindow.print = () => void w.__printed++;
+        frame.contentWindow.print = () => { w.__printed++; };
       }
     }).observe(document.body, { childList: true });
-    window.print = () => void w.__printed++;
+    window.print = () => { w.__printed++; };
   });
   return pageId;
 }

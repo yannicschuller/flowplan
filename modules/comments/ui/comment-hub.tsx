@@ -66,9 +66,11 @@ export function CommentHub({
       .catch((e) => setError((e as Error).message));
   }, [pageId, textComments]);
   useEffect(() => {
-    void load();
+    load().catch((error) => {
+      throw error;
+    });
     if (!textComments) return;
-    return watchThreads(pageId, undefined, () => void load());
+    return watchThreads(pageId, undefined, async () => { await load(); });
   }, [load, pageId, textComments]);
   const items: Item[] = [
     ...comments

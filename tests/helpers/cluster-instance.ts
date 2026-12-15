@@ -55,11 +55,13 @@ for await (const line of createInterface({ input: process.stdin })) {
       }
       case "duty": {
         // Not awaited: other commands go on while the round runs.
-        void leaderDuty(command.name!, async () => {
+        leaderDuty(command.name!, async () => {
           say({ dutyStarted: command.name });
           await new Promise((r) => setTimeout(r, command.ms ?? 0));
           return true;
-        }).then((ran) => reply({ ran: ran === true }));
+        }).then((ran) => reply({ ran: ran === true })).catch((error) => {
+          throw error;
+        });
         break;
       }
       case "term":
