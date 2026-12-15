@@ -2,6 +2,7 @@ import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
+import { ensureAccount } from "./sign-in-form";
 // The first view after a full navigation (editor chunk, comments) may take
 // longer than an assertion's 5 s on a busy dev server.
 const LOAD = 30_000;
@@ -715,6 +716,8 @@ test("unauthenticated comment links retain their destination after signing in", 
   page,
   browser,
 }) => {
+  // The visitor gets the sign-in page, not the first-account setup.
+  await ensureAccount();
   const f = await fixture(page, browser);
   const context = await browser.newContext({
     viewport: page.viewportSize(),
