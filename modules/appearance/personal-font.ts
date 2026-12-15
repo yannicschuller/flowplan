@@ -34,10 +34,12 @@ export function personalFontOf(value: z.JSONType | undefined): PersonalFont {
   return typeof value === "string" && PERSONAL_FONTS.includes(value) ? value : null;
 }
 
+type PersonalFontVariables = { "--font-ui"?: string; "font-feature-settings"?: string };
+
 // The variables a choice sets on the root: the interface face, and the
 // feature settings that go with it (Instrument Sans' stylistic sets are
 // other letters in other faces, as in a workspace's look).
-export function personalFontVariables(font: PersonalFont): Record<string, string> {
+export function personalFontVariables(font: PersonalFont): PersonalFontVariables {
   const id = personalFontOf(font);
   if (!id) return {};
   const stack = fontStack("ui", id);
@@ -53,7 +55,7 @@ export function personalFontVariables(font: PersonalFont): Record<string, string
 export function personalFontCss(font: PersonalFont) {
   const vars = personalFontVariables(font);
   const declarations = Object.entries(vars)
-    .map(([k, v]) => `${k}:${v}`)
+    .flatMap(([k, v]) => (v === undefined ? [] : [`${k}:${v}`]))
     .join(";");
   if (!declarations) return "";
   const faces = bundledFontFaces(personalFontOf(font)!);

@@ -63,11 +63,13 @@ test("two rapid consent changes in a meeting block restore the original choice",
   const meeting = randomUUID()
   const settings = { consentRequired: false, consentText: "", defaultConsentText: "Hinweis", transcription: true }
   const writes: boolean[] = []
+  const both = Promise.withResolvers<void>()
   await page.route(`**/api/meetings/${meeting}`, r => r.fulfill({ json: { id: meeting, status: "done", audio: [], sessions: [], durationMs: 0, transcription: true } }))
   await page.route("**/api/meetings/settings?*", r => r.fulfill({ json: settings }))
   await page.route("**/api/meetings/settings", r => {
     const value = r.request().postDataJSON().settings.consentRequired
     writes.push(value)
+    if (writes.length === 2) both.resolve()
     return r.fulfill({ json: { ...settings, consentRequired: value } })
   })
   await page.goto(`/#page=${id}`)
@@ -84,7 +86,7 @@ test("two rapid consent changes in a meeting block restore the original choice",
   await expect(toggle).toBeEnabled()
   await expect(toggle).toHaveAttribute("aria-checked", "false")
   await toggle.dblclick()
-  await expect.poll(() => writes.length).toBe(2)
+  await both.promise
   expect(writes).toEqual([true, false])
   await expect(toggle).toHaveAttribute("aria-checked", "false")
 })

@@ -67,11 +67,12 @@ test("hints that say the same are the same, so the setter keeps the old one", ()
 });
 
 test("a drag's memo answers once per key and forgets everything with a new document", () => {
-  const memo = dragMemo<boolean>();
-  const docA = {},
-    docB = {};
+  type Doc = { readonly name: string };
+  const memo = dragMemo<boolean, Doc>();
+  const docA: Doc = { name: "A" },
+    docB: Doc = { name: "B" };
   let asked = 0;
-  const fits = (doc: object, target: number) =>
+  const fits = (doc: Doc, target: number) =>
     memo(doc, `move:${target}`, () => {
       asked++;
       return target % 2 === 0;

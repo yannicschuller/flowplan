@@ -394,6 +394,26 @@ test("leaving a workspace transfers private areas and removes the leaving member
     "[]",
     Date.now() + 300000,
   );
+  // Only this test-created account's automatically seeded workspace and account are removed.
+  const removeSeededAccount = () => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const w of db
+        .prepare("SELECT id FROM workspaces WHERE created_by=?")
+        .all(uid) as { id: string }[]) {
+        run("DELETE FROM templates WHERE workspace_id=?", w.id);
+        run("DELETE FROM invites WHERE workspace_id=?", w.id);
+        run("DELETE FROM workspaces WHERE id=?", w.id);
+      }
+      run("DELETE FROM users WHERE id=? AND subject=?", uid, subject);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      db.close();
+    }
+  };
   const member = await browser.newContext({
     viewport: page.viewportSize()!,
     isMobile: mobile,
@@ -461,23 +481,6 @@ test("leaving a workspace transfers private areas and removes the leaving member
       workspaceId: workspace.id,
       confirmName: name,
     });
-    // Only this test-created account's automatically seeded workspace and account are removed.
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      for (const w of db
-        .prepare("SELECT id FROM workspaces WHERE created_by=?")
-        .all(uid) as { id: string }[]) {
-        run("DELETE FROM templates WHERE workspace_id=?", w.id);
-        run("DELETE FROM invites WHERE workspace_id=?", w.id);
-        run("DELETE FROM workspaces WHERE id=?", w.id);
-      }
-      run("DELETE FROM users WHERE id=? AND subject=?", uid, subject);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    } finally {
-      db.close();
-    }
+    removeSeededAccount();
   }
 });

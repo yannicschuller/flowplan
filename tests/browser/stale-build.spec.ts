@@ -35,11 +35,13 @@ function signIn() {
 // tag and in the page's own check. `stale()` decides per load.
 async function olderPages(context: BrowserContext, live: string, stale: (n: number) => boolean) {
   const loads: string[] = [];
+  const second = Promise.withResolvers<void>();
   await context.route(
     (url) => url.origin === new URL(origin).origin && url.pathname === "/",
     async (route) => {
       if (route.request().resourceType() !== "document") return route.continue();
       loads.push(route.request().url());
+      if (loads.length === 2) second.resolve();
       const response = await route.fetch();
       let body = await response.text();
       if (stale(loads.length)) {
@@ -50,7 +52,7 @@ async function olderPages(context: BrowserContext, live: string, stale: (n: numb
       await route.fulfill({ response, body });
     },
   );
-  return loads;
+  return { loads, second: second.promise };
 }
 
 test.describe("#182 outdated page", () => {
@@ -62,10 +64,10 @@ test.describe("#182 outdated page", () => {
     expect(live).toBeTruthy();
     const context = await browser.newContext(contextOptions);
     await context.addCookies([{ name: "flowplan_session", value: signIn(), url: origin, httpOnly: true, sameSite: "Lax" }]);
-    const loads = await olderPages(context, live, (n) => n === 1);
+    const { loads, second } = await olderPages(context, live, (n) => n === 1);
     const page = await context.newPage();
     await page.goto(`${origin}/#home`);
-    await expect.poll(() => loads.length, { timeout: 20_000 }).toBe(2);
+    await second;
     await expect(page.locator('meta[name="flowplan-build"]')).toHaveAttribute("content", live);
     await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 20_000 });
     // The reload's mark goes again from the address; the place stays.
@@ -80,10 +82,10 @@ test.describe("#182 outdated page", () => {
     const live = (await request.get(`${origin}/api/health`)).headers()["x-flowplan-build"];
     const context = await browser.newContext(contextOptions);
     await context.addCookies([{ name: "flowplan_session", value: signIn(), url: origin, httpOnly: true, sameSite: "Lax" }]);
-    const loads = await olderPages(context, live, () => true);
+    const { loads, second } = await olderPages(context, live, () => true);
     const page = await context.newPage();
     await page.goto(`${origin}/#home`);
-    await expect.poll(() => loads.length, { timeout: 20_000 }).toBe(2);
+    await second;
     await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 20_000 });
     // Errors the app catches ask the server again – still no second reload.
     await page.evaluate(() => window.dispatchEvent(new Event("flowplan:check-build")));

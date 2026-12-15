@@ -63,7 +63,7 @@ function typeText(schema: Json | undefined): string {
 const properties = (schema: Json | undefined) => (schema?.properties ? Object.entries(schema.properties as Schemas) : [])
 
 // Properties of an object, nested two levels deep; references stay links.
-function SchemaView({ schema, schemas, depth = 0 }: { schema: Json | undefined; schemas: Schemas; depth?: number }) {
+function SchemaView({ schema, depth = 0 }: { schema: Json | undefined; depth?: number }) {
   if (!schema) return null
   if (schema.$ref) return <SchemaLink name={refName(schema)} />
   const variants = (schema.oneOf || schema.anyOf) as Json[] | undefined
@@ -72,7 +72,7 @@ function SchemaView({ schema, schemas, depth = 0 }: { schema: Json | undefined; 
       <ul className="api-variants">
         {variants.map((v, i) => (
           <li key={i}>
-            <SchemaView schema={v} schemas={schemas} depth={depth} />
+            <SchemaView schema={v} depth={depth} />
           </li>
         ))}
       </ul>
@@ -82,7 +82,7 @@ function SchemaView({ schema, schemas, depth = 0 }: { schema: Json | undefined; 
     return (
       <span>
         {typeText(schema)}
-        {!items.$ref && properties(items).length > 0 && <SchemaView schema={items} schemas={schemas} depth={depth} />}
+        {!items.$ref && properties(items).length > 0 && <SchemaView schema={items} depth={depth} />}
       </span>
     )
   }
@@ -98,7 +98,7 @@ function SchemaView({ schema, schemas, depth = 0 }: { schema: Json | undefined; 
           <span className="api-type">{prop.$ref ? <SchemaLink name={refName(prop)} /> : typeText(prop)}</span>
           {prop.description ? <span className="api-desc"> — {String(prop.description)}</span> : null}
           {depth < 2 && !prop.$ref && (properties(prop).length > 0 || properties(prop.items as Json | undefined).length > 0 || !!prop.oneOf) && (
-            <SchemaView schema={prop.type === "array" ? (prop.items as Json) : prop} schemas={schemas} depth={depth + 1} />
+            <SchemaView schema={prop.type === "array" ? (prop.items as Json) : prop} depth={depth + 1} />
           )}
         </li>
       ))}
@@ -217,7 +217,7 @@ async function ApiDocs() {
                         <h4>
                           {labels.body} <code>{type}</code>
                         </h4>
-                        <SchemaView schema={content.schema} schemas={schemas} />
+                        <SchemaView schema={content.schema} />
                       </div>
                     ))}
                   <h4>{labels.responses}</h4>
@@ -231,7 +231,7 @@ async function ApiDocs() {
                             <span className="api-desc">
                               {" "}
                               · <code>{content[0]}</code>{" "}
-                              {content[1].schema ? <SchemaView schema={content[1].schema} schemas={schemas} depth={1} /> : null}
+                              {content[1].schema ? <SchemaView schema={content[1].schema} depth={1} /> : null}
                             </span>
                           ) : null}
                         </li>
@@ -252,7 +252,7 @@ async function ApiDocs() {
               <code>{name}</code>
             </h3>
             {schema.description ? <Text text={String(schema.description)} /> : null}
-            <SchemaView schema={schema} schemas={schemas} />
+            <SchemaView schema={schema} />
           </article>
         ))}
       </section>

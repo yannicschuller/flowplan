@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { createdResult } from "../helpers/created-result";
 import { animationsDone } from "./frame-signals";
@@ -41,15 +41,15 @@ async function drop(page: Page, files: { name: string; type: string; data: Buffe
 
 // Holds every upload until released: the placeholder stays in view.
 async function holdUploads(page: Page) {
-  const waiting: Route[] = [];
+  const first = Promise.withResolvers<void>();
   let release: () => void = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
   await page.route("**/api/upload", async (route) => {
-    waiting.push(route);
+    first.resolve();
     await released;
     await Promise.allSettled([route.continue()]);
   });
-  return { waiting, release };
+  return { first: first.promise, release };
 }
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DwnyHhPwMDAwMDAwAtAAX/2Hl5uAAAAABJRU5ErkJggg==", "base64");
@@ -131,7 +131,7 @@ test("a pasted image: cancel removes the placeholder without an error, the next 
   const placeholder = text.locator(".upload-placeholder");
   await expect(placeholder).toHaveCount(1);
   await expect(placeholder.getByRole("progressbar", { name: "Hochladen von „skizze.png“" })).toBeVisible();
-  await expect.poll(() => uploads.waiting.length).toBe(1);
+  await uploads.first;
 
   // Pictures of the placeholder for the review (UPLOAD_SHOTS=<folder>).
   if (process.env.UPLOAD_SHOTS)

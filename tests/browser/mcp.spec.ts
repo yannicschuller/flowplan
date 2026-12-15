@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // MCP over HTTP: the connection help in the settings, a demo session is
 // refused, a person's token reaches only what they may see.
@@ -43,7 +44,7 @@ test("MCP endpoint answers tokens with the person's rights only", async ({ page,
   db.close();
 
   const bare = await playwright.request.newContext({ baseURL: origin });
-  const rpc = async (auth: string, method: string, params: object = {}) => {
+  const rpc = async (auth: string, method: string, params: Record<string, JsonValue | undefined> = {}) => {
     const res = await bare.post("/api/mcp", {
       headers: { Authorization: `Bearer ${auth}`, Accept: "application/json, text/event-stream" },
       data: { jsonrpc: "2.0", id: Date.now(), method, params },

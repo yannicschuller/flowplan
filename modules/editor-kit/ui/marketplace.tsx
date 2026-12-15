@@ -21,7 +21,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
-import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { templateCategoryLabels, templateCategoryIds } from "@/modules/platform/template-categories";
 import {
@@ -214,16 +214,20 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
   const downloadController = useRef<AbortController | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
-  useLayoutSync(() => () => {
-    stop.current();
-    downloadController.current?.abort();
-  }, []);
   // Blob URLs of the pictures: a removed one is revoked in removePicture, the
-  // rest only on unmount – never those still shown (#760).
-  const revokeShownPictures = useEffectEvent(() => pictures.forEach((p) => URL.revokeObjectURL(p.url)));
-  useEffect(() => () => revokeShownPictures(), []);
+  // rest when the form goes (its ref also stops the package and the download) – never those still shown (#760).
+  const pictureUrls = useRef(new Set<string>());
+  const endWithForm = useCallback(
+    () => () => {
+      stop.current();
+      downloadController.current?.abort();
+      for (const url of pictureUrls.current) URL.revokeObjectURL(url);
+    },
+    [],
+  );
   function removePicture(picture: Picture) {
     URL.revokeObjectURL(picture.url);
+    pictureUrls.current.delete(picture.url);
     setPictures(pictures.filter((x) => x !== picture));
   }
   const showDraft = (d: Draft) => {
@@ -264,7 +268,9 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
         setPictureError(t("Jedes Bild darf höchstens 1 MB groß sein.", "Each picture may be 1 MB at most."));
         continue;
       }
-      next.push({ file, url: URL.createObjectURL(file) });
+      const url = URL.createObjectURL(file);
+      pictureUrls.current.add(url);
+      next.push({ file, url });
     }
     setPictures(next);
   }
@@ -412,6 +418,7 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
         <p className="muted">{t("Wird vorbereitet …", "Preparing …")}</p>
       ) : (
         <form
+          ref={endWithForm}
           className="display-grid gap-3.5 min-w-0"
           onSubmit={(e) => {
             e.preventDefault();

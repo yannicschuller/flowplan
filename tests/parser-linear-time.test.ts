@@ -80,5 +80,5 @@ test("Anki protobuf decoding is linear and bounded (#478)", async () => {
   // Ordinary messages read as before: field 1 = 3, field 2 = "ab", field 1 = 4.
   const message = protoFields(Buffer.from([0x08, 0x03, 0x12, 0x02, 0x61, 0x62, 0x08, 0x04]));
   assert.deepEqual(message.get(1), [3, 4]);
-  assert.equal((message.get(2)?.[0] as Buffer).toString(), "ab");
+  assert.deepEqual(message.get(2), [Buffer.from("ab")]);
 });

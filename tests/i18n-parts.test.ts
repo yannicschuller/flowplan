@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { scanSources } from "../scripts/i18n-extract.mjs";
 import { catalogParts, committedParts, partsJson } from "../scripts/i18n-parts.mjs";
@@ -127,7 +128,7 @@ test("the server serves the parts of a language, versioned, and the head of a ro
   const script = await catalogPart("ja", "base.js");
   assert.ok(script && script.type.startsWith("text/javascript"));
   const sandbox = { flowplanCatalogs: { ja: { kept: "yes" } } };
-  new Function("globalThis", script.body)(sandbox);
+  runInNewContext(script.body, sandbox);
   assert.equal(sandbox.flowplanCatalogs.ja.kept, "yes");
   assert.equal(new Map(Object.entries(sandbox.flowplanCatalogs.ja)).get(parts.head.base.find((k) => ja[k])!), ja[parts.head.base.find((k) => ja[k])!]);
   for (const bad of ["nope.json", "settings.txt", "../x.json", "base"]) assert.equal(await catalogPart("ja", bad), null, bad);
