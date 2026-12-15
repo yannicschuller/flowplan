@@ -518,6 +518,23 @@ export async function quotaStatus(user: Pick<Identity, "id" | "isAdmin">, source
   };
 }
 
+// The instance's AI today, for the administrators' cockpit widget
+// (lib/mobile-widget-cockpit.ts): the tokens of every kind counted today
+// (the quota's day and zone) and how much of the instance ceiling's
+// tightest period is used (0..1; null without an instance limit). Numbers
+// only, nobody's name.
+export async function instanceQuotaToday(now = Date.now()) {
+  const settings = await quotaSettings();
+  const ai = await instanceAiSettings();
+  const rules = await quotaRules(settings.unit).catch(() => [] as QuotaRule[]);
+  const day = quotaDay(now, settings.timeZone);
+  const row = await one<{ n: number }>("SELECT COALESCE(SUM(tokens_in+tokens_out),0) n FROM ai_quota_usage WHERE day=?", day);
+  const limits = instanceLimits(rules);
+  const states = hasLimit(limits) ? await periodStates("instance", limits!, settings, ai.prices, { instance: true, workflows: settings.workflowsCountInstance }, now) : [];
+  const share = states.length ? Math.max(...states.map((s) => (s.limit > 0 ? s.used / s.limit : 1))) : null;
+  return { tokensToday: Number(row?.n || 0), budgetShare: share === null ? null : Math.round(share * 1000) / 1000 };
+}
+
 /* ---------- Notifications for administrators ---------- */
 
 // Stored in German like every notification; lib/i18n-errors.ts has the

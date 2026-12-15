@@ -144,6 +144,35 @@ export type WidgetConfigStatus = {
   metric?: string;
 };
 
+/** Configuration of a `cockpit` widget. */
+export type WidgetConfigCockpit = {
+
+};
+
+/** Configuration of a `chat` widget. */
+export type WidgetConfigChat = {
+  max?: number;
+};
+
+/** Configuration of a `call` widget. */
+export type WidgetConfigCall = {
+  sources?: {
+    pageId: string;
+    viewId?: string;
+  }[];
+};
+
+/** Configuration of a `onthisday` widget. */
+export type WidgetConfigOnthisday = {
+  years?: number[];
+  include?: "journal" | "pages" | "both";
+};
+
+/** Configuration of a `progress` widget. */
+export type WidgetConfigProgress = {
+
+};
+
 export type WidgetActionCaptureNote = {
   action: "capture.note";
   targetId: string;
@@ -284,7 +313,7 @@ export type WidgetDataRequest = {
   lang?: string;
   widgets: ({
     id?: string;
-    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status";
+    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status" | "cockpit" | "chat" | "call" | "onthisday" | "progress";
     config?: Record<string, unknown>;
   })[];
 };
@@ -297,7 +326,7 @@ export type WidgetDataResponse = {
   widgets: ({
     /** The `id` sent with the widget */
     id: string | null;
-    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status";
+    kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status" | "cockpit" | "chat" | "call" | "onthisday" | "progress";
     ok: boolean;
     /** The widget's data: at most 10 items and about 2048 bytes (`truncated: true` when shortened). Pages behind a journal PIN answer `locked: true`, end-to-end encrypted ones `encrypted: true`, without content. */
     data?: Record<string, unknown>;
@@ -8296,7 +8325,7 @@ export class FlowplanClient {
   }
 
   /** What a widget instance can be configured to — The choices for the configuration screen of one widget kind (targets, databases, views, calendars, journals, forms …), only what the person may see; with `pageId` also the views and properties of that database. 60 requests per person and minute. Answered with `Cache-Control: no-store`. (GET /api/mobile/widgets/options) */
-  async widgetOptions(query: { kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status"; pageId?: string; lang?: string }, options?: RequestOptions): Promise<{
+  async widgetOptions(query: { kind: "capture" | "tasks" | "calendar" | "pinned" | "counter" | "journal" | "time" | "mentions" | "forms" | "focus" | "meeting" | "jobs" | "incident" | "study" | "event" | "reading" | "metric" | "deadline" | "inbox" | "status" | "cockpit" | "chat" | "call" | "onthisday" | "progress"; pageId?: string; lang?: string }, options?: RequestOptions): Promise<{
     kind: string;
     [key: string]: unknown;
   }> {

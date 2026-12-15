@@ -30,6 +30,14 @@ export const widgetKinds = [
   // state for its administrators (the legacy admin widgets as one kind).
   "inbox",
   "status",
+  // #1158: the instance's state on one widget (administrators), unread
+  // chats, the next call, journal days and pages of earlier years, and
+  // today's task progress with its streak.
+  "cockpit",
+  "chat",
+  "call",
+  "onthisday",
+  "progress",
 ] as const;
 export type WidgetKind = (typeof widgetKinds)[number];
 
@@ -127,6 +135,15 @@ export const widgetConfigs = {
     show: z.enum(["health", "backup", "disk", "database", "quota", "errors", "live"]).default("health"),
     metric: z.string().max(40).optional(),
   }),
+  cockpit: z.object({}),
+  chat: z.object({ max: z.number().int().min(1).max(MAX_ITEMS).default(5) }),
+  // Calendars as the "calendar" widget's sources; none: all calendars.
+  call: z.object({ sources: z.array(source).max(10).optional() }),
+  onthisday: z.object({
+    years: z.array(z.number().int().min(1).max(100)).min(1).max(10).default([1, 2, 5]),
+    include: z.enum(["journal", "pages", "both"]).default("both"),
+  }),
+  progress: z.object({}),
 } satisfies Record<WidgetKind, z.ZodType>;
 export type WidgetConfig<K extends WidgetKind> = z.infer<(typeof widgetConfigs)[K]>;
 
