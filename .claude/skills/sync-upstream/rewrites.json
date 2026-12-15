@@ -16641,7 +16641,7 @@
       "to": [
         "tests/scheduling.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list; since upstream 2a23996b (e61e9109) knocks in the same millisecond keep their knock order, so the tied guests are expected in that order, not by id. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type."
     },
     {
       "from": "modules/scheduling/freebusy.ts",
@@ -76499,7 +76499,7 @@
       "to": [
         "tests/chip-type-icons-1121.test.ts"
       ],
-      "note": "The chip's classes are Tailwind utilities after the hook class my-task-prop (modules/tasks/ui/task-properties.tsx), so the chip pattern allows more classes after it. Strict lint: the values table uses satisfies instead of a wide annotation."
+      "note": "The chip's classes are Tailwind utilities after the hook class my-task-prop (modules/tasks/ui/task-properties.tsx), so the chip patterns (also #1135's) allow more classes after it. Strict lint: the values tables use satisfies instead of a wide annotation."
     },
     {
       "from": "tests/mcp-blocks-create.test.ts",

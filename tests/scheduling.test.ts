@@ -376,11 +376,11 @@ test("the waiting room is rate limited per address and per meeting", async () =>
   const first = await guests.knock(token, "G0", "same-address", now - 2);
   const second = await guests.knock(token, "G1", "same-address", now - 1);
   // Everyone else arrives in the same millisecond. Moderators must see
-  // the same order by ID that guests see in their individual positions.
+  // the knock order that guests see in their individual positions.
   const tied = [];
   for (let i = 2; i < 10; i++) tied.push(await guests.knock(token, `G${i}`, "same-address", now));
   await fails(() => guests.knock(token, "One too many", "same-address", now), 429);
-  const expected = [first, second, ...tied.sort((a, b) => a.guest.localeCompare(b.guest))];
+  const expected = [first, second, ...tied];
   const waiting = await guests.waitingGuests(meetingId, now);
   assert.deepEqual(waiting.map((g) => g.id), expected.map((g) => g.guest));
   assert.deepEqual(waiting.slice(0, 2).map((g) => g.name), ["G0", "G1"]);
