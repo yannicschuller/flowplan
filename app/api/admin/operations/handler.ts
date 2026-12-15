@@ -3,13 +3,17 @@
 // alert settings with a test message, the maintenance notice, the banners
 // people click away once (`banners.*`) and the push
 // relay's signing keys (`pushRelay.keys`, `pushRelay.rotate`,
-// lib/push-identity.ts). Administrators only; API tokens never.
+// lib/push-identity.ts) and the given-up e-mails (`mail.resolve`,
+// `mail.retry`, `mail.discard`, one by `id` or every open one;
+// lib/mail-failures.ts). Administrators only; API tokens never.
 import { serverError } from "@/lib/request-context";
 import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { audit } from "@/lib/db";
 import { pushIdentityStatus, rotatePushIdentity } from "@/lib/push-identity";
+import { mailFailureAction, mailFailures } from "@/lib/mail-failures";
+import { mailStatus } from "@/lib/mail";
 import { deleteBanner, listBanners, saveBanner, showBannerAgain } from "@/lib/instance-banners";
 import { auditExport, checkHealthAlerts, opsOverview, requireOpsAdmin, saveAlertSettings, saveMaintenance, sendTestAlert } from "@/lib/admin-ops";
 export const runtime = "nodejs";
@@ -83,6 +87,13 @@ export const POST = withRequestLocale(async (req: Request) => {
         const rotated = await rotatePushIdentity({ immediate: b.immediate, graceMs: b.graceDays * 86_400_000 });
         await audit(user.id, "admin.push.rotate", "instance", b.immediate ? "immediate" : `grace ${b.graceDays} d`);
         return Response.json({ rotated, keys: await pushIdentityStatus() }, { headers: { "Cache-Control": "no-store" } });
+      }
+      // Given-up e-mails (#1208): mark as resolved, send again or discard.
+      case "mail.resolve":
+      case "mail.retry":
+      case "mail.discard": {
+        const done = await mailFailureAction(user, body);
+        return Response.json({ ...done, mail: { ...(await mailStatus()), failures: await mailFailures() } }, { headers: { "Cache-Control": "no-store" } });
       }
       default:
         throw new HttpError(400, "Unbekannte Aktion.");

@@ -1,10 +1,10 @@
 ---
-keywords: troubleshooting, restart, crash, OOM, out of memory, docker inspect, dmesg, Litestream, checksum mismatch, lock, bug report, installation details, diagnostics
+keywords: troubleshooting, given-up e-mails, mail queue, SMTP, restart, crash, OOM, out of memory, docker inspect, dmesg, Litestream, checksum mismatch, lock, bug report, installation details, diagnostics
 ---
 
 # Troubleshooting in operation
 
-What to check when a running instance restarts without an error, Litestream reports errors or two containers share one data folder – and what belongs in a bug report.
+What to check when a running instance restarts without an error, Litestream reports errors, two containers share one data folder or e-mails were given up – and what belongs in a bug report.
 
 **More on this topic:** [Operations and troubleshooting](/operations) · [Monitoring and maintenance](/monitoring) · [Storage, S3 and backups](/storage-and-backups) · [Coolify and reverse proxies](/coolify-and-proxy)
 
@@ -79,6 +79,16 @@ Flowplan: ANOTHER CONTAINER IS USING THE DATA FOLDER /app/data.
 ```
 
 **Settings → Instance → Monitoring** shows the warning "A second Flowplan container (*host*) has been using the same data folder since *time* …" on both containers. A few seconds during an update point to a rollout with overlap; a warning that stays points to a second resource, replica or `docker run` on the same volume. Find the other container (`docker ps`, the host name in the warning) and stop it. How to roll out without overlap, also in Coolify, is under [Roll out SQLite without overlap](/coolify-and-proxy#roll-out-sqlite-without-overlap).
+
+## Given-up e-mails {since=0.14.4}
+
+Flowplan tries every e-mail eight times with growing pauses, then gives it up. **Settings → Instance → E-mail → Given-up e-mails** lists these with the masked address (never subject or content), the error and the time. Until you act, they count as a problem on the e-mail tile and in the health status. First fix the cause ([When e-mail does not go out](/configuration-integrations#when-e-mail-does-not-go-out)), then:
+
+- **Send again** puts the e-mail back into the queue with fresh attempts.
+- **Resolved** acknowledges it: it no longer counts and stays 30 days under **Resolved**, with when and by whom.
+- **Discard** deletes it; it is not sent.
+
+Each works for one e-mail or, at the top, for all open ones. When a later e-mail to the same address is delivered, older failures to it are resolved by themselves. New failures count again. Every action is in the activity log.
 
 ## What to put in a bug report
 

@@ -405,6 +405,44 @@ async function busyMonitoring(page: Page) {
   });
 }
 
+// Administration → E-Mail with given-up e-mails (#1208): the server's own
+// answer with SMTP set up, two open failures and one resolved (the
+// gallery's server sends no e-mail).
+async function givenUpMail(page: Page) {
+  const at = Date.UTC(2026, 11, 14, 9, 30);
+  const failure = (id: string, recipient: string, minutes: number, resolved?: { by: string | null; after: number }) => ({
+    id,
+    recipient,
+    error: "connect ECONNREFUSED 10.0.0.25:587",
+    attempts: 8,
+    failedAt: at - minutes * 60_000,
+    resolvedAt: resolved ? at + resolved.after * 60_000 : null,
+    resolvedBy: resolved ? resolved.by : null,
+  });
+  await page.route("**/api/admin", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    d.mail = {
+      ...d.mail,
+      configured: true,
+      host: "smtp.example.org:587",
+      from: "Flowplan <flowplan@example.org>",
+      pending: 0,
+      failed: 2,
+      resolved: 1,
+      sentWeek: 214,
+      lastError: "connect ECONNREFUSED 10.0.0.25:587",
+      failures: {
+        open: [failure("00000000-0000-4000-8000-0000000012a1", "le•••@example.org", 20), failure("00000000-0000-4000-8000-0000000012a2", "t•••@example.org", 45)],
+        resolved: [failure("00000000-0000-4000-8000-0000000012a3", "ma•••@example.org", 180, { by: "Gallery Admin", after: 60 })],
+        openTotal: 2,
+        resolvedTotal: 1,
+      },
+    };
+    await route.fulfill({ response, json: d });
+  });
+}
+
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home" },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
@@ -906,6 +944,32 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/push");
       await button(page, "Rotate key …").click();
       await waitDialog(page, "Rotate the signing key?");
+    },
+  },
+  // Given-up e-mails (#1208): open ones with their actions, the resolved
+  // history opened, and the question before discarding them all.
+  {
+    id: "admin-mail-given-up",
+    group: "Admin",
+    title: "E-mail: given-up e-mails",
+    covers: ["components/settings/admin/mail.tsx"],
+    steps: async (page, ctx) => {
+      await givenUpMail(page);
+      await ctx.open("#settings/instance/mail");
+      await page.locator("#given-up summary").click();
+      await page.locator("#given-up").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-mail-discard-all",
+    group: "Admin",
+    title: "E-mail: discard all given-up e-mails",
+    covers: ["components/settings/admin/mail.tsx"],
+    steps: async (page, ctx) => {
+      await givenUpMail(page);
+      await ctx.open("#settings/instance/mail");
+      await button(page, "Discard all").click();
+      await page.getByRole("alertdialog").last().waitFor();
     },
   },
   {

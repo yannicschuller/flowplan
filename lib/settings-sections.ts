@@ -818,8 +818,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "EnvelopeSimple",
     title: { de: "E-Mail", en: "E-mail" },
     description: { de: "Versand über SMTP, die Warteschlange und eine Test-E-Mail.", en: "Sending over SMTP, the queue and a test e-mail." },
-    keywords: { de: "e-mail smtp versand test warteschlange", en: "email smtp sending test queue" },
-    entries: [{ title: { de: "Test-E-Mail senden", en: "Send test email" }, anchor: "test" }],
+    keywords: { de: "e-mail smtp versand test warteschlange aufgegeben", en: "email smtp sending test queue given up" },
+    entries: [
+      { title: { de: "Test-E-Mail senden", en: "Send test email" }, anchor: "test" },
+      // #1208: shown while there are given-up e-mails.
+      { title: { de: "Aufgegebene E-Mails", en: "Given-up e-mails" }, keywords: { de: "fehlgeschlagen erneut senden erledigt verwerfen", en: "failed send again resolved discard" }, anchor: "given-up" },
+    ],
   },
   {
     id: "push",
