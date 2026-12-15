@@ -62,8 +62,8 @@ async function save(req: Request, { params }: Context) {
     const row = rowOf(url);
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
-    const shape = storedObject.safeParse(body);
-    if (shape.success && shape.data.doc === undefined && shape.data.recognized !== undefined)
+    const inkBody = storedObject.safeParse(body);
+    if (inkBody.success && inkBody.data.doc === undefined && inkBody.data.recognized !== undefined)
       return Response.json(await savePageRecognized(user, pageId, surface, body, row), noStore);
     return Response.json(await savePageInk(user, pageId, surface, body, Date.now(), row), noStore);
   } catch (e) {

@@ -79580,6 +79580,16 @@
         "tests/helpers/anki.fixture.ts"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "extensions/browser/background.js",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "extensions/browser/background.js"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }
   ]
 }

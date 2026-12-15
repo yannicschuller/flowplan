@@ -49,8 +49,8 @@ async function save(req: Request, { params }: Context) {
     const fileId = z.uuid().parse((await params).id);
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
-    const shape = storedObject.safeParse(body);
-    if (shape.success && shape.data.doc === undefined && shape.data.recognized !== undefined)
+    const inkBody = storedObject.safeParse(body);
+    if (inkBody.success && inkBody.data.doc === undefined && inkBody.data.recognized !== undefined)
       return Response.json(await saveFileRecognized(user, fileId, body), noStore);
     return Response.json(await saveFileInk(user, fileId, body), noStore);
   } catch (e) {

@@ -66,7 +66,7 @@ export type ShareNode =
     }
 
 function display(node: ShareNode, key = 0): ReactNode {
-  if (node === null || typeof node !== "object") return node
+  if (node === null || !(node instanceof Object)) return node
   if (Array.isArray(node)) return node.map(display)
   const type = node.element.startsWith("@") ? (shareWidgets[node.element.slice(1) as keyof typeof shareWidgets] as ComponentType) : node.element
   const props = { ...node.props, key }
