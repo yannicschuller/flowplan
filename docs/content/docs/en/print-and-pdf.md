@@ -43,7 +43,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 - At most 30 presets per person and per workspace. The workspace's presets travel in the [content archive](/import-export-versions#content-archive) and the JSON export; on import they are added to the existing ones (presets with the same name stay as they are).
 - For scripts: `profile.print` (your own choice and presets) and `workspace.printPresets` (the workspace's presets, owners only) via `/api/command`; the PDF with sub-pages takes the options as JSON in the `print` parameter (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
 
-## Download a PDF file {since=0.14.4}
+## Download a PDF file {since=0.15.0}
 
 **Page actions → Download PDF** makes a real PDF file on the server and downloads it – without the browser's print dialog, the same in every browser, in the desktop app and in the apps. First the same window asks for the [print options](#print-and-pdf) and presets; **Print / PDF** through the browser stays next to it.
 

@@ -86,7 +86,7 @@ In the settings of every widget:
 
 From iOS 26 the instance has your iPhones reload their widgets as soon as something changes they could show – notifications, tasks, records, pages, time tracking, focus, flashcards, dashboards. It collects changes for about 30 seconds and sends **at most one push per device every 5 minutes**, none when nothing changes. The push goes through the [push relay](/configuration-ai-push) and carries **no content**, only the signal to reload; the widget fetches its data itself. Without the push relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) the background updates remain.
 
-### Instance colour, Inbox and Instance status {since=0.14.4}
+### Instance colour, Inbox and Instance status {since=0.15.0}
 
 - **Colour:** the accent of the instance's [branding](/workspace-appearance#instance-branding) (or a domain profile's) is the default, signed-out widgets included; without it the workspace's. Otherwise one Flowplan blue everywhere (#4146e6, dark #8f93ff).
 - **Inbox:** unread notifications or mentions, 1–10 rows, to mark read singly or all at once.
@@ -94,7 +94,7 @@ From iOS 26 the instance has your iPhones reload their widgets as soon as someth
 - **Deadline** ticks off its record or task. **Tasks** and **Pages** show 1–10 rows.
 - **Android** reloads widgets after changes (at most every 2 minutes) by an encrypted, content-free signal through the [push relay](/configuration-ai-push).
 
-### Cockpit, Chat, Next call, On this day and Progress {since=0.14.4}
+### Cockpit, Chat, Next call, On this day and Progress {since=0.15.0}
 
 - **Cockpit** ([administrators only](#widgets-for-administrators)): the instance's whole state in numbers – live, storage, S3, backup, e-mail, push, AI, security, CPU, restarts. No names.
 - **Chat:** unread conversations that notify you, with sender and line (end-to-end encrypted: no text).

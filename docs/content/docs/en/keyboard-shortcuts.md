@@ -217,7 +217,7 @@ On the ⋮⋮ handle of a record (table, list, feed, board, gallery, sprints):
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the record up/down one place right away |
 | <kbd>Enter</kbd> | (not lifted) Open the **Move record** dialog |
 
-### In an open record {since=0.14.4}
+### In an open record {since=0.15.0}
 
 | Shortcut | Effect |
 | --- | --- |

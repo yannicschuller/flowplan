@@ -217,7 +217,7 @@ Auf dem Griff ⋮⋮ eines Eintrags (Tabelle, Liste, Feed, Board, Galerie, Sprin
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Eintrag sofort eine Stelle nach oben/unten |
 | <kbd>Enter</kbd> | (nicht angehoben) Dialog **Eintrag verschieben** öffnen |
 
-### Im geöffneten Eintrag {since=0.14.4}
+### Im geöffneten Eintrag {since=0.15.0}
 
 | Kürzel | Wirkung |
 | --- | --- |
