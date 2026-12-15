@@ -1,4 +1,4 @@
-import { cookies, headers } from "@/modules/platform/http-context";
+import { cookies } from "@/modules/platform/http-context";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { ZodError } from "zod";

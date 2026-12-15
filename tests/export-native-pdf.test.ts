@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
-import type { Identity } from "../modules/shared/types";
+import type { Identity, Page } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-native-pdf-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id } = await import("../modules/platform/db");
@@ -230,8 +230,8 @@ test("records: chosen ones in their order, a view filtered and sorted – never 
 });
 
 test("the print options shape the document", () => {
-  const page = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", kind: "document", title: "T", cover: "" };
-  const content = {
+  const page = { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", kind: "document", title: "T", cover: "" } as Page;
+  const content: Parameters<typeof typstDocument>[0] = {
     root: page,
     space: null,
     name: "T",
@@ -242,7 +242,7 @@ test("the print options shape the document", () => {
     pageUrl: (pid: string) => `https://x/#page=${pid}`,
     boardSvg: () => null,
     ink: () => null,
-  } as unknown as Parameters<typeof typstDocument>[0];
+  };
   const full = typstDocument(content, "Ada").main;
   assert.match(full, /paper: "a4"/);
   assert.match(full, /numbering: "1"/);

@@ -458,7 +458,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       // The person may change it (state, date, delete) – the page's role;
       // a read-only record's tasks are refused by the server (#882).
       editable: writable.get(row.page_id) === true,
-      ...(options.doneSince !== undefined ? { doneAt: Number(row.updated_at) } : {}),
+      ...(options.doneSince !== undefined && { doneAt: Number(row.updated_at) }),
     }));
   type Listed = (typeof listed)[number] & { record?: TaskRecordContext | null };
   if (!options.records) {

@@ -173,7 +173,7 @@ export default function DateInput({
   function pickDay(next: string) {
     const text = timed ? `${next}T${time || "09:00"}` : next;
     update(text);
-    if (commit === "blur") void save(text, timed, choice);
+    if (commit === "blur") save(text, timed, choice).catch((e: Error) => setError(serverMessage(e.message)));
   }
   // "+ Uhrzeit" / "Uhrzeit entfernen": one button in the same place, so
   // removing keeps the focus on it; adding moves it to the new time field.

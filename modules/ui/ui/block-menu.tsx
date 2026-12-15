@@ -65,6 +65,8 @@ export type BlockMenuView = { title: string; items: BlockMenuItem[]; note?: stri
 // after an entry, not after a click elsewhere.
 export type BlockMenuClose = "escape" | "select" | "away";
 type Entry = Exclude<BlockMenuItem, "separator" | { heading: string }>;
+// Where the menu goes: its corner, and whether it opens to the left of its handle.
+type MenuSpot = { left: number; top: number; leftward?: boolean };
 const isEntry = (item: BlockMenuItem): item is Entry => item !== "separator" && !("heading" in item);
 
 // Search: case and accents do not matter.
@@ -148,7 +150,7 @@ export function BlockMenu({
       const safe = safeInsets();
       const width = el.offsetWidth,
         height = el.offsetHeight;
-      let at: { left: number; top: number; leftward?: boolean };
+      let at: MenuSpot;
       if (placement === "below") {
         const box = owner?.isConnected ? owner.getBoundingClientRect() : anchor;
         const left = Math.max(8 + safe.left, Math.min(box.right - width, window.innerWidth - width - 8 - safe.right));

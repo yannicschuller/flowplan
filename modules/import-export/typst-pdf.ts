@@ -50,8 +50,10 @@ export class TypstLimitError extends Error {
 type Answer = { id: number; value?: TypstResult; error?: { message: string; diagnostics: TypstDiagnostic[] } } | { ready: true; pid: number };
 type Running = { id: number; resolve: (value: TypstResult) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout>; watch: ReturnType<typeof setInterval> | null; child?: ChildProcess };
 type State = { child: ChildProcess | null; running: Running | null; next: number; queue: (() => void)[]; hooked: boolean; script?: string; started: number };
-const holder = globalThis as unknown as { flowplanTypstChild?: State };
-const state = (): State => (holder.flowplanTypstChild ??= { child: null, running: null, next: 1, queue: [], hooked: false, started: 0 });
+declare global {
+  var flowplanTypstChild: State | undefined;
+}
+const state = (): State => (globalThis.flowplanTypstChild ??= { child: null, running: null, next: 1, queue: [], hooked: false, started: 0 });
 export const typstScript = () => state().script ?? join(workerDir(), "typst-child.mjs");
 
 function finish(s: State, error?: Error, value?: TypstResult) {
@@ -162,9 +164,9 @@ export async function compileTypst(job: TypstJob, limits: { timeoutMs?: number; 
 function hookShutdown(s: State) {
   if (s.hooked) return;
   s.hooked = true;
-  void import("@/modules/platform/cluster/runtime")
+  import("@/modules/platform/cluster/runtime")
     .then(({ onShutdownTask, SHUTDOWN_PHASE }) => onShutdownTask("typst-child", SHUTDOWN_PHASE.close, async () => stopTypstChild()))
-    .catch(() => {});
+    .catch((error: unknown) => console.warn("Typst child: no shutdown hook", error));
 }
 // Tests: the child's state, and another script in its place.
 export const typstChildState = () => ({ running: !!state().child, pid: state().child?.pid ?? null, started: state().started, waiting: state().queue.length });

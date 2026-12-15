@@ -28,7 +28,8 @@
 // (modules/ui/ui/layer-host.ts) but beside it, and follow what it follows: an
 // anchor inside it takes its containers.
 
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useRef, type RefObject } from "react";
+import { useLayoutSync } from "./ui/effects";
 
 export type ScrollAxis = "x" | "y";
 // One container and axis: its scroll offset when the anchor was measured
@@ -41,9 +42,7 @@ const SCROLLS = /^(auto|scroll|overlay)$/;
 // Offsets the animation covers: far beyond any real scroll range.
 export const FOLLOW_RANGE = 1_000_000;
 
-type TimelineCtor = new (options: { source: Element; axis: ScrollAxis }) => AnimationTimeline;
-const timelineCtor = (): TimelineCtor | null =>
-  typeof window !== "undefined" ? ((window as unknown as { ScrollTimeline?: TimelineCtor }).ScrollTimeline ?? null) : null;
+const timelineCtor = () => (typeof ScrollTimeline === "undefined" ? null : ScrollTimeline);
 export const canFollowScroll = () => !!timelineCtor() && typeof Element !== "undefined" && typeof Element.prototype.animate === "function";
 
 const offsetOf = (el: Element, axis: ScrollAxis) => (axis === "y" ? el.scrollTop : el.scrollLeft);
@@ -232,7 +231,7 @@ export const isFollowing = (el: Element | null | undefined) => !!el && live.has(
  * its `translate` as drawn (of an element without a translate of its own;
  * else worked out from the scroll offsets).
  */
-export function followShift(el: Element): { x: number; y: number } {
+export function followShift(el: Element) {
   const current = live.get(el);
   if (!current) return { x: 0, y: 0 };
   if (current.base === "none") {
@@ -251,16 +250,15 @@ export function followShift(el: Element): { x: number; y: number } {
  * later, as a Radix menu's content).
  */
 export function useFollowScroll(target: RefObject<HTMLElement | null> | HTMLElement | null, snapshot: ScrollSnapshot | null | undefined) {
-  const last = useRef<{ el: HTMLElement | null; snapshot: ScrollSnapshot | null | undefined }>({ el: null, snapshot: null });
-  // After every render: the popover may mount after its placement.
-  useLayoutEffect(() => {
+  const last = useRef<HTMLElement | null>(null);
+  // With each placement (a new snapshot) or another popover element; a
+  // popover that mounts after its placement is placed again, with a new one.
+  useLayoutSync(() => {
     const el = target && "current" in target ? target.current : target;
-    const was = last.current;
-    if (was.el === el && was.snapshot === snapshot) return;
-    if (was.el && was.el !== el) stopFollowing(was.el);
-    last.current = { el, snapshot };
+    if (last.current && last.current !== el) stopFollowing(last.current);
+    last.current = el;
     if (snapshot) followScroll(el, snapshot);
     else stopFollowing(el);
-  });
-  useLayoutEffect(() => () => stopFollowing(last.current.el), []);
+  }, [target, snapshot]);
+  useLayoutSync(() => () => stopFollowing(last.current), []);
 }

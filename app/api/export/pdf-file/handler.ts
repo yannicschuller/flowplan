@@ -60,7 +60,7 @@ const MAX_BODY = 64_000;
 
 export const POST = exportRoute(async (user, _query, job, req) => {
   await checkOrigin(req);
-  const o = body.parse(await jsonBody(req, MAX_BODY));
+  const o = await jsonBody(req, MAX_BODY, body);
   return await pdf(
     user,
     { pageId: o.pageId, spaceId: o.spaceId, children: o.children, rowId: o.rowId, rowIds: o.rowIds, view: o.viewId ? { id: o.viewId, query: o.query || "" } : undefined },

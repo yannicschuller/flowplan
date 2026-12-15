@@ -36,8 +36,8 @@ export function exportRoute(run: (user: Identity, query: URLSearchParams, job: P
   });
 }
 
-// The JSON body of a POST, at most `max` bytes.
-export async function jsonBody(req: Request, max: number): Promise<unknown> {
+// The JSON body of a POST, at most `max` bytes, read with `schema`.
+export async function jsonBody<T extends z.ZodType>(req: Request, max: number, schema: T): Promise<z.infer<T>> {
   if (!req.body) throw new HttpError(400, "Exportoptionen fehlen.");
   const reader = req.body.getReader(),
     chunks: Uint8Array[] = [];
@@ -56,11 +56,13 @@ export async function jsonBody(req: Request, max: number): Promise<unknown> {
   } finally {
     reader.releaseLock();
   }
+  let parsed: Parameters<T["parse"]>[0];
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } catch {
     throw new HttpError(400, "Ungültige Exportoptionen.");
   }
+  return schema.parse(parsed);
 }
 
 // A file to download: the name in the header twice, ASCII and UTF-8.

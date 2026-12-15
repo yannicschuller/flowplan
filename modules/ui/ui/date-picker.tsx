@@ -7,7 +7,8 @@
 // opens the shared picker instead of the browser's – the same look,
 // keyboard and week start everywhere. A field with a time
 // (datetime-local) keeps its time when a day is picked.
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffectEvent, useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { useLayoutSync } from "./effects";
 import { createPortal } from "react-dom";
 import { CalendarBlank } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -67,10 +68,14 @@ export function DatePickerPanel({
   const ranged = !!onRange;
   // The range being picked: its start waits here for the second click.
   const [pending, setPending] = useState<DayRange | null>(range ?? null);
-  const shown = ranged ? pending : null;
-  useEffect(() => {
+  // A new range from outside replaces the one being picked.
+  const rangeKey = ranged ? `${range?.from ?? ""}|${range?.to ?? ""}` : null;
+  const [seenRange, setSeenRange] = useState(rangeKey);
+  if (seenRange !== rangeKey) {
+    setSeenRange(rangeKey);
     if (ranged) setPending(range ?? null);
-  }, [ranged, range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  const shown = ranged ? pending : null;
   const pick = (day: string) => {
     if (!ranged) return onPick?.(day);
     const next = pickRange(pending, day);
@@ -136,9 +141,8 @@ export function DatePickerPopover({
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useLayoutEffect(() => {
+  const closeFromListener = useEffectEvent(onClose);
+  useLayoutSync(() => {
     const el = box.current;
     if (!el || !anchor) return;
     const place = () => {
@@ -157,9 +161,9 @@ export function DatePickerPopover({
     };
     place();
     const outside = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (el.contains(target) || anchor.contains(target)) return;
-      close.current(false);
+      const target = e.target;
+      if (target instanceof Node && (el.contains(target) || anchor.contains(target))) return;
+      closeFromListener(false);
     };
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
@@ -185,7 +189,7 @@ export function DatePickerPopover({
         e.stopPropagation();
         if (e.key !== "Escape" || e.defaultPrevented) return;
         e.preventDefault();
-        close.current(true);
+        onClose(true);
       }}
     >
       {children}
@@ -271,6 +275,8 @@ export function DateField({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  // The field and its button: where the picker opens.
+  const [field, setField] = useState<HTMLSpanElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const panelId = useId();
@@ -314,7 +320,7 @@ export function DateField({
     />
   );
   return (
-    <span className={`date-field${className ? ` ${className}` : ""}`}>
+    <span ref={setField} className={`date-field${className ? ` ${className}` : ""}`}>
       {/* The fork's date display over the native field (modules/ui/ui/date-part.tsx). */}
       <DatePart
         ref={input}
@@ -355,7 +361,7 @@ export function DateField({
             {panel}
           </div>
         ) : (
-          <DatePickerPopover id={panelId} anchor={button.current?.parentElement ?? null} label={t(`Kalender für ${label}`, `Calendar for ${label}`)} onClose={close}>
+          <DatePickerPopover id={panelId} anchor={field} label={t(`Kalender für ${label}`, `Calendar for ${label}`)} onClose={close}>
             {panel}
           </DatePickerPopover>
         ))}
@@ -386,14 +392,14 @@ export function DatePill({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const pill = useRef<HTMLLabelElement>(null);
+  const [pill, setPill] = useState<HTMLLabelElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const close = (refocus: boolean) => {
     setOpen(false);
     if (refocus) input.current?.focus({ preventScroll: true });
   };
   return (
-    <label ref={pill} className={className}>
+    <label ref={setPill} className={className}>
       {children}
       <input
         ref={input}
@@ -401,13 +407,12 @@ export function DatePill({
         className={inputClassName}
         aria-label={label}
         aria-haspopup="dialog"
-        aria-expanded={open}
         value={value}
         disabled={disabled}
         onClick={(e) => {
           // Touch screens keep the system picker (a sheet on Android, a
           // wheel on iOS), opened from any spot of the pill (#863).
-          if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) {
+          if (typeof globalThis.matchMedia === "function" && matchMedia("(pointer: coarse)").matches) {
             try {
               e.currentTarget.showPicker();
             } catch {
@@ -427,7 +432,7 @@ export function DatePill({
         onChange={(e) => onChange(e.target.value)}
       />
       {open && (
-        <DatePickerPopover anchor={pill.current} label={t(`Kalender für ${label}`, `Calendar for ${label}`)} onClose={close}>
+        <DatePickerPopover anchor={pill} label={t(`Kalender für ${label}`, `Calendar for ${label}`)} onClose={close}>
           <DatePickerPanel
             value={value || null}
             autoFocus

@@ -84,13 +84,13 @@ const calloutTitle = (type: string) =>
     caution: ct("Achtung", "Caution"),
   })[type] || ct("Hinweis", "Note");
 // The colours of the callout types, as in the print view (modules/import-export/export-pdf.ts).
-const CALLOUT_LOOK: Record<string, [string, string]> = {
+const CALLOUT_LOOK = new Map<string, [string, string]>(Object.entries({
   note: ["1a73e8", "eef3fd"],
   tip: ["188038", "e6f4ea"],
   important: ["8430ce", "f3e8fd"],
   warning: ["b06000", "fef7e0"],
   caution: ["c5221f", "fce8e6"],
-};
+} satisfies Record<string, [string, string]>));
 const placeholder = (text: string) => `#fp-placeholder[${typstText(text)}]`;
 const MAX_IMAGE_WIDTH = 680;
 
@@ -316,7 +316,7 @@ export function documentTypst(html: string, context: TypstContext): string {
       case "callout": {
         const type = calloutType(node.attrs.type),
           color = calloutColor(node.attrs.color);
-        const [stroke, fill] = color ? [CALLOUT_COLORS[color].slice(1), calloutFill(CALLOUT_COLORS[color])] : CALLOUT_LOOK[type] || CALLOUT_LOOK.note;
+        const [stroke, fill] = color ? [CALLOUT_COLORS[color].slice(1), calloutFill(CALLOUT_COLORS[color])] : CALLOUT_LOOK.get(type) ?? CALLOUT_LOOK.get("note")!;
         return `#fp-callout(${typstColor(stroke)}, ${typstColor(fill)}, ${typstString(calloutTitle(type))})[${children(node)}]`;
       }
       case "toggle":

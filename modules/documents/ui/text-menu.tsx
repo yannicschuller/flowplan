@@ -401,6 +401,8 @@ export function TextMenu({
       document.removeEventListener("touchcancel", onTouchEnd, true);
     };
   }, [editor]);
+  // Places the menu again after a scroll (set by the placement below).
+  const measureRef = useRef<() => void>(() => {});
   useSubscription(() => {
     if (!place) return () => {};
     const outside = (event: MouseEvent) => {
@@ -486,7 +488,6 @@ export function TextMenu({
   // it with the text in the same frame (#1186, modules/ui/scroll-follow.ts); a
   // scroll places it again (measureRef): its side, whether it hides.
   const [below, setBelow] = useState(false);
-  const measureRef = useRef<() => void>(() => {});
   useLayoutSync(() => {
     const el = menu.current;
     if (!place || !el) {

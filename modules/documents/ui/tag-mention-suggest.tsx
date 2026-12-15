@@ -288,6 +288,7 @@ function TagSuggestMenu({
   }, [count, container, trigger]);
   useLayoutSync(() => {
     const el = box.current;
+    if (!count) return;
     return () => stopFollowing(el);
   }, [count]);
   if (!count) return null;

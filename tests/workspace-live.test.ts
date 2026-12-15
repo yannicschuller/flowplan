@@ -178,7 +178,7 @@ test("the tree: a write still running while a round looks is heard once it is do
   const write = run("UPDATE spaces SET position=? WHERE id=? AND (SELECT 1 FROM pg_sleep(0.4))=1", 9, team);
   // Rounds while the statement runs: the old versions.
   for (const until = Date.now() + 200; Date.now() < until; ) {
-    await new Promise((r) => setTimeout(r, 10));
+    await setImmediate();
     await tick();
   }
   await write;

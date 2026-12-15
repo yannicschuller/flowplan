@@ -74,10 +74,10 @@ test("cockpit: administrators only, decided on every refresh; numbers and codes,
   for (const key of ["state", "problems", "notices", "metrics", "activeNow", "signinsToday", "requestsPerMinute", "errorRate", "errorsHour", "series", "disk", "database", "uploads", "s3", "backup", "quota", "version", "update", "mail", "push", "ai", "security", "server", "restarts"])
     assert.ok(key in data, key);
   assert.ok(["ok", "notice", "problem"].includes(data.state));
-  assert.ok(Array.isArray(data.series) && data.series.length <= 24 && data.series.every((n: unknown) => typeof n === "number"));
+  assert.ok(Array.isArray(data.series) && data.series.length <= 24 && data.series.every((n: number) => Number.isFinite(n)));
   if (!data.metrics) assert.deepEqual([data.activeNow, data.series.length], [null, 0]);
-  assert.equal(typeof data.database, "number");
-  assert.equal(typeof data.backup.enabled, "boolean");
+  assert.ok(Number.isFinite(data.database));
+  assert.ok([true, false].includes(data.backup.enabled));
   assert.deepEqual(Object.keys(data.quota).sort(), ["nearlyFull", "share", "workspaces"]);
   assert.ok(data.quota.workspaces >= 2);
   assert.deepEqual(data.security, { failedSignins: 1, openIncidents: 1, reports: 0 });
@@ -124,7 +124,7 @@ test("chat: conversations with unread messages that notify, newest first; no pre
   assert.equal(channel.title, "General");
   assert.equal(channel.unread, 1);
   assert.equal(channel.preview, "Hey @w58-owner, look at this");
-  assert.equal(typeof channel.at, "number");
+  assert.ok(Number.isFinite(channel.at));
   assert.ok(bytes(data) <= W.MAX_WIDGET_BYTES);
   // max, muted and read conversations.
   assert.equal((await one_(owner, "chat", { max: 1 })).items.length, 1);

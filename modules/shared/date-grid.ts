@@ -109,7 +109,8 @@ export function moveFocus(
 // A range picked with two clicks: the first sets its start, the second its
 // end (a day before the start swaps them); a click after a complete range
 // starts a new one.
-export function pickRange(range: DayRange | null | undefined, day: string): { from: string; to: string | null } {
+export type PickedRange = { from: string; to: string | null };
+export function pickRange(range: DayRange | null | undefined, day: string): PickedRange {
   const from = range?.from || null,
     to = range?.to || null;
   if (!from || to) return { from: day, to: null };

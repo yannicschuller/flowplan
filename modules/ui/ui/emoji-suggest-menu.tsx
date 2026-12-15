@@ -119,6 +119,7 @@ export default function EmojiSuggestMenu({
   const shown = !!selected;
   useLayoutSync(() => {
     const el = box.current;
+    if (!shown) return;
     return () => stopFollowing(el);
   }, [shown]);
   if (!selected) return null;

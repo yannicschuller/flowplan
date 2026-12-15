@@ -10,7 +10,8 @@
 // (modules/databases/ui/database-phone-date.tsx), the journal's month picker
 // (modules/journal/ui/journal-nav.tsx) and the editor's task dates. The day
 // arithmetic is in modules/shared/date-grid.ts.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutSync } from "./effects";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
@@ -78,7 +79,13 @@ export function CalendarGrid({
     const first = [focusDay, selected, range?.from, today].find((d) => isDay(d)) ?? today;
     return clampDay(first, min, max);
   };
-  const [focus, setFocus] = useState(start);
+  const [focus, setFocusDay] = useState(start);
+  // The month shown changes with the focused day: told to the caller here,
+  // where the change happens.
+  const setFocus = (day: string) => {
+    setFocusDay(day);
+    if (monthOf(day) !== monthOf(focus)) onMonthChange?.(monthOf(day));
+  };
   // Only a move by keyboard (or autoFocus) moves the browser's focus; the
   // month buttons keep it where it is.
   const moveDom = useRef(autoFocus);
@@ -86,19 +93,19 @@ export function CalendarGrid({
   // A day picked or typed elsewhere (the date field next to the grid): the
   // grid follows it.
   const picked = isDay(selected) ? selected : isDay(range?.from) ? range!.from! : null;
-  useEffect(() => {
-    if (picked) setFocus(clampDay(picked, min, max));
-  }, [picked, min, max]);
-  useEffect(() => {
+  const pickedKey = `${picked ?? ""}|${min ?? ""}|${max ?? ""}`;
+  const [seenPicked, setSeenPicked] = useState(pickedKey);
+  if (seenPicked !== pickedKey) {
+    setSeenPicked(pickedKey);
+    if (picked) setFocusDay(clampDay(picked, min, max));
+  }
+  useLayoutSync(() => {
     if (!moveDom.current) return;
     moveDom.current = false;
     table.current?.querySelector<HTMLElement>(`[data-date="${focus}"]`)?.focus({ preventScroll: true });
   }, [focus]);
 
   const month = monthOf(focus);
-  const monthChanged = useRef(onMonthChange);
-  monthChanged.current = onMonthChange;
-  useEffect(() => monthChanged.current?.(month), [month]);
   const weeks = useMemo(() => monthWeeks(month, weekStart), [month, weekStart]);
   const formats = useMemo(
     () => ({
@@ -153,7 +160,7 @@ export function CalendarGrid({
           <CaretRight size={15} aria-hidden="true" />
         </button>
       </div>
-      <table ref={table} role="grid" className="dp-grid" aria-label={label ?? monthName} onKeyDown={key}>
+      <table ref={table} className="dp-grid" aria-label={label ?? monthName} onKeyDown={key}>
         <thead>
           <tr>
             {weekdayOrder(weekStart).map((n) => (
@@ -167,7 +174,7 @@ export function CalendarGrid({
           {weeks.map((week) => (
             <tr key={week[0].day}>
               {week.map(({ day, outside }) => {
-                if (outside && outsideDays === "hide") return <td key={day} role="gridcell" className="dp-gap" />;
+                if (outside && outsideDays === "hide") return <td key={day} className="dp-gap" />;
                 const state = dayState?.(day);
                 const disabled = !!state?.disabled || !inBounds(day, min, max);
                 const part = range ? rangePart(day, range) : selected === day ? "single" : null;
@@ -183,13 +190,14 @@ export function CalendarGrid({
                   .filter(Boolean)
                   .join(" ");
                 return (
-                  <td key={day} role="gridcell" aria-selected={chosen || part === "middle"} className={part === "middle" ? "in-range" : part === "start" || part === "end" ? `in-range range-${part}` : undefined}>
+                  <td key={day} className={part === "middle" ? "in-range" : part === "start" || part === "end" ? `in-range range-${part}` : undefined}>
                     <button
                       type="button"
                       className={classes}
                       data-date={day}
                       tabIndex={day === focus ? 0 : -1}
                       aria-label={state?.label ?? formats.day.format(utc(day))}
+                      aria-pressed={chosen || part === "middle"}
                       aria-current={day === today ? "date" : undefined}
                       aria-disabled={disabled || undefined}
                       title={state?.title}

@@ -18,15 +18,9 @@
 // through visibleRows()/hiddenFieldsFor(), the properties are the visible
 // ones, and only those may be named as CSV columns.
 import { HttpError } from "@/modules/platform/http-error";
-import { and, eq } from "drizzle-orm";
+import { readableDatabase as readable, viewQuery } from "@/modules/databases/view-rows";
 import { all, sql } from "@/modules/platform/db";
-import { orm } from "@/modules/platform/orm";
-import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
-import { database, rows as allRows } from "@/modules/databases/database-row";
-import { requirePage, pageRole } from "@/modules/workspaces/permissions";
-import { requireUnlocked } from "@/modules/page-locks/page-locks";
-import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { rows as allRows } from "@/modules/databases/database-row";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { presentRows, rowsCursor, slimRow } from "@/modules/databases/row-delta";
 import { calculationFor, columnSummary, type ColumnSummary } from "@/modules/databases/database-summary";
@@ -34,7 +28,6 @@ import { databaseCsv, type CsvContext } from "@/modules/databases/database-csv";
 import { relatedForView } from "@/modules/database-model/related-data";
 import { pageFiles } from "@/modules/document-model/page-covers";
 import { hiddenFileIds } from "@/modules/databases/row-files";
-import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import { ct } from "@/modules/platform/content-locale";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { headerNames } from "@/modules/database-model/table-database";
@@ -68,28 +61,6 @@ export type RowWindow = {
   summaries?: Record<string, ColumnSummary | null>;
 };
 
-async function readable(user: Identity, pageId: string) {
-  const page = await requirePage(user, pageId);
-  if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
-  await requireUnlocked(user, page);
-  if (await isEncryptedPage(page)) throw new HttpError(400, "Verschlüsselte Datenbanken laden ihre Einträge im Browser.");
-  const role = await pageRole(user, page);
-  if (!role) throw new HttpError(404, "Seite nicht gefunden.");
-  const stored = await database(page.id);
-  return { page, role, stored, fields: await visibleFields(user, page, stored.fields) };
-}
-// A window and its CSV export search the same view using the same display names.
-async function viewQuery(user: Identity, { page, stored, role }: Awaited<ReturnType<typeof readable>>, request: WindowRequest) {
-  const view = stored.views.find((v) => v.id === request.view);
-  if (!view) throw new HttpError(404, "Ansicht nicht gefunden.");
-  const query = (request.query || "").slice(0, 200);
-  const wg = workspaceGuestsTable;
-  const guest = (await orm.select({ user_id: wg.user_id }).from(wg).where(and(eq(wg.workspace_id, page.workspace_id), eq(wg.user_id, user.id))).limit(1)).length > 0;
-  const { members } = await workspaceMembers(user, page.workspace_id, guest);
-  const sprints = stored.settings?.sprints;
-  const labels = { members, sprints: Array.isArray(sprints) ? sprints : undefined };
-  return { view, options: { query, role, labels } };
-}
 // Whether the footer shows a calculation for this property: its own, or
 // the sum of a number column by default (columnSummary()).
 const summarised = (view: View, field: Field) => {
@@ -133,14 +104,6 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   const ids = found.rows.slice(offset, offset + limit).map((r) => r.id);
   const records = ids.length ? await storedRows(page.id, ids) : [];
   return { total: found.total, offset, rows: slim(await presentRows(user, page, records, { only: true })), cursor, summaries };
-}
-// The ids of the records a view shows, in its order, filtered and searched
-// on the server (the server-side PDF of a view, #1205, modules/import-export/export-content.ts).
-export async function viewRowIds(user: Identity, pageId: string, viewId: string, query = ""): Promise<string[]> {
-  const access = await readable(user, pageId);
-  const { view, options } = await viewQuery(user, access, { view: viewId, query });
-  const found = await queryDatabaseRows(user, access.page, access.fields, view, { ...options, stored: true });
-  return found.rows.map((r) => r.id);
 }
 // Records by id in this order, with their stored cells (visibility is
 // checked again by presentRows()). Whole rows go into the API response:

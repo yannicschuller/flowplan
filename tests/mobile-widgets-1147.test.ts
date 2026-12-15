@@ -118,7 +118,7 @@ test("inbox: unread notifications (all or mentions), newest first, readable only
   assert.deepEqual(Object.keys(first).sort(), ["at", "id", "link", "text", "title"]);
   assert.equal(first.title, "Roadmap");
   assert.equal(first.text, "Ben mentioned you");
-  assert.equal(typeof first.at, "number");
+  assert.ok(Number.isFinite(first.at));
   assert.ok(first.link.startsWith("/#page="));
   // No page: the line is the title.
   assert.deepEqual({ title: all.items[2].title, text: all.items[2].text }, { title: "Welcome to Flowplan", text: undefined });
@@ -158,7 +158,7 @@ test("status: administrators only; each view compact and within the size limit",
   const health = await one_(A.device, "status");
   assert.equal(health.show, "health");
   assert.ok(Array.isArray(health.problems) && Array.isArray(health.notices));
-  assert.equal(typeof health.backup.enabled, "boolean");
+  assert.ok([true, false].includes(health.backup.enabled));
   const quota = await one_(A.device, "status", { show: "quota" });
   assert.deepEqual([quota.unit, quota.total], ["share", 1]);
   const live = await one_(A.device, "status", { show: "live", metric: "nonsense" });

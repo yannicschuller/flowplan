@@ -12,7 +12,7 @@ const GREEK = [
   "alpha", "beta", "gamma", "delta", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu", "nu", "xi", "omicron", "pi", "rho", "sigma", "tau",
   "upsilon", "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Upsilon", "Phi", "Psi", "Omega",
 ];
-const SYMBOLS: Record<string, string> = {
+const SYMBOLS = new Map<string, string>(Object.entries({
   ...Object.fromEntries(GREEK.map((name) => [name, name])),
   // LaTeX's \epsilon and \phi are the lunate forms, \var… the others.
   epsilon: "epsilon.alt", varepsilon: "epsilon", phi: "phi.alt", varphi: "phi", vartheta: "theta.alt", varpi: "pi.alt", varrho: "rho.alt", varsigma: "sigma.alt",
@@ -35,14 +35,14 @@ const SYMBOLS: Record<string, string> = {
   ",": "thin", ":": "med", ">": "med", ";": "thick", quad: "quad", qquad: "wide", " ": "space", "!": "",
   // Escaped characters.
   "{": "{", "}": "}", "%": "%", "&": "\\&", "_": "\\_", "#": "\\#", $: "\\$", "|": "bar.v.double", "\\": "\\",
-};
+}));
 // Operators written upright (\sin x).
 const OPERATORS = new Set(["sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "coth", "log", "ln", "lg", "exp", "det", "dim", "ker", "deg", "gcd", "lim", "liminf", "limsup", "max", "min", "sup", "inf", "arg", "hom", "mod", "Pr"]);
-const ACCENTS: Record<string, string> = { hat: "hat", widehat: "hat", bar: "macron", overline: "overline", underline: "underline", vec: "arrow", overrightarrow: "arrow", dot: "dot", ddot: "dot.double", tilde: "tilde", widetilde: "tilde", acute: "acute", grave: "grave", breve: "breve", check: "caron", overbrace: "overbrace", underbrace: "underbrace" };
-const FONTS: Record<string, string> = { mathbf: "upright(bold", boldsymbol: "bold", bm: "bold", mathit: "italic", mathrm: "upright", mathbb: "bb", mathcal: "cal", mathscr: "scr", mathfrak: "frak", mathsf: "sans", mathtt: "mono" };
-const MATRICES: Record<string, string | null> = { matrix: "#none", smallmatrix: "#none", pmatrix: '"("', bmatrix: '"["', Bmatrix: '"{"', vmatrix: '"|"', Vmatrix: '"||"' };
+const ACCENTS = new Map<string, string>(Object.entries({ hat: "hat", widehat: "hat", bar: "macron", overline: "overline", underline: "underline", vec: "arrow", overrightarrow: "arrow", dot: "dot", ddot: "dot.double", tilde: "tilde", widetilde: "tilde", acute: "acute", grave: "grave", breve: "breve", check: "caron", overbrace: "overbrace", underbrace: "underbrace" }));
+const FONTS = new Map<string, string>(Object.entries({ mathbf: "upright(bold", boldsymbol: "bold", bm: "bold", mathit: "italic", mathrm: "upright", mathbb: "bb", mathcal: "cal", mathscr: "scr", mathfrak: "frak", mathsf: "sans", mathtt: "mono" }));
+const MATRICES = new Map<string, string | null>(Object.entries({ matrix: "#none", smallmatrix: "#none", pmatrix: '"("', bmatrix: '"["', Bmatrix: '"{"', vmatrix: '"|"', Vmatrix: '"||"' }));
 // Delimiters after \left, \right, \big …
-const DELIMITERS: Record<string, string> = { "(": "(", ")": ")", "[": "[", "]": "]", "\\{": "{", "\\}": "}", "|": "|", "\\|": "‖", ".": "", "\\langle": "chevron.l", "\\rangle": "chevron.r", "\\lvert": "|", "\\rvert": "|", "\\lfloor": "floor.l", "\\rfloor": "floor.r", "\\lceil": "ceil.l", "\\rceil": "ceil.r", "/": "\\/" };
+const DELIMITERS = new Map<string, string>(Object.entries({ "(": "(", ")": ")", "[": "[", "]": "]", "\\{": "{", "\\}": "}", "|": "|", "\\|": "‖", ".": "", "\\langle": "chevron.l", "\\rangle": "chevron.r", "\\lvert": "|", "\\rvert": "|", "\\lfloor": "floor.l", "\\rfloor": "floor.r", "\\lceil": "ceil.l", "\\rceil": "ceil.r", "/": "\\/" }));
 
 class Unsupported extends Error {}
 const MAX_LENGTH = 4000;
@@ -214,7 +214,8 @@ class Parser {
   private backslash(): string {
     const name = this.command();
     if (name === "\\") return " \\ ";
-    if (Object.hasOwn(SYMBOLS, name)) return ` ${SYMBOLS[name]} `;
+    const symbol = SYMBOLS.get(name);
+    if (symbol !== undefined) return ` ${symbol} `;
     if (OPERATORS.has(name)) return ` ${name === "liminf" ? 'op("lim inf", limits: #true)' : name === "limsup" ? 'op("lim sup", limits: #true)' : name === "mod" ? 'op("mod")' : name} `;
     if (name === "frac" || name === "dfrac" || name === "tfrac" || name === "cfrac") {
       const top = this.argument(),
@@ -231,13 +232,14 @@ class Parser {
       const radicand = this.argument();
       return index ? ` root(${index}, ${radicand}) ` : ` sqrt(${radicand}) `;
     }
-    if (Object.hasOwn(ACCENTS, name)) return ` ${ACCENTS[name]}(${this.argument()}) `;
-    if (Object.hasOwn(FONTS, name)) {
+    const accent = ACCENTS.get(name);
+    if (accent !== undefined) return ` ${accent}(${this.argument()}) `;
+    const font = FONTS.get(name);
+    if (font !== undefined) {
       const arg = this.argument();
       // Several letters as one upright word, not a product of variables.
       const word = /^(\s*\p{L}\s*){2,}$/u.test(arg) ? quoted(arg.replace(/\s+/g, "")) : arg;
       // \mathbf is upright, as in LaTeX: upright(bold(…)).
-      const font = FONTS[name];
       return font.includes("(") ? ` ${font}(${word})) ` : ` ${font}(${word}) `;
     }
     if (name === "text" || name === "textrm" || name === "textit" || name === "textbf" || name === "mbox" || name === "mathrm" || name === "operatorname") {
@@ -253,8 +255,8 @@ class Parser {
       this.skipSpace();
       let delimiter = this.src[this.pos++] || "";
       if (delimiter === "\\") delimiter += this.command();
-      if (!Object.hasOwn(DELIMITERS, delimiter)) throw new Unsupported();
-      const typst = DELIMITERS[delimiter];
+      const typst = DELIMITERS.get(delimiter);
+      if (typst === undefined) throw new Unsupported();
       return typst ? ` ${typst} ` : " ";
     }
     if (name === "displaystyle" || name === "textstyle" || name === "limits" || name === "nolimits") return " ";
@@ -292,8 +294,8 @@ class Parser {
     }
     rows[rows.length - 1].push(cell);
     const filled = rows.filter((row) => row.some((c) => c.trim()));
-    if (Object.hasOwn(MATRICES, kind) || kind === "array") {
-      const delim = kind === "array" ? "#none" : MATRICES[kind];
+    if (MATRICES.has(kind) || kind === "array") {
+      const delim = kind === "array" ? "#none" : MATRICES.get(kind);
       return ` mat(delim: ${delim}, ${filled.map((row) => row.map((c) => c.trim() || "zws").join(", ")).join("; ")}) `;
     }
     if (kind === "cases") return ` cases(${filled.map((row) => row.map((c) => c.trim()).join(" & ")).join(", ")}) `;

@@ -189,10 +189,12 @@ export function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") set(input.value || null);
   });
-  void import("@/modules/ui/ui/calendar-mount").then(({ mountCalendar }) => {
-    if (gone) return;
-    unmountMonth = mountCalendar(month, { selected: current, today: localToday(), onSelect: (day) => set(day) });
-  });
+  import("@/modules/ui/ui/calendar-mount")
+    .then(({ mountCalendar }) => {
+      if (gone) return;
+      unmountMonth = mountCalendar(month, { selected: current, today: localToday(), onSelect: (day) => set(day) });
+    })
+    .catch((error: unknown) => console.warn("The month calendar did not load; the date field still works", error));
   // The month replaces the browser's own picker. Touch screens: no focus
   // in the field, the system picker (a sheet on Android, a popover on iOS)
   // would cover the popover and swallow the tap.

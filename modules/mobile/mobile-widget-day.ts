@@ -24,7 +24,10 @@ import { pageExcerpts } from "@/modules/search/page-excerpts";
 import { moduleOffIn } from "@/modules/feature-modules/workspace-modules";
 import { tasksInWorkspaces } from "@/modules/tasks/doc-tasks";
 import { eventDetails } from "./mobile-widget-kinds";
-import { chosenSources, clip, myRecordTasks, shift, sourceEvents, untitled, url, workspaceIds, zonedDay, type Context, type WidgetEvent } from "./mobile-widgets";
+import { calendarSourceList, chosenSources, shift, sourceEvents, url, zonedDay, type Context, type WidgetEvent } from "./widget-data";
+import { clip, untitled } from "./widget-page-access";
+import { myRecordTasks } from "./widget-record-tasks";
+import { workspaceIds } from "@/modules/document-model/readable-pages";
 import type { WidgetConfig } from "./mobile-widget-schema";
 import type { Page } from "@/modules/shared/types";
 
@@ -54,7 +57,7 @@ export async function chatData(ctx: Context, config: WidgetConfig<"chat">) {
       sender: c.sender ? clip(c.sender, 60) : null,
       // End-to-end encrypted: no line, only that there is something.
       preview: c.text ? clip(c.text, CHAT_PREVIEW) : null,
-      ...(c.encrypted ? { encrypted: true } : {}),
+      ...(c.encrypted && { encrypted: true }),
       at: c.at,
       unread: c.count,
       url: `/#chat/${c.id}`,
@@ -248,10 +251,8 @@ export async function dayOptions(user: Context["user"], kind: "chat" | "call" | 
   switch (kind) {
     case "chat":
       return { kind, max: 10 };
-    case "call": {
-      const { calendarSourceList } = await import("./mobile-widgets");
+    case "call":
       return { kind, calendars: await calendarSourceList(user), days: CALL_DAYS };
-    }
     case "onthisday":
       return {
         kind,

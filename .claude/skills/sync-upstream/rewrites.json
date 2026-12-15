@@ -42433,7 +42433,7 @@
       "to": [
         "tests/worker-pool.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Compare all export fields and check raw Buffers with typed jobs, validate fixture replies and error types, assert queue state synchronously and bound worker readiness polling."
+      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Compare all export fields and check raw Buffers with typed jobs, validate fixture replies and error types, assert queue state synchronously and bound worker readiness polling. The PDF file source is compared with its files as base64 through a typed callback, without casts."
     },
     {
       "from": "tests/workflow-run-messages.test.ts",
@@ -42481,7 +42481,7 @@
       "to": [
         "tests/workspace-live.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the flowplanBus handlers while retaining the target type. Validate the string id returned by successful page.create commands with createdResult before reading it. Await completed live rounds and expected signals within 10 seconds, propagate notification errors and use registered bus handlers and authorized move state."
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Remove the redundant cast through unknown for the flowplanBus handlers while retaining the target type. Validate the string id returned by successful page.create commands with createdResult before reading it. Await completed live rounds and expected signals within 10 seconds, propagate notification errors and use registered bus handlers and authorized move state. The PostgreSQL round-while-writing test yields with setImmediate between rounds instead of a 10 ms sleep."
     },
     {
       "from": "tests/workspace-order.test.ts",
@@ -79587,6 +79587,312 @@
         "extensions/browser/background.js"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/ui/ui/date-picker.tsx",
+      "names": [
+        "DatePickerPanel",
+        "DatePickerPopover",
+        "DateField",
+        "DatePill"
+      ],
+      "to": [
+        "modules/ui/ui/date-picker.tsx"
+      ],
+      "note": "The fork's DatePart in DateField, render-time range reset, useLayoutSync with useEffectEvent(onClose) for the popover, state-held anchors instead of ref reads in render, and an inputClassName prop on DatePill for My tasks' hidden date input."
+    },
+    {
+      "from": "modules/ui/ui/calendar-grid.tsx",
+      "names": [
+        "CalendarGrid"
+      ],
+      "to": [
+        "modules/ui/ui/calendar-grid.tsx"
+      ],
+      "note": "Focus moves through a setFocus wrapper that calls onMonthChange, the picked day resets at render, focus is placed with useLayoutSync, and the days are aria-pressed buttons in a plain table (no grid roles)."
+    },
+    {
+      "from": "modules/ui/scroll-follow.ts",
+      "names": [
+        "TimelineCtor",
+        "timelineCtor",
+        "followShift",
+        "useFollowScroll"
+      ],
+      "to": [
+        "modules/ui/scroll-follow.ts"
+      ],
+      "note": "ScrollTimeline is read from the DOM lib directly, and useFollowScroll runs on useLayoutSync with a separate unmount cleanup."
+    },
+    {
+      "from": "modules/shared/date-grid.ts",
+      "names": [
+        "pickRange"
+      ],
+      "to": [
+        "modules/shared/date-grid.ts"
+      ],
+      "note": "pickRange returns the named type PickedRange."
+    },
+    {
+      "from": "modules/tasks/ui/my-records.tsx",
+      "names": [
+        "AssigneeChips"
+      ],
+      "to": [
+        "modules/tasks/ui/my-records.tsx"
+      ],
+      "note": "The people chip button uses Tailwind classes from task-classes.ts (PEOPLE, PEOPLE_MORE, PEOPLE_BUTTON) instead of globals.css rules."
+    },
+    {
+      "from": "modules/tasks/ui/my-tasks-board.tsx",
+      "names": [
+        "MyTasksBoard"
+      ],
+      "to": [
+        "modules/tasks/ui/my-tasks-board.tsx"
+      ],
+      "note": "Board cards show AssigneeChips from my-records.tsx; the fork's card properties and classes stay."
+    },
+    {
+      "from": "modules/tasks/ui/my-task-assign-dialog.tsx",
+      "names": [
+        "MyTaskAssignDialog"
+      ],
+      "to": [
+        "modules/tasks/ui/my-task-assign-dialog.tsx"
+      ],
+      "note": "The dialog box comes from the form's closest .modal (the fork's Modal sends no event target) and the anchored placement is Tailwind classes (ANCHORED) instead of the .my-task-assign-dialog rules in globals.css."
+    },
+    {
+      "from": "modules/import-export/ui/print-dialog.tsx",
+      "names": [
+        "PrintDialog"
+      ],
+      "to": [
+        "modules/import-export/ui/print-dialog.tsx"
+      ],
+      "note": "Download and print errors go through the fork's reportActionError and Tailwind classes."
+    },
+    {
+      "from": "modules/import-export/export-route.ts",
+      "names": [
+        "jsonBody"
+      ],
+      "to": [
+        "modules/import-export/export-route.ts",
+        "app/api/export/pdf-file/handler.ts"
+      ],
+      "note": "jsonBody takes the zod schema and returns the parsed value (anti-slop/no-unknown-returns); the PDF file route passes its body schema."
+    },
+    {
+      "from": "app/api/export/pdf-file/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/export/pdf-file/handler.ts"
+      ],
+      "note": "Reads its body with jsonBody(req, MAX_BODY, body)."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "CALLOUT_LOOK",
+        "documentTypst"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "CALLOUT_LOOK is a Map (no indexing by an inherited key), and the placeholders name K-Note."
+    },
+    {
+      "from": "modules/import-export/latex-typst.ts",
+      "names": [
+        "SYMBOLS",
+        "ACCENTS",
+        "FONTS",
+        "MATRICES",
+        "DELIMITERS",
+        "Parser"
+      ],
+      "to": [
+        "modules/import-export/latex-typst.ts"
+      ],
+      "note": "The lookup tables are Maps read with get/has, so a command named like an Object prototype key is not a symbol."
+    },
+    {
+      "from": "modules/import-export/typst-pdf.ts",
+      "names": [
+        "holder",
+        "state",
+        "hookShutdown"
+      ],
+      "to": [
+        "modules/import-export/typst-pdf.ts"
+      ],
+      "note": "The child state is a declared global (flowplanTypstChild) and the shutdown hook logs its failure instead of void."
+    },
+    {
+      "from": "modules/platform/workers/typst-child.mjs",
+      "names": [
+        "compile"
+      ],
+      "to": [
+        "modules/platform/workers/typst-child.mjs"
+      ],
+      "note": "Checks job ids with Number.isInteger and logs a failed reset instead of an empty catch."
+    },
+    {
+      "from": "modules/ai/quota.ts",
+      "names": [
+        "instanceQuotaToday"
+      ],
+      "to": [
+        "modules/ai/quota.ts"
+      ],
+      "note": "Drizzle sum over aiQuotaUsageTable instead of raw SQL."
+    },
+    {
+      "from": "modules/notifications/page-reminders.ts",
+      "names": [
+        "tasksOfReminder"
+      ],
+      "to": [
+        "modules/notifications/page-reminders.ts"
+      ],
+      "note": "tasksOfReminder reads the doc tasks with Drizzle."
+    },
+    {
+      "from": "modules/tasks/doc-tasks.ts",
+      "names": [
+        "taskRows"
+      ],
+      "to": [
+        "modules/tasks/doc-tasks.ts"
+      ],
+      "note": "doneSince is a Drizzle gte condition spread in only when given."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-actions.ts",
+      "names": [
+        "readInbox",
+        "readAllInbox"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-actions.ts"
+      ],
+      "note": "Drizzle updates of the notifications, writes through registeredCommandRunner(), inputs parsed by the action's schema."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-cockpit.ts",
+      "names": [
+        "cockpitData"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-cockpit.ts"
+      ],
+      "note": "Imports from widget-admin.ts and widget-data.ts (no file cycle with mobile-widgets.ts); a failed update check is logged."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-day.ts",
+      "names": [
+        "chatData",
+        "dayOptions"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-day.ts"
+      ],
+      "note": "Imports from widget-data.ts, widget-page-access.ts, widget-record-tasks.ts and readable-pages (no file cycle); calendarSourceList is a static import; encrypted is spread in only when true."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-kinds.ts",
+      "names": [
+        "inboxData",
+        "statusData"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-kinds.ts"
+      ],
+      "note": "Imports from widget-admin.ts, widget-page-access.ts, readable-pages and chat-access (no file cycle); a failed update check is logged."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-theme.ts",
+      "names": [
+        "FLOWPLAN_THEME"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-theme.ts"
+      ],
+      "note": "K-Note's colours."
+    },
+    {
+      "from": "modules/mobile/widget-push.ts",
+      "names": [
+        "WIDGET_PUSH_INTERVAL_MS",
+        "WIDGET_PUSH_INTERVAL_ANDROID_MS",
+        "BUDGET_OVER",
+        "intervalOf",
+        "androidWidgetMessage",
+        "flushWidgetPushes"
+      ],
+      "to": [
+        "modules/mobile/widget-push-flush.ts",
+        "modules/mobile/widget-push.ts"
+      ],
+      "note": "The push flush lives in widget-push-flush.ts with Drizzle queries; the Android interval and message (titled K-Note) are ported there."
+    },
+    {
+      "from": "app/api/mobile/widgets/[action]/handler.ts",
+      "names": [
+        "withTheme"
+      ],
+      "to": [
+        "app/api/mobile/widgets/[action]/handler.ts"
+      ],
+      "note": "Parses the data with z.looseObject before adding the theme and answers with Response.json."
+    },
+    {
+      "from": "modules/api/row-window.ts",
+      "names": [
+        "readable"
+      ],
+      "to": [
+        "modules/databases/view-rows.ts"
+      ],
+      "note": "Cut into databases/view-rows.ts as readableDatabase (with viewQuery and viewRowIds) so the PDF export reads a view without an upward import into api."
+    },
+    {
+      "from": "tests/browser/pdf-file.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pdf-file.spec.ts"
+      ],
+      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler."
+    },
+    {
+      "from": "tests/export-native-pdf.test.ts",
+      "names": [],
+      "to": [
+        "tests/export-native-pdf.test.ts"
+      ],
+      "note": "The print options fixture is typed as the typst document input with the page asserted once as Page, without a cast through unknown."
+    },
+    {
+      "from": "tests/mobile-widgets-1147.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets-1147.test.ts"
+      ],
+      "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof."
+    },
+    {
+      "from": "tests/mobile-widgets-1158.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-widgets-1158.test.ts"
+      ],
+      "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof."
     }
   ]
 }

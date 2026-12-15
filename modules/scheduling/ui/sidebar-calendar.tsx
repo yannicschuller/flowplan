@@ -92,7 +92,7 @@ export default function SidebarCalendar({
     if (!focusAfter.current) return;
     focusAfter.current = false;
     monthTable.current?.querySelector<HTMLElement>(`[data-date="${focusDay}"]`)?.focus();
-  }, [shown, focusDay]);
+  }, [focusDay]);
   // A day picked in the month (YYYY-MM-DD); null: today.
   const [picked, setPicked] = useState<string | null>(null);
   const [pickedData, setPickedData] = useState<{ day: string; items: DayEvent[]; meetings: MeetingListItem[] } | null>(null);

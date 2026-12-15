@@ -101,7 +101,8 @@ async function compile({ main, files, images }) {
     if (Array.isArray(images) && main.includes(BROKEN))
       for (const path of images) {
         typst.addSource("/check.typ", `#image(${JSON.stringify(String(path))})`);
-        const check = await typst.compile({ mainFilePath: "/check.typ", format: 1, diagnostics: "full" }).catch(() => null);
+        // An image Typst cannot read fails the check: it is listed as broken.
+        const check = await typst.compile({ mainFilePath: "/check.typ", format: 1, diagnostics: "full" }).catch((error) => ({ result: null, error }));
         if (!check?.result) broken.push(String(path));
       }
     if (broken.length) main = main.replace(BROKEN, `#let fp-broken = (${broken.map((path) => JSON.stringify(path)).join(", ")},)`);
@@ -119,12 +120,12 @@ async function compile({ main, files, images }) {
     // Nothing of this document stays for the next one: its files and the
     // compiler's caches.
     typst.resetShadow();
-    await typst.reset().catch(() => {});
+    await typst.reset().catch((error) => console.warn("Typst: reset failed", error));
   }
 }
 
 process.on("message", async (job) => {
-  if (!job || typeof job.id !== "number") return;
+  if (!job || !Number.isInteger(job.id)) return;
   busy++;
   if (idle) clearTimeout(idle);
   let answer;

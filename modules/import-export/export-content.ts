@@ -51,7 +51,7 @@ import { expandQueryBlocks } from "@/modules/documents/query-block-export";
 import { expandPageBlocks } from "@/modules/document-model/page-blocks-server";
 import { expandPageEmbeds } from "@/modules/document-model/page-embed-export";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
-import { viewRowIds } from "@/modules/api/row-window";
+import { viewRowIds } from "@/modules/databases/view-rows";
 import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
 
 export type ExportSelection = {

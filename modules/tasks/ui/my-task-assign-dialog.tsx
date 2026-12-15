@@ -110,7 +110,7 @@ export function MyTaskAssignDialog({
     };
   }, [box, anchor]);
   return (
-    <Modal sheet open onClose={() => !busy && onClose()} title={t("Zuweisen", "Assign")} subtitle={title} className={`my-task-repeat-dialog my-task-assign-dialog task-dialog ${ANCHORED}`}>
+    <Modal sheet open onClose={() => !busy && onClose()} title={t("Zuweisen", "Assign")} subtitle={title} className={`my-task-repeat-dialog task-dialog ${ANCHORED}`}>
       <form
         ref={formRef}
         className="display-grid gap-3"

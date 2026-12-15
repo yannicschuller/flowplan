@@ -15,7 +15,7 @@ import { Bell, Clock } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
+import { WEEK_START } from "@/modules/i18n/locale-tag";
 import { CalendarGrid } from "@/modules/ui/ui/calendar-grid";
 import { browserZone, dateInZone, dateToSave, draftDateValue, fieldValue, isTimed, repeatedLocalTime, InvalidDateDraft, type TimeChoice } from "@/modules/shared/date-values";
 import { draftTime, hourLabel, minuteChoices, quickDates, withDay, withTime, type QuickDate } from "@/modules/database-model/database-phone";

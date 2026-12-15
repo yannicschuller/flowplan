@@ -14,7 +14,8 @@
 import { one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
-import { isInstanceAdmin, type Context } from "./mobile-widgets";
+import { isInstanceAdmin } from "./widget-admin";
+import type { Context } from "./widget-data";
 
 const DAY = 86_400_000;
 const share = (part: number, whole: number | null | undefined) => (whole && whole > 0 ? Math.round(Math.min(1, Math.max(0, part / whole)) * 1000) / 1000 : null);
@@ -31,7 +32,13 @@ export async function cockpitData(ctx: Context) {
   if (!(await isInstanceAdmin(ctx.user))) throw new HttpError(403, ct("Nur für die Administration.", "Administrators only."));
   const now = ctx.now;
   const [{ mobileAdminSummary, storageSizes }, { knownUpdate }] = await Promise.all([import("./mobile-admin"), import("@/modules/admin/update-check")]);
-  const s = await mobileAdminSummary(now, await knownUpdate().catch(() => null));
+  const s = await mobileAdminSummary(
+    now,
+    await knownUpdate().catch((error: unknown) => {
+      console.warn("Cockpit widget: update check", error);
+      return null;
+    }),
+  );
   const [sizes, s3, mail, push, ai, security, server, restarts] = await Promise.all([
     safely(() => storageSizes(now), { database: 0, uploads: 0 }),
     safely(async () => {

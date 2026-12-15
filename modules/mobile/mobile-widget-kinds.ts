@@ -29,7 +29,7 @@ import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { widgetCounterDaysTable } from "./db-schema/widget-counter-days";
 import { HttpError } from "@/modules/platform/http-error";
-import { ct } from "@/modules/platform/content-locale";
+import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { computeMetric } from "@/modules/databases/dashboard-metric";
 import { parseTiles } from "@/modules/shared/dashboard-schema";
 import { doneRule, dueField, isDone, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
@@ -41,14 +41,13 @@ import { libraryPages } from "@/modules/documents/library-pages";
 import { hiddenRowIds, visibleRows } from "@/modules/record-access/row-access";
 import { toPlain } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
-import { contentLocale } from "@/modules/platform/content-locale";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { notificationUrl } from "@/modules/ui/page-location";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import { clip, pageAccess, spaceInfo, untitled } from "./widget-page-access";
 import { listedPage, rank, readablePages, workspaceIds } from "@/modules/document-model/readable-pages";
-import { isInstanceAdmin } from "./mobile-widgets";
+import { isInstanceAdmin } from "./widget-admin";
 import {
   calendarSourceList,
   chosenSources,
@@ -431,7 +430,7 @@ export async function inboxData(ctx: Context, config: WidgetConfig<"inbox">) {
       const record = row && first && (await visibleFields(user, access.page, fields)).includes(first) ? clip(cellText(parse<Record<string, unknown>>(row.cells, {})[first.id])) : "";
       if (record) title = record;
     }
-    items.push(title ? { ...base, title, ...(line ? { text: line } : {}) } : { ...base, title: line || ct("Mitteilung", "Notification") });
+    items.push(title ? { ...base, title, ...(!!line && { text: line }) } : { ...base, title: line || ct("Mitteilung", "Notification") });
   }
   return { title: config.filter === "mentions" ? ct("Erwähnungen", "Mentions") : ct("Posteingang", "Inbox"), filter: config.filter, unread, items, url: "/#inbox" };
 }
@@ -458,7 +457,13 @@ const STATUS_URL = {
 export async function statusData(ctx: Context, config: WidgetConfig<"status">) {
   if (!(await isInstanceAdmin(ctx.user))) throw new HttpError(403, ct("Nur für die Administration.", "Administrators only."));
   const [{ mobileAdminSummary }, { knownUpdate }] = await Promise.all([import("./mobile-admin"), import("@/modules/admin/update-check")]);
-  const s = await mobileAdminSummary(ctx.now, await knownUpdate().catch(() => null));
+  const s = await mobileAdminSummary(
+    ctx.now,
+    await knownUpdate().catch((error: unknown) => {
+      console.warn("Status widget: update check", error);
+      return null;
+    }),
+  );
   const titles = {
     health: ct("Instanz", "Instance"),
     errors: ct("Fehler", "Errors"),

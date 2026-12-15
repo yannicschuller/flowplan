@@ -18,8 +18,8 @@ async function signIn(page: Page) {
   return { boot, command };
 }
 async function closeWelcome(page: Page) {
-  const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 async function pdfOf(download: import("@playwright/test").Download) {
   const bytes = await (await import("node:fs/promises")).readFile((await download.path())!);

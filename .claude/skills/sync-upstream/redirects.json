@@ -5537,6 +5537,46 @@
       "names": [
         "openQuickCapture"
       ]
+    },
+    {
+      "from": "modules/api/row-window.ts",
+      "to": "modules/databases/view-rows.ts",
+      "names": [
+        "viewQuery",
+        "viewRowIds"
+      ],
+      "importers": [
+        "modules/import-export/export-content.ts"
+      ]
+    },
+    {
+      "from": "modules/mobile/mobile-widgets.ts",
+      "to": "modules/mobile/widget-record-tasks.ts",
+      "names": [
+        "DETAIL",
+        "StoredRow",
+        "cellMap",
+        "storedCells",
+        "decodedRow",
+        "visibleRowTitle",
+        "WidgetTask",
+        "taskDate",
+        "myRecordTasks"
+      ],
+      "importers": [
+        "modules/mobile/mobile-widget-day.ts"
+      ]
+    },
+    {
+      "from": "modules/mobile/mobile-widgets.ts",
+      "to": "modules/mobile/widget-admin.ts",
+      "names": [
+        "isInstanceAdmin"
+      ],
+      "importers": [
+        "modules/mobile/mobile-widget-cockpit.ts",
+        "modules/mobile/mobile-widget-kinds.ts"
+      ]
     }
   ],
   "packages": [
