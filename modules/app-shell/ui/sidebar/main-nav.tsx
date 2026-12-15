@@ -1,21 +1,18 @@
 import type { useT } from "@/modules/i18n/ui/i18n";
 import type { PaletteOpenOptions } from "../command-palette";
-import type { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import type { Screen } from "../screen";
 import type { useFrameTabs } from "../frame-tabs";
 import { parseLibraryHash, LIBRARY_HOME } from "@/modules/document-model/library";
 import type { WorkspacePlace } from "@/modules/workspaces/workspace-navigation";
 import type { Bootstrap } from "@/modules/shared/types";
 import { MagnifyingGlass, Sparkle, House, CalendarCheck, Books, Bell, CheckSquare } from "@phosphor-icons/react";
-import { shortcutHint } from "@/modules/ui/keymap";
 import { openModeOf } from "@/modules/settings-kit/open-place";
 import { dueTasksLabel } from "@/modules/tasks/task-badge-label";
 export function MainNav({
   chipNav,
   t,
   openSearch,
-  keyHints,
-  mac,
+  searchHint,
   canAsk,
   openAsk,
   screen,
@@ -33,8 +30,7 @@ export function MainNav({
   chipNav: boolean;
   t: ReturnType<typeof useT>;
   openSearch: (options?: PaletteOpenOptions) => void;
-  keyHints: ReturnType<typeof useKeyboardHints>;
-  mac: boolean;
+  searchHint: string;
   canAsk: boolean;
   openAsk: (question: string) => void;
   screen: Screen;
@@ -56,7 +52,7 @@ export function MainNav({
         <button onClick={() => openSearch()}>
           <MagnifyingGlass size={19} />
           <span className="main-nav-label overflow-hidden text-ellipsis whitespace-nowrap">{t("Suchen", "Search")}</span>
-          {keyHints.visible && shortcutHint("search", mac) && <span className="keycap">{shortcutHint("search", mac)}</span>}
+          {searchHint && <span className="keycap">{searchHint}</span>}
         </button>
       )}
       {canAsk && (

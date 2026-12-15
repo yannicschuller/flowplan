@@ -76,6 +76,7 @@ import {
   SEQUENCE_TIMEOUT_MS,
   setKeymapOverrides,
   shortcutHint,
+  preferredCombo,
   subscribeKeymap,
   type KeymapOverrides,
   type ShortcutAction,
@@ -5163,8 +5164,7 @@ export default function WorkspaceApp({
             chipNav={chipNav}
             t={t}
             openSearch={openSearch}
-            keyHints={keyHints}
-            mac={mac}
+            searchHint={keyHints.visible ? shortcutHint("search", mac) : ""}
             canAsk={canAsk}
             openAsk={openAsk}
             screen={screen}
@@ -5287,6 +5287,7 @@ export default function WorkspaceApp({
             />
           )}
           <PageSelectionBar
+            safePadding={safeCollisionPadding()}
             selecting={selecting}
             selectedPages={selectedPages}
             t={t}
@@ -5651,6 +5652,7 @@ export default function WorkspaceApp({
         </div>
         {!touchPhone && <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">{gettingStarted}</div>}
         <AccountMenu
+          safePadding={safeCollisionPadding()}
           boot={boot}
           phone={phone}
           sidebarMore={sidebarMore}
@@ -5785,8 +5787,8 @@ export default function WorkspaceApp({
             hint={hint}
             setDocListScreen={setDocListScreen}
             toggleDocList={toggleDocList}
-            keyHints={keyHints}
-            mac={mac}
+            backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
+            forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
             describeStep={describeStep}
             boot={boot}
             screen={screen}
@@ -7731,6 +7733,7 @@ export default function WorkspaceApp({
         editable={editable}
         setEpoch={setEpoch}
         notify={notify}
+        zone={zone ?? undefined}
       />
       <LinkPreview members={boot.members} />
       {versionChanges && data && (
@@ -7895,6 +7898,7 @@ export default function WorkspaceApp({
       />
       {subspaceMenu && subspaceMenuView(subspaceMenu)}
       <PageContextMenu
+        safePadding={safeCollisionPadding()}
         pageMenu={pageMenu}
         setPageMenu={setPageMenu}
         t={t}

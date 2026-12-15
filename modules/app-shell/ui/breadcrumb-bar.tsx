@@ -1,8 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { useT } from "@/modules/i18n/ui/i18n";
 import type { useWorkspaceLayout } from "./use-workspace-layout";
-import { type ShortcutAction, preferredCombo } from "@/modules/ui/keymap";
-import type { useKeyboardHints } from "@/modules/ui/keyboard-hints";
+import type { ShortcutAction } from "@/modules/ui/keymap";
 import { type StepLook, HistoryButtons } from "@/modules/settings-kit/ui/history-buttons";
 import type { Bootstrap } from "@/modules/shared/types";
 import type { Screen } from "./screen";
@@ -22,8 +21,8 @@ export function BreadcrumbBar({
   hint,
   setDocListScreen,
   toggleDocList,
-  keyHints,
-  mac,
+  backHint,
+  forwardHint,
   describeStep,
   boot,
   screen,
@@ -47,8 +46,8 @@ export function BreadcrumbBar({
   hint: (action: ShortcutAction) => string;
   setDocListScreen: Dispatch<SetStateAction<boolean>>;
   toggleDocList: () => void;
-  keyHints: ReturnType<typeof useKeyboardHints>;
-  mac: boolean;
+  backHint: string;
+  forwardHint: string;
   describeStep: (hash: string) => StepLook;
   boot: Bootstrap;
   screen: Screen;
@@ -94,8 +93,8 @@ export function BreadcrumbBar({
         <ListDashes size={20} />
       </button>
       <HistoryButtons
-        backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
-        forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
+        backHint={backHint}
+        forwardHint={forwardHint}
         describe={describeStep}
       />
       <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>

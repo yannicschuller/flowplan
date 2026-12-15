@@ -5,8 +5,9 @@ import { PAGES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { runWorkspaceAction } from "../background-tasks";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { DotsThree } from "@phosphor-icons/react";
-import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import type { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 export function PageSelectionBar({
+  safePadding,
   selecting,
   selectedPages,
   t,
@@ -19,6 +20,7 @@ export function PageSelectionBar({
   bulkPages,
   selectionMenuItems,
 }: {
+  safePadding: ReturnType<typeof safeCollisionPadding>;
   selecting: boolean;
   selectedPages: string[];
   t: ReturnType<typeof useT>;
@@ -95,7 +97,7 @@ export function PageSelectionBar({
                 className="dropdown"
                 align="end"
                 sideOffset={4}
-                collisionPadding={safeCollisionPadding()}
+                collisionPadding={safePadding}
                 aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
               >
                 {selectionMenuItems()}

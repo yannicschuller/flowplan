@@ -10,7 +10,6 @@ import type { Screen } from "./screen";
 import type { useFrameTabs } from "./frame-tabs";
 import type { useCenterPage } from "./use-center-page";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { runWorkspaceAction } from "./background-tasks";
 import {
   CalendarDot,
@@ -37,7 +36,9 @@ import {
 import { openInWindow } from "@/modules/ui/native-app";
 import { openAsLabel } from "@/modules/databases/ui/open-as-menu";
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
+import type { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 export function PageContextMenu({
+  safePadding,
   pageMenu,
   setPageMenu,
   t,
@@ -75,6 +76,7 @@ export function PageContextMenu({
   setPageExport,
   leaveDeleted,
 }: {
+  safePadding: ReturnType<typeof safeCollisionPadding>;
   pageMenu: { page: Page; x: number; y: number; today?: boolean; focusBack?: HTMLElement } | null;
   setPageMenu: Dispatch<SetStateAction<{ page: Page; x: number; y: number; today?: boolean; focusBack?: HTMLElement } | null>>;
   t: ReturnType<typeof useT>;
@@ -140,7 +142,7 @@ export function PageContextMenu({
             }}
             align="start"
             sideOffset={2}
-            collisionPadding={safeCollisionPadding()}
+            collisionPadding={safePadding}
             aria-label={
               pageMenu.today
                 ? t(`Aktionen für ${todayFavoriteLabel(pageMenu.page)}`, `Actions for ${todayFavoriteLabel(pageMenu.page)}`)

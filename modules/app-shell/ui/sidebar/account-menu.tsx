@@ -10,13 +10,14 @@ import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { HeldKeyBadge } from "../held-keys";
 import { workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
-import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { Avatar } from "@/modules/ui/ui/ui";
 import { WorkspaceMenuList } from "../workspace-menu-list";
 import { isMacPlatform } from "@/modules/ui/keymap";
 import { runWorkspaceAction } from "../background-tasks";
 import { settingsInMenu } from "@/modules/shared/sidebar-tools-pref";
+import type { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 export function AccountMenu({
+  safePadding,
   boot,
   phone,
   sidebarMore,
@@ -34,6 +35,7 @@ export function AccountMenu({
   accountItems,
   signOut,
 }: {
+  safePadding: ReturnType<typeof safeCollisionPadding>;
   boot: Bootstrap;
   phone: boolean;
   sidebarMore: ReactNode;
@@ -83,7 +85,7 @@ export function AccountMenu({
             signed in, the workspaces, then the account's entries (on
             phones too: "Mehr" holds the tools alone, #613) and signing
             out last, apart. */}
-        <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
+        <Dropdown.Content collisionPadding={safePadding} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
           <Dropdown.Label className="workspace-menu-person">
             <Avatar name={boot.user.name} userId={boot.user.id} small />
             <span className="workspace-menu-person-name min-w-[0] text-foreground [font-size:var(--text-base)] [font-weight:600]">

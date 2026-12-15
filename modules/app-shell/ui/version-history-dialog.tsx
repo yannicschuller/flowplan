@@ -20,6 +20,7 @@ export function VersionHistoryDialog({
   editable,
   setEpoch,
   notify,
+  zone,
 }: {
   history: boolean;
   setHistory: Dispatch<SetStateAction<boolean>>;
@@ -31,6 +32,7 @@ export function VersionHistoryDialog({
   editable: boolean;
   setEpoch: Dispatch<SetStateAction<number>>;
   notify: (s: string, error?: boolean) => void;
+  zone: string | undefined;
 }) {
   return (
     <>
@@ -57,7 +59,7 @@ export function VersionHistoryDialog({
                 <span className="version-text">
                   <strong>{s.title}</strong>
                   <small>
-                    {formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG)}
+                    {formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG, { timeZone: zone })}
                     {" · "}
                     {s.kind === "manual"
                       ? t("Manuell gesichert", "Saved manually")
@@ -74,7 +76,7 @@ export function VersionHistoryDialog({
                     setHistory(false);
                     setVersionChanges({
                       id: s.id,
-                      label: displayDateTime(new Date(s.created_at + "Z")),
+                      label: displayDateTime(new Date(s.created_at + "Z"), zone),
                     });
                   }}
                 >
