@@ -335,6 +335,8 @@ const serverNamed = /server/iu
 
 const globalOwner = {}
 
+type Owner = ESTree.Class | Variable | typeof globalOwner
+
 function enclosingClass(node: ESTree.Node) {
   let current: ESTree.Node | null = node.parent
 
@@ -345,7 +347,7 @@ function enclosingClass(node: ESTree.Node) {
   return current
 }
 
-function ownerOf(source: SourceCode, chain: string, node: ESTree.Node): object {
+function ownerOf(source: SourceCode, chain: string, node: ESTree.Node): Owner {
   const [root = ""] = chain.split(".")
 
   if (root === "this") {
@@ -465,8 +467,8 @@ export const strictMsw = defineRule({
     const source = context.sourceCode
 
     const lenientStarts: ESTree.Node[] = []
-    const memberStarts: { node: ESTree.CallExpression; chain: string | null; owner: object | null; name: string; method: string }[] = []
-    const heldFactories = new Map<object, Map<string, Set<string>>>()
+    const memberStarts: { node: ESTree.CallExpression; chain: string | null; owner: Owner | null; name: string; method: string }[] = []
+    const heldFactories = new Map<Owner, Map<string, Set<string>>>()
     const importedFactories = new Set<string>()
 
     function hold(name: string | null, value: ESTree.Node | null | undefined) {
@@ -499,7 +501,7 @@ export const strictMsw = defineRule({
       return !strict(node.arguments[0])
     }
 
-    function heldStarts(chain: string | null, owner: object | null, name: string, method: string) {
+    function heldStarts(chain: string | null, owner: Owner | null, name: string, method: string) {
       const held = chain === null || owner === null ? undefined : heldFactories.get(owner)?.get(chain)
 
       if (held) {

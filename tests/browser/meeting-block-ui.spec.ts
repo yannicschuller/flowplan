@@ -304,10 +304,12 @@ test("notes keep their place as a tab and stay editable after the recording", as
 test("transcribe again asks first whether corrected passages stay", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
   const bodies: Record<string, JsonValue | undefined>[] = [];
+  const both = Promise.withResolvers<void>();
   const { block } = await openMeeting(page, { status: { audio: [{ session: 1, track: "me", url: "/api/files/x" }] } });
   await page.route("**/api/meetings/*/retranscribe", async (r) => {
     const body = r.request().postDataJSON();
     bodies.push(body);
+    if (bodies.length === 2) both.resolve();
     await r.fulfill({ json: { status: body.dryRun ? "done" : "transcribing", edited: 2, started: !body.dryRun } });
   });
   await block.getByRole("button", { name: "Einstellungen der Besprechung" }).click();
@@ -316,7 +318,8 @@ test("transcribe again asks first whether corrected passages stay", async ({ pag
   await expect(dialog).toContainText("2 Stellen im Transkript wurden von Hand korrigiert.");
   await dialog.getByRole("button", { name: "2 korrigierte Stellen behalten" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect.poll(() => bodies.length).toBe(2);
+  await both.promise;
+  expect(bodies).toHaveLength(2);
   expect(bodies[0].dryRun).toBe(true);
   expect(bodies[1].dryRun).toBeUndefined();
   expect(bodies[1].force).toBeUndefined();

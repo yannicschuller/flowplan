@@ -36,6 +36,6 @@ test("767.98px covers the fractional widths of the usual Windows scales", () => 
   // Widths just below 768 CSS px at 125 %, 150 %, 175 % and 200 %.
   for (const scale of [1.25, 1.5, 1.75, 2]) {
     const width = (Math.ceil(768 * scale) - 1) / scale;
-    assert.ok(width < 768 && width <= 767.98, `${width} at ${scale}`);
+    assert.ok(width <= 767.98, `${width} at ${scale}`);
   }
 });

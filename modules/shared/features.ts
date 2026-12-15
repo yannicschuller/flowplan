@@ -114,7 +114,7 @@ export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id);
 // title suggestions off too.
 export type FeatureDefaults = { readonly [Feature in AiFeature]?: AiFeature };
 export const FEATURE_DEFAULTS: FeatureDefaults = { titles: "write" };
-export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>>>(features: T, stored: object | null | undefined): T {
+export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>>>(features: T, stored: Partial<Record<AiFeature, boolean>> | null | undefined): T {
   const next = { ...features };
   for (const [id, from] of Object.entries(FEATURE_DEFAULTS) as [AiFeature, AiFeature][])
     if (!stored || !(id in stored)) {

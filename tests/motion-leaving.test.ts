@@ -22,17 +22,16 @@ const { act } = React;
 const { createRoot } = await import("react-dom/client");
 const { useLeaving } = await import("../modules/ui/ui/motion");
 
-let latest: { item: string; leaving: boolean }[] = [];
 function List({ items }: { items: string[] }) {
-  latest = useLeaving(items, (s) => s, 200);
+  const entries = useLeaving(items, (s) => s, 200);
   return React.createElement(
     "ul",
     null,
-    latest.map(({ item, leaving }) => React.createElement("li", { key: item, "data-leaving": leaving ? "1" : "0" }, item)),
+    entries.map(({ item, leaving }) => React.createElement("li", { key: item, "data-leaving": leaving ? "1" : "0" }, item)),
   );
 }
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-const shown = () => latest.map((x) => (x.leaving ? `${x.item}*` : x.item));
+const shown = () => [...document.querySelectorAll("li")].map((li) => (li.getAttribute("data-leaving") === "1" ? `${li.textContent}*` : li.textContent));
 
 test("items removed shortly after one another all fade out, in their old places", async () => {
   const host = document.createElement("div");

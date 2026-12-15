@@ -1244,7 +1244,7 @@
       "to": [
         "tests/helpers/cluster-instance.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Name the child's reply type instead of object (anti-slop/no-object-parameters)."
     },
     {
       "from": "tests/helpers/postgres-backend.ts",
@@ -1254,7 +1254,7 @@
       "to": [
         "tests/helpers/postgres-backend.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Settle client shutdown during schema cleanup so a rejected disconnect preserves the original cleanup result."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Settle client shutdown during schema cleanup so a rejected disconnect preserves the original cleanup result. dropSchema tries again at once after a deadlock (40P01), up to 10 times, instead of sleeping between 5 attempts (anti-slop/no-fixed-sleep)."
     },
     {
       "from": "tests/helpers/process-worker.ts",
@@ -1862,7 +1862,7 @@
       "to": [
         "tests/phone-breakpoint.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Drop the redundant width < 768 beside width <= 767.98 (oxc/const-comparisons)."
     },
     {
       "from": "tests/phone-media.test.ts",
@@ -12502,7 +12502,7 @@
       "to": [
         "tests/browser/meeting-block-ui.spec.ts"
       ],
-      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Wait for the second write through a deferred promise the recording handler resolves, not by polling the recorder (anti-slop/no-unsignaled-poll)."
     },
     {
       "from": "tests/browser/page-embed.spec.ts",
@@ -22243,7 +22243,7 @@
       "to": [
         "tests/browser/app-passkey.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Install the frozen mobile and desktop passkey bridges and resolve their exposed bindings at invocation time. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Expect the K-Note display name or fork link in the user interface. Install the frozen mobile and desktop passkey bridges and resolve their exposed bindings at invocation time. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Wait for each bridge link through a deferred promise the recording handler resolves, not by polling the recorded arrivals (anti-slop/no-unsignaled-poll)."
     },
     {
       "from": "tests/browser/workflows.spec.ts",
@@ -38149,7 +38149,7 @@
       "to": [
         "tests/browser/upload-progress.spec.ts"
       ],
-      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point. Use createdResult in Playwright setup to check that page.create returns a string ID. Require the editor root while retaining the optional editor HTML fallback and check inline CSS support before styling the placeholder. Settle continuation of the held upload route so a closed request does not interrupt the progress checks. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use Command+Left on macOS to move the caret to the line start before checking the dropped file’s insertion point. Use createdResult in Playwright setup to check that page.create returns a string ID. Require the editor root while retaining the optional editor HTML fallback and check inline CSS support before styling the placeholder. Settle continuation of the held upload route so a closed request does not interrupt the progress checks. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Wait for the first held upload through a deferred promise, not by polling a counter (anti-slop/no-unsignaled-poll)."
     },
     {
       "from": "tests/browser/workspace-order.spec.ts",
@@ -41850,7 +41850,7 @@
       "to": [
         "tests/personal-font.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). personalFontVariables has optional keys, so the font variable is read with a fallback to the empty string (modules/appearance/personal-font.ts)."
     },
     {
       "from": "tests/pg-backup.test.ts",
@@ -43451,7 +43451,7 @@
       "to": [
         "tests/motion-leaving.test.ts"
       ],
-      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles)."
+      "note": "Remove the redundant cast through unknown for the matchMedia stub while retaining the target type. Set the React act flag and share the same motion preference handler between window and globalThis. Use happy-dom's matchMedia (no reduced-motion preference) instead of a matchMedia stand-in (no-test-doubles). shown() reads the rendered list items and their data-leaving attribute instead of a variable assigned during render (react/globals)."
     },
     {
       "from": "tests/motion.test.ts",
@@ -46509,7 +46509,7 @@
       "to": [
         "tests/browser/workspace-lifecycle.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Await pending route handlers during teardown and settle route removal separately so cleanup preserves the scenario outcome."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Await pending route handlers during teardown and settle route removal separately so cleanup preserves the scenario outcome. The cleanup of the seeded account is a local function removeSeededAccount, called from the finally block, so nothing throws inside finally (eslint/no-unsafe-finally)."
     },
     {
       "from": "tests/browser/workspace-live.spec.ts",
@@ -46917,7 +46917,7 @@
       "to": [
         "tests/drag-feedback.test.ts"
       ],
-      "note": "Set haptic window fixtures explicitly and restore the saved window after the test."
+      "note": "Set haptic window fixtures explicitly and restore the saved window after the test. The memo's documents are typed as a named Doc type with a name each (anti-slop/no-object-parameters)."
     },
     {
       "from": "tests/export-clipboard.test.ts",
@@ -76147,7 +76147,7 @@
       "to": [
         "tests/browser/instance-ai.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Type the context factory as Pick<APIRequest, \"newContext\"> instead of object (anti-slop/no-object-parameters)."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -77567,7 +77567,7 @@
       "to": [
         "tests/browser/stale-build.spec.ts"
       ],
-      "note": "Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). olderPages also returns a promise that resolves on the second page load, which the tests await instead of polling the loads (anti-slop/no-unsignaled-poll)."
     },
     {
       "from": "tests/browser/user-limits.spec.ts",
@@ -77755,6 +77755,94 @@
         "scripts/standalone-arch.mjs"
       ],
       "note": "Iterate over a copy made with Array.from instead of a spread of the generator (unicorn/no-useless-spread)."
+    },
+    {
+      "from": "tests/browser/mcp.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mcp.spec.ts"
+      ],
+      "note": "Type the JSON-RPC params of rpc as Record<string, JsonValue | undefined> instead of object (anti-slop/no-object-parameters)."
+    },
+    {
+      "from": "tests/parser-linear-time.test.ts",
+      "names": [],
+      "to": [
+        "tests/parser-linear-time.test.ts"
+      ],
+      "note": "Compare the field with deepEqual against a Buffer instead of casting the optional-chained element (eslint/no-unsafe-optional-chaining)."
+    },
+    {
+      "from": "modules/appearance/personal-font.ts",
+      "names": [
+        "personalFontVariables",
+        "personalFontCss"
+      ],
+      "to": [
+        "modules/appearance/personal-font.ts"
+      ],
+      "note": "personalFontVariables returns the named type PersonalFontVariables (both keys optional) and personalFontCss skips undefined values (anti-slop/no-known-value-widening)."
+    },
+    {
+      "from": "app/api/docs/page.tsx",
+      "names": [
+        "SchemaView"
+      ],
+      "to": [
+        "src/server/api-docs.tsx"
+      ],
+      "note": "SchemaView no longer takes the schemas prop, which only its own recursive calls passed on (oxc/only-used-in-recursion)."
+    },
+    {
+      "from": "modules/shared/features.ts",
+      "names": [
+        "withFeatureDefaults"
+      ],
+      "to": [
+        "modules/shared/features.ts"
+      ],
+      "note": "stored is Partial<Record<AiFeature, boolean>> | null | undefined instead of object (anti-slop/no-object-parameters)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "busyMonitoring"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "The chart points of the overview are typed MonitoringPoint instead of object (anti-slop/no-object-parameters)."
+    },
+    {
+      "from": "modules/editor-kit/ui/marketplace.tsx",
+      "names": [
+        "PublishForm"
+      ],
+      "to": [
+        "modules/editor-kit/ui/marketplace.tsx"
+      ],
+      "note": "The form's unmount work (stop the package, abort the download, revoke the picture URLs kept in a Set) is the cleanup of a ref callback on the form instead of two unmount-only effects (anti-slop/no-removable-effect)."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "A page drag by its handle ends with the cleanup of a ref callback on the sidebar instead of an unmount-only effect (anti-slop/no-removable-effect)."
+    },
+    {
+      "from": "modules/screens/ui/editor.tsx",
+      "names": [
+        "TiptapSession"
+      ],
+      "to": [
+        "modules/screens/ui/editor.tsx",
+        "modules/comments/ui/inline-comments.tsx"
+      ],
+      "note": "Hidden comments clear the highlights in the cleanup of DocumentComments (modules/comments/ui/inline-comments.tsx), shown only while comments are shown, instead of an effect of the editor (anti-slop/no-removable-effect)."
     }
   ]
 }
