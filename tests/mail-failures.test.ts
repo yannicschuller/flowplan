@@ -114,11 +114,15 @@ test("send all again: every open one, also one resolved earlier when retried by 
   // Without id only the open ones.
   assert.equal((await failures.mailFailureAction(admin, { action: "mail.retry" })).changed, 1);
   assert.deepEqual(await auditOf("admin.mail.retry").then((r) => r.at(-1)), { resource_id: "instance", detail: "1" });
-  assert.equal((await one<{ attempts: number }>("SELECT attempts FROM mail_queue WHERE id=?", b))?.attempts, 0);
+  // The retry starts a delivery round at once (not awaited): with SMTP down
+  // here it may already have counted one new attempt. Fresh means far from
+  // given up again, not exactly 0 (that raced on PostgreSQL).
+  assert.ok(Number((await one<{ attempts: number }>("SELECT attempts FROM mail_queue WHERE id=?", b))?.attempts) <= 1);
   // A resolved one sent again is open again until it is delivered.
   await failures.mailFailureAction(admin, { action: "mail.retry", id: a });
   const row = await one<{ attempts: number; acked_at: number | null }>("SELECT attempts,acked_at FROM mail_queue WHERE id=?", a);
-  assert.deepEqual({ attempts: Number(row?.attempts), acked: row?.acked_at }, { attempts: 0, acked: null });
+  assert.ok(Number(row?.attempts) <= 1, `attempts ${row?.attempts}`);
+  assert.equal(row?.acked_at, null);
   await run("DELETE FROM mail_queue");
 });
 
