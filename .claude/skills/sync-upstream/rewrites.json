@@ -1617,7 +1617,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -2169,7 +2169,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -2466,14 +2466,6 @@
         "tests/workflows-ai.test.ts"
       ],
       "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful form.submit, page.create commands with createdResult before reading it."
-    },
-    {
-      "from": "tests/workflows-docs.test.ts",
-      "names": [],
-      "to": [
-        "tests/workflows-docs.test.ts"
-      ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages."
     },
     {
       "from": "tests/workflows-journal-midnight.test.ts",
@@ -12747,7 +12739,7 @@
       "to": [
         "tests/browser/meeting-block-ui.spec.ts"
       ],
-      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Upstream's click near the passage's end before End (5ccd4679) is not taken: the fork places the caret by selection, which needs neither End nor the click position."
     },
     {
       "from": "tests/browser/page-embed.spec.ts",
@@ -17655,7 +17647,7 @@
       "to": [
         "tests/browser/sidebar-and-records.spec.ts"
       ],
-      "note": "Long press on phones: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Open the sidebar filter before using its search field and check Settings in the footer and other tools in the More popup on desktop. Expect the K-Note display name or fork link in the user interface. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Record the original blob size and require it before comparing the upload."
+      "note": "Long press on phones: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Open the sidebar filter before using its search field and check Settings in the footer and other tools in the More popup on desktop. Expect the K-Note display name or fork link in the user interface. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Record the original blob size and require it before comparing the upload. Upstream's phone-only fold of the filter (#1082) is the fork's filter toggle on every device, which the spec already opens."
     },
     {
       "from": "app/globals.css",
@@ -22027,7 +22019,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent."
     },
     {
       "from": "tests/browser/workspace-accent.spec.ts",
@@ -22099,7 +22091,7 @@
       "to": [
         "tests/browser/sidebar-more.spec.ts"
       ],
-      "note": "More sits beside the workspace switch. Cover keyboard navigation in the desktop popup, dismissal, and the selected place after reopening. Expect the K-Note display name or fork link in the user interface."
+      "note": "More sits beside the workspace switch. Cover keyboard navigation in the desktop popup, dismissal, and the selected place after reopening. Expect the K-Note display name or fork link in the user interface. Upstream's \"Bereich hinzufügen\" + More axes (#1082) do not apply: More is beside the workspace switch."
     },
     {
       "from": "tests/browser/hit-areas.spec.ts",
@@ -76829,6 +76821,14 @@
         "modules/files/image-provider-openverse.ts"
       ],
       "note": "Strict lint (no-chained-type-assertions): the token cache is typed as typeof globalThis plus its field, as in modules/calls/hub.ts."
+    },
+    {
+      "from": "tests/task-badges-day.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-badges-day.test.ts"
+      ],
+      "note": "The fork's test bootstrap takes the zone as its third argument and returns the typed bootstrap, so the counts are read without the Counts cast."
     }
   ]
 }
