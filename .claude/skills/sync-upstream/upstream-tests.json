@@ -4471,7 +4471,7 @@
     },
     "tests/browser/table-scrollbar-hover.spec.ts": {
       "upstream": "202d039635e72fdb3f2ad32a2848ad7be5be2c34",
-      "fork": "7bcc0f7f588730e5306e72405094d1c9e8cf533c"
+      "fork": "ecc2ca7b83201edda9c9cbeb0facb171ff97a122"
     },
     "tests/browser/table-to-database.spec.ts": {
       "upstream": "3d20dcb7d778ef44c1a81391e5742b42b55ebac3",
