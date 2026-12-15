@@ -13,10 +13,10 @@ import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
-  if (!(e instanceof HttpError)) console.error(e);
-  return Response.json({ error: e instanceof HttpError ? e.message : "Aktion fehlgeschlagen." }, { status: e instanceof HttpError ? e.status : serverError(e), ...noStore });
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
+  if (!(cause instanceof HttpError)) console.error(cause);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Aktion fehlgeschlagen." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), ...noStore });
 }
 
 export const GET = withRequestLocale(async () => {

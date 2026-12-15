@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -34,7 +35,7 @@ function adminSession(dir: string, name: string) {
   db.close();
   return `flowplan_session=${token}`;
 }
-const call = async (origin: string, cookie: string, path: string, body?: unknown) => {
+const call = async (origin: string, cookie: string, path: string, body?: z.JSONType) => {
   const response = await fetch(`${origin}${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { cookie, origin, "accept-language": "de", ...(body !== undefined && { "content-type": "application/json" }) },

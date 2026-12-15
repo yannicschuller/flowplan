@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 type Fake = { update: () => void; skipped: boolean; finish: () => void; finished: Promise<void> };
 const transitions: Fake[] = [];
-const listeners = new Map<string, ((e: unknown) => void)[]>();
+const listeners = new Map<string, ((e: Partial<PointerEvent>) => void)[]>();
 let reduced = false;
 const doc = {
   visibilityState: "visible",
@@ -43,7 +43,7 @@ Object.assign(globalThis, {
   window: {
     document: doc,
     matchMedia: () => ({ matches: reduced }),
-    addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, [...(listeners.get(type) || []), fn]),
+    addEventListener: (type: string, fn: (e: Partial<PointerEvent>) => void) => listeners.set(type, [...(listeners.get(type) || []), fn]),
   },
 });
 class FakeElement {

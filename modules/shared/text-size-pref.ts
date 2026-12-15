@@ -32,11 +32,11 @@ export const TEXT_SCALES = {
 } satisfies Record<TextSize, number>;
 
 // What a stored value means: anything unknown is the default.
-export function textSizeOf(value: unknown): TextSize {
+export function textSizeOf(value: z.JSONType | undefined): TextSize {
   return TEXT_SIZES.find((entry) => entry === value) ?? DEFAULT_TEXT_SIZE;
 }
 
-export function textScale(value: unknown): number {
+export function textScale(value: z.JSONType | undefined): number {
   return TEXT_SCALES[textSizeOf(value)];
 }
 
@@ -44,7 +44,7 @@ export function textScale(value: unknown): number {
 // app/globals.css (whose rules fall back to 1), and back to 1 for print.
 // Empty for the default, so nothing at all changes. The value comes from
 // the fixed table above, never from input.
-export function textSizeCss(value: unknown): string {
+export function textSizeCss(value: z.JSONType | undefined): string {
   const size = textSizeOf(value);
   if (size === DEFAULT_TEXT_SIZE) return "";
   return `html:root:root:root{--text-scale:${TEXT_SCALES[size]}}@media print{html:root:root:root{--text-scale:1}}`;

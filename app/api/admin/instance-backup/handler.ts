@@ -18,11 +18,11 @@ import {
 } from "@/modules/admin/instance-backup";
 import { dateFromName, head } from "@/modules/admin/setup-restore";
 import { encryptionEnabled, fileIsEncrypted, sealStream, unsealFile } from "@/modules/platform/encryption";
-const failure = (e: unknown) => {
-  if (!(e instanceof HttpError)) console.error(e);
+const failure = (cause: unknown) => {
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Sicherung fehlgeschlagen." },
-    { status: e instanceof HttpError ? e.status : serverError(e) },
+    { error: cause instanceof HttpError ? cause.message : "Sicherung fehlgeschlagen." },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause) },
   );
 };
 // Download of the whole instance (admins only), streamed. With

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_STRIKE_DONE_TASKS, strikeDoneTasksOf } from "@/modules/ui/done-strike-pref";
 
@@ -10,7 +11,7 @@ let current = DEFAULT_STRIKE_DONE_TASKS;
 export function strikeDoneTasks(): boolean {
   return current;
 }
-export function setStrikeDoneTasksLocal(value: unknown) {
+export function setStrikeDoneTasksLocal(value: z.JSONType | undefined) {
   const next = strikeDoneTasksOf(value);
   if (next === current) return;
   current = next;

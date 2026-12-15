@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -78,7 +79,7 @@ test("the maintenance notice is a bar in the page, not over the top bar or a dia
   db.close();
   const admin = await browser.newContext();
   await admin.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const save = (notice: unknown) => admin.request.post(`${origin}/api/admin/operations`, { headers: { origin }, data: { action: "maintenance.save", notice } });
+  const save = (notice: z.JSONType) => admin.request.post(`${origin}/api/admin/operations`, { headers: { origin }, data: { action: "maintenance.save", notice } });
   const saved = await save({ message: "Update auf eine neue Version", start: Date.now() + 3_600_000, end: Date.now() + 7_200_000 });
   expect(saved.ok(), await saved.text()).toBe(true);
   try {

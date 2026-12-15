@@ -13,18 +13,18 @@ const headers = {
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
 };
-function failure(e: unknown) {
+function failure(cause: unknown) {
   const status =
-    e instanceof HttpError
-      ? e.status
-      : e instanceof z.ZodError || e instanceof SyntaxError
+    cause instanceof HttpError
+      ? cause.status
+      : cause instanceof z.ZodError || cause instanceof SyntaxError
         ? 400
-        : serverError(e);
+        : serverError(cause);
   return Response.json(
     {
       error:
-        e instanceof HttpError
-          ? e.message
+        cause instanceof HttpError
+          ? cause.message
           : "Anfrage konnte nicht verarbeitet werden.",
     },
     { status, headers },

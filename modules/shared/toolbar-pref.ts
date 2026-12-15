@@ -15,7 +15,7 @@ export const DEFAULT_FORMATTING_TOOLBAR: FormattingToolbarPref = "hide";
 export const formattingToolbarSchema = z.enum(FORMATTING_TOOLBAR_PREFS);
 
 // What a stored value means: anything unknown is the default.
-export function formattingToolbarOf(value: unknown): FormattingToolbarPref {
+export function formattingToolbarOf(value: z.JSONType | undefined): FormattingToolbarPref {
   return value === "show" || value === "hide" ? value : DEFAULT_FORMATTING_TOOLBAR;
 }
 

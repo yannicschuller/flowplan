@@ -16,6 +16,6 @@ export const DEFAULT_PAGE_ICON_PREF: PageIconPref = "above";
 export const pageIconPrefSchema = z.enum(PAGE_ICON_PREFS);
 
 // What a stored value means: anything unknown is the default.
-export function pageIconPrefOf(value: unknown): PageIconPref {
+export function pageIconPrefOf(value: z.JSONType | undefined): PageIconPref {
   return PAGE_ICON_PREFS.find((entry) => entry === value) ?? DEFAULT_PAGE_ICON_PREF;
 }

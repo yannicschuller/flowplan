@@ -621,7 +621,7 @@
       "to": [
         "tests/affine-large-import.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Error. no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Error. no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/ai-actions.test.ts",
@@ -924,7 +924,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/offline-app.spec.ts",
@@ -1385,7 +1385,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/helpers/migrate-fixture.ts",
@@ -11445,7 +11445,7 @@
       "to": [
         "tests/browser/instance-move.spec.ts"
       ],
-      "note": "Tailwind (U4+): the home page's banner is matched as class=\"move-banner …\" (its hook, then utilities), not the exact class=\"move-banner\". Port an upstream edit of that assertion keeping the pattern. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the JSON content type when the request body is defined in Playwright setup. Validate the bootstrap workspace and space IDs before use. Settle response decoding after the move request so a non-JSON reply retains its HTTP status and returns null data. no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Tailwind (U4+): the home page's banner is matched as class=\"move-banner …\" (its hook, then utilities), not the exact class=\"move-banner\". Port an upstream edit of that assertion keeping the pattern. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the JSON content type when the request body is defined in Playwright setup. Validate the bootstrap workspace and space IDs before use. Settle response decoding after the move request so a non-JSON reply retains its HTTP status and returns null data. no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "app/globals.css",
@@ -14908,7 +14908,7 @@
       "to": [
         "tests/clock.test.ts"
       ],
-      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "app/api/meetings/[[...path]]/handler.ts",
@@ -21160,7 +21160,7 @@
       "to": [
         "tests/edge-swipe.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles); the window stays a stand-in that carries the app bridge."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles); the window stays a stand-in that carries the app bridge. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/flow-diagram.test.ts",
@@ -22487,7 +22487,7 @@
       "to": [
         "tests/browser/record-floating-menus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/text-menu-long-press.spec.ts",
@@ -22577,7 +22577,7 @@
       "to": [
         "tests/browser/setup-link.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/csv-export-view.spec.ts",
@@ -22765,7 +22765,7 @@
       "to": [
         "tests/browser/desktop-sign-in.spec.ts"
       ],
-      "note": "Check browser handoff for both URL schemes, Keychain tooltip and description, inline desktop action, and the visible mobile password form. Use the directly compatible Credential assertion for the passkey fixture. Capture the passkey request counters from installation and read them separately after sign-in."
+      "note": "Check browser handoff for both URL schemes, Keychain tooltip and description, inline desktop action, and the visible mobile password form. Use the directly compatible Credential assertion for the passkey fixture. Capture the passkey request counters from installation and read them separately after sign-in. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/tabs-block.spec.ts",
@@ -44860,7 +44860,7 @@
       "to": [
         "tests/browser/notification-sound.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Expose the sound counters and require the page’s audio log when reading playback."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Expose the sound counters and require the page’s audio log when reading playback. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/offline-create.spec.ts",
@@ -45662,7 +45662,7 @@
       "to": [
         "tests/browser/auth-screens.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/automations-placeholders.spec.ts",
@@ -46434,7 +46434,7 @@
       "to": [
         "tests/browser/my-tasks-done-sound.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Expose the sound counters and require the page’s audio log when reading playback. Validate the bootstrap workspace ID before use."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Expose the sound counters and require the page’s audio log when reading playback. Validate the bootstrap workspace ID before use. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/my-tasks-fold-edit.spec.ts",
@@ -46514,7 +46514,7 @@
       "to": [
         "tests/browser/offline-create-record.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/offline-keep.spec.ts",
@@ -76925,7 +76925,7 @@
       "to": [
         "tests/view-transition.test.ts"
       ],
-      "note": "Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
     {
       "from": "tests/browser/view-tabs.spec.ts",
@@ -77110,6 +77110,22 @@
         "tests/helpers/pdf-links.ts"
       ],
       "note": "no-unsafe-dictionary-type: link and outline dictionaries use pdf-lib's own literal type (the dict of PDFContext.stream) instead of unknown with casts to never."
+    },
+    {
+      "from": "tests/browser/setup-restore.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/setup-restore.spec.ts"
+      ],
+      "note": "Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+    },
+    {
+      "from": "tests/helpers/properties.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/properties.ts"
+      ],
+      "note": "Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     }
   ]
 }

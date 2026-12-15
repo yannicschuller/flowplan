@@ -70,11 +70,10 @@ export const metaPlanSchema = z.object({
   default: z.enum(["auto", "copy", "remove"]).optional(),
 });
 // `meta` of a command: a plan, or "auto"/"copy"/"remove" for every item.
-export function parseMetaPlan(raw: unknown): MetaPlan | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (typeof raw === "string") return { default: z.enum(["auto", "copy", "remove"]).parse(raw) };
-  return metaPlanSchema.parse(raw);
-}
+export const metaPlanInput = z
+  .union([z.enum(["auto", "copy", "remove"]).transform((all): MetaPlan => ({ default: all })), metaPlanSchema])
+  .nullish()
+  .transform((plan): MetaPlan | undefined => plan ?? undefined);
 
 const tableOf = (kind: MetaKind): MetaTable => (kind === "tag" ? "page_tags" : "page_property_defs");
 const spaceName = async (spaceId: string | null) =>

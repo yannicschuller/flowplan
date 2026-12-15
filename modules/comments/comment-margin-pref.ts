@@ -10,7 +10,7 @@ export const DEFAULT_COMMENT_MARGIN = true;
 export const commentMarginSchema = z.boolean();
 
 // What a stored value means: only an explicit "below" turns the margin off.
-export function commentMarginOf(value: unknown): boolean {
+export function commentMarginOf(value: z.JSONType | undefined): boolean {
   return !(value === false || value === 0 || value === "0");
 }
 

@@ -6,7 +6,7 @@ import { registerSpaceContentSteps } from "@/modules/workspaces/space-content-re
 import { createNotebook } from "@/modules/notebooks/notebook";
 import { createWorkflowRecord } from "@/modules/workflows/workflow-record";
 import { duplicatePages } from "@/modules/documents/page-tree";
-import { applyMovePlan, moveForeignMeta, parseMetaPlan } from "@/modules/documents/meta-scope-server";
+import { applyMovePlan, moveForeignMeta } from "@/modules/documents/meta-scope-server";
 
 registerSpaceContentSteps({
   setUpPage: {
@@ -16,6 +16,6 @@ registerSpaceContentSteps({
   duplicatePages,
   mapForeignMeta: async (user, pageIds, target) => {
     const foreign = await moveForeignMeta(pageIds, target);
-    await applyMovePlan(user, pageIds, foreign, parseMetaPlan("auto"), target);
+    await applyMovePlan(user, pageIds, foreign, { default: "auto" }, target);
   },
 });

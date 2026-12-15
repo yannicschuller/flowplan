@@ -62,7 +62,7 @@ export type ToolbarLayoutSave<Answer = CommandAnswer> = {
   // absent: the reloaded layout is shown and the refusal passed on.
   redo?: ((fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) | null;
 };
-const isStale = (e: unknown) => (e as { status?: unknown } | null)?.status === 409;
+const isStale = (cause: unknown) => (cause as { status?: unknown } | null)?.status === 409;
 // `next` at once here, then on the server; back to the previous layout
 // when that fails – but refused as made on an older layout (409), the
 // layout is loaded again and the change made again on it (`redo`).

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ test("only instance admins can set the display time zone, visible across workspa
   const owner = await account("Workspace owner");
   const first = await createWorkspace(admin.id, "One");
   const second = await createWorkspace(owner.id, "Two");
-  const setZone = (user: Identity, displayTimeZone: unknown) => command(user, { action: "admin.settings", settings: { displayTimeZone } });
+  const setZone = (user: Identity, displayTimeZone: z.JSONType) => command(user, { action: "admin.settings", settings: { displayTimeZone } });
   const readZone = async () => (await bootstrap(owner, second)).instance?.displayTimeZone;
   assert.equal(await readZone(), null);
   await assert.rejects(setZone(owner, "Europe/Paris"));

@@ -16,6 +16,6 @@ export const strikeDoneTasksSchema = z.boolean();
 export const DONE_TASKS_PLAIN_CLASS = "done-tasks-plain";
 
 // What a stored value means: only an explicit "off" takes the line away.
-export function strikeDoneTasksOf(value: unknown): boolean {
+export function strikeDoneTasksOf(value: z.JSONType | undefined): boolean {
   return !(value === false || value === 0 || value === "0");
 }

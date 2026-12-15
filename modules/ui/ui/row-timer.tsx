@@ -72,7 +72,7 @@ const refresh = () => {
 
 // My running timer, while `enabled` (a view with the button); `reload`
 // changes when the view's data reloads.
-export function useRunningTimer(enabled: boolean, reload?: unknown) {
+export function useRunningTimer<Reload>(enabled: boolean, reload?: Reload) {
   const [running, setRunning] = useState<RunningTimer>(known);
   useSubscription(() => {
     if (!enabled) return () => {};

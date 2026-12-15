@@ -168,16 +168,16 @@ async function signedIn(req: Request) {
   if (user.twoFactorSetup) throw new HttpError(403, "Bitte richte zuerst die Zwei-Faktor-Anmeldung ein.");
   return user;
 }
-function error(e: unknown) {
-  if (e instanceof z.ZodError)
-    return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
-  if (e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
+function error(cause: unknown) {
+  if (cause instanceof z.ZodError)
+    return Response.json({ error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) }, { status: 400 });
+  if (cause instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
   // Already in the call on another device: the choice (code, options, devices).
-  const extra = e instanceof CallJoinChoice ? e.extra : {};
+  const extra = cause instanceof CallJoinChoice ? cause.extra : {};
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", ...extra },
-    { status: e instanceof HttpError ? e.status : serverError(e) },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.", ...extra },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause) },
   );
 }
 // The session still valid (signed out elsewhere, disabled): checked with

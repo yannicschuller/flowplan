@@ -23,11 +23,11 @@ import type { JsonValue } from "@/modules/shared/json-value";
 const headers = { "Cache-Control": "no-store" };
 const uuid = z.uuid();
 
-function failure(e: unknown) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
+function failure(cause: unknown) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
   return Response.json(
-    { error: status === 500 ? "Aktion fehlgeschlagen." : e instanceof ZodError || e instanceof SyntaxError ? "Ungültige Anfrage." : (e as Error).message },
+    { error: status === 500 ? "Aktion fehlgeschlagen." : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message },
     { status, headers },
   );
 }

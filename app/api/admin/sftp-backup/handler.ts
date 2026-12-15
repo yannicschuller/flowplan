@@ -22,11 +22,11 @@ import {
 import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
-const failure = (e: unknown) => {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
+const failure = (cause: unknown) => {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
   // Never the error object itself: it could carry what was entered.
-  if (!(e instanceof HttpError)) console.error("SFTP-Sicherung:", (e as Error)?.message);
-  return Response.json({ error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e), headers });
+  if (!(cause instanceof HttpError)) console.error("SFTP-Sicherung:", (cause as Error)?.message);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 const state = async () => ({ settings: await sftpBackupSettings(), status: await sftpBackupStatus() });
 

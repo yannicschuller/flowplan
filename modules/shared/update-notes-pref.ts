@@ -17,7 +17,7 @@ export const DEFAULT_UPDATE_NOTES_LEVEL: UpdateNotesLevel = "all";
 export const updateNotesLevelSchema = z.enum(UPDATE_NOTES_LEVELS);
 
 // What a stored value means: anything unknown is the default.
-export function updateNotesLevelOf(value: unknown): UpdateNotesLevel {
+export function updateNotesLevelOf(value: z.JSONType | undefined): UpdateNotesLevel {
   return UPDATE_NOTES_LEVELS.find((entry) => entry === value) ?? DEFAULT_UPDATE_NOTES_LEVEL;
 }
 

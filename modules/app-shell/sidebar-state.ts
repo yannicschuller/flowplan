@@ -61,7 +61,7 @@ export async function sidebarState(
   return { keys: pruneSidebarKeys(state.keys, await knownIn(workspaceId)), updatedAt: state.updatedAt };
 }
 
-const input = z.object({
+export const sidebarStateInput = z.object({
   workspaceId: z.string().uuid(),
   changes: z
     .record(z.string().max(80), z.boolean())
@@ -69,8 +69,7 @@ const input = z.object({
 });
 
 // The command `sidebar.state`: { workspaceId, changes: { key: boolean } }.
-export async function saveSidebarState(user: Identity, body: unknown): Promise<{ keys: string[]; updatedAt: number }> {
-  const b = input.parse(body);
+export async function saveSidebarState(user: Identity, b: z.output<typeof sidebarStateInput>): Promise<{ keys: string[]; updatedAt: number }> {
   await requireMember(user, b.workspaceId);
   const keys = pruneSidebarKeys(
     applySidebarChanges((await stored(user.id, b.workspaceId))?.keys || [], b.changes),

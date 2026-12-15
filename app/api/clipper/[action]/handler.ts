@@ -20,12 +20,12 @@ function answer(req: Request, status: number, body: unknown) {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...clipperCors(req.headers.get("origin")) },
   });
 }
-function failure(req: Request, e: unknown) {
+function failure(req: Request, cause: unknown) {
   // Which field and why, not only "Ungültige Eingabe." (#913).
-  if (e instanceof z.ZodError) e = clipInputError(e);
-  if (!(e instanceof HttpError)) console.error(e);
-  const message = e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.";
-  return answer(req, e instanceof HttpError ? e.status : serverError(e), { error: localizedMessage(message, localeOfRequest(req)) });
+  if (cause instanceof z.ZodError) cause = clipInputError(cause);
+  if (!(cause instanceof HttpError)) console.error(cause);
+  const message = cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.";
+  return answer(req, cause instanceof HttpError ? cause.status : serverError(cause), { error: localizedMessage(message, localeOfRequest(req)) });
 }
 
 export function OPTIONS(req: Request) {

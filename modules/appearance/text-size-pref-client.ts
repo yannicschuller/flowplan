@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_TEXT_SIZE, textSizeOf, type TextSize } from "@/modules/shared/text-size-pref";
 
@@ -11,7 +12,7 @@ let known = false;
 export function textSizePref(): TextSize {
   return current;
 }
-export function setTextSizeLocal(value: unknown) {
+export function setTextSizeLocal(value: z.JSONType | undefined) {
   const next = textSizeOf(value);
   const changed = next !== current || !known;
   known = true;

@@ -19,6 +19,7 @@
 // `d` are ISO weekdays (1 = Monday) of a weekly rule, `m` the day of the
 // month of a monthly or yearly rule (31: the last day, shorter months are
 // clamped – 31 Jan → 28 Feb → 31 Mar).
+import type { z } from "zod";
 export const TASK_REPEAT_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type TaskRepeatFreq = (typeof TASK_REPEAT_FREQS)[number];
 export type TaskRepeat = { freq: TaskRepeatFreq; interval: number; weekdays?: number[]; day?: number; done?: boolean };
@@ -45,7 +46,7 @@ export function formatTaskRepeat(rule: TaskRepeat): string {
   if (rule.done) parts.push("done");
   return parts.join("/");
 }
-export function parseTaskRepeat(raw: unknown): TaskRepeat | null {
+export function parseTaskRepeat(raw: z.JSONType | undefined): TaskRepeat | null {
   if (typeof raw !== "string" || raw.length > 60) return null;
   const [freq, interval, ...rest] = raw.split("/");
   if (!isFreq(freq) || !/^\d{1,2}$/.test(interval || "")) return null;

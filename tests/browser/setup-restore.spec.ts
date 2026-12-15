@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createCipheriv, createHash, randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ test("a restore from S3 reports missing files without suggesting S3 again", asyn
   const used = check.prepare("SELECT 1 FROM users WHERE demo_until IS NULL AND subject<>'local-development' LIMIT 1").get();
   check.close();
   test.skip(!!used, "Needs a fresh instance without accounts.");
-  const progress = (phase: string, result: unknown = null) => ({
+  const progress = (phase: string, result: z.JSONType = null) => ({
     progress: { source: "s3", phase, bytesDone: 0, bytesTotal: 0, filesDone: 0, filesTotal: 2, startedAt: Date.now(), error: null, needsKey: false, result },
   });
   const context = await browser.newContext();

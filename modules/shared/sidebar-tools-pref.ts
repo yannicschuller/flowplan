@@ -22,7 +22,7 @@ export type SidebarToolId = (typeof SIDEBAR_TOOL_IDS)[number];
 // the phone's "Mehr" sheet.
 export const SETTINGS_TOOL: SidebarToolId = "settings";
 
-export const isSidebarToolId = (value: unknown): value is SidebarToolId => SIDEBAR_TOOL_IDS.some((entry) => entry === value);
+export const isSidebarToolId = (value: z.JSONType | undefined): value is SidebarToolId => SIDEBAR_TOOL_IDS.some((entry) => entry === value);
 
 // The hidden symbols as sent: known ids only (repeats are dropped when
 // stored, hiddenSidebarToolsOf).
@@ -35,7 +35,7 @@ function normalizeHidden(ids: readonly string[]): SidebarToolId[] {
 
 // What a stored or delivered value means: a JSON array or an array of ids;
 // unknown ids (from a newer version) and anything broken are left out.
-export function hiddenSidebarToolsOf(value: unknown): SidebarToolId[] {
+export function hiddenSidebarToolsOf(value: z.JSONType | readonly SidebarToolId[] | undefined): SidebarToolId[] {
   let raw = value;
   if (typeof raw === "string") {
     try {

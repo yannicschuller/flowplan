@@ -14,12 +14,12 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { importPhoto, libraryStatus, libraryThumbnail, randomPhoto, searchLibrary } from "@/modules/files/image-library";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
-const failed = (e: unknown) => {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
-  if (!(e instanceof HttpError)) console.error(e);
+const failed = (cause: unknown) => {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-    { status: e instanceof HttpError ? e.status : serverError(e), ...noStore },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause), ...noStore },
   );
 };
 type Context = { params: Promise<{ path: string[] }> };

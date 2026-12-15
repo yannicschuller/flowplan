@@ -11,6 +11,6 @@ export type QuoteShortcutPref = (typeof QUOTE_SHORTCUTS)[number];
 export const DEFAULT_QUOTE_SHORTCUT: QuoteShortcutPref = "toggle";
 export const quoteShortcutSchema = z.enum(QUOTE_SHORTCUTS);
 
-export function quoteShortcutOf(value: unknown): QuoteShortcutPref {
+export function quoteShortcutOf(value: z.JSONType | undefined): QuoteShortcutPref {
   return value === "quote" ? "quote" : DEFAULT_QUOTE_SHORTCUT;
 }

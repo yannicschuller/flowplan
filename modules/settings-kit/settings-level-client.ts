@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SETTINGS_LEVEL, settingsLevelOf, type SettingsLevel, type SettingsLevelBoot } from "@/modules/settings-kit/settings-level";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
@@ -10,7 +11,7 @@ let current: SettingsLevel = DEFAULT_SETTINGS_LEVEL;
 export function settingsLevel(): SettingsLevel {
   return current;
 }
-export function setSettingsLevelLocal(value: unknown) {
+export function setSettingsLevelLocal(value: z.JSONType | undefined) {
   const next = settingsLevelOf(value);
   if (next === current) return;
   current = next;

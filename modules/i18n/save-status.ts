@@ -1,6 +1,7 @@
 // Saving states of documents, records and boards travel through the app as
 // keys and are put into words only where they are shown, in the reader's
 // language (modules/i18n/ui/i18n.tsx useStatusLabel).
+import type { z } from "zod";
 export const SAVE_STATUSES = [
   "loading",
   "saved",
@@ -21,7 +22,7 @@ export const SAVE_STATUSES = [
   "not-kept",
 ] as const;
 export type SaveStatus = (typeof SAVE_STATUSES)[number];
-export const isSaveStatus = (value: unknown): value is SaveStatus =>
+export const isSaveStatus = (value: z.JSONType | undefined): value is SaveStatus =>
   SAVE_STATUSES.some((entry) => entry === value);
 
 type T = (de: string, en: string) => string;

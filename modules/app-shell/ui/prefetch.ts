@@ -10,7 +10,7 @@
 // connection, none for notebooks (their PDFs are large) and nothing larger
 // than 1.5 MB is kept. Prefetch requests say so (X-Flowplan-Prefetch): the
 // server does not count them as a visit or as presence on the page.
-import { appCache, onAppCacheClear, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/modules/shared/swr-cache";
+import { appCache, onAppCacheClear, pageKey, recordCachePolicy, rowKey, type CachePolicy, type PolicyData } from "@/modules/shared/swr-cache";
 import { parsePageLocation } from "@/modules/ui/page-location";
 import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
 
@@ -22,10 +22,10 @@ const MAX_BYTES = 1_500_000;
 const MAX_ACTIVE = 2;
 const MAX_QUEUED = 8;
 
-type Job = { pageId: string; key: string; url: string; policy: (value: unknown) => CachePolicy; version?: string };
+type Job = { pageId: string; key: string; url: string; policy: (value: PolicyData) => CachePolicy; version?: string };
 type Context = {
   // How a page's data may be kept (pageCachePolicy with the workspace's pages).
-  policy: (value: unknown) => CachePolicy;
+  policy: (value: PolicyData) => CachePolicy;
   // The page's version as the page list knows it (updated_at), and its kind.
   page: (pageId: string) => { version: string; kind: string } | null;
   // Warms the code of a view (whiteboard, notebook …) before it is opened.

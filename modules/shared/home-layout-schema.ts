@@ -275,7 +275,7 @@ export function parseLayout(raw: unknown): HomeLayout {
     appearance: appearance.success ? appearance.data : repairAppearance(input.appearance),
   };
 }
-function parseWidget(item: unknown): HomeWidget | null {
+function parseWidget(item: z.JSONType | undefined): HomeWidget | null {
   const parsed = widgetSchema.safeParse(item);
   if (parsed.success) return parsed.data as HomeWidget;
   if (!item || typeof item !== "object") return null;

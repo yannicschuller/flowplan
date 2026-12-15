@@ -47,12 +47,12 @@ type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } };
 const uuid = z.uuid();
 
-function error(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: localizedMessage(e.issues[0]?.message || "Ungültige Eingabe.", contentLocale()) }, { status: 400 });
-  if (e instanceof SyntaxError) return Response.json({ error: localizedMessage("Ungültige Eingabe.", contentLocale()) }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
-  const message = e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.";
-  return Response.json({ error: localizedMessage(message, contentLocale()) }, { status: e instanceof HttpError ? e.status : serverError(e) });
+function error(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: localizedMessage(cause.issues[0]?.message || "Ungültige Eingabe.", contentLocale()) }, { status: 400 });
+  if (cause instanceof SyntaxError) return Response.json({ error: localizedMessage("Ungültige Eingabe.", contentLocale()) }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
+  const message = cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.";
+  return Response.json({ error: localizedMessage(message, contentLocale()) }, { status: cause instanceof HttpError ? cause.status : serverError(cause) });
 }
 // Every request of an address counts (on top of each action's own limit).
 function limited(req: Request) {

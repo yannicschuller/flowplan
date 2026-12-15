@@ -255,7 +255,7 @@ import { PageBreadcrumb } from "@/modules/documents/ui/page-breadcrumb";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
 import type { UndoPlan } from "@/modules/app-shell/undo";
-import { appCache, bootKey, clearAppCache, onAppCacheClear as subscribeToAppCacheClear, pageCachePolicy, pageKey } from "@/modules/shared/swr-cache";
+import { appCache, bootKey, clearAppCache, onAppCacheClear as subscribeToAppCacheClear, pageCachePolicy, pageKey, type PolicyData } from "@/modules/shared/swr-cache";
 import { announceLock } from "@/modules/page-locks/unlock-signal";
 import { useUnlockWatch } from "@/modules/documents/ui/use-unlock-watch";
 import { clearAccountData } from "@/modules/auth/ui/sign-out";
@@ -1385,7 +1385,7 @@ export default function WorkspaceApp({
   // The onError handler handed to components (they pass error.message; the
   // kind is recovered from the request that failed).
   const notifyError = useCallback(
-    (error: unknown, retry?: () => void) => reportError(error, { retry }),
+    (cause: unknown, retry?: () => void) => reportError(cause, { retry }),
     [],
   );
   // The template gallery opens once the catalog is there (no empty grid).
@@ -1577,9 +1577,9 @@ export default function WorkspaceApp({
   // How a page may be kept: never for journals (a PIN may guard them), only
   // in memory for end-to-end encrypted spaces (modules/shared/swr-cache.ts).
   const cachePolicy = useCallback(
-    (value: unknown) =>
+    (value: PolicyData) =>
       pageCachePolicy(
-        value as PageData,
+        value,
         bootRef.current.pages,
         bootRef.current.spaces.filter((s) => (s as { encrypted?: number }).encrypted).map((s) => s.id),
       ),

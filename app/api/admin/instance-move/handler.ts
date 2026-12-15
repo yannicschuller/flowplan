@@ -29,10 +29,10 @@ import {
 import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
-const failure = (e: unknown) => {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
-  if (!(e instanceof HttpError)) console.error(e);
-  return Response.json({ error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e), headers });
+const failure = (cause: unknown) => {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
+  if (!(cause instanceof HttpError)) console.error(cause);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 
 export async function GET() {

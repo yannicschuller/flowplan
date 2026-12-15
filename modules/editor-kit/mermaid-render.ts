@@ -111,11 +111,11 @@ export function mountDiagram(
         element.dataset.diagramTheme = theme;
         element.replaceChildren(image, ...(tools ? [diagramToolbar(url, () => renderDiagram(source, "light"))] : []));
       },
-      (error: unknown) => {
+      (cause: unknown) => {
         if (stale()) return;
         element.textContent =
-          error instanceof Error
-            ? error.message
+          cause instanceof Error
+            ? cause.message
             : "Diagramm konnte nicht geladen werden.";
         element.dataset.diagramState = "error";
         onResult?.(element.textContent);

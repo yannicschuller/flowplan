@@ -74,7 +74,7 @@ import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } 
 import type { Editor } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction } from "@tiptap/pm/state";
 import * as pmView from "@tiptap/pm/view";
-import type { ResolvedPos, Slice } from "@tiptap/pm/model";
+import type { Node as PMNode, ResolvedPos, Slice } from "@tiptap/pm/model";
 import {
   BLOCK_SELECTION_META,
   adjacentBlockTarget,
@@ -272,7 +272,7 @@ type Drag = {
   // Whether the blocks fit at a boundary (a whole ProseMirror transaction
   // each, up to a dozen boundaries per lookup): answered once per drag and
   // document (#777). Keys: "move:<target>", "column:<pos>:<side>".
-  fits?: ReturnType<typeof dragMemo<boolean>>;
+  fits?: ReturnType<typeof dragMemo<boolean, PMNode>>;
   // A tick in the app for each new drop target (modules/ui/drag-feedback.ts).
   tick?: (key: string | null) => void;
 };
@@ -294,7 +294,7 @@ function sameDropLine(a: DropLine | null, b: DropLine | null) {
 }
 // Whether the dragged blocks fit at a place, asked once per drag and
 // document (a drag started without the memo asks every time).
-function cachedFit(drag: Drag, doc: unknown, key: string, test: () => boolean) {
+function cachedFit(drag: Drag, doc: PMNode, key: string, test: () => boolean) {
   return drag.fits ? drag.fits(doc, key, test) : test();
 }
 // The frame a document lives in: a dialog, either frame of the split view
@@ -840,7 +840,7 @@ export function DocumentBlockControls({
       // A folded heading takes its hidden section along.
       positions: foldedBlockPositions(editor.state, [...selected.current]),
       tick: dropTicker(),
-      fits: dragMemo<boolean>(),
+      fits: dragMemo<boolean, PMNode>(),
     };
     const started = dragging.current;
     started.frame = frameBatch(() => {

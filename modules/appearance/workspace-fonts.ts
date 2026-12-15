@@ -26,7 +26,7 @@ import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
 import { sanitizeFileName } from "@/modules/shared/file-name";
 import { CUSTOM_PREFIX, FONT_SLOTS } from "./theme-fonts";
-import { lookChoiceOf, lookChoiceValue, normalizeTheme, parsePersonalLook, parseTheme, personalLookPatchSchema, personalLookSchema, themeCustomFonts, workspaceThemeSchema, type ThemeFont, type WorkspaceLook, type WorkspaceTheme } from "./workspace-theme";
+import { lookChoiceOf, lookChoiceValue, normalizeTheme, parsePersonalLook, parseTheme, personalLookOf, personalLookPatchSchema, themeCustomFonts, workspaceThemeSchema, type PersonalLook, type ThemeFont, type WorkspaceLook, type WorkspaceTheme } from "./workspace-theme";
 import type { Identity } from "@/modules/shared/types";
 
 export const FONT_LIMITS = { bytes: 5 * 1024 * 1024, perWorkspace: 20, nameLength: 60 };
@@ -150,9 +150,9 @@ export async function workspaceLook(workspaceId: string, allFonts = false): Prom
 }
 
 // Owners only. Uploaded faces must be the workspace's own.
-export async function saveWorkspaceTheme(user: Identity, workspaceId: string, input: unknown) {
+export async function saveWorkspaceTheme(user: Identity, workspaceId: string, input: z.output<typeof workspaceThemeSchema> | null) {
   await requireMember(user, workspaceId, "owner");
-  const theme: WorkspaceTheme | null = input === null ? null : normalizeTheme(workspaceThemeSchema.parse(input));
+  const theme: WorkspaceTheme | null = input === null ? null : normalizeTheme(input);
   const custom = themeCustomFonts(theme);
   if (custom.length) {
     const own = new Set((await orm.select({ id: workspaceFontsTable.id }).from(workspaceFontsTable).where(eq(workspaceFontsTable.workspace_id, workspaceId))).map((f) => f.id));
@@ -174,8 +174,7 @@ export async function userLook(userId: string) {
   if (lookChoice === "own" && !personalLook) lookChoice = "flowplan";
   return { lookChoice, plainLook: lookChoice === "flowplan", personalLook };
 }
-export async function setPlainLook(user: Identity, input: unknown) {
-  const plain = z.boolean().parse(input);
+export async function setPlainLook(user: Identity, plain: boolean) {
   await orm.update(usersTable).set({ plain_look: lookChoiceValue(plain ? "flowplan" : "workspace") }).where(eq(usersTable.id, user.id));
   return { plainLook: plain };
 }
@@ -185,12 +184,11 @@ export async function setPlainLook(user: Identity, input: unknown) {
 // they are stored now – a tab no longer puts back an accent changed
 // meanwhile in another tab or app when only the background was changed.
 // Without stored colours `look` is the base (or the patch names an accent).
-export async function setPersonalLook(user: Identity, input: unknown, patch?: unknown) {
-  if (patch !== undefined) {
-    const change = personalLookPatchSchema.parse(patch);
+export async function setPersonalLook(user: Identity, input: PersonalLook | null | undefined, change?: z.output<typeof personalLookPatchSchema>) {
+  if (change !== undefined) {
     const [row] = await orm.select({ personal_look: usersTable.personal_look }).from(usersTable).where(eq(usersTable.id, user.id)).for("update");
     const stored = parsePersonalLook(row?.personal_look);
-    const base = stored ?? (input === undefined || input === null ? null : parsePersonalLook(personalLookSchema.parse(input)));
+    const base = stored ?? (input === undefined || input === null ? null : personalLookOf(input));
     const accent = change.accent ?? base?.accent;
     if (!accent) throw new HttpError(400, ct("Bitte eine Akzentfarbe wählen.", "Please choose an accent colour."));
     input = { accent, ...(!!(change.background ?? base?.background) && { background: change.background ?? base?.background }) };
@@ -202,7 +200,8 @@ export async function setPersonalLook(user: Identity, input: unknown, patch?: un
       .where(eq(usersTable.id, user.id));
     return await userLook(user.id);
   }
-  const look = parsePersonalLook(personalLookSchema.parse(input))!;
+  if (input === undefined) throw new HttpError(400, "Ungültige Eingabe.");
+  const look = personalLookOf(input);
   await orm.update(usersTable).set({ personal_look: JSON.stringify(look), plain_look: lookChoiceValue("own") }).where(eq(usersTable.id, user.id));
   return { lookChoice: "own" as const, plainLook: false, personalLook: look };
 }
@@ -227,9 +226,8 @@ export async function uploadWorkspaceFont(user: Identity, workspaceId: string, i
 }
 
 // The look stops using a deleted face (its slots go back to the default).
-export async function deleteWorkspaceFont(user: Identity, workspaceId: string, fontId: unknown) {
+export async function deleteWorkspaceFont(user: Identity, workspaceId: string, key: string) {
   await requireMember(user, workspaceId, "owner");
-  const key = z.uuid().parse(fontId);
   const [row] = await orm
     .select({ id: workspaceFontsTable.id, name: workspaceFontsTable.name })
     .from(workspaceFontsTable)
@@ -246,10 +244,9 @@ export async function deleteWorkspaceFont(user: Identity, workspaceId: string, f
   return await workspaceLook(workspaceId, true);
 }
 
-export async function renameWorkspaceFont(user: Identity, workspaceId: string, fontId: unknown, name: unknown) {
+export const fontNameSchema = z.string().trim().min(1).max(FONT_LIMITS.nameLength);
+export async function renameWorkspaceFont(user: Identity, workspaceId: string, key: string, value: string) {
   await requireMember(user, workspaceId, "owner");
-  const key = z.uuid().parse(fontId);
-  const value = z.string().trim().min(1).max(FONT_LIMITS.nameLength).parse(name);
   const renamed = await changes(
     orm
       .update(workspaceFontsTable)

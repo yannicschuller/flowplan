@@ -17,9 +17,9 @@ import { authorizeMove, envReport, finishSource, freezeSource, moveManifest, mov
 import { localCacheMode } from "@/modules/platform/storage";
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
-const failure = (e: unknown) => {
-  if (!(e instanceof HttpError)) console.error(e);
-  return Response.json({ error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: e instanceof HttpError ? e.status : serverError(e), headers });
+const failure = (cause: unknown) => {
+  if (!(cause instanceof HttpError)) console.error(cause);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 
 export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {

@@ -8,6 +8,7 @@
 // the commands. Pages of end-to-end encrypted spaces have neither: the
 // server would read them.
 
+import type { z } from "zod";
 import { foldName } from "@/modules/shared/fold-name";
 import { tagIdsWithinName } from "./tag-paths";
 
@@ -140,7 +141,7 @@ export const cleanTagName = (name: string) => cleanName(name.replace(/^#+/, ""),
 
 // A colour another tool named (AFFiNE "var(--affine-tag-red)", "#e5484d"
 // or "red") as the nearest of ours; unknown ones become gray.
-export function tagColorFrom(raw: unknown): PageTagColor {
+export function tagColorFrom(raw: z.JSONType | undefined): PageTagColor {
   if (typeof raw !== "string") return "gray";
   const text = raw.toLowerCase();
   for (const color of PAGE_TAG_COLORS) if (text.includes(color)) return color;
@@ -256,7 +257,7 @@ export function propertyFilter(propertyId: string, type: PagePropertyType, raw: 
 // `me` is the searching person (for person:me).
 export function matchesPropertyFilter(
   def: Pick<PagePropertyDef, "type">,
-  value: unknown,
+  value: z.JSONType | undefined,
   filter: PropertyFilter,
   people: (id: string) => string | undefined = () => undefined,
   me?: string,

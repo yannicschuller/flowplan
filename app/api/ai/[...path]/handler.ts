@@ -48,13 +48,13 @@ import { clusterNotes, generateStructure, splitNotes, summarizeBoard } from "@/m
 import { aiDraftWorkflow } from "@/modules/workflows/ai-builder";
 import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/modules/ai/handwriting";
 
-function error(e: unknown) {
-  if (e instanceof z.ZodError)
-    return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error("KI:", redactSecrets(String((e as Error)?.message || e)));
+function error(cause: unknown) {
+  if (cause instanceof z.ZodError)
+    return Response.json({ error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error("KI:", redactSecrets(String((cause as Error)?.message || cause)));
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-    { status: e instanceof HttpError ? (e.status === 499 ? 400 : e.status) : serverError(e) },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: cause instanceof HttpError ? (cause.status === 499 ? 400 : cause.status) : serverError(cause) },
   );
 }
 const noStore = { headers: { "Cache-Control": "no-store" } };

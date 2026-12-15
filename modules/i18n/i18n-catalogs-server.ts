@@ -50,10 +50,10 @@ export function ensureCatalog(locale: string): Promise<Catalog | null> {
             registerCatalog(lang, catalog);
             return catalog;
           },
-          (error: unknown) => {
+          (cause: unknown) => {
             // Try again next time; until then the texts show in English.
             state.loading.delete(lang);
-            console.error(`[i18n] Could not load the "${lang}" catalogue:`, error);
+            console.error(`[i18n] Could not load the "${lang}" catalogue:`, cause);
             return null;
           },
         );

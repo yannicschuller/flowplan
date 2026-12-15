@@ -596,7 +596,7 @@ console.error = (...args: unknown[]) => {
   if (capturing) errors.push(args.find((a) => a instanceof Error) ?? args.map(String).join(" "));
   else originalError(...args);
 };
-const describe = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}\n${(e.stack || "").split("\n").slice(1, 12).join("\n")}` : String(e));
+const describe = (cause: unknown) => (cause instanceof Error ? `${cause.name}: ${cause.message}\n${(cause.stack || "").split("\n").slice(1, 12).join("\n")}` : String(cause));
 
 async function timed(run: () => Promise<Response>, timeoutMs: number): Promise<Answer> {
   const started = performance.now();

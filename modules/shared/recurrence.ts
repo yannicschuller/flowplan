@@ -37,7 +37,7 @@ const units = {
   yearly: "years",
 } as const;
 export const OCCURRENCE_SEPARATOR = "::";
-export function parseRecurrence(raw: unknown): Recurrence | null {
+export function parseRecurrence(raw: z.JSONType | undefined): Recurrence | null {
   if (!raw || typeof raw !== "string") return null;
   try {
     const parsed = recurrenceSchema.safeParse(JSON.parse(raw));

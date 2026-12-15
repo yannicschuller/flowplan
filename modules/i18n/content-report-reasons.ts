@@ -1,9 +1,10 @@
 // The reasons a visitor can give for a report ("Inhalt melden",
 // modules/publishing/content-reports.ts) and what an administrator can decide – client-safe,
 // for the report form, the administration and the inbox.
+import type { z } from "zod";
 export const REPORT_REASONS = ["illegal", "csam", "copyright", "fraud", "privacy", "spam", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
-export const isReportReason = (value: unknown): value is ReportReason =>
+export const isReportReason = (value: z.JSONType | undefined): value is ReportReason =>
   REPORT_REASONS.some((entry) => entry === value);
 
 // The reasons in words, in the order of the form's choice.

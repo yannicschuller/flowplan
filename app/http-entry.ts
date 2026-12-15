@@ -137,8 +137,8 @@ function withDefaults(request: Request, response: Response) {
   return response
 }
 
-function failure(error: unknown) {
-  return new Response("Internal Server Error", { status: serverError(error) })
+function failure(cause: unknown) {
+  return new Response("Internal Server Error", { status: serverError(cause) })
 }
 
 export async function handleHttp(request: Request, render: Render): Promise<Response> {
@@ -160,7 +160,7 @@ export async function handleHttp(request: Request, render: Render): Promise<Resp
       auth?.response(scope)
       const result = await scope
         .run(() => dispatch(forwarded, render))
-        .catch((error: unknown) => (error instanceof Response ? error : failure(error)))
+        .catch((cause: unknown) => (cause instanceof Response ? cause : failure(cause)))
       // Response.redirect and fetch can return immutable headers.
       const response = new Response(result.body, result)
       scope.cookies.apply(response.headers)

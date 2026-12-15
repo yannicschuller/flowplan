@@ -18,7 +18,7 @@ export const isFoldableGroup = (name: string): name is FoldableGroup => FOLDABLE
 
 // What a stored value (a JSON text, or a list) means: the known groups in
 // their fixed order, each once; anything else counts as none folded.
-export function foldedGroupsOf(value: unknown): FoldableGroup[] {
+export function foldedGroupsOf(value: z.JSONType | undefined): FoldableGroup[] {
   let list: unknown = value;
   if (typeof value === "string") {
     try {

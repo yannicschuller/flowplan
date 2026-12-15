@@ -12,10 +12,10 @@ import { ldapTest } from "@/modules/auth/ldap";
 import { proxyAuthStatus } from "@/modules/auth/proxy-auth";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 
-const failure = (e: unknown) => {
-  if (!(e instanceof HttpError) && !(e instanceof ScimError)) console.error(e);
-  const status = e instanceof HttpError || e instanceof ScimError ? e.status : serverError(e);
-  return Response.json({ error: e instanceof HttpError ? e.message : e instanceof ScimError ? e.message : "Aktion fehlgeschlagen." }, { status });
+const failure = (cause: unknown) => {
+  if (!(cause instanceof HttpError) && !(cause instanceof ScimError)) console.error(cause);
+  const status = cause instanceof HttpError || cause instanceof ScimError ? cause.status : serverError(cause);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : cause instanceof ScimError ? cause.message : "Aktion fehlgeschlagen." }, { status });
 };
 async function admin() {
   const user = await requireUser();

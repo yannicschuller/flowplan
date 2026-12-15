@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_EXTERNAL_LINK_ICON, externalLinkIconOf } from "@/modules/document-model/external-link-icon-pref";
 
@@ -10,7 +11,7 @@ let current = DEFAULT_EXTERNAL_LINK_ICON;
 export function externalLinkIcon(): boolean {
   return current;
 }
-export function setExternalLinkIconLocal(value: unknown) {
+export function setExternalLinkIconLocal(value: z.JSONType | undefined) {
   const next = externalLinkIconOf(value);
   if (next === current) return;
   current = next;

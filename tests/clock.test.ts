@@ -1,4 +1,5 @@
 // Absolute dates and times use one display format, retaining stored preferences for legacy clients.
+import type { z } from "zod";
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { statusOrZod } from "./helpers/rejection";
@@ -26,7 +27,7 @@ const de = localeTag("de"),
   us = localeTag("en-US");
 // An app's bridge in the page (flowplan-app's window.FlowplanApp.hours24).
 const g = globalThis as { window?: unknown };
-const inApp = (hours24: unknown) => {
+const inApp = (hours24: z.JSONType | undefined) => {
   g.window = { FlowplanApp: { platform: "android", version: "1.3.0", hours24 } };
 };
 afterEach(() => {

@@ -334,11 +334,11 @@ export function ImportWizard<Result, Refresh>({
     const mine = ++generation.current;
     setPreview(null);
     setProblem("");
-    const failed = (error: unknown) => {
+    const failed = (cause: unknown) => {
       if (mine !== generation.current) return;
       // A failed preview drops the kept upload on the server.
       upload.current.id = undefined;
-      setProblem(importMessage(error, importLimit));
+      setProblem(importMessage(cause, importLimit));
     };
     const work = async () => {
       try {

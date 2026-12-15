@@ -239,7 +239,7 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     setSummaryEn(s.en.slice(0, PACKAGE_LIMITS.summary));
     setCategory(templateCategoryIds.includes(d.category as never) ? d.category : "other");
   };
-  const showDraftError = (e: unknown) => setLoadError(editorFailure(e, t("Das hat nicht geklappt.", "That didn't work.")));
+  const showDraftError = (cause: unknown) => setLoadError(editorFailure(cause, t("Das hat nicht geklappt.", "That didn't work.")));
   const loadDraft = useCallback(async (): Promise<Draft> => {
     const query = new URLSearchParams({ kind: source.kind, workspace: source.workspaceId, ...(!!source.id && { id: source.id }) });
     const r = await fetch(`/api/marketplace/draft?${query}`);

@@ -36,10 +36,10 @@ async function browserUser() {
   if (user.apiScope) throw new HttpError(403, "Kalender lassen sich nur im Browser verbinden.");
   return user;
 }
-function failure(error: unknown) {
-  const status = error instanceof HttpError ? error.status : serverError(error);
-  if (status === 500) console.error("Calendar sync route", error);
-  return Response.json({ error: error instanceof HttpError ? error.message : "Fehler" }, { status });
+function failure(cause: unknown) {
+  const status = cause instanceof HttpError ? cause.status : serverError(cause);
+  if (status === 500) console.error("Calendar sync route", cause);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Fehler" }, { status });
 }
 
 export const GET = withRequestLocale(async (req: Request, { params }: { params: Promise<{ path: string[] }> }) => {

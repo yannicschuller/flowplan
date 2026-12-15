@@ -9,9 +9,9 @@ export const DEFAULT_SETTINGS_LEVEL: SettingsLevel = "normal";
 export const BASE_SETTINGS_LEVEL: SettingsLevel = "beginner";
 export const settingsLevelSchema = z.enum(SETTINGS_LEVELS);
 
-export const isSettingsLevel = (value: unknown): value is SettingsLevel => (SETTINGS_LEVELS as readonly unknown[]).includes(value);
+export const isSettingsLevel = (value: z.JSONType | undefined): value is SettingsLevel => (SETTINGS_LEVELS as readonly unknown[]).includes(value);
 // What a stored value means: anything unknown is the default.
-export const settingsLevelOf = (value: unknown): SettingsLevel => (isSettingsLevel(value) ? value : DEFAULT_SETTINGS_LEVEL);
+export const settingsLevelOf = (value: z.JSONType | undefined): SettingsLevel => (isSettingsLevel(value) ? value : DEFAULT_SETTINGS_LEVEL);
 export const levelRank = (level: SettingsLevel) => SETTINGS_LEVELS.indexOf(level);
 // An item of `item`'s level is shown at the person's level `level`.
 export const withinLevel = (item: SettingsLevel, level: SettingsLevel) => levelRank(item) <= levelRank(level);

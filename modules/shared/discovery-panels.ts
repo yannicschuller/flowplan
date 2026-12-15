@@ -33,7 +33,7 @@ export const discoveryPanelsSchema = z.object({ related: z.boolean(), backlinks:
 // A stored value read leniently: a JSON string or an object; only real
 // booleans count, anything else (NULL, broken JSON, unknown keys) is left
 // out – that panel then follows the next level.
-export function panelChoiceOf(value: unknown): Partial<DiscoveryPanels> | null {
+export function panelChoiceOf(value: z.JSONType | undefined): Partial<DiscoveryPanels> | null {
   let data = value;
   if (typeof data === "string") {
     try {
@@ -64,7 +64,7 @@ export const allPanelsOn = (panels: DiscoveryPanels) => DISCOVERY_PANELS.every((
 // What the bootstrap carries (discoveryPanels): what applies, the person's
 // own choice (null: none) and the workspace's default.
 export type DiscoveryPanelsBoot = { shown: DiscoveryPanels; own: Partial<DiscoveryPanels> | null; workspace: DiscoveryPanels };
-export function discoveryPanelsBootOf(own: unknown, workspace: unknown): DiscoveryPanelsBoot {
+export function discoveryPanelsBootOf(own: z.JSONType | undefined, workspace: z.JSONType | undefined): DiscoveryPanelsBoot {
   const o = panelChoiceOf(own);
   const w = resolveDiscoveryPanels(null, panelChoiceOf(workspace));
   return { shown: resolveDiscoveryPanels(o, w), own: o, workspace: w };

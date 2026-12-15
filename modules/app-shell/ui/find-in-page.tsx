@@ -14,7 +14,7 @@ import { isFolded, unfoldElement } from "@/modules/ui/heading-folds";
 const MAX = 2000;
 const SKIP = "script, style, noscript, textarea, input, select, .find-bar, [aria-hidden='true'], [hidden]";
 
-type HighlightRegistry = { set: (name: string, h: unknown) => void; delete: (name: string) => void };
+type HighlightRegistry = { set: (name: string, h: globalThis.Highlight) => void; delete: (name: string) => void };
 const registry = () => (globalThis.CSS as { highlights?: HighlightRegistry } | undefined)?.highlights;
 const Highlight = () => (globalThis as { Highlight?: new (...r: Range[]) => globalThis.Highlight }).Highlight;
 

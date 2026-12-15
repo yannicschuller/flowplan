@@ -37,7 +37,7 @@ import { COMPACT_HEADER_CLASS, compactHeaderOn } from "@/modules/database-model/
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
 import { boardFillsPage } from "@/modules/whiteboards/whiteboard-title-card";
 import { PageIconPicker } from "@/modules/documents/ui/page-icon-picker";
-import { appCache, pageKey, type CachePolicy } from "@/modules/shared/swr-cache";
+import { appCache, pageKey, type CachePolicy, type PolicyData } from "@/modules/shared/swr-cache";
 import { useUnlockWatch } from "@/modules/documents/ui/use-unlock-watch";
 import { applyQueue, type QueuedChange } from "@/modules/offline/offline-queue";
 import type { PageImage } from "@/modules/ui/page-appearance";
@@ -160,8 +160,8 @@ export function SplitDivider({
   );
 }
 
-function reportPaneError(error: unknown) {
-  reportError(error);
+function reportPaneError(cause: unknown) {
+  reportError(cause);
 }
 
 function backgroundReloadFailed(cause: unknown) {
@@ -247,7 +247,7 @@ export function SplitPane({
   // The kept copies are shared with the main frame: its workspace and how
   // a page may be kept there (modules/app-shell/ui/workspace-app.tsx).
   workspaceId: string;
-  cachePolicy: (data: unknown) => CachePolicy;
+  cachePolicy: (data: PolicyData) => CachePolicy;
   // Changes made offline that wait for the connection (modules/offline/offline-queue.ts).
   offlineQueue: { queue: QueuedChange[]; syncing: boolean };
   // "center": the page in the middle (#859, modules/app-shell/ui/center-page.tsx) –

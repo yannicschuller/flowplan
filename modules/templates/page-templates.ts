@@ -17,7 +17,7 @@ import {
   parsePropertyValue,
   portableMetaSchema,
 } from "@/modules/documents/page-properties-server";
-import { canSeeScopedTemplate, createTemplateCopies, parseMetaPlan, resolveTemplatePayload, templateDependencies, type MoveTarget } from "@/modules/documents/meta-scope-server";
+import { canSeeScopedTemplate, createTemplateCopies, metaPlanInput, resolveTemplatePayload, templateDependencies, type MoveTarget } from "@/modules/documents/meta-scope-server";
 import { metaKey, type ForeignMeta, type MetaKind, type MetaPlan } from "@/modules/document-model/meta-scope";
 import {
   cleanName,
@@ -566,7 +566,7 @@ async function rescopedPayload(user: Identity, template: PageTemplate, workspace
     return await stripSpaceRefs(template.payload, refs);
   }
   if (!before || before === spaceId) return template.payload;
-  return await materializedPayload(user, template, { workspaceId, spaceId }, parseMetaPlan(input.meta));
+  return await materializedPayload(user, template, { workspaceId, spaceId }, metaPlanInput.parse(input.meta));
 }
 // The payload for a template of `target`: what it brings from its space,
 // resolved – copies are created in the target space right away, so the
@@ -637,7 +637,7 @@ export async function pageTemplateProperties(user: Identity, input: TemplateComm
   await requireTemplateSpace(user, workspaceId, spaceId);
   if (await isEncryptedPage({ space_id: spaceId })) return { properties: [] };
   const scope = { workspaceId, spaceId };
-  const resolved = await resolveTemplatePayload(template.payload, await templateDependencies(template, scope), parseMetaPlan(input.meta), scope);
+  const resolved = await resolveTemplatePayload(template.payload, await templateDependencies(template, scope), metaPlanInput.parse(input.meta), scope);
   const meta = z.object({ meta: portableMetaSchema }).safeParse(JSON.parse(resolved.payload));
   if (!meta.success) return { properties: [] };
   const defs = await contextProperties(workspaceId, spaceId);

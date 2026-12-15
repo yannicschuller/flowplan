@@ -17,7 +17,7 @@ export const DEFAULT_START_SCREEN: StartScreen = "home";
 export const startScreenSchema = z.enum(START_SCREENS);
 
 // What a stored value means: anything unknown is the default.
-export function startScreenOf(value: unknown): StartScreen {
+export function startScreenOf(value: z.JSONType | undefined): StartScreen {
   return value === "capture" ? "capture" : DEFAULT_START_SCREEN;
 }
 

@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_MOTION, motionAttribute, motionPrefOf, type MotionPref } from "@/modules/shared/motion-pref";
 
@@ -19,7 +20,7 @@ function applyToDocument(value: MotionPref) {
   if (attribute) root.dataset.motion = attribute;
   else delete root.dataset.motion;
 }
-export function setMotionPrefLocal(value: unknown) {
+export function setMotionPrefLocal(value: z.JSONType | undefined) {
   const next = motionPrefOf(value);
   const changed = next !== current || !known;
   known = true;

@@ -131,8 +131,8 @@ export class OfflineRefused extends Error {
     this.name = "OfflineRefused";
   }
 }
-export const isStorageRefusal = (error: unknown) =>
-  error instanceof OfflineRefused || (typeof error === "object" && error !== null && (error as { name?: unknown }).name === "QuotaExceededError");
+export const isStorageRefusal = (cause: unknown) =>
+  cause instanceof OfflineRefused || (typeof cause === "object" && cause !== null && (cause as { name?: unknown }).name === "QuotaExceededError");
 
 export function appStore(bridge: AppOfflineBridge): OfflineStore {
   const cache = (name: string): OfflineCache => ({

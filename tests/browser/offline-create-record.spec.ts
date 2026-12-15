@@ -104,7 +104,7 @@ test("offline with a full device: a new record's document works in this window a
     const open = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
       if (!String(name).startsWith("flowplan:")) return open.call(this, name, version);
-      const request = {} as IDBOpenDBRequest & { onerror: ((event: unknown) => void) | null };
+      const request = {} as IDBOpenDBRequest & { onerror: ((event: { target: { error: DOMException } }) => void) | null };
       setTimeout(() => request.onerror?.({ target: { error: new DOMException("The device is full.", "QuotaExceededError") } }), 0);
       return request;
     };

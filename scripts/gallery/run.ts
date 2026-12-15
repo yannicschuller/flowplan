@@ -166,8 +166,8 @@ async function ensureBuild(force: boolean) {
   if (code !== 0) throw new Error("pnpm run build failed");
 }
 
-function shortError(error: unknown) {
-  const text = String((error as Error)?.message || error)
+function shortError(cause: unknown) {
+  const text = String((cause as Error)?.message || cause)
     // eslint-disable-next-line no-control-regex
     .replace(/\u001b\[[0-9;]*m/g, "")
     .trim();

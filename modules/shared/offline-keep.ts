@@ -18,6 +18,7 @@
 //   Encrypted spaces stay online-only, so nothing in them is kept.
 // - Pages are always stored (they are small and the app needs them all);
 //   the budget and the order only concern record contents and files.
+import type { z } from "zod";
 import { ROW_EXACT, fileOfKey, pageOfKey } from "./offline-keys";
 
 export const MB = 1024 * 1024;
@@ -42,7 +43,7 @@ export function defaultBudget(platform: OfflinePlatform): number {
 }
 // The budget of this device: the stored choice when it is one of the
 // choices here, the platform's default otherwise.
-export function offlineBudget(chosen: unknown, platform: OfflinePlatform): number {
+export function offlineBudget(chosen: z.JSONType | undefined, platform: OfflinePlatform): number {
   return typeof chosen === "number" && budgetChoices(platform).includes(chosen) ? chosen : defaultBudget(platform);
 }
 

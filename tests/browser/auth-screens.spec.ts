@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -18,7 +19,7 @@ const database = () => {
   return db;
 };
 // Instance settings for one test, put back afterwards.
-function setting(key: string, value: unknown) {
+function setting(key: string, value: z.JSONType) {
   const db = database();
   try {
     const before = db.prepare("SELECT value FROM instance_settings WHERE key=?").get(key) as { value: string } | undefined;

@@ -8,12 +8,12 @@ import { withIdempotency } from "@/modules/platform/idempotency";
 import { runIssueSync } from "@/modules/issues/issue-sync";
 import { issueLinkOf, issueSyncDatabase, issueSyncOverview, testIssueConnection } from "@/modules/issues/issue-connections";
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-    { status: e instanceof HttpError ? e.status : serverError(e) },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause) },
   );
 }
 const noStore = { headers: { "Cache-Control": "no-store" } };

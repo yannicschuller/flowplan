@@ -24,7 +24,7 @@ export const DEFAULT_DRAWIO_URL = "https://embed.diagrams.net";
 // service worker's copies of different releases apart.
 export const DRAWIO_BUNDLE_PATH = "/drawio/";
 export const DRAWIO_OFFLINE_LIST = "flowplan-offline.json";
-export const isDrawioVersion = (value: unknown): value is string => typeof value === "string" && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(value);
+export const isDrawioVersion = (value: z.JSONType | undefined): value is string => typeof value === "string" && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(value);
 export const bundledDrawioUrl = (version: string) => `${DRAWIO_BUNDLE_PATH}${version}/`;
 // Hosts of the public service: the editor tells that the diagram is sent
 // there while editing.
@@ -127,7 +127,7 @@ export type DrawioMessage =
   | { event: "save"; xml: string; exit: boolean }
   | { event: "export"; data: string; xml: string }
   | { event: "exit"; modified: boolean };
-export function parseDrawioMessage(data: unknown): DrawioMessage | null {
+export function parseDrawioMessage(data: z.JSONType | undefined): DrawioMessage | null {
   if (typeof data !== "string" || data.length > 2 * (MAX_DRAWIO_XML + MAX_DRAWIO_SVG) + 10_000) return null;
   let message: { event?: z.JSONType; xml?: z.JSONType; data?: z.JSONType; exit?: z.JSONType; modified?: z.JSONType };
   try {

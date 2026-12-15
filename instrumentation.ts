@@ -206,10 +206,10 @@ async function startNode({ drainServer }: BootstrapOptions) {
 }
 
 // Attach an uncaught server error to the current request for monitoring.
-export async function onRequestError(error: unknown, request: { path: string; method: string }, context: { routePath?: string; routeType?: string }) {
+export async function onRequestError(cause: unknown, request: { path: string; method: string }, context: { routePath?: string; routeType?: string }) {
   const { noteRequestError, requestContext } = await import("./modules/platform/request-context");
   if (requestContext()) {
-    noteRequestError(error);
+    noteRequestError(cause);
     return;
   }
   // No request context (should not happen): kept on its own, with the
@@ -217,5 +217,5 @@ export async function onRequestError(error: unknown, request: { path: string; me
   const { captureError } = await import("./modules/platform/error-details");
   const { routeKey } = await import("./modules/platform/metrics");
   const route = String(request?.path || "").startsWith("/api/") ? routeKey(request.method, request.path) : `${/^[A-Z]{3,7}$/.test(request?.method || "") ? request.method : "GET"} (pages)`;
-  captureError({ method: request?.method, route: context?.routePath ? `${route} [${String(context.routePath).slice(0, 80)}]` : route, status: 500, error });
+  captureError({ method: request?.method, route: context?.routePath ? `${route} [${String(context.routePath).slice(0, 80)}]` : route, status: 500, error: cause });
 }

@@ -224,27 +224,27 @@ export function normalizeTheme(theme: WorkspaceTheme): WorkspaceTheme | null {
   return Object.keys(out).length ? out : null;
 }
 // A stored value (workspaces.theme): whatever does not parse is the default.
-export function parseTheme(raw: unknown): WorkspaceTheme | null {
+export function parseTheme(raw: string | null | undefined): WorkspaceTheme | null {
   if (raw === null || raw === undefined || raw === "") return null;
   try {
-    const parsed = workspaceThemeSchema.safeParse(typeof raw === "string" ? JSON.parse(raw) : raw);
+    const parsed = workspaceThemeSchema.safeParse(JSON.parse(raw));
     return parsed.success ? normalizeTheme(parsed.data) : null;
   } catch {
     return null;
   }
 }
 export const LOOK_CHOICES = ["workspace", "flowplan", "own"] as const satisfies readonly LookChoice[];
-export const lookChoiceOf = (plainLook: unknown): LookChoice => (Number(plainLook) === 2 ? "own" : Number(plainLook) ? "flowplan" : "workspace");
+export const lookChoiceOf = (plainLook: number | string | null | undefined): LookChoice => (Number(plainLook) === 2 ? "own" : Number(plainLook) ? "flowplan" : "workspace");
 export const lookChoiceValue = (choice: LookChoice) => LOOK_CHOICES.indexOf(choice);
 // profile.personalLook `patch` (#945): only the fields that change.
 export const personalLookPatchSchema = personalLookSchema.extend({ accent: hex.optional() });
 // Without a default background; null for anything that does not parse.
-export function parsePersonalLook(raw: unknown): PersonalLook | null {
+export const personalLookOf = (look: PersonalLook): PersonalLook => ({ accent: look.accent, ...(!!look.background && look.background !== "standard" && { background: look.background }) });
+export function parsePersonalLook(raw: string | null | undefined): PersonalLook | null {
   if (raw === null || raw === undefined || raw === "") return null;
   try {
-    const parsed = personalLookSchema.safeParse(typeof raw === "string" ? JSON.parse(raw) : raw);
-    if (!parsed.success) return null;
-    return { accent: parsed.data.accent, ...(!!parsed.data.background && parsed.data.background !== "standard" && { background: parsed.data.background }) };
+    const parsed = personalLookSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? personalLookOf(parsed.data) : null;
   } catch {
     return null;
   }

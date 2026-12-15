@@ -14,8 +14,8 @@
 //   {type: "flowplan-marketplace-template", id, version, bytes, sha256, …},
 //   accepted only from that origin and from the opener, and only when the
 //   bytes match the checksum.
+import { z } from "zod";
 import { PACKAGE_LIMITS } from "./marketplace-format";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 export const MAX_PACKAGE_BYTES = PACKAGE_LIMITS.packageBytes;
 export const PACKAGE_EXTENSION = ".flowplan-template";
@@ -60,8 +60,8 @@ export const isImportHash = (hash: string) => hash === IMPORT_HASH || hash.start
 
 // Messages are answered only when they come from the configured origin and
 // from the window we expect (the opener, or the window we opened).
-export type MessageLike = { origin: string; source: unknown; data: unknown };
-export function trustedSource(event: MessageLike, origin: string | null, expected: unknown) {
+export type MessageLike<Source> = { origin: string; source: Source | null; data: unknown };
+export function trustedSource<Source>(event: MessageLike<Source>, origin: string | null, expected: Source | null) {
   return !!origin && !!expected && event.origin === origin && event.source === expected;
 }
 
@@ -84,32 +84,28 @@ export type TemplateMessage = {
   license?: string;
   url?: string;
 };
-const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
-const isBuffer = (v: unknown): v is ArrayBuffer => v instanceof ArrayBuffer || Object.prototype.toString.call(v) === "[object ArrayBuffer]";
+const trimmed = (max: number) => z.string().transform((v) => v.trim().slice(0, max));
+const text = (max: number) => trimmed(max).transform((v) => v || undefined).catch(undefined);
+const templateMessage = z.object({
+  type: z.literal(TEMPLATE_MESSAGE),
+  bytes: z
+    .custom<ArrayBuffer>((v) => v instanceof ArrayBuffer || Object.prototype.toString.call(v) === "[object ArrayBuffer]")
+    .refine((bytes) => bytes.byteLength > 0 && bytes.byteLength <= MAX_PACKAGE_BYTES),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/i).transform((v) => v.toLowerCase()),
+  id: trimmed(100).pipe(z.string().min(1)),
+  version: z.number().min(0).refine((v) => Number.isInteger(v)),
+  slug: text(120),
+  title: text(200),
+  kind: text(30),
+  author: text(120),
+  license: text(30),
+  url: text(500).transform((url) => (url && /^https?:\/\//i.test(url) ? url : undefined)),
+}).transform((m): TemplateMessage => ({ id: m.id, version: m.version, bytes: m.bytes, sha256: m.sha256, slug: m.slug, title: m.title, kind: m.kind, author: m.author, license: m.license, url: m.url }));
 
 // The template from the marketplace: required id, version, bytes and a
 // hex sha256; the extras only for the preview (the package itself decides).
 export function parseTemplateMessage(data: unknown): TemplateMessage | null {
-  if (!data || typeof data !== "object") return null;
-  const m = data as Record<string, JsonValue | undefined>;
-  if (m.type !== TEMPLATE_MESSAGE) return null;
-  if (!isBuffer(m.bytes) || m.bytes.byteLength === 0 || m.bytes.byteLength > MAX_PACKAGE_BYTES) return null;
-  if (typeof m.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(m.sha256)) return null;
-  const id = text(m.id, 100);
-  if (!id || typeof m.version !== "number" || !Number.isInteger(m.version) || m.version < 0) return null;
-  const url = text(m.url, 500);
-  return {
-    id,
-    version: m.version,
-    bytes: m.bytes,
-    sha256: m.sha256.toLowerCase(),
-    slug: text(m.slug, 120),
-    title: text(m.title, 200),
-    kind: text(m.kind, 30),
-    author: text(m.author, 120),
-    license: text(m.license, 30),
-    url: url && /^https?:\/\//i.test(url) ? url : undefined,
-  };
+  return templateMessage.safeParse(data).data ?? null;
 }
 
 export async function sha256Hex(bytes: ArrayBuffer | Uint8Array) {

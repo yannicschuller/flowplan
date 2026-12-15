@@ -236,8 +236,9 @@ type PolicyPage = { id: string; parent_id: string | null; kind: string; journal_
 // "Sperren" or the unlock running out, and stay in the tab's storage); only
 // in memory for end-to-end encrypted spaces; otherwise also in the tab's
 // storage.
+export type PolicyData = { page: PolicyPage; locked?: unknown; encrypted?: unknown; journal?: unknown; journalDay?: unknown; protection?: unknown; rows?: unknown[] };
 export function pageCachePolicy(
-  data: { page: PolicyPage; locked?: unknown; encrypted?: unknown; journal?: unknown; journalDay?: unknown; protection?: unknown; rows?: unknown[] },
+  data: PolicyData,
   pages: PolicyPage[] = [],
   encryptedSpaces: string[] = [],
 ): CachePolicy {

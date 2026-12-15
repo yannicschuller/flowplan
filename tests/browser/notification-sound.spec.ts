@@ -20,7 +20,7 @@ const STUB = () => {
   }
   class Node {
     constructor(private ctx: FakeContext) {}
-    connect(target: unknown) {
+    connect<Target>(target: Target) {
       if (target === this.ctx.destination) counts.plays++;
       return target;
     }

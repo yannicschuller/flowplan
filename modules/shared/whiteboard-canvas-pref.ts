@@ -14,7 +14,7 @@ export const DEFAULT_WHITEBOARD_CANVAS: WhiteboardCanvasPref = "theme";
 export const whiteboardCanvasSchema = z.enum(WHITEBOARD_CANVAS_PREFS);
 
 // What a stored value means: only an explicit "light" keeps the canvas light.
-export function whiteboardCanvasOf(value: unknown): WhiteboardCanvasPref {
+export function whiteboardCanvasOf(value: z.JSONType | undefined): WhiteboardCanvasPref {
   return value === "light" ? "light" : DEFAULT_WHITEBOARD_CANVAS;
 }
 
