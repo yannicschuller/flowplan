@@ -13712,6 +13712,18 @@ details[data-heading] > summary {
   max-width: calc(100vw - 16px);
   max-height: min(70dvh, 520px);
 }
+/* Placed by script (components/block-menu.tsx); it moves with the document
+   while it scrolls (#1187, lib/scroll-follow.ts). */
+.block-menu {
+  position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+}
+/* A level opened below its entry (#253) scrolls in the room left there
+   (over .dropdown's own limit). */
+.block-menu.block-menu-flyout[style*="--float-max-height"] {
+  max-height: var(--float-max-height);
+}
 .block-menu-items {
   display: grid;
 }
@@ -25176,6 +25188,12 @@ h3 .block-reactions {
 /* Text menu (components/text-menu.tsx): after selecting or on right click. */
 .text-menu {
   position: fixed;
+  left: var(--float-x, -9999px);
+  top: var(--float-y, 0px);
+  /* Its natural width wherever it is placed (a containing block narrower
+     than the menu would wrap it), never wider than the screen. */
+  width: max-content;
+  max-width: calc(100vw - 16px);
   z-index: 80;
   display: flex;
   flex-direction: column;
@@ -25211,6 +25229,11 @@ h3 .block-reactions {
 .text-menu.context.touch.below {
   transform-origin: top center;
 }
+/* Hidden while its selection is out of view (#1186). */
+.text-menu[data-out] {
+  visibility: hidden;
+}
+
 .text-menu-reactions,
 .text-menu-format {
   display: flex;
@@ -41997,6 +42020,13 @@ label.ws-search input {
   --hole-left: 0px;
   --hole-right: 0px;
 }
+/* The panels move together with the page while it scrolls (#1189): a
+   window-sized frame that holds them (it is moved, so it is their frame). */
+.ink-shield-panels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 .ink-shield-panel {
   position: fixed;
   pointer-events: auto;
@@ -42008,17 +42038,19 @@ label.ws-search input {
   overscroll-behavior: contain;
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
+/* Top and bottom reach far past the window: moved with the page they
+   still cover it up to the hole. */
 .ink-shield-panel.is-top {
-  top: 0;
+  bottom: calc(100% - var(--hole-top));
   left: 0;
   right: 0;
-  height: var(--hole-top);
+  height: 400vh;
 }
 .ink-shield-panel.is-bottom {
   top: var(--hole-bottom);
   left: 0;
   right: 0;
-  bottom: 0;
+  height: 400vh;
 }
 .ink-shield-panel.is-left,
 .ink-shield-panel.is-right {

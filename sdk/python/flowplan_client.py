@@ -4411,6 +4411,16 @@ ExportPrintViewQuery = TypedDict("ExportPrintViewQuery", {
     "space": str,  # Space ID
 }, total=False)
 
+ExportPdfFileQuery = TypedDict("ExportPdfFileQuery", {
+    "page": str,  # Page ID
+    "children": Literal["0", "1"],  # `1` includes the sub-pages
+    "space": str,  # Space ID
+    "row": str,  # Record ID (one record of the database `page`)
+    "view": str,  # View ID (the records of this view of the database `page`)
+    "q": str,  # Search within the view
+    "print": str,  # Print options as JSON
+}, total=False)
+
 ExportEpubQuery = TypedDict("ExportEpubQuery", {
     "page": str,  # Page ID
     "children": Literal["0", "1"],  # `1` includes the sub-pages
@@ -5328,6 +5338,14 @@ class FlowplanClient:
     def export_print_view(self, query: Optional["ExportPrintViewQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. (GET /api/export/pdf)"""
         return self._bytes("GET", "/api/export/pdf", query=dict(query) if query else None, headers=headers)
+
+    def export_pdf_file(self, query: Optional["ExportPdfFileQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
+        return self._bytes("GET", "/api/export/pdf-file", query=dict(query) if query else None, headers=headers)
+
+    def export_pdf_file_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
+        """Chosen records (or any PDF selection) as a PDF file — As GET /api/export/pdf-file, with the selection as JSON – for chosen records (`rowIds`, in this order, up to 1000) that do not fit in an address. Reads only, so read tokens may use it. (POST /api/export/pdf-file)"""
+        return self._bytes("POST", "/api/export/pdf-file", json_body=body, headers=headers)
 
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub)"""
