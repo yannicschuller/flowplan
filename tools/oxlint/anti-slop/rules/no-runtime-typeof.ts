@@ -1,5 +1,8 @@
 import { defineRule } from "@oxlint/plugins"
-import type { ESTree } from "@oxlint/plugins"
+import type { ESTree, Scope, SourceCode } from "@oxlint/plugins"
+import { z } from "zod"
+
+const ruleOptions = z.array(z.object({ allowInTypeGuards: z.boolean().optional() })).max(1)
 
 type RuntimeFunction = ESTree.ArrowFunctionExpression | ESTree.Function
 
@@ -15,6 +18,37 @@ function isInsideTypeGuard(node: ESTree.Node): boolean {
     }
     current = current.parent
   }
+  return false
+}
+
+function isComparedTo(node: ESTree.UnaryExpression, typeName: string): boolean {
+  const parent = node.parent
+  if (parent?.type !== "BinaryExpression") return false
+  if (!["===", "!==", "==", "!="].includes(parent.operator)) return false
+  const other = parent.left === node ? parent.right : parent.left
+  if (other.type === "Literal") return other.value === typeName
+  return other.type === "TemplateLiteral" && other.expressions.length === 0 && other.quasis[0]?.value.cooked === typeName
+}
+
+function isUndeclaredGlobal(sourceCode: SourceCode, identifier: ESTree.IdentifierReference): boolean {
+  if (sourceCode.isGlobalReference(identifier)) return true
+  let scope: Scope | null = sourceCode.getScope(identifier)
+  while (scope !== null) {
+    const variable = scope.set.get(identifier.name)
+    if (variable !== undefined) return variable.defs.length === 0
+    scope = scope.upper
+  }
+  return true
+}
+
+function isMember(node: ESTree.Expression): boolean {
+  if (node.type === "ChainExpression") return node.expression.type === "MemberExpression"
+  return node.type === "MemberExpression"
+}
+
+function isEnvironmentOrFeatureCheck(sourceCode: SourceCode, node: ESTree.UnaryExpression): boolean {
+  if (isComparedTo(node, "undefined")) return node.argument.type === "Identifier" && isUndeclaredGlobal(sourceCode, node.argument)
+  if (isComparedTo(node, "function")) return isMember(node.argument)
   return false
 }
 
@@ -41,13 +75,16 @@ export const noRuntimeTypeofRule = defineRule({
     defaultOptions: [{ allowInTypeGuards: false }],
   },
   createOnce(context) {
+    let allowInTypeGuards = false
     return {
+      before() {
+        allowInTypeGuards = ruleOptions.parse(context.options)[0]?.allowInTypeGuards === true
+      },
       UnaryExpression(node) {
-        const option = context.options?.[0]
-        const allowInTypeGuards = typeof option === "object" && option !== null && !Array.isArray(option) && option.allowInTypeGuards === true
-        if (node.operator === "typeof" && (!allowInTypeGuards || !isInsideTypeGuard(node))) {
-          context.report({ node, messageId: "runtimeTypeof" })
-        }
+        if (node.operator !== "typeof") return
+        if (allowInTypeGuards && isInsideTypeGuard(node)) return
+        if (isEnvironmentOrFeatureCheck(context.sourceCode, node)) return
+        context.report({ node, messageId: "runtimeTypeof" })
       },
     }
   },

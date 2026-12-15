@@ -526,7 +526,7 @@
     "anti-slop/no-reflect-apply": "error",
     "anti-slop/no-reflect-get": "error",
     "anti-slop/no-removable-effect": "warn",
-    "anti-slop/no-runtime-typeof": "warn",
+    "anti-slop/no-runtime-typeof": ["warn", { "allowInTypeGuards": true }],
     "anti-slop/no-shape-in-symbol-names": "warn",
     "anti-slop/no-test-doubles": "warn",
     "anti-slop/no-unknown-parameters": "warn",
