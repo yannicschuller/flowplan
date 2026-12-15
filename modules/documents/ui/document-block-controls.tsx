@@ -1964,7 +1964,7 @@ export function DocumentBlockControls({
       items.push({ icon: <ArrowLineDown />, label: t("Ans Ende", "To the end"), onSelect: (actions) => actions.perform("move", end) });
     return bindSelectionActions(items);
   }
-  function menuViews(): Record<string, BlockMenuView> {
+  function menuViews() {
     const views: Record<string, BlockMenuView> = {};
     if (!editor) return views;
     const only = selectionPositions.length === 1 ? byPos.get(selectionPositions[0]) : undefined;

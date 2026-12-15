@@ -17,12 +17,13 @@ function browserLocale(): Locale {
 
 // This page cannot wait for a catalogue: the default language's texts
 // (locales/ja.json) are here, so a page in lang="ja" does not read English.
-const JAPANESE: Record<string, string> = {
+const JAPANESE = {
   "Not available offline – try again when you're online.": "オフラインでは利用できません – オンラインになってからもう一度お試しください。",
   "Something went wrong.": "問題が発生しました。",
   "Try again": "再試行",
 };
-const texts = (locale: Locale) => (locale === "ja" ? (_de: string, en: string) => JAPANESE[en] ?? en : translate(locale));
+const hasJapanese = (en: string): en is keyof typeof JAPANESE => Object.hasOwn(JAPANESE, en);
+const texts = (locale: Locale) => (locale === "ja" ? (_de: string, en: string) => (hasJapanese(en) ? JAPANESE[en] : en) : translate(locale));
 
 export default function GlobalError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {
   const t = texts(browserLocale());

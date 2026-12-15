@@ -6,7 +6,7 @@ type T = (de: string, en: string) => string;
 
 // The names the settings show; buttons that only show while they apply
 // say when.
-export function toolbarItemLabels(t: T): Record<ToolbarItem, string> {
+export function toolbarItemLabels(t: T) {
   return {
     undo: t("Rückgängig", "Undo"),
     redo: t("Wiederholen", "Redo"),
@@ -42,12 +42,12 @@ export function toolbarItemLabels(t: T): Record<ToolbarItem, string> {
     inlineMath: t("Inline-Formel", "Inline formula"),
     addBlock: t("Block hinzufügen", "Add block"),
     ...toolbarBlockLabels(t),
-  };
+  } satisfies Record<ToolbarItem, string>;
 }
 
 // The blocks of the "/" menu by the names they have there
 // (modules/screens/ui/editor.tsx, `commands`).
-export function toolbarBlockLabels(t: T): Record<ToolbarBlock, string> {
+export function toolbarBlockLabels(t: T) {
   return {
     "block:ai": t("KI-Assistent", "AI assistant"),
     "block:text": t("Text", "Text"),
@@ -86,7 +86,7 @@ export function toolbarBlockLabels(t: T): Record<ToolbarBlock, string> {
     "block:synced": t("Synchronisierter Block", "Synced block"),
     "block:synced-insert": t("Synchronisierten Block einfügen", "Insert synced block"),
     "block:workflow-button": t("Workflow-Knopf", "Workflow button"),
-  };
+  } satisfies Record<ToolbarBlock, string>;
 }
 
 export function toolbarPresetLabel(preset: ToolbarGroupPreset, t: T): string {

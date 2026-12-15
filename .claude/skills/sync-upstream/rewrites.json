@@ -6342,7 +6342,7 @@
       "to": [
         "app/api/auth/[action]/handler.ts"
       ],
-      "note": "Japanese (ja) UI language, the fork default: the sign-in error falls back to DEFAULT_LOCALE instead of \"de\"."
+      "note": "Japanese (ja) UI language, the fork default: the sign-in error falls back to DEFAULT_LOCALE instead of \"de\". Build the OIDC profile in one expression, userinfo over the ID token claims. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "instrumentation.ts",
@@ -10788,7 +10788,7 @@
       "to": [
         "modules/documents/meta-scope-server.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); nextPosition is a fork helper for the position subquery. Raw: the page lists as one JSON list (sql.jsonValues) in relinkTag, relinkValues and moveForeignMeta, tagDatabasesOf (whole pages, instr()), whole tag/definition/page/space rows (TagRow, DefRow, pageRole, spaceRole), scopeItem and clashesIn (table named at run time). Port an upstream SQL change into the query; the column names are the SQL's."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (modules/platform/db-schema); nextPosition is a fork helper for the position subquery. Raw: the page lists as one JSON list (sql.jsonValues) in relinkTag, relinkValues and moveForeignMeta, tagDatabasesOf (whole pages, instr()), whole tag/definition/page/space rows (TagRow, DefRow, pageRole, spaceRole), scopeItem and clashesIn (table named at run time). Port an upstream SQL change into the query; the column names are the SQL's. Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/page-properties-server.ts",
@@ -18911,12 +18911,13 @@
     {
       "from": "app/api/[...path]/handler.ts",
       "names": [
-        "handlePOST"
+        "handlePOST",
+        "handleUserGET"
       ],
       "to": [
         "app/api/[...path]/handler.ts"
       ],
-      "note": "Both marketplace upload routes use the handover byte limit."
+      "note": "Both marketplace upload routes use the handover byte limit. Declare the task and record filter bindings without the unused {} start value and name the ZIP import file type. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/marketplace/ui/marketplace-signin-receiver.tsx",
@@ -40560,12 +40561,13 @@
     {
       "from": "scripts/feature-media/run.ts",
       "names": [
-        "main"
+        "main",
+        "LANGUAGE"
       ],
       "to": [
         "scripts/feature-media/run.ts"
       ],
-      "note": "Select the Start release or browser build for media capture."
+      "note": "Select the Start release or browser build for media capture. Check LANGUAGE with satisfies Record<MediaLocale, ...>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "scripts/gallery/run.ts",
@@ -40806,7 +40808,7 @@
       "to": [
         "modules/documents/ui/table-controls.tsx"
       ],
-      "note": "Focus the caption editor after the table menu closes. Keep coarse pointer detection deferred and attach passive pointermove only on fine input."
+      "note": "Focus the caption editor after the table menu closes. Keep coarse pointer detection deferred and attach passive pointermove only on fine input. Return the table menu views as Partial<TableMenuViews>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/expand-items.ts",
@@ -48181,12 +48183,14 @@
       "from": "modules/documents/toolbar-format.ts",
       "names": [
         "alignmentAt",
-        "listKindAt"
+        "listKindAt",
+        "ALIGN_SHORTCUTS",
+        "LIST_SHORTCUTS"
       ],
       "to": [
         "modules/documents/toolbar-format.ts"
       ],
-      "note": "Validate alignment and list names with isOneOf, preserving the left alignment fallback."
+      "note": "Validate alignment and list names with isOneOf, preserving the left alignment fallback. Check the shortcut maps with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/drawio/drawio-prefs.ts",
@@ -52270,7 +52274,7 @@
       "to": [
         "modules/documents/ui/code-block-static.ts"
       ],
-      "note": "Keep plain code readable if deferred language highlighting fails."
+      "note": "Keep plain code readable if deferred language highlighting fails. Check the code view names with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/content-manager.tsx",
@@ -52321,7 +52325,7 @@
       "to": [
         "modules/documents/ui/document-block-controls.tsx"
       ],
-      "note": "Handle deferred animation, clipboard, conversion and checklist failures, preserving editor callbacks and cleanup."
+      "note": "Handle deferred animation, clipboard, conversion and checklist failures, preserving editor callbacks and cleanup. Infer the menu views from the typed accumulator. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/image-annotator.tsx",
@@ -52467,12 +52471,14 @@
       "names": [
         "PagePropertyBar",
         "PropertyTypePicker",
-        "PropertyDialog"
+        "PropertyDialog",
+        "TYPE_ICONS",
+        "typeLabel"
       ],
       "to": [
         "modules/documents/ui/page-properties.tsx"
       ],
-      "note": "Scope fold preferences by account, handle failed edits and avoid accepting a property type during composition."
+      "note": "Scope fold preferences by account, handle failed edits and avoid accepting a property type during composition. Check TYPE_ICONS and the labels with satisfies Record<PagePropertyType, ...>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/page-review.tsx",
@@ -52503,18 +52509,20 @@
       "to": [
         "modules/documents/ui/presentation.tsx"
       ],
-      "note": "Reapply the theme during cleanup without returning the theme value."
+      "note": "Reapply the theme during cleanup without returning the theme value. Infer the key steps and test keys with Object.hasOwn instead of in. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/query-block-view.tsx",
       "names": [
         "QueryBlockView",
-        "QuerySettings"
+        "QuerySettings",
+        "columnLabel",
+        "groupLabel"
       ],
       "to": [
         "modules/documents/ui/query-block-view.tsx"
       ],
-      "note": "Scope reads, task changes and settings by page, retire stale requests and recover from failed lookups."
+      "note": "Scope reads, task changes and settings by page, retire stale requests and recover from failed lookups. Read column and group labels from Maps instead of asserting Record<string, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/read-only-document.tsx",
@@ -54808,7 +54816,7 @@
       "to": [
         "modules/documents/code-detect.ts"
       ],
-      "note": "Remove redundant escapes in regular expression character classes without changing matches or captures."
+      "note": "Remove redundant escapes in regular expression character classes without changing matches or captures. Check RULES with satisfies instead of widening it. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/mcp/mcp.ts",
@@ -56965,12 +56973,13 @@
         "editorScenes",
         "whiteboardScenes",
         "dialogScenes",
-        "phoneDatabase"
+        "phoneDatabase",
+        "excelWorkbook"
       ],
       "to": [
         "scripts/gallery/scenes.ts"
       ],
-      "note": "Use guarded object spreads for translated Anki tags, editor and whiteboard covers, property options and task due dates."
+      "note": "Use guarded object spreads for translated Anki tags, editor and whiteboard covers, property options and task due dates. Keep the Anki deck, field and tag tables in Maps and build the workbook entries in one literal. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "scripts/readme-media/seed.mjs",
@@ -73912,12 +73921,14 @@
     {
       "from": "app/global-error.tsx",
       "names": [
-        "GlobalError"
+        "GlobalError",
+        "JAPANESE",
+        "texts"
       ],
       "to": [
         "app/global-error.tsx"
       ],
-      "note": "Dispatch the browser stale-copy check for each committed error."
+      "note": "Dispatch the browser stale-copy check for each committed error. Infer the Japanese texts and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "app/not-found.tsx",
@@ -74363,6 +74374,68 @@
       "note": "Let later Typst jobs proceed after failure while evicting failed renders and returning the original result."
     },
     {
+      "from": "modules/documents/content-labels.ts",
+      "names": [
+        "contentLabelsCss"
+      ],
+      "to": [
+        "modules/documents/content-labels.ts"
+      ],
+      "note": "Infer the CSS variable object. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/document-html.ts",
+      "names": [
+        "numberCaptions"
+      ],
+      "to": [
+        "modules/documents/document-html.ts"
+      ],
+      "note": "Check the caption counters with satisfies Record<CaptionKind, number>. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/page-properties-server.ts",
+      "names": [
+        "pagePropertiesCommand"
+      ],
+      "to": [
+        "modules/documents/page-properties-server.ts"
+      ],
+      "note": "Type the converted value with the parsePropertyValue result instead of unknown. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/query-block-export.ts",
+      "names": [
+        "columnLabel",
+        "groupLabel"
+      ],
+      "to": [
+        "modules/documents/query-block-export.ts"
+      ],
+      "note": "Read column and group labels from Maps instead of asserting Record<string, string>. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/table-commands.ts",
+      "names": [
+        "tableTypes"
+      ],
+      "to": [
+        "modules/documents/table-commands.ts"
+      ],
+      "note": "Infer the table node types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/toolbar-layout-labels.ts",
+      "names": [
+        "toolbarItemLabels",
+        "toolbarBlockLabels"
+      ],
+      "to": [
+        "modules/documents/toolbar-layout-labels.ts"
+      ],
+      "note": "Check the label maps with satisfies and infer the return types. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/documents/ui/block-menu.tsx",
       "names": [
         "Flyout"
@@ -74395,12 +74468,13 @@
     {
       "from": "modules/documents/ui/code-block.tsx",
       "names": [
-        "CodeView"
+        "CodeView",
+        "CodeViewSwitch"
       ],
       "to": [
         "modules/documents/ui/code-block.tsx"
       ],
-      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes."
+      "note": "Cancel scheduled previews, release the mount and measure collapsed scroll only when the collapsed text changes. Check the code view labels with satisfies Record<CodeView, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/code-language-picker.tsx",
@@ -74670,7 +74744,7 @@
       "to": [
         "modules/documents/ui/presenter-view.tsx"
       ],
-      "note": "Clamp navigation to the rendered deck, use current slide actions for subscribed keys and release the presenter channel, pagehide handler and clock."
+      "note": "Clamp navigation to the rendered deck, use current slide actions for subscribed keys and release the presenter channel, pagehide handler and clock. Infer the key steps and test keys with Object.hasOwn instead of in. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/documents/ui/query-block-view.tsx",
@@ -75635,12 +75709,13 @@
     {
       "from": "scripts/feature-media/record.ts",
       "names": [
-        "startScreencast"
+        "startScreencast",
+        "glideTo"
       ],
       "to": [
         "scripts/feature-media/record.ts"
       ],
-      "note": "Handle late frame acknowledgements, attempt detach after stop failure and return captured frames after session closure."
+      "note": "Handle late frame acknowledgements, attempt detach after stop failure and return captured frames after session closure. Name the point type. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "scripts/feature-media/run.ts",
@@ -76123,6 +76198,52 @@
       "note": "SearchTagFilter defines matches directly and leaves optional caching to the React Compiler."
     },
     {
+      "from": "modules/documents/ui/format-menus.tsx",
+      "names": [
+        "ALIGN_ICONS",
+        "STYLE_ICONS",
+        "AlignMenu",
+        "HeadingMenu",
+        "LIST_ICONS",
+        "ListMenu"
+      ],
+      "to": [
+        "modules/documents/ui/format-menus.tsx"
+      ],
+      "note": "Check the icon and name maps with satisfies over Alignment, BlockStyle and ListKind keys. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/ui/keep-caret.ts",
+      "names": [
+        "keepCaretAboveKeyboard"
+      ],
+      "to": [
+        "modules/documents/ui/keep-caret.ts"
+      ],
+      "note": "Name the caret box type. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/ui/library-create-dialog.tsx",
+      "names": [
+        "LibraryCreateDialog"
+      ],
+      "to": [
+        "modules/documents/ui/library-create-dialog.tsx"
+      ],
+      "note": "Check the dialog texts with satisfies over the kind. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/documents/ui/toolbar-icons.tsx",
+      "names": [
+        "TOOLBAR_BUTTON_ICONS",
+        "TOOLBAR_BLOCK_ICONS"
+      ],
+      "to": [
+        "modules/documents/ui/toolbar-icons.tsx"
+      ],
+      "note": "Check the toolbar icon maps with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/editor-kit/ui/expand-host.tsx",
       "names": [
         "ExpandHost"
@@ -76447,6 +76568,62 @@
         "tests/browser/unconfirmed-deletion.spec.ts"
       ],
       "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "app/calls-media/[file]/route.ts",
+      "names": [
+        "FILES",
+        "GET"
+      ],
+      "to": [
+        "app/calls-media/[file]/route.ts"
+      ],
+      "note": "Infer the served file map from its literal and look URL names up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/libredwg/[...path]/route.ts",
+      "names": [
+        "FILES",
+        "GET"
+      ],
+      "to": [
+        "app/libredwg/[...path]/route.ts"
+      ],
+      "note": "Infer the served file map from its literal and look URL names up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/occt/[file]/route.ts",
+      "names": [
+        "FILES",
+        "GET"
+      ],
+      "to": [
+        "app/occt/[file]/route.ts"
+      ],
+      "note": "Infer the served file map from its literal and look URL names up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/pdfjs/[...path]/route.ts",
+      "names": [
+        "types",
+        "GET"
+      ],
+      "to": [
+        "app/pdfjs/[...path]/route.ts"
+      ],
+      "note": "Infer the extension to content type map and look extensions up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "app/typst/[file]/route.ts",
+      "names": [
+        "FILES",
+        "TYPES",
+        "GET"
+      ],
+      "to": [
+        "app/typst/[file]/route.ts"
+      ],
+      "note": "Keep the served files in a Map and look the content type up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     }
   ]
 }

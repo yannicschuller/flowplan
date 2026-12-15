@@ -44,7 +44,7 @@ export function LibraryCreateDialog({
     setBusy(false);
     setChapter(create?.kind === "page" && create.chapters?.length ? create.chapters[create.chapters.length - 1].id : "");
   }
-  const text: Record<typeof kind, { title: string; label: string; placeholder: string; submit: string; icon: Icon; where: string }> = {
+  const text = {
     book: {
       title: t("Neues Buch", "New book"),
       label: t("Name des Buchs", "Name of the book"),
@@ -69,7 +69,7 @@ export function LibraryCreateDialog({
       icon: FileText,
       where: create?.kind === "page" && create.place ? t(`Im Kapitel „${create.place}“`, `In the chapter “${create.place}”`) : "",
     },
-  };
+  } satisfies Record<typeof kind, { title: string; label: string; placeholder: string; submit: string; icon: Icon; where: string }>;
   const shown = text[kind];
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

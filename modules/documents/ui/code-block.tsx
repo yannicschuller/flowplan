@@ -37,11 +37,11 @@ import { showToast } from "@/modules/ui/ui/toast";
 // store their choice in the block; readers switch for themselves.
 export function CodeViewSwitch({ view, onChange }: { view: CodeView; onChange: (view: CodeView) => void }) {
   const t = useT();
-  const labels: Record<CodeView, string> = {
+  const labels = {
     code: t("Code", "Code"),
     preview: t("Vorschau", "Preview"),
     split: t("Geteilt", "Split"),
-  };
+  } satisfies Record<CodeView, string>;
   return (
     <span className="code-view-switch" role="group" aria-label={t("Ansicht", "View")}>
       {(["code", "preview", "split"] as CodeView[]).map((option) => (

@@ -3,7 +3,7 @@
 // of telling patterns per common language, weighted and added up; no model.
 // Returns a Shiki id (modules/document-model/code-languages.ts) or null when nothing is clear.
 type Rule = [RegExp, number];
-const RULES: Record<string, Rule[]> = {
+const RULES = {
   python: [
     [/^\s*def \w+\(.*\)\s*(->\s*[\w[\], .]+)?:\s*$/m, 4],
     [/^\s*(from [\w.]+ )?import [\w., ]+$/m, 2],
@@ -162,7 +162,7 @@ const RULES: Record<string, Rule[]> = {
     [/^(---|\+\+\+) [ab]?\/?\S+/m, 4],
     [/^@@ -\d+(,\d+)? \+\d+(,\d+)? @@/m, 6],
   ],
-};
+} satisfies Record<string, Rule[]>;
 
 export function detectLanguage(text: string): string | null {
   const code = text.trim();

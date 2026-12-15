@@ -10,12 +10,12 @@ import type { EditorState } from "@tiptap/pm/state";
 export const ALIGNMENTS = ["left", "center", "right", "justify"] as const;
 export type Alignment = (typeof ALIGNMENTS)[number];
 // TipTap's own keys; "align left" gave its ⌘⇧L to the block link (#88).
-export const ALIGN_SHORTCUTS: Record<Alignment, string | undefined> = {
+export const ALIGN_SHORTCUTS = {
   left: undefined,
   center: "Mod+Shift+E",
   right: "Mod+Shift+R",
   justify: "Mod+Shift+J",
-};
+} satisfies Record<Alignment, string | undefined>;
 const ALIGNABLE = ["paragraph", "heading"];
 
 // The alignment of the text block at the caret ("left" when none is set),
@@ -55,11 +55,11 @@ export const blockStyleShort = (style: BlockStyle | null) => (style === null || 
 // lists (modules/ui/keymap.ts).
 export const LIST_KINDS = ["bulletList", "orderedList", "taskList"] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
-export const LIST_SHORTCUTS: Record<ListKind, string> = {
+export const LIST_SHORTCUTS = {
   bulletList: "Mod+Shift+8",
   orderedList: "Mod+Shift+7",
   taskList: "Mod+Shift+9",
-};
+} satisfies Record<ListKind, string>;
 
 // The innermost list around the caret, or null outside lists.
 export function listKindAt(state: EditorState): ListKind | null {

@@ -7,22 +7,24 @@ import { join } from "node:path";
 import { TYPST_FONTS } from "@/modules/documents/typst-assets";
 
 export const runtime = "nodejs";
-const FILES: Record<string, string[]> = {
-  "compiler.wasm": ["@myriaddreamin", "typst-ts-web-compiler", "pkg", "typst_ts_web_compiler_bg.wasm"],
-  "renderer.wasm": ["@myriaddreamin", "typst-ts-renderer", "pkg", "typst_ts_renderer_bg.wasm"],
-  ...Object.fromEntries(TYPST_FONTS.map((name) => [name, ["@typst-wasm", "fonts", "dist", "files", name]])),
-};
-const TYPES: Record<string, string> = { wasm: "application/wasm", otf: "font/otf", ttf: "font/ttf" };
+const FILES = new Map<string, string[]>([
+  ["compiler.wasm", ["@myriaddreamin", "typst-ts-web-compiler", "pkg", "typst_ts_web_compiler_bg.wasm"]],
+  ["renderer.wasm", ["@myriaddreamin", "typst-ts-renderer", "pkg", "typst_ts_renderer_bg.wasm"]],
+  ...TYPST_FONTS.map((name): [string, string[]] => [name, ["@typst-wasm", "fonts", "dist", "files", name]]),
+]);
+const TYPES = { wasm: "application/wasm", otf: "font/otf", ttf: "font/ttf" };
+const hasType = (ext: string): ext is keyof typeof TYPES => Object.hasOwn(TYPES, ext);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  const path = Object.hasOwn(FILES, file) ? FILES[file] : null;
+  const path = FILES.get(file) ?? null;
+  const ext = file.split(".").pop() || "";
   if (!path) return new Response("Not found", { status: 404 });
   try {
     const body = await readFile(join(process.cwd(), "node_modules", ...path));
     return new Response(body, {
       headers: {
-        "Content-Type": TYPES[file.split(".").pop() || ""] || "application/octet-stream",
+        "Content-Type": hasType(ext) ? TYPES[ext] : "application/octet-stream",
         "Cache-Control": "public, max-age=604800",
       },
     });

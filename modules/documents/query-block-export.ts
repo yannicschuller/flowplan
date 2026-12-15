@@ -17,20 +17,27 @@ const unescape = (value: string) =>
 const columnLabel = (key: string) =>
   isPropKey(key)
     ? propName(key)
-    : ({
-        type: ct("Art", "Type"),
-        space: ct("Bereich", "Space"),
-        tags: ct("Tags", "Tags"),
-        updated: ct("Geändert", "Updated"),
-        created: ct("Erstellt", "Created"),
-        creator: ct("Erstellt von", "Created by"),
-      } as Record<string, string>)[key] ?? key;
+    : (new Map([
+        ["type", ct("Art", "Type")],
+        ["space", ct("Bereich", "Space")],
+        ["tags", ct("Tags", "Tags")],
+        ["updated", ct("Geändert", "Updated")],
+        ["created", ct("Erstellt", "Created")],
+        ["creator", ct("Erstellt von", "Created by")],
+      ]).get(key) ?? key);
 const day = (value: string | null) => (value ? value.slice(0, 10) : "");
 const href = (pageId: string, rowId?: string | null) => `/#page=${pageId}${rowId ? `&amp;row=${rowId}` : ""}`;
 const groupLabel = (config: QueryBlockConfig, group: QueryGroup) => {
   if (!group.key) return ct("Ohne", "None");
   if (config.mode === "tasks" && config.group === "due")
-    return ({ overdue: ct("Überfällig", "Overdue"), today: ct("Heute", "Today"), upcoming: ct("Demnächst", "Upcoming"), none: ct("Ohne Datum", "No date") } as Record<string, string>)[group.key] ?? group.key;
+    return (
+      new Map([
+        ["overdue", ct("Überfällig", "Overdue")],
+        ["today", ct("Heute", "Today")],
+        ["upcoming", ct("Demnächst", "Upcoming")],
+        ["none", ct("Ohne Datum", "No date")],
+      ]).get(group.key) ?? group.key
+    );
   return group.key;
 };
 

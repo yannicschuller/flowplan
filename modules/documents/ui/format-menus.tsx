@@ -48,19 +48,19 @@ import {
   type ListKind,
 } from "@/modules/documents/toolbar-format";
 
-const ALIGN_ICONS: Record<Alignment, ReactNode> = {
+const ALIGN_ICONS = {
   left: <TextAlignLeft />,
   center: <TextAlignCenter />,
   right: <TextAlignRight />,
   justify: <TextAlignJustify />,
-};
-const STYLE_ICONS: Record<string, ReactNode> = {
+} satisfies Record<Alignment, ReactNode>;
+const STYLE_ICONS = {
   paragraph: <TextT />,
   1: <TextHOne />,
   2: <TextHTwo />,
   3: <TextHThree />,
   4: <TextHFour />,
-};
+} satisfies Record<BlockStyle, ReactNode>;
 
 // A menu of the toolbar that a finger opens with a tap only (#784). Radix
 // opens its menus on pointerdown – for a mouse what a menu should do, for a
@@ -207,12 +207,12 @@ const chainAt = (editor: Editor, selection: { from: number; to: number } | null)
 export function AlignMenu({ editor }: { editor: Editor | null }) {
   const t = useT();
   const current = useEditorState({ editor, selector: ({ editor: e }) => (e ? alignmentAt(e.state) : null) }) ?? null;
-  const names: Record<Alignment, string> = {
+  const names = {
     left: t("Linksbündig", "Align left"),
     center: t("Zentriert", "Centred"),
     right: t("Rechtsbündig", "Align right"),
     justify: t("Blocksatz", "Justified"),
-  };
+  } satisfies Record<Alignment, string>;
   return (
     <FormatMenu<Alignment>
       editor={editor}
@@ -260,7 +260,7 @@ export function HeadingMenu({ editor }: { editor: Editor | null }) {
       entries={BLOCK_STYLES.map((style) => ({
         value: String(style),
         label: names(style),
-        icon: STYLE_ICONS[String(style)],
+        icon: STYLE_ICONS[style],
         shortcut: blockStyleShortcut(style),
         disabled: style !== "paragraph" && !state?.heading,
       }))}
@@ -274,11 +274,11 @@ export function HeadingMenu({ editor }: { editor: Editor | null }) {
   );
 }
 
-const LIST_ICONS: Record<ListKind, ReactNode> = {
+const LIST_ICONS = {
   bulletList: <ListBullets />,
   orderedList: <ListNumbers />,
   taskList: <CheckSquare />,
-};
+} satisfies Record<ListKind, ReactNode>;
 
 // The lists (#785): one button for bulleted, numbered and task lists, its
 // icon the list at the caret (else a plain list). Choosing the list the
@@ -298,12 +298,12 @@ export function ListMenu({ editor }: { editor: Editor | null }) {
     equalityFn: (a, b) => a?.current === b?.current && a?.can === b?.can,
   });
   const current = state?.current ?? null;
-  const names: Record<ListKind, string> = {
+  const names = {
     bulletList: t("Aufzählung", "Bulleted list"),
     orderedList: t("Nummerierte Liste", "Numbered list"),
     taskList: t("Aufgabenliste", "Task list"),
-  };
-  const can: Record<ListKind, string> = { bulletList: "b", orderedList: "o", taskList: "t" };
+  } satisfies Record<ListKind, string>;
+  const can = { bulletList: "b", orderedList: "o", taskList: "t" } satisfies Record<ListKind, string>;
   return (
     <FormatMenu<ListKind>
       editor={editor}

@@ -81,10 +81,10 @@ function check(): boolean {
   return !report.problems.length;
 }
 
-const LANGUAGE: Record<MediaLocale, { locale: string; accept: string; env: Record<string, string> }> = {
+const LANGUAGE = {
   de: { locale: "de-DE", accept: "de-DE,de;q=0.9", env: { LANG: "de_DE.UTF-8", LANGUAGE: "de", LC_ALL: "de_DE.UTF-8" } },
   en: { locale: "en-US", accept: "en-US,en;q=0.9", env: { LANG: "en_US.UTF-8", LANGUAGE: "en", LC_ALL: "en_US.UTF-8" } },
-};
+} satisfies Record<MediaLocale, { locale: string; accept: string; env: Record<string, string> }>;
 
 async function settlePage(page: Page, idle = 2500) {
   await Promise.allSettled([page.waitForLoadState("networkidle", { timeout: idle })]);

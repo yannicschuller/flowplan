@@ -214,16 +214,14 @@ function PageQuery({
 const columnLabel = (key: string, t: T) =>
   isPropKey(key)
     ? propName(key)
-    : (
-        {
-          type: t("Art", "Type"),
-          space: t("Bereich", "Space"),
-          tags: t("Tags", "Tags"),
-          updated: t("Geändert", "Updated"),
-          created: t("Erstellt", "Created"),
-          creator: t("Erstellt von", "Created by"),
-        } as Record<string, string>
-      )[key] ?? key;
+    : (new Map([
+        ["type", t("Art", "Type")],
+        ["space", t("Bereich", "Space")],
+        ["tags", t("Tags", "Tags")],
+        ["updated", t("Geändert", "Updated")],
+        ["created", t("Erstellt", "Created")],
+        ["creator", t("Erstellt von", "Created by")],
+      ]).get(key) ?? key);
 const day = (value: string | null) => {
   if (!value) return "";
   const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value.replace(" ", "T") : value.length > 10 ? `${value.replace(" ", "T")}Z` : `${value}T12:00:00Z`);
@@ -250,7 +248,14 @@ function cellText(item: QueryItem, key: string, t: T) {
 }
 function groupLabel(config: QueryBlockConfig, key: string, t: T) {
   if (config.mode === "tasks" && config.group === "due")
-    return ({ overdue: t("Überfällig", "Overdue"), today: t("Heute", "Today"), upcoming: t("Demnächst", "Upcoming"), none: t("Ohne Datum", "No date") } as Record<string, string>)[key] ?? key;
+    return (
+      new Map([
+        ["overdue", t("Überfällig", "Overdue")],
+        ["today", t("Heute", "Today")],
+        ["upcoming", t("Demnächst", "Upcoming")],
+        ["none", t("Ohne Datum", "No date")],
+      ]).get(key) ?? key
+    );
   if (!key) return t("Ohne", "None");
   if (config.group === "type") return typeName(key, t);
   if (config.group === "tag") return `#${key}`;

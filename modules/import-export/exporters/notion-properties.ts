@@ -110,7 +110,7 @@ export function propertyPlan(field: Field, first: boolean): PropertyPlan {
 
 // Notion's number formats for Flowplan's (currencies and percent; the rest plain).
 function numberFormat(format: string | undefined) {
-  const known: Record<string, string> = {
+  const known = {
     percent: "percent",
     eur: "euro",
     euro: "euro",
@@ -123,7 +123,9 @@ function numberFormat(format: string | undefined) {
     chf: "franc",
     vnd: "number_with_commas",
   };
-  return (format && known[format.toLowerCase()]) || "number";
+  const isKnown = (key: string): key is keyof typeof known => Object.hasOwn(known, key);
+  const key = format?.toLowerCase() ?? "";
+  return isKnown(key) ? known[key] : "number";
 }
 
 // Notion wants a date or an ISO date-time with an offset; a local time
@@ -197,7 +199,7 @@ export function propertyValue(field: Field, value: unknown, ctx: PropertyContext
 
 // A relation cell as Notion's relation (the second pass, once every record
 // has its Notion page).
-export function relationValue(value: unknown, ctx: PropertyContext): Json {
+export function relationValue(value: unknown, ctx: PropertyContext) {
   const ids = list(value)
     .map((rowId) => {
       const page = ctx.record(rowId);

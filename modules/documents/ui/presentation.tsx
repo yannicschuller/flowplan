@@ -131,7 +131,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const at = currentSlide();
-      const step: Record<string, number> = {
+      const step = {
         ArrowRight: at + 1,
         ArrowDown: at + 1,
         PageDown: at + 1,
@@ -144,13 +144,14 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
         Home: 0,
         End: count - 1,
       };
+      const isStepKey = (name: string): name is keyof typeof step => Object.hasOwn(step, name);
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         closePresentation();
         return;
       }
-      if (!(e.key in step)) return;
+      if (!isStepKey(e.key)) return;
       // Buttons of the controls keep Enter and Space.
       if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement | null)?.closest?.("button, a")) return;
       e.preventDefault();

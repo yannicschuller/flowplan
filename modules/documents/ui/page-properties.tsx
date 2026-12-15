@@ -74,7 +74,7 @@ import type { CommandAnswer } from "@/modules/shared/command-answer";
 type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
 
-export const TYPE_ICONS: Record<PagePropertyType, Icon> = {
+export const TYPE_ICONS = {
   text: TextT,
   number: Hash,
   date: CalendarBlank,
@@ -89,9 +89,9 @@ export const TYPE_ICONS: Record<PagePropertyType, Icon> = {
   updated_at: Clock,
   created_by: UserIcon,
   updated_by: UserIcon,
-};
+} satisfies Record<PagePropertyType, Icon>;
 export function typeLabel(type: PagePropertyType, t: (de: string, en: string) => string) {
-  const labels: Record<PagePropertyType, string> = {
+  const labels = {
     text: t("Text", "Text"),
     number: t("Zahl", "Number"),
     date: t("Datum", "Date"),
@@ -106,7 +106,7 @@ export function typeLabel(type: PagePropertyType, t: (de: string, en: string) =>
     updated_at: t("Geändert am", "Edited at"),
     created_by: t("Erstellt von", "Created by"),
     updated_by: t("Geändert von", "Edited by"),
-  };
+  } satisfies Record<PagePropertyType, string>;
   return labels[type];
 }
 
