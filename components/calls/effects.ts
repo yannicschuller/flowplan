@@ -8,18 +8,25 @@
 // loaded once per tab, only when an effect is switched on; until it is
 // ready – and for good where it cannot load – the oval stands in. Modest
 // work: at most 15 frames a second (12 on phones), the frame drawn at most
-// 1280 px wide (640 on phones), the model at 256 × 144.
+// 1280 px wide (640 on phones), the model at 256 × 144 – and where that is
+// still too much for the device, fewer and smaller frames (frameDue,
+// slowFrames in lib/calls/video-effects.ts), so the page keeps answering.
 import {
+  BLUR_DOWNSCALE,
   blurRadius,
   blurScale,
   choosePipeline,
   coverRect,
   effectFrameRate,
   effectSize,
+  FRAME_SAMPLES,
+  frameDue,
   maskToAlpha,
   MASK_HEIGHT,
   MASK_WIDTH,
   needsSegmentation,
+  slowFrames,
+  smallerEffectWidth,
   type BlurStrength,
   type EffectPipeline,
   type Segmentation,
@@ -83,7 +90,9 @@ function filterWorks(ctx: CanvasRenderingContext2D) {
 // The frame clock. A hidden tab's timers run once a second at most – the
 // others would see the camera stutter while this person looks at another
 // tab –, a worker's do not: it ticks (a blob: worker, which worker-src
-// allows), the page draws. Without workers: the page's own timer.
+// allows), the page draws. Without workers: the page's own timer. Either
+// way a slow frame is followed by a pause at least as long (frameDue): the
+// ticks that queued up meanwhile are skipped.
 type Clock = { stop: () => void };
 function clock(frameRate: number, tick: () => void): Clock {
   const every = 1000 / frameRate;
@@ -91,13 +100,14 @@ function clock(frameRate: number, tick: () => void): Clock {
     const url = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${Math.round(every)});`], { type: "text/javascript" }));
     const worker = new Worker(url);
     URL.revokeObjectURL(url);
-    let last = 0;
+    let lastStart = -Infinity;
+    let lastDuration = 0;
     worker.onmessage = () => {
-      // A slow frame lets the ticks queue up: those are skipped.
       const now = performance.now();
-      if (now - last < every / 2) return;
-      last = now;
+      if (!frameDue(now - lastStart, lastDuration, frameRate)) return;
+      lastStart = now;
       tick();
+      lastDuration = performance.now() - now;
     };
     return { stop: () => worker.terminate() };
   } catch {
@@ -107,7 +117,8 @@ function clock(frameRate: number, tick: () => void): Clock {
       if (stopped) return;
       const started = performance.now();
       tick();
-      timer = window.setTimeout(run, Math.max(0, every - (performance.now() - started)));
+      const took = performance.now() - started;
+      timer = window.setTimeout(run, Math.max(every - took, took));
     };
     timer = window.setTimeout(run, 0);
     return {
@@ -185,6 +196,10 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
   let reported = "";
   let stopped = false;
   let ticking: Clock | null = null;
+  // How long the last frames took to draw, and the narrower width they are
+  // drawn at since that was too long for this device.
+  const durations: number[] = [];
+  let limit = Infinity;
 
   const wantModel = () => {
     if (!needsSegmentation(effect) || segmenter || segmentation === "failed") return;
@@ -222,17 +237,24 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
 
   // The frame blurred into `target` (w × h).
   const blurred = (target: CanvasRenderingContext2D, w: number, h: number, strength: BlurStrength) => {
+    const mw = Math.max(8, Math.round(w / BLUR_DOWNSCALE)),
+      mh = Math.max(8, Math.round(h / BLUR_DOWNSCALE));
     if (useFilter) {
-      const r = blurRadius(w, strength);
-      target.filter = `blur(${r}px)`;
+      // Blurred small, drawn large (BLUR_DOWNSCALE).
+      if (mid.width !== mw || mid.height !== mh) {
+        mid.width = mw;
+        mid.height = mh;
+      }
+      const r = Math.max(1, Math.round((blurRadius(w, strength) * mw) / w));
+      midCtx.filter = `blur(${r}px)`;
       // Past the edges: the blur would fade them into transparency.
-      target.drawImage(video, -r, -r, w + 2 * r, h + 2 * r);
-      target.filter = "none";
+      midCtx.drawImage(video, -r, -r, mw + 2 * r, mh + 2 * r);
+      midCtx.filter = "none";
+      target.imageSmoothingEnabled = true;
+      target.drawImage(mid, 0, 0, w, h);
       return;
     }
     // Without a filter: small, smaller, and large again (smoothing blurs).
-    const mw = Math.max(8, Math.round(w / 4)),
-      mh = Math.max(8, Math.round(h / 4));
     const tw = Math.max(4, Math.round(w * blurScale(strength))),
       th = Math.max(4, Math.round(h * blurScale(strength)));
     if (mid.width !== mw || mid.height !== mh) {
@@ -277,8 +299,9 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
 
   const draw = () => {
     if (stopped) return;
+    const started = performance.now();
     try {
-      const { width: w, height: h } = effectSize(video.videoWidth, video.videoHeight, phone);
+      const { width: w, height: h } = effectSize(video.videoWidth, video.videoHeight, phone, limit);
       if (w && h) {
         if (out.width !== w || out.height !== h) {
           out.width = person.width = sharp.width = backdrop.width = w;
@@ -291,6 +314,7 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
         if (said !== reported) {
           current = pipeline;
           reported = said;
+          durations.length = 0;
           options.onPipeline?.(pipeline);
         }
         const strength: BlurStrength = effect.kind === "blur" ? effect.strength : "strong";
@@ -336,6 +360,13 @@ export function startEffects(source: MediaStreamTrack, initial: VideoEffect, opt
           blurred(ctx, w, h, strength);
           oval(w, h);
         } else ctx.drawImage(video, 0, 0, w, h);
+        // Too slow for this device: smaller from the next frame on.
+        durations.push(performance.now() - started);
+        if (durations.length > FRAME_SAMPLES) durations.shift();
+        if (slowFrames(durations, frameRate)) {
+          durations.length = 0;
+          limit = smallerEffectWidth(w) ?? limit;
+        }
       }
     } catch (error) {
       console.warn("Call effects", (error as Error)?.message || error);
