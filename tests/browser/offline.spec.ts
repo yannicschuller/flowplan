@@ -74,6 +74,9 @@ test("offline use is opt-in per device and its copies are removable", async ({
     page.getByText("Offline-Kopien auf diesem Gerät wurden entfernt."),
   ).toBeVisible();
   expect(await cached(page)).toEqual([]);
+  // Removed copies can be made again on the same device.
+  await madeAvailable(page);
+  expect(await cached(page)).toContain(`/api/pages/${doc.id}`);
   await command({ action: "page.delete", pageId: doc.id });
 });
 

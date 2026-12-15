@@ -104,25 +104,42 @@ test("date reminders are chosen per entry and persist", async ({
   await command({ action: "page.delete", pageId: p.id });
 });
 
-test("a due date reminder reaches the inbox", async ({ page }, testInfo) => {
+test("a changed date reminder reaches the inbox", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run of the server worker is enough.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const { command, p } = await setup(page, testInfo);
-  // End to end: the server worker files a due reminder in the inbox. Due
-  // now, within the grace a reminder set just after its time has: the
-  // worker's next round (every 30 s) files it.
-  const now = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const { command, read, p } = await setup(page, testInfo);
+  const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
+  // A reminder 30 minutes ahead of an entry three hours away.
   const row = await command({
     action: "row.create",
     pageId: p.id,
-    cells: { title: "Planung", due: now },
+    cells: { title: "Planung", due: iso(Date.now() + 3 * 3600000) },
   });
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
-  await dialog
-    .getByLabel("Erinnerung für Fällig", { exact: true })
-    .selectOption({ label: "Zum Zeitpunkt des Termins" });
+  const timed = dialog.getByLabel("Erinnerung für Fällig", { exact: true });
+  await timed.selectOption({ label: "30 Minuten vorher" });
+  await expect
+    .poll(async () => (await read()).reminders)
+    .toEqual([expect.objectContaining({ rowId: row.id, fieldId: "due", offset: 30 })]);
+  // The entry moves to a few seconds from now: 30 minutes ahead of it has
+  // passed, so only the changed reminder, "at the event", can go out.
+  const current = (await read()).rows[0];
+  await command({
+    action: "row.update",
+    pageId: p.id,
+    rowId: row.id,
+    version: current.version,
+    cells: { ...current.cells, due: iso(Date.now() + 5000) },
+  });
+  await page.reload();
+  await timed.selectOption({ label: "Zum Zeitpunkt des Termins" });
+  await expect
+    .poll(async () => (await read()).reminders)
+    .toEqual([expect.objectContaining({ rowId: row.id, fieldId: "due", offset: 0 })]);
+  // End to end: the server worker (a round every 30 s,
+  // modules/databases/date-reminders.ts) files it in the inbox.
   await expect
     .poll(
       async () =>

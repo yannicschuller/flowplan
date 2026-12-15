@@ -2311,7 +2311,7 @@
     },
     "tests/browser/ai-model-choice.spec.ts": {
       "upstream": "7bb7353f0e4e77c11f30677ee77834092e98accb",
-      "fork": "7b53799cf7687dd51139b921a9bffd066670240a"
+      "fork": "591c0a1c5753ffb4665bf258ab990afbabec3d10"
     },
     "tests/browser/ai-model-policy.spec.ts": {
       "upstream": "7eca3903ea072d96c98d5f617ad783e6958ec781",
@@ -2787,7 +2787,7 @@
     },
     "tests/browser/date-reminders.spec.ts": {
       "upstream": "11e06a240e2ce9d40f7b616b6336cad6fe06cb54",
-      "fork": "f8df2152fc3b51e12613e6be17a9aadfbc4aaaf6"
+      "fork": "b749cd6ac3775139f23cb3beabd22e68f35c8675"
     },
     "tests/browser/delete-checked.spec.ts": {
       "upstream": "f192430808793d8eebdf6340cc6b2669e08ea249",
@@ -3715,7 +3715,7 @@
     },
     "tests/browser/offline.spec.ts": {
       "upstream": "30ee5fd759ec9b0646880e892180df48e2900bb6",
-      "fork": "44947517c2819506a9e27f84dd6b0faded845517"
+      "fork": "96c1a2f7353b2cd54e29b0a9a5acdccb064e5ad6"
     },
     "tests/browser/oidc-navigation.spec.ts": {
       "upstream": "ca4cdd2c8fa6c2e2c566fa251e1b066bdb8c5f60",
