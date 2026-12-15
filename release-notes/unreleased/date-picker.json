@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Ein Kalender für alle Datumsfelder: Eigenschaften, Datums-Bausteine, Aufgaben, Filter (bei „zwischen“ mit Anfang und Ende), Erinnerungen, das Datumsblatt auf dem Telefon und der Journal-Monat sehen gleich aus, beginnen die Woche wie deine Sprache und folgen denselben Tasten.",
+  "en": "One calendar for every date field: properties, date chips, tasks, filters (with start and end for “between”), reminders, the phone's date sheet and the journal's month look the same, start the week as your language does and follow the same keys.",
+  "issues": [
+    1137
+  ]
+}
