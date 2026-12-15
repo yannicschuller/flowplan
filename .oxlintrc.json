@@ -462,7 +462,7 @@
   ],
   "ignorePatterns": [
     "node_modules/**", ".next/**", "dist/**", "dist-e2e/**", "src/routeTree.gen.ts", "build/**",
-    "integrations/n8n/dist/**",
+    "integrations/n8n/dist/**", ".claude/**", ".agents/**",
     "modules/*/db-schema/**", "modules/ui/cn-tables.ts", "modules/workflows/node-icon-paths.ts", "sdk/typescript/flowplan.ts"
   ],
   "settings": {
