@@ -80,7 +80,7 @@ export function useFileRename(url: string | null | undefined) {
         })
         .catch(console.error);
     const stop = onFileRenamed((file) => {
-      if (file.url === url) setState((current) => (current?.value ? { url: current.url, value: { ...current.value, name: file.name } } : current));
+      if (file.url === url) setState((current) => (current?.url === file.url && current.value ? { url: current.url, value: { ...current.value, name: file.name } } : current));
     });
     return () => {
       live = false;

@@ -77905,7 +77905,8 @@
         "PROBLEMS",
         "renameFileBlocks",
         "renameBlocked",
-        "renameFile"
+        "renameFile",
+        "fileNameState"
       ],
       "to": [
         "modules/databases/file-rename-server.ts"
@@ -77920,7 +77921,7 @@
       "to": [
         "modules/files/ui/file-rename.ts"
       ],
-      "note": "Fork effects: useFileRename loads through useSubscription and keeps the answer with its address ({url, value}), so another file shows nothing until its own answer, instead of useEffect plus a reset."
+      "note": "Fork effects: useFileRename loads through useSubscription and keeps the answer with its address ({url, value}), so another file shows nothing until its own answer, instead of useEffect plus a reset. useFileRename: a rename event updates the cached name only when the cache holds that file (current.url === file.url); a cache of the previous file keeps its own name."
     },
     {
       "from": "modules/files/ui/file-name-field.tsx",
@@ -78710,6 +78711,37 @@
         "modules/ui/native-app.ts"
       ],
       "note": "no-object-parameters: the host is typed Partial<Window> & { FlowplanDesktop? } instead of object, so no cast is needed."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "SidebarTabBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tabs.tsx"
+      ],
+      "note": "Fork (4e4149b84): a `strip` prop draws the row as the phone compact drawer slim strip even without `after`, because the fork shows the magnifier only on the Chat tab."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "Fork (4e4149b84): in the phone compact drawer the pages filter keeps the toolbar funnel on every device; the magnifier beside the tabs is only the Chat tab conversations filter (upstream shows it for Pages and Chat). SidebarTabBar gets strip={chipNav}."
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "selectors": [
+        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact] .workspace-switch",
+        "@media (max-width: 767.98px) › .app-shell:not(.keyboard-open, .focus-mode) .sidebar[data-drawer-compact] .workspace-switch"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "Fork (4e4149b84): the workspace switch sits in the account row beside Mehr, so it has no margin of its own and the safe-top margin rule is dropped."
     }
   ]
 }
