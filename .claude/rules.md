@@ -26,6 +26,9 @@ When the maintainer decides something lasting, add it here in the same commit as
   itself once the required checks (`test`, `browser`, `visual`, and the repo's own) are green.
   Claude may create these PRs and turn on auto-merge. Direct pushes to `main` only for the release
   workflow and as an emergency by the maintainer.
+- The `main` ruleset keeps "require branches up to date" (a merge queue needs a repository owned by
+  an organization; flowplan is a personal one). Bring `main` into one green PR at a time, the next
+  to merge, not into every open PR after each merge.
 - `main` is never force-pushed. The session branch (e.g. `main-tn4u9k`) may be force-pushed.
 - Releases (server, desktop, app), App Store submissions and anything published only with
   Yannic's explicit OK. `/release-all` prepares, he confirms.
