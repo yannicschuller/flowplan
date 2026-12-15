@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "@babel/parser";
+import { z } from "zod";
 
 type Node = {
   type: string;
@@ -22,8 +23,9 @@ const files = (dir: string, ext: RegExp): string[] =>
   );
 // modules/<module>/ui/… holds what was components/, the rest of a module what was lib/.
 const isUi = (file: string) => file.split(/[\\/]/)[2] === "ui";
+const astNode = z.object({ type: z.string() });
 function walk(node: unknown, visit: (node: Node, parents: Node[]) => void, parents: Node[] = []) {
-  if (!node || typeof (node as Node).type !== "string") return;
+  if (!astNode.safeParse(node).success) return;
   const n = node as Node;
   visit(n, parents);
   parents.push(n);

@@ -14,13 +14,13 @@ const schema = documentSchema();
 const p = (text: string) => schema.nodes.paragraph.create(null, schema.text(text));
 const h = (text: string) => schema.nodes.heading.create({ level: 2 }, schema.text(text));
 type Item = string | [string, ...Node[]];
-const content = (item: Item): Node[] => (typeof item === "string" ? [p(item)] : [p(item[0]), ...(item.slice(1) as Node[])]);
+const content = (item: Item): Node[] => (Array.isArray(item) ? [p(item[0]), ...(item.slice(1) as Node[])] : [p(item)]);
 const tasks = (...items: Item[]) =>
   schema.nodes.taskList.create(
     null,
     items.map((item) =>
       schema.nodes.taskItem.create(
-        { checked: (typeof item === "string" ? item : item[0]).endsWith("✓") },
+        { checked: (Array.isArray(item) ? item[0] : item).endsWith("✓") },
         content(item),
       ),
     ),

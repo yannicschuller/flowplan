@@ -8,9 +8,11 @@
 // 0.20.3 writes them to Numbers as 0; its reader takes them as they are.)
 import * as XLSX from "xlsx";
 import ZAHL from "xlsx/dist/xlsx.zahl";
+import { z } from "zod";
 
 function numbersTemplate(value: string | { default: string }) {
-  return typeof value === "string" ? value : value.default;
+  const text = z.string().safeParse(value);
+  return text.success ? text.data : z.object({ default: z.string() }).parse(value).default;
 }
 
 export function numbersFile(sheets: { name: string; rows: unknown[][]; origin?: string }[]) {

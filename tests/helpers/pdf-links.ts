@@ -10,6 +10,7 @@
 //           (named, p. 2); Anhang (no destination) > Anhang A (p. 3);
 //           Extern (only a URL) – dropped
 import { PDFArray, type PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString, StandardFonts } from "pdf-lib";
+import { z } from "zod";
 
 type PdfFields = NonNullable<Parameters<PDFContext["stream"]>[1]>;
 
@@ -34,7 +35,10 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
   const dest = (i: number, ...rest: (string | number | null)[]) => {
     const arr = PDFArray.withContext(ctx);
     arr.push(ref(i));
-    for (const v of rest) arr.push(v === null ? PDFNull : typeof v === "number" ? PDFNumber.of(v) : PDFName.of(v));
+    for (const v of rest) {
+      const name = z.string().safeParse(v).data;
+      arr.push(v === null ? PDFNull : name === undefined ? PDFNumber.of(Number(v)) : PDFName.of(name));
+    }
     return arr;
   };
   const annot = (rect: number[], fields: PdfFields) =>

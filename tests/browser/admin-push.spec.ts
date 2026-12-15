@@ -199,6 +199,6 @@ test("the real endpoint answers for administrators and refuses everyone else", a
   const response = await page.request.get("/api/admin/push");
   expect(response.status()).toBe(200);
   const body = await response.json();
-  expect(typeof body.relay.enabled).toBe("boolean");
+  expect(body.relay.enabled).toEqual(expect.any(Boolean));
   expect(JSON.stringify(body)).not.toMatch(/private/i);
 });

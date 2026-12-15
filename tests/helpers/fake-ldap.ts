@@ -19,7 +19,7 @@ export type FakeDirectory = {
 const lower = (s: string) => s.toLowerCase().replace(/\s*,\s*/g, ",");
 function evaluate(f: LdapFilter, attrs: Record<string, (string | Buffer)[]>): boolean {
   const values = (name: string) => Object.entries(attrs).find(([k]) => k.toLowerCase() === name.toLowerCase())?.[1] || [];
-  const text = (v: string | Buffer) => (typeof v === "string" ? v : v.toString("latin1"));
+  const text = (v: string | Buffer) => (Buffer.isBuffer(v) ? v.toString("latin1") : v);
   switch (f.type) {
     case "and":
       return f.filters.every((x) => evaluate(x, attrs));

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-platform-drizzle-"));
 const { all, one, run } = await import("../modules/platform/db");
 const { claimOnce } = await import("../modules/platform/replay-guard");
@@ -64,7 +65,7 @@ test("background jobs: progress, outcome, the person's list and the sweep", asyn
     assert.equal(list.length, 1);
     assert.equal(list[0].label.length, 200);
     assert.equal(list[0].status, "running");
-    assert.equal(typeof list[0].startedAt, "number");
+    z.number().parse(list[0].startedAt);
     assert.equal(list[0].finishedAt, null);
   } finally {
     await finishJob(id, undefined, JSON.stringify({ value: { ok: 1 } }));

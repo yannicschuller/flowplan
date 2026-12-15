@@ -69,7 +69,7 @@ test("one, all, run and the dialect's case-insensitive comparison", async () => 
   const uid = await user("Dora");
   const row = await db.one<{ name: string; disabled: number }>("SELECT name,disabled FROM users WHERE id=?", uid);
   assert.deepEqual({ ...row }, { name: "Dora", disabled: 0 });
-  assert.equal(typeof (await db.one<{ n: number }>("SELECT COUNT(*) n FROM users"))!.n, "number", "COUNT(*) is a number on both");
+  assert.ok(z.number().safeParse((await db.one<{ n: number }>("SELECT COUNT(*) n FROM users"))!.n).success, "COUNT(*) is a number on both");
   assert.equal((await db.one<{ e: number }>("SELECT EXISTS(SELECT 1 FROM users WHERE id=?) e", uid))!.e, 1, "booleans come back as 1/0");
   assert.equal((await db.all(`SELECT id FROM users WHERE ${db.dialect.ieq("name")}`, "DORA")).length, 1);
   assert.equal((await db.run("UPDATE users SET name=? WHERE id=?", "Dora B.", uid)).changes, 1);

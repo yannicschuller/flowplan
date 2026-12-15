@@ -1930,7 +1930,7 @@
       "to": [
         "tests/server-metrics.test.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. The AI helpers are imported from their owning files. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Layers (cross-cutting cycle): imports follow files that moved to another module: modules/admin/metrics → modules/platform/metrics. Remove the redundant cast through unknown for Parameters<typeof rule>[0] while retaining the target type. Use the recommendation input type for the cost and token tuples in the existing AI latency rule fixture."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. The AI helpers are imported from their owning files. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Layers (cross-cutting cycle): imports follow files that moved to another module: modules/admin/metrics → modules/platform/metrics. Remove the redundant cast through unknown for Parameters<typeof rule>[0] while retaining the target type. Use the recommendation input type for the cost and token tuples in the existing AI latency rule fixture. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/service-desk.test.ts",
@@ -14624,7 +14624,7 @@
       "to": [
         "tests/browser/clock.spec.ts"
       ],
-      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/clock.test.ts",
@@ -17983,7 +17983,7 @@
       "to": [
         "tests/auto-link.test.ts"
       ],
-      "note": "Editor-kit untangle: import the tested symbol from its owning module."
+      "note": "Editor-kit untangle: import the tested symbol from its owning module. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/page-link-icons.test.ts",
@@ -21026,7 +21026,7 @@
       "to": [
         "tests/list-move.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/document-schema, modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/document-schema, modules/document-model/document-blocks, modules/documents/document-blocks). Only import paths and grouping differ. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/markdown-import-blocks.test.ts",
@@ -21050,7 +21050,7 @@
       "to": [
         "tests/marked-start.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/marked-start, modules/document-model/markdown-html, modules/import-export/marked-start, modules/import-export/markdown-html, modules/document-model/markdown-html.ts, modules/import-export/markdown-html.ts). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/marked-start, modules/document-model/markdown-html, modules/import-export/marked-start, modules/import-export/markdown-html, modules/document-model/markdown-html.ts, modules/import-export/markdown-html.ts). Only import paths and grouping differ. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/markup-escaping.test.ts",
@@ -21204,7 +21204,7 @@
       "to": [
         "tests/properties-journal-title.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/document-model/journal-title.ts, modules/journal/journal-title.ts, modules/document-model/journal-title, modules/journal/journal-title). Return property checks to the Node test runner so it observes asynchronous failures."
+      "note": "Local main keeps its test imports after module splits (modules/document-model/journal-title.ts, modules/journal/journal-title.ts, modules/document-model/journal-title, modules/journal/journal-title). Return property checks to the Node test runner so it observes asynchronous failures. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/properties-markdown.test.ts",
@@ -21726,7 +21726,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/workspace-accent.spec.ts",
@@ -21806,7 +21806,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/instance-settings.spec.ts",
@@ -22181,7 +22181,7 @@
       "to": [
         "tests/browser/admin-push.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/diagnostics-copy.spec.ts",
@@ -22249,7 +22249,7 @@
       "to": [
         "tests/browser/mobile-app.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/public-study.spec.ts",
@@ -22442,7 +22442,7 @@
       "to": [
         "tests/browser/record-quick-edits.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Use the browser timer signature and keep the captured ten-second polls callable across page evaluations. Require the command response and return null on failure of only the subsequent three-second page GET wait. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Use the browser timer signature and keep the captured ten-second polls callable across page evaluations. Require the command response and return null on failure of only the subsequent three-second page GET wait. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/workflow-templates.spec.ts",
@@ -22592,7 +22592,7 @@
       "to": [
         "tests/stale-copy.test.ts"
       ],
-      "note": "Cover a failed lazy view chunk after load but before the delayed boot check. noticeBuild reads the build from a real meta element and dispatches on a happy-dom window instead of stand-in document and window objects (no-test-doubles); listeners record every build, check and chunk event, so a wrong event still fails."
+      "note": "Cover a failed lazy view chunk after load but before the delayed boot check. noticeBuild reads the build from a real meta element and dispatches on a happy-dom window instead of stand-in document and window objects (no-test-doubles); listeners record every build, check and chunk event, so a wrong event still fails. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/helpers/git-http-server.mjs",
@@ -22671,7 +22671,7 @@
       "to": [
         "tests/browser/toolbar-layout.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/block-insert-between.spec.ts",
@@ -40899,7 +40899,7 @@
       "to": [
         "tests/comms-stats.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in comms-stats act input while preserving fields for chat.channel.create, chat.send, workspace.modules and other commands. Validate the string ID with createdResult before reading .id from successful chat.channel.create, page.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful chat.channel.create commands with createdResult before reading it. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in comms-stats act input while preserving fields for chat.channel.create, chat.send, workspace.modules and other commands. Validate the string ID with createdResult before reading .id from successful chat.channel.create, page.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful chat.channel.create commands with createdResult before reading it. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/concurrent-limits.test.ts",
@@ -42031,7 +42031,7 @@
       "to": [
         "tests/sidebar-state.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/space-order.test.ts",
@@ -42321,7 +42321,7 @@
       "to": [
         "tests/view-timer.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field values without casts. Require a string action in view-timer act input while preserving fields for time.start, database.update, space.create and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field values without casts. Require a string action in view-timer act input while preserving fields for time.start, database.update, space.create and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/web-clip.test.ts",
@@ -48447,7 +48447,7 @@
       "to": [
         "tests/helpers/fake-ldap.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/helpers/move-source-server.ts",
@@ -48457,7 +48457,7 @@
       "to": [
         "tests/helpers/move-source-server.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Iterate the native response body directly so the move fixture streams the same bytes in order without forcing an AsyncIterable type."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Iterate the native response body directly so the move fixture streams the same bytes in order without forcing an AsyncIterable type. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/helpers/sftp-server.ts",
@@ -48497,7 +48497,7 @@
       "to": [
         "tests/s3-content-length.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Preserve early exits for 411 and list responses and type the forwarded stream through the existing fetch interception. no-test-doubles: instead of a Next.js-like fetch that streams a Request's body, an observing node:test spy on fetch checks that every request to the bucket gets a plain URL and a body that is no stream; the S3 stand-in still refuses a PUT without Content-Length."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Preserve early exits for 411 and list responses and type the forwarded stream through the existing fetch interception. no-test-doubles: instead of a Next.js-like fetch that streams a Request's body, an observing node:test spy on fetch checks that every request to the bucket gets a plain URL and a body that is no stream; the S3 stand-in still refuses a PUT without Content-Length. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/smtp-tls-ca.test.ts",
@@ -48529,7 +48529,7 @@
       "to": [
         "tests/storage.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits up to 5 s for the expected bucket request (tests/helpers/within.ts), then for the queue's round (storageSettled) instead of polling with sleeps; only the manual retry kicks the queue, so the trigger's wake-up is tested. The 5 s deadline covers the request and the queue settling, so a stuck queue fails instead of hanging."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Exit after each list, copy and read response, including missing objects. no-fixed-sleep: Waits up to 5 s for the expected bucket request (tests/helpers/within.ts), then for the queue's round (storageSettled) instead of polling with sleeps; only the manual retry kicks the queue, so the trigger's wake-up is tested. The 5 s deadline covers the request and the queue settling, so a stuck queue fails instead of hanging. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/tls-trust.test.ts",
@@ -48537,7 +48537,7 @@
       "to": [
         "tests/tls-trust.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/transcribe.test.ts",
@@ -48838,7 +48838,7 @@
       "to": [
         "tests/pg-failover.test.ts"
       ],
-      "note": "Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type the existing pool response rows, query timeout and rejection metadata. Keep all retry, rollback, connection and real backend checks. Use unconnected pg.Client and pg.Pool subclasses with typed in-memory query results, tracked releases and overridden acquisition and shutdown so failover tests exercise a compatible pool without opening a connection. Let console.warn print instead of silencing it, and observe the failover warning with a node:test spy (no-test-doubles). no-fixed-sleep: Holds the three transactions open with a barrier instead of 5 ms sleeps."
+      "note": "Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type the existing pool response rows, query timeout and rejection metadata. Keep all retry, rollback, connection and real backend checks. Use unconnected pg.Client and pg.Pool subclasses with typed in-memory query results, tracked releases and overridden acquisition and shutdown so failover tests exercise a compatible pool without opening a connection. Let console.warn print instead of silencing it, and observe the failover warning with a node:test spy (no-test-doubles). no-fixed-sleep: Holds the three transactions open with a barrier instead of 5 ms sleeps. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/server-restart.test.ts",
@@ -49201,7 +49201,7 @@
       "to": [
         "tests/helpers/fake-redis.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/ai-device-status.test.ts",
@@ -53758,7 +53758,7 @@
       "to": [
         "tests/db-driver.test.ts"
       ],
-      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite."
+      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/number-unit.test.ts",
@@ -56673,7 +56673,7 @@
       "to": [
         "tests/helpers/pdf-links.ts"
       ],
-      "note": "Build each outline item dictionary as one literal with conditional parts, in the same key order (anti-slop/no-known-value-widening)."
+      "note": "Build each outline item dictionary as one literal with conditional parts, in the same key order (anti-slop/no-known-value-widening). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/workflows-ai-title.test.ts",
@@ -75908,7 +75908,7 @@
       "to": [
         "tests/node-web-storage.test.ts"
       ],
-      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the plain values from their literal. no-unsafe-dictionary-type: the targets are typed with the localStorage property they have instead of a dictionary of unknown."
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Infer the plain values from their literal. no-unsafe-dictionary-type: the targets are typed with the localStorage property they have instead of a dictionary of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/android-typing.spec.ts",
@@ -76650,7 +76650,7 @@
       "to": [
         "tests/browser/quick-capture-task-list.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The optional welcome dialog is dismissed by branching on waitFor(...).then(() => true, () => false) instead of an empty rejection handler (no-empty-catch-handler)."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). The optional welcome dialog is dismissed by branching on waitFor(...).then(() => true, () => false) instead of an empty rejection handler (no-empty-catch-handler). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/record-activity.spec.ts",
@@ -76754,7 +76754,7 @@
       "to": [
         "tests/docs-content.test.ts"
       ],
-      "note": "Strict lint: facts are JsonValue, NUMBER_WORDS uses satisfies, KEY is a Map, and marked's walkTokens runs inside a synchronous walk() helper that throws if a visit returns a promise (no-floating-promises)."
+      "note": "Strict lint: facts are JsonValue, NUMBER_WORDS uses satisfies, KEY is a Map, and marked's walkTokens runs inside a synchronous walk() helper that throws if a visit returns a promise (no-floating-promises). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/image-library-providers.test.ts",
@@ -76810,7 +76810,7 @@
       "to": [
         "tests/sound-resume-1113.test.ts"
       ],
-      "note": "Strict lint: created uses new Array<T>() instead of a wide annotation, and the window is set with Object.assign instead of a double cast."
+      "note": "Strict lint: created uses new Array<T>() instead of a wide annotation, and the window is set with Object.assign instead of a double cast. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/task-append-1111.test.ts",
@@ -77237,7 +77237,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging. Type the pong reply as RedisValue. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Do not await a synchronous value (typescript/await-thenable)."
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging. Type the pong reply as RedisValue. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Do not await a synchronous value (typescript/await-thenable). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/core.test.ts",
@@ -77256,7 +77256,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Infer SKIPPED_ACTIONS, name the CommandPayload, LengthHeader and CaptureCase types and build each header bag in one literal. no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/i18n-literals.test.ts",
@@ -77264,7 +77264,7 @@
       "to": [
         "tests/i18n-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. no-unsafe-dictionary-type: the Babel node type lists the fields the checks read instead of an index signature of unknown; the walk reads Object.entries. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. no-unsafe-dictionary-type: the Babel node type lists the fields the checks read instead of an index signature of unknown; the walk reads Object.entries. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -77443,7 +77443,7 @@
       "to": [
         "tests/browser/touch-fluidity.spec.ts"
       ],
-      "note": "Keep the page creation result type on the helper return signature. Document already declares startViewTransition for the typeof check. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the haptic, press, box, overlay and fade logs and resolve the exposed press callback when notified. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "Keep the page creation result type on the helper return signature. Document already declares startViewTransition for the typeof check. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the haptic, press, box, overlay and fade logs and resolve the exposed press callback when notified. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/ai-writer-actions.spec.ts",
@@ -77507,7 +77507,7 @@
       "to": [
         "tests/helpers/fake-s3.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Return undefined explicitly after each synchronous S3 response so each request receives one reply. no-fixed-sleep: Emits \"answered\" per request so tests can wait for the bucket instead of polling. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with)."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Return undefined explicitly after each synchronous S3 response so each request receives one reply. no-fixed-sleep: Emits \"answered\" per request so tests can wait for the bucket instead of polling. Use startsWith/endsWith instead of an anchored regular expression (unicorn/prefer-string-starts-ends-with). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/metrics.test.ts",
@@ -77517,7 +77517,7 @@
       "to": [
         "tests/metrics.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause. Type the counted usage with the imported TokenUsage type. Build the array with Array.from instead of new Array (unicorn/no-new-array). Drop the useless array copy before sort, or keep it as Array.from/slice where a loop mutates the collection (unicorn/no-useless-spread)."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Check that global metrics are initialized before reading the current interval and hourly people map through a typed reference. no-fixed-sleep: Waits for the server's finish events instead of a 20 ms pause. Type the counted usage with the imported TokenUsage type. Build the array with Array.from instead of new Array (unicorn/no-new-array). Drop the useless array copy before sort, or keep it as Array.from/slice where a loop mutates the collection (unicorn/no-useless-spread). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/processes.test.ts",
@@ -78013,7 +78013,7 @@
       "to": [
         "tests/helpers/office.fixture.ts"
       ],
-      "note": "no-shape-in-symbol-names: The local helper shape (a pptx text element) is pptTextElement."
+      "note": "no-shape-in-symbol-names: The local helper shape (a pptx text element) is pptTextElement. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/affine-import.test.ts",
@@ -78300,7 +78300,7 @@
       "to": [
         "tests/helpers/numbers.fixture.ts"
       ],
-      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times. Narrow the SheetJS template to a string or its default export before generating the Numbers fixture so both module loaders use the same template."
+      "note": "Tell SheetJS to use the fixture's UTC date fields when writing Numbers cells so the host time zone cannot shift dates and times. Narrow the SheetJS template to a string or its default export before generating the Numbers fixture so both module loaders use the same template. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/affine-backlinks.test.ts",
@@ -78404,7 +78404,7 @@
       "to": [
         "tests/helpers/affine.fixture.ts"
       ],
-      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue."
+      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/browser/calendar-wizard.spec.ts",
@@ -78588,7 +78588,7 @@
       "to": [
         "tests/parser-linear-time.test.ts"
       ],
-      "note": "Compare the field with deepEqual against a Buffer instead of casting the optional-chained element (eslint/no-unsafe-optional-chaining)."
+      "note": "Compare the field with deepEqual against a Buffer instead of casting the optional-chained element (eslint/no-unsafe-optional-chaining). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/appearance/personal-font.ts",
@@ -79562,6 +79562,22 @@
       ],
       "to": [
         "scripts/site-media/handwriting.mjs"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "tests/browser/my-tasks-clock-1117.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-clock-1117.spec.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "tests/helpers/anki.fixture.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/anki.fixture.ts"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }

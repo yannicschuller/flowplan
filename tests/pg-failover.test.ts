@@ -33,7 +33,7 @@ class FakeClient extends pg.Client implements pg.PoolClient {
   override query(stream: pg.Submittable): never;
   override query(config: string | pg.QueryConfig): Promise<pg.QueryResult>;
   override query(config: string | pg.QueryConfig | pg.Submittable) {
-    const input = typeof config === "string" ? { text: config } : config;
+    const input = config instanceof Object ? config : { text: config };
     if ("submit" in input) assert.fail("unexpected streaming query in the failover fixture");
     return this.respond(input);
   }

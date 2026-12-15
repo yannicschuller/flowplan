@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { Marked, type Token, type Tokens } from "marked";
 import sharp from "sharp";
 import type { JsonValue } from "../modules/shared/json-value";
+import { z } from "zod";
 
 const DOCS = join("docs", "content", "docs");
 const CONTENT = join("docs", "content");
@@ -54,8 +55,9 @@ const NUMBER_WORDS = {
 const FACT = /\{\{\s*facts\.([a-zA-Z]+)(\|word)?\s*\}\}/g;
 const fillFacts = (text: string, locale: Locale) =>
   text.replace(FACT, (match, key: string, word?: string) => {
-    const n = FACTS[key];
-    if (typeof n !== "number") throw new Error(`Unknown fact in ${match}`);
+    const fact = z.number().safeParse(FACTS[key]);
+    if (!fact.success) throw new Error(`Unknown fact in ${match}`);
+    const n = fact.data;
     return word ? (NUMBER_WORDS[locale][n] ?? String(n)) : String(n);
   });
 
@@ -246,7 +248,7 @@ test("'new' marks in the front matter name existing sections with a date", () =>
 test("every {{facts.…}} placeholder names a count of facts.json", () => {
   for (const locale of LOCALES)
     for (const slug of slugs)
-      for (const [match, key] of readFileSync(source(slug, locale), "utf8").matchAll(FACT)) assert.equal(typeof FACTS[key], "number", `${source(slug, locale)}: ${match}`);
+      for (const [match, key] of readFileSync(source(slug, locale), "utf8").matchAll(FACT)) assert.ok(z.number().safeParse(FACTS[key]).success, `${source(slug, locale)}: ${match}`);
 });
 
 // ---- Links and anchors

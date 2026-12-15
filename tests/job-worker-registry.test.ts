@@ -81,5 +81,5 @@ process.stdout.write(JSON.stringify({ here, same: value.html === expected.html, 
 
 test("worker jobs: the test harness registers the job worker (tests/helpers/cleanup.mjs)", async () => {
   const { registeredJobWorker } = await import("../modules/platform/job-worker-registry");
-  assert.equal(typeof registeredJobWorker(), "function");
+  assert.ok(registeredJobWorker() instanceof Function);
 });

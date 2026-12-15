@@ -10,6 +10,7 @@ import type { Identity } from "../modules/shared/types";
 import { mapAsync } from "../modules/shared/each-async";
 import { tcpAddress } from "./helpers/tcp-address";
 import type { TokenUsage } from "../modules/ai/providers";
+import { z } from "zod";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-metrics-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -300,7 +301,7 @@ test("the dashboard: administrators in the browser only, all parts present", asy
   assert.ok(d.events.some((e) => e.kind === "started"));
   assert.deepEqual(Object.keys(d.queues).sort(), ["aiFields", "aiIndex", "mail", "push", "s3", "search", "webhooksGivenUp", "webhooksRetrying"]);
   // Numbers and codes only – no texts for the browser to show as they are.
-  assert.equal(typeof (await monitoringOverview()).kpis.signinsToday, "number");
+  z.number().parse((await monitoringOverview()).kpis.signinsToday);
   const route = readFileSync(join(import.meta.dirname, "../app/api/admin/monitoring/handler.ts"), "utf8");
   assert.match(route, /requireOpsAdmin\(await requireUser\(\)\)/);
   assert.match(route, /checkOrigin\(req\)/);
@@ -328,8 +329,8 @@ test("the summary carries the tiles' series", async () => {
   assert.equal(s.charts.storage30d.length, 30);
   assert.equal(s.charts.aiTokens14d.length, 14);
   assert.equal(s.charts.audit14d.length, 14);
-  assert.equal(typeof s.users.activeNow, "number");
-  assert.equal(typeof s.ai.tokensToday, "number");
+  z.number().parse(s.users.activeNow);
+  z.number().parse(s.ai.tokensToday);
 });
 
 after(async () => await metrics.clearMetrics());

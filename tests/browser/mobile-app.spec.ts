@@ -68,7 +68,7 @@ test("the app registers for the session, reads its summary and leaves again", as
   const summary = await page.request.get("/api/mobile/summary?today=2026-10-16", { headers });
   expect(summary.ok()).toBe(true);
   const data = await summary.json();
-  expect(typeof data.unread).toBe("number");
+  expect(data.unread).toEqual(expect.any(Number));
   expect(Array.isArray(data.tasks.items)).toBe(true);
   // Without the page's origin and cookie nobody registers.
   const foreign = await page.request.post("/api/mobile/register", {

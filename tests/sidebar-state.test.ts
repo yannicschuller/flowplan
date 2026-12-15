@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import type { JsonValue } from "../modules/shared/json-value";
+import { z } from "zod";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-sidebar-"));
 const { one, run, id, SCHEMA_VERSION, tableNames } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -56,7 +57,7 @@ test("changes per person, the same in every bootstrap (all devices)", async () =
   const saved = await save({ [`p:${projekte}`]: true, [`p:${kunde}`]: true, [`s:${team}`]: true, "g:favorites": true });
   assert.deepEqual(saved.keys, [`p:${projekte}`, `p:${kunde}`, `s:${team}`, "g:favorites"]);
   assert.deepEqual((await stateOf())?.keys, saved.keys);
-  assert.equal(typeof (await stateOf())?.updatedAt, "number");
+  z.number().parse((await stateOf())?.updatedAt);
   // Folding again removes only that key: another device's changes stay.
   await save({ [`p:${kunde}`]: false, "g:collections": true });
   assert.deepEqual((await stateOf())?.keys, [`p:${projekte}`, `s:${team}`, "g:favorites", "g:collections"]);

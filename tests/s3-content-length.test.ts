@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tcpAddress } from "./helpers/tcp-address";
+import { z } from "zod";
 
 const puts: { path: string; length: string | undefined; chunked: boolean; bytes: number }[] = [];
 const server = createServer((req, res) => {
@@ -51,7 +52,7 @@ test("the backup PUT carries Content-Length and is not chunked (#518)", async (t
   const toBucket = sent.mock.calls.filter((call) => String(call.arguments[0] instanceof Request ? call.arguments[0].url : call.arguments[0]).startsWith(process.env.S3_ENDPOINT ?? "-"));
   assert.ok(toBucket.some((call) => call.arguments[1]?.method === "PUT"));
   for (const call of toBucket) {
-    assert.equal(typeof call.arguments[0], "string", "a plain URL, not a Request whose body goes on as a stream");
+    assert.ok(z.string().safeParse(call.arguments[0]).success, "a plain URL, not a Request whose body goes on as a stream");
     assert.ok(!(call.arguments[1]?.body instanceof ReadableStream), "a body of known length");
   }
   const put = puts.find((p) => p.path.includes("/backups/"));
