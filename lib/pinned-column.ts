@@ -1,9 +1,10 @@
-// The pinned first column of a database table (components/database-view.tsx).
-// On phones it takes at most --pinned-column-max (about 40 % of the table's
-// width, app/globals.css) and the title is cut short with an ellipsis: wider, it
-// covered the whole table, and a swipe sideways scrolled the other columns
-// underneath it where nobody could see them (#98). Elsewhere the variable is
-// not set and the column keeps its own width.
+// The pinned (frozen) columns of a database table (components/database-view.tsx).
+// The first of them – the title column unless the view freezes others,
+// lib/frozen-columns.ts (#1172) – takes at most --pinned-column-max on phones
+// (about 40 % of the table's width, app/globals.css) and is cut short with an
+// ellipsis: wider, it covered the whole table, and a swipe sideways scrolled
+// the other columns underneath it where nobody could see them (#98). Elsewhere
+// the variable is not set and the column keeps its own width.
 
 export const SELECTION_COLUMN = "var(--selection-column, 76px)";
 // The add-property column at the end of an editable table.
@@ -16,17 +17,17 @@ export function pinnedColumnWidth(width: number): string {
 }
 
 /**
- * The CSS width of the whole table: the pinned column (capped on phones),
- * the other columns and, when the table is editable, the selection column
- * in front and the add-property column at the end.
+ * The CSS width of the whole table: the first column (capped on phones
+ * while it is pinned), the other columns and, when the table is editable,
+ * the selection column in front and the add-property column at the end.
  */
-export function tableWidth(widths: number[], editable: boolean): string {
-  const [pinned, ...rest] = widths;
+export function tableWidth(widths: number[], editable: boolean, pinned = true): string {
+  const [first, ...rest] = pinned ? widths : [undefined, ...widths];
   const fixed =
-    rest.reduce((sum, width) => sum + width, 0) + (editable ? ADD_COLUMN : 0);
+    rest.reduce<number>((sum, width) => sum + (width ?? 0), 0) + (editable ? ADD_COLUMN : 0);
   const parts = [`${fixed}px`];
   if (editable) parts.push(SELECTION_COLUMN);
-  if (pinned !== undefined) parts.push(pinnedColumnWidth(pinned));
+  if (first !== undefined) parts.push(pinnedColumnWidth(first));
   return `calc(${parts.join(" + ")})`;
 }
 
@@ -35,4 +36,21 @@ export function pinnedColumnLeft(editable: boolean): string | number {
   // Phones set --pinned-column-left to 0: the selection column scrolls away
   // there and leaves the room to the content.
   return editable ? `var(--pinned-column-left, ${SELECTION_COLUMN})` : 0;
+}
+
+/**
+ * Where each of several pinned columns sticks (#1172), given their widths in
+ * order: the first next to the selection column, every further one right of
+ * the ones before it (the first as wide as it is shown, capped on phones).
+ */
+export function pinnedColumnLefts(widths: number[], editable: boolean): (string | number)[] {
+  const start = pinnedColumnLeft(editable);
+  return widths.map((_, index) => {
+    if (index === 0) return start;
+    const parts = typeof start === "string" ? [start] : [];
+    parts.push(pinnedColumnWidth(widths[0]));
+    const rest = widths.slice(1, index).reduce((sum, width) => sum + Math.max(0, Math.round(width)), 0);
+    if (rest) parts.push(`${rest}px`);
+    return `calc(${parts.join(" + ")})`;
+  });
 }
