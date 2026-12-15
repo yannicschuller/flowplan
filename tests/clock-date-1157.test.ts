@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDateValueFor } from "../lib/date-values";
+import { formatDateValueFor } from "../lib/date-values-for";
 import { formatDateValueIntl } from "../lib/clock-date";
 
 // The browser's formatter (no Temporal: lib/clock.ts' neighbours are on every

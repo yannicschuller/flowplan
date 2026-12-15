@@ -22,7 +22,7 @@ const { notificationFeed } = await import("../lib/notification-feed");
 const { withContentLocale } = await import("../lib/content-locale");
 const { setUserClock } = await import("../lib/user-clock");
 const { notificationLine } = await import("../lib/notification-display");
-const { formatDateValueFor } = await import("../lib/date-values");
+const { formatDateValueFor } = await import("../lib/date-values-for");
 const { notificationFields, NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES } = await import("../lib/notification-fields");
 
 async function account(name: string, locale: string, clock: "12" | "24" | "auto") {

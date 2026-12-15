@@ -6,7 +6,7 @@
 // English with 12 hours) instead of the server's German. Notifications
 // stored before the raw date was kept (params without `value`) keep their
 // text.
-import { formatDateValueFor } from "./date-values";
+import { formatDateValueFor } from "./date-values-for";
 import { localizedMessage } from "./i18n-errors";
 import { localeTag, type Locale } from "./i18n";
 import { notificationParams } from "./notification-display";
