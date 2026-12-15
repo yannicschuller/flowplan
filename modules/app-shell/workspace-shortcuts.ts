@@ -43,7 +43,7 @@ type Modifiers = Pick<KeyLike, "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 // tabs (only where the tab shortcuts work) or the favourites, or nothing.
 export type HeldChord = "workspaces" | "tabs" | "favorites" | null;
 export type DigitFamily = Exclude<HeldChord, null>;
-export const FAMILY_ACTION: Record<DigitFamily, DigitAction> = { workspaces: "workspaceDigits", tabs: "tabDigits", favorites: "favoriteDigits" };
+export const FAMILY_ACTION = { workspaces: "workspaceDigits", tabs: "tabDigits", favorites: "favoriteDigits" } satisfies Record<DigitFamily, DigitAction>;
 
 // Characters a digit key may write without AltGr (the digit; AZERTY's "&",
 // "é", "(" …): with Ctrl + Alt off the Mac anything else is AltGr typing

@@ -37,13 +37,14 @@ export async function saveShortcuts(user: Identity, body: unknown): Promise<{ bi
   // A digit chord (modules/ui/keymap.ts DIGIT_ACTIONS) needs Ctrl, ⌘ or Alt.
   for (const [action, list] of [...Object.entries(b.bindings ?? {}), ...Object.entries(b.set ?? {})])
     if (list?.some((c) => !normalizeFor(action as AnyShortcut, c))) throw new HttpError(400, "Ungültige Eingabe.");
-  let whole: Record<string, unknown> | undefined = b.bindings;
+  let whole: KeymapOverrides | undefined = b.bindings;
   if (b.set) {
     // The person's row locked (PostgreSQL): two merges at once do not both
     // start from the same set.
     await orm.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, user.id)).for("update");
-    const now: Record<string, unknown> = { ...(await userShortcuts(user)) };
-    for (const [action, value] of Object.entries(b.set)) {
+    const now: KeymapOverrides = { ...(await userShortcuts(user)) };
+    for (const action of ALL_SHORTCUTS) {
+      const value = b.set[action];
       if (value === null) delete now[action];
       else if (value) now[action] = value;
     }

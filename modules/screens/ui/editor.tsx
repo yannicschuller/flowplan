@@ -2423,7 +2423,8 @@ function TiptapSession({
       // Photos shrink before upload; the alt text keeps the original name.
       const file = await compressImage(original);
       if (cancelled) return;
-      let data: { url: string; placeholder?: Parameters<typeof primePlaceholder>[1] };
+      type UploadedFile = { url: string; placeholder?: Parameters<typeof primePlaceholder>[1] };
+      let data: UploadedFile;
       if (queue) {
         const kept = await queue(pageId, file);
         if ("refused" in kept) {
@@ -3867,7 +3868,7 @@ function TiptapSession({
                   </button>
                 );
               };
-              const buttons: Record<ToolbarButton, () => ReactNode> = {
+              const buttons = {
                 undo: () => (
                   <button
                     title={t("Rückgängig", "Undo")}
@@ -4216,7 +4217,7 @@ function TiptapSession({
                     <Plus />
                   </button>
                 ),
-              };
+              } satisfies Record<ToolbarButton, () => ReactNode>;
               const applies = (item: ToolbarItem) =>
                 isToolbarBlock(item)
                   ? !!commandOf(item)
@@ -4233,7 +4234,7 @@ function TiptapSession({
                           : true;
               // A group: one button opening a menu of its buttons.
               const chain = () => editor?.chain().focus();
-              const grouped: Record<GroupableButton, Omit<ToolbarGroupEntry, "key">> = {
+              const grouped = {
                 undo: { label: t("Rückgängig", "Undo"), icon: <ArrowUUpLeft />, run: () => chain()?.undo().run() },
                 redo: { label: t("Wiederholen", "Redo"), icon: <ArrowUUpRight />, run: () => chain()?.redo().run() },
                 bold: { label: t("Fett", "Bold"), icon: <TextB />, run: () => chain()?.toggleBold().run(), active: !!activeFormats?.bold },
@@ -4265,7 +4266,7 @@ function TiptapSession({
                 outdent: { label: t("Ausrücken", "Outdent"), icon: <TextOutdent />, run: () => shiftText(true), disabled: !shiftable?.includes("o") },
                 inlineMath: { label: t("Inline-Formel", "Inline formula"), icon: <FunctionIcon />, run: openInlineMath },
                 addBlock: { label: t("Block hinzufügen", "Add block"), icon: <Plus />, run: addBlockHere },
-              };
+              } satisfies Record<GroupableButton, Omit<ToolbarGroupEntry, "key">>;
               const groupedOf = (item: GroupableItem): Omit<ToolbarGroupEntry, "key"> => {
                 if (!isToolbarBlock(item)) return grouped[item];
                 const command = commandOf(item);

@@ -191,12 +191,14 @@
       "from": "modules/appearance/theme-fonts.ts",
       "names": [
         "bundledFontFaces",
-        "bundledFontFiles"
+        "bundledFontFiles",
+        "DEFAULT_FONTS",
+        "SLOT_CATEGORY"
       ],
       "to": [
         "modules/appearance/theme-fonts.ts"
       ],
-      "note": "Generate bundled font CSS and the asset inventory from the same subset filenames."
+      "note": "Generate bundled font CSS and the asset inventory from the same subset filenames. Check DEFAULT_FONTS and SLOT_CATEGORY with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/capture/ui/inbox-sort.tsx",
@@ -2682,12 +2684,13 @@
     {
       "from": "modules/screens/ui/editor.tsx",
       "names": [
-        "useBlockReferences"
+        "useBlockReferences",
+        "TiptapSession"
       ],
       "to": [
         "modules/screens/ui/editor.tsx"
       ],
-      "note": "The editor hook types remote hits with the block search API response."
+      "note": "The editor hook types remote hits with the block search API response. Name the uploaded file type and check the toolbar button tables with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -3667,7 +3670,7 @@
       "to": [
         "modules/app-shell/user-shortcuts.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). sql.forUpdate() is .for(\"update\"). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). sql.forUpdate() is .for(\"update\"). Port an upstream SQL change into the query. Merge changed shortcuts into KeymapOverrides by walking ALL_SHORTCUTS. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/user-sidebar-tools.ts",
@@ -3690,7 +3693,7 @@
       "to": [
         "modules/app-shell/sidebar-state.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Port an upstream SQL change into the query. Return no keys directly when the stored JSON does not parse. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/databases/tag-fields.ts",
@@ -6106,12 +6109,14 @@
     {
       "from": "modules/ui/device.ts",
       "names": [
-        "deviceSummary"
+        "deviceSummary",
+        "DEVICE_ERROR_TEXT",
+        "DEVICE_REASON_TEXT"
       ],
       "to": [
         "modules/ui/device.ts"
       ],
-      "note": "Japanese (ja) UI language: deviceSummary resolves the output language once from the original content and passes it to the part prompts, the final prompt and the headings (the condensed parts could be in another language)."
+      "note": "Japanese (ja) UI language: deviceSummary resolves the output language once from the original content and passes it to the part prompts, the final prompt and the headings (the condensed parts could be in another language). Check the device text tables with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/meetings/meetings.ts",
@@ -18772,12 +18777,15 @@
     {
       "from": "modules/drawio/drawio-bundle.ts",
       "names": [
-        "DRAWIO_PRECONFIG"
+        "DRAWIO_PRECONFIG",
+        "TYPES",
+        "drawioFilePath",
+        "drawioFileResponse"
       ],
       "to": [
         "modules/drawio/drawio-bundle.ts"
       ],
-      "note": "Generate the bundled editor switches from the frame URL settings."
+      "note": "Generate the bundled editor switches from the frame URL settings. Infer the MIME table, look extensions up through Object.hasOwn and set Cache-Control in the headers literal. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "tests/drawio-offline.test.ts",
@@ -40625,12 +40633,13 @@
     {
       "from": "modules/app-shell/ui/command-palette.tsx",
       "names": [
-        "PaletteOpenOptions"
+        "PaletteOpenOptions",
+        "PaletteBody"
       ],
       "to": [
         "modules/app-shell/ui/command-palette.tsx"
       ],
-      "note": "The palette accepts a callback to restore focus to the mobile search trigger."
+      "note": "The palette accepts a callback to restore focus to the mobile search trigger. Look the saved search type word up in a Map<SearchKind, string>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
@@ -45320,7 +45329,7 @@
       "to": [
         "modules/calendar/ui/calendar-wizard.tsx"
       ],
-      "note": "Clear the previous ICS test before retrying, show friendly errors for setup and initial sync, and report failed CalDAV cleanup in a toast when closing or replacing a new connection. Abort obsolete status and calendar requests while preserving drafts."
+      "note": "Clear the previous ICS test before retrying, show friendly errors for setup and initial sync, and report failed CalDAV cleanup in a toast when closing or replacing a new connection. Abort obsolete status and calendar requests while preserving drafts. Check the step contents with satisfies Record<CalendarStep, ReactNode>. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/calendar/ui/calendar-wizard.tsx",
@@ -54092,12 +54101,14 @@
     {
       "from": "modules/app-shell/ui/keyboard-shortcuts.tsx",
       "names": [
-        "KeyboardShortcuts"
+        "KeyboardShortcuts",
+        "editorLabels",
+        "conflictText"
       ],
       "to": [
         "modules/app-shell/ui/keyboard-shortcuts.tsx"
       ],
-      "note": "KeyboardShortcuts captures keydown only while recording and reads the latest sequence step."
+      "note": "KeyboardShortcuts captures keydown only while recording and reads the latest sequence step. Infer the editor labels and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
@@ -54291,7 +54302,7 @@
       "to": [
         "modules/app-shell/ui/workspace-app.tsx"
       ],
-      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations."
+      "note": "WorkspaceApp uses typed listeners and usePageDragEnd to track active drags in capture and bubble phases and clean up registrations. Name the logout answer type and track a saved template as a boolean. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/notebooks/ui/ink/use-surface-sync.ts",
@@ -64319,12 +64330,13 @@
         "BY_WORD",
         "EMOJI",
         "cleanTagIcon",
-        "newTagColor"
+        "newTagColor",
+        "tagIconName"
       ],
       "to": [
         "modules/document-model/tag-look.ts"
       ],
-      "note": "Use palette keys for word lookup, retain emoji components and validate icon input before library lookup."
+      "note": "Use palette keys for word lookup, retain emoji components and validate icon input before library lookup. Accept only own library icon names. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/document-model/tag-mention.ts",
@@ -73973,12 +73985,13 @@
     {
       "from": "modules/app-shell/optimistic-commands.ts",
       "names": [
-        "applyRowMove"
+        "applyRowMove",
+        "moveRowInView"
       ],
       "to": [
         "modules/app-shell/optimistic-commands.ts"
       ],
-      "note": "Keep the typed row-move API and delegate target handling to moveRowInView."
+      "note": "Keep the typed row-move API and delegate target handling to moveRowInView. Infer the copied group row order. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/app-shell/optimistic-commands.ts",
@@ -74222,6 +74235,39 @@
         "modules/app-shell/view-transition.ts"
       ],
       "note": "Release the active transition by identity on either finished outcome and keep skipped transitions quiet."
+    },
+    {
+      "from": "modules/app-shell/feedback.ts",
+      "names": [
+        "SCREEN_AREAS",
+        "feedbackArea",
+        "formPrefill"
+      ],
+      "to": [
+        "modules/app-shell/feedback.ts"
+      ],
+      "note": "Infer the screen areas and prefill values and look areas up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/app-shell/shortcut-search.ts",
+      "names": [
+        "KEY_ALIASES",
+        "keyTokens"
+      ],
+      "to": [
+        "modules/app-shell/shortcut-search.ts"
+      ],
+      "note": "Infer the key aliases and look them up through Object.hasOwn. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/app-shell/workspace-shortcuts.ts",
+      "names": [
+        "FAMILY_ACTION"
+      ],
+      "to": [
+        "modules/app-shell/workspace-shortcuts.ts"
+      ],
+      "note": "Check FAMILY_ACTION with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/appearance/ui/workspace-favicon.tsx",
@@ -75147,6 +75193,18 @@
       "note": "Read native Navigation through the existing feature checks."
     },
     {
+      "from": "modules/settings-kit/settings-sections.ts",
+      "names": [
+        "LEGACY_SECTIONS",
+        "LEGACY_ANCHORS",
+        "parseSettingsHash"
+      ],
+      "to": [
+        "modules/settings-kit/settings-sections.ts"
+      ],
+      "note": "Check the legacy section and anchor tables with satisfies and read them only through own keys. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/settings-kit/ui/fresh-secret.tsx",
       "names": [
         "FreshSecret"
@@ -75277,14 +75335,78 @@
       "note": "Serialize preference writes after rejection while propagating failures to callers."
     },
     {
+      "from": "modules/ui/icon-library.ts",
+      "names": [
+        "iconLibrary",
+        "parseLibraryIcon"
+      ],
+      "to": [
+        "modules/ui/icon-library.ts"
+      ],
+      "note": "Infer the icon library and accept only its own symbol names, so Object.prototype names are no icon. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/keymap.ts",
+      "names": [
+        "Keymap",
+        "NAMED",
+        "normalizeKey",
+        "PUNCTUATION_CODES",
+        "eventKey",
+        "allConflicts",
+        "sequenceForEvent",
+        "KEY_LABELS",
+        "PC_KEY_LABELS",
+        "formatCombo",
+        "matchKey"
+      ],
+      "to": [
+        "modules/ui/keymap.ts"
+      ],
+      "note": "Make Keymap a closed mapped type, look key name tables up through Object.hasOwn so Object.prototype names are no key, and name the sequence, match and conflict result types. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/pointer-drag.ts",
+      "names": [
+        "keyboardStep"
+      ],
+      "to": [
+        "modules/ui/pointer-drag.ts"
+      ],
+      "note": "Name the keyboard step result type. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/side-panel.ts",
+      "names": [
+        "SIDE_PANEL_WIDTH"
+      ],
+      "to": [
+        "modules/ui/side-panel.ts"
+      ],
+      "note": "Check SIDE_PANEL_WIDTH with satisfies. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/sidebar-folds.ts",
+      "names": [
+        "owner",
+        "spaceFoldChanges",
+        "legacyFoldChanges"
+      ],
+      "to": [
+        "modules/ui/sidebar-folds.ts"
+      ],
+      "note": "Name the fold owner type and infer the fold change maps from their accumulators. (anti-slop/no-known-value-widening)"
+    },
+    {
       "from": "modules/ui/ui/ai-model-choice.tsx",
       "names": [
-        "useChoice"
+        "useChoice",
+        "TIER_HINTS"
       ],
       "to": [
         "modules/ui/ui/ai-model-choice.tsx"
       ],
-      "note": "Expire optimistic model selections when the server choice changes."
+      "note": "Expire optimistic model selections when the server choice changes. Check TIER_HINTS with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/ui/block-menu.tsx",
@@ -75409,12 +75531,13 @@
     {
       "from": "modules/ui/ui/library-icons.tsx",
       "names": [
-        "LibraryIcon"
+        "LibraryIcon",
+        "libraryIcons"
       ],
       "to": [
         "modules/ui/ui/library-icons.tsx"
       ],
-      "note": "Guard failed parses before selecting a stable component from the icon registry and preserve missing-icon and SVG behavior."
+      "note": "Guard failed parses before selecting a stable component from the icon registry and preserve missing-icon and SVG behavior. Check the icon components against every library name with satisfies. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/ui/ui/link-question.tsx",
@@ -76361,7 +76484,17 @@
       "to": [
         "modules/ui/ui/emoji-picker.tsx"
       ],
-      "note": "EmojiPicker defines found directly and leaves optional caching to the React Compiler."
+      "note": "EmojiPicker defines found directly and leaves optional caching to the React Compiler. Keep the emoji group names in a Map. (anti-slop/no-known-value-widening)"
+    },
+    {
+      "from": "modules/ui/ui/icon-library-picker.tsx",
+      "names": [
+        "IconLibraryPicker"
+      ],
+      "to": [
+        "modules/ui/ui/icon-library-picker.tsx"
+      ],
+      "note": "Filter library keys through isLibraryIconName. (anti-slop/no-known-value-widening)"
     },
     {
       "from": "modules/settings-kit/ui/settings-ui.tsx",

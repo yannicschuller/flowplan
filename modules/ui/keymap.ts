@@ -22,7 +22,7 @@ import { tr } from "@/modules/i18n/locale-tag";
 
 export const ALL_SHORTCUTS: readonly AnyShortcut[] = [...SHORTCUT_ACTIONS, ...DIGIT_ACTIONS];
 export const isDigitAction = (action: string): action is DigitAction => (DIGIT_ACTIONS as readonly string[]).includes(action);
-export type Keymap = Record<AnyShortcut, string[]>;
+export type Keymap = { [Action in AnyShortcut]: string[] };
 
 export const DEFAULT_KEYMAP: Keymap = {
   search: ["Mod+K"],
@@ -145,7 +145,7 @@ export type Combo = {
   key: string;
 };
 
-const NAMED: Record<string, string> = {
+const NAMED = {
   enter: "Enter",
   return: "Enter",
   escape: "Escape",
@@ -173,6 +173,7 @@ const NAMED: Record<string, string> = {
   plus: "Plus",
   "+": "Plus",
 };
+const isNamedKey = (key: string): key is keyof typeof NAMED => Object.hasOwn(NAMED, key);
 const MODIFIER_KEYS = new Set(["Control", "Meta", "Alt", "Shift", "AltGraph", "OS", "Hyper", "Super", "CapsLock", "Fn"]);
 const PUNCTUATION = /^[!-/:-@[-`{-~§°´^]$/;
 
@@ -181,7 +182,7 @@ const PUNCTUATION = /^[!-/:-@[-`{-~§°´^]$/;
 export function normalizeKey(raw: string): string | null {
   if (!raw) return null;
   const lower = raw.toLowerCase();
-  if (NAMED[lower]) return NAMED[lower];
+  if (isNamedKey(lower)) return NAMED[lower];
   if (/^[a-z]$/i.test(raw)) return raw.toUpperCase();
   if (/^[0-9]$/.test(raw)) return raw;
   if (/^f([1-9]|1[0-9]|2[0-4])$/i.test(raw)) return raw.toUpperCase();
@@ -310,7 +311,7 @@ export type KeyLike = {
 // when the layout writes a letter of another script there (Cyrillic "х" on
 // the "[" key, #319); a Latin letter (German "ü" on the same key) or another
 // character stays what it is.
-const PUNCTUATION_CODES: Record<string, string> = {
+const PUNCTUATION_CODES = {
   BracketLeft: "[",
   BracketRight: "]",
   Semicolon: ";",
@@ -319,6 +320,7 @@ const PUNCTUATION_CODES: Record<string, string> = {
   Period: ".",
   Backquote: "`",
 };
+const isPunctuationCode = (code: string): code is keyof typeof PUNCTUATION_CODES => Object.hasOwn(PUNCTUATION_CODES, code);
 const NON_LATIN_LETTER = /^(?=\p{L}$)\P{Script=Latin}$/u;
 
 // The key of an event in written form. A Latin letter or digit counts as the
@@ -340,7 +342,7 @@ export function eventKey(e: KeyLike): string | null {
     const digit = code.match(/^(?:Digit|Numpad)([0-9])$/);
     // With Shift the character counts ("Mod+/" is Shift+7 on German keyboards).
     if (digit && ((e.altKey && !e.shiftKey) || !direct)) return digit[1];
-    if (!direct && PUNCTUATION_CODES[code] && NON_LATIN_LETTER.test(e.key)) return PUNCTUATION_CODES[code];
+    if (!direct && isPunctuationCode(code) && NON_LATIN_LETTER.test(e.key)) return PUNCTUATION_CODES[code];
   }
   return direct;
 }
@@ -530,8 +532,9 @@ export function conflictsOf(map: Keymap, action: AnyShortcut, mac: boolean): Con
   }
   return found;
 }
-export function allConflicts(map: Keymap, mac: boolean): Partial<Record<AnyShortcut, Conflict[]>> {
-  const out: Partial<Record<AnyShortcut, Conflict[]>> = {};
+export type Conflicts = { [Action in AnyShortcut]?: Conflict[] };
+export function allConflicts(map: Keymap, mac: boolean): Conflicts {
+  const out: Conflicts = {};
   for (const action of ALL_SHORTCUTS) {
     const list = conflictsOf(map, action, mac);
     if (list.length) out[action] = list;
@@ -605,6 +608,7 @@ export function actionForEvent(e: KeyLike, map: Keymap, mac: boolean, typing: bo
 // A sequence waiting for its second key: its first step (platform form)
 // and when it was pressed.
 export type SequenceState = { first: string; at: number } | null;
+export type SequenceResult = { action: ShortcutAction | null; pending: SequenceState };
 // An event with sequences (#967): the action it completes or presses, or
 // the sequence it starts (`pending`). A pending sequence ends with any
 // other key or after SEQUENCE_TIMEOUT_MS; that key then counts on its own.
@@ -616,7 +620,7 @@ export function sequenceForEvent(
   typing: boolean,
   pending: SequenceState,
   now: number,
-): { action: ShortcutAction | null; pending: SequenceState } {
+): SequenceResult {
   // A modifier on its own (on the way to the second key) changes nothing.
   if (!eventKey(e)) return { action: null, pending };
   const bare = (step: string) => typing && (needsModifier(step) || editsText(step));
@@ -639,7 +643,7 @@ export function sequenceForEvent(
 
 // How a combination reads: "⌘ ⌥ N" on the Mac, "Ctrl + Alt + N" elsewhere;
 // a sequence "G then T".
-const KEY_LABELS: Record<string, string> = {
+const KEY_LABELS = {
   ArrowUp: "↑",
   ArrowDown: "↓",
   ArrowLeft: "←",
@@ -650,13 +654,15 @@ const KEY_LABELS: Record<string, string> = {
   Plus: "+",
 };
 // Off the Mac keys are written out, as on the keycaps there.
-const PC_KEY_LABELS: Record<string, string> = { Enter: "Enter", Backspace: "Backspace" };
+const PC_KEY_LABELS = { Enter: "Enter", Backspace: "Backspace" };
+const hasKeyLabel = (key: string): key is keyof typeof KEY_LABELS => Object.hasOwn(KEY_LABELS, key);
+const hasPcKeyLabel = (key: string): key is keyof typeof PC_KEY_LABELS => Object.hasOwn(PC_KEY_LABELS, key);
 export function formatCombo(text: string, mac: boolean): string {
   const steps = comboSteps(text);
   if (steps && steps.length > 1) return steps.map((step) => formatCombo(step, mac)).join(` ${tr("dann", "then")} `);
   const c = parseCombo(steps?.[0] ?? text);
   if (!c) return text;
-  const key = (!mac && PC_KEY_LABELS[c.key]) || KEY_LABELS[c.key] || c.key;
+  const key = !mac && hasPcKeyLabel(c.key) ? PC_KEY_LABELS[c.key] : hasKeyLabel(c.key) ? KEY_LABELS[c.key] : c.key;
   if (mac)
     return [c.ctrl && "⌃", c.alt && "⌥", c.shift && "⇧", (c.mod || c.meta) && "⌘", key].filter(Boolean).join(" ");
   return [(c.mod || c.ctrl) && "Ctrl", c.meta && "Win", c.alt && "Alt", c.shift && "Shift", key].filter(Boolean).join(" + ");
@@ -699,12 +705,13 @@ export function matchAction(e: KeyLike, typing: boolean, mac = isMacPlatform()):
 // whiteboard tool, the timeline's T) neither starts nor ends a sequence.
 // `waiting` is the first key, shown while the second is awaited ("G …").
 let pendingSequence: SequenceState = null;
+export type KeyMatch = { action: ShortcutAction | null; waiting: string | null };
 export function matchKey(
   e: KeyLike & { defaultPrevented?: boolean },
   typing: boolean,
   now = Date.now(),
   mac = isMacPlatform(),
-): { action: ShortcutAction | null; waiting: string | null } {
+): KeyMatch {
   if (e.defaultPrevented) {
     if (eventKey(e)) pendingSequence = null;
     return { action: actionForEvent(e, current, mac, typing), waiting: null };

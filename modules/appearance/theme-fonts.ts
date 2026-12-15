@@ -16,7 +16,7 @@ export const FONT_SLOTS: FontSlot[] = ["ui", "display", "mono"];
 export const bundledFont = (id: string | null | undefined) => BUNDLED_FONTS.find((f) => f.id === id);
 
 // The look as it is without a choice (app/globals.css).
-export const DEFAULT_FONTS: Record<FontSlot, string> = { ui: "instrument-sans", display: "instrument-serif", mono: "jetbrains-mono" };
+export const DEFAULT_FONTS = { ui: "instrument-sans", display: "instrument-serif", mono: "jetbrains-mono" } satisfies Record<FontSlot, string>;
 
 const CJK_SANS = `"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC"`;
 const FALLBACK = {
@@ -30,7 +30,7 @@ const SYSTEM_STACK = {
   display: `ui-serif, "Iowan Old Style", Georgia, "Songti SC", "Noto Serif SC", serif`,
   mono: `ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", monospace`,
 } satisfies Record<FontSlot, string>;
-const SLOT_CATEGORY: Record<FontSlot, FontCategory> = { ui: "sans", display: "serif", mono: "mono" };
+const SLOT_CATEGORY = { ui: "sans", display: "serif", mono: "mono" } satisfies Record<FontSlot, FontCategory>;
 
 export const customFontId = (ref: string | null | undefined) =>
   typeof ref === "string" && ref.startsWith(CUSTOM_PREFIX) ? ref.slice(CUSTOM_PREFIX.length) : null;

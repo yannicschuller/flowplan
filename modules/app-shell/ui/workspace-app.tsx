@@ -5674,11 +5674,12 @@ export default function WorkspaceApp({
   const customizeSidebarTools = () => {
     location.hash = settingsHash({ area: "settings", section: "appearance", anchor: "sidebar-tools" });
   };
+  type LogoutAnswer = { redirect?: string };
   const signOut = async () => {
     await clearAccountData();
     const done = await fetch("/api/auth/logout", { method: "POST" })
-      .then((r): Promise<{ redirect?: string }> => r.json())
-      .catch(() => ({}) as { redirect?: string });
+      .then((r): Promise<LogoutAnswer> => r.json())
+      .catch((): LogoutAnswer => ({}));
     // Signed in through a reverse proxy: its portal signs out as well.
     location.href = done.redirect || "/";
   };
@@ -9184,9 +9185,9 @@ export default function WorkspaceApp({
               private: privateTemplate,
               ...(templateScope === "workspace" && { spaceId: null, ...(!!templateSpaceRefs && { spaceMeta: "remove" }) }),
             };
-            let r: unknown = null;
+            let saved = false;
             try {
-              r = await mutate(body);
+              saved = !!(await mutate(body));
             } catch (error) {
               // A workspace template with tags of this space: say which, and
               // offer to save it without them.
@@ -9197,7 +9198,7 @@ export default function WorkspaceApp({
               }
               notifyError(error);
             }
-            if (r) {
+            if (saved) {
               setTemplateName(false);
               setTemplateSpaceRefs("");
               notify(t("Vorlage gespeichert", "Template saved"));

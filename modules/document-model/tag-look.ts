@@ -10,7 +10,7 @@
 // existing tags (data step tag-colors-166, modules/api/data-steps.ts).
 import { z } from "zod";
 import { PAGE_TAG_COLORS, tagColorFrom, type PageTagColor } from "./page-properties";
-import { iconLibrary } from "@/modules/ui/icon-library";
+import { isLibraryIconName, type LibraryIconName } from "@/modules/ui/icon-library";
 
 // Names folded for comparing: lower case, without accents (ł and ß
 // spelled out), dashes and underscores as spaces, no leading "#".
@@ -75,13 +75,13 @@ export function cleanTagIcon(raw: Parameters<typeof tagIconText.safeParse>[0]): 
   const icon = parsed.data;
   if (!icon) return "";
   const library = LIBRARY.exec(icon);
-  if (library) return library[1] in iconLibrary ? `icon:${library[1]}` : null;
+  if (library) return isLibraryIconName(library[1]) ? `icon:${library[1]}` : null;
   return icon.length <= 16 && EMOJI.test(icon) && !/^[0-9#*]+$/.test(icon) ? icon : null;
 }
 // The library symbol of a stored icon ("icon:Star" → "Star"), else null.
-export function tagIconName(icon: string | null | undefined): string | null {
+export function tagIconName(icon: string | null | undefined): LibraryIconName | null {
   const m = /^icon:([A-Za-z]+)$/.exec(icon || "");
-  return m && m[1] in iconLibrary ? m[1] : null;
+  return m && isLibraryIconName(m[1]) ? m[1] : null;
 }
 
 // ---- Colours of new tags ----

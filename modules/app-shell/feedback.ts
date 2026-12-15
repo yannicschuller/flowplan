@@ -75,7 +75,7 @@ const cleanChannel = (value: unknown) => (value === "beta" || value === "release
 /* ---------- The kind of page ---------- */
 
 // The screens of the app (modules/app-shell/ui/workspace-app.tsx) by their English name.
-const SCREEN_AREAS: Record<string, string> = {
+const SCREEN_AREAS = {
   home: "home page",
   trash: "trash",
   inbox: "inbox",
@@ -89,6 +89,7 @@ const SCREEN_AREAS: Record<string, string> = {
   study: "flashcards",
   subspace: "sub-space overview",
 };
+const isScreenArea = (screen: string): screen is keyof typeof SCREEN_AREAS => Object.hasOwn(SCREEN_AREAS, screen);
 const PAGE_KINDS = ["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"];
 const VIEW_TYPES = ["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist"];
 
@@ -96,7 +97,7 @@ const VIEW_TYPES = ["table", "board", "calendar", "gallery", "list", "timeline",
 // page's title or id: "document", "database (board view)", "database
 // record", "whiteboard", "settings" …; "other" for anything unknown.
 export function feedbackArea(where: { screen?: string; pageKind?: string; viewType?: string; record?: boolean }): string {
-  if (where.screen && where.screen !== "page") return SCREEN_AREAS[where.screen] ?? "other";
+  if (where.screen && where.screen !== "page") return isScreenArea(where.screen) ? SCREEN_AREAS[where.screen] : "other";
   const kind = where.pageKind && PAGE_KINDS.includes(where.pageKind) ? where.pageKind : "";
   if (!kind) return where.screen === "page" ? "page" : "other";
   if (kind !== "database") return kind;
@@ -179,16 +180,16 @@ const param = (params: Params, name: string): string => {
 // `kindText`: what a text property "Art"/"Type" gets, in the reader's
 // language. Everything else stays empty – the person sees and changes
 // what is filled in before sending.
-export function formPrefill(fields: readonly PrefillField[], params: Params, kindText: Record<FeedbackKind, string>): Record<string, string> {
+export function formPrefill(fields: readonly PrefillField[], params: Params, kindText: Record<FeedbackKind, string>) {
+  const out: Record<string, string> = {};
   const kind = param(params, "feedback");
-  if (kind !== "bug" && kind !== "idea") return {};
-  const values: Record<"version" | "browser" | "os" | "area", string> = {
+  if (kind !== "bug" && kind !== "idea") return out;
+  const values = {
     version: cleanVersion(param(params, "version")),
     browser: cleanDiagnostic(param(params, "browser")),
     os: cleanDiagnostic(param(params, "os")),
     area: cleanDiagnostic(param(params, "area")),
   };
-  const out: Record<string, string> = {};
   const taken = new Set<string>();
   for (const key of ["type", "version", "browser", "os", "area"] as const) {
     const field = fields.find((f) => !taken.has(f.id) && (f.type === "text" || f.type === "select") && PREFILL_NAMES[key].includes(norm(f.name)));

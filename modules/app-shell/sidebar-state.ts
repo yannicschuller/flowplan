@@ -45,7 +45,7 @@ async function stored(userId: string, workspaceId: string) {
   try {
     keys = JSON.parse(row.keys);
   } catch {
-    keys = [];
+    return { keys: [], updatedAt: row.updated_at };
   }
   return { keys: Array.isArray(keys) ? keys.filter(isSidebarKey) : [], updatedAt: row.updated_at };
 }

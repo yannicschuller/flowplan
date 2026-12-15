@@ -17,19 +17,19 @@ export default function EmojiPicker({
   const t = useT();
   const locale = useLocale();
   // The emoji data's category names are German (#310).
-  const groupNames: Record<string, string> = {
-    "smileys-emotion": t("Smileys & Emotionen", "Smileys & emotion"),
-    "people-body": t("Menschen & Körper", "People & body"),
-    component: t("Komponenten", "Components"),
-    "animals-nature": t("Tiere & Natur", "Animals & nature"),
-    "food-drink": t("Essen & Trinken", "Food & drink"),
-    "travel-places": t("Reisen & Orte", "Travel & places"),
-    activities: t("Aktivitäten", "Activities"),
-    objects: t("Gegenstände", "Objects"),
-    symbols: t("Symbole", "Symbols"),
-    flags: t("Flaggen", "Flags"),
-  };
-  const groupName = (key: string, fallback: string) => groupNames[key] ?? fallback;
+  const groupNames = new Map<string, string>([
+    ["smileys-emotion", t("Smileys & Emotionen", "Smileys & emotion")],
+    ["people-body", t("Menschen & Körper", "People & body")],
+    ["component", t("Komponenten", "Components")],
+    ["animals-nature", t("Tiere & Natur", "Animals & nature")],
+    ["food-drink", t("Essen & Trinken", "Food & drink")],
+    ["travel-places", t("Reisen & Orte", "Travel & places")],
+    ["activities", t("Aktivitäten", "Activities")],
+    ["objects", t("Gegenstände", "Objects")],
+    ["symbols", t("Symbole", "Symbols")],
+    ["flags", t("Flaggen", "Flags")],
+  ]);
+  const groupName = (key: string, fallback: string) => groupNames.get(key) ?? fallback;
   const [query, setQuery] = useState(""),
     [group, setGroup] = useState("all"),
     [tone, setTone] = useState("all"),

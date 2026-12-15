@@ -12,7 +12,7 @@ export const iconColors = [
   ["Schwarz", "#282d36"],
 ] as const;
 // German search words for each symbol.
-export const iconLibrary: Record<string, string> = {
+export const iconLibrary = {
   House: "haus start",
   Briefcase: "arbeit projekt",
   Rocket: "rakete start",
@@ -107,10 +107,12 @@ export const iconLibrary: Record<string, string> = {
   Stethoscope: "gesundheit",
   Barbell: "sport",
 };
+export type LibraryIconName = keyof typeof iconLibrary;
+export const isLibraryIconName = (name: string): name is LibraryIconName => Object.hasOwn(iconLibrary, name);
 const VALUE = /^icon:([A-Za-z]+):(#[0-9a-f]{6})$/;
 export function parseLibraryIcon(value: string | null | undefined) {
   const m = VALUE.exec(value || "");
-  if (!m || !(m[1] in iconLibrary)) return null;
+  if (!m || !isLibraryIconName(m[1])) return null;
   if (!iconColors.some(([, c]) => c === m[2])) return null;
   return { name: m[1], color: m[2] };
 }

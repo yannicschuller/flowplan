@@ -126,7 +126,7 @@ function drawioStartFiles(dir: string): string[] {
   return ["", "js/PreConfig.js", ...files];
 }
 
-const TYPES: Record<string, string> = {
+const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -146,13 +146,18 @@ const TYPES: Record<string, string> = {
   ".otf": "font/otf",
   ".wasm": "application/wasm",
 };
+const isServedType = (ext: string): ext is keyof typeof TYPES => Object.hasOwn(TYPES, ext);
+const contentTypeOf = (file: string) => {
+  const ext = extname(file).toLowerCase();
+  return isServedType(ext) ? TYPES[ext] : null;
+};
 // The file of a request's path below /drawio/<version>/, or null: no
 // hidden names (the marker), nothing outside the folder, known types only.
 export function drawioFilePath(dir: string, parts: string[]): string | null {
   const rel = parts.length ? parts.join("/") : "index.html";
   // draw.io's names hold spaces, commas and brackets (img/lib/…).
   if (!parts.every((part) => part && !part.startsWith(".") && !/[\\/\0]/.test(part))) return null;
-  if (!TYPES[extname(rel).toLowerCase()]) return null;
+  if (!contentTypeOf(rel)) return null;
   const path = normalize(join(/*turbopackIgnore: true*/ dir, rel));
   return path.startsWith(normalize(dir) + sep) ? path : null;
 }
@@ -174,28 +179,29 @@ export async function drawioFileResponse(request: Request, path: string[]): Prom
     const url = new URL(request.url);
     return new Response(null, { status: 308, headers: { Location: `${url.pathname}/${url.search}`, "Cache-Control": "no-store" } });
   }
-  const headers: Record<string, string> = {
-    "Content-Security-Policy": drawioContentSecurityPolicy(),
-    "X-Content-Type-Options": "nosniff",
-    "Cross-Origin-Resource-Policy": "same-origin",
-    // The service worker names its copy after it (public/sw.js).
-    "X-Flowplan-Drawio": bundle.version,
-  };
   // The files of one version never change; the page and the settings may
   // with a Flowplan update of the same draw.io.
   const page = !rest.length || (rest.length === 1 && rest[0] === "index.html");
   const settings = rest.join("/") === "js/PreConfig.js";
   const list = rest.join("/") === DRAWIO_OFFLINE_LIST;
-  headers["Cache-Control"] = page || settings || list ? "public, max-age=3600" : "public, max-age=31536000, immutable";
+  const headers = {
+    "Content-Security-Policy": drawioContentSecurityPolicy(),
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    // The service worker names its copy after it (public/sw.js).
+    "X-Flowplan-Drawio": bundle.version,
+    "Cache-Control": page || settings || list ? "public, max-age=3600" : "public, max-age=31536000, immutable",
+  };
   if (settings) return new Response(DRAWIO_PRECONFIG, { headers: { ...headers, "Content-Type": TYPES[".js"] } });
   if (list) return Response.json({ version: bundle.version, files: drawioStartFiles(bundle.dir) }, { headers });
   const file = drawioFilePath(bundle.dir, rest);
-  if (!file) return notFound();
+  const contentType = file && contentTypeOf(file);
+  if (!file || !contentType) return notFound();
   try {
     if (!(await stat(/*turbopackIgnore: true*/ file)).isFile()) return notFound();
     const body = await readFile(/*turbopackIgnore: true*/ file);
     return new Response(request.method === "HEAD" ? null : body, {
-      headers: { ...headers, "Content-Type": TYPES[extname(file).toLowerCase()] },
+      headers: { ...headers, "Content-Type": contentType },
     });
   } catch {
     return notFound();

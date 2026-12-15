@@ -43,18 +43,18 @@ const CODES: DeviceAiCode[] = ["unavailable", "context-too-long", "guardrail", "
 const REASONS: DeviceUnavailableReason[] = ["unsupported-os", "device-not-eligible", "apple-intelligence-off", "model-not-ready", "unsupported-language", "error"];
 
 // i18n-table: 1 – [German, English] pairs
-export const DEVICE_ERROR_TEXT: Record<DeviceAiCode, readonly [string, string]> = {
+export const DEVICE_ERROR_TEXT = {
   unavailable: ["Die KI auf diesem Gerät ist gerade nicht verfügbar.", "The on-device AI is not available right now."],
   "context-too-long": ["Der Text ist zu lang für die KI auf diesem Gerät. Bitte weniger Text auswählen.", "The text is too long for the on-device AI. Please select less text."],
   guardrail: ["Die KI auf diesem Gerät hat die Anfrage abgelehnt (Sicherheitsregeln von Apple).", "The on-device AI declined the request (Apple's safety rules)."],
   cancelled: ["Abgebrochen.", "Cancelled."],
   busy: ["Die KI auf diesem Gerät ist mit einer anderen Anfrage beschäftigt. Bitte gleich noch einmal versuchen.", "The on-device AI is busy with another request. Please try again in a moment."],
   error: ["Die KI auf diesem Gerät ist fehlgeschlagen.", "The on-device AI failed."],
-};
+} satisfies Record<DeviceAiCode, readonly [string, string]>;
 // The availability line in the settings ("Apple Intelligence auf diesem
 // Gerät: …").
 // i18n-table: 1 – [German, English] pairs
-export const DEVICE_REASON_TEXT: Record<DeviceUnavailableReason | "available" | "checking" | "no-app", readonly [string, string]> = {
+export const DEVICE_REASON_TEXT = {
   available: ["verfügbar", "available"],
   checking: ["wird geprüft …", "checking …"],
   "unsupported-os": ["nicht unterstützt – braucht iOS/iPadOS 26 oder macOS 26", "not supported – needs iOS/iPadOS 26 or macOS 26"],
@@ -64,7 +64,7 @@ export const DEVICE_REASON_TEXT: Record<DeviceUnavailableReason | "available" | 
   "unsupported-language": ["spricht die Sprache der Oberfläche nicht", "does not speak the interface language"],
   error: ["nicht verfügbar", "not available"],
   "no-app": ["nur in den K-Note-Apps auf iPhone, iPad und Mac", "only in the K-Note apps on iPhone, iPad and Mac"],
-};
+} satisfies Record<DeviceUnavailableReason | "available" | "checking" | "no-app", readonly [string, string]>;
 
 export class DeviceAiError extends Error {
   constructor(

@@ -1054,7 +1054,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
 ];
 
 // The tabs before the landing page, for old links (#settings/integrations).
-export const LEGACY_SECTIONS: Record<SettingsArea, Record<string, string>> = {
+export const LEGACY_SECTIONS = {
   settings: {
     account: "account",
     workspace: "workspace",
@@ -1075,11 +1075,11 @@ export const LEGACY_SECTIONS: Record<SettingsArea, Record<string, string>> = {
     ai: "ai",
     audit: "audit",
   },
-};
+} satisfies Record<SettingsArea, Record<string, string>>;
 
 // Places that moved to another section ("<section>/<anchor>" → the new
 // address), for links in old e-mails, bookmarks and other apps.
-export const LEGACY_ANCHORS: Record<SettingsArea, Record<string, { section: string; anchor: string | null }>> = {
+export const LEGACY_ANCHORS = {
   settings: {
     // "Deine Grenzen" and "KI-Kontingent" before 0.11.3.
     "account/limits": { section: "usage", anchor: "storage" },
@@ -1088,7 +1088,8 @@ export const LEGACY_ANCHORS: Record<SettingsArea, Record<string, { section: stri
     "appearance/modules": { section: "features", anchor: "modules" },
   },
   admin: {},
-};
+} satisfies Record<SettingsArea, Record<string, { section: string; anchor: string | null }>>;
+const ownEntry = <Value>(table: Readonly<Record<string, Value>>, key: string): Value | undefined => (Object.hasOwn(table, key) ? table[key] : undefined);
 
 export type SettingsRoute = { area: SettingsArea; section: string | null; anchor: string | null };
 
@@ -1133,10 +1134,10 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
     ...(!!tail && !!section && !!a && { tail }),
   });
   if (!raw) return route(null, null, false);
-  const moved = anchor ? LEGACY_ANCHORS[area][`${raw}/${anchor}`] : undefined;
+  const moved = anchor ? ownEntry(LEGACY_ANCHORS[area], `${raw}/${anchor}`) : undefined;
   if (moved && findSection(area, moved.section)) return route(moved.section, moved.anchor, true);
   if (findSection(area, raw)) return route(raw, anchor, false);
-  const legacy = LEGACY_SECTIONS[area][raw];
+  const legacy = ownEntry(LEGACY_SECTIONS[area], raw);
   if (legacy && findSection(area, legacy)) return route(legacy, anchor, true);
   return route(null, null, true);
 }

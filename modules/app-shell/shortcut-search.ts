@@ -7,7 +7,7 @@
 // Alt/Option/⌥; "+", "-", "," and spaces separate keys, and the Mac's
 // symbols need none ("⇧⌘L"). Pure, for the tests.
 
-const KEY_ALIASES: Record<string, string> = {
+const KEY_ALIASES = {
   mod: "mod",
   ctrl: "mod",
   control: "mod",
@@ -59,6 +59,7 @@ const KEY_ALIASES: Record<string, string> = {
   click: "click",
 };
 
+const isKeyAlias = (piece: string): piece is keyof typeof KEY_ALIASES => Object.hasOwn(KEY_ALIASES, piece);
 const SYMBOLS = /([⌘⌃⇧⌥↑↓←→↵⏎⌫])/g;
 
 // "Ctrl + Shift + L", "⇧ ⌘ L", "mod+shift+l", "⌘L" → ["mod", "shift", "l"].
@@ -72,7 +73,7 @@ export function keyTokens(text: string): string[] {
     const alone = part === "+" || part === "-";
     if (alone && i < parts.length - 1) continue;
     const pieces = alone ? [part] : part.split(/[+-]/).filter(Boolean);
-    for (const piece of pieces) out.push(KEY_ALIASES[piece] ?? (piece === "plus" ? "+" : piece));
+    for (const piece of pieces) out.push(isKeyAlias(piece) ? KEY_ALIASES[piece] : piece === "plus" ? "+" : piece);
   }
   return out;
 }
