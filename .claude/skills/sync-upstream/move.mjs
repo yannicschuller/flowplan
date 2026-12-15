@@ -154,6 +154,11 @@ export function renameProblems(record) {
       out.push(`renames.json: every entry needs from, to and a note (${JSON.stringify(r)})`);
       continue;
     }
+    const unsafe = (p) => p.startsWith("/") || p.includes("\\") || p.split("/").some((part) => part === "" || part === "." || part === "..");
+    if (unsafe(r.from) || unsafe(r.to)) {
+      out.push(`renames.json: ${r.from} → ${r.to} must be repository-relative paths without ., .. or empty parts`);
+      continue;
+    }
     if (r.from === r.to) out.push(`renames.json: ${r.from} is renamed to itself`);
     if (/^(lib|components)\//.test(r.to)) out.push(`renames.json: ${r.from} → ${r.to} lands in upstream's layout`);
     if (froms.has(r.from)) out.push(`renames.json: ${r.from} is renamed twice`);
@@ -168,8 +173,9 @@ export function renameProblems(record) {
 function buildMap(files) {
   const assigned = JSON.parse(readFileSync(MAP_FILE, "utf8"));
   const renameRecord = readRenames(RENAMES_FILE);
-  const renamed = renamesOf(renameRecord);
   const problems = [...renameProblems(renameRecord)];
+  // A broken record moves nothing (an absolute or ../ destination would not even map).
+  const renamed = problems.length ? new Map() : renamesOf(renameRecord);
   const unmapped = [];
   const map = new Map(); // old → { to, mod }
   for (const f of files) {
@@ -694,17 +700,47 @@ function renameTable(moving, renamedFiles) {
       return { re, from, to, toStem: to.slice(0, to.length - toExt.length), stem };
     });
 }
+// A regex literal's or RegExp string's form of a path: tests\/x-mock\.ts.
+const regexForm = (p) => p.replace(/[./]/g, "\\$&");
 function renamePass(file, text, table, stats) {
   let out = text;
-  for (const { re, to, toStem, stem } of table) {
+  for (const { re, from, to, toStem, stem } of table) {
+    for (const [a, b] of [[from, to], [stem, toStem]]) {
+      const escaped = new RegExp(`(?<![\\w\\-])${escRe(regexForm(a))}(?![\\w\\-]|\\\\\\.\\w)`, "g");
+      out = out.replace(escaped, () => {
+        stats.escaped++;
+        return regexForm(b).replaceAll("$", "$$$$");
+      });
+    }
     if (!out.includes(stem)) continue;
     out = out.replace(re, (whole, prefix, ext) => {
+      // ./ or ../ is relative to this file: it is the renamed file only if it resolves there
+      // (a vendored tests/x-mock.ts next to this file stays).
+      if (prefix.startsWith(".") && path.posix.normalize(path.posix.join(path.posix.dirname(file), prefix + stem)) !== stem) return whole;
       stats.paths++;
       if (VERBOSE) console.log(`  path  ${file}: ${whole} → ${prefix}${ext ? to : toStem}`);
       return prefix + (ext ? to : toStem);
     });
   }
   return out;
+}
+
+// The keys a rewrite merged into another one in a JSON object, or null.
+function lostJsonKeys(before, after) {
+  let a, b;
+  try { a = JSON.parse(before); b = JSON.parse(after); } catch { return null; }
+  const walk = (x, y) => {
+    if (Array.isArray(x) && Array.isArray(y)) {
+      for (let i = 0; i < Math.min(x.length, y.length); i++) { const r = walk(x[i], y[i]); if (r) return r; }
+      return null;
+    }
+    if (!x || !y || typeof x !== "object" || typeof y !== "object") return null;
+    const xs = Object.keys(x), ys = Object.keys(y);
+    if (ys.length < xs.length) return xs.filter((k) => !(k in y)).join(", ");
+    for (let i = 0; i < xs.length; i++) { const r = walk(x[xs[i]], y[ys[i]]); if (r) return r; }
+    return null;
+  };
+  return walk(a, b);
 }
 
 // A sorted list of paths in a canonical JSON file stays sorted after the rewrite.
@@ -855,7 +891,11 @@ function main() {
     let next = CODE.test(f) ? specifierPass(f, nf, text, world, moving, stats) : text;
     next = pathPass(f, next, table, stats);
     if (renames.length) next = renamePass(f, next, renames, stats);
-    if (next !== text && f.endsWith(".json")) next = resortJson(f, text, next, stats);
+    if (next !== text && f.endsWith(".json")) {
+      const lost = lostJsonKeys(text, next);
+      if (lost) die(`${f}: the rename turns two keys into one (${lost}) – a value would be lost; rename the key in the fork first`);
+      next = resortJson(f, text, next, stats);
+    }
     if (next !== text) {
       writes.set(nf, next);
       stats.filesChanged++;

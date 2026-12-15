@@ -30,12 +30,13 @@ export function nameKind(name, inTestDirectory) {
 }
 
 // The rule's kind for a repository path, or undefined. A *.spec file that
-// takes its test from @playwright/test or a relative module (a fixture that
-// extends it) is a Playwright test, which the rule accepts; `text` is the
-// file's content, when known.
+// imports `test` from @playwright/test or from a relative module (a fixture
+// that extends it) is a Playwright test, which the rule accepts; any other
+// import (node:test with a relative helper) is not. `text` is the file's
+// content, when known.
 export function misnamed(file, text) {
   const name = file.split("/").pop();
   const kind = nameKind(name, testDirectory.test(file));
-  if (kind === "test" && playwrightSpec.test(name) && text != null && /\bfrom\s*["'](?:@?playwright\/test|\.{1,2}\/[^"']+)["']/.test(text)) return undefined;
+  if (kind === "test" && playwrightSpec.test(name) && text != null && /\bimport\s+(?:test\b|\{[^}]*\btest\b(?!\s*as\b)[^}]*\})[^;]*?\bfrom\s*["'](?:@?playwright\/test|\.{1,2}\/[^"']+)["']/.test(text)) return undefined;
   return kind;
 }

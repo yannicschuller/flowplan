@@ -936,6 +936,9 @@ test("the port list's names match the lint rule anti-slop/test-file-names", asyn
   for (const name of names) for (const inTests of [true, false]) assert.equal(nameKind(name, inTests), rule(name, inTests), `${name} (in a test folder: ${inTests})`);
   assert.equal(misnamed("tests/visual/screens.spec.ts", 'import { test } from "@playwright/test";\n'), undefined);
   assert.equal(misnamed("tests/unit.spec.ts", 'import { test } from "node:test";\n'), "test");
+  // A relative import alone is no Playwright fixture: `test` must come from it.
+  assert.equal(misnamed("tests/photo.spec.ts", 'import test from "node:test";\nimport { photo } from "./photo";\n'), "test");
+  assert.equal(misnamed("tests/browser/photo.spec.ts", 'import { test, expect } from "./fixtures";\n'), undefined);
   assert.equal(misnamed("lib/server-mock.ts", ""), undefined);
 });
 

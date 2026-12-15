@@ -467,6 +467,31 @@ test("a renamed upstream file moves to its fork path, and upstream's imports and
   }
 });
 
+test("a regex of the old path follows the rename; a vendored file with the same relative name stays", () => {
+  const dir = renamedRepo({
+    ...PEXELS,
+    "tests/select.test.ts": 'export const only = /^tests\\/pexels-mock\\.ts$/;\nexport const stem = /tests\\/pexels-mock$/;\n',
+    "vendor/pkg/index.ts": 'import { v } from "./tests/pexels-mock";\nexport const x = v;\n',
+    "vendor/pkg/tests/pexels-mock.ts": "export const v = 1;\n",
+  });
+  try {
+    run(dir);
+    assert.equal(
+      readFileSync(path.join(dir, "tests/select.test.ts"), "utf8"),
+      'export const only = /^tests\\/pexels\\.test-utils\\.ts$/;\nexport const stem = /tests\\/pexels\\.test-utils$/;\n',
+    );
+    assert.equal(readFileSync(path.join(dir, "vendor/pkg/index.ts"), "utf8"), 'import { v } from "./tests/pexels-mock";\nexport const x = v;\n');
+    assert.ok(existsSync(path.join(dir, "vendor/pkg/tests/pexels-mock.ts")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a rename that would merge two keys of a JSON object stops the move", () => {
+  const json = `${JSON.stringify({ "tests/pexels-mock.ts": 1, "tests/pexels.test-utils.ts": 2 }, null, 2)}\n`;
+  fails({ ...PEXELS, "tests/paths.json": json, "renames.json": JSON.stringify(RENAMES) }, { "lib/image.ts": "media" }, /tests\/paths\.json: the rename turns two keys into one \(tests\/pexels-mock\.ts\)/, "tests/pexels-mock.ts");
+});
+
 test("an upstream edit to a renamed file merges into the fork's renamed file", () => {
   // The sync's three-way merge: the merge base and the upstream tip moved with the same renames, the fork renamed and edited the file.
   const v1 = 'export const pexelsMock = () => 1;\n\nexport const photo = (id: number) => id;\n';
@@ -516,6 +541,8 @@ test("a renames record that renames twice, chains, lands in upstream's layout or
     [record({ from: "tests/pexels-mock.ts", to: "tests/a.test-utils.ts" }, { from: "tests/pexels-mock.ts", to: "tests/b.test-utils.ts" }), /tests\/pexels-mock\.ts is renamed twice/],
     [record({ from: "tests/pexels-mock.ts", to: "tests/helpers/deep.ts" }, { from: "tests/helpers/deep.ts", to: "tests/deep.test-utils.ts" }), /tests\/pexels-mock\.ts → tests\/helpers\/deep\.ts is itself renamed/],
     [record({ from: "tests/pexels-mock.ts", to: "lib/pexels.ts" }), /lands in upstream's layout/],
+    [record({ from: "tests/pexels-mock.ts", to: "/tmp/photo.ts" }), /must be repository-relative paths/],
+    [record({ from: "tests/pexels-mock.ts", to: "tests/../photo.ts" }), /must be repository-relative paths/],
     [record({ from: "tests/gone-mock.ts", to: "tests/gone.test-utils.ts" }), /renames\.json names tests\/gone-mock\.ts, which is neither tracked nor already renamed/],
     [record({ from: "tests/pexels-mock.ts", to: "tests/pexels.test-utils.ts", note: " " }), /every entry needs from, to and a note/],
   ] as const)
