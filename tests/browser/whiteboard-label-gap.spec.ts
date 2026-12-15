@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as Y from "yjs";
 import { boardView } from "./whiteboard-ui";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #1053: a connector's label never touches its line. The reporter's board –
 // two tall boxes, a straight arrow between them labelled "Wird gelesen von"
@@ -26,7 +27,7 @@ async function setup(page: Page) {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const before = Y.encodeStateVector(ydoc);
-  const add = (props: Record<string, unknown>) => {
+  const add = (props: Record<string, JsonValue | undefined>) => {
     const id = randomUUID();
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);

@@ -3,6 +3,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { gate } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Administration → Push-Benachrichtigungen: the tile on the landing page,
 // the health tile of the monitoring and the detail page with the relay,
@@ -27,7 +28,7 @@ const HOUR = 3_600_000;
 const hourly = Array.from({ length: 24 }, (_, i) => ({ at: now - (23 - i) * HOUR, ok: [0, 2, 1, 4, 3, 6, 2, 0, 5, 7, 4, 3, 8, 6, 2, 1, 3, 4, 9, 5, 2, 3, 6, 4][i], failed: i === 20 ? 1 : 0 }));
 const counts = (ok: number, error = 0, gone = 0) => ({ ok, gone, forbidden: 0, invalid: 0, rate_limited: 0, error });
 const reachable = { ok: true, ms: 85, httpStatus: 200, error: null, version: "1.4.2", at: now - 20_000 };
-const status = (health: Record<string, unknown>) => ({
+const status = (health: Record<string, JsonValue | undefined>) => ({
   at: now,
   tone: health.ok ? "warn" : "error",
   relay: {
@@ -74,7 +75,7 @@ const summary = (health: { ok: boolean; ms: number | null; error: string | null;
 });
 
 // The real answer with the push part replaced.
-async function patch(route: Route, edit: (body: Record<string, unknown>) => void) {
+async function patch(route: Route, edit: (body: Record<string, JsonValue | undefined>) => void) {
   const response = await route.fetch();
   const body = await response.json();
   edit(body);
@@ -92,7 +93,7 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
     // the live strip and the other views (?view=…) stay real.
     !["overview", null].includes(new URL(route.request().url()).searchParams.get("view")) || route.request().method() !== "GET"
       ? route.fallback()
-      : patch(route, (b) => ((b.health as Record<string, unknown>).push = summary({ ok: false, ms: null, error: "timeout", httpStatus: null }))),
+      : patch(route, (b) => ((b.health as Record<string, JsonValue | undefined>).push = summary({ ok: false, ms: null, error: "timeout", httpStatus: null }))),
   );
   let checks = 0;
   const check = gate();

@@ -10,6 +10,7 @@ import { OPT_IN_MODULES } from "../../modules/instance/feature-modules";
 import { keepInstanceAi } from "./instance-ai";
 import { tcpAddress } from "../helpers/tcp-address";
 import { animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 keepInstanceAi();
 
@@ -90,9 +91,9 @@ const command = async <Input extends { action: string }>(page: Page, data: Input
 };
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
 const modulesOf = async (page: Page) => (await bootOf(page)).modules as { hidden: string[]; own: boolean };
-const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, unknown>;
+const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, JsonValue | undefined>;
 const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
-const pick = (settings: Record<string, unknown>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
+const pick = (settings: Record<string, JsonValue | undefined>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
 
 async function shot(page: Page, info: TestInfo, name: string) {
   if (!shotsDir) return;
@@ -345,7 +346,7 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
   test.setTimeout(180_000);
   const ada = account("Ada Admin", { fresh: true, groups: ["flowplan-admins"] });
   const { context, page, errors } = await signedIn(browser, ada.token, info);
-  let before: Record<string, unknown> | null = null;
+  let before: Record<string, JsonValue | undefined> | null = null;
   try {
     before = pick(await adminSettings(page));
     await command(page, { action: "admin.settings", settings: { allowSignup: false, publicMinAgeDays: 0, publicDailyLimit: 0, modulesDefault: [] } });
@@ -420,7 +421,7 @@ test("Administration → Instanz → Assistent öffnen: Für alle abschalten ask
   test.setTimeout(150_000);
   const olaf = account("Olaf Admin", { groups: ["flowplan-admins"] });
   const { context, page, errors } = await signedIn(browser, olaf.token, info);
-  let before: Record<string, unknown> | null = null;
+  let before: Record<string, JsonValue | undefined> | null = null;
   try {
     await page.goto(`${origin}/`);
     await expect(page.locator(".sidebar").first()).toBeAttached({ timeout: LOAD });

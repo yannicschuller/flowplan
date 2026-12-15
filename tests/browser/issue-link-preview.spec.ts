@@ -4,6 +4,7 @@
 // and Forgejo is covered by tests/issue-preview.test.ts; no request leaves
 // the machine.
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // ISSUE_LINK_SCREENSHOTS=<dir>: the card in light and dark, for review.
 const shots = process.env.ISSUE_LINK_SCREENSHOTS || "";
@@ -16,7 +17,7 @@ function previews(asked: string[][]) {
     await page.route("**/api/issue-sync/preview", async (route) => {
       const { urls } = route.request().postDataJSON() as { urls: string[] };
       asked.push(urls);
-      const answer: Record<string, unknown> = {};
+      const answer: Record<string, JsonValue | undefined> = {};
       for (const url of urls) {
         if (url === ISSUE)
           answer[url] = {

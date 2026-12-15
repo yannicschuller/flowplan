@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The issue's example (#168) without AI, end to end in the browser: built on
 // the canvas – "a new sub-page below the overview → append a link to it on
@@ -243,7 +244,7 @@ test("a database rule opens in the canvas; once activated, the rule links to its
 
 /* ---------- Wave 2 ---------- */
 
-const n = (id: string, type: string, label: string, config: Record<string, unknown>, x = 0, y = 0) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y }, disabled: false, config });
+const n = (id: string, type: string, label: string, config: Record<string, JsonValue | undefined>, x = 0, y = 0) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y }, disabled: false, config });
 const e = (id: string, from: string, to: string, port = "out") => ({ id, from: { node: from, port }, to: { node: to, port: "in" } });
 
 test("approvals: the request opens the approvals tab, the decision lets the run go on (desktop and phone)", async ({ page }, info) => {

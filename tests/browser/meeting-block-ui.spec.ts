@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { namedBootstrapEntries } from "../helpers/bootstrap-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The meeting block's interface (#229, #228, #199 comment): anchored menus
 // that float above the content, a calm state after processing, the pickers
@@ -9,7 +10,7 @@ import { namedBootstrapEntries } from "../helpers/bootstrap-result";
 // answered by the test (no transcription service needed).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-type Options = { status?: Record<string, unknown>; settings?: Record<string, unknown> };
+type Options = { status?: Record<string, JsonValue | undefined>; settings?: Record<string, JsonValue | undefined> };
 async function openMeeting(page: Page, options: Options = {}) {
   const meetingId = randomUUID();
   const date = "2026-11-11";
@@ -302,7 +303,7 @@ test("notes keep their place as a tab and stay editable after the recording", as
 
 test("transcribe again asks first whether corrected passages stay", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
-  const bodies: Record<string, unknown>[] = [];
+  const bodies: Record<string, JsonValue | undefined>[] = [];
   const { block } = await openMeeting(page, { status: { audio: [{ session: 1, track: "me", url: "/api/files/x" }] } });
   await page.route("**/api/meetings/*/retranscribe", async (r) => {
     const body = r.request().postDataJSON();
@@ -326,7 +327,7 @@ test("the summary's tasks notify their people only after “Zuständige benachri
     { id: "u-ben", name: "Ben" },
     { id: "u-cleo", name: "Cleo" },
   ];
-  const bodies: Record<string, unknown>[] = [];
+  const bodies: Record<string, JsonValue | undefined>[] = [];
   const { block } = await openMeeting(page, { status: { pendingAssignees } });
   await page.route("**/api/meetings/*/assignees", async (r) => {
     bodies.push(r.request().postDataJSON());

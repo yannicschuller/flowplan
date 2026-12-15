@@ -5,6 +5,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSource } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
@@ -178,7 +179,7 @@ test("List: a record moves with its due date property; overdue and completed tak
   await command({ action: "row.create", pageId: db, cells: { title: other, status: "Offen", who: boot.user.id, due: shift(today, 3) } });
   const dueOnServer = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    const r = (data.rows as { id: string; cells: Record<string, unknown> }[]).find((x) => x.id === rowId);
+    const r = (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((x) => x.id === rowId);
     return (r?.cells.due as string) || null;
   };
 

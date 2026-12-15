@@ -5,6 +5,7 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
+import type { JsonValue } from "../modules/shared/json-value";
 
 const win = new Window({ url: "https://flowplan.test/" });
 const store = win.localStorage;
@@ -15,7 +16,7 @@ const { ALL_PANELS_ON, ALL_PANELS_OFF, LEGACY_HIDDEN_KEY } = await import("../mo
 
 const on = { ...ALL_PANELS_ON },
   off = { ...ALL_PANELS_OFF };
-type Body = Record<string, unknown>;
+type Body = Record<string, JsonValue | undefined>;
 const recorder = (fail = false) => {
   const calls: Body[] = [];
   const mutate = async (b: Body) => {

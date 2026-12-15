@@ -1060,7 +1060,7 @@
       "to": [
         "tests/cluster.test.ts"
       ],
-      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging."
+      "note": "A cold PostgreSQL opening can outlast the first readiness probe's two-second wait, so verify the 503 opening error while it runs and await startOpening() before checking the ready response. Drop redundant casts because TypeScript already infers string. Map rejected PING attempts to null within the existing 100-attempt limit, still require PONG and settle Redis shutdown separately from the recovery assertions. no-fixed-sleep: Waits for PING answers after SUBSCRIBE and for the published message instead of polling with sleeps; both PUBLISH replies must count one subscriber and each message wait has a 5 s deadline (tests/helpers/within.ts), so a missing resubscription fails instead of hanging. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/code-blocks.test.ts",
@@ -1332,7 +1332,7 @@
       "to": [
         "tests/feedback.test.ts"
       ],
-      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Expect the K-Note display name or fork link in the user interface. Require a string action in feedback act input while preserving fields for space.create, page.create, database.update and other commands."
+      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Expect the K-Note display name or fork link in the user interface. Require a string action in feedback act input while preserving fields for space.create, page.create, database.update and other commands. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/fuzz-api.test.ts",
@@ -1383,7 +1383,7 @@
       "to": [
         "tests/helpers/fuzz.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/; HttpError moved to modules/platform/http-error.ts (ad8ee60c7) and is no longer on the auth module object. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Use guarded spreads to include optional content type headers in both request helpers. Type both the primary and phone account literals as Identity so missing fields are caught without changing the seeded users. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-unsafe-dictionary-type: SQL rows are typed with node:sqlite's SQLOutputValue, request bodies with JsonValue (modules/shared/json-value.ts), instead of unknown."
     },
     {
       "from": "tests/helpers/migrate-fixture.ts",
@@ -1391,7 +1391,7 @@
       "to": [
         "tests/helpers/migrate-fixture.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 2b8939f45 test(db): migration fixture seeds its example pages in German."
+      "note": "Fork-added tests or assertions (upstream's stay): 2b8939f45 test(db): migration fixture seeds its example pages in German. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/helpers/postgres-backend.ts",
@@ -1409,7 +1409,7 @@
       "to": [
         "tests/helpers/process-worker.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Reports limit and presence bus messages so the test waits for them instead of fixed pauses."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). no-fixed-sleep: Reports limit and presence bus messages so the test waits for them instead of fixed pauses. no-unsafe-dictionary-type: worker events have their fields (payload, origin, code, respawned) instead of an index signature of unknown."
     },
     {
       "from": "tests/helpers/workflow-instance.ts",
@@ -1457,7 +1457,7 @@
       "to": [
         "tests/i18n-literals.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. no-unsafe-dictionary-type: the Babel node type lists the fields the checks read instead of an index signature of unknown; the walk reads Object.entries."
     },
     {
       "from": "tests/i18n.test.ts",
@@ -1465,7 +1465,7 @@
       "to": [
         "tests/i18n.test.ts"
       ],
-      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.warn with a node:test spy that still logs instead of replacing it (no-test-doubles)."
+      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.warn with a node:test spy that still logs instead of replacing it (no-test-doubles). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/icon-weights.test.ts",
@@ -12743,7 +12743,7 @@
       "to": [
         "tests/browser/meeting-block-ui.spec.ts"
       ],
-      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Tailwind (U4+) meetings (bf2a3dba1): the date, attendee and \"+\" chips take the phone type scale (text-md, 15 px on a phone instead of upstream's fixed 13 px), so on a 390 px phone \"+\" wraps to a second line. \"date, attendee chips and + share one centre line (#228)\" compares each chip with the first chip of its own line; the date and the attendee must still share the first line. Measure alignment after the menu finishes its entrance animation and verify focus before sending Escape to each menu level. Place the transcript caret at the end of the first passage with a DOM selection because macOS End scrolls without moving the caret. Validate member IDs and names without replacing the list or its entries. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/page-embed.spec.ts",
@@ -15645,7 +15645,7 @@
       "to": [
         "tests/clips.test.ts"
       ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop the double cast through unknown because TypeScript already infers DatabaseSync. Require a string action in clips act input while preserving fields for chat.channel.create, chat.channel.update, chat.send and other commands. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-fixed-sleep: Waits for the clip round (clipRoundDone) instead of polling with sleeps."
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Layers (files upward edges): imports follow files that moved out of modules/files: upload-request, file-pages, media-reuse and file-records → modules/databases, file-duplicates → modules/whiteboards. Use createdResult to verify a string id on chat.channel.create, page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Drop the double cast through unknown because TypeScript already infers DatabaseSync. Require a string action in clips act input while preserving fields for chat.channel.create, chat.channel.update, chat.send and other commands. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-fixed-sleep: Waits for the clip round (clipRoundDone) instead of polling with sleeps. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/chat-calls.test.ts",
@@ -19819,7 +19819,7 @@
       "to": [
         "tests/browser/whiteboard-board.spec.ts"
       ],
-      "note": "Fork regression: exercise the Frames panel's keyboard focus, hidden thumbnail and both drag markers; SHOTS captures the panel crop on desktop and phone. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Fork regression: exercise the Frames panel's keyboard focus, hidden thumbnail and both drag markers; SHOTS captures the panel crop on desktop and phone. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "app/admin-monitoring.css",
@@ -20874,7 +20874,7 @@
       "to": [
         "tests/aliases.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/documents/page-aliases, modules/shared/frontmatter, modules/import-export/frontmatter). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Buffer. Require a string action in aliases act input while preserving fields for row.update, space.create, page.aliases and other commands."
+      "note": "Local main keeps its test imports after module splits (modules/documents/page-aliases, modules/shared/frontmatter, modules/import-export/frontmatter). Only import paths and grouping differ. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Buffer. Require a string action in aliases act input while preserving fields for row.update, space.create, page.aliases and other commands. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/app-back.test.ts",
@@ -20973,7 +20973,7 @@
       "to": [
         "tests/browser/database-phone.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/device-ai.spec.ts",
@@ -21257,7 +21257,7 @@
       "to": [
         "tests/kept-answers.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/platform/db, modules/platform/db-write-notes, modules/workspaces/page-presence, modules/document-model/page-activity, modules/document-model/page-presence, modules/documents/page-activity). Only import paths and grouping differ. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.create commands with createdResult before reading it. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Local main keeps its test imports after module splits (modules/platform/db, modules/platform/db-write-notes, modules/workspaces/page-presence, modules/document-model/page-activity, modules/document-model/page-presence, modules/documents/page-activity). Only import paths and grouping differ. Use createdResult to verify a string id on row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate the string id returned by successful page.create commands with createdResult before reading it. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/library-shelves.test.ts",
@@ -22103,7 +22103,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/instance-settings.spec.ts",
@@ -22159,7 +22159,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/feature-modules.spec.ts",
@@ -22366,7 +22366,7 @@
       "to": [
         "tests/browser/page-icon-inline.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/task-reset.spec.ts",
@@ -22402,7 +22402,7 @@
       "to": [
         "tests/browser/record-input-keeps-typing.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/sheet-database-import.spec.ts",
@@ -22412,7 +22412,7 @@
       "to": [
         "tests/browser/sheet-database-import.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/record-dialog-menus.spec.ts",
@@ -22496,7 +22496,7 @@
       "to": [
         "tests/browser/admin-push.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/diagnostics-copy.spec.ts",
@@ -22544,7 +22544,7 @@
       "to": [
         "tests/browser/setup-link.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/csv-export-view.spec.ts",
@@ -22554,7 +22554,7 @@
       "to": [
         "tests/browser/csv-export-view.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/app-passkey.spec.ts",
@@ -22572,7 +22572,7 @@
       "to": [
         "tests/browser/workflows.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/mobile-app.spec.ts",
@@ -22604,7 +22604,7 @@
       "to": [
         "tests/browser/print-options.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/web-clip.spec.ts",
@@ -22682,7 +22682,7 @@
       "to": [
         "tests/browser/csv-round-trip.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/workflow-ai-title.spec.ts",
@@ -22716,7 +22716,7 @@
       "to": [
         "tests/browser/database-cells-focus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures."
+      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/scroll-past-end.spec.ts",
@@ -22797,7 +22797,7 @@
       "to": [
         "tests/browser/sheet-database.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/sheet-to-table.spec.ts",
@@ -22818,7 +22818,7 @@
       "to": [
         "tests/browser/record-quick-edits.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Use the browser timer signature and keep the captured ten-second polls callable across page evaluations. Require the command response and return null on failure of only the subsequent three-second page GET wait. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Use the browser timer signature and keep the captured ten-second polls callable across page evaluations. Require the command response and return null on failure of only the subsequent three-second page GET wait. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/workflow-templates.spec.ts",
@@ -22976,7 +22976,7 @@
       "to": [
         "tests/browser/timeline-range.spec.ts"
       ],
-      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width."
+      "note": "Check the expected day after a timeline arrow step, wait for the debounced scroll position and verify the visible center on reload. HTML and SVG elements both expose style. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require a grid with inline CSS before reading the timeline day width. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/stale-copy.test.ts",
@@ -37691,7 +37691,7 @@
       "to": [
         "tests/browser/viewer-dialogs.spec.ts"
       ],
-      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Intercept the Vite asset URLs to exercise paused or unavailable JavaScript on Start. Keep the save shortcut flag nullable until the key event and preserve the defaultPrevented value. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: openFrom's extra detail is { page?: number }, the only one passed, instead of a dictionary of unknown."
     },
     {
       "from": "modules/settings/ui/admin/reports.tsx",
@@ -38112,7 +38112,7 @@
       "to": [
         "tests/browser/database-drop.spec.ts"
       ],
-      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Validate page.create results at both ID reads while keeping the raw command result for deletes."
+      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Validate page.create results at both ID reads while keeping the raw command result for deletes. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/home-scroll-top.spec.ts",
@@ -38305,7 +38305,7 @@
       "to": [
         "tests/browser/checklist-view.spec.ts"
       ],
-      "note": "Wait for fold and delete requests to succeed. Hold a tick request open to verify that both bulk actions stay disabled until the saved row version arrives. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Wait for fold and delete requests to succeed. Hold a tick request open to verify that both bulk actions stay disabled until the saved row version arrives. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/comment-popover.spec.ts",
@@ -38473,7 +38473,7 @@
       "to": [
         "tests/browser/my-tasks-list-move.spec.ts"
       ],
-      "note": "Filter desktop document tasks by the run stamp so tasks from previous runs do not populate empty drop groups. Verify the moved row is draggable again and an empty group appears during the same-group drag before checking that the date stays unchanged. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Filter desktop document tasks by the run stamp so tasks from previous runs do not populate empty drop groups. Verify the moved row is draggable again and an empty group appears during the same-group drag before checking that the date stays unchanged. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/my-tasks-undo.spec.ts",
@@ -38481,7 +38481,7 @@
       "to": [
         "tests/browser/my-tasks-undo.spec.ts"
       ],
-      "note": "Use platform undo and help shortcuts. Check the input value and saved task states to distinguish native text undo from undoing a record or document task. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use platform undo and help shortcuts. Check the input value and saved task states to distinguish native text undo from undoing a record or document task. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/not-found.spec.ts",
@@ -38513,7 +38513,7 @@
       "to": [
         "tests/browser/record-title-typed.spec.ts"
       ],
-      "note": "Check ISO dates in the unfocused title and saved rows while retaining the legacy day.month.year format for editing. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Check ISO dates in the unfocused title and saved rows while retaining the legacy day.month.year format for editing. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/space-icon-image.spec.ts",
@@ -38537,7 +38537,7 @@
       "to": [
         "tests/browser/table-to-database.spec.ts"
       ],
-      "note": "Use the platform undo shortcut to restore the original table after conversion on macOS as well as other desktops. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use the platform undo shortcut to restore the original table after conversion on macOS as well as other desktops. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/task-turn-text.spec.ts",
@@ -41499,7 +41499,7 @@
       "to": [
         "tests/comms-stats.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in comms-stats act input while preserving fields for chat.channel.create, chat.send, workspace.modules and other commands. Validate the string ID with createdResult before reading .id from successful chat.channel.create, page.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful chat.channel.create commands with createdResult before reading it."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Require a string action in comms-stats act input while preserving fields for chat.channel.create, chat.send, workspace.modules and other commands. Validate the string ID with createdResult before reading .id from successful chat.channel.create, page.create responses instead of casting the field. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate the string id returned by successful chat.channel.create commands with createdResult before reading it. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/concurrent-limits.test.ts",
@@ -42101,7 +42101,7 @@
       "to": [
         "tests/my-activity.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Narrow successful activity widget results before checking period, counts and yearly buckets while retaining the invalid-period case."
+      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Narrow successful activity widget results before checking period, counts and yearly buckets while retaining the invalid-period case. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/my-security.test.ts",
@@ -42317,7 +42317,7 @@
       "to": [
         "tests/pages-bulk-large.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use startsWith for literal string checks in place of anchored regular expressions."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use startsWith for literal string checks in place of anchored regular expressions. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/pages-bulk-lock.test.ts",
@@ -42423,7 +42423,7 @@
       "to": [
         "tests/publication-appearance.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use tokenResult to check for a string token in successful share.create results and keep the original object."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use tokenResult to check for a string token in successful share.create results and keep the original object. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/publication-link-icon.test.ts",
@@ -42431,7 +42431,7 @@
       "to": [
         "tests/publication-link-icon.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/publication-preview.test.ts",
@@ -42447,7 +42447,7 @@
       "to": [
         "tests/purge-used-files.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Require a string action in purge-used-files act input while preserving fields for page.delete, page.purge, trash.empty and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. no-fixed-sleep: Checks the upload right after the command: its cleanup runs after the commit, before the command returns."
+      "note": "Use createdResult to verify a string id on row.create results while keeping each original object. Require a string action in purge-used-files act input while preserving fields for page.delete, page.purge, trash.empty and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. no-fixed-sleep: Checks the upload right after the command: its cleanup runs after the commit, before the command returns. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/push-test.test.ts",
@@ -42679,7 +42679,7 @@
       "to": [
         "tests/sidebar-state.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use a guarded spread to include the parent page ID only when supplied. Require a string action in sidebar-state act input while preserving fields for sidebar.state, page.create, page.delete. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/sidebar-tools-pref.test.ts",
@@ -42977,7 +42977,7 @@
       "to": [
         "tests/view-timer.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field values without casts. Require a string action in view-timer act input while preserving fields for time.start, database.update, space.create and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field values without casts. Require a string action in view-timer act input while preserving fields for time.start, database.update, space.create and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/web-clip.test.ts",
@@ -43275,7 +43275,7 @@
       "to": [
         "tests/browser/option-picker.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/pages-to-records.spec.ts",
@@ -43283,7 +43283,7 @@
       "to": [
         "tests/browser/pages-to-records.spec.ts"
       ],
-      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture."
+      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/pdf-annotate.spec.ts",
@@ -43299,7 +43299,7 @@
       "to": [
         "tests/browser/pointer-drag.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/record-property-order.spec.ts",
@@ -43323,7 +43323,7 @@
       "to": [
         "tests/browser/relation-records.spec.ts"
       ],
-      "note": "Read or set the optional __stay property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Return the marker assignment value and keep a missing marker false after a reload."
+      "note": "Read or set the optional __stay property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Return the marker assignment value and keep a missing marker false after a reload. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/restarts.spec.ts",
@@ -43331,7 +43331,7 @@
       "to": [
         "tests/browser/restarts.spec.ts"
       ],
-      "note": "Read or set the optional injected property without an intermediate unknown assertion."
+      "note": "Read or set the optional injected property without an intermediate unknown assertion. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/search.spec.ts",
@@ -43363,7 +43363,7 @@
       "to": [
         "tests/browser/tasks-to-database.spec.ts"
       ],
-      "note": "Check the mapped record against its return type including the string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the bootstrap user ID and name without copying the user."
+      "note": "Check the mapped record against its return type including the string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the bootstrap user ID and name without copying the user. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/timeline-schedule.spec.ts",
@@ -43403,7 +43403,7 @@
       "to": [
         "tests/browser/whiteboard-dark-canvas.spec.ts"
       ],
-      "note": "The canvas fill style is already narrowed to string. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "The canvas fill style is already narrowed to string. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-label-gap.spec.ts",
@@ -43411,7 +43411,7 @@
       "to": [
         "tests/browser/whiteboard-label-gap.spec.ts"
       ],
-      "note": "The path selector infers SVGPathElement. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "The path selector infers SVGPathElement. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-link-records.spec.ts",
@@ -43916,7 +43916,7 @@
       "to": [
         "tests/due-field.test.ts"
       ],
-      "note": "Use contextual typing to check Field values without casts. Require a string action in due-field act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Use contextual typing to check Field values without casts. Require a string action in due-field act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/feature-mcp-tools.test.ts",
@@ -44410,7 +44410,7 @@
       "to": [
         "tests/browser/automations-task.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/calls-view.spec.ts",
@@ -44490,7 +44490,7 @@
       "to": [
         "tests/browser/cross-records.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/dashboard-chart-reader.spec.ts",
@@ -44522,7 +44522,7 @@
       "to": [
         "tests/browser/database-windows.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/domain-wizard.spec.ts",
@@ -44758,7 +44758,7 @@
       "to": [
         "tests/browser/my-tasks-menu.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create, page.import, and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create, page.import, and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/my-tasks-repeat.spec.ts",
@@ -44782,7 +44782,7 @@
       "to": [
         "tests/browser/new-row-instant.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/notebook-audio.spec.ts",
@@ -44816,7 +44816,7 @@
       "to": [
         "tests/browser/notification-format.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -44960,7 +44960,7 @@
       "to": [
         "tests/browser/quick-capture.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/record-links.spec.ts",
@@ -44976,7 +44976,7 @@
       "to": [
         "tests/browser/record-title-id-property.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/relation-navigation.spec.ts",
@@ -45090,7 +45090,7 @@
       "to": [
         "tests/browser/study-ai.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/study-card-actions.spec.ts",
@@ -45106,7 +45106,7 @@
       "to": [
         "tests/browser/study-handwriting.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/study-occlusion.spec.ts",
@@ -45172,7 +45172,7 @@
       "to": [
         "tests/browser/table-mobile-scroll.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Wait for all phone toolbar animations to finish or cancel before measuring the table. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/table-scrollbar-hover.spec.ts",
@@ -45252,7 +45252,7 @@
       "to": [
         "tests/browser/whiteboard-relation-graph.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/workflow-messages-english.spec.ts",
@@ -45260,7 +45260,7 @@
       "to": [
         "tests/browser/workflow-messages-english.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/workspace-library.spec.ts",
@@ -45420,7 +45420,7 @@
       "to": [
         "tests/helpers/affine-fixture.ts"
       ],
-      "note": "Use a guarded spread to include the trash flag on deleted documents."
+      "note": "Use a guarded spread to include the trash flag on deleted documents. no-unsafe-dictionary-type: block props, deltas and table rows are typed as JsonValue (modules/shared/json-value.ts); boxed and raw take JsonValue."
     },
     {
       "from": "tests/home-stats-access.test.ts",
@@ -45518,7 +45518,7 @@
       "to": [
         "tests/browser/form-suggestion-lists.spec.ts"
       ],
-      "note": "Use guarded object spreads for the mobile visitor viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use guarded object spreads for the mobile visitor viewport and touch settings in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/image-selection-touch.spec.ts",
@@ -45584,7 +45584,7 @@
       "to": [
         "tests/browser/whiteboard-ai.spec.ts"
       ],
-      "note": "Use guarded object spreads for the mobile and touch flags in Playwright setup. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Require a string action on forwarded command inputs and keep the payload intact. Derive the board seed command signature from commander. Settle both AI disable operations in teardown so reset failures preserve the whiteboard test outcomes."
+      "note": "Use guarded object spreads for the mobile and touch flags in Playwright setup. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Require a string action on forwarded command inputs and keep the payload intact. Derive the board seed command signature from commander. Settle both AI disable operations in teardown so reset failures preserve the whiteboard test outcomes. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/ai-model-choice.spec.ts",
@@ -45786,7 +45786,7 @@
       "to": [
         "tests/browser/calculations.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/caldav-attendees.spec.ts",
@@ -45932,7 +45932,7 @@
       "to": [
         "tests/browser/content-reports.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/cover-unused.spec.ts",
@@ -46156,7 +46156,7 @@
       "to": [
         "tests/browser/form-suggestions.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/formula-link.spec.ts",
@@ -46188,7 +46188,7 @@
       "to": [
         "tests/browser/group-levels-filters.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/group-order.spec.ts",
@@ -46254,7 +46254,7 @@
       "to": [
         "tests/browser/issue-link-preview.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for all preview card animations to finish or cancel before continuing the checks."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Wait for all preview card animations to finish or cancel before continuing the checks. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/journal-extras.spec.ts",
@@ -46454,7 +46454,7 @@
       "to": [
         "tests/browser/my-tasks-target.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/nested-tags.spec.ts",
@@ -46478,7 +46478,7 @@
       "to": [
         "tests/browser/offline-create-record.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/offline-keep.spec.ts",
@@ -46552,7 +46552,7 @@
       "to": [
         "tests/browser/person-multi.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap user ID before use."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap user ID before use. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/personal-look.spec.ts",
@@ -46688,7 +46688,7 @@
       "to": [
         "tests/browser/record-date-extras.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/record-icon-library.spec.ts",
@@ -46784,7 +46784,7 @@
       "to": [
         "tests/browser/select-option-rename.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/server-restart.spec.ts",
@@ -46868,7 +46868,7 @@
       "to": [
         "tests/browser/subgroups.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/subtasks.spec.ts",
@@ -47022,7 +47022,7 @@
       "to": [
         "tests/browser/timeline-outline.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the SVG hit paths from the timeline path selector before indexing."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the SVG hit paths from the timeline path selector before indexing. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/timeline-setup.spec.ts",
@@ -47078,7 +47078,7 @@
       "to": [
         "tests/browser/whiteboard-455-draw.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-455-pdf.spec.ts",
@@ -47094,7 +47094,7 @@
       "to": [
         "tests/browser/whiteboard-connect.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-diagrams.spec.ts",
@@ -47110,7 +47110,7 @@
       "to": [
         "tests/browser/whiteboard-docks.spec.ts"
       ],
-      "note": "Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-facilitation.spec.ts",
@@ -47118,7 +47118,7 @@
       "to": [
         "tests/browser/whiteboard-facilitation.spec.ts"
       ],
-      "note": "Give the Playwright command and post helpers a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command and post helpers a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-menu-keys.spec.ts",
@@ -47126,7 +47126,7 @@
       "to": [
         "tests/browser/whiteboard-menu-keys.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-page-cards.spec.ts",
@@ -47134,7 +47134,7 @@
       "to": [
         "tests/browser/whiteboard-page-cards.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-racks.spec.ts",
@@ -47150,7 +47150,7 @@
       "to": [
         "tests/browser/whiteboard-snapping.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-style-bar.spec.ts",
@@ -47158,7 +47158,7 @@
       "to": [
         "tests/browser/whiteboard-style-bar.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard-text-fit.spec.ts",
@@ -47166,7 +47166,7 @@
       "to": [
         "tests/browser/whiteboard-text-fit.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/browser/whiteboard.spec.ts",
@@ -49370,7 +49370,7 @@
       "to": [
         "tests/processes.test.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for bus messages (limit, presence, a later message) instead of fixed pauses."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. no-fixed-sleep: Waits for bus messages (limit, presence, a later message) instead of fixed pauses. no-unsafe-dictionary-type: worker events have their fields (payload, origin, code, respawned) instead of an index signature of unknown."
     },
     {
       "from": "tests/proxy-auth-peer.test.ts",
@@ -49707,7 +49707,7 @@
       "to": [
         "tests/discovery-panels-prefs.test.ts"
       ],
-      "note": "Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles)."
+      "note": "Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/draw-block-actions.test.ts",
@@ -49775,7 +49775,7 @@
       "to": [
         "tests/swr-cache.test.ts"
       ],
-      "note": "Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type."
+      "note": "Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/timeline-scale.test.ts",
@@ -50106,7 +50106,7 @@
       "to": [
         "tests/browser/import-bookstack.spec.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/helpers/fake-redis.ts",
@@ -50735,7 +50735,7 @@
       "to": [
         "tests/publication-auto.test.ts"
       ],
-      "note": "Check that page.create and page.duplicate return a string id with createdResult before using the new page."
+      "note": "Check that page.create and page.duplicate return a string id with createdResult before using the new page. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
     },
     {
       "from": "tests/workflows-logic.test.ts",
@@ -76366,7 +76366,7 @@
       "to": [
         "tests/node-web-storage.test.ts"
       ],
-      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void."
+      "note": "Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: the targets are typed with the localStorage property they have instead of a dictionary of unknown."
     },
     {
       "from": "tests/browser/android-typing.spec.ts",
@@ -76423,6 +76423,54 @@
         "tests/browser/unconfirmed-deletion.spec.ts"
       ],
       "note": "no-fixed-sleep: Waits for expect.poll (tests/browser/frame-signals.ts) instead of fixed pauses."
+    },
+    {
+      "from": "tests/browser/board-add-group.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/board-add-group.spec.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+    },
+    {
+      "from": "tests/browser/instance-ai.ts",
+      "names": [],
+      "to": [
+        "tests/browser/instance-ai.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+    },
+    {
+      "from": "tests/browser/setup-wizards.ts",
+      "names": [],
+      "to": [
+        "tests/browser/setup-wizards.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+    },
+    {
+      "from": "tests/browser/whiteboard-455-tables.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-455-tables.spec.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+    },
+    {
+      "from": "tests/browser/workspace-modules.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workspace-modules.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+    },
+    {
+      "from": "tests/helpers/pdf-links.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/pdf-links.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: link and outline dictionaries use pdf-lib's own literal type (the dict of PDFContext.stream) instead of unknown with casts to never."
     }
   ]
 }

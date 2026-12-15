@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-tests-"));
 const { all, one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -24,7 +25,7 @@ const wid = await createWorkspace(owner.id, "Large selection", true);
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
   createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId })).id;
-const bulk = async (operation: string, pageIds: string[], extra: Record<string, unknown> = {}) =>
+const bulk = async (operation: string, pageIds: string[], extra: Record<string, JsonValue | undefined> = {}) =>
   (await command(owner, { action: "pages.bulk", workspaceId: wid, operation, pageIds, ...extra })) as { count: number; created: string[] };
 // Generous against a slow CI machine: before #675 moving 1000 pages took
 // about 8 s and duplicating them over 30 s; now about 1–2 s each on SQLite.

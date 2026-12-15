@@ -10,6 +10,7 @@ import type { Field, Identity } from "../modules/shared/types";
 import { doneRule, dueField, guessDueField, writableDueField, type DatabaseSettings } from "../modules/database-model/database-settings-schema";
 import { parseCapture, type CaptureProperty } from "../modules/database-model/capture-parse";
 import { createdResult } from "./helpers/created-result";
+import type { JsonValue } from "../modules/shared/json-value";
 
 const date = (id: string, name: string): Field => ({ id, name, type: "date" });
 const select = (id: string, name: string, options: string[]): Field => ({ id, name, type: "select", options });
@@ -120,7 +121,7 @@ await act({
 });
 await act({ action: "row.create", pageId, cells: { title: "Bon cadeau", state: "Actif", who: me.id, buy: "2020-01-01", end: "2099-12-31" } });
 await act({ action: "row.create", pageId, cells: { title: "Bon utilisé", state: "Fermé", who: me.id, buy: "2020-01-01", end: "2020-06-01" } });
-const settings = async (patch: Record<string, unknown>) => await act({ action: "database.settings", pageId, settings: patch });
+const settings = async (patch: Record<string, JsonValue | undefined>) => await act({ action: "database.settings", pageId, settings: patch });
 const dueOf = async () => (await crossRecords(me, wid, {})).records.map((r) => [r.title, r.due]);
 const widgetDue = async () => (await myRecordTasks(me, () => true)).map((t) => [t.text, t.due]);
 

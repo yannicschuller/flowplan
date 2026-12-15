@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #463: in an empty database with an ID property (prefix ABC) and a checkbox,
 // a new record's title typed in the record dialog went back to "Neuer
@@ -75,7 +76,7 @@ for (const [label, title, withCheck] of [
       .poll(async () => {
         const data = await read();
         const titleId = data.database.fields[0].id;
-        return data.rows.map((r: { cells: Record<string, unknown> }) => r.cells[titleId]);
+        return data.rows.map((r: { cells: Record<string, JsonValue | undefined> }) => r.cells[titleId]);
       })
       .toEqual([title]);
     const data = await read();

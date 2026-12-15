@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The selection's style bar on a narrow board (modules/whiteboards/ui/
 // whiteboard.tsx, modules/whiteboards/whiteboard-style-bar.ts): wrapped to two or three
@@ -37,7 +38,7 @@ async function setup(page: Page) {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const before = Y.encodeStateVector(ydoc);
-  const add = (props: Record<string, unknown>) => {
+  const add = (props: Record<string, JsonValue | undefined>) => {
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     ydoc.getMap("items").set(randomUUID(), map);

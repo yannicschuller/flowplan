@@ -10,6 +10,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-link-icon-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one } = await import("../modules/platform/db");
@@ -29,7 +30,7 @@ const owner = await user("owner"),
   space = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string) =>
   createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title })).id;
-const publish = (pageId: string, extra: Record<string, unknown> = {}) =>
+const publish = (pageId: string, extra: Record<string, JsonValue | undefined> = {}) =>
   command(owner, { action: "page.publish", pageId, enabled: true, includeChildren: false, ...extra });
 const linkIcon = async (pageId: string) => (await publicationSettings(pageId)).externalLinkIcon;
 

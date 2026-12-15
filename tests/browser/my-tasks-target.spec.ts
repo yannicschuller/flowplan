@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { withTaskFilters } from "./my-tasks-filters";
 import { bootstrapId } from "../helpers/bootstrap-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Where "Aufgabe hinzufügen" of My tasks writes (#457,
 // modules/tasks/my-task-target.ts): the chip at the end of the field switches from
@@ -51,7 +52,7 @@ test("Aufgabe hinzufügen writes into the chosen task database, and back to the 
     await expect(record).toBeVisible({ timeout: 15_000 });
     await expect(record).toContainText(name);
     const rows = await (await page.request.get(`/api/pages/${db.id}`)).json();
-    const row = (rows.rows as { cells: Record<string, unknown> }[]).find((r) => r.cells.title === text);
+    const row = (rows.rows as { cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === text);
     expect(row?.cells.assignee).toBe(boot.user.id);
     expect(["Nicht begonnen", "Not started"]).toContain(row?.cells.status);
 

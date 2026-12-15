@@ -2,13 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
 import { boardView } from "./whiteboard-ui";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #942 on the whiteboard: snapping can be switched off in the view menu
 // (remembered) and Alt turns it off for one gesture; resizing snaps too; a
 // connector end being drawn shows the element it will attach to and where.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-type Item = Record<string, unknown> & { id: string };
+type Item = Record<string, JsonValue | undefined> & { id: string };
 async function setup(page: Page, title: string, items: Item[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -41,7 +42,7 @@ async function stored(page: Page, boardId: string, id: string): Promise<Item | u
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const value = ydoc.getMap<Y.Map<unknown>>("items").get(id);
-  return value ? { ...(value.toJSON() as Record<string, unknown>), id } : undefined;
+  return value ? { ...(value.toJSON() as Record<string, JsonValue | undefined>), id } : undefined;
 }
 // Opens the board with world (0, 0) at the canvas's top left corner.
 async function open(page: Page, boardId: string) {

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Renaming an option in the property editor carries the records (and the
 // view's filter) to the new name; writing an existing name merges. Both are
@@ -59,7 +60,7 @@ test("renaming a select option keeps its records and filters", async ({ page }, 
     return page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
   };
   const confirm = page.getByRole("group", { name: "Vorhandene Einträge anpassen?" });
-  const cells = async (rowId: string) => ((await read(db.id)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === rowId)?.cells;
+  const cells = async (rowId: string) => ((await read(db.id)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === rowId)?.cells;
 
   // A rename in place: "In Arbeit" → "In Bearbeitung".
   let dialog = await edit("Status");

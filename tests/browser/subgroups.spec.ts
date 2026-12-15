@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 test("tables and lists nest subgroups that collapse, create and move entries on both levels", async ({
   page,
@@ -147,7 +148,7 @@ test("tables and lists nest subgroups that collapse, create and move entries on 
     .poll(async () =>
       (await read()).rows
         .filter((r: { id: string }) => !ids.includes(r.id))
-        .map((r: { cells: Record<string, unknown> }) => [
+        .map((r: { cells: Record<string, JsonValue | undefined> }) => [
           r.cells.status,
           r.cells.prio,
         ]),
@@ -328,7 +329,7 @@ test("board swimlanes group cards by a second property and move them across both
     .poll(async () =>
       (await read()).rows
         .filter((r: { id: string }) => !ids.includes(r.id))
-        .map((r: { cells: Record<string, unknown> }) => [
+        .map((r: { cells: Record<string, JsonValue | undefined> }) => [
           r.cells.status,
           r.cells.team,
         ]),

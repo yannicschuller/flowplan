@@ -1,4 +1,5 @@
 import { test, type APIRequestContext } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The instance's AI settings (Administration → KI, modules/ai/settings.ts) are
 // one row for the whole server, and the files of a worker share their
@@ -9,12 +10,12 @@ import { test, type APIRequestContext } from "@playwright/test";
 // test then ends with the settings it found, passed or failed, whatever the
 // order of the files.
 export function keepInstanceAi() {
-  let saved: Record<string, unknown> | null = null;
+  let saved: Record<string, JsonValue | undefined> | null = null;
   test.beforeEach(async ({ playwright, baseURL }) => {
     saved = await withAdmin(playwright.request, baseURL!, async (request) => {
       const response = await request.get("/api/ai/admin");
       if (!response.ok()) throw new Error(`KI-Einstellungen nicht lesbar: ${await response.text()}`);
-      return (await response.json()).settings as Record<string, unknown>;
+      return (await response.json()).settings as Record<string, JsonValue | undefined>;
     });
   });
   test.afterEach(async ({ playwright, baseURL }) => {

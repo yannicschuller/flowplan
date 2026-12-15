@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #770: the whiteboard's menus – shapes, arrange, auto layout – take the
 // arrow keys, Home and End, close on Escape and give the focus back to
@@ -23,7 +24,7 @@ async function setup(page: Page) {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const before = Y.encodeStateVector(ydoc);
-  const add = (props: Record<string, unknown>) => {
+  const add = (props: Record<string, JsonValue | undefined>) => {
     const id = randomUUID();
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);

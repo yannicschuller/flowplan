@@ -18,6 +18,7 @@ import { clusterConfigProblems, clusterMode, requireClusterConfig } from "../mod
 import { RedisClient, encodeCommand, parseReply, parseRedisUrl } from "../modules/platform/cluster/redis";
 import { createPostgresDb, postgresPrepare, postgresTimeouts } from "../modules/platform/db-driver/postgres";
 import { postgresSchema, postgresSessionUrl } from "../modules/platform/db-driver/context";
+import type { JsonValue } from "../modules/shared/json-value";
 
 const fake = process.env.FLOWPLAN_TEST_REDIS_URL ? null : await startFakeRedis();
 const redisUrl = process.env.FLOWPLAN_TEST_REDIS_URL || fake!.url;
@@ -179,10 +180,10 @@ test("the Redis client: commands, pub/sub, and a reconnect after the connection 
 
 type Instance = {
   child: ChildProcessWithoutNullStreams;
-  messages: Record<string, unknown>[];
+  messages: Record<string, JsonValue | undefined>[];
   leader: boolean;
-  send: (command: Record<string, unknown>) => Promise<Record<string, unknown>>;
-  waitFor: (pred: (m: Record<string, unknown>) => boolean, ms?: number) => Promise<Record<string, unknown>>;
+  send: (command: Record<string, JsonValue | undefined>) => Promise<Record<string, JsonValue | undefined>>;
+  waitFor: (pred: (m: Record<string, JsonValue | undefined>) => boolean, ms?: number) => Promise<Record<string, JsonValue | undefined>>;
 };
 const instances: Instance[] = [];
 after(() => {

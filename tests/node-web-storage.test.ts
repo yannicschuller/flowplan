@@ -6,7 +6,7 @@ import { quietUnconfiguredLocalStorage, storageFileGiven } from "../modules/plat
 
 const nodeLike = () => {
   let reads = 0;
-  const target: Record<string, unknown> = {};
+  const target: { localStorage?: unknown } = {};
   Object.defineProperty(target, "localStorage", {
     configurable: true,
     enumerable: true,
@@ -31,7 +31,7 @@ test("with --localstorage-file, or a value someone set, nothing changes", () => 
   assert.equal(quietUnconfiguredLocalStorage(target, true), false);
   assert.equal(target.localStorage, undefined);
   assert.equal(reads(), 1);
-  const plain: Record<string, unknown> = { localStorage: { getItem: () => null } };
+  const plain: { localStorage?: unknown } = { localStorage: { getItem: () => null } };
   assert.equal(quietUnconfiguredLocalStorage(plain, false), false);
   assert.equal(typeof plain.localStorage, "object");
   assert.equal(quietUnconfiguredLocalStorage({}, false), false);

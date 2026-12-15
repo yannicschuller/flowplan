@@ -3,6 +3,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // "Inhalt melden" (modules/publishing/content-reports.ts) end to end: a visitor without an
 // account reports a published page from the link in its footer and gets
@@ -124,7 +125,7 @@ test("report a published page, the administrator ends the publication, the owner
   // The owner got the statement of reasons; the report is closed without the notifier's data.
   const d = database();
   const notice = d.prepare("SELECT subtype,params FROM notifications WHERE user_id=? AND kind='security' AND subtype='content_restricted' AND params LIKE ?").get(boot.user.id, `%${reference}%`) as { subtype: string; params: string } | undefined;
-  const report = d.prepare("SELECT status,decision,note,notifier_name,notifier_email FROM content_reports WHERE reference=?").get(reference) as Record<string, unknown>;
+  const report = d.prepare("SELECT status,decision,note,notifier_name,notifier_email FROM content_reports WHERE reference=?").get(reference) as Record<string, JsonValue | undefined>;
   d.close();
   expect(notice?.subtype).toBe("content_restricted");
   expect(JSON.parse(notice!.params)).toMatchObject({ reason: "copyright", page: title, ref: reference, note: "Bilder ohne Nutzungsrecht.", action: "publication" });

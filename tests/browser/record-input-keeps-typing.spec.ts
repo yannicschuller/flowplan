@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // What was typed stays: Escape in a record's title or a property closes the
 // dialog and keeps the text, Enter in a number cell saves it, and a
@@ -39,7 +40,7 @@ async function setup(page: Page, name: string) {
     ],
     views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
-  const rows = async () => (await read()).rows as { id: string; cells: Record<string, unknown> }[];
+  const rows = async () => (await read()).rows as { id: string; cells: Record<string, JsonValue | undefined> }[];
   return { db, command, rows };
 }
 

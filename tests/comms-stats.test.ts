@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import { tcpAddress } from "./helpers/tcp-address";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-comms-stats-"));
 delete process.env.FLOWPLAN_METRICS;
@@ -38,7 +39,7 @@ async function account(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, any>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, JsonValue | undefined>;
 const dayRow = async (day: string) => await one<Record<string, number>>("SELECT * FROM metrics_comms_day WHERE day=?", day);
 const today = () => metrics.localDay(Date.now());
 
@@ -258,7 +259,7 @@ test("the answer: administrators only, numbers only", async () => {
         if (v === null || typeof v === "number" || typeof v === "boolean") return;
         if (typeof v === "string") return assert.match(v, /^(\d{4}-\d{2}(-\d{2})?|total|day|week|month|none|google|own|off|local|external|\d+\.\d+\.\d+)$/, `${path}: ${v}`);
         if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${path}[${i}]`));
-        for (const [k, x] of Object.entries(v as Record<string, unknown>)) walk(x, `${path}.${k}`);
+        for (const [k, x] of Object.entries(v as Record<string, JsonValue | undefined>)) walk(x, `${path}.${k}`);
       };
       walk(answer, "answer");
     }

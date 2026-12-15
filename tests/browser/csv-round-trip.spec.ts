@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // A database exported as CSV and imported again keeps its values: the
 // apostrophe before formula-like text comes off, and a tag with a comma in
@@ -51,14 +52,14 @@ test("CSV export and import round-trip formula-like text and tags with commas", 
 
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "Dienste.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const rows = async () =>
-    ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => ({
+    ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => ({
       [title]: r.cells[title],
       schicht: r.cells.schicht ?? [],
     }));
   await expect.poll(async () => (await rows()).length).toBe(6);
   // Every column has its property: no mapping step was asked (#779).
   await expect(page.getByRole("dialog", { name: "Spalten zuordnen" })).toHaveCount(0);
-  const sorted = (list: Record<string, unknown>[]) => list.map((r) => JSON.stringify(r)).sort();
+  const sorted = (list: Record<string, JsonValue | undefined>[]) => list.map((r) => JSON.stringify(r)).sort();
   expect(sorted(await rows())).toEqual(sorted([...values, ...values]));
   // No tags split off the one with a comma.
   const tags = ((await (await page.request.get("/api/bootstrap")).json()).taxonomy.tags as { name: string }[]).map((t) => t.name);

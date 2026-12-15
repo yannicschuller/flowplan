@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Spreadsheets as databases, part two (#779): "Datei hochladen …" in "Neue
 // Seite" with the kind "Datenbank" turns a .csv or .xlsx into a database
@@ -47,7 +48,7 @@ const dismissWelcome = async (page: Page) => {
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 };
 const openedPage = (page: Page) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("page");
-type Data = { page: { title: string; parent_id: string | null; space_id: string; kind: string }; database: { fields: { id: string; name: string; type: string }[] }; rows: { cells: Record<string, unknown> }[] };
+type Data = { page: { title: string; parent_id: string | null; space_id: string; kind: string }; database: { fields: { id: string; name: string; type: string }[] }; rows: { cells: Record<string, JsonValue | undefined> }[] };
 const pageData = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()) as Data;
 
 test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database that opens; the sheet asked for", async ({ page }, info) => {

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
 import { boardInsert, boardView } from "./whiteboard-ui";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The right-docked panels of a whiteboard (#722): frames, the shape library
 // and planning poker share the right edge – opening one closes the others;
@@ -26,7 +27,7 @@ test("the right-docked whiteboard panels are mutually exclusive", async ({ page 
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
   const before = Y.encodeStateVector(doc);
   const key = randomUUID();
-  const add = (id: string, props: Record<string, unknown>) => {
+  const add = (id: string, props: Record<string, JsonValue | undefined>) => {
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     doc.getMap("items").set(id, map);
@@ -54,7 +55,7 @@ test("the right-docked whiteboard panels are mutually exclusive", async ({ page 
   await expect(library).toHaveCount(0);
 
   // An estimation starts (here from another person): poker takes the edge.
-  const api = (body: Record<string, unknown>) => page.request.post(`/api/whiteboards/${board.id}/facilitation`, { headers: { origin }, data: body });
+  const api = (body: Record<string, JsonValue | undefined>) => page.request.post(`/api/whiteboards/${board.id}/facilitation`, { headers: { origin }, data: body });
   expect((await api({ action: "estimate.start", items: [key], deck: { kind: "tshirt", values: ["XS", "S", "M", "L", "XL"] } })).ok()).toBe(true);
   await expect(poker).toBeVisible({ timeout: 15_000 });
   await expect(frames).toHaveCount(0);

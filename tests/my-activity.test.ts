@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
+import type { JsonValue } from "../modules/shared/json-value";
 
 // "My activity" on the start page (#114, modules/home/my-activity.ts): pages the
 // person created and edited per week, month or year, from what Flowplan
@@ -163,7 +164,7 @@ test("the widget on the start page and its period, kept in its settings", async 
   await clean();
   const fresh = await account("mine-new");
   await run("INSERT INTO members VALUES(?,?,?)", wid, fresh.id, "editor");
-  const ask = async (user: Identity, config: Record<string, unknown>) =>
+  const ask = async (user: Identity, config: Record<string, JsonValue | undefined>) =>
     (await withContentLocale("en", async () => await homeData(user, { workspaceId: wid, today: TODAY, zone: "Europe/Berlin", widgets: [{ id: "mine", kind: "myActivity", config }] }))).widgets[0];
   // A new account: zeros, which the widget shows as its empty state.
   const empty = await ask(fresh, {});

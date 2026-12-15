@@ -9,7 +9,9 @@
 //   outline: Kapitel 1 (p. 1) > Abschnitt 1.1 (p. 2, /XYZ); Kapitel 2
 //           (named, p. 2); Anhang (no destination) > Anhang A (p. 3);
 //           Extern (only a URL) – dropped
-import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString, StandardFonts } from "pdf-lib";
+import { PDFArray, type PDFContext, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFNumber, PDFRef, PDFString, StandardFonts } from "pdf-lib";
+
+type PdfFields = NonNullable<Parameters<PDFContext["stream"]>[1]>;
 
 // The link areas on page 1, in PDF points (bottom left origin).
 export const LINK_RECTS = {
@@ -35,9 +37,9 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
     for (const v of rest) arr.push(v === null ? PDFNull : typeof v === "number" ? PDFNumber.of(v) : PDFName.of(v));
     return arr;
   };
-  const annot = (rect: number[], fields: Record<string, unknown>) =>
-    ctx.register(ctx.obj({ Type: "Annot", Subtype: "Link", Rect: rect, Border: [0, 0, 0], ...fields } as never));
-  const action = (fields: Record<string, unknown>) => ctx.obj(fields as never);
+  const annot = (rect: number[], fields: PdfFields) =>
+    ctx.register(ctx.obj({ Type: "Annot", Subtype: "Link", Rect: rect, Border: [0, 0, 0], ...fields }));
+  const action = (fields: PdfFields) => ctx.obj(fields);
 
   // Named destinations.
   const names = ctx.obj({}) as PDFDict;
@@ -75,7 +77,7 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
   const build = (level: Item[], parent: PDFRef): PDFRef[] => {
     const refs = level.map(() => ctx.nextRef());
     level.forEach((item, i) => {
-      const dict: Record<string, unknown> = { Title: PDFHexString.fromText(item.title), Parent: parent };
+      const dict: PdfFields = { Title: PDFHexString.fromText(item.title), Parent: parent };
       if (item.dest) dict.Dest = item.dest;
       if (item.uri) dict.A = action({ S: "URI", URI: PDFString.of(item.uri) });
       if (i > 0) dict.Prev = refs[i - 1];
@@ -86,7 +88,7 @@ export async function linkedPdf({ pages = 3, extraLinks = 0, extraOutline = 0 }:
         dict.Last = kids[kids.length - 1];
         dict.Count = kids.length;
       }
-      ctx.assign(refs[i], ctx.obj(dict as never));
+      ctx.assign(refs[i], ctx.obj(dict));
     });
     return refs;
   };

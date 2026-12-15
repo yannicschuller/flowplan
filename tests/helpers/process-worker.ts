@@ -16,7 +16,7 @@ process.env.FLOWPLAN_DATA_DIR ??= mkdtempSync(join(tmpdir(), "flowplan-processes
 process.env.NEXT_RUNTIME = "nodejs";
 process.env.NEXT_MANUAL_SIG_HANDLE = "1";
 const index = Number(process.env.FLOWPLAN_PROCESS_INDEX);
-const say = (event: Record<string, unknown>) => process.stdout.write(`${JSON.stringify({ index, ...event })}\n`);
+const say = (event: { event: string; payload?: unknown; origin?: string; code?: number; respawned?: boolean }) => process.stdout.write(`${JSON.stringify({ index, ...event })}\n`);
 
 if (process.env.FAIL_PRIMARY === "1" && index === 1) {
   say({ event: "failing" });

@@ -10,6 +10,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -101,7 +102,7 @@ export async function notionMock(token: string) {
     return option.color;
   }
   const emptyValue = (schema: Json) => {
-    const empty: Record<string, unknown> = { title: [], rich_text: [], select: null, multi_select: [], files: [], relation: [], checkbox: false };
+    const empty: Record<string, JsonValue | undefined> = { title: [], rich_text: [], select: null, multi_select: [], files: [], relation: [], checkbox: false };
     return { id: schema.id, type: schema.type, [schema.type]: schema.type in empty ? empty[schema.type] : null };
   };
   function schemaProperty(name: string, config: Json, id = name === "title" ? "title" : randomUUID().slice(0, 4)) {

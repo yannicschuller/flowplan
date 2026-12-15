@@ -3,6 +3,7 @@
 // cut in "fixed" (and on elements from before), and 6 px fonts.
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // Screenshots for the issue, when asked for (SHOTS=<folder>, SHOTS_SCHEME=dark).
@@ -12,7 +13,7 @@ const shot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}-${scheme}.png` });
 };
 
-type Seed = Record<string, unknown> & { id: string };
+type Seed = Record<string, JsonValue | undefined> & { id: string };
 async function setup(page: Page, title: string, items: Seed[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -37,7 +38,7 @@ async function setup(page: Page, title: string, items: Seed[]) {
   return board;
 }
 const LONG = "I have so much to say and I don't know what else to say but I hope I can say it all in this little box before it ends.";
-const rect = (id: string, x: number, extra: Record<string, unknown> = {}): Seed => ({
+const rect = (id: string, x: number, extra: Record<string, JsonValue | undefined> = {}): Seed => ({
   id,
   type: "shape",
   shape: "rectangle",

@@ -2,6 +2,7 @@ import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -214,7 +215,7 @@ async function templateWithProperties(page: Page) {
     ["Person", "person"],
   ];
   const ids: string[] = [];
-  const values: Record<string, unknown> = {};
+  const values: Record<string, JsonValue | undefined> = {};
   for (const [name, type, options] of kinds) {
     const { id } = await command({ action: "property.save", workspaceId: boot.workspace.id, name: `${name} ${stamp}`, type, ...(!!options && { options }) });
     ids.push(id);

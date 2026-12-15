@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Workshop facilitation with two people: private mode, planning poker,
 // timer music and "Alle zu mir holen" (modules/whiteboards/ui/facilitation.tsx).
@@ -30,7 +31,7 @@ test("two people: private brainstorming, planning poker, gathering and timer mus
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
   const before = Y.encodeStateVector(doc);
-  const add = (props: Record<string, unknown>) => {
+  const add = (props: Record<string, JsonValue | undefined>) => {
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     doc.getMap("items").set(randomUUID(), map);
@@ -159,7 +160,7 @@ test("phone: the private mode banner and the estimation panel fit the screen", a
   for (const [k, v] of Object.entries({ type: "sticky", x: 0, y: 0, w: 180, h: 180, z: 1, text: "Suche" })) map.set(k, v);
   doc.getMap("items").set(key, map);
   await post({ action: "whiteboard.sync", pageId: board.id, generation: data.whiteboard.generation, update: Buffer.from(Y.encodeStateAsUpdate(doc)).toString("base64") });
-  const api = (body: Record<string, unknown>) => page.request.post(`/api/whiteboards/${board.id}/facilitation`, { headers: { origin }, data: body });
+  const api = (body: Record<string, JsonValue | undefined>) => page.request.post(`/api/whiteboards/${board.id}/facilitation`, { headers: { origin }, data: body });
   expect((await api({ action: "private.start" })).ok()).toBe(true);
   expect((await api({ action: "estimate.start", items: [key], deck: { kind: "tshirt", values: ["XS", "S", "M", "L", "XL"] } })).ok()).toBe(true);
   await page.goto(`/#page=${board.id}`);

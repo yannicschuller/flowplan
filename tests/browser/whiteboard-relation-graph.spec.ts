@@ -1,6 +1,7 @@
 import { boardInsert } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // "Relationen als Diagramm" (#1073, #1075, #1076): a family database with
 // Eltern ⇄ Kinder and Partner; the board gets the records as live cards
@@ -36,7 +37,7 @@ async function setup(page: Page) {
   });
   d = await database();
   await command({ action: "database.update", pageId: people.id, version: d.version, views: d.views, fields: d.fields, relation: { fieldId: "parents", enabled: true, name: "Kinder", targetVersion: d.version } });
-  const row = async (cells: Record<string, unknown>) => createdResult(await command({ action: "row.create", pageId: people.id, cells })).id;
+  const row = async (cells: Record<string, JsonValue | undefined>) => createdResult(await command({ action: "row.create", pageId: people.id, cells })).id;
   const oma = await row({ title: "Oma" });
   const opa = await row({ title: "Opa", partner: [oma] });
   const anna = await row({ title: "Anna", parents: [oma, opa] });

@@ -30,10 +30,12 @@
 import { createHash } from "node:crypto";
 import dns from "node:dns";
 import { syncBuiltinESMExports } from "node:module";
+import type { SQLOutputValue } from "node:sqlite";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Identity } from "../../modules/shared/types";
 import { inRequestScope } from "./next-request";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // ---- Randomness ----
 
@@ -398,7 +400,7 @@ export async function createWorld(root: string): Promise<World> {
   const wsB = await seed.createWorkspace(actors.outsider.user.id, "Fuzz B");
   const teamA = (await api.bootstrap(owner, wsA)).spaces[0].id;
   const teamB = (await api.bootstrap(actors.outsider.user, wsB)).spaces[0].id;
-  const cmd = async (user: Identity, input: Record<string, unknown>) => (await api.command(user, input)) as { id: string };
+  const cmd = async (user: Identity, input: Record<string, JsonValue | undefined>) => (await api.command(user, input)) as { id: string };
   const privateA = (await cmd(owner, { action: "space.create", workspaceId: wsA, name: "Owner private", private: true })).id;
   const page = async (user: Identity, ws: string, space: string, title: string, kind = "document") => (await cmd(user, { action: "page.create", workspaceId: ws, spaceId: space, title, kind })).id;
   const doc = await page(owner, wsA, teamA, "Doc A");
@@ -503,13 +505,13 @@ async function restoreActors(world: World) {
 
 const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 const VOLATILE = /updated_at|viewed|accessed|last_|_at$|position/;
-const stable = (rows: Record<string, unknown>[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !VOLATILE.test(k) || k === "deleted_at")));
+const stable = (rows: Record<string, SQLOutputValue | undefined>[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !VOLATILE.test(k) || k === "deleted_at")));
 
 // What `role` must not change in workspace A, per table (hashed).
 export async function protectedState(world: World, role: Role): Promise<Record<string, string>> {
   const { all } = modules!.db;
   const { wsA, actors } = world;
-  const state: Record<string, unknown> = {};
+  const state: Record<string, Record<string, SQLOutputValue | undefined>[]> = {};
   state.workspace = await all("SELECT * FROM workspaces WHERE id=?", wsA);
   state.members = await all("SELECT workspace_id,user_id,role FROM members WHERE workspace_id=? ORDER BY user_id", wsA);
   state.guests = await all("SELECT * FROM workspace_guests WHERE workspace_id=? ORDER BY user_id", wsA);
@@ -539,7 +541,7 @@ export async function inconsistencies(): Promise<string[]> {
   const { all } = modules!.db;
   const problems: string[] = [];
   const check = async (what: string, sql: string) => {
-    const rows = await all<Record<string, unknown>>(sql);
+    const rows = await all<Record<string, SQLOutputValue | undefined>>(sql);
     if (rows.length) problems.push(`${what}: ${JSON.stringify(rows.slice(0, 3))}`);
   };
   await check("page whose parent is in another workspace", "SELECT p.id,p.parent_id FROM pages p JOIN pages q ON q.id=p.parent_id WHERE q.workspace_id<>p.workspace_id");
@@ -885,7 +887,7 @@ export async function fuzzCommands(world: World, options: RunOptions): Promise<R
       const pollution = polluted();
       if (pollution) {
         report({ kind: "prototype-pollution", role, target: spec.action, payload: payload.text, status: answer.status, detail: pollution });
-        for (const key of Object.getOwnPropertyNames(Object.prototype)) if (!PROTOTYPE.split(",").includes(key)) delete (Object.prototype as Record<string, unknown>)[key];
+        for (const key of Object.getOwnPropertyNames(Object.prototype)) if (!PROTOTYPE.split(",").includes(key)) delete (Object.prototype as Record<string, JsonValue | undefined>)[key];
       }
       // A write the role forbids (only answers that claim success can write;
       // a refused one must not have either – checked the same way).
@@ -1043,7 +1045,7 @@ async function phoneOf(world: World, role: Role) {
     await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", world.wsA, uid);
     world.guests.push(uid);
     // The guest's grants, copied (the shared page may be gone by now).
-    for (const grant of await modules!.db.all<Record<string, unknown>>("SELECT * FROM grants WHERE user_id=?", world.actors.guest.user.id)) {
+    for (const grant of await modules!.db.all<Record<string, SQLOutputValue | undefined>>("SELECT * FROM grants WHERE user_id=?", world.actors.guest.user.id)) {
       const row = { ...grant, user_id: uid };
       await run(`INSERT INTO grants(${Object.keys(row).join(",")}) VALUES(${Object.keys(row).map(() => "?").join(",")}) ON CONFLICT DO NOTHING`, ...Object.values(row));
     }

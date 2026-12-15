@@ -3,6 +3,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Administration → Überwachung → Neustarts (modules/settings/ui/admin/
 // monitoring-restarts.tsx): the restart history the server keeps in
@@ -31,7 +32,7 @@ async function signInAdmin(page: Page) {
 }
 
 const GB = 1024 ** 3;
-const heartbeat = (over: Record<string, unknown>) =>
+const heartbeat = (over: Record<string, JsonValue | undefined>) =>
   JSON.stringify({ v: 1, key: "flowplan-1", run: "a1b2c3", instance: "flowplan-1", host: "flowplan-1", pid: 1, version: "0.9.9", rss: 0.6 * GB, heapUsed: 0.3 * GB, heapTotal: 0.4 * GB, heapLimit: 2 * GB, external: 0, memLimit: GB, memCurrent: 0.97 * GB, memWorkingSet: 0.95 * GB, oomKills: 0, ...over });
 const HTML_LINE = '2026-11-18T13:59:58.000Z [err] <img src=x onerror="window.injected=1"> <b>not bold</b>';
 

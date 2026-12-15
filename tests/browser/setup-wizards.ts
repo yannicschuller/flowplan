@@ -8,12 +8,13 @@ import { expect, type Browser, type BrowserContext, type Page } from "@playwrigh
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 export const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 export const shots = process.env.SETUP_WIZARD_SHOTS || "";
 
 export type Device = { id: string; width: number; height: number };
-export async function adminContext(browser: Browser, label: string, device: Device = { id: "desktop", width: 1440, height: 900 }, colorScheme: "light" | "dark" = "light"): Promise<{ context: BrowserContext; page: Page; command: (data: Record<string, unknown>) => Promise<Record<string, unknown>> }> {
+export async function adminContext(browser: Browser, label: string, device: Device = { id: "desktop", width: 1440, height: 900 }, colorScheme: "light" | "dark" = "light"): Promise<{ context: BrowserContext; page: Page; command: (data: Record<string, JsonValue | undefined>) => Promise<Record<string, JsonValue | undefined>> }> {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
   const uid = randomUUID(),
@@ -38,10 +39,10 @@ export async function adminContext(browser: Browser, label: string, device: Devi
     } catch {}
   });
   const page = await context.newPage();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
-    return (await r.json()) as Record<string, unknown>;
+    return (await r.json()) as Record<string, JsonValue | undefined>;
   };
   return { context, page, command };
 }

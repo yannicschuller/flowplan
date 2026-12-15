@@ -2,6 +2,7 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import * as Y from "yjs";
 import { diagramPng } from "../helpers/png";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #455: colours of rows and columns of a whiteboard table, links and link
 // previews in cells, link cards for any web page, and the board menu's
@@ -21,7 +22,7 @@ const COVER = "/api/files/test-cover",
   ICON = "/api/files/test-icon",
   STILL = "/api/files/test-still";
 
-async function setup(page: Page, title: string, items: Record<string, unknown>[] = []) {
+async function setup(page: Page, title: string, items: Record<string, JsonValue | undefined>[] = []) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const r = await page.request.post("/api/command", {

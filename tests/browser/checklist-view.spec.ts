@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The "Checkliste" view (#1050): a shopping list grouped by aisle and
 // filtered on a location. Ticking folds a record into "Erledigt (n)" of its
@@ -95,7 +96,7 @@ test("a checklist ticks, adds with group and filter values, folds and tidies up"
   await expect
     .poll(async () => {
       const data = await (await page.request.get(`/api/pages/${p.id}`)).json();
-      const row = data.rows.find((r: { cells: Record<string, unknown> }) => r.cells.title === "Joghurt");
+      const row = data.rows.find((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.title === "Joghurt");
       return row ? [row.cells.aisle, row.cells.place] : null;
     })
     .toEqual(["Milch", "Hütte"]);

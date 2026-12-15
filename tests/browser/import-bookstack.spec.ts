@@ -4,6 +4,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { tcpAddress } from "../helpers/tcp-address";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The BookStack import (#329) in Settings → Import & Export against a mock
 // BookStack on 127.0.0.1 (the test servers allow internal addresses,
@@ -22,7 +23,7 @@ test.setTimeout(120_000);
 type Mock = { base: string; auth: string[]; close: () => Promise<void> };
 async function startMock(tag: string): Promise<Mock> {
   const mock: Mock = { base: "", auth: [], close: async () => {} };
-  const items: Record<string, Record<string, unknown>[]> = {
+  const items: Record<string, Record<string, JsonValue | undefined>[]> = {
     shelves: [{ id: 1, name: `Handbuch ${tag}`, slug: "handbuch", description_html: "<p>Unser Wissen.</p>", tags: [], books: [{ id: 10 }] }],
     books: [
       { id: 10, name: `Betrieb ${tag}`, slug: "betrieb", description_html: "<p>Wie wir arbeiten.</p>", tags: [{ name: "Team", value: "IT" }] },

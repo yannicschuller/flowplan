@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { chooseSource, withTaskFilters } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // My tasks: records from databases among the tasks (#314), ticked off
 // there, saved as a view; a database without a status holds no tasks.
@@ -16,7 +17,7 @@ test("records across databases in My tasks", async ({ page }, info) => {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const database = async (title: string, fields: Record<string, unknown>[]) => {
+  const database = async (title: string, fields: Record<string, JsonValue | undefined>[]) => {
     const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
     const first = await (await page.request.get(`/api/pages/${db.id}`)).json();
     await command({ action: "database.update", pageId: db.id, version: first.database.version, fields, views: first.database.views });

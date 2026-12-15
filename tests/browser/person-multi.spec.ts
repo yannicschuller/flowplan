@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { bootstrapId } from "../helpers/bootstrap-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Person properties with several people (#535): with "Mehrere Personen" the
 // cell takes members as chips with ✕, found by typing (Enter, Backspace,
@@ -57,7 +58,7 @@ async function setup(page: Page, title: string) {
   });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Startseite überarbeiten", status: "Offen" } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Logo", team: [ben], status: "Offen" } });
-  const cells = async () => ((await read(db.id)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row.id)?.cells ?? {};
+  const cells = async () => ((await read(db.id)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === row.id)?.cells ?? {};
   return { db, ben, cleo, me: bootstrapId(boot.user), cells, read };
 }
 
@@ -139,7 +140,7 @@ test("several people: chips with a search, both columns on the board, off keeps 
   await expect(asked).toHaveAccessibleName("„Mehrere Personen“ ausschalten? 1 Eintrag hat mehr als eine Person – er behält nur die erste.");
   await asked.getByRole("button", { name: "Ausschalten" }).click();
   await expect.poll(async () => (await cells()).team).toBe(cleo);
-  const logo = ((await read(db.id)).rows as { cells: Record<string, unknown> }[]).find((r) => r.cells.title === "Logo")!;
+  const logo = ((await read(db.id)).rows as { cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === "Logo")!;
   expect(logo.cells.team).toBe(ben);
   await expect(settings).toBeHidden();
   // One person again: the plain list of members.

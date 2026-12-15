@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { viewTabs } from "./database-controls";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 test("a new status becomes its own board column; a due date can be removed", async ({ page }, info) => {
   const errors: string[] = [];
@@ -44,7 +45,7 @@ test("a new status becomes its own board column; a due date can be removed", asy
   // Removing a date in a record (names come from the template's language).
   const data = await (await page.request.get(`/api/pages/${pageId}`)).json();
   const due = data.database.fields.find((f: { id: string }) => f.id === "date");
-  const dated = data.rows.find((r: { cells: Record<string, unknown> }) => r.cells.date);
+  const dated = data.rows.find((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.date);
   await viewTabs(page).getByText(data.database.views[0].name, { exact: true }).click();
   await page.getByText(String(dated.cells.title)).first().click();
   // On a phone a record's properties start folded (record-properties-fold.spec.ts).

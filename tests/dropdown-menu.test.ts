@@ -37,6 +37,8 @@ const Dropdown = await import("../modules/ui/ui/dropdown-menu");
 const { escapeLayerCount } = await import("../modules/ui/ui/escape-layers");
 
 type Node = import("react").ReactNode;
+type RootProps = Omit<import("../modules/ui/ui/dropdown-menu").DropdownMenuProps, "children">;
+type ContentProps = Partial<import("../modules/ui/ui/dropdown-menu").DropdownMenuContentProps>;
 
 // Lets Base UI's microtasks, frames and timers run.
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -95,7 +97,7 @@ async function open(host: HTMLElement) {
   assert.ok(menu(), "the menu is open");
 }
 
-function basic(extra: { onSelect?: (e: Event) => void; content?: Record<string, unknown>; root?: Record<string, unknown> } = {}) {
+function basic(extra: { onSelect?: (e: Event) => void; content?: ContentProps; root?: RootProps } = {}) {
   return h(
     Dropdown.Root,
     extra.root ?? {},
@@ -534,7 +536,7 @@ test("a menu rendered only while shown calls onCloseAutoFocus when it goes away 
 // open submenu) not – and a focus trap (FocusScope trapped): focus moved
 // outside comes back into the menu, which stays open. Elements are compared
 // with === (a failing assert.equal on happy-dom nodes never finishes printing).
-function withSub(root: Record<string, unknown> = {}) {
+function withSub(root: RootProps = {}) {
   return h(
     Dropdown.Root,
     root,

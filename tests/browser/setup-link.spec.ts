@@ -7,6 +7,7 @@ import { decodeSetupConfig, encodeSetupConfig, setupCodeOf, type SetupConfig } f
 import { TOTAL_BLOCKS, onCount } from "../../modules/feature-modules/feature-assistant";
 import { openPasswordForm } from "./sign-in-form";
 import { animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #839: the setup link "#setup?config=v1.…" – a proposal of the feature
 // assistant carried in the link (modules/feature-modules/feature-assistant/setup-link.ts).
@@ -79,9 +80,9 @@ const command = async <Input extends { action: string }>(page: Page, data: Input
   return response.json();
 };
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
-const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, unknown>;
+const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, JsonValue | undefined>;
 const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
-const pick = (settings: Record<string, unknown>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
+const pick = (settings: Record<string, JsonValue | undefined>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
 const START = { modulesOff: [], modulesDefault: [], allowSignup: true, publicMinAgeDays: 0, publicDailyLimit: 0 };
 // The code of any JSON (as a website or a newer version would write it).
 const raw = (value: unknown) => `v1.${Buffer.from(JSON.stringify(value), "utf8").toString("base64url")}`;
@@ -111,7 +112,7 @@ test("an administrator: the proposal pre-filled from the link, nothing applied b
   test.setTimeout(180_000);
   const ada = account("Ada Admin", { groups: ["flowplan-admins"] });
   const { context: ctx, page, errors } = await context(browser, info, "de", ada.token);
-  let before: Record<string, unknown> | null = null;
+  let before: Record<string, JsonValue | undefined> | null = null;
   try {
     await page.goto(`${origin}/`);
     await expect(page.locator(".sidebar").first()).toBeAttached({ timeout: LOAD });
@@ -183,7 +184,7 @@ test("Als Link kopieren: the link round-trips into the same proposal; the settin
   test.setTimeout(180_000);
   const olga = account("Olga Admin", { groups: ["flowplan-admins"] });
   const { context: ctx, page, errors } = await context(browser, info, "de", olga.token);
-  let before: Record<string, unknown> | null = null;
+  let before: Record<string, JsonValue | undefined> | null = null;
   try {
     if (!isMobile(info)) await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
     await page.goto(`${origin}/`);

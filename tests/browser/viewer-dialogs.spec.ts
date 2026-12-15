@@ -37,7 +37,7 @@ async function setup(page: Page, files: { name: string; buffer: Buffer; mime?: s
 }
 
 // Opens a viewer the way the app does (its event), from a focused button.
-async function openFrom(page: Page, event: string, src: string, title: string, extra: Record<string, unknown> = {}) {
+async function openFrom(page: Page, event: string, src: string, title: string, extra: { page?: number } = {}) {
   await page.evaluate(
     ({ event, src, title, extra }) => {
       let opener = document.getElementById("viewer-opener");

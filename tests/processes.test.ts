@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { tcpAddress } from "./helpers/tcp-address";
+import type { JsonValue } from "../modules/shared/json-value";
 
 const supervisor = await import("../scripts/processes.mjs");
 const { processIndex, processTotal, multiProcess, primaryProcess, respawnedProcess, restoreAtThisStart } = await import("../modules/platform/cluster/processes");
@@ -103,7 +104,7 @@ const freePort = () =>
     });
   });
 
-type Event = { index: number; event: string; [key: string]: unknown };
+type Event = { index: number; event: string; payload?: JsonValue; origin?: string; code?: number; respawned?: boolean };
 function startSupervisor(env: Record<string, string>) {
   const child = spawn(process.execPath, ["--import", "tsx", "scripts/processes.mjs", "tests/helpers/process-worker.ts"], {
     env: { ...process.env, FLOWPLAN_DATA_DIR: mkdtempSync(join(tmpdir(), "flowplan-processes-")), FLOWPLAN_SHUTDOWN_SECONDS: "5", ...env },

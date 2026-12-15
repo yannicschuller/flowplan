@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // A workflow's dry run in the English interface (#849): the step's error,
 // stored in German by the server, shows in English in the test bar and in
@@ -21,7 +22,7 @@ async function signIn(page: Page) {
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
   return { command, where };
 }
-const node = (id: string, type: string, label: string, x: number, config: Record<string, unknown>) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
+const node = (id: string, type: string, label: string, x: number, config: Record<string, JsonValue | undefined>) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
 const edge = { id: "e_1", from: { node: "n_trigger1", port: "out" }, to: { node: "n_append1", port: "in" } };
 
 test("a dry run's errors are English in the English interface", async ({ page }, info) => {

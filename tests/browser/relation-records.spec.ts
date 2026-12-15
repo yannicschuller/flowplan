@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #190: related records show their icon (emoji or uploaded image) in front
 // of their title in relation cells and in the relation picker; records
@@ -38,7 +39,7 @@ async function setup(page: Page, tag: string) {
     { id: "title", name: "Name", type: "text" },
     { id: "customer", name: "Kunde", type: "relation", relationPage: customers },
   ]);
-  const row = async (pageId: string, cells: Record<string, unknown>) => createdResult(await command({ action: "row.create", pageId, cells })).id;
+  const row = async (pageId: string, cells: Record<string, JsonValue | undefined>) => createdResult(await command({ action: "row.create", pageId, cells })).id;
   const acme = await row(customers, { title: "Acme" }),
     logo = await row(customers, { title: "Logo AG" }),
     plain = await row(customers, { title: "Ohne Symbol" });
@@ -116,7 +117,7 @@ test("relation cells show record icons and open related records on top of the ta
   await revenue.fill("42");
   await revenue.press("Enter");
   await expect
-    .poll(async () => ((await read(customers)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === acme)?.cells.revenue)
+    .poll(async () => ((await read(customers)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === acme)?.cells.revenue)
     .toBe(42);
   // Closing returns to the tasks, as they were.
   await entry.getByRole("button", { name: "Schließen", exact: true }).first().click();

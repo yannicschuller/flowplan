@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #992 Databases on phones: a table view shows cards (title and up to four
 // properties); a tap opens the record full screen with "1 von 3", a swipe
@@ -27,7 +28,7 @@ async function fixture(page: Page) {
     return response.json();
   };
   const read = async (id: string) => (await page.request.get(`/api/pages/${id}`)).json();
-  const database = async (view: Record<string, unknown> = {}) => {
+  const database = async (view: Record<string, JsonValue | undefined> = {}) => {
     const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aufgaben ${Date.now()}`, kind: "database" });
     const { database } = await read(p.id);
     await command({
@@ -52,7 +53,7 @@ async function fixture(page: Page) {
       ids.push((await command({ action: "row.create", pageId: p.id, cells: { title, status, due: "2026-12-10", notes: "lang" } })).id);
     return { id: createdResult(p).id, rows: ids };
   };
-  const cells = async (db: string, row: string) => ((await read(db)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row)?.cells;
+  const cells = async (db: string, row: string) => ((await read(db)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === row)?.cells;
   return { command, database, read, cells };
 }
 
@@ -292,7 +293,7 @@ test("quick add: save and next, with the view's filter", async ({ page }, info) 
   await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator(".phone-card")).toHaveCount(4);
-  const rows = (await read(db.id)).rows as { cells: Record<string, unknown> }[];
+  const rows = (await read(db.id)).rows as { cells: Record<string, JsonValue | undefined> }[];
   expect(rows.filter((r) => ["Brot kaufen", "Milch holen"].includes(String(r.cells.title))).map((r) => r.cells.status)).toEqual(["Offen", "Offen"]);
 });
 

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { openAdvancedFilter } from "./database-controls";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 test("tables and boards nest a third group level and filters match several values and ranges", async ({
   page,
@@ -132,7 +133,7 @@ test("tables and boards nest a third group level and filters match several value
   await expect
     .poll(async () =>
       (await read()).rows.some(
-        (r: { cells: Record<string, unknown> }) =>
+        (r: { cells: Record<string, JsonValue | undefined> }) =>
           r.cells.title === "Neue Aufgabe" &&
           r.cells.status === "Open" &&
           r.cells.prio === "Hoch" &&

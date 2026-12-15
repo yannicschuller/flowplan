@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // "In Datenbank umwandeln" (#118): a table of a document becomes a database
 // below it, shown in the table's place; undo brings the table back.
@@ -94,7 +95,7 @@ test("a table turns into a database below the document; undo brings the table ba
     ["Stunden 2", "text"],
   ]);
   expect(data.database.views.map((v: { type: string }) => v.type)).toEqual(["table"]);
-  const rows = (data.rows as { cells: Record<string, unknown> }[]).map((r) => r.cells);
+  const rows = (data.rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => r.cells);
   expect(rows).toEqual([
     { title: "Lesen", f1: 1.5, f2: "2026-11-04", f3: true, f4: "https://spec.example.test", f5: "eins" },
     { title: "Schreiben", f1: 2, f2: "2026-12-01", f3: false, f4: "https://two.example.test" },

@@ -5,6 +5,7 @@
 import { boardInsert, boardView } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // Screenshots for the documentation, when asked for (SHOTS=<folder>).
@@ -13,7 +14,7 @@ async function shot(page: Page, name: string) {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
 }
 
-type Seed = Record<string, unknown> & { id: string };
+type Seed = Record<string, JsonValue | undefined> & { id: string };
 async function setup(page: Page, title: string, items: Seed[] = []) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -45,7 +46,7 @@ async function setup(page: Page, title: string, items: Seed[] = []) {
   }
   return { boot, command, board };
 }
-const frame = (id: string, x: number, y: number, text: string, extra: Record<string, unknown> = {}): Seed => ({
+const frame = (id: string, x: number, y: number, text: string, extra: Record<string, JsonValue | undefined> = {}): Seed => ({
   id,
   type: "frame",
   x,
@@ -56,7 +57,7 @@ const frame = (id: string, x: number, y: number, text: string, extra: Record<str
   fill: "#ffffff",
   ...extra,
 });
-const note = (id: string, x: number, y: number, text: string, extra: Record<string, unknown> = {}): Seed => ({
+const note = (id: string, x: number, y: number, text: string, extra: Record<string, JsonValue | undefined> = {}): Seed => ({
   id,
   type: "sticky",
   x,

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #529: a database whose title property is a date (or a number). Typing
 // "23.11.2026" into the record's title sent that text and the server
@@ -9,7 +10,7 @@ import { createdResult } from "../helpers/created-result";
 // it cannot read – without saving it.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-async function setup(page: Page, name: string, title: Record<string, unknown>) {
+async function setup(page: Page, name: string, title: Record<string, JsonValue | undefined>) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -39,7 +40,7 @@ async function setup(page: Page, name: string, title: Record<string, unknown>) {
     views: data.database.views,
   });
   const titleId = data.database.fields[0].id as string;
-  const titles = async () => (await read()).rows.map((r: { cells: Record<string, unknown> }) => r.cells[titleId] ?? null);
+  const titles = async () => (await read()).rows.map((r: { cells: Record<string, JsonValue | undefined> }) => r.cells[titleId] ?? null);
   await page.goto(`/#page=${db.id}`);
   await expect(page.getByRole("button", { name: "Neue Zeile" })).toBeVisible({ timeout: 30_000 });
   return { titles, errors };

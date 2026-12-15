@@ -156,7 +156,7 @@ test("translator calls through a property (tRef.current(de, en)) are not left ou
     const ast = parse(source, { sourceType: "module", plugins: ["typescript", ...(file.endsWith(".tsx") ? (["jsx"] as const) : [])] });
     const visit = (node: unknown): void => {
       if (!node || typeof node !== "object") return;
-      const n = node as Record<string, unknown> & { type?: string; loc?: { start: { line: number } } };
+      const n = node as { type?: string; loc?: { start: { line: number } }; callee?: unknown; arguments?: unknown };
       if (n.type === "CallExpression") {
         const callee = n.callee as { type: string; property?: { type: string; name?: string } };
         const args = n.arguments as { type: string }[];
