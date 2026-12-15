@@ -345,7 +345,8 @@ const dueFilter = (filter: "today" | "overdue" | "open", today: string) => (due:
 // state (task.complete). The one definition of "my records" for every task
 // list of the apps: this widget, the calendar widget, the overview's summary
 // (lib/mobile-devices.ts) and Spotlight (lib/mobile-capture.ts).
-export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean) {
+// `done` (#1158, the "progress" widget): done records too, marked done.
+export async function myRecordTasks(user: Identity, keep: (due: string | null) => boolean, options: { done?: boolean } = {}) {
   const out: (WidgetTask & { order: OrderedTask })[] = [];
   // Cells hold user ids; the LIKE only narrows, assignedTo() decides.
   const like = `%${user.id}%`;
@@ -391,7 +392,8 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
       );
       for (const [position, row] of rows.entries()) {
         if (!assignedTo(people, row.cells, user.id)) continue;
-        if (ruleVisible && isDone(rule, row.cells)) continue;
+        const finished = ruleVisible && isDone(rule, row.cells);
+        if (finished && !options.done) continue;
         const value = due ? row.cells[due.id] : null;
         const date = typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
         if (!keep(date)) continue;
@@ -401,7 +403,7 @@ export async function myRecordTasks(user: Identity, keep: (due: string | null) =
           rowId: row.id,
           text: rowTitle({ fields, shown }, row),
           due: date,
-          done: false,
+          done: finished,
           page: database,
           url: url(page.id, row.id),
           canEdit: ruleWritable && rank[row.role || role] >= 2 && !page.locked,
@@ -1311,6 +1313,12 @@ const builders: { [K in WidgetKind]: (ctx: Context, config: WidgetConfig<K>) => 
   deadline: async (ctx, config) => (await import("./mobile-widget-kinds")).deadlineData(ctx, config),
   inbox: async (ctx, config) => (await import("./mobile-widget-kinds")).inboxData(ctx, config),
   status: async (ctx, config) => (await import("./mobile-widget-kinds")).statusData(ctx, config),
+  // #1158: lib/mobile-widget-cockpit.ts and lib/mobile-widget-day.ts.
+  cockpit: async (ctx) => (await import("./mobile-widget-cockpit")).cockpitData(ctx),
+  chat: async (ctx, config) => (await import("./mobile-widget-day")).chatData(ctx, config),
+  call: async (ctx, config) => (await import("./mobile-widget-day")).callData(ctx, config),
+  onthisday: async (ctx, config) => (await import("./mobile-widget-day")).onThisDayData(ctx, config),
+  progress: async (ctx) => (await import("./mobile-widget-day")).progressData(ctx),
 };
 export async function widgetData<K extends WidgetKind>(ctx: Context, kind: K, config: unknown, limit = kind === "tasks" || kind === "pinned" ? LIST_WIDGET_BYTES : MAX_WIDGET_BYTES) {
   const parsed = widgetConfigs[kind].parse(config ?? {}) as WidgetConfig<K>;
@@ -1488,5 +1496,13 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
     case "inbox":
     case "status":
       return await (await import("./mobile-widget-kinds")).kindOptions(user, kind, pageId);
+    case "cockpit":
+      // false: not an administrator (the widget shows the refused state).
+      return { kind, available: await isInstanceAdmin(user) };
+    case "chat":
+    case "call":
+    case "onthisday":
+    case "progress":
+      return await (await import("./mobile-widget-day")).dayOptions(user, kind);
   }
 }

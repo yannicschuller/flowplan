@@ -120,7 +120,7 @@ const stripHtml = (html: string) => html.replace(/<a\b[^>]*href="([^"]*)"[^>]*>/
 // The location and join link of one appointment: from its visible
 // properties (a property named like a location, links, texts) and its
 // description (the record's text – synced calendars put it there).
-async function eventDetails(user: Identity, pageId: string, rowId: string, withJoin: boolean) {
+export async function eventDetails(user: Identity, pageId: string, rowId: string, withJoin: boolean) {
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
   const row = await one<{ cells: string; content: string | null }>("SELECT cells,content FROM rows WHERE id=? AND page_id=?", rowId, pageId);
   if (!page || !row) return {};

@@ -155,6 +155,32 @@ WidgetConfigStatus = TypedDict("WidgetConfigStatus", {
     "metric": str,
 }, total=False)
 
+# Configuration of a `cockpit` widget.
+WidgetConfigCockpit = TypedDict("WidgetConfigCockpit", {
+
+}, total=False)
+
+# Configuration of a `chat` widget.
+WidgetConfigChat = TypedDict("WidgetConfigChat", {
+    "max": int,
+}, total=False)
+
+# Configuration of a `call` widget.
+WidgetConfigCall = TypedDict("WidgetConfigCall", {
+    "sources": list[dict[str, Any]],
+}, total=False)
+
+# Configuration of a `onthisday` widget.
+WidgetConfigOnthisday = TypedDict("WidgetConfigOnthisday", {
+    "years": list[int],
+    "include": Literal["journal", "pages", "both"],
+}, total=False)
+
+# Configuration of a `progress` widget.
+WidgetConfigProgress = TypedDict("WidgetConfigProgress", {
+
+}, total=False)
+
 WidgetActionCaptureNote = TypedDict("WidgetActionCaptureNote", {
     "action": Required[Literal["capture.note"]],
     "targetId": Required[str],
@@ -4505,7 +4531,7 @@ CustomDomainAllowedQuery = TypedDict("CustomDomainAllowedQuery", {
 }, total=False)
 
 WidgetOptionsQuery = TypedDict("WidgetOptionsQuery", {
-    "kind": Required[Literal["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "focus", "meeting", "jobs", "incident", "study", "event", "reading", "metric", "deadline", "inbox", "status"]],  # Widget kind
+    "kind": Required[Literal["capture", "tasks", "calendar", "pinned", "counter", "journal", "time", "mentions", "forms", "focus", "meeting", "jobs", "incident", "study", "event", "reading", "metric", "deadline", "inbox", "status", "cockpit", "chat", "call", "onthisday", "progress"]],  # Widget kind
     "pageId": str,  # A database for its views and properties
     "lang": str,  # Language of the titles (de, en, fr); the profile's language wins
 }, total=False)
