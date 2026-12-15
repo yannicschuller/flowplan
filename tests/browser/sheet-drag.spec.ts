@@ -75,8 +75,8 @@ const offsetOf = (page: Page) =>
     return t === "none" ? 0 : new DOMMatrixReadOnly(t).m42;
   });
 
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name !== "mobile", "Sheets are a phone matter.");
+test.beforeEach(() => {
+  test.skip(test.info().project.name !== "mobile", "Sheets are a phone matter.");
 });
 
 test("a sheet stands on the bottom edge; a short pull springs back, a long one closes it", async ({ page }) => {

@@ -19,7 +19,7 @@ const { command } = await import("../modules/api/api");
 const { planInstruction, PLAN_SYSTEM } = await import("../modules/ai/plan-read");
 const { previewPlan, runPlan, undoPlan } = await import("../modules/ai/plan");
 const { dependents, effectiveSelection, plainQuestion, PLAN_LIMITS } = await import("../modules/ai/plan-shared");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { PlanOutcome, PlanPreview } from "../modules/ai/plan-shared";
 import { createdResult } from "./helpers/created-result";

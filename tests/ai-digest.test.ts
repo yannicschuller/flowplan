@@ -17,7 +17,7 @@ const { command } = await import("../modules/api/api");
 const { prepareAsk, askWorkspaces } = await import("../modules/ai/ask");
 const { setMailSender } = await import("../modules/notifications/mail");
 const { setWeeklyDigest, weeklyDigestPrefs, digestDue, localTime, buildWeeklyDigest, queueWeeklyDigests, weeklyDigestMail, digestSummary } = await import("../modules/notifications/weekly-digest");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.

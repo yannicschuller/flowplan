@@ -154,7 +154,7 @@ test("an HTML file opens in a sandboxed preview: content shown, script not run",
   await expect(inside.locator("#keks")).toHaveText(/^gesperrt: SecurityError$/);
   await expect(inside.locator("#netz")).toHaveText(/^gesperrt: TypeError$/);
   await expect(inside.locator("#netz-csp")).toHaveText(/^connect-src/);
-  const running = page.frames().find((f) => /\/html\?scripts=1$/.test(f.url()));
+  const running = page.frames().find((f) => f.url().endsWith("/html?scripts=1"));
   expect(running).toBeTruthy();
   expect(await running!.title()).toBe("Skript lief");
   expect(await page.title()).toBe(appTitle);

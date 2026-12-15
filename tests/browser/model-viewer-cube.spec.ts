@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { stlCube } from "../helpers/model-fixtures";
+import { stlCube } from "../helpers/model.fixture";
 
 // The 3D viewer's view cube and dimension lines (#791): the cube in the
 // stage's top right corner replaces the Front/Top/Side/Iso buttons; a face

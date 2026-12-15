@@ -9,8 +9,8 @@ import { nextFrame } from "./frame-signals";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TOOLBAR648_SHOTS;
 
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name !== "mobile", "The toolbar of a touch phone.");
+test.beforeEach(() => {
+  test.skip(test.info().project.name !== "mobile", "The toolbar of a touch phone.");
 });
 
 async function command<Input extends { action: string }>(page: Page, data: Input) {

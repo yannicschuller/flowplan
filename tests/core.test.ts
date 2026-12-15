@@ -516,6 +516,7 @@ test("recursive page copies preserve children, rich row content and internal rel
     copiedSecond = copiedRows.find((r) => r.cells.title === "Second")!;
   assert.deepEqual(copiedSecond.cells.relation, [copiedFirst.id]);
   assert.notEqual(copiedFirst.id, first.id);
+  assert.notEqual(copiedSecond.id, second.id);
   assert.match(
     (await rowDocumentData(owner, copiedChild.id, copiedFirst.id)).html,
     /Detailed record/,

@@ -92,7 +92,7 @@ const card = (page: Page, text: string) => page.locator(".comment-margin-card", 
 const top = async (locator: Locator) => (await locator.boundingBox())!.y;
 
 test.describe("text comments in the margin (#387)", () => {
-  test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Wide screens: the desktop project."));
+  test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "Wide screens: the desktop project."));
 
   test("wide: cards beside passages, open in place, composer in the margin, resolve, outline gives way", async ({ page }) => {
     const f = await fixture(page);

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
-import { CalDavMock } from "./caldav-server-mock";
+import { CalDavMock } from "./caldav-server.test-utils";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calendar-strato-"));

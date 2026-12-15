@@ -324,7 +324,6 @@ export function BlockMenu({
       <input
         ref={search}
         type="search"
-        role="searchbox"
         value={query}
         placeholder={t("Aktionen suchen …", "Search actions …")}
         aria-label={t("Aktionen und Blocktypen suchen", "Search actions and block types")}

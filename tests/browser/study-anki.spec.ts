@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { animationsDone } from "./frame-signals";
 
 // Flashcards phase 3b (docs/specs/flashcards.md §8.1, §8.2): an Anki package
-// generated in the test (tests/helpers/anki-fixture.ts) imported through the
+// generated in the test (tests/helpers/anki.fixture.ts) imported through the
 // wizard on #study – preview of decks, note types and fields, a field's
 // side changed, the learning state taken over – and the deck exported
 // again as an .apkg download. STUDY_SCREENSHOTS=<dir> keeps pictures of the
@@ -31,7 +31,7 @@ test("an Anki package through the wizard, and back out as .apkg", async ({ page 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signedIn(page);
-  const { ankiPackage, sampleFixture } = await import("../helpers/anki-fixture");
+  const { ankiPackage, sampleFixture } = await import("../helpers/anki.fixture");
   const fixture = sampleFixture();
   // Deck names of their own: the demo account is shared by the specs.
   const suffix = `${info.project.name} ${Date.now()}`;
@@ -92,7 +92,7 @@ test("sub-decks as databases of their own, nested below the top-level deck", asy
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signedIn(page);
-  const { ankiPackage, sampleFixture, BASIC } = await import("../helpers/anki-fixture");
+  const { ankiPackage, sampleFixture, BASIC } = await import("../helpers/anki.fixture");
   const top = `Sprachen ${info.project.name} ${Date.now()}`;
   const bytes = await ankiPackage({
     ...sampleFixture(),

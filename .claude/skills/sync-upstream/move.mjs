@@ -172,7 +172,7 @@ function buildMap(files) {
     stems.set(stem, [...(stems.get(stem) ?? []), f]);
   }
   const ambiguous = [];
-  for (const [stem, fs] of stems) if (fs.length > 1 && fs.some((f) => f.startsWith("modules/"))) {
+  for (const fs of stems.values()) if (fs.length > 1 && fs.some((f) => f.startsWith("modules/"))) {
     const inverse = new Map([...map].map(([o, v]) => [v.to, o]));
     const oldStems = fs.map((f) => { const o = inverse.get(f) ?? f; return o.slice(0, -o.match(RESOLVING)[0].length); });
     const preexisting = oldStems.every((o) => o === oldStems[0]);

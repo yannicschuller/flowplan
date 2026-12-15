@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { CalDavMock } from "../caldav-server-mock";
+import { CalDavMock } from "../caldav-server.test-utils";
 
 // A CalDAV account (server address, username, app password) against the
 // local mock (#460), listed in the settings, then a database view synced

@@ -11,7 +11,7 @@ import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 // fifth for over a minute before the message appeared (modules/platform/idempotency.ts
 // now takes in and drops the rest). Desktop: the space's menu in the
 // sidebar uploads files as pages.
-test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "The space's menu in the sidebar: desktop."));
+test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "The space's menu in the sidebar: desktop."));
 
 test("a file above the upload limit is refused at once, with the limit and where to raise it", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");

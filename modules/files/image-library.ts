@@ -53,7 +53,7 @@ const COVER_WIDTH = 1920;
 const COVER_MAX_BYTES = 15 * 1024 * 1024;
 const THUMB_MAX_BYTES = 1024 * 1024;
 
-/* ---------- The fetch (replaceable in tests: tests/pexels-mock.ts) ---------- */
+/* ---------- The fetch (replaceable in tests: tests/pexels.test-utils.ts) ---------- */
 
 export type PexelsAnswer = { status: number; type: string; data: Buffer };
 export type PexelsFetch = (url: string, options: { headers: Record<string, string>; maxBytes: number; timeout: number; accept: string }) => Promise<PexelsAnswer>;

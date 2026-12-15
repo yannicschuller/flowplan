@@ -35,7 +35,7 @@ const { aiWriteResponse } = await import("../modules/ai/write");
 const { aiSummaryResponse } = await import("../modules/ai/summarize");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { textBacklinks } = await import("../modules/document-model/text-backlinks");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity, Page } from "../modules/shared/types";
 
 async function person(name: string): Promise<Identity> {

@@ -1,12 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { LETTER, pagesFile } from "../helpers/pages-fixture";
+import { LETTER, pagesFile } from "../helpers/pages.fixture";
 import { diagramPng } from "../helpers/png";
 
 // Apple Pages documents (#799): a .pages dropped into a document becomes a
 // text document card whose viewer shows its headings, lists and picture;
 // a password-protected one says why it is not shown; the Microsoft Word
 // import turns a .pages file into a page. The files are written at test
-// time (tests/helpers/pages-fixture.ts). Desktop and phone.
+// time (tests/helpers/pages.fixture.ts). Desktop and phone.
 
 const PNG = diagramPng(320, 200);
 

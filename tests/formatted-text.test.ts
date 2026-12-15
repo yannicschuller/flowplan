@@ -26,7 +26,7 @@ const { saveFormSubmission } = await import("../modules/forms/forms");
 const { clipboardTable } = await import("../modules/databases/database-clipboard");
 const { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } = await import("../modules/platform/formatted-text");
 const { parseImport } = await import("../modules/import-export/importers");
-const { affineFileV2, note, page, para, text } = await import("./helpers/affine-fixture");
+const { affineFileV2, note, page, para, text } = await import("./helpers/affine.fixture");
 
 async function account(name: string): Promise<Identity> {
   const uid = id();

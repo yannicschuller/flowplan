@@ -5,7 +5,7 @@ import type { JsonValue } from "../../modules/shared/json-value";
 // Several selected pages dragged onto a database in the sidebar (#926):
 // all of them go, after one confirmation that sums up what changes, and
 // each becomes a record.
-test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Dragging in the sidebar: desktop."));
+test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "Dragging in the sidebar: desktop."));
 
 async function hydrated(page: Page) {
   await expect

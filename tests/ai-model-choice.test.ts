@@ -10,7 +10,7 @@
 // ai_model_rules.default_model): the smallest or the most capable, the
 // precedence of mixed rules, the explicit choice beating it, workflows on
 // the most capable, the limits file's aiDefault and the settings file's
-// modelRules[].default. Stub provider (tests/helpers/ai-mock.ts).
+// modelRules[].default. Stub provider (tests/helpers/ai.test-utils.ts).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -33,7 +33,7 @@ const { userAiSettings } = await import("../modules/ai/settings");
 const { runnerIdentity } = await import("../modules/workflows/runner");
 const { runDataSteps, MODEL_CHOICE_STEP } = await import("../modules/api/data-steps");
 const { aiRuleView } = await import("../modules/ai/admin-rule");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { ModelRule } from "../modules/shared/quota-shared";
 import { z } from "zod";

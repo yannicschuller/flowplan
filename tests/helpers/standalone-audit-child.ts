@@ -21,7 +21,6 @@ import { audit, all } from "../../modules/platform/db";
 import { registerDataSteps } from "../../modules/platform/data-steps-registry";
 import { dbContext } from "../../modules/platform/db-driver/context";
 
-export {};
 registerDataSteps({ runDataSteps: async () => {}, failedDataSteps: () => new Map() });
 // This child writes no relations, so a no-op stands in for relation-sync
 // (importing it could register an audit listener and mask a loss).

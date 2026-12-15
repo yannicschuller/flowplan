@@ -99,7 +99,7 @@ async function selectWord(page: Page, word: string) {
 
 const mark = (page: Page, word: string) => page.locator(".tiptap .inline-comment-mark", { hasText: word }).first();
 const popover = (page: Page) => page.locator(".comment-popover");
-const afterContent = (page: Page, word: string) =>
+const afterContent = (page: Page) =>
   page.locator(".tiptap .inline-comment-count").first().evaluate((el) => getComputedStyle(el, "::after").content);
 
 // A new comment with ⌘⌥M: its form opens at the passage (popover or margin).
@@ -146,7 +146,7 @@ test.describe("comments beside their passage (#450)", () => {
     expect(box.y).toBeLessThan(passage.y + passage.height + 40);
     // The count: 1 comment, drawn after the passage by CSS.
     await expect(page.locator(".tiptap .inline-comment-count")).toHaveAttribute("data-comment-count", "1");
-    expect(await afterContent(page, "Bravo")).toBe('"1"');
+    expect(await afterContent(page)).toBe('"1"');
     expect(await page.locator(".tiptap").evaluate((el: HTMLElement) => el.innerText.includes("Bravo1"))).toBe(false);
 
     // A reply in the popover; the count follows.

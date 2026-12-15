@@ -73,7 +73,7 @@
     } catch {
       // Browser pages and the web store cannot be read.
     }
-    if (mode === "bookmark") return { url: tab.url || "", title: tab.title || "", description: "", favicon: /^https:/.test(tab.favIconUrl || "") ? tab.favIconUrl : "" };
+    if (mode === "bookmark") return { url: tab.url || "", title: tab.title || "", description: "", favicon: (tab.favIconUrl || "").startsWith("https:") ? tab.favIconUrl : "" };
     throw new Error(msg("errorUnreadable"));
   }
 

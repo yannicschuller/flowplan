@@ -1,4 +1,4 @@
-// #134 and #135 against a stub model (tests/helpers/ai-mock.ts):
+// #134 and #135 against a stub model (tests/helpers/ai.test-utils.ts):
 // - page links in writing-assistant answers: long lists ("all Docker Compose
 //   pages") get a title index besides the few handle candidates, plain list
 //   items are resolved against readable titles (unique matches only), and
@@ -41,7 +41,7 @@ const { prepareAsk, ASK_LIMITS } = await import("../modules/ai/ask");
 const { applyPageEdits, diffHunks, pageBlocks, pageOutline, parsePageEdits, snapshotOf } = await import("../modules/ai/page-edits");
 const { suggestPageEdits, PAGE_EDIT_SYSTEM } = await import("../modules/ai/page-edit");
 const { resolveSuggestions, suggestionGroups } = await import("../modules/document-model/suggestions");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { Node as PMNodeType } from "@tiptap/pm/model";
 const { enterContentLocale } = await import("../modules/platform/content-locale");

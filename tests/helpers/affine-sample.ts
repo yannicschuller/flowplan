@@ -2,7 +2,7 @@
 // tags, links between documents, a collection with rules, a database,
 // images and attachments, an edgeless canvas, journal days, a document in
 // the trash – and some hostile text.
-import { boxed, list, MP3, MP4, note, page, para, PDF, PNG, raw, text, uid, type BlockSpec, type Workspace } from "./affine-fixture";
+import { boxed, list, MP3, MP4, note, page, para, PDF, PNG, raw, text, uid, type BlockSpec, type Workspace } from "./affine.fixture";
 
 export const IDS = { plan: "docPlan01", notes: "docNotes02", sketch: "docSketch03", canvas: "docCanvas04", day1: "docDay05", day2: "docDay06", trash: "docTrash07" };
 

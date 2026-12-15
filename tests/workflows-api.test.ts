@@ -18,7 +18,7 @@ process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.FLOWPLAN_AI;
 const { run, one } = await import("../modules/platform/db");
 const { drainWorkflows } = await import("../modules/workflows/queue");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { handleMcpMessage, mcpToolNames } = await import("../modules/mcp/mcp");
 const { workflowTemplates, TEMPLATE_IDS, missingGaps, fillTokens } = await import("../modules/workflows/templates");

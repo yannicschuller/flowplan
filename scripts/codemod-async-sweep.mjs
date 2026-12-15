@@ -233,7 +233,7 @@ function makeAsync(fn) {
   else if (ts.isMethodDeclaration(fn)) at = fn.name.getStart(sf);
   else at = fn.getStart(sf);
   addEdit(sf, { pos: at, rank: 1e12, text: "async " });
-  if (fn.type && !ts.isTypePredicateNode(fn.type) && !/^Promise</.test(fn.type.getText(sf))) {
+  if (fn.type && !ts.isTypePredicateNode(fn.type) && !fn.type.getText(sf).startsWith("Promise<")) {
     addEdit(sf, { pos: fn.type.getStart(sf), rank: -fn.type.end * 4, text: "Promise<" });
     addEdit(sf, { pos: fn.type.end, rank: -1e12 - fn.type.getStart(sf), text: ">" });
   }
@@ -241,7 +241,7 @@ function makeAsync(fn) {
   if (ts.isFunctionDeclaration(fn) && fn.name) {
     const symbol = checker.getSymbolAtLocation(fn.name);
     for (const d of symbol?.declarations || [])
-      if (d !== fn && ts.isFunctionDeclaration(d) && !d.body && d.type && !/^Promise</.test(d.type.getText(sf))) {
+      if (d !== fn && ts.isFunctionDeclaration(d) && !d.body && d.type && !d.type.getText(sf).startsWith("Promise<")) {
         addEdit(sf, { pos: d.type.getStart(sf), rank: -d.type.end * 4, text: "Promise<" });
         addEdit(sf, { pos: d.type.end, rank: -1e12 - d.type.getStart(sf), text: ">" });
       }
@@ -449,7 +449,7 @@ function widenToPromise(param) {
   const r = type.type;
   const sf = param.getSourceFile();
   const text = r.getText(sf);
-  if (/^Promise</.test(text) || /\bPromise</.test(text) || text === "unknown" || text === "any") return;
+  if (text.startsWith("Promise<") || /\bPromise</.test(text) || text === "unknown" || text === "any") return;
   replace(sf, r.getStart(sf), r.end, text === "void" ? "void | Promise<void>" : `(${text}) | Promise<${text}>`);
 }
 

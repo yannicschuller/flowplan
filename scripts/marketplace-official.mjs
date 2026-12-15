@@ -36,7 +36,7 @@ const { readPackage } = await import("../modules/marketplace/marketplace-package
 const previews = new Map();
 if (previewDir)
   for (const name of readdirSync(previewDir))
-    if (/\.png$/.test(name)) {
+    if (name.endsWith(".png")) {
       const bytes = readFileSync(join(previewDir, name));
       if (bytes.length <= 1024 * 1024) previews.set(name.replace(/\.png$/, ""), bytes);
       else console.warn(`skipped ${name}: larger than 1 MB`);

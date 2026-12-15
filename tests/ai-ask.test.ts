@@ -23,7 +23,7 @@ const { htmlParagraphs, chunkHtml, chunkParagraphs, questionTerms, rankPassages,
 const { extractJson, parseJsonAnswer } = await import("../modules/ai/json");
 const { citationParts, splitSources } = await import("../modules/ai/client");
 const { processEmbeddings, semanticCandidates, semanticFor, semanticStats, toVector, fromVector } = await import("../modules/ai/semantic");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import { z } from "zod";
 import { createdResult } from "./helpers/created-result";

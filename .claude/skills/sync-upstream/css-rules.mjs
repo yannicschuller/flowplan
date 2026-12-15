@@ -120,4 +120,4 @@ export function cssRewritesOf(rewrites, forkFile, rule) {
   });
 }
 
-export const isCssEntry = (r) => /\.css$/.test(r.from);
+export const isCssEntry = (r) => (r.from ?? "").endsWith(".css");

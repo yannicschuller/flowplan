@@ -22,7 +22,7 @@ const { htmlState } = await import("../modules/document-model/document-server");
 const { drainWorkflows } = await import("../modules/workflows/queue");
 const { nodeSpec } = await import("../modules/workflows/catalog");
 const { compactCatalog } = await import("../modules/workflows/ai-builder");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 const S = await import("./helpers/workflow-setup");
 const { act, owner, editor, node, chain, workflow, runsOf, outputOf, manual, wid, space } = S;
 

@@ -32,7 +32,7 @@ function multiply(x: number, y: number) {
   return z & 255;
 }
 function divisor(degree: number) {
-  const result: number[] = new Array(degree - 1).fill(0);
+  const result = Array.from({ length: degree - 1 }, () => 0);
   result.push(1);
   let root = 1;
   for (let i = 0; i < degree; i++) {
@@ -112,8 +112,8 @@ export function qrModules(text: string): boolean[][] {
     for (let j = 0; j < parts.length; j++) if (i !== shortLength - eccLength || j >= shortBlocks) codewords.push(parts[j][i]);
 
   // Function patterns.
-  const modules = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
-  const fixed = Array.from({ length: size }, () => new Array<boolean>(size).fill(false));
+  const modules = Array.from({ length: size }, () => Array.from({ length: size }, () => false));
+  const fixed = Array.from({ length: size }, () => Array.from({ length: size }, () => false));
   const set = (x: number, y: number, dark: boolean) => {
     modules[y][x] = dark;
     fixed[y][x] = true;

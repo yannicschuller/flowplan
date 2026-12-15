@@ -84,7 +84,7 @@ for (let round = 0; round < 10; round++) {
       const keyword = fn.getChildren(sf).find((c) => c.kind === ts.SyntaxKind.FunctionKeyword);
       const at = keyword ? keyword.getStart(sf) : ts.isMethodDeclaration(fn) ? fn.name.getStart(sf) : fn.getStart(sf);
       edits.push({ at, insert: "async " });
-      if (fn.type && !/^Promise</.test(fn.type.getText(sf))) {
+      if (fn.type && !fn.type.getText(sf).startsWith("Promise<")) {
         edits.push({ at: fn.type.getStart(sf), insert: "Promise<" }, { at: fn.type.getEnd(), insert: ">" });
       }
       const name = nameOf(fn);

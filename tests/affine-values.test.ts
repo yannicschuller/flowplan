@@ -4,7 +4,7 @@ import { enterContentLocale } from "../modules/platform/content-locale";
 import { parseAffine } from "../modules/import-export/importers/affine";
 import { parseXywh } from "../modules/import-export/importers/affine-board";
 import { readAffineFile, readSnapshotZip } from "../modules/import-export/importers/affine-read";
-import { affineFileV2, note, page, para } from "./helpers/affine-fixture";
+import { affineFileV2, note, page, para } from "./helpers/affine.fixture";
 
 enterContentLocale("en");
 

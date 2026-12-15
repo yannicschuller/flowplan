@@ -115,8 +115,8 @@ async function openDrawer(page: Page) {
 }
 
 test.describe("touch press feedback", () => {
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "mobile", "Touch screens only.");
+  test.beforeEach(() => {
+    test.skip(test.info().project.name !== "mobile", "Touch screens only.");
   });
 
   test("a wide row dims without moving, a compact button shrinks around its centre; both end on lifting", async ({ page }) => {

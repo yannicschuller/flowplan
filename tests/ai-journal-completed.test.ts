@@ -2,7 +2,7 @@
 // day's document – it reaches the AI (Ask "Diese Seite", the writing
 // assistant, summaries) and the journal workflow nodes all the same, as the
 // reader sees it and only what the AI may read (modules/ai/journal-completed.ts).
-// Against a stub model (tests/helpers/ai-mock.ts), no real AI calls.
+// Against a stub model (tests/helpers/ai.test-utils.ts), no real AI calls.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -30,7 +30,7 @@ const { prepareAsk } = await import("../modules/ai/ask");
 const { triggerOutput } = await import("../modules/workflows/nodes/triggers");
 const { completedValue } = await import("../modules/workflows/nodes/journal-completed");
 const { nodeSpec } = await import("../modules/workflows/catalog");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();

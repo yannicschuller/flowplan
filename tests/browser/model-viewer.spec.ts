@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { stepBox, stlCube } from "../helpers/model-fixtures";
+import { stepBox, stlCube } from "../helpers/model.fixture";
 
 // The 3D viewer (#384): a 3D file in a document is a card that opens the
 // viewer – an STL cube (three.js) and a STEP box (OpenCascade's

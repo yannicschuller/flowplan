@@ -20,7 +20,7 @@
 //     admin.settings, audited – the protective settings only when ticked;
 //   - the introduction's state: shown to a new account once
 //     (bootstrap.onboarding), not again after it was finished or skipped.
-// Stub provider (tests/helpers/ai-mock.ts) – no real model is called.
+// Stub provider (tests/helpers/ai.test-utils.ts) – no real model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { isZodRejection, rejectionStatus } from "./helpers/rejection";
@@ -48,7 +48,7 @@ const { instanceSettings } = await import("../modules/instance/instance-settings
 const { userFeatureModules } = await import("../modules/feature-modules/user-feature-modules");
 const { confirmedSettings, instanceChange, personChange, proposeFeatures, protectiveChecklist, proposalOff } = await import("../modules/feature-modules/feature-assistant");
 const quota = await import("../modules/ai/quota");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 
 async function person(name: string, groups: string[] = []): Promise<Identity> {

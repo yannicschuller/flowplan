@@ -90,7 +90,7 @@ test("latency buckets of 15 s and 20 s, appended so stored histograms keep their
   assert.equal(metrics.bucketOf(10_000), 17);
   assert.equal(metrics.bucketOf(90_000), 19);
   // A p95 of about 12 s reads as 15 s, no longer as 30 s.
-  const hist = new Array(metrics.LATENCY_BUCKETS.length).fill(0);
+  const hist = Array.from({ length: metrics.LATENCY_BUCKETS.length }, () => 0);
   for (let i = 0; i < 95; i++) hist[metrics.bucketOf(2000)]++;
   for (let i = 0; i < 5; i++) hist[metrics.bucketOf(12_000)]++;
   assert.equal(metrics.percentile(hist, 0.95), 2000);
@@ -316,7 +316,7 @@ test("events: worker errors, failed sign-in spikes and the start", async () => {
   assert.ok(events.some((e) => e.kind === "login_spike" && (e.count || 0) >= 12));
   assert.deepEqual(
     events.map((e) => e.at),
-    [...events.map((e) => e.at)].sort((a, b) => b - a),
+    events.map((e) => e.at).sort((a, b) => b - a),
   );
 });
 

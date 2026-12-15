@@ -17,7 +17,7 @@ function fixed(path) {
 const pinned = (path, key, value) => {
   const h = fixed(path);
   if (FRACTION.test(key)) return 0.1 + (h % 600) / 1000;
-  if (/bytes$|^rss|rss$|^heap|^external$|^arrayBuffers$|^free$|^database$|^uploads$|Cache$|^rest$|Mb$/i.test(key)) return /Mb$/.test(key) ? 100 + (h % 400) : (1 + (h % 64)) * 1048576;
+  if (/bytes$|^rss|rss$|^heap|^external$|^arrayBuffers$|^free$|^database$|^uploads$|Cache$|^rest$|Mb$/i.test(key)) return key.endsWith("Mb") ? 100 + (h % 400) : (1 + (h % 64)) * 1048576;
   return value === null ? null : h % 7;
 };
 function pinTree(value, path, key) {

@@ -11,7 +11,7 @@ test("the AFFiNE preview counts documents with one link to them; switched off th
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  const { affineFileV2, note, page: doc, para } = await import("../helpers/affine-fixture");
+  const { affineFileV2, note, page: doc, para } = await import("../helpers/affine.fixture");
   const stamp = Date.now();
   const ref = (pageId: string) => ({ insert: " ", attributes: { reference: { type: "LinkedPage", pageId } } });
   const linking = (id: string, title: string, targets: string[]) =>

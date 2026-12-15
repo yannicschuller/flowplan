@@ -19,7 +19,7 @@ const { command, database } = await import("../modules/api/api");
 const { identityFromApiToken } = await import("../modules/auth/api-tokens");
 const { renderAiPrompt, constrainAiValue, INVALID, normalizeProposal, promptReferences, aiInputHash } = await import("../modules/ai/database-fields");
 const { runAiCell, queueAiCells, processAiCellJobs, processAutoDirty, proposeDatabase, aiDatabaseStatus } = await import("../modules/ai/database");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Field, Identity, Row } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import { tokenResult } from "./helpers/token-result";

@@ -66,7 +66,7 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
       await nav.getByRole("link", { name }).click();
     };
     const channelId = createdResult(await command({ action: "chat.channel.create", spaceId: space.id, name: "projekt" })).id;
-    const pageId = createdResult(await command({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Projektplan" })).id;
+    createdResult(await command({ action: "page.create", workspaceId: wid, spaceId: space.id, title: "Projektplan" }));
 
     // Olga: the dialog with its five sections.
     await enter(o.page, /^projekt/);

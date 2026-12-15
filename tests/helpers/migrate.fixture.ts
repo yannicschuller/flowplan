@@ -1,8 +1,8 @@
 // An instance for tests/db-migrate.test.ts, run as a process of its own on
 // the database the environment names (SQLite: FLOWPLAN_DATA_DIR,
 // PostgreSQL: DATABASE_URL + FLOWPLAN_PG_SCHEMA):
-//   node --import tsx tests/helpers/migrate-fixture.ts seed    – fills it
-//   node --import tsx tests/helpers/migrate-fixture.ts query   – prints what
+//   node --import tsx tests/helpers/migrate.fixture.ts seed    – fills it
+//   node --import tsx tests/helpers/migrate.fixture.ts query   – prints what
 //     searches, semantic search and a few counts find, as JSON
 // Realistic: the example pages of a new workspace, documents in German,
 // English, French and Chinese, a database with records, comments, files,

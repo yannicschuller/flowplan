@@ -275,7 +275,7 @@ export function strayTargets(rewrites, folders, readTarget = () => undefined, em
         if (!hooks.has(to)) hooks.set(to, migratedHooks(readTarget(to) ?? "", emitted));
         if (!hooks.get(to).has(r.names[0].slice(1)))
           problems.push(`${REWRITES}: ${r.from} ${r.names[0]} → ${to} needs the hook and an emitted utility together in className`);
-      } else if (!/\.css$/.test(to) && !folders.some((f) => inside(to, f))) {
+      } else if (!to.endsWith(".css") && !folders.some((f) => inside(to, f))) {
         problems.push(`${REWRITES}: ${r.from} → ${to} is not in a converted folder (${folders.join(", ") || "none"})`);
       }
     }

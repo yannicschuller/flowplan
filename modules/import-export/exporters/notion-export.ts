@@ -114,11 +114,8 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
   }
   async function sendFile(name: string, mime: string, data: Buffer) {
     const parts = data.length > SINGLE_PART ? Math.ceil(data.length / PART) : 1;
-    const created = await client.call("POST", "/file_uploads", {
-      filename: name.slice(0, 900),
-      content_type: mime,
-      ...(parts > 1 ? { mode: "multi_part", number_of_parts: parts } : {}),
-    });
+    const upload = { filename: name.slice(0, 900), content_type: mime };
+    const created = await client.call("POST", "/file_uploads", parts > 1 ? { ...upload, mode: "multi_part", number_of_parts: parts } : upload);
     const { id } = createdItem.parse(created);
     for (let part = 0; part < parts; part++) {
       const chunk = parts > 1 ? data.subarray(part * PART, (part + 1) * PART) : data;

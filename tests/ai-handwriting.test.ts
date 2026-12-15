@@ -2,7 +2,7 @@
 // PNG of a lasso selection reaches the model as a picture, the answer comes
 // back as plain text. Refused for readers, PIN journals, pages closed to the
 // AI, the feature switched off, and anything that is not a PNG. Stub
-// provider (tests/helpers/ai-mock.ts) – no real model is called.
+// provider (tests/helpers/ai.test-utils.ts) – no real model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { rejectionStatus } from "./helpers/rejection";
@@ -20,7 +20,7 @@ const { createWorkspace, createPage } = await import("../modules/workspaces/seed
 const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
 const { recognizeHandwriting, cleanHandwriting, pngSize, checkedPng, HANDWRITING_LIMITS } = await import("../modules/ai/handwriting");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.

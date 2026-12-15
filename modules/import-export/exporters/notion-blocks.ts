@@ -161,7 +161,9 @@ export function richText(nodes: PmNode[] | undefined, ctx: BlockContext): RichTe
   const push = (content: string, annotations: RichText["annotations"], link: { url: string } | null) => {
     for (const piece of pieces(content)) {
       if (!piece) continue;
-      out.push({ type: "text", text: { content: piece, link }, ...(annotations && Object.keys(annotations).length ? { annotations } : {}) });
+      const item: RichText = { type: "text", text: { content: piece, link } };
+      if (annotations && Object.keys(annotations).length) item.annotations = annotations;
+      out.push(item);
     }
   };
   for (const node of nodes || []) {
@@ -271,7 +273,7 @@ function fileBlock(src: string, caption: string, kind: "image" | "video" | "audi
     ctx.note("file", src.slice(0, 200));
     return null;
   }
-  return block(kind, { ...file, ...(caption ? { caption: [{ type: "text", text: { content: caption.slice(0, MAX_TEXT) } }] } : {}) });
+  return block(kind, caption ? { ...file, caption: [{ type: "text", text: { content: caption.slice(0, MAX_TEXT) } }] } : file);
 }
 const mediaKind = (kind: unknown, src: string): "image" | "video" | "audio" | "pdf" | "file" => {
   if (kind === "video" || kind === "audio" || kind === "image") return kind;
@@ -346,13 +348,11 @@ function nodeBlocks(node: PmNode, ctx: BlockContext): NotionBlock[] {
     case "mermaidBlock": {
       const code = node.type === "mermaidBlock" ? String(attrs.source || "") : plainText(node);
       const caption = typeof attrs.caption === "string" ? attrs.caption : "";
-      return [
-        block("code", {
-          rich_text: pieces(code).map((content) => ({ type: "text", text: { content } })),
-          language: node.type === "mermaidBlock" ? "mermaid" : notionLanguage(attrs.language),
-          ...(caption ? { caption: [{ type: "text", text: { content: caption.slice(0, MAX_TEXT) } }] } : {}),
-        }),
-      ];
+      const data = {
+        rich_text: pieces(code).map((content) => ({ type: "text", text: { content } })),
+        language: node.type === "mermaidBlock" ? "mermaid" : notionLanguage(attrs.language),
+      };
+      return [block("code", caption ? { ...data, caption: [{ type: "text", text: { content: caption.slice(0, MAX_TEXT) } }] } : data)];
     }
     case "mathBlock":
       return [block("equation", { expression: String(attrs.expression || "").slice(0, 1000) })];

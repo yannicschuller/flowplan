@@ -55,7 +55,7 @@ async function olderPages(context: BrowserContext, live: string, stale: (n: numb
 
 test.describe("#182 outdated page", () => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Once is enough."));
+  test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "Once is enough."));
 
   test("a page of an older build loads the live build once instead of running on", async ({ browser, request }) => {
     const live = (await request.get(`${origin}/api/health`)).headers()["x-flowplan-build"];

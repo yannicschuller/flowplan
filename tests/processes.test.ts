@@ -124,7 +124,7 @@ function startSupervisor(env: Record<string, string>) {
       try {
         const e = JSON.parse(line) as Event;
         events.push(e);
-        for (const w of [...waiters]) if (w.test(e)) {
+        for (const w of Array.from(waiters)) if (w.test(e)) {
           waiters.splice(waiters.indexOf(w), 1);
           w.resolve(e);
         }

@@ -188,7 +188,7 @@ test("the graph offers journal days hidden, per month or each", async ({ page },
   await select.selectOption("hide");
   await expect(page.locator(".graph-node.kind-journal-month")).toHaveCount(0);
   await select.selectOption("show");
-  await expect(page.locator(`.graph-node[aria-label*="${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long" }).format(new Date())}"]`).first()).toBeVisible();
+  await expect(page.locator(`.graph-node[aria-label*="${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric" }).format(new Date())}"]`).first()).toBeVisible();
   await select.selectOption("month");
   await command({ action: "page.delete", pageId: journal.id });
   await command({ action: "page.delete", pageId: target.id });

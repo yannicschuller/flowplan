@@ -3,7 +3,7 @@
 // instance ceiling on top, exemptions), tokens or cost, the refusal before
 // any provider call at every entry point, what people see, the
 // administration and the notifications. Stub provider
-// (tests/helpers/ai-mock.ts) – no real model is called.
+// (tests/helpers/ai.test-utils.ts) – no real model is called.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { rejectionStatus } from "./helpers/rejection";
@@ -31,7 +31,7 @@ const { proposeDatabase } = await import("../modules/ai/database");
 const { aiWriteResponse } = await import("../modules/ai/write");
 const { withContentLocale } = await import("../modules/platform/content-locale");
 const { forgetAiPerson } = await import("../modules/platform/metrics");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Identity } from "../modules/shared/types";
 import type { QuotaRule, QuotaSettings } from "../modules/shared/quota-shared";
 const { enterContentLocale } = await import("../modules/platform/content-locale");

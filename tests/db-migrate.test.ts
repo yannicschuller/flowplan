@@ -32,7 +32,7 @@ function fixture(mode: "seed" | "query", env: Record<string, string | undefined>
   const clean = { ...process.env };
   delete clean.DATABASE_URL;
   delete clean.FLOWPLAN_PG_SCHEMA;
-  const out = execFileSync(process.execPath, ["--import", "tsx", join(root, "tests/helpers/migrate-fixture.ts"), mode], {
+  const out = execFileSync(process.execPath, ["--import", "tsx", join(root, "tests/helpers/migrate.fixture.ts"), mode], {
     cwd: root,
     env: { ...clean, ...env },
     encoding: "utf8",

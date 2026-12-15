@@ -1,7 +1,7 @@
 // "Mit KI ausfüllen" writes into a property everyone with access to it
 // reads: the prompt holds only what each of them may read as well – no
 // value of a property with a narrower read rule, no title of a related
-// record some of them cannot see. Stub provider (tests/helpers/ai-mock.ts).
+// record some of them cannot see. Stub provider (tests/helpers/ai.test-utils.ts).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
@@ -20,7 +20,7 @@ const { command, database } = await import("../modules/api/api");
 const { queueAiCells, processAiCellJobs, processAutoDirty } = await import("../modules/ai/database");
 const { fillInputFieldIds } = await import("../modules/ai/database-fields");
 const { hiddenFieldsFor, stripCells } = await import("../modules/record-access/field-access");
-const { startOllamaMock } = await import("./helpers/ai-mock");
+const { startOllamaMock } = await import("./helpers/ai.test-utils");
 import type { Field, Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { docx, pptx } from "../helpers/office-fixtures";
+import { docx, pptx } from "../helpers/office.fixture";
 import { diagramPng } from "../helpers/png";
 
 // The Office preview (#562): a .pptx, a .docx and an old .ppt dropped into

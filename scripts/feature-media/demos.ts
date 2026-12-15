@@ -227,7 +227,7 @@ async function otherBrowser(page: Page, ctx: DemoContext, who: Colleague | null,
   return { context, page: other };
 }
 async function closeColleagues() {
-  for (const o of [...opened]) {
+  for (const o of Array.from(opened)) {
     opened.delete(o);
     await Promise.allSettled([o.dispose()]);
   }
