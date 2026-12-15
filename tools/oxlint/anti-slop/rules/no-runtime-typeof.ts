@@ -41,7 +41,7 @@ function isUndeclaredGlobal(sourceCode: SourceCode, identifier: ESTree.Identifie
   return true
 }
 
-const isStringValue = (value: unknown): value is string => typeof value === "string"
+const isStringValue = (value: Extract<ESTree.Node, { type: "Literal" }>["value"]): value is string => typeof value === "string"
 
 function isNamedMember(node: ESTree.Node): boolean {
   if (node.type !== "MemberExpression") return false

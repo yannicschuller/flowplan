@@ -14,7 +14,7 @@ export type Awaitable<C> = {
   [K in keyof C]: NonNullable<C[K]> extends (...args: infer A) => infer R ? (...args: A) => R | Promise<R> : C[K];
 };
 
-function isLookup<C>(value: unknown): value is Lookup<C> {
+function isLookup<C, V>(value: V): value is V & Lookup<C> {
   return typeof value === "function";
 }
 
@@ -24,7 +24,7 @@ export async function withLookups<C extends object, T>(lookups: Awaitable<C>, re
     const pending: (() => Promise<void>)[] = [];
     const sync = {} as Record<string, unknown>;
     for (const [name, fn] of Object.entries(lookups)) {
-      if (!isLookup<C>(fn)) {
+      if (!isLookup<C, typeof fn>(fn)) {
         sync[name] = fn;
         continue;
       }

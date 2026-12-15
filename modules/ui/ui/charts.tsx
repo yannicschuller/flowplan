@@ -37,7 +37,7 @@ export function niceTicks(max: number, count = 3): number[] {
 
 /* ---------- Shared pieces ---------- */
 
-const isNumber = (value: unknown): value is number => typeof value === "number";
+const isNumber = (value: Series["values"][number] | undefined): value is number => typeof value === "number";
 export type Series = { key: string; label: string; values: (number | null)[]; color?: number };
 
 export function Legend({ items }: { items: { label: string; color: number; value?: string; line?: boolean }[] }) {
