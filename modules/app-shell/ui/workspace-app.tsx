@@ -1,7 +1,5 @@
 "use client";
 import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
-import { useHydrated } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
 import { setCanCreatePages } from "@/modules/workspaces/ui/create-rights";
@@ -19,20 +17,17 @@ import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, useProfileSwitcherWay } from "@/modules/ui/native-app";
 import { currentOS } from "@/modules/shared/device-os";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
-import { useLocale, useT, writeLocaleCookie } from "@/modules/i18n/ui/i18n";
+import {  useT } from "@/modules/i18n/ui/i18n";
 import { OfflineStatus } from "@/modules/offline/ui/offline-status";
-import { SaveStatusBadge, useSaveStatusStore } from "@/modules/documents/ui/save-status-badge";
+import { SaveStatusBadge } from "@/modules/documents/ui/save-status-badge";
 import { clearPlaceholders } from "@/modules/files/ui/image-placeholder";
 import { holdViewTransitions, transitionView, withoutViewTransition } from "@/modules/app-shell/view-transition";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
 import { editorDigit, familyShortcut, ownDigitShortcut } from "@/modules/app-shell/workspace-shortcuts";
 import {
-  useOfflineQueue,
-  isQueueable,
-  OfflineConflicts,
-} from "@/modules/offline/ui/offline-queue";
+  OfflineConflicts } from "@/modules/offline/ui/offline-queue";
 import { applyQueue } from "@/modules/offline/offline-queue";
-import { isOfflinePageKind, localPage as localPageOf, localPageChange, offlineTemplate, pageChange, withLocalPages, type LocalState } from "@/modules/offline/offline-create";
+import { isOfflinePageKind, localPage as localPageOf,  offlineTemplate, pageChange,  type LocalState } from "@/modules/offline/offline-create";
 import { isPendingPage, sendPendingNow } from "@/modules/ui/offline-pending";
 import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "@/modules/offline/ui/offline-mark";
 import { STUDY_PENDING, studyPendingFlag } from "@/modules/study/study-pending-flag";
@@ -49,7 +44,6 @@ import type { OnboardingStep } from "@/modules/onboarding/ui/onboarding";
 import { FindInPage } from "./find-in-page";
 import { InstanceBanners } from "@/modules/admin/ui/instance-banners";
 import { MaintenanceBanner } from "@/modules/admin/ui/maintenance-banner";
-import type { MaintenanceNotice } from "@/modules/admin/admin-ops";
 import { LimitsNotice } from "@/modules/admin/ui/limits-notice";
 import { UnconfirmedDeletionNotice } from "@/modules/auth/ui/unconfirmed-deletion-notice";
 import { AppPromo } from "@/modules/mobile/ui/app-promo";
@@ -196,7 +190,7 @@ import { docsLanguage } from "@/modules/i18n/i18n";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import type { AskRequest } from "@/modules/ai/ui/ai-ask";
 import { useMedia } from "@/modules/ui/ui/use-media";
-import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
+import {  TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
 import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/modules/ui/side-dock";
 import { proposalPayload, type DatabaseProposal } from "@/modules/ai/ui/ai-database";
@@ -219,7 +213,6 @@ import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
 import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
 import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
 import { pageUrl } from "@/modules/offline/offline-plan";
-import { needsServer } from "@/modules/offline/offline-actions";
 import { offlineEntryById, offlineEntryFor, withOfflineEntry } from "@/modules/journal/journal-offline";
 import { TemplateDraftBar } from "@/modules/templates/ui/template-draft-bar";
 import { MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
@@ -228,7 +221,6 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { Toaster, currentToast, dismissToast, showToast, showUndo } from "@/modules/ui/ui/toast";
-import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "@/modules/editor-kit/ui/page-link-icons-store";
@@ -246,7 +238,6 @@ import { clearAccountData } from "@/modules/auth/ui/sign-out";
 import { workspaceCookie } from "@/modules/workspaces/last-workspace";
 import { useWorkspaceLayout } from "./use-workspace-layout";
 import { useCenterPage } from "./use-center-page";
-import type { StoredLayout } from "@/modules/app-shell/layout-cookie";
 import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
 import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
 import { RoutePendingPlaceholder } from "./route-pending";
@@ -276,7 +267,6 @@ import {
   Avatar,
   setAvatarDirectory,
   api,
-  apiIfChanged,
   ApiError,
   isTransient,
   PageSkeleton,
@@ -285,13 +275,10 @@ import {
   reportError,
   setErrorToaster,
   SIGNED_OUT_EVENT,
-  SHEET_MEDIA,
   deviceOffline,
   needsConnection,
   offlineNotice as offlineNoteText,
-  showNotice,
-  OfflineNotice,
-} from "@/modules/ui/ui/ui";
+  showNotice } from "@/modules/ui/ui/ui";
 import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
@@ -336,7 +323,7 @@ import { NewPageDialog } from "@/modules/documents/ui/new-page-dialog";
 import { FilePageUploadDialog } from "@/modules/files/ui/file-page-uploads";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
-import { FollowButton, ReadersButton, SinceVisitBanner, type SinceVisit } from "@/modules/documents/ui/page-activity";
+import { FollowButton, ReadersButton, SinceVisitBanner } from "@/modules/documents/ui/page-activity";
 import { JournalLockScreen } from "@/modules/journal/ui/journal-parts";
 import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
 import { loadCatalog, loadedCatalog } from "@/modules/templates/template-catalog-client";
@@ -402,7 +389,6 @@ import { openWhatsNew, setUpdateNotesLevelLocal } from "@/modules/instance/updat
 import { visiblePoll } from "@/modules/app-shell/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "@/modules/ui/ui/use-workspace-signals";
 import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
-import type { RowsUpdate } from "@/modules/databases/ui/row-window";
 import { useNotificationSoundAlerts } from "@/modules/notifications/ui/use-notification-sound-alerts";
 import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // Calls (#952): the header's button and the call screen's place; the call
@@ -488,6 +474,7 @@ import {
 } from "./background-tasks";
 import { type PageData, isOpenDatabase } from "./page-data";
 import type { Screen } from "./screen";
+import type { WorkspaceAppProps } from "./workspace-app-props";
 import { useTemplateFlows } from "./templates/use-template-flows";
 import { useOfflineJournal } from "./use-offline-journal";
 import { useFilePageDrops } from "./use-file-page-drops";
@@ -507,6 +494,8 @@ import { SidebarToolbar } from "./sidebar/sidebar-toolbar";
 import { FavoritesSection } from "./sidebar/favorites-section";
 import { AccountMenu } from "./sidebar/account-menu";
 import { BreadcrumbBar } from "./breadcrumb-bar";
+import { useShellEnvironment } from "./use-shell-environment";
+import { usePageData, undoing } from "./shell-data/use-page-data";
 const noIdentityChange = () => () => {};
 const identityRailHere = () => !!desktopApp()?.identity;
 // No record parents in the bootstrap: one empty list, so lookups over it
@@ -544,29 +533,8 @@ export function usePageDragEnd(active: boolean, end: () => void) {
   }, true);
 }
 
-export default function WorkspaceApp({
-  initial,
-  useTemplate,
-  inviteResult,
-  joinResult,
-  layout,
-  maintenance = null,
-}: {
-  initial: Bootstrap;
-  // A scheduled maintenance (Administration → Operations), read by the
-  // server with the page; later changes come over the live stream.
-  maintenance?: MaintenanceNotice | null;
-  // The layout kept on this device (modules/app-shell/layout-cookie.ts), read by the
-  // server from the cookie; null on the first load without one.
-  layout?: StoredLayout | null;
-  // Public gallery: create a page from this template once signed in.
-  useTemplate?: string;
-  // Opened through an invitation link (?invite=…).
-  inviteResult?: "accepted" | "invalid";
-  // Opened through an invitation link for several people (?join=…, #320):
-  // joined, a member already, or why the link did not open.
-  joinResult?: string;
-}) {
+export default function WorkspaceApp(props: WorkspaceAppProps) {
+  const { initial, useTemplate, inviteResult, joinResult, layout, maintenance = null } = props;
   const toggleReadingRef = useRef(() => {});
   // What a global shortcut does (set each render, see runShortcut).
   const shortcutRef = useRef((_action: ShortcutAction) => {});
@@ -574,8 +542,8 @@ export default function WorkspaceApp({
   const sequenceHint = useRef<number | null>(null);
   const printOpenPageRef = useRef(() => {});
   const printOpenPage = () => printOpenPageRef.current();
-  const hydrated = useHydrated();
-  const t = useT();
+  const env = useShellEnvironment({ props });
+  const { hydrated, t, saveStatus, setStatus, phone, touchPhone, coarsePointer, sheetMenus, locale, clock, setClock } = env;
   // The browser specs' build only (modules/platform/e2e-build.ts): how often the
   // workspace rendered, so tests/browser/search.spec.ts can assert that the
   // quick search opens and filters without it (#610).
@@ -583,190 +551,109 @@ export default function WorkspaceApp({
     if (!node) return;
     (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
   };
-  // The open page's save state: a store of its own, shown by
-  // SaveStatusBadge only (modules/documents/ui/save-status-badge.tsx).
-  const saveStatus = useSaveStatusStore("Gespeichert");
-  const setStatus = saveStatus.set;
-  // Phones (≤ 767 px, app/globals.css): the page's top bar keeps the title;
-  // follow, favourite, share and reading mode move into its ⋯ menu.
-  const phone = useMedia(PHONE_MEDIA);
-  // On touch phones, the getting-started checklist scrolls with the tree.
-  const touchPhone = useMedia(TOUCH_PHONE_MEDIA);
-  // Touch screens, tablets included: pages move by their handle alone, the
-  // rows are not draggable (WebKit's own drag would compete, #637).
-  const coarsePointer = useMedia("(pointer: coarse)");
-  // Up to 600 px the page's ⋯ menu is a bottom sheet (modules/documents/ui/page-menu.tsx).
-  const sheetMenus = useMedia(SHEET_MEDIA);
-  const locale = useLocale();
-  // A language fixed in the profile: the server already renders it; the
-  // cookie follows for the pages before signing in. No reload – a cookie the
-  // browser keeps elsewhere must not lead to a loop.
-  useLayoutSync(() => {
-    if (initial.language && globalThis.document) writeLocaleCookie(initial.language);
-  }, [initial.language]);
-  const [clock, setClock] = useState<number | null>(null);
-  useSubscription(() => {
-    // The server and initial browser render must not depend on different clocks.
-    const update = () => setClock(Date.now());
-    update();
-    const timer = setInterval(update, 60000);
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, []);
-  // What the server sent last; the shown `boot` and `data` add the changes
-  // still on their way (optimistic layers, see `mutate` below).
-  const [bootState, setBoot] = useState(initial),
-    [pageId, setPageId] = useState<string | null>(null),
-    [screen, setScreen] = useState<Screen>("home"),
-    // The placeholder drawn with the server's start page for a reload on
-    // another place (modules/app-shell/route-pending.ts): gone once the app shows the
-    // place in the address.
-    [routeSettled, setRouteSettled] = useState(false),
-    [dataState, setData] = useState<PageData | null>(null),
-    // A page that does not exist (any more) or is not shared with this
-    // person (404/403): an empty state in its place instead of a toast.
-    [missingPage, setMissingPage] = useState<{ id: string; status: number } | null>(null),
-    // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
-    [shortcuts, setShortcuts] = useState(false),
-    // The AI flashcards dialog and where it was opened from (the study
-    // view, a selection in the editor, the command palette).
-    [aiCards, setAiCards] = useState<AiCardsStart | null>(null),
-    // The study session started from "Lernen: <Stapel>" in the palette.
-    [studyDeck, setStudyDeck] = useState<{ pageId: string; title: string } | null>(null),
-    // The page that is the Tab stop of its space's tree (roving tabindex).
-    [treeFocus, setTreeFocus] = useState<string | null>(null),
-    // "KI fragen", the panel on the right (modules/ai/ui/ai-ask.tsx): null while
-    // closed, otherwise the last request to open it (with an optional first
-    // question).
-    [ask, setAsk] = useState<AskRequest | null>(null),
-    [create, setCreate] = useState(false),
-    [newTitle, setNewTitle] = useState(""),
-    [newKind, setNewKind] = useState<PageKind>("document"),
-    // "New notebook from PDF": the file the new notebook imports.
-    [notebookPdf, setNotebookPdf] = useState<File | null>(null),
-    [databaseChoice, setDatabaseChoice] = useState<DatabaseChoice>("tasks"),
-    // "Mit KI erstellen": the reviewed proposal (null: not yet proposed).
-    [aiCreate, setAiCreate] = useState(false),
-    [aiProposal, setAiProposal] = useState<DatabaseProposal | null>(null),
-    [capture, setCapture] = useState(false),
-    // Raised to open the start page's editor (command palette).
-    [customizeHome, setCustomizeHome] = useState(0),
-    // "In Datenbank verschieben …" for a page, with a database chosen when
-    // the page was dropped onto one (#905).
-    [toRecord, setToRecord] = useState<{ pageId: string; databaseId?: string } | null>(null),
-    // The same for several selected pages (#926): dragged onto a database,
-    // or "Move" with a database and "as records".
-    [toRecords, setToRecords] = useState<{ pageIds: string[]; databaseId?: string } | null>(null),
-    [tasksToDatabase, setTasksToDatabase] = useState(false),
-    [parent, setParent] = useState<string | null>(null),
-    [parentRow, setParentRow] = useState<string | null>(null),
-    [spaceId, setSpaceId] = useState(initial.spaces[0]?.id || ""),
-    [templates, setTemplates] = useState(false),
-    // Opened from the "New page" dialog (#112): where the page goes, and
-    // back to the dialog when the gallery is closed.
-    [templatesFor, setTemplatesFor] = useState<{ spaceId: string; parent: string | null } | null>(null),
-    [share, setShare] = useState(false),
-    [shareMounted, setShareMounted] = useState(false),
-    [pageExport, setPageExport] = useState(false),
-    [pageQr, setPageQr] = useState(false),
-    // "Eingang sortieren" (#940): the capture inbox whose sort view is open.
-    [inboxSort, setInboxSort] = useState<string | null>(null),
-    // The page shown as Markdown ("Als Markdown bearbeiten").
-    [sourcePage, setSourcePage] = useState<string | null>(null),
-    [spaceExport, setSpaceExport] = useState<string | null>(null),
-    // The content manager (#806): a space's or the whole workspace's.
-    [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null),
-    [onboarding, setOnboarding] = useState(!!initial.onboarding),
-    [onboardingStep, setOnboardingStep] = useState<OnboardingStep | undefined>(undefined),
-    // The code of a setup link opened in this tab (#839), until its dialog closes.
-    [setupCode, setSetupCode] = useState<string | null>(null),
-    // The first introduction of a new account (#838: only then "Was
-    // brauchst du?"); over once it closed.
-    [firstIntro, setFirstIntro] = useState(!!initial.onboarding),
-    [find, setFind] = useState({ open: false, key: 0 }),
-    [spaceManager, setSpaceManager] = useState<{
-      space: Space;
-      purge?: boolean;
-      // Straight to deleting (a sub-space's "Löschen", #909).
-      remove?: boolean;
-    } | null>(null),
-    [history, setHistory] = useState(false),
-    [reminderFor, setReminderFor] = useState<PageReminderTarget | null>(null),
-    [comments, setComments] = useState(false),
-    // "Mit KI zusammenfassen" of the open page (side panel).
-    [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null),
-    [focusMode, setFocusMode] = useState(false),
-    // The session ended while the app was open: a banner until the reader signs in again.
-    [signedOut, setSignedOut] = useState(false),
-    [busy, setBusy] = useState(false),
-    // A kept copy is shown while the fresh one loads (stale-while-revalidate).
-    [revalidating, setRevalidating] = useState(false),
-    [dark, setDark] = useState(false),
-    [theme, setTheme] = useState<ThemeChoice>("system"),
-    [iconPicker, setIconPicker] = useState(false),
-    [coverPicker, setCoverPicker] = useState(false),
-    [newWorkspace, setNewWorkspace] = useState(false),
-    [importWizard, setImportWizard] = useState(false),
-    [ankiImport, setAnkiImport] = useState<{ file: File | null; spaceId: string } | null>(null),
-    [newSpace, setNewSpace] = useState(false),
-    [spaceName, setSpaceName] = useState(""),
-    [spaceIcon, setSpaceIcon] = useState("folder"),
-    [spaceColor, setSpaceColor] = useState("none"),
-    [privateSpace, setPrivateSpace] = useState(false),
-    // "Verschlüsselter Bereich": end-to-end encrypted, optionally with titles.
-    [encryptedSpace, setEncryptedSpace] = useState(false),
-    [encryptTitles, setEncryptTitles] = useState(false),
-    [e2eeDialog, setE2eeDialog] = useState<"setup" | "unlock" | null>(null),
-    [spaceKeys, setSpaceKeys] = useState<string | null>(null),
-    [epoch, setEpoch] = useState(0),
-    // "Alle Tage …" in the tree: the journal to show at its list of days.
-    [revealJournalDays, setRevealJournalDays] = useState<string | null>(null),
-    // Quick filter above the page tree.
-    [treeFilter, setTreeFilter] = useState(""),
-    [filterOpen, setFilterOpen] = useState(false),
-    [online, setOnline] = useState(true),
-    [move, setMove] = useState(false),
-    // Right click on a page in the sidebar: its actions at the pointer.
-    // `today`: the menu of a journal's "Heute" favourite (#537).
-    [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; today?: boolean; focusBack?: HTMLElement } | null>(null),
-    // The same for a sub-space's row (#909, modules/workspaces/ui/subspace-menu.tsx).
-    [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
-    [templateName, setTemplateName] = useState(false),
-    [templateTitle, setTemplateTitle] = useState("");
-  // The tab's cache of recent pages belongs to this person (another one
-  // empties it) – before the first page opens.
-  const queryClient = useQueryClient();
-  useState(() => {
-    if (typeof window !== "undefined") appCache().scope(initial.user.id, queryClient, locale);
-  });
-  // Changes shown before the server answered (modules/tasks/optimistic.ts): each
-  // request's layer over the workspace and the open page, dropped once the
-  // reloaded state is there – or when the server refused (the old state
-  // comes back by itself, the error toast says why).
-  const [layers, setLayers] = useState<Layer[]>([]);
-  // Record changes and content made without a connection wait on this
-  // device (modules/offline/ui/offline-queue.tsx, modules/offline/offline-create.ts); the views
-  // show them meanwhile – pages made offline in the sidebar and lists.
-  const refreshRef = useRef<() => Promise<void>>(async () => {});
-  const queueSynced = useCallback(() => refreshRef.current(), []);
-  const queueNote = useCallback((text: string, error?: boolean) => showToast({ text, tone: error ? "error" : "info" }), []);
-  const offlineQueue = useOfflineQueue({
-    userId: bootState.user.id,
-    onSynced: queueSynced,
-    notify: queueNote,
-  });
-  // A page made offline that the server does not have yet, from the lists
-  // as they are now (also right after it was made, before React shows it).
-  const peekQueue = offlineQueue.current;
-  const localWaiting = useCallback((id: string) => localPageChange(peekQueue().queue, peekQueue().failed, id), [peekQueue]);
-  const boot = useMemo(() => {
-    const b = layers.reduce((b, layer) => (layer.boot ? safeLayer(layer.boot, b) : b), bootState);
-    const pages = withLocalPages(b.pages, offlineQueue.queue, offlineQueue.failed, b.workspace.id, b.user.id);
-    return pages === b.pages ? b : { ...b, pages };
-  }, [bootState, layers, offlineQueue.queue, offlineQueue.failed]);
+  const core = usePageData({ env, props });
+  const { bootState, setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, dataState, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince } = core;
+  // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
+  const [shortcuts, setShortcuts] = useState(false);
+  // The AI flashcards dialog and where it was opened from (the study
+  // view, a selection in the editor, the command palette).
+  const [aiCards, setAiCards] = useState<AiCardsStart | null>(null);
+  // The study session started from "Lernen: <Stapel>" in the palette.
+  const [studyDeck, setStudyDeck] = useState<{ pageId: string; title: string } | null>(null);
+  // The page that is the Tab stop of its space's tree (roving tabindex).
+  const [treeFocus, setTreeFocus] = useState<string | null>(null);
+  // "KI fragen", the panel on the right (modules/ai/ui/ai-ask.tsx): null while
+  // closed, otherwise the last request to open it (with an optional first
+  // question).
+  const [ask, setAsk] = useState<AskRequest | null>(null);
+  const [create, setCreate] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newKind, setNewKind] = useState<PageKind>("document");
+  // "New notebook from PDF": the file the new notebook imports.
+  const [notebookPdf, setNotebookPdf] = useState<File | null>(null);
+  const [databaseChoice, setDatabaseChoice] = useState<DatabaseChoice>("tasks");
+  // "Mit KI erstellen": the reviewed proposal (null: not yet proposed).
+  const [aiCreate, setAiCreate] = useState(false);
+  const [aiProposal, setAiProposal] = useState<DatabaseProposal | null>(null);
+  const [capture, setCapture] = useState(false);
+  // Raised to open the start page's editor (command palette).
+  const [customizeHome, setCustomizeHome] = useState(0);
+  // "In Datenbank verschieben …" for a page, with a database chosen when
+  // the page was dropped onto one (#905).
+  const [toRecord, setToRecord] = useState<{ pageId: string; databaseId?: string } | null>(null);
+  // The same for several selected pages (#926): dragged onto a database,
+  // or "Move" with a database and "as records".
+  const [toRecords, setToRecords] = useState<{ pageIds: string[]; databaseId?: string } | null>(null);
+  const [tasksToDatabase, setTasksToDatabase] = useState(false);
+  const [parent, setParent] = useState<string | null>(null);
+  const [parentRow, setParentRow] = useState<string | null>(null);
+  const [spaceId, setSpaceId] = useState(initial.spaces[0]?.id || "");
+  const [templates, setTemplates] = useState(false);
+  // Opened from the "New page" dialog (#112): where the page goes, and
+  // back to the dialog when the gallery is closed.
+  const [templatesFor, setTemplatesFor] = useState<{ spaceId: string; parent: string | null } | null>(null);
+  const [share, setShare] = useState(false);
+  const [shareMounted, setShareMounted] = useState(false);
+  const [pageExport, setPageExport] = useState(false);
+  const [pageQr, setPageQr] = useState(false);
+  // "Eingang sortieren" (#940): the capture inbox whose sort view is open.
+  const [inboxSort, setInboxSort] = useState<string | null>(null);
+  // The page shown as Markdown ("Als Markdown bearbeiten").
+  const [sourcePage, setSourcePage] = useState<string | null>(null);
+  const [spaceExport, setSpaceExport] = useState<string | null>(null);
+  // The content manager (#806): a space's or the whole workspace's.
+  const [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null);
+  const [onboarding, setOnboarding] = useState(!!initial.onboarding);
+  const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | undefined>(undefined);
+  // The code of a setup link opened in this tab (#839), until its dialog closes.
+  const [setupCode, setSetupCode] = useState<string | null>(null);
+  // The first introduction of a new account (#838: only then "Was
+  // brauchst du?"); over once it closed.
+  const [firstIntro, setFirstIntro] = useState(!!initial.onboarding);
+  const [find, setFind] = useState({ open: false, key: 0 });
+  const [spaceManager, setSpaceManager] = useState<{
+  space: Space;
+  purge?: boolean;
+  // Straight to deleting (a sub-space's "Löschen", #909).
+  remove?: boolean;
+  } | null>(null);
+  const [history, setHistory] = useState(false);
+  const [reminderFor, setReminderFor] = useState<PageReminderTarget | null>(null);
+  const [comments, setComments] = useState(false);
+  // "Mit KI zusammenfassen" of the open page (side panel).
+  const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null);
+  const [focusMode, setFocusMode] = useState(false);
+  const [dark, setDark] = useState(false);
+  const [theme, setTheme] = useState<ThemeChoice>("system");
+  const [iconPicker, setIconPicker] = useState(false);
+  const [coverPicker, setCoverPicker] = useState(false);
+  const [newWorkspace, setNewWorkspace] = useState(false);
+  const [importWizard, setImportWizard] = useState(false);
+  const [ankiImport, setAnkiImport] = useState<{ file: File | null; spaceId: string } | null>(null);
+  const [newSpace, setNewSpace] = useState(false);
+  const [spaceName, setSpaceName] = useState("");
+  const [spaceIcon, setSpaceIcon] = useState("folder");
+  const [spaceColor, setSpaceColor] = useState("none");
+  const [privateSpace, setPrivateSpace] = useState(false);
+  // "Verschlüsselter Bereich": end-to-end encrypted, optionally with titles.
+  const [encryptedSpace, setEncryptedSpace] = useState(false);
+  const [encryptTitles, setEncryptTitles] = useState(false);
+  const [e2eeDialog, setE2eeDialog] = useState<"setup" | "unlock" | null>(null);
+  const [spaceKeys, setSpaceKeys] = useState<string | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  // "Alle Tage …" in the tree: the journal to show at its list of days.
+  const [revealJournalDays, setRevealJournalDays] = useState<string | null>(null);
+  // Quick filter above the page tree.
+  const [treeFilter, setTreeFilter] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [move, setMove] = useState(false);
+  // Right click on a page in the sidebar: its actions at the pointer.
+  // `today`: the menu of a journal's "Heute" favourite (#537).
+  const [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; today?: boolean; focusBack?: HTMLElement } | null>(null);
+  // The same for a sub-space's row (#909, modules/workspaces/ui/subspace-menu.tsx).
+  const [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [templateName, setTemplateName] = useState(false);
+  const [templateTitle, setTemplateTitle] = useState("");
   // Apply the latest server policy before paint, never in a shared server
   // render. Refresh time labels even when only this setting changed.
   const zone = boot.instance?.displayTimeZone;
@@ -775,7 +662,7 @@ export default function WorkspaceApp({
     setDisplayTimeZone(zone);
     setClock(Date.now());
     return () => setDisplayTimeZone(null);
-  }, [zone]);
+  }, [zone, setClock]);
   // The workspace's automatic link rules (#202) for every editor; set while
   // rendering so editors created in this render already have them.
   setAutoLinkRules(boot.linkRules);
@@ -919,10 +806,6 @@ export default function WorkspaceApp({
   }, [strikeDone]);
   // The draw.io editor the documents' blocks open (modules/drawio/editor-session.ts).
   setDrawioEditor(boot.instance?.drawio);
-  const data = useMemo(
-    () => (dataState ? layers.reduce((d, layer) => (layer.page ? safeLayer(layer.page, d) : d), dataState) : null),
-    [dataState, layers],
-  );
   // "Mit KI zusammenfassen" in the page menu: on the server, or in the apps
   // on Apple devices on the device – there also in encrypted spaces.
   const summaryRoute = useAiRoute("summarize", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
@@ -957,9 +840,9 @@ export default function WorkspaceApp({
   // is kept in the address as ?split=<id>. Only shown once the window is
   // known to be wide, after the first render.
   // Wider than 1024 px: split view is possible.
-  const [wide, setWide] = useState(false),
-    // A page from the tree is being dragged: the drop zones at the right and bottom edges show.
-    [pageDrag, setPageDrag] = useState(false);
+  const [wide, setWide] = useState(false);
+  // A page from the tree is being dragged: the drop zones at the right and bottom edges show.
+  const [pageDrag, setPageDrag] = useState(false);
   // Tabs and frames (#279): on tablets and computers, not on phones.
   const tabletUp = useMedia(TABLET_UP_MEDIA);
   const newTabSearch = useRef<(frame: number) => void>(() => {});
@@ -997,13 +880,11 @@ export default function WorkspaceApp({
   });
   // Shortcut hints: only with a keyboard, written for this device's system
   // (⌘ on Apple devices, Ctrl elsewhere) – modules/ui/keyboard-hints.ts.
-  const keyHints = useKeyboardHints(),
-    mac = keyHints.mac;
-  const splitRow = useRef<HTMLDivElement>(null),
-    // The other frames' reloads while they show a page (modules/app-shell/ui/split-pane.tsx), per frame.
-    splitReloads = useRef(new Map<number, { current: (() => Promise<void>) | null }>()),
-    wideRef = useRef(false),
-    presentingRef = useRef(false);
+  const keyHints = useKeyboardHints();
+  const mac = keyHints.mac;
+  const splitRow = useRef<HTMLDivElement>(null);
+  const wideRef = useRef(false);
+  const presentingRef = useRef(false);
   wideRef.current = wide;
   presentingRef.current = !!presenting;
   useSubscription(() => {
@@ -1028,25 +909,25 @@ export default function WorkspaceApp({
   }, [boot.shortcuts]);
   useSyncExternalStore(followKeymap, activeKeymap, activeKeymap);
   // Sidebar multi-selection (Ctrl/⌘/Shift-click or selection mode on touch).
-  const [selectedPages, setSelectedPages] = useState<string[]>([]),
-    [selecting, setSelecting] = useState(false),
-    [bulkDialog, setBulkDialog] = useState<"move" | "delete" | null>(null),
-    [bulkTarget, setBulkTarget] = useState(""),
-    // Into a database (#926): the pages become records (default) or sub-pages.
-    [bulkAsRecords, setBulkAsRecords] = useState(true),
-    [bulkBusy, setBulkBusy] = useState(false),
-    // A move into another space that brings tags or properties of the
-    // source space: the step that resolves them (#136).
-    [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<CommandAnswer> } | null>(null);
-  const lastSelected = useRef<string | null>(null),
-    // Ends a page drag by the handle (startTreeHandleDrag) quietly.
-    treeHandleEnd = useRef<(() => void) | null>(null),
-    treeHandleDropRef = useRef((_source: string, _x: number, _y: number) => {}),
-    // The row marked as the drop target of a page dragged by its handle:
-    // marked on the element itself, so the drag re-renders nothing (#637).
-    treeMark = useRef<{ row: HTMLElement; mark: string } | null>(null),
-    // Whether the last press on a row of the tree was a finger.
-    rowPressedByTouch = useRef(false);
+  const [selectedPages, setSelectedPages] = useState<string[]>([]);
+  const [selecting, setSelecting] = useState(false);
+  const [bulkDialog, setBulkDialog] = useState<"move" | "delete" | null>(null);
+  const [bulkTarget, setBulkTarget] = useState("");
+  // Into a database (#926): the pages become records (default) or sub-pages.
+  const [bulkAsRecords, setBulkAsRecords] = useState(true);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // A move into another space that brings tags or properties of the
+  // source space: the step that resolves them (#136).
+  const [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<CommandAnswer> } | null>(null);
+  const lastSelected = useRef<string | null>(null);
+  // Ends a page drag by the handle (startTreeHandleDrag) quietly.
+  const treeHandleEnd = useRef<(() => void) | null>(null);
+  const treeHandleDropRef = useRef((_source: string, _x: number, _y: number) => {});
+  // The row marked as the drop target of a page dragged by its handle:
+  // marked on the element itself, so the drag re-renders nothing (#637).
+  const treeMark = useRef<{ row: HTMLElement; mark: string } | null>(null);
+  // Whether the last press on a row of the tree was a finger.
+  const rowPressedByTouch = useRef(false);
   // A page drag by the handle ends with the workspace (no stray drop marks), by the sidebar's ref.
   const endTreeHandleWithSidebar = useCallback(() => () => treeHandleEnd.current?.(), []);
   // … and with the phone's drawer (#637).
@@ -1079,8 +960,8 @@ export default function WorkspaceApp({
     label: string;
   } | null>(null);
   // Collections (#86): the one shown and the editor's draft.
-  const [collectionId, setCollectionId] = useState<string | null>(null),
-    [collectionDraft, setCollectionDraft] = useState<CollectionDraft | null>(null);
+  const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [collectionDraft, setCollectionDraft] = useState<CollectionDraft | null>(null);
   // The library shown (#329): its space and the book opened, if any; null
   // on the library's start (#library).
   const [libraryPlace, setLibraryPlace] = useState<ReturnType<typeof parseLibraryHash>>(null);
@@ -1091,8 +972,8 @@ export default function WorkspaceApp({
   const [newChat, setNewChat] = useState<"channel" | "direct" | null>(null);
   // The sub-space whose overview is shown (#818) and the one a new
   // sub-space goes into ("Unterbereich hinzufügen").
-  const [subspaceId, setSubspaceId] = useState<string | null>(null),
-    [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
+  const [subspaceId, setSubspaceId] = useState<string | null>(null);
+  const [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   // The quick search and command palette (modules/app-shell/ui/command-palette.tsx):
   // its state is its own, so opening it and typing in it never re-render
@@ -1103,19 +984,11 @@ export default function WorkspaceApp({
   // A new tab (#444): the quick search; the page picked opens in a new tab
   // of that frame. Nothing is opened before, so Esc leaves the tabs alone.
   newTabSearch.current = (frame: number) => openSearch({ split: false, tab: frame });
-  const currentId = useRef(pageId),
-    currentWorkspace = useRef(boot.workspace.id),
-    screenRef = useRef(screen),
-    html = useRef("");
   // Navigation sets currentId and screenRef before a transition draws its
   // target. During hydration React can retry the old Home render while the
   // page request is in flight. Copying that render into the refs would
   // discard the answer even though the address still names the same page.
   currentWorkspace.current = boot.workspace.id;
-  // Confirmations, errors and undo offers: one toast (modules/ui/ui/toast.tsx).
-  const notify = useCallback((s: string, error = false) => {
-    showToast({ text: s, tone: error ? "error" : "info" });
-  }, []);
   // Every failure goes through showError()/reportError() in modules/ui/ui/ui.tsx:
   // friendly copy per kind, inline in an open dialog, otherwise this toast.
   useSubscription(
@@ -1131,12 +1004,6 @@ export default function WorkspaceApp({
           ...(!!retry && { action: { label: tr("Erneut versuchen", "Retry"), run: retry } }),
         });
       }),
-    [],
-  );
-  // The onError handler handed to components (they pass error.message; the
-  // kind is recovered from the request that failed).
-  const notifyError = useCallback(
-    (cause: unknown, retry?: () => void) => reportError(cause, { retry }),
     [],
   );
   // The template gallery opens once the catalog is there (no empty grid).
@@ -1160,142 +1027,12 @@ export default function WorkspaceApp({
     if (create) await preloadCatalog();
   }, [create]);
   useAbortableTask(preloadCreateCatalog, { onError: preloadFailed });
-  const setHtml = useCallback((s: string) => {
-    html.current = s;
-  }, []);
-  const readHtml = useCallback(() => html.current || dataRef.current?.html || "", []);
-  const navigationVersion = useRef(0);
-  const navigationPending = useRef(false);
-  // Set by a workspace switch in the sidebar that changes the address: the
-  // next navigation leaves the drawer on phones open (goStart).
-  const keepNavOnce = useRef(false);
   // The tags for multi-selects with the workspace's tags as options (#79):
   // those of the open database's context – the workspace's and its space's
   // (#136).
   const openPageSpace = data?.page.space_id;
   const tagOptions = useMemo(() => ({ tags: contextOf(boot.taxonomy?.tags ?? [], openPageSpace), createTags: !!boot.taxonomy?.createTags }), [boot.taxonomy, openPageSpace]);
-  // Reloads overlap (after each change, every 10 s, …) and their answers
-  // may come in another order: one that started earlier and answers later
-  // would put back the state from before a change – the record's old values
-  // and version, refused on the next edit (#104). The newest one shown wins.
-  const refreshCount = useRef(0),
-    bootShown = useRef(0),
-    dataShown = useRef(0);
-  // A reload of the tree dropped because a page opened meanwhile (a rename,
-  // then Back at once): the page's opening takes it up again, or the tree
-  // keeps the old title until the next change.
-  const bootMissed = useRef(false);
-  // `only`: what the workspace's live signal says changed (modules/workspaces/workspace-live.ts)
-  // – the bootstrap (tree, notifications) or the open page; by default both.
-  const refresh = useCallback(async (only: { boot?: boolean; page?: boolean } = {}) => {
-    if (navigationPending.current) {
-      if (only.boot !== false) bootMissed.current = true;
-      return;
-    }
-    const version = navigationVersion.current;
-    const count = ++refreshCount.current;
-    if (only.boot === false) {
-      if (only.page === false || !currentId.current || screenRef.current !== "page" || dataRef.current?.page.id !== currentId.current) return;
-      if (dataRef.current.draft?.local || dataRef.current.offlineNew) return;
-      const pid = currentId.current;
-      // A database's records: only what changed since the last answer
-      // (modules/database-model/ui/page-rows.ts).
-      const p = await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
-      if (pid === currentId.current && version === navigationVersion.current && !navigationPending.current && count >= dataShown.current) {
-        dataShown.current = count;
-        setData((before) => withPageRows(p, before));
-      }
-      return;
-    }
-    let result: Bootstrap;
-    try {
-      // Unchanged (304): the same object, setBoot changes nothing.
-      result = await apiIfChanged<Bootstrap>(
-        `/api/bootstrap?workspace=${currentWorkspace.current}`,
-      );
-    } catch (error) {
-      if (version !== navigationVersion.current || navigationPending.current)
-        return;
-      // The workspace is gone – Flowplan said so. A 404 from a proxy while
-      // the server restarts ("404 page not found", #284) is no reason to
-      // leave the page: the editor keeps the text and sends it later.
-      if (error instanceof ApiError && error.status === 404 && !error.transient) {
-        setData(null);
-        window.location.assign("/");
-        return;
-      }
-      throw error;
-    }
-    if (navigationPending.current || version !== navigationVersion.current) {
-      bootMissed.current = true;
-      return;
-    }
-    if (count < bootShown.current) return;
-    bootShown.current = count;
-    bootMissed.current = false;
-    setBoot(result);
-    // A page link that led nowhere (404/403) keeps its empty state
-    // (PageMissing): the refresh does not trade it for the start page – also
-    // when the workspace it pointed into is no longer this person's and the
-    // bootstrap answered with another one.
-    if (screenRef.current === "page" && currentId.current && missingRef.current?.id === currentId.current) {
-      currentWorkspace.current = result.workspace.id;
-      return;
-    }
-    if (
-      result.workspace.id !== currentWorkspace.current ||
-      (screenRef.current === "page" &&
-        !((dataRef.current?.draft || dataRef.current?.offlineNew) && dataRef.current.page.id === currentId.current) &&
-        !result.pages.some(
-          (page) => page.id === currentId.current && !page.deleted_at,
-        ))
-    ) {
-      setPageId(null);
-      currentId.current = null;
-      setData(null);
-      setScreen("home");
-      screenRef.current = "home";
-      location.hash = "home";
-      currentWorkspace.current = result.workspace.id;
-      return;
-    }
-    // Today's entry written offline exists only here (#333), and so does a
-    // page made offline until the queue created it (#370).
-    if (dataRef.current?.draft?.local && dataRef.current.page.id === currentId.current) return;
-    if (dataRef.current?.offlineNew && dataRef.current.page.id === currentId.current && localWaiting(currentId.current)) return;
-    if (only.page === false && dataRef.current?.page.id === currentId.current) return;
-    if (currentId.current && screenRef.current === "page") {
-      const pid = currentId.current;
-      // A page shown for the first time (e.g. opened by its link) counts
-      // as a visit; later reloads of the same page do not.
-      const first = dataRef.current?.page.id !== pid;
-      const p = first
-        ? await api<PageData>(pageRequest(pid, null), undefined, { "X-Flowplan-Visit": "1" })
-        : await apiIfChanged<PageData>(pageRequest(pid, dataRef.current));
-      if (
-        pid === currentId.current &&
-        version === navigationVersion.current &&
-        !navigationPending.current &&
-        count >= dataShown.current
-      ) {
-        dataShown.current = count;
-        setData((before) => withPageRows(p, first ? null : before));
-      }
-    }
-  }, [localWaiting]);
   refreshRef.current = refresh;
-  const refreshInBackground = useCallback(() => {
-    refresh().catch(refreshFailed);
-  }, [refresh]);
-  // A large database's records as its view loaded them (modules/databases/ui/row-window.ts).
-  const setPageRows = useCallback((pageId: string, update: RowsUpdate) =>
-    setData((d) => {
-      if (!d || d.page.id !== pageId) return d;
-      const next = update(d.rows || [], d.rowsWindow);
-      return { ...d, rows: next.rows, rowsWindow: next.info };
-    }), []);
-  // The open page, when it was made offline and is not on the server yet.
-  const localOpen = data?.offlineNew ? localPageChange(offlineQueue.queue, offlineQueue.failed, data.page.id) : null;
   // Flashcard ratings made offline (modules/study/ui/sync.ts): sent once
   // the connection is back. The sending is loaded only while some wait on
   // this device and the device is online (modules/study/study-pending-flag.ts).
@@ -1315,15 +1052,11 @@ export default function WorkspaceApp({
       clearInterval(timer);
     };
   }, [boot.user.id]);
-  const dataRef = useRef(data);
   dataRef.current = data;
-  const missingRef = useRef(missingPage);
   missingRef.current = missingPage;
-  const bootRef = useRef(boot);
   bootRef.current = boot;
   // The favourites in the order the sidebar shows them, as what a click on each does (the favourite chord, modules/app-shell/workspace-shortcuts.ts).
   const favoriteOpenersRef = useRef<(() => void)[]>([]);
-  const busyRef = useRef(busy);
   busyRef.current = busy;
   // How a page may be kept: never for journals (a PIN may guard them), only
   // in memory for end-to-end encrypted spaces (modules/shared/swr-cache.ts).
@@ -1334,7 +1067,7 @@ export default function WorkspaceApp({
         bootRef.current.pages,
         bootRef.current.spaces.filter((s) => (s as { encrypted?: number }).encrypted).map((s) => s.id),
       ),
-    [],
+    [bootRef],
   );
   // Every state of the open page the server sent (opening, the reload after
   // a change, live refreshes) is the kept copy for the next visit.
@@ -1347,7 +1080,7 @@ export default function WorkspaceApp({
       const rows = new Set(dataState.rows?.map((r) => r.id));
       cache.invalidate((key) => key.startsWith(`row:${dataState.page.id}:`) && !rows.has(key.split(":")[2]));
     }
-  }, [dataState, cachePolicy]);
+  }, [dataState, cachePolicy, currentId]);
   // Pages that are gone (trash, permissions) leave the cache; the current
   // workspace's bootstrap is kept for switching back to it.
   useLayoutSync(() => {
@@ -1359,7 +1092,7 @@ export default function WorkspaceApp({
       return (kind === "page" || kind === "row") && !live.has(id);
     });
     cache.set(bootKey(bootState.workspace.id), bootState, { policy: "memory" });
-  }, [bootState]);
+  }, [bootState, bootRef]);
   // A reload, a new tab or the next visit opens this workspace again (#188,
   // modules/workspaces/last-workspace.ts).
   useLayoutSync(() => {
@@ -1396,7 +1129,7 @@ export default function WorkspaceApp({
       stop();
       configurePrefetch(null);
     };
-  }, [cachePolicy]);
+  }, [cachePolicy, bootRef]);
   // Requests that do not go through api() (uploads, exports …) notice an
   // ended session too.
   useSubscription(() => {
@@ -1525,79 +1258,6 @@ export default function WorkspaceApp({
     const detail = (event as CustomEvent<{ available?: boolean }>).detail;
     if (detail) detail.available = flashcardsUsable;
   });
-  // Runs a command: its result shows at once where it is known in advance
-  // (modules/app-shell/optimistic-commands.ts) and stays until the reloaded state is
-  // there; a refusal of the server takes it back and the error toast shows
-  // the server's message. Destructive and bulk changes then offer
-  // "Rückgängig" (modules/app-shell/undo.ts), unless the command is itself an undo.
-  const undoRef = useRef<(plan: UndoPlan) => Promise<void>>(async () => {});
-  // `refresh: false`: the caller reloads once itself when it is done – the
-  // batches of a large import (modules/databases/import-batches.ts).
-  const mutate = useCallback(
-    async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
-      const rows = () =>
-        applyQueue(
-          dataRef.current?.rows || [],
-          offlineQueue.queue,
-          String(b.pageId),
-        );
-      // A page made offline that the server does not have yet (#370): a
-      // new title or icon goes along with it, deleting it discards it,
-      // records wait behind it in the queue; anything else needs it created.
-      const localTarget = typeof b.pageId === "string" ? localWaiting(b.pageId) : null;
-      if (localTarget && typeof b.pageId === "string") {
-        const patch = (b.patch || {}) as Record<string, unknown>;
-        if (b.action === "page.update" && Object.keys(patch).every((k) => k === "title" || k === "icon")) {
-          offlineQueue.renamePage(b.pageId, patch);
-          if (dataRef.current?.page.id === b.pageId)
-            setData((d) => (d && d.page.id === b.pageId ? { ...d, page: { ...d.page, ...(typeof patch.title === "string" && !!patch.title.trim() && { title: patch.title }), ...(typeof patch.icon === "string" && { icon: patch.icon }) } } : d));
-          return { ok: true };
-        }
-        if (b.action === "page.delete") {
-          offlineQueue.discard(b.pageId);
-          return { ok: true };
-        }
-        if (isQueueable(b)) return offlineQueue.enqueue(b, rows());
-        throw new OfflineNotice();
-      }
-      if (isQueueable(b) && !navigator.onLine)
-        return offlineQueue.enqueue(b, rows());
-      // New pages, spaces, imports … need the server (#333): a calm note.
-      if (needsServer(b) && deviceOffline()) throw new OfflineNotice();
-      // Taken before the first await: callers may leave the page right after.
-      const before = { boot: bootRef.current, data: dataRef.current };
-      const openBefore = screenRef.current === "page" ? currentId.current : null;
-      const overlay = commandOverlay<PageData>(b, {
-        userId: before.boot.user.id,
-        userName: before.boot.user.name,
-        data: before.data,
-      });
-      const layer: Layer | null = overlay ? { boot: overlay.boot, page: overlay.page } : null;
-      if (layer) setLayers((list) => [...list, layer]);
-      try {
-        let result;
-        try {
-          result = await api("/api/command", b);
-        } catch (e) {
-          // A failed request without a response means the network is gone.
-          if (isQueueable(b) && isTransient(e))
-            return offlineQueue.enqueue(b, rows());
-          throw e;
-        }
-        // modules/app-shell/undo.ts loads with the first change (not with the app).
-        const plan = undoing.has(b) || !UNDOABLE.has(String(b.action)) ? null : (await import("@/modules/app-shell/undo")).undoFor(b, before, openBefore, result);
-        if (plan) showUndo(plan.message, () => undoRef.current(plan));
-        // The page beside it may show the same page or database (#652).
-        if (options?.refresh === false) return result;
-        for (const reload of splitReloads.current.values()) reload.current?.().catch(refreshFailed);
-        await refresh();
-        return result;
-      } finally {
-        if (layer) setLayers((list) => list.filter((x) => x !== layer));
-      }
-    },
-    [refresh, offlineQueue, localWaiting],
-  );
   // This device's "off" for the panels below pages from before 0.14.1
   // becomes the account's choice once (#1015, modules/document-model/discovery-panels-prefs.ts).
   const takeOverDiscovery = useCallback(
@@ -1717,17 +1377,6 @@ export default function WorkspaceApp({
   // "Arbeitsbereich erstellen" from elsewhere (Settings → Arbeitsbereich →
   // Allgemein): the configurator opens over it.
   useWindowListener("flowplan:create-workspace", () => setNewWorkspace(true));
-  const act = useCallback(
-    async (b: Record<string, unknown>, retry?: () => void) => {
-      try {
-        return await mutate(b);
-      } catch (e) {
-        notifyError(e, retry);
-        return null;
-      }
-    },
-    [mutate, notifyError],
-  );
   // "Jetzt sperren" on an unlocked protected page (#950): the space closes
   // for this session.
   const lockProtectedNow = async () => {
@@ -1773,9 +1422,6 @@ export default function WorkspaceApp({
   };
   // "Zuletzt angesehen" on the start page follows along without a reload.
   const shownPage = data?.page.id;
-  // A page just created from the dialog: the caret goes into its title.
-  // My tasks opened (#208): the badge of new tasks goes at once.
-  const markTasksSeen = useCallback(() => setBoot((b) => (b.newTasks ? { ...b, newTasks: 0 } : b)), []);
   // "Meine Aufgaben" counts the person's day (#1112, modules/shared/person-day.ts):
   // the device's time zone goes to the server in a cookie – written when it
   // differs (first load, after travelling) – and a count made for another
@@ -1812,7 +1458,6 @@ export default function WorkspaceApp({
     if (title && title.value === t("Ohne Titel", "Untitled")) title.select();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownPage]);
-  const [visitedPage, setVisitedPage] = useState<string | undefined>(undefined);
   if (visitedPage !== shownPage) {
     setVisitedPage(shownPage);
     if (shownPage && screenRef.current === "page")
@@ -1824,22 +1469,6 @@ export default function WorkspaceApp({
         ].slice(0, 8),
       }));
   }
-  // What changed since the last visit: kept for the page while it stays open
-  // (later loads of the same page count as a new visit).
-  const [since, setSince] = useState<{
-    pageId: string;
-    value: SinceVisit | null;
-  } | null>(null);
-  const [sinceFor, setSinceFor] = useState<typeof data>(null);
-  if (sinceFor !== data) {
-    setSinceFor(data);
-    if (data)
-      setSince((current) =>
-        current?.pageId === data.page.id && !data.sinceVisit
-          ? current
-          : { pageId: data.page.id, value: data.sinceVisit || null },
-      );
-  }
   // A page made offline as the views open it (#370): what the server will
   // create – a document (a template's text), a database with its fields,
   // views and the template's records, an empty board, a notebook with its
@@ -1850,7 +1479,7 @@ export default function WorkspaceApp({
     // The catalog is loaded on demand (modules/templates/template-catalog-client.ts).
     const template = change.starterTemplate ? (await loadCatalog(CATALOG_LOCALE))[change.starterTemplate] : undefined;
     return buildLocalPage(change, { ...localPageOf(change, b.user.id, state) }, tr, template) as PageData;
-  }, []);
+  }, [bootRef]);
   const openPage = useCallback(
     async (id: string, target?: PageLocation, keepNav = false) => {
       // A book or chapter of a library opens as its overview (#329); its
@@ -2049,7 +1678,7 @@ export default function WorkspaceApp({
         }
       }
     },
-    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, refresh, setMobile, setStatus],
+    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, refresh, setMobile, setStatus, html, setPageId, navigationPending, navigationVersion, setRevalidating, currentWorkspace, setMissingPage, bootRef, bootMissed, currentId, setScreen, busyRef, setBoot, setBusy, setData, dataRef, screenRef],
   );
   openPageRef.current = openPage;
   // A page in the other frame (the split view, #279): "In geteilter Ansicht
@@ -2393,7 +2022,7 @@ export default function WorkspaceApp({
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t]);
+  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef]);
   useLayoutSync(() => {
     if (hydrated && navigationReady.current) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);
@@ -2401,7 +2030,7 @@ export default function WorkspaceApp({
     if (screen === "home") return;
     if (document.documentElement.hasAttribute(ROUTE_PENDING_ATTRIBUTE)) routePendingDone();
     setRouteSettled(true);
-  }, [screen]);
+  }, [screen, setRouteSettled]);
   const templateUsed = useRef(false);
   const applyUrlTemplate = useCallback(async () => {
     if (!useTemplate || templateUsed.current) return;
@@ -2522,14 +2151,14 @@ export default function WorkspaceApp({
   const openMode = useOpenMode();
   // A page whose kind is switched off for the instance (#386,
   // modules/feature-modules/instance-modules.ts) opens read-only with a notice.
-  const offModule = data ? (data.page.journal_date ? "journal" : PAGE_KIND_MODULE[data.page.kind]) : undefined,
-    kindOff = !!offModule && offModules.includes(offModule);
+  const offModule = data ? (data.page.journal_date ? "journal" : PAGE_KIND_MODULE[data.page.kind]) : undefined;
+  const kindOff = !!offModule && offModules.includes(offModule);
   // May edit the open page – and does, unless it is open for reading.
-  const mayEdit = !!data && ["editor", "owner"].includes(data.role) && !data.page.locked && !kindOff,
-    canRead = mayEdit && data?.page.kind === "document",
-    // Documents open for reading as the person switched them on this device,
-    // else as the space or the personal setting says (#938, modules/shared/page-mode.ts).
-    reading = canRead && openMode({ id: data!.page.id, spaceId: data!.page.space_id, offline: data!.page.offline }) === "read";
+  const mayEdit = !!data && ["editor", "owner"].includes(data.role) && !data.page.locked && !kindOff;
+  const canRead = mayEdit && data?.page.kind === "document";
+  // Documents open for reading as the person switched them on this device,
+  // else as the space or the personal setting says (#938, modules/shared/page-mode.ts).
+  const reading = canRead && openMode({ id: data!.page.id, spaceId: data!.page.space_id, offline: data!.page.offline }) === "read";
   const toggleReading = () => {
     if (!data || !canRead) return;
     setPageModeOverride(data.page.id, reading ? "edit" : "read");
@@ -2914,71 +2543,71 @@ export default function WorkspaceApp({
   const compactHead = screen === "page" && !!data && !data.locked && compactHeaderOn(data.page, data.database?.settings);
   // Drafts of saved templates (#461) are opened from the templates only:
   // not in the tree, the pickers or the lists.
-  const activePages = useMemo(() => titledPages.filter((p) => !p.deleted_at && !p.template_draft), [titledPages]),
-    // Database pickers group by space and name twins apart (#520).
-    databaseLabels = useMemo(() => ({ spaces: boot.spaces.filter((sp) => !sp.deleted_at).map((sp) => ({ id: sp.id, name: sp.name })), pages: activePages }), [boot.spaces, activePages]),
-    // The tree's levels in one pass: sub pages per parent, top-level pages
-    // per space ("space:<id>") – no search through all pages per row.
-    treeIndex = useMemo(() => {
-      // Archived pages (#806) stay readable but leave the tree.
-      const treePages = activePages.filter((p) => !p.archived_at);
-      const ids = new Set(treePages.map((p) => p.id));
-      // Pages below a record (#231) sit below the record ("row:<db>:<row>"),
-      // when the record is readable; otherwise below the database.
-      const records = new Set((boot.recordParents || []).map((r) => `${r.pageId}:${r.rowId}`));
-      const index = new Map<string, Page[]>();
-      for (const p of treePages) {
-        const key =
-          p.parent_id && ids.has(p.parent_id)
-            ? p.parent_row_id && records.has(`${p.parent_id}:${p.parent_row_id}`)
-              ? `row:${p.parent_id}:${p.parent_row_id}`
-              : p.parent_id
-            : `space:${p.space_id}`;
-        const list = index.get(key);
-        if (list) list.push(p);
-        else index.set(key, [p]);
-      }
-      return index;
-    }, [activePages, boot.recordParents]),
-    // The records of a database that have sub-pages, by title.
-    recordItems = useMemo(() => {
-      const byDatabase = new Map<string, NonNullable<Bootstrap["recordParents"]>>();
-      for (const r of boot.recordParents || []) {
-        if (!treeIndex.has(`row:${r.pageId}:${r.rowId}`)) continue;
-        byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r]);
-      }
-      for (const list of byDatabase.values()) list.sort((a, b) => (a.title || "").localeCompare(b.title || "", LOCALE_TAG));
-      return byDatabase;
-    }, [boot.recordParents, treeIndex]),
-    editable = mayEdit && !reading,
-    sourceOpen = !!data && data.page.kind === "document" && !data.locked && sourcePage === data.page.id,
-    // The page's text is the document editor, with block handles while
-    // editable: its head starts where the text starts, the handles' room
-    // left of it (#603, .with-block-room in app/globals.css). The same
-    // cases as the views below.
-    blockRoom =
-      !!data &&
-      editable &&
-      !data.locked &&
-      !data.encrypted &&
-      !(
-        data.page.kind === "database" ||
-        (data.page.kind === "journal" && !!data.journal) ||
-        (data.page.kind === "notebook" && !!data.notebook) ||
-        (data.page.kind === "dashboard" && !!data.dashboard) ||
-        (data.page.kind === "workflow" && !!data.workflow) ||
-        (data.page.kind === "whiteboard" && !!data.whiteboard)
-      ),
-    canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest,
-    writesIn = (spaceId: string) => canCreate && (!writableSpaces || writableSpaces.has(spaceId)),
-    favorites = activePages.filter((p) => boot.favorites.includes(p.id)),
-    // Journals whose "Heute" link is a favourite (#537), at the journal's
-    // place among the favourites.
-    todayFavorites = activePages.filter((p) => p.kind === "journal" && !!boot.todayFavorites?.includes(p.id)),
-    // The journal whose "Heute" favourite the open page (the journal or one
-    // of its days) can add or remove.
-    todayJournal = data?.page.kind === "journal" ? data.page : data?.journalDay ? activePages.find((p) => p.id === data.journalDay!.journalId) : undefined,
-    shareSpace = boot.spaces.find((s) => s.id === data?.page.space_id);
+  const activePages = useMemo(() => titledPages.filter((p) => !p.deleted_at && !p.template_draft), [titledPages]);
+  // Database pickers group by space and name twins apart (#520).
+  const databaseLabels = useMemo(() => ({ spaces: boot.spaces.filter((sp) => !sp.deleted_at).map((sp) => ({ id: sp.id, name: sp.name })), pages: activePages }), [boot.spaces, activePages]);
+  // The tree's levels in one pass: sub pages per parent, top-level pages
+  // per space ("space:<id>") – no search through all pages per row.
+  const treeIndex = useMemo(() => {
+  // Archived pages (#806) stay readable but leave the tree.
+  const treePages = activePages.filter((p) => !p.archived_at);
+  const ids = new Set(treePages.map((p) => p.id));
+  // Pages below a record (#231) sit below the record ("row:<db>:<row>"),
+  // when the record is readable; otherwise below the database.
+  const records = new Set((boot.recordParents || []).map((r) => `${r.pageId}:${r.rowId}`));
+  const index = new Map<string, Page[]>();
+  for (const p of treePages) {
+  const key =
+  p.parent_id && ids.has(p.parent_id)
+  ? p.parent_row_id && records.has(`${p.parent_id}:${p.parent_row_id}`)
+  ? `row:${p.parent_id}:${p.parent_row_id}`
+  : p.parent_id
+  : `space:${p.space_id}`;
+  const list = index.get(key);
+  if (list) list.push(p);
+  else index.set(key, [p]);
+  }
+  return index;
+  }, [activePages, boot.recordParents]);
+  // The records of a database that have sub-pages, by title.
+  const recordItems = useMemo(() => {
+  const byDatabase = new Map<string, NonNullable<Bootstrap["recordParents"]>>();
+  for (const r of boot.recordParents || []) {
+  if (!treeIndex.has(`row:${r.pageId}:${r.rowId}`)) continue;
+  byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r]);
+  }
+  for (const list of byDatabase.values()) list.sort((a, b) => (a.title || "").localeCompare(b.title || "", LOCALE_TAG));
+  return byDatabase;
+  }, [boot.recordParents, treeIndex]);
+  const editable = mayEdit && !reading;
+  const sourceOpen = !!data && data.page.kind === "document" && !data.locked && sourcePage === data.page.id;
+  // The page's text is the document editor, with block handles while
+  // editable: its head starts where the text starts, the handles' room
+  // left of it (#603, .with-block-room in app/globals.css). The same
+  // cases as the views below.
+  const blockRoom =
+  !!data &&
+  editable &&
+  !data.locked &&
+  !data.encrypted &&
+  !(
+  data.page.kind === "database" ||
+  (data.page.kind === "journal" && !!data.journal) ||
+  (data.page.kind === "notebook" && !!data.notebook) ||
+  (data.page.kind === "dashboard" && !!data.dashboard) ||
+  (data.page.kind === "workflow" && !!data.workflow) ||
+  (data.page.kind === "whiteboard" && !!data.whiteboard)
+  );
+  const canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest;
+  const writesIn = (spaceId: string) => canCreate && (!writableSpaces || writableSpaces.has(spaceId));
+  const favorites = activePages.filter((p) => boot.favorites.includes(p.id));
+  // Journals whose "Heute" link is a favourite (#537), at the journal's
+  // place among the favourites.
+  const todayFavorites = activePages.filter((p) => p.kind === "journal" && !!boot.todayFavorites?.includes(p.id));
+  // The journal whose "Heute" favourite the open page (the journal or one
+  // of its days) can add or remove.
+  const todayJournal = data?.page.kind === "journal" ? data.page : data?.journalDay ? activePages.find((p) => p.id === data.journalDay!.journalId) : undefined;
+  const shareSpace = boot.spaces.find((s) => s.id === data?.page.space_id);
   // Links in documents show the icons of these pages (#96) and follow
   // their changes like titles do (modules/editor-kit/ui/page-link-icons.tsx).
   // Tags in the text (#984, modules/documents/ui/tag-mention-view.tsx): their look and where they lead.
@@ -3002,9 +2631,9 @@ export default function WorkspaceApp({
   // The order of the spaces (issue #48, modules/workspaces/space-order.ts): workspace
   // owners drag a space by its header or use "Nach oben"/"Nach unten" in its
   // "…" menu. Only the spaces shown here are sent; the others keep their place.
-  const canReorderSpaces = boot.workspace.role === "owner" && !boot.workspace.guest && boot.spaces.length > 1,
-    [spaceDrop, setSpaceDrop] = useState<{ id: string; placement: "before" | "after" } | null>(null),
-    [spaceMoveNote, setSpaceMoveNote] = useState("");
+  const canReorderSpaces = boot.workspace.role === "owner" && !boot.workspace.guest && boot.spaces.length > 1;
+  const [spaceDrop, setSpaceDrop] = useState<{ id: string; placement: "before" | "after" } | null>(null);
+  const [spaceMoveNote, setSpaceMoveNote] = useState("");
   async function reorderSpaces(order: string[] | null, moved: string) {
     if (!order) return;
     const space = boot.spaces.find((s) => s.id === moved);
@@ -3021,8 +2650,8 @@ export default function WorkspaceApp({
   // "space.reorderChildren"): who may write in the space drags a sub-space
   // among its siblings or uses "Nach oben"/"Nach unten" in its menu. Reorder
   // only – a drop never moves it into another space.
-  const [subspaceDrop, setSubspaceDrop] = useState<{ id: string; placement: "before" | "after" } | null>(null),
-    subspaceDragSource = useRef<{ id: string; parent: string } | null>(null);
+  const [subspaceDrop, setSubspaceDrop] = useState<{ id: string; placement: "before" | "after" } | null>(null);
+  const subspaceDragSource = useRef<{ id: string; parent: string } | null>(null);
   async function reorderSubspaces(parentId: string, order: string[] | null, moved: string) {
     if (!order) return;
     const space = boot.spaces.find((s) => s.id === moved);
@@ -3228,8 +2857,8 @@ export default function WorkspaceApp({
   const pageOpen = (id: string) => folds.has(`p:${id}`) || revealed.has(id);
   // Records in the tree (#231, "<database>:<record>"): folded until
   // unfolded, for this visit; the way to the open page unfolds its record.
-  const [recordFolds, setRecordFolds] = useState<{ open: ReadonlySet<string>; closed: ReadonlySet<string> }>(() => ({ open: new Set(), closed: new Set() })),
-    [recordDrop, setRecordDrop] = useState<string | null>(null);
+  const [recordFolds, setRecordFolds] = useState<{ open: ReadonlySet<string>; closed: ReadonlySet<string> }>(() => ({ open: new Set(), closed: new Set() }));
+  const [recordDrop, setRecordDrop] = useState<string | null>(null);
   const revealedRecords = useMemo(() => {
     const out = new Set<string>();
     if (screen !== "page" || !pageId) return out;
@@ -3266,8 +2895,8 @@ export default function WorkspaceApp({
   // the tree shows that page as its root, with "←", the path and "×" above.
   // Per workspace on this device; a page opened outside the branch shows the
   // whole tree again (with a hint), so the open page is always in the tree.
-  const [treeBranch, setTreeBranchState] = useState<string | null>(null),
-    [branchNote, setBranchNote] = useState("");
+  const [treeBranch, setTreeBranchState] = useState<string | null>(null);
+  const [branchNote, setBranchNote] = useState("");
   const branchPage = treeBranch ? activePages.find((p) => p.id === treeBranch) : undefined;
   const branchRef = useRef<string | null>(null);
   branchRef.current = branchPage ? branchPage.id : null;
@@ -4026,8 +3655,8 @@ export default function WorkspaceApp({
     () => ({ treeIndex, treeFilter, treeBranch, keys: folds.keys, revealed, recordFolds, spaces: boot.spaces }),
     [treeIndex, treeFilter, treeBranch, folds.keys, revealed, recordFolds, boot.spaces],
   );
-  const treeRoot = useRef<HTMLDivElement>(null),
-    treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number; layout: typeof treeLayout } | null>(null);
+  const treeRoot = useRef<HTMLDivElement>(null);
+  const treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number; layout: typeof treeLayout } | null>(null);
   const treeItems = useCallback(() =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])], []);
   function markTreeMove() {
@@ -8137,24 +7766,6 @@ function PresenceAvatars({ users }: { users: { id: string; name: string }[] }) {
   );
 }
 
-// Cell changes on their way to the server, shown in the views meanwhile.
-// One optimistic layer (see `mutate`).
-type Layer = {
-  boot?: (boot: Bootstrap) => Bootstrap;
-  page?: (data: PageData) => PageData;
-};
-// A layer that no longer fits (the record is gone) shows nothing instead of
-// breaking the app.
-function safeLayer<T>(apply: (value: T) => T, value: T): T {
-  try {
-    return apply(value);
-  } catch {
-    return value;
-  }
-}
-// Commands sent by "Rückgängig": they offer no undo of their own.
-const undoing = new WeakSet<object>();
-// The commands modules/app-shell/undo.ts may offer to take back.
 // The journal used last on this device ("Journal: Heute").
 const LAST_JOURNAL = "flowplan:last-journal";
 // The page menu's "Aufgaben in Datenbank verschieben …" (#420): only for a
@@ -8169,4 +7780,3 @@ function TasksMenuItem({ readHtml, onSelect }: { readHtml: () => string; onSelec
     </PageMenu.Item>
   );
 }
-const UNDOABLE = new Set(["page.delete", "page.tasksToDatabase", "page.move", "pages.bulk", "row.delete", "rows.bulk", "row.update", "row.move", "database.update", "comment.resolve", "row.template.apply", "row.schedule", "timeline.cascade", "timeline.unlink"]);

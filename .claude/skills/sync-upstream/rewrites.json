@@ -78910,6 +78910,23 @@
         "modules/app-shell/ui/breadcrumb-bar.tsx"
       ],
       "note": "Untangle (workspace-app): BreadcrumbBar owns the left part of the top bar (open navigation, document list toggle, back and forward, the path of the page, sub-space, library or collection). Its JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to the breadcrumb into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "Layer",
+        "safeLayer",
+        "undoing",
+        "UNDOABLE",
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/workspace-app-props.ts",
+        "modules/app-shell/ui/use-shell-environment.ts",
+        "modules/app-shell/ui/shell-data/use-page-data.ts"
+      ],
+      "note": "Untangle (workspace-app) round 2: WorkspaceApp takes its props as one WorkspaceAppProps object (workspace-app-props.ts) and declares one const per variable. useShellEnvironment owns hydration, translation, save status, phone and pointer media queries, locale (with its cookie) and the minute clock. usePageData owns the page data of the shell: boot, page id, screen, open page data, missing page, signed out, busy, online, the query cache scope, the offline queue, refresh and refreshInBackground, mutate, act, notify, the visited-page block and the module-level Layer, safeLayer, undoing and UNDOABLE. The hook bodies are the WorkspaceApp statements moved verbatim and called at the same place; the latest-value ref writes (dataRef, bootRef, undoRef and the others) stay in WorkspaceApp, and its dependency arrays list the refs and setters the hooks return. Port those WorkspaceApp changes into the hooks."
     }
   ]
 }
