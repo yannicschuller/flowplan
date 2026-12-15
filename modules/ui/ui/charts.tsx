@@ -178,7 +178,7 @@ export function LineChart({
     for (let i = 0; i <= s.values.length; i++) {
       if (i < s.values.length && !(i in s.values)) continue;
       const v = i === s.values.length ? null : s.values[i];
-      if (typeof v === "number") {
+      if (v !== null && v !== undefined) {
         if (!line) first = i;
         last = i;
         line += `${line ? "L" : "M"}${px(i).toFixed(1)},${py(v, secondary).toFixed(1)}`;
@@ -198,7 +198,7 @@ export function LineChart({
   const colorOf = (k: number) => seriesColor(all[k].s.color, k, all.length);
   const valueText = (k: number, index: number) => {
     const v = all[k].s.values[index];
-    return typeof v === "number" ? formatOf(k)(v) : "–";
+    return v !== null && v !== undefined ? formatOf(k)(v) : "–";
   };
   // About one x label per 90 px.
   const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(innerWidth / 90))));
@@ -278,9 +278,10 @@ export function LineChart({
             {i !== null && (
               <g>
                 <line x1={px(i)} x2={px(i)} y1={MARGIN.top} y2={MARGIN.top + innerHeight} className="vz-cursor" />
-                {all.map(({ s, right: secondary }, k) =>
-                  typeof s.values[i] === "number" ? <circle key={s.key} cx={px(i)} cy={py(s.values[i], secondary)} r={4} fill={colorOf(k)} className="vz-dot" /> : null,
-                )}
+                {all.map(({ s, right: secondary }, k) => {
+                  const v = s.values[i];
+                  return v !== null && v !== undefined ? <circle key={s.key} cx={px(i)} cy={py(v, secondary)} r={4} fill={colorOf(k)} className="vz-dot" /> : null;
+                })}
               </g>
             )}
           </svg>

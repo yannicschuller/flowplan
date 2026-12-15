@@ -61,6 +61,8 @@ import {
 } from "@phosphor-icons/react";
 import { useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 const icons = {
   file: FileText,
   table: Table,
@@ -488,7 +490,7 @@ export class OfflineNotice extends Error {
   }
 }
 export const isOfflineNotice = (cause: unknown) =>
-  cause instanceof OfflineNotice || (typeof cause === "string" ? cause : cause instanceof Error ? cause.message : "") === offlineNotice();
+  cause instanceof OfflineNotice || (z.string().safeParse(cause).data ?? (cause instanceof Error ? cause.message : "")) === offlineNotice();
 // Offline: throws OfflineNotice.
 export function requireConnection() {
   if (deviceOffline()) throw new OfflineNotice();
@@ -770,7 +772,8 @@ export const connectionMessage = () => tr("Keine Verbindung – bitte erneut ver
 // One line for a failed request (e.g. in a status text): network and server
 // failures get plain words; the server's own 4xx messages stay as they are.
 export function friendlyError(cause: unknown) {
-  if (typeof cause === "string" && NETWORK_ERRORS.test(cause)) return connectionMessage();
+  const text = z.string().safeParse(cause).data;
+  if (text !== undefined && NETWORK_ERRORS.test(text)) return connectionMessage();
   const { title, detail } = describeError(classifyError(cause), tr);
   return detail ? `${title} ${detail}` : title;
 }
@@ -843,7 +846,7 @@ export async function api<T = Record<string, JsonValue | undefined>>(
 // A 5xx names its request id (X-Request-Id, modules/platform/request-context.ts), so a
 // person can quote it to the administrator ("Fehler-ID: …").
 function withRequestId(message: string, r: Response, data: { requestId?: unknown } | null) {
-  const id = r.headers.get("X-Request-Id") || (typeof data?.requestId === "string" ? data.requestId : "");
+  const id = r.headers.get("X-Request-Id") || (z.string().safeParse(data?.requestId).data ?? "");
   return /^[A-Za-z0-9]{4,32}$/.test(id) ? `${message} ${tr(`Fehler-ID: ${id}`, `Error ID: ${id}`)}` : message;
 }
 async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T> {
@@ -870,7 +873,7 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
           : serverMessage(data?.error || "Anfrage fehlgeschlagen"),
       r.status,
       transient,
-      data && typeof data === "object" ? (data as Record<string, JsonValue | undefined>) : null,
+      storedObject.safeParse(data).data ?? null,
     );
     // onError props receive only the message; its status stays findable.
     rememberError(error.message, error.status, error.transient);

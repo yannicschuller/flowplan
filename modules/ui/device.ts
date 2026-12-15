@@ -21,6 +21,7 @@
 //
 // Browser only, no server imports.
 import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { aiPageReadable, aiUsable } from "@/modules/shared/ai-usable";
 import { DEVICE_LIMITS, devicePartPrompt, deviceSummaryLanguage, deviceSummaryMarkdown, deviceSummaryPrompt, type DevicePrompt } from "@/modules/shared/device-prompts";
 import type { AiFeature, AiStatus } from "@/modules/shared/features";
@@ -76,7 +77,7 @@ export class DeviceAiError extends Error {
   }
 }
 export const deviceErrorCode = (cause: unknown): DeviceAiCode => {
-  const code = cause && typeof cause === "object" ? (cause as { code?: unknown }).code : undefined;
+  const code = z.object({ code: z.unknown().optional() }).safeParse(cause).data?.code;
   return CODES.includes(code as DeviceAiCode) ? (code as DeviceAiCode) : "error";
 };
 export const deviceErrorText = (cause: unknown, t: (de: string, en: string) => string) => {
@@ -109,9 +110,9 @@ export function deviceBridge(host: Host | undefined = browserHost()): DeviceAiBr
 }
 
 function normalize(raw: unknown): DeviceAvailability {
-  if (!raw || typeof raw !== "object") return { available: false, reason: "error" };
-  const r = raw as { available?: unknown; reason?: unknown; languages?: unknown };
-  const languages = Array.isArray(r.languages) ? r.languages.filter((l): l is string => typeof l === "string").slice(0, 100) : undefined;
+  const r = storedObject.safeParse(raw).data;
+  if (!r) return { available: false, reason: "error" };
+  const languages = Array.isArray(r.languages) ? r.languages.flatMap((l) => z.string().safeParse(l).data ?? []).slice(0, 100) : undefined;
   if (r.available === true) return { available: true, ...(!!languages && { languages }) };
   return { available: false, reason: REASONS.includes(r.reason as DeviceUnavailableReason) ? (r.reason as DeviceUnavailableReason) : "error", ...(!!languages && { languages }) };
 }
@@ -282,7 +283,8 @@ function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: 
         ? bridge.generate({ ...request, schema: prompt.schema })
         : onText
           ? bridge.stream(request, (text) => {
-              if (!done && typeof text === "string") onText(text);
+              const piece = z.string().safeParse(text);
+              if (!done && piece.success) onText(piece.data);
             })
           : bridge.generate(request);
     } catch (error) {
@@ -303,7 +305,7 @@ function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: 
           }
           return json?.success ? resolve(json.data) : reject(new DeviceAiError("error", "no json"));
         }
-        resolve(typeof r.text === "string" ? r.text : "");
+        resolve(z.string().safeParse(r.text).data ?? "");
       },
       (error) => {
         if (done) return;

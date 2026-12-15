@@ -17,6 +17,7 @@
 // document is open the identity follows the heading itself (carryFolds):
 // typing in a folded heading, others' edits around it, moving it – the
 // section stays folded.
+import { z } from "zod";
 
 // One top-level block of a document: a heading (level, text) or anything else.
 export type FoldBlock = { heading: { level: number; text: string } | null; size: number; node?: unknown };
@@ -176,7 +177,9 @@ export function withFoldedSections(
 
 // ---- Storage: per device, keyed by page (and record) ----
 
-type Store = Record<string, { ids: string[]; at: number }>;
+const storedFolds = z.record(z.string(), z.object({ ids: z.array(z.unknown()), at: z.number().optional().catch(undefined) }).optional().catch(undefined));
+type Store = z.infer<typeof storedFolds>;
+const foldId = z.string().regex(/^[0-9a-z]{1,16}\.\d{1,5}$/);
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export const FOLD_STORAGE_KEY = "flowplan.folds";
 // At most this many documents are remembered (the least recently changed
@@ -190,7 +193,7 @@ function readStore(storage: StorageLike | null): Store {
   try {
     const raw = storage?.getItem(FOLD_STORAGE_KEY);
     const value = raw ? JSON.parse(raw) : null;
-    return value && typeof value === "object" && !Array.isArray(value) ? (value as Store) : {};
+    return storedFolds.safeParse(value).data ?? {};
   } catch {
     return {};
   }
@@ -198,8 +201,8 @@ function readStore(storage: StorageLike | null): Store {
 
 export function readFolds(storage: StorageLike | null, key: string): string[] {
   const entry = readStore(storage)[key];
-  if (!entry || !Array.isArray(entry.ids)) return [];
-  return entry.ids.filter((id) => typeof id === "string" && /^[0-9a-z]{1,16}\.\d{1,5}$/.test(id)).slice(0, MAX_FOLDS);
+  if (!entry) return [];
+  return entry.ids.flatMap((id) => foldId.safeParse(id).data ?? []).slice(0, MAX_FOLDS);
 }
 
 export function writeFolds(storage: StorageLike | null, key: string, ids: Iterable<string>, now = Date.now()) {
@@ -208,8 +211,8 @@ export function writeFolds(storage: StorageLike | null, key: string, ids: Iterab
   const list = [...new Set(ids)].slice(0, MAX_FOLDS);
   if (list.length) store[key] = { ids: list, at: now };
   else delete store[key];
-  const keys = Object.keys(store).filter((k) => store[k] && Array.isArray(store[k].ids));
-  const kept = keys.sort((a, b) => (store[b].at || 0) - (store[a].at || 0)).slice(0, MAX_FOLD_DOCUMENTS);
+  const keys = Object.keys(store).filter((k) => store[k]);
+  const kept = keys.sort((a, b) => (store[b]?.at || 0) - (store[a]?.at || 0)).slice(0, MAX_FOLD_DOCUMENTS);
   try {
     if (!kept.length) storage.removeItem(FOLD_STORAGE_KEY);
     else storage.setItem(FOLD_STORAGE_KEY, JSON.stringify(Object.fromEntries(kept.map((k) => [k, store[k]]))));

@@ -35,7 +35,7 @@ export function InlineText({
   spans?: boolean;
   className?: string;
 }) {
-  const text = typeof value === "string" ? value : value === null || value === undefined ? "" : String(value);
+  const text = value === null || value === undefined ? "" : String(value);
   if (!hasInlineMarkup(text)) return className ? <span className={className}>{lines(text, "t", oneLine)}</span> : <>{lines(text, "t", oneLine)}</>;
   const runs = parseInline(text, { spans });
   const out: ReactNode[] = [];

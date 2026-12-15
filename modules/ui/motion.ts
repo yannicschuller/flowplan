@@ -319,7 +319,7 @@ export function tween(
   onFrame: (progress: number) => void,
   easing: (t: number) => number = easeInOutCubic,
 ): () => void {
-  if (prefersReducedMotion() || typeof requestAnimationFrame !== "function" || duration <= 0) {
+  if (prefersReducedMotion() || typeof globalThis.requestAnimationFrame !== "function" || duration <= 0) {
     onFrame(1);
     return () => {};
   }

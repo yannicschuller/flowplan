@@ -6,6 +6,7 @@
 // flowplan-app). Both hold the same caches under the same names and keys
 // (path and query), so the offline logic is the same for both; the app
 // loads the stored page from its storage when there is no connection.
+import { z } from "zod";
 
 // The caches (public/sw.js uses the same names).
 export const DATA_CACHE = "flowplan-data-v1",
@@ -64,7 +65,7 @@ export interface OfflineStore {
 }
 
 export const keyOf = (request: Request | string) => {
-  const url = new URL(typeof request === "string" ? request : request.url, "http://flowplan.invalid");
+  const url = new URL(request instanceof Request ? request.url : request, "http://flowplan.invalid");
   return url.pathname + url.search;
 };
 
@@ -132,7 +133,7 @@ export class OfflineRefused extends Error {
   }
 }
 export const isStorageRefusal = (cause: unknown) =>
-  cause instanceof OfflineRefused || (typeof cause === "object" && cause !== null && (cause as { name?: unknown }).name === "QuotaExceededError");
+  cause instanceof OfflineRefused || z.object({ name: z.literal("QuotaExceededError") }).safeParse(cause).success;
 
 export function appStore(bridge: AppOfflineBridge): OfflineStore {
   const cache = (name: string): OfflineCache => ({
