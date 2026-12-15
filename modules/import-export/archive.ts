@@ -288,7 +288,7 @@ export const archiveSchema = z.object({
   // The workspace's automatic link rules (#202, modules/editor-kit/auto-link-rules.ts),
   // checked rule by rule on import (importLinkRules). Archives from before
   // have none; an older Flowplan ignores the key (zod strips it).
-  linkRules: z.unknown().optional(),
+  linkRules: z.json().optional(),
   // The workspace's print presets (#215, modules/import-export/print-settings.ts), checked
   // preset by preset on import (importPrintPresets).
   printPresets: z.unknown().optional(),

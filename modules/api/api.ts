@@ -24,7 +24,20 @@ import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "@/modules/whitebo
 import { setUserPageOpen, userPageOpen } from "@/modules/documents/user-page-open";
 import { inWorkspaceOrder, setWorkspaceOrder } from "@/modules/workspaces/user-workspace-order";
 import { setUserPageMode, userPageMode } from "@/modules/documents/user-page-mode";
-import { spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "@/modules/shared/page-mode";
+import { pageModeSchema, spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "@/modules/shared/page-mode";
+import { clockPrefSchema } from "@/modules/shared/clock-pref";
+import { personalFontSchema } from "@/modules/appearance/personal-font";
+import { motionPrefSchema } from "@/modules/shared/motion-pref";
+import { textSizeSchema } from "@/modules/shared/text-size-pref";
+import { strikeDoneTasksSchema } from "@/modules/ui/done-strike-pref";
+import { formattingToolbarSchema } from "@/modules/shared/toolbar-pref";
+import { pageIconPrefSchema } from "@/modules/shared/page-icon-pref";
+import { pageOpenSchema } from "@/modules/database-model/page-open-pref";
+import { fullWidthPagesSchema } from "@/modules/document-model/page-width-pref";
+import { quoteShortcutSchema } from "@/modules/shared/quote-shortcut-pref";
+import { textMenuPrefSchema } from "@/modules/shared/text-menu-pref";
+import { toolbarLayoutSchema } from "@/modules/shared/toolbar-layout";
+import { commentMarginSchema } from "@/modules/comments/comment-margin-pref";
 import { setUserFont, userFont } from "@/modules/appearance/user-font";
 import { setUserTextSize, userTextSize } from "@/modules/appearance/user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "@/modules/app-shell/user-sidebar-tools";
@@ -41,8 +54,9 @@ import { adminResetFeatureModules, applyModulesToAll, setUserFeatureModules, use
 import { addedOffFields, addedOffViews, kindModule, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "@/modules/feature-modules/instance-modules";
 import { moduleOffIn, refuseWorkspaceOffCommand, requireModuleIn, setWorkspaceModules, workspaceModuleOffError, workspaceModulesOff } from "@/modules/feature-modules/workspace-modules";
 import { featureContentCounts } from "@/modules/feature-modules/feature-content";
-import { deleteWorkspaceFont, importLook, renameWorkspaceFont, saveWorkspaceTheme, setPersonalLook, setPlainLook, userLook, workspaceLook } from "@/modules/appearance/workspace-fonts";
-import { importLinkRules, saveWorkspaceLinkRules, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
+import { deleteWorkspaceFont, fontNameSchema, importLook, renameWorkspaceFont, saveWorkspaceTheme, setPersonalLook, setPlainLook, userLook, workspaceLook } from "@/modules/appearance/workspace-fonts";
+import { personalLookPatchSchema, personalLookSchema, workspaceThemeSchema } from "@/modules/appearance/workspace-theme";
+import { importLinkRules, linkRulesInput, saveWorkspaceLinkRules, workspaceLinkRules } from "@/modules/editor-kit/auto-link-rules";
 import { importNavigation, saveWorkspaceNavigation, workspaceNavigation } from "@/modules/workspaces/workspace-navigation-server";
 import { spacesAsShown } from "@/modules/workspaces/workspace-navigation";
 import { importPrintPresets, saveWorkspacePrintPresets, setUserPrintSettings, userPrintSettings, workspacePrintPresets } from "@/modules/import-export/print-settings";
@@ -107,7 +121,7 @@ import { createCalDavAccess, revokeCalDavAccess } from "@/modules/calendar/calda
 import { deleteCalendarMapping, disconnectCalendar, saveCalendarMapping } from "@/modules/calendar/calendar-mappings";
 import { createMeetingNote } from "@/modules/meetings/meeting-notes";
 import { createMonthSummary, saveAiSummary } from "@/modules/journal/journal-summary";
-import { restoreBlock } from "@/modules/documents/restore-block";
+import { restoreBlock, restoreBlockInput } from "@/modules/documents/restore-block";
 import { saveSurvey } from "@/modules/forms/survey-server";
 import { transferRows } from "@/modules/databases/row-transfer";
 import { databaseSettings, updateDatabaseSettings } from "@/modules/databases/database-settings";
@@ -124,7 +138,7 @@ import { editActions, recentVisits, recordPageEdit, setFollowing } from "@/modul
 import { commentRecipients, commentTextMentions, mayHearComment } from "@/modules/document-model/comment-recipients";
 import { MAX_ARCHIVE_ROWS } from "@/modules/import-export/archive-limits";
 import { setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "@/modules/document-model/page-view-prefs";
-import { saveSidebarState, sidebarState } from "@/modules/app-shell/sidebar-state";
+import { saveSidebarState, sidebarState, sidebarStateInput } from "@/modules/app-shell/sidebar-state";
 import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "@/modules/tasks/doc-tasks";
 import { taskBadges } from "@/modules/tasks/task-badges";
 import { addPersonalTask } from "@/modules/tasks/personal-tasks";
@@ -218,7 +232,7 @@ import { feedbackFor, feedbackSettingsInput } from "@/modules/admin-console/feed
 import { marketplaceConfig } from "@/modules/marketplace/marketplace-config";
 import { incidentThreshold, notificationPrefs, resetNotificationPrefs, setEmailForAll, setNotificationPref } from "@/modules/notifications/notification-prefs";
 import { setWeeklyDigest, weeklyDigestPrefs } from "@/modules/notifications/weekly-digest";
-import { saveShortcuts, userShortcuts } from "@/modules/app-shell/user-shortcuts";
+import { saveShortcuts, shortcutsInput, userShortcuts } from "@/modules/app-shell/user-shortcuts";
 import { homeLayout, resetHomeLayout, saveHomeConfig, saveHomeLayout, saveHomeNote, setTeamDefault } from "@/modules/home/home-layout";
 import { sharePage, updatePageShare } from "@/modules/workspaces/page-share";
 import { decideShareRequest, requestShare, withdrawShareRequest } from "@/modules/workspaces/share-requests";
@@ -1100,7 +1114,7 @@ async function runCommand(
         break;
       // Own keyboard shortcuts (modules/app-shell/user-shortcuts.ts).
       case "shortcuts.save":
-        result = await saveShortcuts(user, b);
+        result = await saveShortcuts(user, shortcutsInput.parse(b));
         break;
       // The personal start page (modules/home/home-layout.ts).
       case "home.save":
@@ -1120,19 +1134,21 @@ async function runCommand(
         break;
       // Flowplan's own look instead of the workspaces' (#196).
       case "profile.plainLook":
-        result = await setPlainLook(user, b.plain);
+        result = await setPlainLook(user, z.boolean().parse(b.plain));
         break;
       // This person's own accent and background in every workspace (#796).
-      case "profile.personalLook":
-        result = await setPersonalLook(user, b.look, b.patch);
+      case "profile.personalLook": {
+        const patch = b.patch === undefined ? undefined : personalLookPatchSchema.parse(b.patch);
+        result = await setPersonalLook(user, b.look === null || (patch && b.look === undefined) ? null : personalLookSchema.parse(b.look), patch);
         break;
+      }
       // The typeface this person reads Flowplan in (#512, modules/appearance/personal-font.ts).
       case "profile.font":
-        result = await setUserFont(user, b.font);
+        result = await setUserFont(user, personalFontSchema.parse(b.font));
         break;
       // How large this person reads pages, records and comments (#857, modules/shared/text-size-pref.ts).
       case "profile.textSize":
-        result = await setUserTextSize(user, b.textSize);
+        result = await setUserTextSize(user, textSizeSchema.parse(b.textSize));
         break;
       // The symbols hidden from the sidebar's bottom row (#589, modules/shared/sidebar-tools-pref.ts).
       case "profile.sidebarTools":
@@ -1140,11 +1156,11 @@ async function runCommand(
         break;
       // The text menu on selecting text (#200, modules/shared/text-menu-pref.ts).
       case "profile.textMenu":
-        result = await setUserTextMenu(user, b.textMenu);
+        result = await setUserTextMenu(user, textMenuPrefSchema.parse(b.textMenu));
         break;
       // Where the page icon sits in the page header (#214, modules/shared/page-icon-pref.ts).
       case "profile.pageIcon":
-        result = await setUserPageIcon(user, b.pageIcon);
+        result = await setUserPageIcon(user, pageIconPrefSchema.parse(b.pageIcon));
         break;
       // The arrow after links to the web (#217, modules/document-model/external-link-icon-pref.ts).
       case "profile.externalLinkIcon":
@@ -1158,16 +1174,16 @@ async function runCommand(
       // What "> " typed at the start of a line creates (#230,
       // modules/shared/quote-shortcut-pref.ts).
       case "profile.quoteShortcut":
-        result = await setUserQuoteShortcut(user, b.quoteShortcut);
+        result = await setUserQuoteShortcut(user, quoteShortcutSchema.parse(b.quoteShortcut));
         break;
       // The fixed formatting toolbar shown or hidden (#235, modules/shared/toolbar-pref.ts).
       case "profile.formattingToolbar":
-        result = await setUserFormattingToolbar(user, b.formattingToolbar);
+        result = await setUserFormattingToolbar(user, formattingToolbarSchema.parse(b.formattingToolbar));
         break;
       // The toolbar's buttons chosen, ordered and grouped (#292,
       // modules/shared/toolbar-layout.ts); null resets.
       case "profile.toolbarLayout":
-        result = await setUserToolbarLayout(user, b.toolbarLayout, b.base);
+        result = await setUserToolbarLayout(user, toolbarLayoutSchema.parse(b.toolbarLayout), b.base === undefined ? undefined : toolbarLayoutSchema.parse(b.base));
         break;
       // The layout as it applies now (#945): a client refused with 409 (its
       // change made on an older layout) loads it to make the change again.
@@ -1178,19 +1194,19 @@ async function runCommand(
       }
       // "Animationen": normal, reduced or off (#260, modules/shared/motion-pref.ts).
       case "profile.motion":
-        result = await setUserMotion(user, b.motion);
+        result = await setUserMotion(user, motionPrefSchema.parse(b.motion));
         break;
       // Every page at full width for the caller (#257, modules/document-model/page-width-pref.ts).
       case "profile.fullWidthPages":
-        result = await setUserFullWidthPages(user, b.fullWidthPages);
+        result = await setUserFullWidthPages(user, fullWidthPagesSchema.parse(b.fullWidthPages));
         break;
       // Text comments in the margin or below the document (#387, modules/comments/comment-margin-pref.ts).
       case "profile.commentMargin":
-        result = await setUserCommentMargin(user, b.commentMargin);
+        result = await setUserCommentMargin(user, commentMarginSchema.parse(b.commentMargin));
         break;
       // Done tasks struck through or only ticked (#458, modules/ui/done-strike-pref.ts).
       case "profile.strikeDoneTasks":
-        result = await setUserStrikeDoneTasks(user, b.strikeDoneTasks);
+        result = await setUserStrikeDoneTasks(user, strikeDoneTasksSchema.parse(b.strikeDoneTasks));
         break;
       // The whiteboard canvas dark in dark mode or always light (#399, modules/shared/whiteboard-canvas-pref.ts).
       case "profile.whiteboardCanvas":
@@ -1198,7 +1214,7 @@ async function runCommand(
         break;
       // How clicks in overviews, database views and the search open pages (#859, modules/database-model/page-open-pref.ts).
       case "profile.pageOpen":
-        result = await setUserPageOpen(user, b.pageOpen);
+        result = await setUserPageOpen(user, pageOpenSchema.parse(b.pageOpen));
         break;
       // The own order of the workspaces (#991, modules/workspaces/user-workspace-order.ts).
       case "profile.workspaceOrder":
@@ -1206,7 +1222,7 @@ async function runCommand(
         break;
       // Whether documents and records open for editing or reading (#938, modules/shared/page-mode.ts).
       case "profile.pageMode":
-        result = await setUserPageMode(user, b.pageMode);
+        result = await setUserPageMode(user, pageModeSchema.parse(b.pageMode));
         break;
       // The sound for new notifications in the open app, or none (#401, modules/shared/notification-sound.ts).
       case "profile.notificationSound":
@@ -1215,7 +1231,7 @@ async function runCommand(
       // A chime when ticking a task off in My tasks and the task widget, or none (#960, modules/notifications/task-done-sound.ts).
       // "Uhrzeit": automatic, 24 or 12 hours (#986, modules/shared/clock-pref.ts).
       case "profile.clock":
-        result = await setUserClock(user, b.clock);
+        result = await setUserClock(user, clockPrefSchema.parse(b.clock));
         break;
       // "Aufgaben verschieben": the options of "Verschieben nach …" in My tasks (#1031, modules/shared/postpone-options.ts).
       case "profile.postponeOptions":
@@ -1283,11 +1299,11 @@ async function runCommand(
         result = await workspaceLook(wid(), true);
         break;
       case "workspace.theme":
-        result = await saveWorkspaceTheme(user, wid(), b.theme);
+        result = await saveWorkspaceTheme(user, wid(), b.theme === null ? null : workspaceThemeSchema.parse(b.theme));
         break;
       // Automatic link rules (#202): owners replace the list.
       case "workspace.linkRules":
-        result = await saveWorkspaceLinkRules(user, wid(), b.rules);
+        result = await saveWorkspaceLinkRules(user, wid(), linkRulesInput.parse(b.rules));
         break;
       // Print presets (#215): owners replace the workspace's list; everyone
       // keeps their last choice and their own presets.
@@ -1298,10 +1314,10 @@ async function runCommand(
         result = await setUserPrintSettings(user, { options: b.options, presets: b.presets });
         break;
       case "workspace.font.rename":
-        result = await renameWorkspaceFont(user, wid(), b.fontId, b.name);
+        result = await renameWorkspaceFont(user, wid(), z.uuid().parse(b.fontId), fontNameSchema.parse(b.name));
         break;
       case "workspace.font.delete":
-        result = await deleteWorkspaceFont(user, wid(), b.fontId);
+        result = await deleteWorkspaceFont(user, wid(), z.uuid().parse(b.fontId));
         break;
       case "profile.language":
         result = { language: await setFixedLanguage(user.id, b.language) };
@@ -1516,7 +1532,7 @@ async function runCommand(
             format: z.literal("flowplan-1"),
             // Look and link rules (#196, #202): exports from before have
             // none; checked like the ZIP archive's further down.
-            workspace: z.object({ theme: z.unknown().optional(), linkRules: z.unknown().optional(), printPresets: z.unknown().optional(), navigation: z.unknown().optional() }).optional(),
+            workspace: z.object({ theme: z.unknown().optional(), linkRules: z.json().optional(), printPresets: z.unknown().optional(), navigation: z.unknown().optional() }).optional(),
             pages: z
               .array(
                 z.object({
@@ -1887,7 +1903,7 @@ async function runCommand(
             savedTemplate,
             false,
             // Tags and definitions of the template's space (#136).
-            parseMetaPlan(b.meta),
+            metaPlanInput.parse(b.meta),
           );
         // Values typed in the "New page" dialog (#653): over the template's,
         // before its placeholders are filled, checked like page.properties
@@ -2177,7 +2193,7 @@ async function runCommand(
         // dropped silently (#136, modules/documents/meta-scope-server.ts).
         const foreignMeta =
           sid === p.space_id ? [] : (await moveForeignMeta(subtree, { workspaceId: destination.workspace_id, spaceId: sid }));
-        const metaPlan = parseMetaPlan(b.meta);
+        const metaPlan = metaPlanInput.parse(b.meta);
         if (foreignMeta.some((item) => !choiceFor(item, metaPlan))) throw new HttpError(409, needsPlanMessage(foreignMeta));
         // Into another workspace: rights, favourites and quota follow it.
         // Only full members take pages out; a guest edits what was shared
@@ -2390,7 +2406,7 @@ async function runCommand(
       }
       // Folded and unfolded in the sidebar (#97).
       case "sidebar.state":
-        result = await saveSidebarState(user, b);
+        result = await saveSidebarState(user, sidebarStateInput.parse(b));
         break;
       // The bar with tags and properties, collapsed or open (#83).
       case "page.collapseProperties":
@@ -2816,7 +2832,7 @@ async function runCommand(
       }
       case "snapshot.restoreBlock":
         // One paragraph from an older version back into the document.
-        afterCommit.push(await restoreBlock(user, b));
+        afterCommit.push(await restoreBlock(user, restoreBlockInput.parse(b)));
         break;
       case "snapshot.restore": {
         // The whole version row goes to versionHtml(): raw.
@@ -3949,10 +3965,10 @@ async function runCommand(
         result = await setRowRepeat(user, b);
         break;
       case "page.owner":
-        result = await setPageOwner(user, b);
+        result = await setPageOwner(user, pageOwnerInput.parse(b));
         break;
       case "page.review":
-        result = await setPageReview(user, b);
+        result = await setPageReview(user, pageReviewInput.parse(b));
         break;
       case "page.aliases":
         result = await setPageAliases(user, b);
@@ -4635,7 +4651,7 @@ async function runCommand(
             409,
             "Die Datenbank wurde zwischenzeitlich geändert. Bitte neu laden.",
           );
-        result = await applyPageTemplate(user, p, template, true, parseMetaPlan(b.meta));
+        result = await applyPageTemplate(user, p, template, true, metaPlanInput.parse(b.meta));
         break;
       }
       case "page.fromShare": {
@@ -5263,11 +5279,11 @@ import { deletePageReminder, listPageReminders, setPageReminder } from "@/module
 import { setRowAppearance, setRowRecurrence } from "@/modules/databases/row-appearance";
 import { setRowRepeat } from "@/modules/database-model/repeat-records";
 import { parseRepeat } from "@/modules/shared/recurrence";
-import { reviewsDue, setPageOwner, setPageReview } from "@/modules/documents/page-review";
+import { pageOwnerInput, pageReviewInput, reviewsDue, setPageOwner, setPageReview } from "@/modules/documents/page-review";
 import { parseAliases, setPageAliases } from "@/modules/documents/page-aliases";
 import { applyPortableMeta, canManageScope, frontmatterMeta, memberByName, pagePropertiesCommand, setPageValues, portableMeta, workspaceTaxonomy } from "@/modules/documents/page-properties-server";
 import { prepareTagFields, reconcileTagFields, tagCells } from "@/modules/databases/tag-fields";
-import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, parseMetaPlan } from "@/modules/documents/meta-scope-server";
+import { applyMovePlan, changeScope, metaUsage, moveForeignMeta, needsPlanMessage, metaPlanInput } from "@/modules/documents/meta-scope-server";
 import { choiceFor } from "@/modules/document-model/meta-scope";
 import { splitFrontmatter } from "@/modules/import-export/frontmatter";
 import { frontmatterAliases, storedAliases, aliasField, aliasList } from "@/modules/shared/aliases";

@@ -81,7 +81,7 @@ async function requireAccess(user: Identity, q: ContentQuery) {
 
 type Row = Page & { owner_name: string | null; owner_active: number | null; archived_by_name: string | null };
 
-export async function listContent(user: Identity, input: unknown, now = Date.now()) {
+export async function listContent(user: Identity, input: z.input<typeof contentQuery>, now = Date.now()) {
   const q = contentQuery.parse(input);
   await requireAccess(user, q);
   const today = new Date(now).toISOString().slice(0, 10);

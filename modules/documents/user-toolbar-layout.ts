@@ -2,6 +2,7 @@
 // kept in users.toolbar_layout as JSON (NULL: never chosen or reset, the
 // instance's default applies – toolbarLayoutDefault in
 // modules/instance/instance-settings.ts, else the built-in one).
+import type { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { eq } from "drizzle-orm";
@@ -39,10 +40,8 @@ export const toolbarLayoutStale = () =>
     "Die Formatierungsleiste wurde inzwischen auf einem anderen Gerät oder in einem anderen Tab geändert. Lade sie neu und ändere sie noch einmal.",
     "The formatting toolbar was changed meanwhile on another device or in another tab. Load it again and make your change once more.",
   );
-export async function setUserToolbarLayout(user: Identity, input: unknown, base?: unknown) {
-  const parsed = toolbarLayoutSchema.parse(input);
-  if (base !== undefined) {
-    const expected = toolbarLayoutSchema.parse(base);
+export async function setUserToolbarLayout(user: Identity, parsed: z.output<typeof toolbarLayoutSchema>, expected?: z.output<typeof toolbarLayoutSchema>) {
+  if (expected !== undefined) {
     await orm.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, user.id)).limit(1).for("update");
     const now = await userToolbarLayoutState(user.id);
     if (!sameToolbarLayout(toolbarLayoutOf(expected, now.standard), now.layout)) throw new HttpError(409, toolbarLayoutStale());

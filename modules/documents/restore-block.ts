@@ -21,7 +21,7 @@ import { htmlParagraphs } from "@/modules/document-model/text-diff";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
 import type { Identity } from "@/modules/shared/types";
 
-const input = z.object({
+export const restoreBlockInput = z.object({
   pageId: z.uuid(),
   rowId: z.uuid().nullish(),
   snapshotId: z.uuid(),
@@ -64,8 +64,7 @@ function textBlocks(doc: PMNode) {
 const has = (block: Found, text: string) => block.lines.includes(norm(text));
 const LIST_ITEMS = new Set(["listItem", "taskItem"]);
 
-export async function restoreBlock(user: Identity, raw: unknown) {
-  const b = input.parse(raw);
+export async function restoreBlock(user: Identity, b: z.output<typeof restoreBlockInput>) {
   const page = await requirePage(user, b.pageId, true);
   // Behind a journal PIN not entered: refused before the version is read
   // (its answer would tell whether a paragraph was there).

@@ -1151,7 +1151,7 @@ async function createTag(user: Identity, workspaceId: string, spaceId: string | 
 }
 // tag.save: { workspaceId, tagId?, name, color?, icon?, spaceId? } – the
 // same rules as the command (pagePropertiesCommand) in one transaction.
-export async function saveTag(user: Identity, input: unknown): Promise<{ ok: true; id: string }> {
+export async function saveTag(user: Identity, input: z.input<typeof tagSaveSchema>): Promise<{ ok: true; id: string }> {
   const b = tagSaveSchema.parse(input);
   return db.tx(async () => {
     await requireMember(user, b.workspaceId, "editor");

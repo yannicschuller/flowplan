@@ -21,7 +21,7 @@ export async function userShortcuts(user: Pick<Identity, "id">): Promise<KeymapO
 }
 
 const combos = z.array(z.string().max(40)).max(MAX_COMBOS);
-const input = z
+export const shortcutsInput = z
   .object({
     // The whole set of own shortcuts; {} resets everything to the defaults.
     bindings: z.partialRecord(z.enum(ALL_SHORTCUTS as [AnyShortcut, ...AnyShortcut[]]), combos).optional(),
@@ -32,8 +32,7 @@ const input = z
   })
   .refine((b) => (b.bindings === undefined) !== (b.set === undefined), "Either bindings or set.");
 
-export async function saveShortcuts(user: Identity, body: unknown): Promise<{ bindings: KeymapOverrides }> {
-  const b = input.parse(body);
+export async function saveShortcuts(user: Identity, b: z.output<typeof shortcutsInput>): Promise<{ bindings: KeymapOverrides }> {
   // A digit chord (modules/ui/keymap.ts DIGIT_ACTIONS) needs Ctrl, ⌘ or Alt.
   for (const [action, list] of [...Object.entries(b.bindings ?? {}), ...Object.entries(b.set ?? {})])
     if (list?.some((c) => !normalizeFor(action as AnyShortcut, c))) throw new HttpError(400, "Ungültige Eingabe.");

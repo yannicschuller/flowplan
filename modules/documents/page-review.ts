@@ -45,8 +45,8 @@ async function checkOwner(page: Page, ownerId: string) {
 }
 
 // Command "page.owner": { pageId, ownerId | null }.
-export async function setPageOwner(user: Identity, input: unknown) {
-  const b = z.object({ pageId: z.string().uuid(), ownerId: z.string().min(1).max(60).nullable() }).parse(input);
+export const pageOwnerInput = z.object({ pageId: z.string().uuid(), ownerId: z.string().min(1).max(60).nullable() });
+export async function setPageOwner(user: Identity, b: z.output<typeof pageOwnerInput>) {
   const page = await requirePage(user, b.pageId, true);
   if (b.ownerId) await checkOwner(page, b.ownerId);
   // Another owner has not confirmed anything yet: the badge goes.
@@ -66,15 +66,13 @@ export async function setPageOwner(user: Identity, input: unknown) {
 // Command "page.review": { pageId, reviewAt?, everyDays?, done? }. An
 // interval without a date starts from today; `done` marks the page as
 // reviewed.
-export async function setPageReview(user: Identity, input: unknown) {
-  const b = z
-    .object({
-      pageId: z.string().uuid(),
-      reviewAt: day.nullable().optional(),
-      everyDays: z.number().int().min(1).max(3650).nullable().optional(),
-      done: z.literal(true).optional(),
-    })
-    .parse(input);
+export const pageReviewInput = z.object({
+  pageId: z.string().uuid(),
+  reviewAt: day.nullable().optional(),
+  everyDays: z.number().int().min(1).max(3650).nullable().optional(),
+  done: z.literal(true).optional(),
+});
+export async function setPageReview(user: Identity, b: z.output<typeof pageReviewInput>) {
   const page = (await requirePage(user, b.pageId, true)) as Page & { review_at: string | null; review_every_days: number | null };
   // Not reviewed (nor verified) unseen: behind a journal PIN or a
   // protection this session has not opened (#950).

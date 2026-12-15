@@ -1213,7 +1213,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return Response.json(
         await listContent(user, {
           workspaceId: url.searchParams.get("workspace") || "",
-          ...(!!url.searchParams.get("space") && { spaceId: url.searchParams.get("space") }),
+          spaceId: url.searchParams.get("space") || undefined,
           ...params,
         }),
         { headers: { "Cache-Control": "no-store" } },

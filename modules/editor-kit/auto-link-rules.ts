@@ -8,6 +8,7 @@ import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireMember } from "@/modules/workspaces/permissions";
+import { z } from "zod";
 import { AUTO_LINK_LIMITS, autoLinkRuleSchema, autoLinkRulesSchema, ruleProblems, type AutoLinkProblem, type AutoLinkRuleInput } from "./auto-link";
 import type { AutoLinkRule, Identity } from "@/modules/shared/types";
 
@@ -49,10 +50,11 @@ const normalize = (rule: AutoLinkRuleInput): AutoLinkRule => ({
 });
 
 // Owners replace the whole list; every rule must be valid.
-export async function saveWorkspaceLinkRules(user: Identity, workspaceId: string, input: unknown) {
+export const linkRulesInput = z.array(autoLinkRuleSchema);
+export async function saveWorkspaceLinkRules(user: Identity, workspaceId: string, input: AutoLinkRuleInput[]) {
   await requireMember(user, workspaceId, "owner");
-  if (Array.isArray(input) && input.length > AUTO_LINK_LIMITS.rules) throw new HttpError(400, "Höchstens 50 Regeln.");
-  const rules = autoLinkRulesSchema.parse(input).map(normalize);
+  if (input.length > AUTO_LINK_LIMITS.rules) throw new HttpError(400, "Höchstens 50 Regeln.");
+  const rules = input.map(normalize);
   const seen = new Set<string>();
   for (const rule of rules) {
     if (seen.has(rule.id)) rule.id = id();
@@ -74,7 +76,7 @@ export async function saveWorkspaceLinkRules(user: Identity, workspaceId: string
 // definitions: a rule whose pattern the workspace already has keeps the
 // workspace's version; at most AUTO_LINK_LIMITS.rules in all (the rest
 // counts as dropped).
-export async function importLinkRules(user: Identity, workspaceId: string, input: unknown) {
+export async function importLinkRules(user: Identity, workspaceId: string, input: AutoLinkRuleInput[] | z.JSONType | undefined) {
   if (input === undefined || input === null) return { added: 0, dropped: 0 };
   const [member] = await orm.select({ role: membersTable.role }).from(membersTable).where(and(eq(membersTable.workspace_id, workspaceId), eq(membersTable.user_id, user.id))).limit(1);
   if (member?.role !== "owner") return { added: 0, dropped: 0 };

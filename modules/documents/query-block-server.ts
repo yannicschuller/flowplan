@@ -133,7 +133,7 @@ function grouped<T extends { group: string }>(list: T[], order: (a: string, b: s
 // Group keys: "" (none) last, otherwise by name or, for dates, newest first.
 const byName = (a: string, b: string) => (!a ? 1 : !b ? -1 : collator.compare(a, b));
 
-export async function runQueryBlock(user: Identity, hostPageId: string, rawConfig: unknown, options: QueryRunOptions = {}): Promise<QueryBlockResult> {
+export async function runQueryBlock(user: Identity, hostPageId: string, rawConfig: z.JSONType | QueryBlockConfig | undefined, options: QueryRunOptions = {}): Promise<QueryBlockResult> {
   const host = await requirePage(user, hostPageId);
   const config = normalizeQueryConfig(rawConfig);
   const limit = Math.max(1, Math.min(QUERY_BLOCK_MAX, Math.floor(options.limit ?? config.limit) || config.limit));
