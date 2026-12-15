@@ -14,6 +14,7 @@ import { databaseSettings } from "./database-settings-store";
 import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
 import type { Field, Row } from "@/modules/shared/types";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 // The review list of an inbound address is kept this many days.
 export const INBOUND_REVIEW_DAYS = 14;
@@ -36,7 +37,10 @@ export type Thread = { row_id: string; page_id: string; address_id: string | nul
 export const tokenHash = (token: string) => createHash("sha256").update(`requester:${token}`).digest("hex");
 export const fieldsOf = async (pageId: string): Promise<Field[]> =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]");
-export const cellsOf = (row: Pick<Row, "cells">) => (typeof row.cells === "string" ? JSON.parse(row.cells) : row.cells) as Row["cells"];
+export const cellsOf = (row: Pick<Row, "cells">) => {
+  const text = z.string().safeParse(row.cells);
+  return (text.success ? JSON.parse(text.data) : row.cells) as Row["cells"];
+};
 
 // 32 characters of a–z and 0–9 (160 bits): safe in a URL and in the local
 // part of an e-mail address, which some servers lower-case.

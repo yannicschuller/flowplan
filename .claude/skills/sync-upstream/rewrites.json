@@ -18490,12 +18490,13 @@
     {
       "from": "modules/drawio/ui/drawio-editor.tsx",
       "names": [
-        "DrawioEditorDialog"
+        "DrawioEditorDialog",
+        "drawioNodeView"
       ],
       "to": [
         "modules/drawio/ui/drawio-editor.tsx"
       ],
-      "note": "Capture the frame URL when the dialog opens with a lazy state initializer."
+      "note": "Capture the frame URL when the dialog opens with a lazy state initializer. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/drawio/drawio-preview.ts",
@@ -47211,12 +47212,13 @@
     {
       "from": "modules/document-model/drawio.ts",
       "names": [
-        "drawioEditorUrl"
+        "drawioEditorUrl",
+        "parseDrawioMessage"
       ],
       "to": [
         "modules/document-model/drawio.ts"
       ],
-      "note": "Use isOneOf to narrow the editor UI choice and retain kennedy as the default."
+      "note": "Use isOneOf to narrow the editor UI choice and retain kennedy as the default. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/document-model/markdown-directives.ts",
@@ -47274,12 +47276,15 @@
     {
       "from": "modules/document-model/task-repeat.ts",
       "names": [
-        "isFreq"
+        "isFreq",
+        "parseTaskRepeat",
+        "taskRepeatValue",
+        "nextTaskDue"
       ],
       "to": [
         "modules/document-model/task-repeat.ts"
       ],
-      "note": "Compare the input directly with each entry in TASK_REPEAT_FREQS using strict equality without a cast. Type the internal frequency check for rule and string inputs without changing recurrence or adding runtime dependencies."
+      "note": "Compare the input directly with each entry in TASK_REPEAT_FREQS using strict equality without a cast. Type the internal frequency check for rule and string inputs without changing recurrence or adding runtime dependencies. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/documents/toolbar-format.ts",
@@ -62218,12 +62223,13 @@
     {
       "from": "modules/databases/page-to-record.ts",
       "names": [
-        "Json"
+        "Json",
+        "withValues"
       ],
       "to": [
         "modules/databases/page-to-record.ts"
       ],
-      "note": "Replace the local Json type with the editor file block contract and typed link attributes."
+      "note": "Replace the local Json type with the editor file block contract and typed link attributes. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/databases/page-to-record.ts",
@@ -76529,12 +76535,13 @@
     {
       "from": "modules/files/image-provider-openverse.ts",
       "names": [
-        "tokens"
+        "tokens",
+        "openversePicture"
       ],
       "to": [
         "modules/files/image-provider-openverse.ts"
       ],
-      "note": "Strict lint (no-chained-type-assertions): the token cache is typed as typeof globalThis plus its field, as in modules/calls/hub.ts."
+      "note": "Strict lint (no-chained-type-assertions): the token cache is typed as typeof globalThis plus its field, as in modules/calls/hub.ts. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "tests/task-badges-day.test.ts",
@@ -77862,12 +77869,13 @@
     {
       "from": "modules/files/ui/file-rename.ts",
       "names": [
-        "useFileRename"
+        "useFileRename",
+        "renamableFileId"
       ],
       "to": [
         "modules/files/ui/file-rename.ts"
       ],
-      "note": "Fork effects: useFileRename loads through useSubscription and keeps the answer with its address ({url, value}), so another file shows nothing until its own answer, instead of useEffect plus a reset. useFileRename: a rename event updates the cached name only when the cache holds that file (current.url === file.url); a cache of the previous file keeps its own name."
+      "note": "Fork effects: useFileRename loads through useSubscription and keeps the answer with its address ({url, value}), so another file shows nothing until its own answer, instead of useEffect plus a reset. useFileRename: a rename event updates the cached name only when the cache holds that file (current.url === file.url); a cache of the previous file keeps its own name. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     },
     {
       "from": "modules/files/ui/file-name-field.tsx",
@@ -79388,6 +79396,71 @@
       ],
       "to": [
         "modules/publishing/brand-svg.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/database-model/option-order.ts",
+      "names": [
+        "optionKey"
+      ],
+      "to": [
+        "modules/database-model/option-order.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/databases/page-record-values.ts",
+      "names": [
+        "convertPageValue",
+        "carriedList"
+      ],
+      "to": [
+        "modules/databases/page-record-values.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/capture/requester-mail.ts",
+      "names": [
+        "cellsOf"
+      ],
+      "to": [
+        "modules/databases/requester-records.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/databases/row-activity.ts",
+      "names": [
+        "boundValue",
+        "returnRowActivity",
+        "display",
+        "present"
+      ],
+      "to": [
+        "modules/databases/row-activity.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/files/image-provider-pixabay.ts",
+      "names": [
+        "pixabayPicture"
+      ],
+      "to": [
+        "modules/files/image-provider-pixabay.ts"
+      ],
+      "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+    },
+    {
+      "from": "modules/files/image-provider.ts",
+      "names": [
+        "clip",
+        "size"
+      ],
+      "to": [
+        "modules/files/image-provider.ts"
       ],
       "note": "Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
     }
