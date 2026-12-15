@@ -517,7 +517,7 @@
   {"from":"app/print-options.css","selector":".print-fields","to":["modules/databases/ui/qr-labels.tsx"],"properties":["display","gap"]},
   {"from":"app/print-options.css","selector":".print-preset-editor","to":["modules/import-export/ui/print-dialog.tsx"],"properties":["display","gap","padding"]},
   {"from":"app/print-options.css","selector":".print-preset-summary","to":["modules/import-export/ui/print-dialog.tsx"],"properties":["grid-column"]},
-  {"from":"app/protected-pages.css","selector":".tree-protected","to":["modules/app-shell/ui/page-tree-row.tsx","modules/app-shell/ui/workspace-app.tsx"],"properties":["display"]},
+  {"from":"app/protected-pages.css","selector":".tree-protected","to":["modules/app-shell/ui/page-tree-row.tsx","modules/app-shell/ui/sidebar/favorites-section.tsx"],"properties":["display"]},
   {"from":"app/query-block.css","selector":".query-block-inner","to":["modules/documents/ui/query-block-view.tsx"],"properties":["min-width"]},
   {"from":"app/query-block.css","selector":".query-card","to":["modules/documents/ui/query-block-view.tsx"],"properties":["display","align-content","gap","padding","background","min-width"]},
   {"from":"app/query-block.css","selector":".query-item-link","to":["modules/documents/ui/query-block-view.tsx"],"properties":["display","align-items","gap","min-width","text-decoration"]},

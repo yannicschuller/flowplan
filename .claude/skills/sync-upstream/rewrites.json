@@ -77890,6 +77890,17 @@
         "modules/app-shell/ui/sidebar/main-nav.tsx"
       ],
       "note": "Untangle (workspace-app): SidebarToolbar owns the row at the top of the sidebar (filter, inbox, new page, close navigation) and MainNav the main navigation below it (search, ask AI, home, meetings, library, inbox, my tasks). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes its state as props. Port upstream changes to them into these components."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/sidebar/favorites-section.tsx"
+      ],
+      "note": "Untangle (workspace-app): FavoritesSection owns the \"Favorites\" group of the sidebar (favorite pages and \"today\" favorites of journals, folding, long press and context menu). Its JSX was moved verbatim out of WorkspaceApp, which keeps the condition that shows it and passes its state as props. Port upstream changes to that group into this component."
     }
   ]
 }

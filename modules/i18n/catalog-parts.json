@@ -297,6 +297,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/sidebar/favorites-section.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/sidebar/main-nav.tsx": [
    "app-shell",
    "shared"

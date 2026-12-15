@@ -28,7 +28,7 @@ import { CommentHub } from "@/modules/comments/ui/comment-hub";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { WorkspaceMenuList } from "./workspace-menu-list";
 import { HeldKeyBadge } from "./held-keys";
-import { editorDigit, familyShortcut, favoriteNumber, ownDigitShortcut, workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
+import { editorDigit, familyShortcut, ownDigitShortcut, workspaceNumber } from "@/modules/app-shell/workspace-shortcuts";
 import {
   useOfflineQueue,
   isQueueable,
@@ -251,7 +251,6 @@ import { HideKeyboardButton } from "./hide-keyboard-button";
 import {
   Modal,
   PageIcon,
-  SIDEBAR_LIST_ICON,
   Avatar,
   setAvatarDirectory,
   api,
@@ -476,6 +475,7 @@ import { BulkMoveDialog } from "./page-selection/bulk-move-dialog";
 import { PageSelectionBar } from "./page-selection/page-selection-bar";
 import { MainNav } from "./sidebar/main-nav";
 import { SidebarToolbar } from "./sidebar/sidebar-toolbar";
+import { FavoritesSection } from "./sidebar/favorites-section";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -4921,105 +4921,24 @@ export default function WorkspaceApp({
           )}
           {/* A focused branch (#318) is the tree alone, as while filtering. */}
           {!filterMatches && !branchPage && (favorites.length > 0 || todayFavorites.length > 0 || !!boot.favoriteRows?.length) && (
-            <section
-              className={`nav-section favorites-section${groupFolded("favorites") ? " space-collapsed" : ""}`}
-              aria-label={t("Favoriten", "Favourites")}
-            >
-              <div className="nav-section-title">
-                <button
-                  type="button"
-                  className="space-toggle"
-                  aria-expanded={!groupFolded("favorites")}
-                  aria-controls="favorites-list"
-                  onClick={() => foldGroup("favorites", !groupFolded("favorites"))}
-                >
-                  <CaretRight size={10} className="space-caret" aria-hidden="true" />
-                  <span className="space-name">{t("Favoriten", "Favourites")}</span>
-                </button>
-              </div>
-              <Collapse open={!groupFolded("favorites")} className="space-tree">
-              {!groupFolded("favorites") ? (
-              <div id="favorites-list">
-              {/* Page favourites and journals' "Heute" links (#537), then the
-                  favourite records (favoritePageItems); while the favourite
-                  chord is held, the number of its digit beside the first
-                  nine. */}
-              {favoritePageItems.map(({ p, today }, index) => today ? (
-                <button
-                  className={`favorite-nav flex justify-start today-favorite ${screen === "page" && todayOpen(p.id) ? "selected" : ""}`}
-                  key={`today:${p.id}`}
-                  data-today-favorite={p.id}
-                  onClick={() => {
-                    setMobile(false);
-                    runWorkspaceAction(openJournalToday(p.id));
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPageMenu({ page: p, x: e.clientX, y: e.clientY, today: true });
-                  }}
-                  {...pressMenu(p, true)}
-                >
-                  <CalendarDot size={16} aria-hidden="true" />
-                  <span>{todayFavoriteLabel(p)}</span>
-                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-                </button>
-              ) : (
-                <button
-                  className={`favorite-nav flex justify-start ${pageId === p.id && screen === "page" ? "selected" : ""}`}
-                  key={p.id}
-                  data-prefetch-page={p.id}
-                  data-open-place=""
-                  onClick={(e) => {
-                    if (tabs.on && tabs.openPlace(`page=${p.id}`, openModeOf(e))) return;
-                    runWorkspaceAction(openPage(p.id));
-                  }}
-                  onAuxClick={(e) => {
-                    if (e.button !== 1 || !tabs.on) return;
-                    e.preventDefault();
-                    tabs.openPlace(`page=${p.id}`, openModeOf(e));
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setPageMenu({ page: p, x: e.clientX, y: e.clientY });
-                  }}
-                  {...pressMenu(p)}
-                >
-                  <PageIcon name={shownPageIcon(p.icon, p.kind)} size={SIDEBAR_LIST_ICON} />
-                  <span>{p.title}</span>
-                  {/* Locked and protected as in the page tree (#1007). */}
-                  {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
-                  {!!p.protected_at && (
-                    <span className="favorite-mark tree-protected inline-flex" title={t("Geschützt", "Protected")}>
-                      <LockKey size={12} weight="fill" aria-hidden />
-                      <span className="sr-only">{t("Geschützt", "Protected")}</span>
-                    </span>
-                  )}
-                  <HeldKeyBadge chord="favorites" number={favoriteNumber(index)} />
-                </button>
-              ))}
-              {/* Favourite records open as pages of their own (#231), by
-                  a real link: ⌘/Ctrl or the middle button open a new tab. */}
-              {boot.favoriteRows?.map((f, row) => {
-                const target = { pageId: f.pageId, rowId: f.rowId, full: true };
-                return (
-                  <a
-                    className={`favorite-nav flex justify-start${recordView?.full && recordView.rowId === f.rowId && pageId === f.pageId && screen === "page" ? " selected" : ""}`}
-                    key={f.rowId}
-                    href={pageLocationHash(target)}
-                    aria-label={t(`Eintrag ${f.title}`, `Record ${f.title}`)}
-                    // The address opens it (the hash route); the drawer closes.
-                    onClick={() => setMobile(false)}
-                  >
-                    <PageIcon name={shownPageIcon(f.icon, "document")} size={SIDEBAR_LIST_ICON} />
-                    <span>{f.title}</span>
-                    <HeldKeyBadge chord="favorites" number={favoriteNumber(favoritePageItems.length + row)} />
-                  </a>
-                );
-              })}
-              </div>
-              ) : null}
-              </Collapse>
-            </section>
+            <FavoritesSection
+              groupFolded={groupFolded}
+              t={t}
+              foldGroup={foldGroup}
+              favoritePageItems={favoritePageItems}
+              screen={screen}
+              todayOpen={todayOpen}
+              setMobile={setMobile}
+              openJournalToday={openJournalToday}
+              setPageMenu={setPageMenu}
+              pressMenu={pressMenu}
+              todayFavoriteLabel={todayFavoriteLabel}
+              pageId={pageId}
+              tabs={tabs}
+              openPage={openPage}
+              boot={boot}
+              recordView={recordView}
+            />
           )}
           {!filterMatches && !branchPage && chatShown && (
             <ChatNav
