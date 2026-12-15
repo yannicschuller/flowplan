@@ -96,48 +96,43 @@ Exactly those of the other exports, because the content comes from `collectExpor
 
 ## 4. Part 2 – PDF templates (#1206)
 
-### Data model (migration 206)
+### Data model (migration 206, built)
 
 ```sql
 CREATE TABLE pdf_templates(
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   database_id TEXT REFERENCES pages(id) ON DELETE CASCADE,   -- NULL: a workspace template
-  name TEXT NOT NULL,                                       -- ≤ 80
-  source TEXT NOT NULL,                                     -- main.typ, ≤ 200 KB
-  options TEXT NOT NULL DEFAULT '{}',                       -- paper, which content blocks the data carries
-  is_default INTEGER NOT NULL DEFAULT 0,                    -- one per database (partial unique index)
-  version INTEGER NOT NULL DEFAULT 1,
-  created_by TEXT, updated_by TEXT, created_at INTEGER, updated_at INTEGER
-);
-CREATE TABLE pdf_template_assets(
-  id TEXT PRIMARY KEY, template_id TEXT NOT NULL REFERENCES pdf_templates(id) ON DELETE CASCADE,
-  path TEXT NOT NULL,            -- as the template names it: "logo.svg", "fonts/Brand.otf", "parts/header.typ"
-  mime TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,  -- bytes in uploads/ like files
-  UNIQUE(template_id, path)
+  name TEXT NOT NULL,                                       -- <= 80
+  source TEXT NOT NULL,                                     -- main.typ, <= 200,000 characters
+  logo TEXT NOT NULL DEFAULT '',                            -- '', 'workspace' or /api/files/<id>
+  is_default INTEGER NOT NULL DEFAULT 0,                    -- one per database (kept by the server)
+  version INTEGER NOT NULL DEFAULT 1,                       -- 409 on a stale save
+  created_by, updated_by, created_at, updated_at
 );
 ```
 
-A new numbered migration in `lib/db.ts`, the PostgreSQL schema regenerated (`npm run regen`). Templates and their assets travel in the content archive and the JSON export (like workspace print presets), and later as a marketplace package kind.
+Part 2 as built keeps templates to one Typst file and the bundled fonts: the logo is the workspace's branding logo or a picture of Flowplan, shown only when the exporting person may read that file. Asset uploads (own fonts, `.typ` parts) are left for later; they would be a `pdf_template_assets` table (images, OTF/TTF by magic bytes, `.typ`; never `.wasm`, so no plugins) and per-job fonts through `TypstCompiler.setFonts`. Templates do not travel in the content archive yet.
 
-**Who:** workspace templates are managed by workspace owners (like workspace print presets); database templates by editors of the database. Everyone who can read a page or record can use the templates of its database and of the workspace. Assets: images (PNG, JPEG, GIF, WebP, SVG), fonts (OTF/TTF, checked by magic bytes), `.typ` parts – nothing else (no `.wasm`, so no Typst plugins). Limits: 20 MB of assets per template, 50 templates per workspace.
+**Who:** workspace templates are managed by workspace owners (like workspace print presets); database templates by editors of the database. Everyone who can read a page or record can use the templates of its database and of the workspace (guests through the databases they read). Limits: 50 templates per workspace. API: commands `pdfTemplate.list/get/save/delete`.
 
 ### The data contract (`/data.json`, `schema: 1`)
 
-The template reads `json("/data.json")`; a helper module `/flowplan.typ` (written by Flowplan, versioned with the schema) gives `content(x)`, `image(x)`, `value(x)` and the standard look as functions.
+The template reads `json("/data.json")`; the helper module `/flowplan.typ` (written by Flowplan, versioned with the schema) gives `data`, `flowplan-style` (the standard look as a show rule), `content(x)`, `properties(record, skip:)`, `records-table(records, fields:)`, `value(record, key)`, `logo(..)` and `picture(path)`, plus the part 1 helpers the content files use.
 
 ```jsonc
 {
   "schema": 1,
   "generatedAt": "2026-12-15T10:00:00Z", "locale": "de", "timeZone": "Europe/Berlin",
   "exportedBy": { "name": "Ada" },                      // no e-mail, no ids
-  "workspace": { "name": "…" },
+  "workspace": { "name": "…" }, "logo": "/assets/logo.png" | null,
   "kind": "page" | "record" | "records",
   "page": { "id", "title", "url", "cover": "/files/….png" | null, "tags": [..], "properties": { "Name": { "type", "text", "value" } }, "content": "/content/<id>.typ" },
   "database": { "id", "title", "url", "fields": [{ "id", "name", "type" }] },
   "view": { "id", "name" } | null,
   "records": [{
     "id", "number", "title", "url", "createdAt", "updatedAt", "cover",
+    "cells": [{ "id", "name", "type", "text", "value", "isTitle" }],  // the record page's order
     "values": { "<fieldId>": { "name", "type", "text", "value" } },   // value typed: number, ISO date, bool, [options], [people names]
     "byName": { "<field name>": "<text>" },                             // convenience for {{Name}}-like use
     "relations": { "<fieldId>": [{ "id", "title", "url" }] },          // only readable targets
@@ -153,8 +148,8 @@ Values are resolved **at export time** with the exporting person's rights: formu
 
 Export = part 1's pipeline with the template's `main.typ` instead of the standard document, plus `/data.json`, `/flowplan.typ`, `/content/*.typ`, `/files/*`, `/assets/*`. The template's fonts are added per job (`TypstCompiler.setFonts` with the bundled fonts plus the template's, cached by hash in the child). Same sandbox and limits; additionally a template that panics (`#panic`) or fails reports its diagnostics.
 
-- **Editor:** Settings → Workspace → PDF templates, and the database's ⋯ → PDF templates: a code editor (the existing CodeMirror code-block editor with Typst highlighting), asset list, "Default for this database".
-- **Live preview:** `POST /api/pdf-templates/preview` with the draft source and either sample data (generated from the database's fields) or a chosen real record (the editor's rights); answers with the first pages as SVG (typst-ts-renderer, as the code-block preview) or the PDF for the existing pdf.js viewer. Debounced, at most 30 per person and minute, a shorter time limit (15 s).
+- **Editor** (built, `components/pdf-template-editor.tsx`): Settings → Workspace → Print presets → Edit PDF templates …, and the database's Export → PDF templates …: list, name, logo, "Default for this database", the Typst source in a monospace text area (a highlighting editor is a later polish).
+- **Live preview** (built): `POST /api/pdf-templates/preview` with the draft source and either sample data (made from the database's readable properties) or a real record (the editor's rights); answers with the PDF, which pdf.js draws in the editor (first three pages). Debounced 0.7 s, at most 30 per person and minute, 20 s.
 - **Errors:** Typst diagnostics with file, line and column mapped back to the template's files and shown at the line in the editor; on export, the first error with its line in the dialog.
 
 ### Download dialog

@@ -3,11 +3,16 @@
 // Druckvorlagen (#215, lib/print-options.ts): named sets of print options
 // the print dialog offers. A person's own presets; the workspace's, which
 // owners define for everyone (members use them, the dialog marks them).
+import { useState } from "react";
+import dynamic from "next/dynamic";
+import { FilePdf } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { SettingGroup } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { PresetManager, savePresets } from "../../print-dialog";
 import type { PrintPreset, WorkspacePrintPresets } from "@/lib/print-options";
+// The PDF templates' editor (#1206) loads when it is opened.
+const PdfTemplateEditor = dynamic(() => import("../../pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor })), { ssr: false });
 
 export function PrintSection() {
   const t = useT();
@@ -52,6 +57,7 @@ export function PrintSection() {
 export function WorkspacePrintSection() {
   const t = useT();
   const { boot, owner, mutate, onError, onRefresh } = useUserSettings();
+  const [templates, setTemplates] = useState(false);
   const shared: WorkspacePrintPresets = boot.printPresets ?? { presets: [], defaultId: null };
   const canEdit = owner && !boot.workspace.guest;
   const save = async (presets: PrintPreset[], defaultId: string | null) => {
@@ -65,6 +71,7 @@ export function WorkspacePrintSection() {
     }
   };
   return (
+    <>
     <SettingGroup
       id="workspace-print-presets"
       title={t("Druckvorlagen", "Print presets")}
@@ -81,5 +88,23 @@ export function WorkspacePrintSection() {
         <PresetManager presets={shared.presets} defaultId={shared.defaultId} editable={canEdit} scope="workspace" onSave={save} emptyText={t("Noch keine Druckvorlagen für den Arbeitsbereich.", "No print presets for the workspace yet.")} />
       </div>
     </SettingGroup>
+    {canEdit && (
+      <SettingGroup
+        id="workspace-pdf-templates"
+        title={t("PDF-Vorlagen", "PDF templates")}
+        description={t(
+          "Eigene Layouts in Typst für „PDF herunterladen“ – mit Logo, Kopf- und Fußzeile, Bedingungen, Schleifen und Tabellen aus den Daten der Seite oder der Einträge. Vorlagen einzelner Datenbanken legst du dort unter Exportieren an.",
+          "Your own layouts in Typst for “Download PDF” – with a logo, header and footer, conditions, loops and tables from the page's or the records' data. Templates of one database are made there under Export.",
+        )}
+      >
+        <div className="setting-row wide">
+          <button type="button" className="button" onClick={() => setTemplates(true)}>
+            <FilePdf size={16} aria-hidden /> {t("PDF-Vorlagen bearbeiten …", "Edit PDF templates …")}
+          </button>
+        </div>
+        {templates && <PdfTemplateEditor workspaceId={boot.workspace.id} onClose={() => setTemplates(false)} />}
+      </SettingGroup>
+    )}
+    </>
   );
 }
