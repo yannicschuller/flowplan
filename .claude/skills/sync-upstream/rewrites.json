@@ -79522,6 +79522,20 @@
         "modules/whiteboards/ui/pdf-board-page.tsx"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "modules/workflows/placeholders.ts",
+      "names": [
+        "isText",
+        "isNumber",
+        "isEmpty",
+        "hasProperties",
+        "valueText"
+      ],
+      "to": [
+        "modules/workflows/placeholders.ts"
+      ],
+      "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
     }
   ]
 }

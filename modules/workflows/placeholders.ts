@@ -236,13 +236,13 @@ export type RenderScope = {
   warn?: (message: string) => void;
 };
 
-const isText = (value: unknown): value is string => z.util.getParsedType(value) === "string";
-const isNumber = (value: unknown): value is number => Number.isNaN(value) || z.util.getParsedType(value) === "number";
+const isText = <T>(value: T): value is T & string => z.util.getParsedType(value) === "string";
+const isNumber = <T>(value: T): value is T & number => Number.isNaN(value) || z.util.getParsedType(value) === "number";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
-export const isEmpty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+export const isEmpty = <T>(v: T) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 
-const hasProperties = (value: unknown): value is Readonly<Record<string, unknown>> => z.util.isObject(value) || Array.isArray(value);
+const hasProperties = <T>(value: T): value is T & Readonly<Record<string, unknown>> => z.util.isObject(value) || Array.isArray(value);
 
 export function resolvePath(path: Path, scope: RenderScope) {
   let value = scope.values[path.root];
@@ -261,7 +261,7 @@ export function resolvePath(path: Path, scope: RenderScope) {
 
 // Text of a value (§7.3): dates in the workflow's language, people by name,
 // pages and records by title, lists with ", ", objects as JSON, null empty.
-export function valueText(value: unknown, locale: Locale = "de", timeZone = "UTC"): string {
+export function valueText<T>(value: T, locale: Locale = "de", timeZone = "UTC"): string {
   if (value === undefined || value === null) return "";
   if (isText(value)) {
     if (DATE.test(value)) return formatDate(value, "kurz", locale, timeZone);
