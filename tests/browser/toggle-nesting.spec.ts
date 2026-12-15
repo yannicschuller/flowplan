@@ -163,7 +163,10 @@ test("hovering a toggle's arrow or its handle tints the whole toggle, light and 
     await expect(editor.locator(":scope > p", { hasText: "Danach" })).toBeVisible({ timeout: 20_000 });
     const outer = editor.locator(":scope > details.toggle-block");
     const background = () => outer.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const plain = await background();
+    // Untinted: transparent. Waited for, since a tint the page showed while
+    // loading (the block handle under the mouse) can still be fading out.
+    const plain = "rgba(0, 0, 0, 0)";
+    await expect.poll(background).toBe(plain);
     // The arrow.
     await outer.locator(":scope > summary .toggle-arrow").hover();
     await expect.poll(background).not.toBe(plain);
