@@ -141,6 +141,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-11: the checklist view (#1050: its settings, ticking and bulk actions in the database view; the list itself loads when opened, components/database-checklist.tsx), nested tag paths (#1045, lib/tag-paths.ts), calendar sync's location and attendees (#1035) and the usage card's largest tables – no library slipped in, the expand viewer (#1046) loads when it opens: measured database 1120.0 (1110.9 before these), monitoring 982.2 KB (978.0 before).
 // 2026-12-14: the My tasks batch since 0.14.2 – select sorting by the options' order (#1105, lib/option-order.ts in lib/database.ts), the count on the person's day with its zone cookie and overdue badge (#1112, lib/person-day.ts, lib/task-badge-label.ts), times in the person's clock (#1117, lib/clock-pref.ts), quick capture's task lists, reminders, #heading and folding text (#1111, #1116, #1119, #1122) and the chips' type icons (#1121) – no library slipped in: measured at 4293a898 database 1140.1, home 939.5, settings 973.6, instance 973.0, monitoring 991.2, push status 982.1 KB (805b2372 before them: 1126.0, 927.3, 961.4, 960.9, 979.0, 969.9). Trimmed afterwards, not yet measured: the option drag list (#1105) loads with the property settings, the desktop rail's identity code (desktop 1.5.0) only inside the desktop app, the start page's timer notices with the first start (#1107), and the chips' fallback icon is one the shell already carries.
 // 2026-12-15: the full-screen viewer shows an image's crop, rotation and mirroring (#1139): the expand host in the root layout reads an image's view when it opens (lib/expand-viewer.ts imageItem, lib/image-view.ts) – no library slipped in; the viewers themselves now load when an image opens (next/dynamic), which took about 1 KB off the signed-in pages (document 1470.7 instead of 1471.7). Main was already at 265.0 of 266 KB on sign-in: measured login/register 267.9 KB.
+// 2026-12-15: My tasks' assign chip and the record bell (#1131, #1132) and renaming files (#1138) on every signed-in page put the workflow page at 1202.1 KB, 0.1 KB over its budget (measured 1177.8 on 2026-12-12) – no library slipped in: measured workflow 1202.1 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -199,7 +200,7 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1177.8, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1202.1, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
