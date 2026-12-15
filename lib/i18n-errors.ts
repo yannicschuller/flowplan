@@ -6,6 +6,13 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Renaming a file (#1138, lib/file-rename-server.ts).
+  "Bitte gib einen Namen ein.": "Please enter a name.",
+  "Der Name darf keine Schrägstriche (/ oder \\) und keine Steuerzeichen enthalten.": "The name can't contain slashes (/ or \\) or control characters.",
+  "Der Name darf nicht mit einem Punkt beginnen.": "The name can't start with a dot.",
+  "Der Name darf höchstens 200 Zeichen lang sein (mit Endung).": "The name can be at most 200 characters long (with the extension).",
+  "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.": "Files can't be renamed in encrypted spaces.",
+  "Dateien aus dem Chat lassen sich nicht umbenennen.": "Files from the chat can't be renamed.",
   // Branding (#1127, lib/branding.ts, lib/brand-images.ts).
   "Höchstens 1 MB.": "At most 1 MB.",
   "Höchstens 2 MB.": "At most 2 MB.",

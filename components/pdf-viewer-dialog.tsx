@@ -13,10 +13,12 @@ import {
   ListBullets,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
+  PencilSimple,
   PencilSimpleLine,
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
@@ -44,8 +46,12 @@ const fileIdOf = (src: string) => /^\/api\/files\/([\w-]+)$/.exec(src)?.[1] || n
 // two fingers and trackpads zoom freely (as in notebooks).
 const ZOOMS = { min: 0.5, max: 3, step: 0.25 };
 
-export default function PdfViewerDialog({ src, title, page: startPage, onClose }: { src: string; title: string; page?: number; onClose: () => void }) {
+export default function PdfViewerDialog({ src, title: given, page: startPage, onClose }: { src: string; title: string; page?: number; onClose: () => void }) {
   const t = useT();
+  // "Umbenennen" (#1138) for those who may edit the file's page.
+  const renamable = useFileRename(src);
+  const [renamed, setRenamed] = useState<string | null>(null);
+  const title = renamed ?? given;
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const [error, setError] = useState(false);
   const [zoom, setZoom] = useState(1);
@@ -196,6 +202,17 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
           <a className="icon-button" href={src} download={title || "document.pdf"} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={18} />
           </a>
+          {renamable?.canRename && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Umbenennen", "Rename")}
+              title={t("Umbenennen", "Rename")}
+              onClick={() => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed(name))}
+            >
+              <PencilSimple size={18} />
+            </button>
+          )}
           {annotated && (
             <button
               type="button"
