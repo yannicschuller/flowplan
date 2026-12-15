@@ -820,7 +820,7 @@
       "to": [
         "tests/browser/language-menu.spec.ts"
       ],
-      "note": "Japanese default (627db4d93, cee8d8f91): the fork offers Japanese (default) and English only; the specs use an English or Spanish browser, check the three entries and Japanese for an unsupported browser, and reset the shared demo account's language. Upstream's French and Russian specs are dropped. Traditional Chinese (749084a1) is also outside the fork's language list."
+      "note": "Japanese default (627db4d93, cee8d8f91): the fork offers Japanese (default) and English only; the specs use an English or Spanish browser, check the three entries and Japanese for an unsupported browser, and reset the shared demo account's language. Upstream's French and Russian specs are dropped. Traditional Chinese (749084a1) is also outside the fork's language list. Resets the profile language in an afterEach hook, which gets time of its own after a timeout, instead of a finally block under a raised timeout."
     },
     {
       "from": "tests/browser/layers-labels.spec.ts",

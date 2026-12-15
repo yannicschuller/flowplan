@@ -3311,7 +3311,7 @@
     },
     "tests/browser/language-menu.spec.ts": {
       "upstream": "2f4462891928dacc82fce71f56bd64773fa3a919",
-      "fork": "a8acc283b49a404a312bece36460a4b877c198d3"
+      "fork": "a7803d2be465ec2b682ec8c802a369e2ed1ba078"
     },
     "tests/browser/large-database.spec.ts": {
       "upstream": "785fec746eb730965c2241cfcbcc05f8b96ca2c9",
