@@ -135,9 +135,11 @@
   color: var(--muted);
   cursor: pointer;
 }
-.chat-nav-unread-first:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .chat-nav-unread-first:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .chat-nav-unread-first.active {
   background: color-mix(in srgb, var(--blue) 14%, transparent);
@@ -207,9 +209,13 @@
   color: var(--secondary);
   text-decoration: none;
 }
-.chat-overview-row:hover,
 .chat-overview-row:focus-visible {
   background: var(--hover);
+}
+@media (hover: hover) {
+  .chat-overview-row:hover {
+    background: var(--hover);
+  }
 }
 .chat-overview-row.unread {
   color: var(--text);

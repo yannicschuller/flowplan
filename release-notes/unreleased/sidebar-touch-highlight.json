@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Seitenleiste auf dem Handy: Wenn du die Seitenliste mit dem Finger scrollst, bleibt die Zeile, auf der du angesetzt hast, nicht mehr grau hinterlegt. Hover-Hintergründe gibt es nur noch mit der Maus, auch im Dokumentenbereich, in Chats und auf der Startseite.",
+  "en": "Sidebar on phones: scrolling the page list with your finger no longer leaves the row where you started with a grey background. Hover backgrounds now show only with a mouse, in the document list, chats and on the home page too.",
+  "issues": [
+    1155
+  ]
+}

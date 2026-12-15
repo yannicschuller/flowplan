@@ -687,9 +687,11 @@ kbd,
   font-size: var(--text-md);
   cursor: pointer;
 }
-.sidebar-tab:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-tab:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sidebar-tab.active {
   flex: 1 1 auto;
@@ -1135,8 +1137,12 @@ kbd,
   height: 30px;
   color: var(--secondary);
 }
-.page-nav:hover {
-  background: var(--hover);
+/* Only with a mouse (#1155): iOS keeps :hover on the row a finger last
+   touched – the one where a scroll of the tree began stayed grey. */
+@media (hover: hover) {
+  .page-nav:hover {
+    background: var(--hover);
+  }
 }
 /* The whole row reacts to the mouse, so it shows the pointer (#544). */
 .page-nav {
@@ -1195,8 +1201,10 @@ kbd,
   margin-right: 3px;
   flex-shrink: 0;
 }
-.page-nav:hover .nav-add {
-  opacity: 1;
+@media (hover: hover) {
+  .page-nav:hover .nav-add {
+    opacity: 1;
+  }
 }
 /* Touch devices drag pages with this handle; mouse users drag the row.
    Held to lift (#166): a swipe over it scrolls, no callout or selection. */
@@ -1321,9 +1329,11 @@ kbd,
   border-radius: 7px;
   color: var(--secondary);
 }
-.sidebar-tools > button:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-tools > button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .avatar {
   display: inline-flex;
@@ -21786,8 +21796,10 @@ button.task-assignee {
   text-transform: inherit;
   cursor: pointer;
 }
-.my-tasks-group-toggle:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .my-tasks-group-toggle:hover {
+    background: var(--hover);
+  }
 }
 .my-tasks-group-caret {
   flex-shrink: 0;
@@ -42371,8 +42383,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-md);
   min-width: 0;
 }
-.home-list li > a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-list li > a:hover {
+    background: var(--hover);
+  }
 }
 .home-list li > :is(button, a) > span:not(.page-emoji) {
   flex: 1;
@@ -42401,8 +42415,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   padding: 3px 4px;
   border-radius: 6px;
 }
-.home-tasks li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-tasks li:hover {
+    background: var(--hover);
+  }
 }
 .home-tasks li > .home-task-text {
   flex: 1;
