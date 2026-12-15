@@ -1,27 +1,25 @@
 "use client";
 import { WorkspaceQueryScope } from "@/modules/ui/ui/query-boundary";
-import { setDisplayTimeZone } from "@/modules/shared/display-date";
 import { JournalDayBar } from "@/modules/journal/ui/journal-day-bar";
 import { setCanCreatePages } from "@/modules/workspaces/ui/create-rights";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, type ThemeChoice } from "@/modules/appearance/theme";
 import { setPageModeOverride } from "@/modules/document-model/read-mode";
-import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/modules/document-model/page-mode-client";
+import {   useOpenMode } from "@/modules/document-model/page-mode-client";
 import { foldAllSections } from "@/modules/ui/heading-folds";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
-import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/modules/settings-kit/history-nav";
+import {  goBack, goForward,  rememberedTitle } from "@/modules/settings-kit/history-nav";
 import { usePaneScroll } from "@/modules/app-shell/pane-scroll";
 import type { StepLook } from "@/modules/settings-kit/ui/history-buttons";
-import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
-import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
-import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, useProfileSwitcherWay } from "@/modules/ui/native-app";
+import { firstRun } from "@/modules/mobile/app-shortcuts";
+import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow } from "@/modules/ui/native-app";
 import { currentOS } from "@/modules/shared/device-os";
 import { LOCALE_TAG, tr } from "@/modules/i18n/locale-tag";
 import {  useT } from "@/modules/i18n/ui/i18n";
 import { OfflineStatus } from "@/modules/offline/ui/offline-status";
 import { SaveStatusBadge } from "@/modules/documents/ui/save-status-badge";
 import { clearPlaceholders } from "@/modules/files/ui/image-placeholder";
-import { holdViewTransitions, transitionView, withoutViewTransition } from "@/modules/app-shell/view-transition";
+import {  transitionView, withoutViewTransition } from "@/modules/app-shell/view-transition";
 import { CommentHub } from "@/modules/comments/ui/comment-hub";
 import { editorDigit, familyShortcut, ownDigitShortcut } from "@/modules/app-shell/workspace-shortcuts";
 import {
@@ -30,7 +28,6 @@ import { applyQueue } from "@/modules/offline/offline-queue";
 import { isOfflinePageKind, localPage as localPageOf,  offlineTemplate, pageChange,  type LocalState } from "@/modules/offline/offline-create";
 import { isPendingPage, sendPendingNow } from "@/modules/ui/offline-pending";
 import { OfflineFailedUploads, OfflineMark, OfflinePageNotice } from "@/modules/offline/ui/offline-mark";
-import { STUDY_PENDING, studyPendingFlag } from "@/modules/study/study-pending-flag";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import {
   parsePageLocation,
@@ -40,7 +37,6 @@ import {
 } from "@/modules/ui/page-location";
 import { SpaceIcon, SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { SpaceExportDialog } from "@/modules/import-export/ui/space-export";
-import type { OnboardingStep } from "@/modules/onboarding/ui/onboarding";
 import { FindInPage } from "./find-in-page";
 import { InstanceBanners } from "@/modules/admin/ui/instance-banners";
 import { MaintenanceBanner } from "@/modules/admin/ui/maintenance-banner";
@@ -48,10 +44,10 @@ import { LimitsNotice } from "@/modules/admin/ui/limits-notice";
 import { UnconfirmedDeletionNotice } from "@/modules/auth/ui/unconfirmed-deletion-notice";
 import { AppPromo } from "@/modules/mobile/ui/app-promo";
 import { OpenInApp } from "@/modules/mobile/ui/open-in-app";
-import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
+import {  KeyboardShortcuts } from "./keyboard-shortcuts";
 import { PageEdgeDrop } from "./split-edge";
 import { SPLIT_MIN, splitLimits } from "@/modules/app-shell/split-layout";
-import { FrameDrop, MIN_FRAME_HEIGHT, MIN_FRAME_WIDTH, TabBar, boxVars, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
+import { FrameDrop, MIN_FRAME_HEIGHT, MIN_FRAME_WIDTH, TabBar, boxVars, frameOfElement, pageOfPlace,  validPlaceIn, type PlaceLook } from "./frame-tabs";
 import { setSubPageCreator, type SubPageCreator } from "@/modules/documents/ui/sub-page-create";
 import { placeOf, tabOf } from "@/modules/app-shell/frame-tabs";
 import { openModeOf } from "@/modules/settings-kit/open-place";
@@ -60,7 +56,6 @@ import { ActivityPing } from "@/modules/auth/ui/activity-ping";
 import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN } from "@/modules/ui/edge-swipe";
-import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import {
   activeKeymap,
   cancelPendingSequence,
@@ -71,10 +66,8 @@ import {
   setKeymapOverrides,
   shortcutHint,
   preferredCombo,
-  subscribeKeymap,
   type KeymapOverrides,
-  type ShortcutAction,
-} from "@/modules/ui/keymap";
+  type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
 import { TagView } from "@/modules/documents/ui/tag-view";
 import { CollectionView } from "@/modules/search/ui/collection-view";
@@ -84,7 +77,6 @@ import { BookNav, BookNext } from "@/modules/documents/ui/book-nav";
 import { localPageData as buildLocalPage } from "@/modules/offline/ui/offline-local-data";
 import { LIBRARY_HOME, libraryHash, overviewHash, parseLibraryHash } from "@/modules/document-model/library";
 import { CollectionsNav } from "@/modules/search/ui/collections-nav";
-import type { CollectionDraft } from "@/modules/database-model/ui/collection-editor";
 import type { CollectionInfo } from "@/modules/search/collections";
 import { TagOptionsContext } from "@/modules/document-model/ui/tag-options-context";
 import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-picker";
@@ -188,17 +180,11 @@ import { feedbackArea, type FeedbackContext } from "@/modules/app-shell/feedback
 import { clientDiagnostics, currentClientHints } from "@/modules/admin/diagnostics-text";
 import { docsLanguage } from "@/modules/i18n/i18n";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
-import type { AskRequest } from "@/modules/ai/ui/ai-ask";
-import { useMedia } from "@/modules/ui/ui/use-media";
-import {  TABLET_UP_MEDIA } from "@/modules/ui/phone-media";
-import { ASK_OVERLAY_MEDIA } from "@/modules/ai/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/modules/ui/side-dock";
-import { proposalPayload, type DatabaseProposal } from "@/modules/ai/ui/ai-database";
-import { AiProvider, useAiRoute } from "@/modules/ui/ui/ai-context";
-import type { AiSummaryTarget } from "@/modules/ai/ui/ai-summary";
+import { proposalPayload } from "@/modules/ai/ui/ai-database";
+import { AiProvider } from "@/modules/ui/ui/ai-context";
 import { aiUsable } from "@/modules/ai/client";
-import { FLASHCARDS_AI_EVENT, FLASHCARDS_AI_PROBE_EVENT, type AiCardsStart } from "@/modules/ui/ui/flashcards-ai";
-import { CommandPalette, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
+import { CommandPalette } from "./command-palette";
 import { PageIconPicker } from "@/modules/documents/ui/page-icon-picker";
 import { VersionChanges } from "@/modules/documents/ui/version-changes";
 import { LinkPreview } from "@/modules/documents/ui/link-preview";
@@ -209,7 +195,6 @@ import { appCopyHolds } from "@/modules/offline/offline-assets";
 import { BUILD_META } from "@/modules/platform/stale-copy";
 import { useOfflineRefresh } from "@/modules/offline/ui/offline-refresh";
 import { useDesktopOfflineKeep, useOfflineKeep } from "@/modules/offline/ui/use-offline-keep";
-import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
 import { useAppOfflineOffer } from "@/modules/mobile/ui/app-offline-offer";
 import { appCopyUnreachable, offlineStore } from "@/modules/ui/offline-store";
 import { pageUrl } from "@/modules/offline/offline-plan";
@@ -219,7 +204,7 @@ import { MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { useState, useEffectEvent, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
-import { useDocumentListener, useEventListener, useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useDocumentListener,  useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { Toaster, currentToast, dismissToast, showToast, showUndo } from "@/modules/ui/ui/toast";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
@@ -231,14 +216,12 @@ import { e2eBuild } from "@/modules/platform/e2e-build";
 import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/modules/ui/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/modules/app-shell/sidebar-branch";
 import type { UndoPlan } from "@/modules/app-shell/undo";
-import { appCache, bootKey, clearAppCache, onAppCacheClear as subscribeToAppCacheClear, pageCachePolicy, pageKey, type PolicyData } from "@/modules/shared/swr-cache";
+import { appCache, bootKey, clearAppCache, onAppCacheClear as subscribeToAppCacheClear,  pageKey } from "@/modules/shared/swr-cache";
 import { announceLock } from "@/modules/page-locks/unlock-signal";
 import { useUnlockWatch } from "@/modules/documents/ui/use-unlock-watch";
 import { clearAccountData } from "@/modules/auth/ui/sign-out";
-import { workspaceCookie } from "@/modules/workspaces/last-workspace";
-import { useWorkspaceLayout } from "./use-workspace-layout";
 import { useCenterPage } from "./use-center-page";
-import { configurePrefetch, installPrefetch, pendingPrefetch } from "./prefetch";
+import {   pendingPrefetch } from "./prefetch";
 import { lastViewTypeOf } from "@/modules/ui/ui/skeleton";
 import { RoutePendingPlaceholder } from "./route-pending";
 import { PageMissing } from "@/modules/documents/ui/page-missing";
@@ -254,7 +237,7 @@ import { ViewBoundary } from "@/modules/ui/ui/view-fallback";
 import "@/modules/app-shell/ui/host-registration";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import * as PageMenu from "@/modules/documents/ui/page-menu";
-import type { Bootstrap, Page, PageKind, Space } from "@/modules/shared/types";
+import type { Bootstrap, Page, PageKind } from "@/modules/shared/types";
 import { PageExportDialog } from "@/modules/import-export/ui/page-export";
 import { queueNotebookImport } from "@/modules/notebooks/ui/pending-import";
 import { importLimitOf } from "@/modules/import-export/import-limit";
@@ -265,15 +248,11 @@ import {
   Modal,
   PageIcon,
   Avatar,
-  setAvatarDirectory,
   api,
   ApiError,
   isTransient,
   PageSkeleton,
-  endedSession,
-  heldBySession,
   reportError,
-  setErrorToaster,
   SIGNED_OUT_EVENT,
   deviceOffline,
   needsConnection,
@@ -281,12 +260,12 @@ import {
   showNotice } from "@/modules/ui/ui/ui";
 import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
-import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
+import type {  MetaPlan } from "@/modules/document-model/meta-scope";
 import { JournalView, localDay, localZone } from "@/modules/journal/ui/journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "@/modules/journal/ui/journal-nav";
 import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/modules/workspaces/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
-import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
+import { PageTreeRow,  treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
 import { DocumentList } from "./document-list";
 import { hasListedChildren } from "@/modules/app-shell/document-list";
 import {
@@ -312,9 +291,7 @@ import type { PagesMoved } from "@/modules/databases/ui/page-to-record";
 import {
   databaseChoicePayload,
   rememberDatabaseKind,
-  rememberedDatabaseKind,
-  type DatabaseChoice,
-} from "@/modules/databases/ui/database-kind-picker";
+  rememberedDatabaseKind } from "@/modules/databases/ui/database-kind-picker";
 import { CompactPageTitle, OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "@/modules/documents/ui/page-chrome";
 import { COMPACT_HEADER_CLASS, compactHeaderCommand, compactHeaderOn } from "@/modules/database-model/compact-header";
 import { WhiteboardTitleCard } from "@/modules/whiteboards/ui/title-card";
@@ -331,7 +308,7 @@ import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers, useDecryptedT
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
 import { encryptTitle, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
-import { conversationTitle, parseChatHash, type ChatPlace } from "@/modules/chat/chat-client";
+import { conversationTitle, parseChatHash } from "@/modules/chat/chat-client";
 import { knownConversation as knownChat } from "@/modules/chat/ui/chat-store";
 import { meetingHash, parseMeetingHash, parseMeetingJoinHash } from "@/modules/calls/meeting-rules";
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
@@ -340,52 +317,24 @@ import { PLAN_MEETING_EVENT, type PlanMeeting } from "@/modules/scheduling/ui/sc
 import { CONNECT_CALENDAR_EVENT, type ConnectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import type { ChatContext } from "@/modules/chat/ui/chat-view";
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
-import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "@/modules/notifications/ui/page-reminder-open";
-import { queueDrawioOpen, setDrawioEditor } from "@/modules/drawio/editor-session";
+import {  openPageReminder } from "@/modules/notifications/ui/page-reminder-open";
+import { queueDrawioOpen } from "@/modules/drawio/editor-session";
 import { PersonalFontStyle } from "@/modules/appearance/ui/personal-font-style";
 import { TextSizeStyle } from "@/modules/appearance/ui/text-size-style";
-import { setTextSizeLocal, useTextSize } from "@/modules/appearance/text-size-pref-client";
-import { textSizeOf } from "@/modules/shared/text-size-pref";
 import { WorkspaceThemeStyle } from "@/modules/appearance/ui/workspace-theme-style";
 import { WorkspaceFavicon } from "@/modules/appearance/ui/workspace-favicon";
 import { DocumentTitle } from "./document-title";
 import { tabTitle, type TabPlace } from "@/modules/app-shell/tab-title";
 import { shownLook as lookShown } from "@/modules/appearance/workspace-theme";
-import { setAutoLinkRules } from "@/modules/editor-kit/auto-link-active";
-import { setTextMenuPrefLocal } from "@/modules/documents/text-menu-pref-client";
-import { setPageIconPrefLocal } from "@/modules/documents/page-icon-pref-client";
-import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documents/external-link-icon-pref-client";
-import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/document-model/discovery-panels-prefs";
-import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
-import { setEmbedConsent } from "@/modules/document-model/embed-consent";
-import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
-import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
-import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
+import { hiddenSidebarTools,  saveHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
 import { isSidebarToolId, moreSheetOf, setSidebarToolShown, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
-import { setSettingsLevelFromServer } from "@/modules/settings-kit/settings-level-client";
-import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
-import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/modules/instance/feature-modules";
-import { placeShownIn, type WorkspacePlace } from "@/modules/workspaces/workspace-navigation";
-import { setMotionPrefLocal, useMotionPref } from "@/modules/ui/motion-pref-client";
-import { motionAttribute, motionPrefOf } from "@/modules/shared/motion-pref";
-import { setFullWidthPagesLocal, useFullWidthPages } from "@/modules/document-model/page-width-pref-client";
-import { setCommentMarginLocal } from "@/modules/comments/comment-margin-pref-client";
-import { setStrikeDoneTasksLocal, useStrikeDoneTasks } from "@/modules/documents/done-strike-pref-client";
-import { DONE_TASKS_PLAIN_CLASS } from "@/modules/ui/done-strike-pref";
-import { setWhiteboardCanvasLocal } from "@/modules/whiteboards/whiteboard-canvas-pref-client";
+import {  PAGE_KIND_MODULE } from "@/modules/instance/feature-modules";
+import { motionAttribute } from "@/modules/shared/motion-pref";
 import { boardFillsPage } from "@/modules/whiteboards/whiteboard-title-card";
-import { setPageOpenLocal } from "@/modules/database-model/page-open-pref-client";
 import { OpenAsMenu } from "@/modules/databases/ui/open-as-menu";
-import { setNotificationSoundLocal } from "@/modules/notifications/notification-sound-client";
-import { setTaskDoneSoundLocal } from "@/modules/notifications/task-done-sound-client";
-import { formatDateTime, primeClockPref, setClockPrefLocal } from "@/modules/ui/clock";
-import { useClockVersion } from "@/modules/ui/use-clock";
-import { setFoldedGroupsLocal } from "@/modules/tasks/my-tasks-folded-client";
-import { setPostponeOptionsLocal } from "@/modules/tasks/postpone-options-client";
-import { setStartScreenLocal } from "@/modules/ui/start-screen-client";
-import { fullWidthPagesOf, showsFullWidth } from "@/modules/document-model/page-width-pref";
-import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/modules/document-model/external-link-icon-pref";
-import { openWhatsNew, setUpdateNotesLevelLocal } from "@/modules/instance/update-notes-client";
+import { formatDateTime } from "@/modules/ui/clock";
+import {  showsFullWidth } from "@/modules/document-model/page-width-pref";
+import { openWhatsNew } from "@/modules/instance/update-notes-client";
 import { visiblePoll } from "@/modules/app-shell/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "@/modules/ui/ui/use-workspace-signals";
 import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
@@ -395,7 +344,6 @@ import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // itself loads with the first call (modules/calls/ui/call-host.tsx).
 import { CallButton } from "@/modules/calls/ui/call-button";
 import { CallHost } from "@/modules/calls/ui/call-host";
-import type { CommandAnswer } from "@/modules/shared/command-answer";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "@/modules/calls/ui/other-device-call";
 import {
@@ -429,7 +377,6 @@ import {
   StudyScreen,
   StudyAiCards,
   ContentManager,
-  type ContentManagerOpen,
   SheetDatabaseUpload,
   StudyFocus,
   NotebookView,
@@ -460,22 +407,17 @@ import {
   MeetingScreen,
   MeetingWizard,
   CalendarWizard,
-  MyTasks,
-} from "./lazy-views";
+  MyTasks } from "./lazy-views";
 import {
   runWorkspaceAction,
   backgroundFailure,
   preloadFailed,
   refreshFailed,
   preloadOpeningPage,
-  preloadCatalog,
-  takeOverDiscoveryChoice,
-  startOfflineSetup,
-} from "./background-tasks";
+  startOfflineSetup } from "./background-tasks";
 import { type PageData, isOpenDatabase } from "./page-data";
 import type { Screen } from "./screen";
 import type { WorkspaceAppProps } from "./workspace-app-props";
-import { useTemplateFlows } from "./templates/use-template-flows";
 import { useOfflineJournal } from "./use-offline-journal";
 import { useFilePageDrops } from "./use-file-page-drops";
 import { useDocListPlace } from "./use-doc-list-place";
@@ -496,6 +438,21 @@ import { AccountMenu } from "./sidebar/account-menu";
 import { BreadcrumbBar } from "./breadcrumb-bar";
 import { useShellEnvironment } from "./use-shell-environment";
 import { usePageData, undoing } from "./shell-data/use-page-data";
+import { useShortcutState } from "./shortcuts/use-shortcut-state";
+import { useNewPageDraft } from "./new-page/use-new-page-draft";
+import { useTreeUi } from "./sidebar/use-tree-ui";
+import { useShellDialogs } from "./dialogs/use-shell-dialogs";
+import { useShellPreferences } from "./preferences/use-shell-preferences";
+import { useShellFrames } from "./frames/use-shell-frames";
+import { useSelectionState } from "./page-selection/use-selection-state";
+import { useTreeHandle } from "./sidebar/use-tree-handle";
+import { usePlaces } from "./navigation/use-places";
+import { usePaletteHandle } from "./use-palette-handle";
+import { useNewPageFlow } from "./new-page/use-new-page-flow";
+import { useWorkspaceServices } from "./shell-data/use-workspace-services";
+import { useAppChrome } from "./frames/use-app-chrome";
+import { useDialogEvents } from "./dialogs/use-dialog-events";
+import { useGettingStarted } from "./preferences/use-getting-started";
 const noIdentityChange = () => () => {};
 const identityRailHere = () => !!desktopApp()?.identity;
 // No record parents in the bootstrap: one empty list, so lookups over it
@@ -521,29 +478,13 @@ const isTyping = (el: EventTarget | null) =>
 const inKeyWidget = (el: EventTarget | null) =>
   el instanceof Element && !!el.closest('[role="menu"],[role="menubar"],[role="listbox"],[role="combobox"],[role="grid"]');
 
-export function usePageDragEnd(active: boolean, end: () => void) {
-  const target = active ? globalThis.document : null;
-  useEventListener(target, "dragend", end, true);
-  useEventListener(target, "drop", end);
-  useEventListener(target, "mousemove", (event) => {
-    if (event.buttons === 0) end();
-  }, true);
-  useEventListener(target, "keydown", (event) => {
-    if (event.key === "Escape") end();
-  }, true);
-}
 
 export default function WorkspaceApp(props: WorkspaceAppProps) {
-  const { initial, useTemplate, inviteResult, joinResult, layout, maintenance = null } = props;
-  const toggleReadingRef = useRef(() => {});
-  // What a global shortcut does (set each render, see runShortcut).
-  const shortcutRef = useRef((_action: ShortcutAction) => {});
-  // The hint toast of a pending key sequence ("G …", #967).
-  const sequenceHint = useRef<number | null>(null);
-  const printOpenPageRef = useRef(() => {});
-  const printOpenPage = () => printOpenPageRef.current();
+  const { useTemplate, maintenance = null } = props;
+  const shortcutState = useShortcutState();
+  const { toggleReadingRef, shortcutRef, sequenceHint, printOpenPageRef, printOpenPage, shortcuts, setShortcuts, favoriteOpenersRef } = shortcutState;
   const env = useShellEnvironment({ props });
-  const { hydrated, t, saveStatus, setStatus, phone, touchPhone, coarsePointer, sheetMenus, locale, clock, setClock } = env;
+  const { hydrated, t, saveStatus, setStatus, phone, touchPhone, coarsePointer, sheetMenus, locale, clock } = env;
   // The browser specs' build only (modules/platform/e2e-build.ts): how often the
   // workspace rendered, so tests/browser/search.spec.ts can assert that the
   // quick search opens and filters without it (#610).
@@ -552,236 +493,16 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
   };
   const core = usePageData({ env, props });
-  const { bootState, setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, dataState, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince } = core;
-  // The keyboard shortcut overlay ("?", ⌘/, command, sidebar).
-  const [shortcuts, setShortcuts] = useState(false);
-  // The AI flashcards dialog and where it was opened from (the study
-  // view, a selection in the editor, the command palette).
-  const [aiCards, setAiCards] = useState<AiCardsStart | null>(null);
-  // The study session started from "Lernen: <Stapel>" in the palette.
-  const [studyDeck, setStudyDeck] = useState<{ pageId: string; title: string } | null>(null);
-  // The page that is the Tab stop of its space's tree (roving tabindex).
-  const [treeFocus, setTreeFocus] = useState<string | null>(null);
-  // "KI fragen", the panel on the right (modules/ai/ui/ai-ask.tsx): null while
-  // closed, otherwise the last request to open it (with an optional first
-  // question).
-  const [ask, setAsk] = useState<AskRequest | null>(null);
-  const [create, setCreate] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newKind, setNewKind] = useState<PageKind>("document");
-  // "New notebook from PDF": the file the new notebook imports.
-  const [notebookPdf, setNotebookPdf] = useState<File | null>(null);
-  const [databaseChoice, setDatabaseChoice] = useState<DatabaseChoice>("tasks");
-  // "Mit KI erstellen": the reviewed proposal (null: not yet proposed).
-  const [aiCreate, setAiCreate] = useState(false);
-  const [aiProposal, setAiProposal] = useState<DatabaseProposal | null>(null);
-  const [capture, setCapture] = useState(false);
-  // Raised to open the start page's editor (command palette).
-  const [customizeHome, setCustomizeHome] = useState(0);
-  // "In Datenbank verschieben …" for a page, with a database chosen when
-  // the page was dropped onto one (#905).
-  const [toRecord, setToRecord] = useState<{ pageId: string; databaseId?: string } | null>(null);
-  // The same for several selected pages (#926): dragged onto a database,
-  // or "Move" with a database and "as records".
-  const [toRecords, setToRecords] = useState<{ pageIds: string[]; databaseId?: string } | null>(null);
-  const [tasksToDatabase, setTasksToDatabase] = useState(false);
-  const [parent, setParent] = useState<string | null>(null);
-  const [parentRow, setParentRow] = useState<string | null>(null);
-  const [spaceId, setSpaceId] = useState(initial.spaces[0]?.id || "");
-  const [templates, setTemplates] = useState(false);
-  // Opened from the "New page" dialog (#112): where the page goes, and
-  // back to the dialog when the gallery is closed.
-  const [templatesFor, setTemplatesFor] = useState<{ spaceId: string; parent: string | null } | null>(null);
-  const [share, setShare] = useState(false);
-  const [shareMounted, setShareMounted] = useState(false);
-  const [pageExport, setPageExport] = useState(false);
-  const [pageQr, setPageQr] = useState(false);
-  // "Eingang sortieren" (#940): the capture inbox whose sort view is open.
-  const [inboxSort, setInboxSort] = useState<string | null>(null);
-  // The page shown as Markdown ("Als Markdown bearbeiten").
-  const [sourcePage, setSourcePage] = useState<string | null>(null);
-  const [spaceExport, setSpaceExport] = useState<string | null>(null);
-  // The content manager (#806): a space's or the whole workspace's.
-  const [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null);
-  const [onboarding, setOnboarding] = useState(!!initial.onboarding);
-  const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | undefined>(undefined);
-  // The code of a setup link opened in this tab (#839), until its dialog closes.
-  const [setupCode, setSetupCode] = useState<string | null>(null);
-  // The first introduction of a new account (#838: only then "Was
-  // brauchst du?"); over once it closed.
-  const [firstIntro, setFirstIntro] = useState(!!initial.onboarding);
-  const [find, setFind] = useState({ open: false, key: 0 });
-  const [spaceManager, setSpaceManager] = useState<{
-  space: Space;
-  purge?: boolean;
-  // Straight to deleting (a sub-space's "Löschen", #909).
-  remove?: boolean;
-  } | null>(null);
-  const [history, setHistory] = useState(false);
-  const [reminderFor, setReminderFor] = useState<PageReminderTarget | null>(null);
-  const [comments, setComments] = useState(false);
-  // "Mit KI zusammenfassen" of the open page (side panel).
-  const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null);
-  const [focusMode, setFocusMode] = useState(false);
-  const [dark, setDark] = useState(false);
-  const [theme, setTheme] = useState<ThemeChoice>("system");
-  const [iconPicker, setIconPicker] = useState(false);
-  const [coverPicker, setCoverPicker] = useState(false);
-  const [newWorkspace, setNewWorkspace] = useState(false);
-  const [importWizard, setImportWizard] = useState(false);
-  const [ankiImport, setAnkiImport] = useState<{ file: File | null; spaceId: string } | null>(null);
-  const [newSpace, setNewSpace] = useState(false);
-  const [spaceName, setSpaceName] = useState("");
-  const [spaceIcon, setSpaceIcon] = useState("folder");
-  const [spaceColor, setSpaceColor] = useState("none");
-  const [privateSpace, setPrivateSpace] = useState(false);
-  // "Verschlüsselter Bereich": end-to-end encrypted, optionally with titles.
-  const [encryptedSpace, setEncryptedSpace] = useState(false);
-  const [encryptTitles, setEncryptTitles] = useState(false);
-  const [e2eeDialog, setE2eeDialog] = useState<"setup" | "unlock" | null>(null);
-  const [spaceKeys, setSpaceKeys] = useState<string | null>(null);
-  const [epoch, setEpoch] = useState(0);
-  // "Alle Tage …" in the tree: the journal to show at its list of days.
-  const [revealJournalDays, setRevealJournalDays] = useState<string | null>(null);
-  // Quick filter above the page tree.
-  const [treeFilter, setTreeFilter] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [move, setMove] = useState(false);
-  // Right click on a page in the sidebar: its actions at the pointer.
-  // `today`: the menu of a journal's "Heute" favourite (#537).
-  const [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; today?: boolean; focusBack?: HTMLElement } | null>(null);
-  // The same for a sub-space's row (#909, modules/workspaces/ui/subspace-menu.tsx).
-  const [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [templateName, setTemplateName] = useState(false);
-  const [templateTitle, setTemplateTitle] = useState("");
-  // Apply the latest server policy before paint, never in a shared server
-  // render. Refresh time labels even when only this setting changed.
-  const zone = boot.instance?.displayTimeZone;
-  useLayoutSync(() => {
-    if (!globalThis.window) return;
-    setDisplayTimeZone(zone);
-    setClock(Date.now());
-    return () => setDisplayTimeZone(null);
-  }, [zone, setClock]);
-  // The workspace's automatic link rules (#202) for every editor; set while
-  // rendering so editors created in this render already have them.
-  setAutoLinkRules(boot.linkRules);
-  // The panels below pages and records (#1015, modules/shared/discovery-panels.ts):
-  // from the first bootstrap before anything renders – a panel turned off
-  // is never loaded – later ones in the effect.
-  primeDiscoveryPanels(boot.discoveryPanels);
-  // Switched-off features (#378, modules/instance/feature-modules.ts): taken from the
-  // first bootstrap before anything renders, later ones in the effect. The
-  // entry points ask `featureShown`; with the AI off its status is left out of
-  // the interface (the AI settings still see it in `boot`).
-  primeFeatureModules(boot.modules);
-  const { effective: hiddenModules, off: offModules } = useFeatureModules(boot.modules);
-  const featureShown = (module: FeatureModule | undefined) => moduleShownIn(hiddenModules, module);
-  // Comments hidden (#794): no button, panel, shortcut or command for them.
-  const commentsShown = featureShown("comments");
-  const commentsShownRef = useRef(commentsShown);
+  const { setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince } = core;
+  const dialogs = useShellDialogs({ props });
+  const { aiCards, setAiCards, studyDeck, setStudyDeck, ask, setAsk, capture, setCapture, customizeHome, setCustomizeHome, toRecord, setToRecord, toRecords, setToRecords, tasksToDatabase, setTasksToDatabase, share, setShare, shareMounted, pageExport, setPageExport, pageQr, setPageQr, inboxSort, setInboxSort, sourcePage, setSourcePage, spaceExport, setSpaceExport, contentManager, setContentManager, onboarding, setOnboarding, onboardingStep, setOnboardingStep, setupCode, setSetupCode, firstIntro, setFirstIntro, find, setFind, spaceManager, setSpaceManager, history, setHistory, reminderFor, setReminderFor, comments, setComments, aiSummary, setAiSummary, focusMode, setFocusMode, iconPicker, setIconPicker, coverPicker, setCoverPicker, newWorkspace, setNewWorkspace, importWizard, setImportWizard, ankiImport, setAnkiImport, newSpace, setNewSpace, spaceName, setSpaceName, spaceIcon, setSpaceIcon, spaceColor, setSpaceColor, privateSpace, setPrivateSpace, encryptedSpace, setEncryptedSpace, encryptTitles, setEncryptTitles, e2eeDialog, setE2eeDialog, spaceKeys, setSpaceKeys, epoch, setEpoch, move, setMove, templateName, setTemplateName, templateTitle, setTemplateTitle, versionChanges, setVersionChanges } = dialogs;
+  const treeUi = useTreeUi();
+  const { treeFocus, setTreeFocus, revealJournalDays, setRevealJournalDays, treeFilter, setTreeFilter, filterOpen, setFilterOpen, pageMenu, setPageMenu, subspaceMenu, setSubspaceMenu, filterToggle, treeDrops, setTreeDrop } = treeUi;
+  const newPageDraft = useNewPageDraft({ props });
+  const { create, setCreate, newTitle, setNewTitle, newKind, setNewKind, notebookPdf, setNotebookPdf, databaseChoice, setDatabaseChoice, aiCreate, setAiCreate, aiProposal, setAiProposal, parent, setParent, parentRow, setParentRow, spaceId, setSpaceId, templates, setTemplates, templatesFor, setTemplatesFor } = newPageDraft;
+  const prefs = useShellPreferences({ core, env });
+  const { dark, setDark, theme, setTheme, zone, hiddenModules, offModules, featureShown, commentsShown, commentsShownRef, hiddenTools, placeShown, uiAi, motion, textSize, allPagesWide, profileSwitcher, summaryRoute, titleRoute } = prefs;
   commentsShownRef.current = commentsShown;
-  // The symbols this person hid from the sidebar's bottom row (#589,
-  // modules/shared/sidebar-tools-pref.ts): from the first bootstrap before anything
-  // renders, later ones in the effect.
-  primeHiddenSidebarTools(boot.hiddenSidebarTools);
-  const hiddenTools = useHiddenSidebarTools();
-  const filterToggle = useRef<HTMLButtonElement>(null);
-  // The sidebar's places the workspace does without (#564,
-  // modules/workspaces/workspace-navigation.ts): their entries go, their screens still
-  // open from links.
-  const placeShown = (place: WorkspacePlace | undefined) => placeShownIn(boot.navigation, place);
-  const uiAi = featureShown("ai") ? boot.ai : undefined;
-  // "Animationen" (#260, modules/shared/motion-pref.ts): data-motion on <html>, which
-  // menus and dialogs outside the app's root follow; the root carries it
-  // too, so the server-rendered first paint has it. Gone when the app is left.
-  useSubscription(() => {
-    setMotionPrefLocal(boot.motion);
-    return () => { delete document.documentElement.dataset.motion; };
-  }, [boot.motion]);
-  const motion = useMotionPref(motionPrefOf(boot.motion));
-  // "Textgröße" (#857, modules/shared/text-size-pref.ts): the factor of this person's
-  // text size as a style element (modules/appearance/ui/text-size-style.tsx); from the
-  // bootstrap until the browser's copy is set, so the first paint has it.
-  // Gone with the app.
-  const textSize = useTextSize(textSizeOf(boot.textSize));
-  // "Seiten in voller Breite anzeigen" (#257, modules/document-model/page-width-pref.ts): every
-  // page at full width for this person; from the bootstrap until the
-  // browser's copy is set, so the first paint has the width.
-  const allPagesWide = useFullWidthPages(fullWidthPagesOf(boot.fullWidthPages));
-  // "Uhrzeit" (#986, modules/ui/clock.ts): times of day in 24 or 12 hours, from the
-  // first bootstrap before anything renders; a change (the settings, the
-  // app's device clock) renders the workspace again.
-  primeClockPref(boot.clock);
-  useClockVersion();
-  // The due groups folded in My tasks (#961, modules/shared/my-tasks-folded.ts); as
-  // text, so an unchanged list in a new bootstrap changes nothing.
-  const myTasksFolded = (boot.myTasksFolded || []).join("\n");
-  // The postpone options of My tasks (#1031, modules/shared/postpone-options.ts); as
-  // text, like the folded groups.
-  const postponeKey = JSON.stringify(boot.postponeOptions ?? null);
-  // Inside the iPhone, iPad and Android app: the app's profiles from the
-  // workspace menu and a long press on the own account row (modules/ui/native-app.ts).
-  const profileSwitcher = useProfileSwitcherWay();
-  // Keep unsaved local choices when an unrelated bootstrap field changes.
-  const appliedPreferences = useRef<{ boot: Bootstrap; myTasksFolded: string; postponeKey: string } | null>(null);
-  useSubscription(() => {
-    if (signedOut) return () => {};
-    const previous = appliedPreferences.current;
-    // "Menü bei Textauswahl" (#200): the editors' text menus read it.
-    // "Seitensymbol" (#214): the page header reads it.
-    // "Neuigkeiten nach Updates" (#223): the settings read it.
-    // "Symbol bei externen Links" (#217, modules/document-model/external-link-icon-pref.ts): off
-    // puts a class on <html> that hides the arrow everywhere in the app;
-    // gone again when the app is left (published pages keep the arrow).
-    if (!previous || previous.boot.textMenu !== boot.textMenu) setTextMenuPrefLocal(boot.textMenu);
-    if (!previous || previous.boot.pageIcon !== boot.pageIcon) setPageIconPrefLocal(boot.pageIcon);
-    if (!previous || previous.boot.updateNotes?.level !== boot.updateNotes?.level) setUpdateNotesLevelLocal(boot.updateNotes?.level);
-    if (!previous || previous.boot.externalLinkIcon !== boot.externalLinkIcon) setExternalLinkIconLocal(boot.externalLinkIcon);
-    if (!previous || previous.boot.discoveryPanels !== boot.discoveryPanels) setDiscoveryPanelsFromServer(boot.discoveryPanels);
-    // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts): the editor's "> " rule.
-    // "Formatierungsleiste" (#235): the editors read it.
-    // The settings level (#294): Settings shows what is up to it.
-    if (!previous || previous.boot.quoteShortcut !== boot.quoteShortcut) setQuoteShortcutLocal(boot.quoteShortcut);
-    if (!previous || previous.boot.formattingToolbar !== boot.formattingToolbar) setFormattingToolbarLocal(boot.formattingToolbar);
-    if (!previous || previous.boot.toolbarLayout !== boot.toolbarLayout || previous.boot.toolbarLayoutDefault !== boot.toolbarLayoutDefault || previous.boot.toolbarLayoutCustom !== boot.toolbarLayoutCustom) setToolbarLayoutFromServer(boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom);
-    if (!previous || previous.boot.settingsLevel !== boot.settingsLevel) setSettingsLevelFromServer(boot.settingsLevel);
-    if (!previous || previous.boot.modules !== boot.modules) setFeatureModulesFromServer(boot.modules);
-    if (!previous || previous.boot.hiddenSidebarTools !== boot.hiddenSidebarTools) setHiddenSidebarToolsFromServer(boot.hiddenSidebarTools);
-    if (!previous || previous.boot.textSize !== boot.textSize) setTextSizeLocal(boot.textSize);
-    if (!previous || previous.boot.fullWidthPages !== boot.fullWidthPages) setFullWidthPagesLocal(boot.fullWidthPages);
-    // "Textkommentare: am Rand / unter dem Dokument" (#387, modules/comments/comment-margin-pref.ts).
-    // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, modules/shared/whiteboard-canvas-pref.ts).
-    // "Seiten öffnen zum" (#938, modules/shared/page-mode.ts): the person's choice and the spaces' defaults.
-    // "Ton bei neuen Benachrichtigungen" (#401, modules/shared/notification-sound.ts).
-    // "Ton beim Abhaken von Aufgaben" (#960, modules/notifications/task-done-sound.ts).
-    if (!previous || previous.boot.commentMargin !== boot.commentMargin) setCommentMarginLocal(boot.commentMargin);
-    if (!previous || previous.boot.strikeDoneTasks !== boot.strikeDoneTasks) setStrikeDoneTasksLocal(boot.strikeDoneTasks);
-    if (!previous || previous.boot.whiteboardCanvas !== boot.whiteboardCanvas) setWhiteboardCanvasLocal(boot.whiteboardCanvas);
-    if (!previous || previous.boot.pageOpen !== boot.pageOpen) setPageOpenLocal(boot.pageOpen);
-    if (!previous || previous.boot.pageMode !== boot.pageMode) setPageModeLocal(boot.pageMode);
-    if (!previous || previous.boot.spaces !== boot.spaces) setSpacePageModes(boot.spaces);
-    if (!previous || previous.boot.notificationSound !== boot.notificationSound) setNotificationSoundLocal(boot.notificationSound);
-    if (!previous || previous.boot.taskDoneSound !== boot.taskDoneSound) setTaskDoneSoundLocal(boot.taskDoneSound);
-    if (!previous || previous.boot.clock !== boot.clock) setClockPrefLocal(boot.clock);
-    // Google embeds (#1095, modules/document-model/embed-consent.ts): allowed, and "always load".
-    if (!previous || previous.boot.instance?.googleEmbeds !== boot.instance?.googleEmbeds || previous.boot.googleEmbedsAuto !== boot.googleEmbedsAuto)
-      setEmbedConsent({ google: boot.instance?.googleEmbeds !== false, always: !!boot.googleEmbedsAuto, account: true });
-    // Sidebar tabs (modules/chat/sidebar-tabs-pref-client.ts): on or stacked, and their layout.
-    if (!previous || previous.boot.sidebarTabs !== boot.sidebarTabs) setSidebarTabsLocal(boot.sidebarTabs);
-    if (!previous || previous.boot.sidebarTabLayout !== boot.sidebarTabLayout) setSidebarTabLayoutLocal(boot.sidebarTabLayout);
-    if (!previous || previous.myTasksFolded !== myTasksFolded) setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []);
-    if (!previous || previous.postponeKey !== postponeKey) setPostponeOptionsLocal(JSON.parse(postponeKey));
-    // "Beim Öffnen auf dem Handy" (modules/shared/start-screen.ts): the settings show it.
-    if (!previous || previous.boot.startScreen !== boot.startScreen) setStartScreenLocal(boot.startScreen);
-    appliedPreferences.current = { boot, myTasksFolded, postponeKey };
-    return subscribeToAppCacheClear(() => {
-      appliedPreferences.current = null;
-    });
-  }, [boot, myTasksFolded, postponeKey, signedOut]);
-  // The share dialog loads with its first opening and stays mounted.
-  if (share && !shareMounted) setShareMounted(true);
-  useWindowListener(PAGE_REMINDER_EVENT, (event) => setReminderFor((event as CustomEvent<PageReminderTarget>).detail));
   // A document known from the page tree, or a record in the address (its
   // own document): the editor (with TipTap) starts loading together with
   // the page's data instead of after it; so does a database's code.
@@ -791,196 +512,20 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     if (pageId) await preloadOpeningPage(openingKind);
   }, [openingKind, pageId]);
   useAbortableTask(preloadOpening, { onError: preloadFailed });
-  const linkIcon = useExternalLinkIcon();
-  useSubscription(() => {
-    const root = document.documentElement;
-    root.classList.toggle(HIDE_EXTERNAL_LINK_ICON_CLASS, !linkIcon);
-    return () => root.classList.remove(HIDE_EXTERNAL_LINK_ICON_CLASS);
-  }, [linkIcon]);
-  // "Erledigte Aufgaben durchstreichen" off (#458): done tasks only ticked.
-  const strikeDone = useStrikeDoneTasks();
-  useSubscription(() => {
-    const root = document.documentElement;
-    root.classList.toggle(DONE_TASKS_PLAIN_CLASS, !strikeDone);
-    return () => root.classList.remove(DONE_TASKS_PLAIN_CLASS);
-  }, [strikeDone]);
-  // The draw.io editor the documents' blocks open (modules/drawio/editor-session.ts).
-  setDrawioEditor(boot.instance?.drawio);
-  // "Mit KI zusammenfassen" in the page menu: on the server, or in the apps
-  // on Apple devices on the device – there also in encrypted spaces.
-  const summaryRoute = useAiRoute("summarize", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
-  // "Titel mit KI vorschlagen" (#805): the page menu and the chip next to a
-  // file-like title (modules/documents/ui/page-chrome.tsx). Not for encrypted pages:
-  // the server builds the prompt from the stored content.
-  const titleRoute = useAiRoute("titles", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
-  // The drop target of a page or record dragged over the tree: in a store
-  // the rows read themselves, so a new target re-renders two rows, not the
-  // workspace (#777, modules/app-shell/ui/page-tree-row.tsx).
-  const [treeDrops] = useState(treeDropStore);
-  const setTreeDrop = treeDrops.set;
-  // Profile pictures for every Avatar below, from the current member list.
-  setAvatarDirectory([...boot.members, boot.user]);
-  const {
-    mobile, setMobile,
-    desktopCollapsed, setDesktopCollapsed,
-    chooseCollapsed, toggleCollapsed,
-    sidebarWidth, setSidebarWidth,
-    askWidth, setAskWidth,
-    askPinned, setAskPinned,
-    docList, setDocList,
-    docListWidth, setDocListWidth,
-    overlayWidth, setOverlayWidth,
-  } = useWorkspaceLayout(layout);
-  const askNarrowWindow = useMedia(ASK_OVERLAY_MEDIA);
-  // Presentation mode of the open document (modules/documents/ui/presentation.tsx).
-  const [presenting, setPresenting] = useState<{ html: string; title: string } | null>(null);
-  // Split view (modules/app-shell/ui/split-pane.tsx): the frames beside the main one
-  // (modules/app-shell/ui/frame-tabs.tsx, #279; up to four, split side by side or
-  // top and bottom as a tree, #910, #993) – the second frame's active page
-  // is kept in the address as ?split=<id>. Only shown once the window is
-  // known to be wide, after the first render.
-  // Wider than 1024 px: split view is possible.
-  const [wide, setWide] = useState(false);
-  // A page from the tree is being dragged: the drop zones at the right and bottom edges show.
-  const [pageDrag, setPageDrag] = useState(false);
-  // Tabs and frames (#279): on tablets and computers, not on phones.
-  const tabletUp = useMedia(TABLET_UP_MEDIA);
-  const newTabSearch = useRef<(frame: number) => void>(() => {});
-  // The frame a command picked for a new tab opens its screen in (runCommand).
-  const commandTab = useRef<number | null>(null);
-  // A screen or settings address for that new tab; false: open it here.
-  const toPlace = (place: string) => {
-    const frame = commandTab.current;
-    if (frame === null) return false;
-    commandTab.current = null;
-    return tabs.openPlace(place, "tab", frame);
-  };
-  const tabs = useFrameTabs({
-    onNewTab: (frame) => newTabSearch.current(frame),
-    notify: (message) => notify(message),
-    enabled: tabletUp,
-    wide,
-    userId: boot.user.id,
-    workspaceId: boot.workspace.id,
-    valid: validPlaceIn(boot.pages, !!boot.user.isAdmin),
-  });
-  const split = tabs.side ? pageOfPlace(placeOf(tabOf(tabs.side))) : null;
-  // The drag of a tree entry ended (its dragend), even before pageDrag was set.
-  const pageDragEnded = useRef(true);
-  // The page whose row the browser drags: no drop target for itself.
-  const treeDragSource = useRef<string | null>(null);
-  // The tree entry's dragend does not arrive when the entry is re-rendered or
-  // removed during the drag (moved in the tree, list refreshed): any end of
-  // a drag on the page – or the pointer moving again without a button,
-  // which only happens once no drag is running – hides the drop zone.
-  usePageDragEnd(pageDrag, () => {
-    pageDragEnded.current = true;
-    treeDragSource.current = null;
-    setPageDrag(false);
-  });
-  // Shortcut hints: only with a keyboard, written for this device's system
-  // (⌘ on Apple devices, Ctrl elsewhere) – modules/ui/keyboard-hints.ts.
-  const keyHints = useKeyboardHints();
-  const mac = keyHints.mac;
-  const splitRow = useRef<HTMLDivElement>(null);
-  const wideRef = useRef(false);
-  const presentingRef = useRef(false);
+  const frames = useShellFrames({ core, props });
+  const { mobile, setMobile, desktopCollapsed, setDesktopCollapsed, chooseCollapsed, toggleCollapsed, sidebarWidth, setSidebarWidth, askWidth, setAskWidth, askPinned, setAskPinned, docList, setDocList, docListWidth, setDocListWidth, overlayWidth, setOverlayWidth, askNarrowWindow, presenting, setPresenting, wide, pageDrag, setPageDrag, newTabSearch, commandTab, toPlace, tabs, pageDragEnded, treeDragSource, keyHints, mac, splitRow, wideRef, presentingRef, mainRef } = frames;
   wideRef.current = wide;
   presentingRef.current = !!presenting;
-  useSubscription(() => {
-    const media = matchMedia("(min-width: 1025px)");
-    const update = () => setWide(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
-  // The address follows the split page (the hash stays the main page's).
-  useLayoutSync(() => {
-    const url = new URL(location.href);
-    if ((url.searchParams.get("split") || null) === split) return;
-    if (split) url.searchParams.set("split", split);
-    else url.searchParams.delete("split");
-    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
-  }, [split]);
-  // The own keyboard shortcuts (modules/ui/keymap.ts) for every global handler.
-  const followKeymap = useCallback((notify: () => void) => {
-    setKeymapOverrides(boot.shortcuts);
-    return subscribeKeymap(notify);
-  }, [boot.shortcuts]);
-  useSyncExternalStore(followKeymap, activeKeymap, activeKeymap);
-  // Sidebar multi-selection (Ctrl/⌘/Shift-click or selection mode on touch).
-  const [selectedPages, setSelectedPages] = useState<string[]>([]);
-  const [selecting, setSelecting] = useState(false);
-  const [bulkDialog, setBulkDialog] = useState<"move" | "delete" | null>(null);
-  const [bulkTarget, setBulkTarget] = useState("");
-  // Into a database (#926): the pages become records (default) or sub-pages.
-  const [bulkAsRecords, setBulkAsRecords] = useState(true);
-  const [bulkBusy, setBulkBusy] = useState(false);
-  // A move into another space that brings tags or properties of the
-  // source space: the step that resolves them (#136).
-  const [metaMove, setMetaMove] = useState<{ items: ForeignMeta[]; target: string; run: (meta: MetaPlan) => Promise<CommandAnswer> } | null>(null);
-  const lastSelected = useRef<string | null>(null);
-  // Ends a page drag by the handle (startTreeHandleDrag) quietly.
-  const treeHandleEnd = useRef<(() => void) | null>(null);
-  const treeHandleDropRef = useRef((_source: string, _x: number, _y: number) => {});
-  // The row marked as the drop target of a page dragged by its handle:
-  // marked on the element itself, so the drag re-renders nothing (#637).
-  const treeMark = useRef<{ row: HTMLElement; mark: string } | null>(null);
-  // Whether the last press on a row of the tree was a finger.
-  const rowPressedByTouch = useRef(false);
-  // A page drag by the handle ends with the workspace (no stray drop marks), by the sidebar's ref.
-  const endTreeHandleWithSidebar = useCallback(() => () => treeHandleEnd.current?.(), []);
-  // … and with the phone's drawer (#637).
-  useLayoutSync(() => {
-    if (!mobile) treeHandleEnd.current?.();
-  }, [mobile]);
-  const {
-    privateTemplate,
-    setPrivateTemplate,
-    templateScope,
-    setTemplateScope,
-    templateSpaceRefs,
-    setTemplateSpaceRefs,
-    starterTemplate,
-    setStarterTemplate,
-    savedTemplate,
-    setSavedTemplate,
-    suggestedTitle,
-    setSuggestedTitle,
-    setGalleryCategory,
-    savedTemplateCount,
-    setSavedTemplateCount,
-    shownCategory,
-    templateFields,
-    templateValues,
-    setTemplateValues,
-  } = useTemplateFlows({ create, spaceId, boot });
-  const [versionChanges, setVersionChanges] = useState<{
-    id: string;
-    label: string;
-  } | null>(null);
-  // Collections (#86): the one shown and the editor's draft.
-  const [collectionId, setCollectionId] = useState<string | null>(null);
-  const [collectionDraft, setCollectionDraft] = useState<CollectionDraft | null>(null);
-  // The library shown (#329): its space and the book opened, if any; null
-  // on the library's start (#library).
-  const [libraryPlace, setLibraryPlace] = useState<ReturnType<typeof parseLibraryHash>>(null);
-  const [chatPlace, setChatPlace] = useState<ChatPlace | null>(null);
-  const [meetingId, setMeetingId] = useState<string | null>(null);
-  const [planning, setPlanning] = useState<PlanMeeting | null>(null);
-  const [connectingCalendar, setConnectingCalendar] = useState<ConnectCalendar | null>(null);
-  const [newChat, setNewChat] = useState<"channel" | "direct" | null>(null);
-  // The sub-space whose overview is shown (#818) and the one a new
-  // sub-space goes into ("Unterbereich hinzufügen").
-  const [subspaceId, setSubspaceId] = useState<string | null>(null);
-  const [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
-  const mainRef = useRef<HTMLElement>(null);
-  // The quick search and command palette (modules/app-shell/ui/command-palette.tsx):
-  // its state is its own, so opening it and typing in it never re-render
-  // the workspace (#610). Opened and closed through this handle.
-  const palette = useRef<PaletteHandle>(null);
-  const openSearch = useCallback((options?: PaletteOpenOptions) => palette.current?.open(options), []);
-  const searchOpen = () => !!palette.current?.isOpen();
+  const selection = useSelectionState();
+  const { selectedPages, setSelectedPages, selecting, setSelecting, bulkDialog, setBulkDialog, bulkTarget, setBulkTarget, bulkAsRecords, setBulkAsRecords, bulkBusy, setBulkBusy, metaMove, setMetaMove, lastSelected } = selection;
+  const treeHandle = useTreeHandle({ frames });
+  const { treeHandleEnd, treeHandleDropRef, treeMark, rowPressedByTouch, endTreeHandleWithSidebar } = treeHandle;
+  const newPageFlow = useNewPageFlow({ core, newPageDraft });
+  const { privateTemplate, setPrivateTemplate, templateScope, setTemplateScope, templateSpaceRefs, setTemplateSpaceRefs, starterTemplate, setStarterTemplate, savedTemplate, setSavedTemplate, suggestedTitle, setSuggestedTitle, setGalleryCategory, savedTemplateCount, setSavedTemplateCount, shownCategory, templateFields, templateValues, setTemplateValues, openTemplates, createScope, templateRequest } = newPageFlow;
+  const places = usePlaces();
+  const { collectionId, setCollectionId, collectionDraft, setCollectionDraft, libraryPlace, setLibraryPlace, chatPlace, setChatPlace, meetingId, setMeetingId, planning, setPlanning, connectingCalendar, setConnectingCalendar, newChat, setNewChat, subspaceId, setSubspaceId, newSubspace, setNewSubspace } = places;
+  const paletteHandle = usePaletteHandle();
+  const { palette, openSearch, searchOpen } = paletteHandle;
   // A new tab (#444): the quick search; the page picked opens in a new tab
   // of that frame. Nothing is opened before, so Esc leaves the tabs alone.
   newTabSearch.current = (frame: number) => openSearch({ split: false, tab: frame });
@@ -989,310 +534,22 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   // page request is in flight. Copying that render into the refs would
   // discard the answer even though the address still names the same page.
   currentWorkspace.current = boot.workspace.id;
-  // Every failure goes through showError()/reportError() in modules/ui/ui/ui.tsx:
-  // friendly copy per kind, inline in an open dialog, otherwise this toast.
-  useSubscription(
-    () =>
-      setErrorToaster((view) => {
-        const retry = view.retry;
-        showToast({
-          text: view.title,
-          detail: view.detail,
-          tone: "error",
-          // Errors stay a little longer; one with a retry until it is used.
-          duration: retry ? 12000 : 8000,
-          ...(!!retry && { action: { label: tr("Erneut versuchen", "Retry"), run: retry } }),
-        });
-      }),
-    [],
-  );
-  // The template gallery opens once the catalog is there (no empty grid).
-  const openTemplates = useCallback(() => {
-    loadCatalog(CATALOG_LOCALE).then(() => setTemplates(true)).catch(notifyError);
-  }, [notifyError]);
-  // A slow import must not reopen a dismissed dialog or use an old parent.
-  const createScope = useMemo(
-    () => create ? { spaceId, parent, newKind, workspaceId: boot.workspace.id } : null,
-    [create, spaceId, parent, newKind, boot.workspace.id],
-  );
-  const templateRequest = useRef<AbortController | null>(null);
-  useLayoutSync(() => {
-    if (!createScope) return;
-    const request = new AbortController();
-    templateRequest.current = request;
-    return () => request.abort();
-  }, [createScope]);
-  // The "New page" dialog fetches it ahead, for "From template".
-  const preloadCreateCatalog = useCallback(async () => {
-    if (create) await preloadCatalog();
-  }, [create]);
-  useAbortableTask(preloadCreateCatalog, { onError: preloadFailed });
+  const services = useWorkspaceServices({ core, env, props });
+  const { cachePolicy } = services;
   // The tags for multi-selects with the workspace's tags as options (#79):
   // those of the open database's context – the workspace's and its space's
   // (#136).
   const openPageSpace = data?.page.space_id;
   const tagOptions = useMemo(() => ({ tags: contextOf(boot.taxonomy?.tags ?? [], openPageSpace), createTags: !!boot.taxonomy?.createTags }), [boot.taxonomy, openPageSpace]);
   refreshRef.current = refresh;
-  // Flashcard ratings made offline (modules/study/ui/sync.ts): sent once
-  // the connection is back. The sending is loaded only while some wait on
-  // this device and the device is online (modules/study/study-pending-flag.ts).
-  useSubscription(() => {
-    const userId = boot.user.id;
-    const run = () => {
-      if (!studyPendingFlag() || deviceOffline()) return;
-      import("@/modules/study/ui/sync").then((m) => m.syncStudyReviews(userId)).catch(backgroundFailure("study sync"));
-    };
-    run();
-    window.addEventListener(STUDY_PENDING, run);
-    window.addEventListener("online", run);
-    const timer = setInterval(run, 30_000);
-    return () => {
-      window.removeEventListener(STUDY_PENDING, run);
-      window.removeEventListener("online", run);
-      clearInterval(timer);
-    };
-  }, [boot.user.id]);
   dataRef.current = data;
   missingRef.current = missingPage;
   bootRef.current = boot;
-  // The favourites in the order the sidebar shows them, as what a click on each does (the favourite chord, modules/app-shell/workspace-shortcuts.ts).
-  const favoriteOpenersRef = useRef<(() => void)[]>([]);
   busyRef.current = busy;
-  // How a page may be kept: never for journals (a PIN may guard them), only
-  // in memory for end-to-end encrypted spaces (modules/shared/swr-cache.ts).
-  const cachePolicy = useCallback(
-    (value: PolicyData) =>
-      pageCachePolicy(
-        value,
-        bootRef.current.pages,
-        bootRef.current.spaces.filter((s) => (s as { encrypted?: number }).encrypted).map((s) => s.id),
-      ),
-    [bootRef],
-  );
-  // Every state of the open page the server sent (opening, the reload after
-  // a change, live refreshes) is the kept copy for the next visit.
-  useLayoutSync(() => {
-    if (!dataState || dataState.page.id !== currentId.current) return;
-    const cache = appCache();
-    cache.set(pageKey(dataState.page.id), dataState, { version: dataState.page.updated_at, policy: cachePolicy(dataState) });
-    // Records that are gone leave the cache too.
-    if (dataState.page.kind === "database") {
-      const rows = new Set(dataState.rows?.map((r) => r.id));
-      cache.invalidate((key) => key.startsWith(`row:${dataState.page.id}:`) && !rows.has(key.split(":")[2]));
-    }
-  }, [dataState, cachePolicy, currentId]);
-  // Pages that are gone (trash, permissions) leave the cache; the current
-  // workspace's bootstrap is kept for switching back to it.
-  useLayoutSync(() => {
-    if (bootRef.current.workspace.id !== bootState.workspace.id) return;
-    const cache = appCache();
-    const live = new Set(bootState.pages.filter((p) => !p.deleted_at).map((p) => p.id));
-    cache.invalidate((key) => {
-      const [kind, id] = key.split(":");
-      return (kind === "page" || kind === "row") && !live.has(id);
-    });
-    cache.set(bootKey(bootState.workspace.id), bootState, { policy: "memory" });
-  }, [bootState, bootRef]);
-  // A reload, a new tab or the next visit opens this workspace again (#188,
-  // modules/workspaces/last-workspace.ts).
-  useLayoutSync(() => {
-    const cookie = workspaceCookie(bootState.workspace.id);
-    if (cookie) document.cookie = cookie;
-  }, [bootState.workspace.id]);
-  // Loading ahead on hover, touch and focus (modules/app-shell/ui/prefetch.ts).
-  useSubscription(() => {
-    configurePrefetch({
-      policy: cachePolicy,
-      page: (id) => {
-        const page = bootRef.current.pages.find((p) => p.id === id && !p.deleted_at);
-        return page ? { version: page.updated_at, kind: page.kind } : null;
-      },
-      // The code of the view loads ahead too (the chunks lazyView loads).
-      preload: (kind) => {
-        const load =
-          kind === "whiteboard"
-            ? loadWhiteboard
-            : kind === "dashboard"
-              ? () => import("@/modules/home/ui/dashboard-view")
-              : kind === "workflow"
-                ? () => import("@/modules/workflows/ui/workflow-view")
-                : kind === "document"
-                  ? loadEditor
-                  : kind === "database"
-                    ? loadDatabaseView
-                    : null;
-        load?.().catch(preloadFailed);
-      },
-    });
-    const stop = installPrefetch();
-    return () => {
-      stop();
-      configurePrefetch(null);
-    };
-  }, [cachePolicy, bootRef]);
-  // Requests that do not go through api() (uploads, exports …) notice an
-  // ended session too.
-  useSubscription(() => {
-    const original = window.fetch;
-    window.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      // Signed out: answered here, without knocking at the server again.
-      if (heldBySession(url)) return new Response(JSON.stringify({ error: "Bitte melde dich an." }), { status: 401, headers: { "Content-Type": "application/json" } });
-      const response = await original(input, init);
-      endedSession(url, response.status);
-      return response;
-    };
-    return () => {
-      window.fetch = original;
-    };
-  }, []);
-  // An invitation link: say what happened and drop it from the address.
-  useLayoutSync(() => {
-    if (!inviteResult) return;
-    notify(
-      inviteResult === "accepted"
-        ? t(`Einladung angenommen – willkommen in „${boot.workspace.name}“.`, `Invitation accepted – welcome to “${boot.workspace.name}”.`)
-        : t("Dieser Einladungslink ist ungültig oder wurde schon verwendet.", "This invitation link is invalid or was already used."),
-    );
-    const url = new URL(location.href);
-    url.searchParams.delete("invite");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useLayoutSync(() => {
-    if (!joinResult) return;
-    notify(
-      joinResult === "joined" || joinResult === "member"
-        ? t(`Willkommen in „${boot.workspace.name}“.`, `Welcome to “${boot.workspace.name}”.`)
-        : joinRefusalText(joinResult, t),
-    );
-    const url = new URL(location.href);
-    url.searchParams.delete("join");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // "Back" in the apps (swipe from the edge, Android's back): closes what is
-  // open, then goes up and to the place before (modules/settings-kit/app-back.ts).
-  useSubscription(() => (nativeApp() ? installAppBack() : () => {}), []);
-  // Back and forward (#125, modules/settings-kit/history-nav.ts): the arrows in the top bar
-  // follow the tab's history; the desktop app's menu, swipe and mouse
-  // buttons come through its bridge. Once per command, also when the key
-  // event and the app's menu both report it (firstRun).
-  useSubscription(() => {
-    const stop = installHistory();
-    const run = (command: "back" | "forward") => {
-      if (firstRun(command)) shortcutRef.current(command);
-    };
-    connectDesktop(desktopApp()?.history, run);
-    const stopMouse = inDesktopApp() ? installMouseButtons(run) : () => {};
-    return () => {
-      stop();
-      stopMouse();
-    };
-  }, []);
-  // The apps' hardware keyboard: the shortcuts as key commands, listed when
-  // ⌘ is held on the iPad (modules/mobile/app-shortcuts.ts).
-  useSubscription(
-    () =>
-      installAppShortcuts(
-        (action) => shortcutRef.current(action),
-        (action) => (action === "shortcuts" ? t("Tastenkürzel", "Keyboard shortcuts") : actionLabel(action, t)),
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-  // The navigation drawer on phones closes on back like a dialog.
-  useSubscription(() => (mobile ? addBackCloser(() => setMobile(false)) : () => {}), [mobile, setMobile]);
-  // While it is open, and until it has slid out (0.18 s, app/globals.css),
-  // screens and pages change without a view transition: on iOS one that
-  // captured the page while the drawer slid out of it (Einstellungen in the
-  // drawer) left WebKit with a stale picture of the drawer, and the next
-  // "Navigation" dimmed the page with the drawer still off screen. The
-  // drawer's own slide is the animation (modules/app-shell/view-transition.ts).
-  useSubscription(() => {
-    if (!mobile) return () => {};
-    const release = holdViewTransitions();
-    return () => { window.setTimeout(release, 250); };
-  }, [mobile]);
-  // It exists in the phone layout (≤ 767 px, app/globals.css) and over the
-  // page on wider windows whose sidebar is collapsed (#285): when the window
-  // gets wider while it is open (a foldable such as iPhone Duo opens, the
-  // phone turns, a window grows) and the sidebar is docked there, the
-  // sidebar takes over, and the drawer closes – instead of staying open
-  // unseen, taking the next "back" and coming back when the window narrows
-  // again. The same when the collapsed sidebar is docked again.
-  useSubscription(() => {
-    if (!mobile) return () => {};
-    const wide = matchMedia(TABLET_UP_MEDIA);
-    const close = () => {
-      if (wide.matches && !desktopCollapsed) setMobile(false);
-    };
-    close();
-    wide.addEventListener("change", close);
-    return () => wide.removeEventListener("change", close);
-  }, [mobile, desktopCollapsed, setMobile]);
-  // Open, the drawer is the place to be: focus moves into it (the page
-  // beside it is inert, see .main below), and back to the page when it
-  // closes with the focus still in it.
-  useSubscription(() => {
-    if (!mobile) return () => {};
-    const sidebar = document.querySelector<HTMLElement>(".app-shell > .sidebar");
-    const main = mainRef.current;
-    if (sidebar && !sidebar.contains(document.activeElement)) sidebar.focus({ preventScroll: true });
-    return () => {
-      const active = document.activeElement;
-      if (!active || active === document.body || sidebar?.contains(active)) main?.focus({ preventScroll: true });
-    };
-  }, [mobile]);
-  // Settings → Konto opens the introduction and the shortcut overlay again.
-  useWindowListener("flowplan:onboarding", () => setOnboarding(true));
-  useWindowListener("flowplan:shortcuts", () => setShortcuts(true));
-  // The study view, the editor's text menu, the PDF viewer (openFlashcardsAi).
-  useWindowListener(FLASHCARDS_AI_EVENT, (event) => setAiCards((event as CustomEvent<AiCardsStart>).detail || {}));
-  // Settings → Arbeitsbereich: the content manager of the workspace (#806).
-  useWindowListener("flowplan:content-manager", (event) => setContentManager((event as CustomEvent<ContentManagerOpen>).detail || {}));
-  // The PDF viewer (outside the workspace's tree) asks whether to offer
-  // "Lernkarten erstellen": answered at once on the event's detail.
-  const flashcardsUsable = aiUsable(uiAi, "flashcards") && !boot.workspace.guest;
-  useWindowListener(FLASHCARDS_AI_PROBE_EVENT, (event) => {
-    const detail = (event as CustomEvent<{ available?: boolean }>).detail;
-    if (detail) detail.available = flashcardsUsable;
-  });
-  // This device's "off" for the panels below pages from before 0.14.1
-  // becomes the account's choice once (#1015, modules/document-model/discovery-panels-prefs.ts).
-  const takeOverDiscovery = useCallback(
-    () => takeOverDiscoveryChoice(mutate, boot.discoveryPanels),
-    [mutate, boot.discoveryPanels],
-  );
-  useAbortableTask(takeOverDiscovery, { onError: backgroundFailure("discovery preferences") });
-  // "Erste Schritte" (modules/onboarding/getting-started.ts): the browser reports what the
-  // server cannot see – the quick search opened, the app in use (installed
-  // web app, desktop or phone app). Once each.
-  const checklist = boot.gettingStarted;
-  const checklistOpen = !!checklist && !checklist.hidden;
-  const searchTicked = !!checklist?.items.some((i) => i.id === "search" && i.done);
-  const appTicked = !!checklist?.items.some((i) => i.id === "app" && i.done);
-  const ticking = useRef(new Set<string>());
-  const tick = useCallback(
-    (item: "search" | "app") => {
-      if (ticking.current.has(item)) return;
-      ticking.current.add(item);
-      mutate({ action: "gettingStarted.mark", workspaceId: boot.workspace.id, item, done: true }).catch(() => ticking.current.delete(item));
-    },
-    [mutate, boot.workspace.id],
-  );
-  // Called by the palette each time it opens.
-  const onPaletteOpened = () => {
-    if (checklistOpen && !searchTicked) tick("search");
-  };
-  useLayoutSync(() => {
-    if (!checklistOpen || appTicked) return;
-    let standalone = false;
-    try {
-      standalone = window.matchMedia("(display-mode: standalone)").matches || !!nativeApp() || inDesktopApp();
-    } catch {}
-    if (standalone) tick("app");
-  }, [checklistOpen, appTicked, tick]);
+  useAppChrome({ env, frames, shortcutState });
+  useDialogEvents({ core, dialogs, prefs, shortcutState });
+  const startChecklist = useGettingStarted({ core });
+  const { onPaletteOpened } = startChecklist;
   // Journals get a page for the new day while one of their pages is open:
   // when it opens, comes back to the foreground and at local midnight (the
   // journal page rolls its own journal as well). Other pages do not ask.
@@ -1678,7 +935,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
         }
       }
     },
-    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, refresh, setMobile, setStatus, html, setPageId, navigationPending, navigationVersion, setRevalidating, currentWorkspace, setMissingPage, bootRef, bootMissed, currentId, setScreen, busyRef, setBoot, setBusy, setData, dataRef, screenRef],
+    [notifyError, readOfflineJournal, offlineDayData, localWaiting, localPageData, refresh, setMobile, setStatus, html, setPageId, navigationPending, navigationVersion, setRevalidating, currentWorkspace, setMissingPage, bootRef, bootMissed, currentId, setScreen, busyRef, setBoot, setBusy, setData, dataRef, screenRef, setComments, setAiSummary, setSpaceId],
   );
   openPageRef.current = openPage;
   // A page in the other frame (the split view, #279): "In geteilter Ansicht
@@ -2022,7 +1279,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
       window.removeEventListener("offline", network);
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef]);
+  }, [openPage, openSearch, refreshInBackground, setMobile, notifyError, t, setOnline, currentId, keepNavOnce, bootRef, dataRef, setSignedOut, setRouteSettled, currentWorkspace, setScreen, screenRef, printOpenPageRef, setCreate, favoriteOpenersRef, setLibraryPlace, sequenceHint, setDark, setMeetingId, setTheme, presentingRef, setCapture, setSetupCode, setCollectionId, setChatPlace, shortcutRef, setSubspaceId]);
   useLayoutSync(() => {
     if (hydrated && navigationReady.current) window.dispatchEvent(new Event(WORKSPACE_READY));
   }, [hydrated]);
@@ -2232,7 +1489,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     const stop = subscribeDock(changed);
     changed();
     return stop;
-  }, []);
+  }, [setComments, palette, setAsk]);
   // Narrow wide screens (an iPad, a small window): the panel lies over the
   // page; pinned beside it, the sidebar makes room while the panel is open
   // and comes back when it closes or lies over the page again – unless the

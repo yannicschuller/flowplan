@@ -240,6 +240,9 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/frames/use-app-chrome.ts": [
+   "app-shell"
+  ],
   "modules/app-shell/ui/help-menu.tsx": [
    "app-shell",
    "shared"
@@ -295,6 +298,10 @@
    "shared"
   ],
   "modules/app-shell/ui/record-tree-item.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/shell-data/use-workspace-services.ts": [
    "app-shell",
    "shared"
   ],

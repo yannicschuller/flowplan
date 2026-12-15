@@ -5537,6 +5537,13 @@
       "names": [
         "openQuickCapture"
       ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/frames/use-page-drag-end.ts",
+      "names": [
+        "usePageDragEnd"
+      ]
     }
   ],
   "packages": [
