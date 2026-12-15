@@ -459,10 +459,10 @@ export function showError(kind: ErrorKind, detail?: string, options: ErrorOption
   else if (toaster) toaster(view);
   else console.error(view.title, view.detail || "");
 }
-export function reportError(error: unknown, options: ErrorOptions = {}) {
+export function reportError(cause: unknown, options: ErrorOptions = {}) {
   // Something new that needs the server, asked for offline: a calm note.
-  if (isOfflineNotice(error)) return showNotice(offlineNotice());
-  const { kind, detail } = classifyError(error);
+  if (isOfflineNotice(cause)) return showNotice(offlineNotice());
+  const { kind, detail } = classifyError(cause);
   showError(kind, detail, options);
 }
 // What cannot work offline (#333) – a journal, dashboard or workflow, a
@@ -486,8 +486,8 @@ export class OfflineNotice extends Error {
     this.name = "OfflineNotice";
   }
 }
-export const isOfflineNotice = (error: unknown) =>
-  error instanceof OfflineNotice || (typeof error === "string" ? error : error instanceof Error ? error.message : "") === offlineNotice();
+export const isOfflineNotice = (cause: unknown) =>
+  cause instanceof OfflineNotice || (typeof cause === "string" ? cause : cause instanceof Error ? cause.message : "") === offlineNotice();
 // Offline: throws OfflineNotice.
 export function requireConnection() {
   if (deviceOffline()) throw new OfflineNotice();
@@ -729,8 +729,8 @@ export class ApiError extends Error {
 export const unavailableMessage =
   "Der Server ist gerade nicht erreichbar. Bitte gleich noch einmal versuchen.";
 // A request that did not reach Flowplan or got no answer from it.
-export const isTransient = (e: unknown) =>
-  e instanceof TypeError || (e instanceof ApiError && e.transient);
+export const isTransient = (cause: unknown) =>
+  cause instanceof TypeError || (cause instanceof ApiError && cause.transient);
 // The session ended (signed out elsewhere, expired): in the app, reload once –
 // "/" then shows the sign-in page and returns to the same page afterwards.
 // A listener that cancels the "flowplan:signed-out" event shows a banner
@@ -766,9 +766,9 @@ export function endedSession(url: string, status: number) {
 export const connectionMessage = () => tr("Keine Verbindung – bitte erneut versuchen.", "No connection – try again.");
 // One line for a failed request (e.g. in a status text): network and server
 // failures get plain words; the server's own 4xx messages stay as they are.
-export function friendlyError(error: unknown) {
-  if (typeof error === "string" && NETWORK_ERRORS.test(error)) return connectionMessage();
-  const { title, detail } = describeError(classifyError(error), tr);
+export function friendlyError(cause: unknown) {
+  if (typeof cause === "string" && NETWORK_ERRORS.test(cause)) return connectionMessage();
+  const { title, detail } = describeError(classifyError(cause), tr);
   return detail ? `${title} ${detail}` : title;
 }
 // While the server still works on the same Idempotency-Key (a retry that

@@ -16,10 +16,10 @@ const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-r
 type Context = { params: Promise<{ token: string }> };
 const surfaceOf = (url: URL) => z.string().regex(/^[\w-]{1,40}$/).parse(url.searchParams.get("surface"));
 
-function failure(e: unknown) {
-  const status = e instanceof HttpError ? e.status : e instanceof z.ZodError || e instanceof SyntaxError ? 400 : serverError(e);
-  if (status === 500) console.error(e);
-  return Response.json({ error: e instanceof HttpError ? e.message : "Anfrage konnte nicht verarbeitet werden." }, { status, headers });
+function failure(cause: unknown) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof z.ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
+  if (status === 500) console.error(cause);
+  return Response.json({ error: cause instanceof HttpError ? cause.message : "Anfrage konnte nicht verarbeitet werden." }, { status, headers });
 }
 
 export async function GET(req: Request, { params }: Context) {

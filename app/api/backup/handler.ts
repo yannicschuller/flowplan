@@ -16,20 +16,20 @@ import {
   importArchive,
 } from "@/modules/import-export/archive";
 import { trackJob, trackStream } from "@/modules/platform/background-jobs";
-function error(e: unknown) {
-  if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) console.error(e);
+function error(cause: unknown) {
+  if (!(cause instanceof HttpError) && !(cause instanceof z.ZodError)) console.error(cause);
   return Response.json(
     {
       error:
-        e instanceof HttpError
-          ? e.message
-          : e instanceof z.ZodError
+        cause instanceof HttpError
+          ? cause.message
+          : cause instanceof z.ZodError
             ? "Das Archiv entspricht nicht dem unterstützten Flowplan-Format."
             : "Sicherung konnte nicht verarbeitet werden.",
     },
     {
       status:
-        e instanceof HttpError ? e.status : e instanceof z.ZodError ? 400 : serverError(e),
+        cause instanceof HttpError ? cause.status : cause instanceof z.ZodError ? 400 : serverError(cause),
     },
   );
 }

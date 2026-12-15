@@ -48,10 +48,10 @@ function loadPart(locale: string, name: string, url: string): Promise<void> {
   if (!pending) {
     pending = fetchPart(url).then(
       (part) => registerCatalog(locale, Object.assign(registeredCatalog(locale) ?? {}, part)),
-      (error: unknown) => {
+      (cause: unknown) => {
         // Never stuck: the texts show in English, the next screen tries again.
         loading.delete(name);
-        console.error(`[i18n] Could not load the catalogue part "${name}":`, error);
+        console.error(`[i18n] Could not load the catalogue part "${name}":`, cause);
       },
     );
     loading.set(name, pending);

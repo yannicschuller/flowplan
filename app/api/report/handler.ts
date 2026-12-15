@@ -30,7 +30,7 @@ function fromForm(text: string) {
     website: value("website"),
   };
 }
-const statusOf = (e: unknown) => (e instanceof z.ZodError || e instanceof SyntaxError ? 400 : e instanceof HttpError ? e.status : serverError(e));
+const statusOf = (cause: unknown) => (cause instanceof z.ZodError || cause instanceof SyntaxError ? 400 : cause instanceof HttpError ? cause.status : serverError(cause));
 const tokenLike = (v: unknown) => (typeof v === "string" && /^[\w-]{1,80}$/.test(v) ? v : undefined);
 
 export const POST = withRequestLocale(async (req: Request) => {

@@ -160,8 +160,8 @@ export function SplitDivider({
   );
 }
 
-function reportPaneError(error: unknown) {
-  reportError(error);
+function reportPaneError(cause: unknown) {
+  reportError(cause);
 }
 
 function backgroundReloadFailed(cause: unknown) {

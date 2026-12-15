@@ -39,5 +39,5 @@ export function spaceRefsMessage(refs: SpaceRef[]) {
     .map((r) => (r.kind === "tag" ? `#${r.name}` : r.name))
     .join(", ")}. Nimm sie heraus („spaceMeta: remove“) oder mache sie zuerst arbeitsbereichsweit.`;
 }
-export const isSpaceRefsRefusal = (error: unknown): error is { status: 409; message: string } =>
-  (error as { status?: unknown } | null)?.status === 409 && /spaceMeta/.test(String((error as { message?: unknown }).message ?? ""));
+export const isSpaceRefsRefusal = (cause: unknown): cause is { status: 409; message: string } =>
+  (cause as { status?: unknown } | null)?.status === 409 && /spaceMeta/.test(String((cause as { message?: unknown }).message ?? ""));

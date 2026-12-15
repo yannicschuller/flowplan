@@ -14,12 +14,12 @@ import { pushIdentityStatus, rotatePushIdentity } from "@/modules/notifications/
 import { deleteBanner, listBanners, saveBanner, showBannerAgain } from "@/modules/admin/instance-banners";
 import { auditExport, checkHealthAlerts, opsOverview, requireOpsAdmin, saveAlertSettings, saveMaintenance, sendTestAlert } from "@/modules/admin/admin-ops";
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Aktion fehlgeschlagen." },
-    { status: e instanceof HttpError ? e.status : serverError(e) },
+    { error: cause instanceof HttpError ? cause.message : "Aktion fehlgeschlagen." },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause) },
   );
 }
 const admin = async () => requireOpsAdmin(await requireUser());

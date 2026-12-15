@@ -15,7 +15,7 @@ export class UploadCancelled extends Error {
     this.name = "UploadCancelled";
   }
 }
-export const isCancelled = (error: unknown) => error instanceof UploadCancelled;
+export const isCancelled = (cause: unknown) => cause instanceof UploadCancelled;
 
 type Options = {
   headers?: Record<string, string>;

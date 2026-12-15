@@ -55,15 +55,15 @@ import { linkMeetingEvent } from "@/modules/meetings/meeting-reminders";
 import { MEETING_COPY } from "@/modules/meetings/meeting-store";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
-function error(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error("Besprechung:", e);
-  const status = e instanceof HttpError ? e.status : serverError(e);
+function error(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error("Besprechung:", cause);
+  const status = cause instanceof HttpError ? cause.status : serverError(cause);
   return Response.json(
     {
-      error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.",
+      error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.",
       // A copied block: the editor gives it its own id and tries again.
-      ...(e instanceof HttpError && e.message === MEETING_COPY && { code: MEETING_COPY_CODE }),
+      ...(cause instanceof HttpError && cause.message === MEETING_COPY && { code: MEETING_COPY_CODE }),
     },
     { status },
   );

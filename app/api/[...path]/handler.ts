@@ -230,24 +230,24 @@ import { ssoGroupReports } from "@/modules/auth/sso-group-report";
 import { studyAnkiExport, studyExport } from "@/modules/study/study-export";
 import { studyOffline, studyQueue } from "@/modules/study/study-session";
 import { studyDue, studyStats } from "@/modules/study/study-stats";
-function error(e: unknown) {
-  if (e instanceof z.ZodError)
+function error(cause: unknown) {
+  if (cause instanceof z.ZodError)
     return Response.json(
-      { error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) },
+      { error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) },
       { status: 400 },
     );
   // A body that is not JSON (JSON.parse, req.json()): the sender's mistake,
   // as in the other route handlers – not a server error.
-  if (e instanceof SyntaxError || isUnstorableText(e)) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
-  const status = e instanceof HttpError ? e.status : serverError(e);
+  if (cause instanceof SyntaxError || isUnstorableText(cause)) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
+  const status = cause instanceof HttpError ? cause.status : serverError(cause);
   // The request id (also in X-Request-Id) for a person to quote (modules/platform/error-details.ts).
   const requestId = status >= 500 ? currentRequestId() : undefined;
   return Response.json(
     {
       error:
-        e instanceof HttpError
-          ? e.message
+        cause instanceof HttpError
+          ? cause.message
           : "Die Anfrage konnte nicht verarbeitet werden.",
       ...(!!requestId && { requestId }),
     },

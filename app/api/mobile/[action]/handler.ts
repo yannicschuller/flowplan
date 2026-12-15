@@ -37,10 +37,10 @@ import { isInstanceAdmin, mobileAdminSummary, widgetUpdate } from "@/modules/mob
 // GET  /api/mobile/summary     in the background, with the device token
 // GET  /api/mobile/admin-summary  likewise, for the administrators' widgets
 //                              (modules/mobile/mobile-admin.ts): 403 for everyone else
-function failure(e: unknown) {
-  const status = e instanceof HttpError ? e.status : e instanceof ZodError || e instanceof SyntaxError ? 400 : serverError(e);
+function failure(cause: unknown) {
+  const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   return Response.json(
-    { error: status === 500 ? "Fehler" : e instanceof ZodError ? "Ungültige Anfrage." : (e as Error).message },
+    { error: status === 500 ? "Fehler" : cause instanceof ZodError ? "Ungültige Anfrage." : (cause as Error).message },
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }

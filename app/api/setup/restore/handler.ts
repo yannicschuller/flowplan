@@ -30,13 +30,13 @@ import {
 } from "@/modules/admin/setup-restore";
 
 const headers = { "Cache-Control": "private, no-store" };
-const failure = (e: unknown) => {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
+const failure = (cause: unknown) => {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
   // Never the error object itself: it could carry what was entered.
-  if (!(e instanceof HttpError)) console.error("Wiederherstellung beim Einrichten:", (e as Error)?.message);
+  if (!(cause instanceof HttpError)) console.error("Wiederherstellung beim Einrichten:", (cause as Error)?.message);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Wiederherstellung fehlgeschlagen.", ...(e instanceof KeyRequired && { needsKey: true }) },
-    { status: e instanceof HttpError ? e.status : serverError(e), headers },
+    { error: cause instanceof HttpError ? cause.message : "Wiederherstellung fehlgeschlagen.", ...(cause instanceof KeyRequired && { needsKey: true }) },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause), headers },
   );
 };
 

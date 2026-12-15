@@ -11,12 +11,12 @@ import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { setBilling, setCurrency, setRate, timeReportCsv, timeReportData } from "@/modules/timetracking/time-reports";
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
-  if (!(e instanceof HttpError)) console.error(e);
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) }, { status: 400 });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-    { status: e instanceof HttpError ? e.status : serverError(e) },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause) },
   );
 }
 

@@ -49,7 +49,7 @@ export function TagView({
   boot: Bootstrap;
   pages: Page[];
   onOpen: (pageId: string) => void;
-  onError?: (e: unknown) => void;
+  onError?: (cause: unknown) => void;
   // Runs a command and loads the workspace again (colour and icon, #948).
   act?: (body: Record<string, unknown>) => Promise<CommandAnswer>;
 }) {

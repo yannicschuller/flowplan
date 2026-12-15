@@ -47,7 +47,7 @@ export async function ensureReadable(file: Blob) {
 
 // An upload failed like a lost connection: when its file cannot be read,
 // that is the reason; otherwise the error stays as it was.
-export async function explainFailure(error: unknown, file: unknown) {
+export async function explainFailure(cause: unknown, file: unknown) {
   if (file instanceof Blob && !(await isReadable(file))) return new UnreadableFile(nameOf(file));
-  return error;
+  return cause;
 }

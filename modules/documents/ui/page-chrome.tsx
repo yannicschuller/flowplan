@@ -312,7 +312,7 @@ export function PageDiscovery({
   onOpenMention: (pageId: string, rowId?: string) => void;
   onOpenBacklink: (link: Backlink) => void;
   onLinked: () => void;
-  onError: (error: unknown) => void;
+  onError: (cause: unknown) => void;
 }) {
   const t = useT();
   // Each panel on its own (#1015, modules/shared/discovery-panels.ts): turned off it

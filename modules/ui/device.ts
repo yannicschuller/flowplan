@@ -75,15 +75,15 @@ export class DeviceAiError extends Error {
     this.name = "DeviceAiError";
   }
 }
-export const deviceErrorCode = (error: unknown): DeviceAiCode => {
-  const code = error && typeof error === "object" ? (error as { code?: unknown }).code : undefined;
+export const deviceErrorCode = (cause: unknown): DeviceAiCode => {
+  const code = cause && typeof cause === "object" ? (cause as { code?: unknown }).code : undefined;
   return CODES.includes(code as DeviceAiCode) ? (code as DeviceAiCode) : "error";
 };
-export const deviceErrorText = (error: unknown, t: (de: string, en: string) => string) => {
-  const [de, en] = DEVICE_ERROR_TEXT[deviceErrorCode(error)];
+export const deviceErrorText = (cause: unknown, t: (de: string, en: string) => string) => {
+  const [de, en] = DEVICE_ERROR_TEXT[deviceErrorCode(cause)];
   return t(de, en);
 };
-const isAbort = (error: unknown) => (error as Error | undefined)?.name === "AbortError";
+const isAbort = (cause: unknown) => (cause as Error | undefined)?.name === "AbortError";
 const abortError = () => new DOMException("The operation was aborted.", "AbortError");
 
 // ---- The bridge ----

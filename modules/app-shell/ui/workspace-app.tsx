@@ -1385,7 +1385,7 @@ export default function WorkspaceApp({
   // The onError handler handed to components (they pass error.message; the
   // kind is recovered from the request that failed).
   const notifyError = useCallback(
-    (error: unknown, retry?: () => void) => reportError(error, { retry }),
+    (cause: unknown, retry?: () => void) => reportError(cause, { retry }),
     [],
   );
   // The template gallery opens once the catalog is there (no empty grid).

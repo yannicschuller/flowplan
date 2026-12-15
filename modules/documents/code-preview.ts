@@ -197,7 +197,7 @@ export function mountCodePreview(element: HTMLElement, kind: PreviewKind, text: 
     }
     onResult?.(error);
   };
-  const fail = (error: unknown) => setPreviewResult(error instanceof Error && error.message ? error.message : tr("Die Vorschau konnte nicht erstellt werden.", "The preview could not be created."));
+  const fail = (cause: unknown) => setPreviewResult(cause instanceof Error && cause.message ? cause.message : tr("Die Vorschau konnte nicht erstellt werden.", "The preview could not be created."));
   if (!text.trim()) {
     element.dataset.previewState = "empty";
     const empty = document.createElement("p");
