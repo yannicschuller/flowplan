@@ -35,15 +35,23 @@ function isUndeclaredGlobal(sourceCode: SourceCode, identifier: ESTree.Identifie
   let scope: Scope | null = sourceCode.getScope(identifier)
   while (scope !== null) {
     const variable = scope.set.get(identifier.name)
-    if (variable !== undefined) return variable.defs.length === 0
+    if (variable !== undefined) return variable.defs.length === 0 && scope.type === "global"
     scope = scope.upper
   }
   return true
 }
 
+const isStringValue = (value: unknown): value is string => typeof value === "string"
+
+function isNamedMember(node: ESTree.Node): boolean {
+  if (node.type !== "MemberExpression") return false
+  if (!node.computed) return true
+  return node.property.type === "Literal" && isStringValue(node.property.value)
+}
+
 function isMember(node: ESTree.Expression): boolean {
-  if (node.type === "ChainExpression") return node.expression.type === "MemberExpression"
-  return node.type === "MemberExpression"
+  if (node.type === "ChainExpression") return isNamedMember(node.expression)
+  return isNamedMember(node)
 }
 
 function isEnvironmentOrFeatureCheck(sourceCode: SourceCode, node: ESTree.UnaryExpression): boolean {

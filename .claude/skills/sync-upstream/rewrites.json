@@ -77791,15 +77791,12 @@
     {
       "from": "scripts/release-notes.mjs",
       "names": [
-        "mergeFragments",
-        "checkItem",
-        "checkNotes",
-        "checkFragment"
+        "mergeFragments"
       ],
       "to": [
         "scripts/release-notes.mjs"
       ],
-      "note": "no-useless-fallback-in-spread: spreads notes directly (null spreads to nothing). Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "no-useless-fallback-in-spread: spreads notes directly (null spreads to nothing)."
     },
     {
       "from": "tests/browser/home-track-undo.spec.ts",

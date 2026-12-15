@@ -48,7 +48,8 @@ export function shieldWatch(data: Shielded | null | undefined) {
   if (data.protection) {
     keys.push(`protected:${data.protection.spaceId}`);
     ids.push(data.protection.rootId);
-    if (data.protection.until !== null) ends.push(data.protection.until);
+    const until = z.number().safeParse(data.protection.until).data;
+    if (until !== undefined) ends.push(until);
   }
   if (data.journalUnlock) {
     keys.push(`journal:${data.journalUnlock.journalId}`);

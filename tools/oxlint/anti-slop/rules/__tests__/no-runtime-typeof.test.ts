@@ -34,6 +34,9 @@ tester.run("anti-slop/no-runtime-typeof", noRuntimeTypeofRule, {
   ],
   invalid: [
     { code: 'if (typeof input === "string") use(input);', errors: [error] },
+    { code: 'function f() { return typeof arguments === "undefined"; }', errors: [error] },
+    { code: 'if (typeof input[key] === "function") input[key]();', errors: [error] },
+    { code: 'if (typeof input?.[key] === "function") use(input);', errors: [error] },
     {
       code: 'function isString(value: unknown): value is string { return typeof value === "string"; }',
       errors: [error],

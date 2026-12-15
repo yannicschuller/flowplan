@@ -24,7 +24,6 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { z } from "zod";
 
 // The sections of a curated file, in their order, with their heading.
 export const SECTIONS = [
@@ -37,16 +36,14 @@ export const SECTIONS = [
 const KEYS = new Set(["$schema", "date", ...SECTIONS.map(([key]) => key)]);
 const ITEM_KEYS = new Set(["de", "en", "fr", "zh", "issues"]);
 
-const jsonObject = z.object({});
-
 // What is wrong with one item (of a file or a fragment).
 function checkItem(item, where, keys) {
   const errors = [];
   for (const k of Object.keys(item)) if (!keys.has(k)) errors.push(`${where}: unknown key "${k}"`);
   for (const lang of ["de", "en", "fr", "zh"]) {
-    if (item[lang] === undefined && (lang === "fr" || lang === "zh")) continue;
-    const text = z.string().safeParse(item[lang]).data;
-    if (text === undefined || text.trim().length < 3) errors.push(`${where}.${lang} is missing`);
+    const text = item[lang];
+    if (text === undefined && (lang === "fr" || lang === "zh")) continue;
+    if (typeof text !== "string" || text.trim().length < 3) errors.push(`${where}.${lang} is missing`);
     else if (text.trim().length > 300) errors.push(`${where}.${lang} is longer than 300 characters`);
     else if (/[\r\n]/.test(text)) errors.push(`${where}.${lang} has a line break`);
   }
@@ -60,12 +57,9 @@ function checkItem(item, where, keys) {
 // both on every file.
 export function checkNotes(data) {
   const errors = [];
-  if (!jsonObject.safeParse(data).success) return ["not a JSON object"];
+  if (!data || typeof data !== "object" || Array.isArray(data)) return ["not a JSON object"];
   for (const key of Object.keys(data)) if (!KEYS.has(key)) errors.push(`unknown key "${key}"`);
-  if (data.date !== undefined && !z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/)
-      .safeParse(data.date).success) errors.push('"date" is not YYYY-MM-DD');
+  if (data.date !== undefined && !(typeof data.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(data.date))) errors.push('"date" is not YYYY-MM-DD');
   let items = 0;
   for (const [key] of SECTIONS) {
     const list = data[key];
@@ -77,7 +71,7 @@ export function checkNotes(data) {
     if (list.length > 60) errors.push(`"${key}" has more than 60 items`);
     list.forEach((item, i) => {
       const where = `${key}[${i}]`;
-      if (!jsonObject.safeParse(item).success) return errors.push(`${where} is not an object`);
+      if (!item || typeof item !== "object" || Array.isArray(item)) return errors.push(`${where} is not an object`);
       items++;
       errors.push(...checkItem(item, where, ITEM_KEYS));
     });
@@ -90,7 +84,7 @@ export function checkNotes(data) {
 // checks the same: releaseNoteFragmentSchema in modules/admin/release-notes.ts).
 const FRAGMENT_KEYS = new Set(["$schema", "section", ...ITEM_KEYS]);
 export function checkFragment(data) {
-  if (!jsonObject.safeParse(data).success) return ["not a JSON object"];
+  if (!data || typeof data !== "object" || Array.isArray(data)) return ["not a JSON object"];
   const errors = [];
   if (!SECTIONS.some(([key]) => key === data.section)) errors.push(`"section" is not one of ${SECTIONS.map(([key]) => key).join(", ")}`);
   errors.push(...checkItem(data, "fragment", FRAGMENT_KEYS));

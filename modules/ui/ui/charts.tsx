@@ -37,6 +37,7 @@ export function niceTicks(max: number, count = 3): number[] {
 
 /* ---------- Shared pieces ---------- */
 
+const isNumber = (value: unknown): value is number => typeof value === "number";
 export type Series = { key: string; label: string; values: (number | null)[]; color?: number };
 
 export function Legend({ items }: { items: { label: string; color: number; value?: string; line?: boolean }[] }) {
@@ -178,7 +179,7 @@ export function LineChart({
     for (let i = 0; i <= s.values.length; i++) {
       if (i < s.values.length && !(i in s.values)) continue;
       const v = i === s.values.length ? null : s.values[i];
-      if (v !== null && v !== undefined) {
+      if (isNumber(v)) {
         if (!line) first = i;
         last = i;
         line += `${line ? "L" : "M"}${px(i).toFixed(1)},${py(v, secondary).toFixed(1)}`;
@@ -198,7 +199,7 @@ export function LineChart({
   const colorOf = (k: number) => seriesColor(all[k].s.color, k, all.length);
   const valueText = (k: number, index: number) => {
     const v = all[k].s.values[index];
-    return v !== null && v !== undefined ? formatOf(k)(v) : "–";
+    return isNumber(v) ? formatOf(k)(v) : "–";
   };
   // About one x label per 90 px.
   const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(innerWidth / 90))));
@@ -280,7 +281,7 @@ export function LineChart({
                 <line x1={px(i)} x2={px(i)} y1={MARGIN.top} y2={MARGIN.top + innerHeight} className="vz-cursor" />
                 {all.map(({ s, right: secondary }, k) => {
                   const v = s.values[i];
-                  return v !== null && v !== undefined ? <circle key={s.key} cx={px(i)} cy={py(v, secondary)} r={4} fill={colorOf(k)} className="vz-dot" /> : null;
+                  return isNumber(v) ? <circle key={s.key} cx={px(i)} cy={py(v, secondary)} r={4} fill={colorOf(k)} className="vz-dot" /> : null;
                 })}
               </g>
             )}

@@ -28,7 +28,7 @@ export function ruleAllows(rule: AccessRule | undefined, viewer: FieldViewer) {
   if (viewer.role === "owner") return true;
   if (rule === "editors") return viewer.role === "editor";
   if (rule === "owners") return false;
-  return rule.groups.some((g) => viewer.groups.has(g));
+  return Array.isArray(rule.groups) && rule.groups.some((g) => viewer.groups.has(g));
 }
 // Whether a property carries a read or write rule at all.
 export const readRestricted = (f: Pick<Field, "access">) => !open(f.access?.read);

@@ -111,7 +111,8 @@ export function nextRepeatDay(date: string, rule: TaskRepeat): string {
 // from its due date (fixed schedule), or from today with `done`. A task
 // without a due date counts from today.
 export function nextTaskDue(rule: TaskRepeat, due: string | null | undefined, today: string): string {
-  const base = !rule.done && due && DAY.test(due) ? due : today;
+  const day = z.string().regex(DAY).safeParse(due).data;
+  const base = !rule.done && day ? day : today;
   return nextRepeatDay(base, rule);
 }
 // The first due date of a new recurring task without one: today when it is
