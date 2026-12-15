@@ -16,7 +16,7 @@ import { timelineSvg } from "./whiteboard-timeline";
 import { hasRichText, richTextHtml } from "./whiteboard-richtext";
 import { boardFontFamily, coverHeight, stickyCover } from "./whiteboard-text-style";
 import { boardEmbed, withValidExtras } from "./whiteboard-embeds";
-import { cellFill, cellParts, isHeadCell, tableShape } from "./whiteboard-tables";
+import { cellFill, cellParts, isHeadCell, tableGrid } from "./whiteboard-tables";
 import { itemTags, tagColor } from "./whiteboard-tags";
 // Racks, devices and cables (#90).
 import { applyRackLayout, cableStyle, cleanRackFields, isCable } from "./whiteboard-rack";
@@ -259,7 +259,7 @@ function renderItem(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ct
       );
     }
     case "table": {
-      const { cells, cols } = tableShape(item);
+      const { cells, cols } = tableGrid(item);
       const grid = cells
         .flatMap((row, r) =>
           Array.from({ length: cols }, (_, c) => {

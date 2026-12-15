@@ -73,7 +73,7 @@ function paperOps(layout: PaperLayout, matrix: Matrix): PDFOperator[] {
       closePath(),
       fill(),
     );
-  for (const paperMark of layout.shapes) {
+  for (const paperMark of layout.marks) {
     if (paperMark.type === "line")
       ops.push(setStrokingColor(hex(paperMark.color)), setLineWidth(paperMark.width), moveTo(paperMark.x1, paperMark.y1), lineTo(paperMark.x2, paperMark.y2), stroke());
     // A dot: a line of no length with round ends.

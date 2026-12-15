@@ -19,10 +19,10 @@ import { TimelineItemView } from "./timeline-item";
 import { hasRichText } from "@/modules/whiteboards/whiteboard-richtext";
 import { cleanCrop } from "@/modules/whiteboards/whiteboard-embeds";
 import { LinkBadge, RichText, TagChips } from "./rich-text";
-import { EmbedShape } from "./embed-item";
+import { EmbedItem } from "./embed-item";
 import { boardCommentBadge, boardCommentColor } from "@/modules/whiteboards/whiteboard-comments";
 import { TableCellContent } from "./link-card";
-import { cellFill, isHeadCell, tableShape } from "@/modules/whiteboards/whiteboard-tables";
+import { cellFill, isHeadCell, tableGrid } from "@/modules/whiteboards/whiteboard-tables";
 import { CardExcerpt } from "./card-preview";
 import { PAGE_CARD_BODY, PAGE_CARD_HEAD, PAGE_CARD_NOTE, PAGE_CARD_SCROLL } from "./page-card-styles";
 import { fullPageCard, type CardView } from "@/modules/whiteboards/whiteboard-page-cards";
@@ -116,7 +116,7 @@ function TextBox({
 }
 // A covered item shows only its outline: nothing of its content is in the
 // DOM until it is uncovered.
-function CoveredShape({
+function CoveredItem({
   item,
   transform,
 }: {
@@ -168,7 +168,7 @@ function rowCardValue(prop: RowCardProp) {
 }
 type CellStyle = CSSProperties & Record<`--wb-cell-${string}`, string>;
 
-function ShapeBody({
+function ItemBody({
   item,
   items,
   pages,
@@ -197,7 +197,7 @@ function ShapeBody({
   const transform = `translate(${item.x} ${item.y})${item.rotation ? ` rotate(${item.rotation} ${item.w / 2} ${item.h / 2})` : ""}`;
   const text = editing ?? undefined;
   if (item.covered && !["frame", "connector", "comment"].includes(item.type))
-    return <CoveredShape item={item} transform={transform} />;
+    return <CoveredItem item={item} transform={transform} />;
   switch (item.type) {
     case "rack":
       return <g transform={`translate(${item.x} ${item.y})`} dangerouslySetInnerHTML={{ __html: rackSvg(item, rackContext(items), t) }} />;
@@ -411,7 +411,7 @@ function ShapeBody({
             ? page.title || t("Ohne Titel", "Untitled")
             : t("Seite nicht verfügbar", "Page not available");
         return (
-          <PinShape
+          <PinCard
             item={item}
             transform={transform}
             title={title}
@@ -530,7 +530,7 @@ function ShapeBody({
       );
     }
     case "table": {
-      const { cells, cols } = tableShape(item);
+      const { cells, cols } = tableGrid(item);
       const gridStyle: CellStyle = {
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${cells.length}, minmax(0, 1fr))`,
@@ -586,7 +586,7 @@ function ShapeBody({
     case "timeline":
       return <TimelineItemView item={item} transform={transform} />;
     case "embed":
-      return <EmbedShape item={item} transform={transform} interactive={!!cards} />;
+      return <EmbedItem item={item} transform={transform} interactive={!!cards} />;
     case "emoji":
       return (
         <g transform={transform}>
@@ -616,7 +616,7 @@ function ShapeBody({
 // the record (#1066) or the card's colour, with the icon or a dot, and the
 // title on a label beside it. Board units throughout: it scales with the
 // board like the map under it. The same drawing as pinSvg() of the export.
-function PinShape({
+function PinCard({
   item,
   transform,
   title,
@@ -667,14 +667,14 @@ function PinShape({
     </g>
   );
 }
-export function WhiteboardShape(props: Parameters<typeof ShapeBody>[0]) {
+export function WhiteboardItemView(props: Parameters<typeof ItemBody>[0]) {
   const { item } = props;
   const decorated = !item.covered && (item.link || (item.type === "sticky" && item.tags?.length));
-  if (!decorated) return <ShapeBody {...props} />;
+  if (!decorated) return <ItemBody {...props} />;
   const transform = `translate(${item.x} ${item.y})${item.rotation ? ` rotate(${item.rotation} ${item.w / 2} ${item.h / 2})` : ""}`;
   return (
     <>
-      <ShapeBody {...props} />
+      <ItemBody {...props} />
       <g transform={transform}>
         {item.type === "sticky" && <TagChips item={item} />}
         <LinkBadge item={item} />
@@ -784,14 +784,14 @@ export function WhiteboardStatic({
         .filter((i) => i.type === "frame")
         .map((item) => (
           <g key={item.id} className={`wb-${item.type}`}>
-            <WhiteboardShape item={item} items={map} pages={pages} />
+            <WhiteboardItemView item={item} items={map} pages={pages} />
           </g>
         ))}
       {items
         .filter((i) => i.type !== "frame")
         .map((item) => (
           <g key={item.id} className={`wb-${item.type}`}>
-            <WhiteboardShape item={item} items={map} pages={pages} />
+            <WhiteboardItemView item={item} items={map} pages={pages} />
           </g>
         ))}
     </svg>

@@ -6,7 +6,7 @@ const base = parseJsonc(readFileSync(new URL(OXLINTRC, import.meta.url), "utf8")
 
 export default defineConfig({
   ...base,
-  plugins: [...base.plugins, "import", "jsx-a11y", "promise"],
+  plugins: [...new Set([...base.plugins, "import", "jsx-a11y", "promise"])],
   categories: { ...base.categories, correctness: "error" },
   rules: {
     ...base.rules,
@@ -82,13 +82,5 @@ export default defineConfig({
     "tailwindcss/prefer-scale-token": "error",
     "tailwindcss/prefer-theme-tokens": "error",
   },
-  overrides: [
-    ...base.overrides,
-    {
-      files: ["tests/**/*.test.ts"],
-      rules: {
-        "typescript/no-floating-promises": ["error", { allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: "test" }] }],
-      },
-    },
-  ],
+  overrides: base.overrides,
 })

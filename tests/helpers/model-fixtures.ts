@@ -58,7 +58,7 @@ export function stepBox(x = 30, y = 20, z = 10, name = "Box"): string {
   const formation = add(`PRODUCT_DEFINITION_FORMATION('','',${product})`);
   const definitionContext = add(`PRODUCT_DEFINITION_CONTEXT('part definition',${context},'design')`);
   const definition = add(`PRODUCT_DEFINITION('design','',${formation},${definitionContext})`);
-  const shape = add(`PRODUCT_DEFINITION_SHAPE('','',${definition})`);
+  const definitionGeometry = add(`PRODUCT_DEFINITION_SHAPE('','',${definition})`);
   const length = add("( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )");
   const angle = add("( NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.) )");
   const solidAngle = add("( NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT() )");
@@ -104,7 +104,7 @@ export function stepBox(x = 30, y = 20, z = 10, name = "Box"): string {
     `AXIS2_PLACEMENT_3D('',${add("CARTESIAN_POINT('',(0.,0.,0.))")},${add("DIRECTION('',(0.,0.,1.))")},${add("DIRECTION('',(1.,0.,0.))")})`,
   );
   const representation = add(`ADVANCED_BREP_SHAPE_REPRESENTATION('',(${solid},${origin}),${geometricContext})`);
-  add(`SHAPE_DEFINITION_REPRESENTATION(${shape},${representation})`);
+  add(`SHAPE_DEFINITION_REPRESENTATION(${definitionGeometry},${representation})`);
   return [
     "ISO-10303-21;",
     "HEADER;",

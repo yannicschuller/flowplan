@@ -1,7 +1,7 @@
 // Links to issues, pull requests and merge requests (#654): which provider,
 // server, repository and number an address names. Pure, for the server
 // (modules/issues/issue-preview.ts, which fetches the status) and the browser (which
-// links to ask about at all: issueLinkShape).
+// links to ask about at all: isIssueLinkCandidate).
 //
 // Strict on purpose – anything else is no issue link:
 //   github.com/<owner>/<repo>/issues/<n>            GitHub issue
@@ -136,7 +136,7 @@ export function parseIssueUrl(
 
 // The browser's first look: could this link be one (any https host, the
 // path of an issue or pull request)? The server decides (allowed hosts).
-const SHAPE = /^https:\/\/[^/?#\s]+\/(?:[\w.-]+\/)+(?:-\/)?(?:issues|pull|pulls|merge_requests)\/[1-9]\d{0,9}(?:\/[\w-]+)?\/?(?:[?#].*)?$/;
-export function issueLinkShape(href: string | null | undefined): boolean {
-  return typeof href === "string" && href.length <= 2000 && SHAPE.test(href);
+const ISSUE_LINK_CANDIDATE = /^https:\/\/[^/?#\s]+\/(?:[\w.-]+\/)+(?:-\/)?(?:issues|pull|pulls|merge_requests)\/[1-9]\d{0,9}(?:\/[\w-]+)?\/?(?:[?#].*)?$/;
+export function isIssueLinkCandidate(href: string | null | undefined): boolean {
+  return typeof href === "string" && href.length <= 2000 && ISSUE_LINK_CANDIDATE.test(href);
 }

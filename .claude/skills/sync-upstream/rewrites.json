@@ -77869,6 +77869,423 @@
         "tests/task-append-1111.test.ts"
       ],
       "note": "Strict lint: node attrs and the save body are JsonValue, and the identity is typed `: Identity` instead of a double cast."
+    },
+    {
+      "from": ".claude/skills/security-audit/validate-findings.test.cjs",
+      "names": [
+        "producerShapedFindings",
+        "(module scope)"
+      ],
+      "to": [
+        ".claude/skills/security-audit/validate-findings.test.cjs"
+      ],
+      "note": "no-shape-in-symbol-names: producerShapedFindings is producerOutputFindings."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "runCommand"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The stored formula of a changed field is validated with field.pick({ formula: true }).parse(...) instead of zod's field.shape.formula."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: viewShapeOf of modules/ui/ui/skeleton.tsx is lastViewTypeOf."
+    },
+    {
+      "from": "modules/auth/auth.ts",
+      "names": [
+        "inviteTokenShape"
+      ],
+      "to": [
+        "modules/auth/auth.ts",
+        "modules/auth/local-auth.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The export alias inviteTokenShape is gone: inviteTokenPattern is exported under its own name (modules/auth/local-auth.ts imports it)."
+    },
+    {
+      "from": "modules/comments/inline-comments.ts",
+      "names": [
+        "syncCommentMoves"
+      ],
+      "to": [
+        "modules/comments/inline-comments.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The moved positions are checked with cursorSchema (modules/document-model/cursor-protocol.ts), the schema commentAnchorSchema.shape.positions was."
+    },
+    {
+      "from": "modules/editor-kit/ui/issue-links-store.tsx",
+      "names": [
+        "isIssueLink",
+        "decorateIssueStates"
+      ],
+      "to": [
+        "modules/editor-kit/ui/issue-links-store.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: issueLinkShape of modules/shared/issue-link-url.ts is isIssueLinkCandidate."
+    },
+    {
+      "from": "modules/editor-kit/ui/issue-links.tsx",
+      "names": [
+        "issueStateDecorations"
+      ],
+      "to": [
+        "modules/editor-kit/ui/issue-links.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: issueLinkShape of modules/shared/issue-link-url.ts is isIssueLinkCandidate."
+    },
+    {
+      "from": "modules/shared/issue-link-url.ts",
+      "names": [
+        "SHAPE",
+        "issueLinkShape"
+      ],
+      "to": [
+        "modules/shared/issue-link-url.ts"
+      ],
+      "note": "no-shape-in-symbol-names: issueLinkShape is isIssueLinkCandidate and the pattern SHAPE is ISSUE_LINK_CANDIDATE."
+    },
+    {
+      "from": "modules/notebooks/ink/notebook-pdf.ts",
+      "names": [
+        "paperOps"
+      ],
+      "to": [
+        "modules/notebooks/ink/notebook-pdf.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperLayout.shapes (modules/shared/notebook-paper.ts) is PaperLayout.marks."
+    },
+    {
+      "from": "modules/notebooks/notebook-paper-thumb.ts",
+      "names": [
+        "thumbLayout"
+      ],
+      "to": [
+        "modules/notebooks/notebook-paper-thumb.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperLayout.shapes (modules/shared/notebook-paper.ts) is PaperLayout.marks."
+    },
+    {
+      "from": "modules/notebooks/ink/pdf-export.ts",
+      "names": [
+        "InkPdfContext",
+        "inkPdfContext",
+        "drawInk"
+      ],
+      "to": [
+        "modules/notebooks/ink/pdf-export.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The context property shapeFill (the opacity graphics state of drawn ink shapes) is fillOpacityState."
+    },
+    {
+      "from": "modules/shared/notebook-paper.ts",
+      "names": [
+        "PaperShape",
+        "PaperLayout",
+        "line",
+        "rules",
+        "paperLayout",
+        "blockPaperLayout",
+        "paperSvg"
+      ],
+      "to": [
+        "modules/shared/notebook-paper.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperShape (a ruling line or dot a template draws) is PaperMark and PaperLayout.shapes is PaperLayout.marks; the layout is computed in memory, never stored. Callers read .marks (notebook-pdf.ts, notebook-paper-thumb.ts and their tests)."
+    },
+    {
+      "from": "modules/shared/print-options.ts",
+      "names": [
+        "printOptionsOf"
+      ],
+      "to": [
+        "modules/shared/print-options.ts"
+      ],
+      "note": "no-shape-in-symbol-names: Each option is read with printOptionsSchema.partial().safeParse on one key instead of zod's printOptionsSchema.shape[key]; the result is the same."
+    },
+    {
+      "from": "modules/study/ui/occlusion-editor.tsx",
+      "names": [
+        "OcclusionEditor"
+      ],
+      "to": [
+        "modules/study/ui/occlusion-editor.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: The local label function shapeName is maskLabel."
+    },
+    {
+      "from": "modules/ui/ui/skeleton.tsx",
+      "names": [
+        "ViewShape",
+        "ViewShapeBody",
+        "ViewSkeleton",
+        "SHAPE_KEY",
+        "shapes",
+        "readShapes",
+        "rememberViewShape",
+        "viewShapeOf"
+      ],
+      "to": [
+        "modules/ui/ui/skeleton.tsx",
+        "modules/ui/ui/ui.tsx",
+        "modules/screens/ui/database-view.tsx",
+        "modules/app-shell/ui/workspace-app.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: ViewShape is SkeletonViewType, ViewShapeBody is ViewSkeletonBody, rememberViewShape is rememberViewType, viewShapeOf is lastViewTypeOf, and the private SHAPE_KEY, shapes and readShapes are VIEW_TYPE_KEY, viewTypesByPage and readViewTypes. The sessionStorage key string stays \"flowplan:view-shape\". Callers: modules/ui/ui/ui.tsx, modules/screens/ui/database-view.tsx, modules/app-shell/ui/workspace-app.tsx."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "PageSkeleton"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: ViewShapeBody of modules/ui/ui/skeleton.tsx is ViewSkeletonBody."
+    },
+    {
+      "from": "modules/whiteboards/ui/ai-panel.tsx",
+      "names": [
+        "useBoardAi"
+      ],
+      "to": [
+        "modules/whiteboards/ui/ai-panel.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: structureItems returns { nodeDrafts, connectors } instead of { shapes, connectors } (modules/whiteboards/whiteboard-ai.ts)."
+    },
+    {
+      "from": "modules/whiteboards/whiteboard-ai.ts",
+      "names": [
+        "structureItems"
+      ],
+      "to": [
+        "modules/whiteboards/whiteboard-ai.ts",
+        "modules/whiteboards/ui/ai-panel.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: The result property shapes (the node drafts of a mind map or flowchart) is nodeDrafts; modules/whiteboards/ui/ai-panel.tsx and tests/whiteboard-ai.test.ts read it."
+    },
+    {
+      "from": "modules/whiteboards/ui/embed-item.tsx",
+      "names": [
+        "EmbedShape"
+      ],
+      "to": [
+        "modules/whiteboards/ui/embed-item.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: EmbedShape is EmbedItem (used by modules/whiteboards/ui/render.tsx); LinkCardShape of link-card.tsx is LinkCardItem."
+    },
+    {
+      "from": "modules/whiteboards/ui/link-card.tsx",
+      "names": [
+        "LinkCardShape"
+      ],
+      "to": [
+        "modules/whiteboards/ui/link-card.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: LinkCardShape is LinkCardItem (used by modules/whiteboards/ui/embed-item.tsx)."
+    },
+    {
+      "from": "modules/whiteboards/ui/frames-panel.tsx",
+      "names": [
+        "FrameThumb"
+      ],
+      "to": [
+        "modules/whiteboards/ui/frames-panel.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: WhiteboardShape of modules/whiteboards/ui/render.tsx is WhiteboardItemView."
+    },
+    {
+      "from": "modules/whiteboards/ui/prototype-player.tsx",
+      "names": [
+        "PrototypePlayer"
+      ],
+      "to": [
+        "modules/whiteboards/ui/prototype-player.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: WhiteboardShape of modules/whiteboards/ui/render.tsx is WhiteboardItemView."
+    },
+    {
+      "from": "modules/whiteboards/ui/render.tsx",
+      "names": [
+        "CoveredShape",
+        "ShapeBody",
+        "PinShape",
+        "WhiteboardShape",
+        "WhiteboardStatic"
+      ],
+      "to": [
+        "modules/whiteboards/ui/render.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: CoveredShape is CoveredItem, ShapeBody is ItemBody, PinShape is PinCard and WhiteboardShape is WhiteboardItemView (used by whiteboard.tsx, prototype-player.tsx, frames-panel.tsx); EmbedShape is EmbedItem and tableShape is tableGrid."
+    },
+    {
+      "from": "modules/whiteboards/ui/table-tools.tsx",
+      "names": [
+        "TableTools"
+      ],
+      "to": [
+        "modules/whiteboards/ui/table-tools.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: tableShape of modules/whiteboards/whiteboard-tables.ts is tableGrid."
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "Whiteboard"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: WhiteboardShape of modules/whiteboards/ui/render.tsx is WhiteboardItemView, and the local ref shapeFocus is figureMenuFocus."
+    },
+    {
+      "from": "modules/whiteboards/whiteboard-embeds.ts",
+      "names": [
+        "withValidExtras"
+      ],
+      "to": [
+        "modules/whiteboards/whiteboard-embeds.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The keys to drop come from the existing extraKeys (boardExtrasSchema.keyof().options) instead of Object.keys(boardExtrasSchema.shape)."
+    },
+    {
+      "from": "modules/whiteboards/whiteboard-svg.ts",
+      "names": [
+        "renderItem"
+      ],
+      "to": [
+        "modules/whiteboards/whiteboard-svg.ts"
+      ],
+      "note": "no-shape-in-symbol-names: tableShape of modules/whiteboards/whiteboard-tables.ts is tableGrid."
+    },
+    {
+      "from": "modules/whiteboards/whiteboard-tables.ts",
+      "names": [
+        "tableShape"
+      ],
+      "to": [
+        "modules/whiteboards/whiteboard-tables.ts",
+        "modules/whiteboards/whiteboard-svg.ts",
+        "modules/whiteboards/ui/render.tsx",
+        "modules/whiteboards/ui/table-tools.tsx"
+      ],
+      "note": "no-shape-in-symbol-names: tableShape (the cells and column count of a table item) is tableGrid; callers: whiteboard-svg.ts, ui/render.tsx, ui/table-tools.tsx."
+    },
+    {
+      "from": "scripts/readme-media/hero.mjs",
+      "names": [
+        "shape",
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/readme-media/hero.mjs"
+      ],
+      "note": "no-shape-in-symbol-names: The local locator shape (the file area's bounding box) is fileAreaBox."
+    },
+    {
+      "from": "tests/browser/image-markup-zoom.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-markup-zoom.spec.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The local list of saved markings is annotations instead of shapes."
+    },
+    {
+      "from": "tests/browser/stylus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/stylus.spec.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The local path element is strokePath instead of shape."
+    },
+    {
+      "from": "tests/feedback.test.ts",
+      "names": [],
+      "to": [
+        "tests/feedback.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The settings schema fields are checked with instanceSettingsSchema.pick({ key: true }).safeParse instead of zod's .shape.key."
+    },
+    {
+      "from": "tests/helpers/model-fixtures.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/model-fixtures.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The local STEP entity id shape is definitionGeometry."
+    },
+    {
+      "from": "tests/helpers/office-fixtures.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office-fixtures.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The local helper shape (a pptx text element) is pptTextElement."
+    },
+    {
+      "from": "tests/ink-panels.test.ts",
+      "names": [],
+      "to": [
+        "tests/ink-panels.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperLayout.shapes is PaperLayout.marks (modules/shared/notebook-paper.ts)."
+    },
+    {
+      "from": "tests/issue-preview.test.ts",
+      "names": [],
+      "to": [
+        "tests/issue-preview.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: issueLinkShape is isIssueLinkCandidate (modules/shared/issue-link-url.ts), imported without an alias."
+    },
+    {
+      "from": "tests/notebook-images.test.ts",
+      "names": [],
+      "to": [
+        "tests/notebook-images.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperLayout.shapes is PaperLayout.marks (modules/shared/notebook-paper.ts)."
+    },
+    {
+      "from": "tests/notebook-study-815.test.ts",
+      "names": [],
+      "to": [
+        "tests/notebook-study-815.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperLayout.shapes is PaperLayout.marks (modules/shared/notebook-paper.ts)."
+    },
+    {
+      "from": "tests/notebook.test.ts",
+      "names": [],
+      "to": [
+        "tests/notebook.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: PaperLayout.shapes is PaperLayout.marks (modules/shared/notebook-paper.ts), also the paper of a PDF page."
+    },
+    {
+      "from": "tests/today-favorites.test.ts",
+      "names": [],
+      "to": [
+        "tests/today-favorites.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: The archive field is checked with archiveSchema.pick({ todayFavorites: true }).parse({}) instead of zod's .shape.todayFavorites."
+    },
+    {
+      "from": "tests/whiteboard-ai.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-ai.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: structureItems returns nodeDrafts instead of shapes (modules/whiteboards/whiteboard-ai.ts)."
     }
   ]
 }

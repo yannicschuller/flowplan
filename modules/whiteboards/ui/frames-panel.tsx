@@ -19,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SHEET_HANDLE } from "@/modules/ui/ui/sheet-drag-shared";
-import { WhiteboardDefs, WhiteboardShape, type PageRef, type RowCard } from "./render";
+import { WhiteboardDefs, WhiteboardItemView, type PageRef, type RowCard } from "./render";
 import { useBoardColors } from "./board-colors";
 import { connectorPoint, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { frameMembers } from "@/modules/whiteboards/whiteboard-frames";
@@ -53,7 +53,7 @@ const FrameThumb = memo(function FrameThumb({
       <rect x={frame.x} y={frame.y} width={frame.w} height={frame.h} fill={colors.fill(frame.fill && frame.fill !== "transparent" ? frame.fill : "#ffffff")} />
       {shown.map((item) => (
         <g key={item.id} className={`wb-${item.type}`}>
-          <WhiteboardShape item={item} items={byId} pages={pages} cards={cards} />
+          <WhiteboardItemView item={item} items={byId} pages={pages} cards={cards} />
         </g>
       ))}
     </svg>

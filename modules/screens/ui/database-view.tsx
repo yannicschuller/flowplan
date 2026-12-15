@@ -315,7 +315,7 @@ import { RecordActivity } from "@/modules/databases/ui/record-activity";
 import { RecordCommentBox } from "@/modules/comments/ui/record-comment-box";
 import { PageComment } from "@/modules/comments/ui/page-comment";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { RecordSkeleton, "rememberViewShape" as rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
+import { RecordSkeleton, rememberViewType, ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { showToast, showUndo, toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { FieldTypeIcon } from "@/modules/databases/ui/field-type-icon";

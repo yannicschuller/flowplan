@@ -162,7 +162,7 @@ export type InkPdfContext = {
   pdf: PDFDocument;
   fonts: Partial<Record<InkPdfFont, PDFFont>>;
   highlighter: PDFRef | null;
-  shapeFill?: PDFRef | null;
+  fillOpacityState?: PDFRef | null;
   loadImage?: InkImageLoader;
   images: Map<string, Promise<{ image: PDFImage; orientation: number } | null>>;
   alphas: Map<number, PDFRef>;
@@ -171,7 +171,7 @@ export const inkPdfContext = (pdf: PDFDocument, { loadImage }: { loadImage?: Ink
   pdf,
   fonts: {},
   highlighter: null,
-  shapeFill: null,
+  fillOpacityState: null,
   loadImage,
   images: new Map(),
   alphas: new Map(),
@@ -308,8 +308,8 @@ export async function drawInk(context: InkPdfContext, page: PDFPage, items: InkI
   const fontNames: Partial<Record<InkPdfFont, PDFName>> = {};
   let fillState: PDFName | null = null;
   if (items.some((i) => i.type === "pen" && i.shape?.fill)) {
-    context.shapeFill ??= context.pdf.context.register(context.pdf.context.obj({ Type: "ExtGState", ca: SHAPE_FILL_OPACITY }));
-    fillState = page.node.newExtGState("FlowplanInkShapeFill", context.shapeFill);
+    context.fillOpacityState ??= context.pdf.context.register(context.pdf.context.obj({ Type: "ExtGState", ca: SHAPE_FILL_OPACITY }));
+    fillState = page.node.newExtGState("FlowplanInkShapeFill", context.fillOpacityState);
   }
   for (const [index, item] of items.entries()) {
     if (item.type === "highlighter" && index >= under) ops.push(pushGraphicsState(), setGraphicsState(highlightState()), ...strokeOps(item, colors), popGraphicsState());

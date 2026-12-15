@@ -349,7 +349,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
     ["ellipse", t("Ellipse", "Ellipse"), <Circle key="e" size={18} />],
     ["polygon", t("Polygon (Ecken antippen)", "Polygon (tap its corners)"), <Polygon key="p" size={18} />],
   ];
-  const shapeName = (m: OcclusionMask) => (m.shape === "rect" ? t("Rechteck", "Rectangle") : m.shape === "ellipse" ? t("Ellipse", "Ellipse") : t("Polygon", "Polygon"));
+  const maskLabel = (m: OcclusionMask) => (m.shape === "rect" ? t("Rechteck", "Rectangle") : m.shape === "ellipse" ? t("Ellipse", "Ellipse") : t("Polygon", "Polygon"));
   const handle = 12 * px;
   const single = chosen.length === 1 ? chosen[0] : null;
   const previewTarget = targets.find((target) => target.masks.some((id) => selected.includes(id))) || targets[0];
@@ -564,7 +564,7 @@ export function OcclusionEditor({ src, alt, value, onSave, onClose }: { src: str
                       type="button"
                       className="occlusion-pick p-0 rounded-control"
                       aria-pressed={selected.includes(m.id)}
-                      aria-label={t(`Karte ${number.get(m.id)}: ${shapeName(m)} auswählen`, `Card ${number.get(m.id)}: select ${shapeName(m)}`)}
+                      aria-label={t(`Karte ${number.get(m.id)}: ${maskLabel(m)} auswählen`, `Card ${number.get(m.id)}: select ${maskLabel(m)}`)}
                       title={t("Auswählen (mehrere zum Gruppieren)", "Select (several to group them)")}
                       // A toggle: several masks are chosen here on touch
                       // screens too (to group them).

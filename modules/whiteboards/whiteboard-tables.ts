@@ -24,7 +24,7 @@ export const MAX_TABLE_LINKS = 60;
 
 type TableLike = Pick<WhiteboardItem, "cells" | "header" | "headerCol" | "rowFills" | "colFills">;
 
-export function tableShape(item: Pick<WhiteboardItem, "cells">) {
+export function tableGrid(item: Pick<WhiteboardItem, "cells">) {
   const cells = item.cells?.length ? item.cells : [[""]];
   return { cells, cols: Math.max(1, ...cells.map((r) => r.length)) };
 }

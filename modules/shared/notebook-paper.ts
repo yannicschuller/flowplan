@@ -3,7 +3,7 @@ import type { JsonValue } from "@/modules/shared/json-value";
 
 // Paper of notebook sheets (modules/notebooks/notebook.ts): templates, sizes, colours and
 // the lines and dots they consist of. Free of React and the DOM: the sheet
-// view (SVG), the published page and the PDF export draw the same shapes.
+// view (SVG), the published page and the PDF export draw the same marks.
 //
 // Units are points (1/72 inch) like the ink on top (modules/notebooks/ink/README.md),
 // origin top left, y down.
@@ -153,10 +153,10 @@ export function paperSize(paper: Pick<Paper, "size" | "orientation" | "custom">)
   return paper.orientation === "landscape" ? { width: base.height, height: base.width } : { ...base };
 }
 
-export type PaperShape =
+export type PaperMark =
   | { type: "line"; x1: number; y1: number; x2: number; y2: number; width: number; color: string }
   | { type: "dot"; x: number; y: number; r: number; color: string };
-export type PaperLayout = { width: number; height: number; background: string; shapes: PaperShape[]; image?: PaperImage };
+export type PaperLayout = { width: number; height: number; background: string; marks: PaperMark[]; image?: PaperImage };
 
 export const PAPER_TONES = {
   light: { background: "#ffffff", line: "#c9d6e8", margin: "#eaa9a9", grid: "#d9dfe7", dot: "#a9b2be", staff: "#8f98a3", text: "#1f1f1f" },
@@ -168,7 +168,7 @@ export const PAPER_TONES = {
 } as const;
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const line = (x1: number, y1: number, x2: number, y2: number, width: number, color: string): PaperShape => ({
+const line = (x1: number, y1: number, x2: number, y2: number, width: number, color: string): PaperMark => ({
   type: "line",
   x1: r2(x1),
   y1: r2(y1),
@@ -180,7 +180,7 @@ const line = (x1: number, y1: number, x2: number, y2: number, width: number, col
 
 // Horizontal rules from `top` while they stay above `bottom`.
 function rules(from: number, to: number, top: number, bottom: number, step: number, color: string) {
-  const out: PaperShape[] = [];
+  const out: PaperMark[] = [];
   for (let y = top; y <= bottom + 0.01; y += step) out.push(line(from, y, to, y, 0.5, color));
   return out;
 }
@@ -190,25 +190,25 @@ function rules(from: number, to: number, top: number, bottom: number, step: numb
 export function paperLayout(paper: Paper, size = paperSize(paper)): PaperLayout {
   const tone = PAPER_TONES[paper.color] || PAPER_TONES.light;
   const { width: w, height: h } = size;
-  const shapes: PaperShape[] = [];
+  const marks: PaperMark[] = [];
   // An own template replaces the lines.
   const own = paperImageOf(paper);
-  if (own) return { width: w, height: h, background: tone.background, shapes, image: own };
+  if (own) return { width: w, height: h, background: tone.background, marks, image: own };
   switch (paper.template) {
     case "lined-college":
     case "lined-wide": {
       const step = paper.template === "lined-wide" ? RULING.wide : RULING.college;
-      shapes.push(...rules(0, w, 72, h - 36, step, tone.line));
+      marks.push(...rules(0, w, 72, h - 36, step, tone.line));
       // The margin on the left.
-      shapes.push(line(90, 0, 90, h, 0.75, tone.margin));
+      marks.push(line(90, 0, 90, h, 0.75, tone.margin));
       break;
     }
     case "grid": {
       const step = GRID_STEP;
       const ox = (w % step) / 2,
         oy = (h % step) / 2;
-      for (let x = ox; x <= w + 0.01; x += step) shapes.push(line(x, 0, x, h, 0.4, tone.grid));
-      for (let y = oy; y <= h + 0.01; y += step) shapes.push(line(0, y, w, y, 0.4, tone.grid));
+      for (let x = ox; x <= w + 0.01; x += step) marks.push(line(x, 0, x, h, 0.4, tone.grid));
+      for (let y = oy; y <= h + 0.01; y += step) marks.push(line(0, y, w, y, 0.4, tone.grid));
       break;
     }
     case "dotted": {
@@ -216,7 +216,7 @@ export function paperLayout(paper: Paper, size = paperSize(paper)): PaperLayout 
       const ox = (w % step) / 2 || step,
         oy = (h % step) / 2 || step;
       for (let y = oy + step; y < h - step / 2; y += step)
-        for (let x = ox + step; x < w - step / 2; x += step) shapes.push({ type: "dot", x: r2(x), y: r2(y), r: 0.8, color: tone.dot });
+        for (let x = ox + step; x < w - step / 2; x += step) marks.push({ type: "dot", x: r2(x), y: r2(y), r: 0.8, color: tone.dot });
       break;
     }
     case "cornell": {
@@ -224,10 +224,10 @@ export function paperLayout(paper: Paper, size = paperSize(paper)): PaperLayout 
       const header = 72,
         summary = h - Math.round(h * 0.18),
         cue = Math.round(w * 0.3);
-      shapes.push(...rules(0, w, header + RULING.college, summary - RULING.college / 2, RULING.college, tone.line));
-      shapes.push(line(0, header, w, header, 1, tone.staff));
-      shapes.push(line(0, summary, w, summary, 1, tone.staff));
-      shapes.push(line(cue, header, cue, summary, 1, tone.staff));
+      marks.push(...rules(0, w, header + RULING.college, summary - RULING.college / 2, RULING.college, tone.line));
+      marks.push(line(0, header, w, header, 1, tone.staff));
+      marks.push(line(0, summary, w, summary, 1, tone.staff));
+      marks.push(line(cue, header, cue, summary, 1, tone.staff));
       break;
     }
     case "music": {
@@ -237,30 +237,30 @@ export function paperLayout(paper: Paper, size = paperSize(paper)): PaperLayout 
       const gap = Math.min(5.5, (slot * 0.45) / 4);
       for (let s = 0; s < staves; s++) {
         const top = margin + s * slot + (slot - gap * 4) / 2;
-        for (let l = 0; l < 5; l++) shapes.push(line(36, top + l * gap, w - 36, top + l * gap, 0.6, tone.staff));
+        for (let l = 0; l < 5; l++) marks.push(line(36, top + l * gap, w - 36, top + l * gap, 0.6, tone.staff));
       }
       break;
     }
     default:
       break;
   }
-  return { width: w, height: h, background: tone.background, shapes };
+  return { width: w, height: h, background: tone.background, marks };
 }
 
 // Paper of a drawing block in a document (modules/document-model/draw-block-node.ts): no
 // margins, the background is the document's (transparent).
 export function blockPaperLayout(kind: "blank" | "lined" | "grid", size: { width: number; height: number }): PaperLayout {
   const tone = PAPER_TONES.light;
-  const shapes: PaperShape[] = [];
-  if (kind === "lined") shapes.push(...rules(0, size.width, RULING.wide, size.height - 4, RULING.wide, tone.line));
+  const marks: PaperMark[] = [];
+  if (kind === "lined") marks.push(...rules(0, size.width, RULING.wide, size.height - 4, RULING.wide, tone.line));
   if (kind === "grid") {
-    for (let x = GRID_STEP; x < size.width; x += GRID_STEP) shapes.push(line(x, 0, x, size.height, 0.4, tone.grid));
-    for (let y = GRID_STEP; y < size.height; y += GRID_STEP) shapes.push(line(0, y, size.width, y, 0.4, tone.grid));
+    for (let x = GRID_STEP; x < size.width; x += GRID_STEP) marks.push(line(x, 0, x, size.height, 0.4, tone.grid));
+    for (let y = GRID_STEP; y < size.height; y += GRID_STEP) marks.push(line(0, y, size.width, y, 0.4, tone.grid));
   }
-  return { width: size.width, height: size.height, background: "transparent", shapes };
+  return { width: size.width, height: size.height, background: "transparent", marks };
 }
 
-// The shapes as SVG elements (sheet view, published page, exports). An own
+// The marks as SVG elements (sheet view, published page, exports). An own
 // template's picture is drawn when `imageHref` gives its address (PDF pages
 // cannot be drawn in SVG: the sheet view and published pages draw those
 // with pdf.js under the SVG).
@@ -273,7 +273,7 @@ export function paperSvg(layout: PaperLayout, { imageHref }: { imageHref?: (file
     for (const tile of paperImageTiles(layout.image, layout))
       out += `<image href="${safe}" x="${tile.x}" y="${tile.y}" width="${tile.w}" height="${tile.h}" preserveAspectRatio="none"/>`;
   }
-  for (const s of layout.shapes)
+  for (const s of layout.marks)
     out +=
       s.type === "line"
         ? `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="${s.color}" stroke-width="${s.width}"/>`

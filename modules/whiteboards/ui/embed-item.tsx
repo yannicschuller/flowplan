@@ -14,7 +14,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { EMBED_BAR, EMBED_BAR_BUTTON, PdfBoardPage } from "./pdf-board-page";
 import { EMBED_ALLOW, EMBED_SANDBOX, boardEmbed, linkPreviewSchema } from "@/modules/whiteboards/whiteboard-embeds";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
-import { LinkCardShape } from "./link-card";
+import { LinkCardItem } from "./link-card";
 
 // Which players are loaded, on this device only (a click is consent for
 // this view, not for everyone on the board).
@@ -43,7 +43,7 @@ function useLoaded(id: string) {
 // Pages of the PDFs shown on the board (for the page buttons).
 export { pdfPageCount } from "./pdf-board-page";
 
-export function EmbedShape({ item, transform, interactive = true }: { item: WhiteboardItem; transform: string; interactive?: boolean }) {
+export function EmbedItem({ item, transform, interactive = true }: { item: WhiteboardItem; transform: string; interactive?: boolean }) {
   const t = useT();
   const embed = boardEmbed(item);
   const clicked = useLoaded(item.id);
@@ -57,7 +57,7 @@ export function EmbedShape({ item, transform, interactive = true }: { item: Whit
       </g>
     );
   // Web pages: a link card (#455).
-  if (embed.kind === "link") return <LinkCardShape item={item} transform={transform} />;
+  if (embed.kind === "link") return <LinkCardItem item={item} transform={transform} />;
   const w = Math.max(1, item.w),
     h = Math.max(1, item.h);
   if (embed.kind === "pdf")

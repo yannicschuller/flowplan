@@ -145,7 +145,7 @@ export function boardExtras(item: Partial<WhiteboardItem>): BoardExtras {
 export function withValidExtras<T extends Partial<WhiteboardItem>>(item: T): T {
   const extras = boardExtras(item);
   const copy = { ...item };
-  for (const key of Object.keys(boardExtrasSchema.shape)) if (!(key in extras)) Reflect.deleteProperty(copy, key);
+  for (const key of extraKeys) if (!(key in extras)) Reflect.deleteProperty(copy, key);
   return { ...copy, ...extras };
 }
 export function cleanCrop(crop: WhiteboardItem["crop"]) {

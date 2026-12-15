@@ -18,7 +18,7 @@ import { noteOwnAction } from "@/modules/ui/own-action";
 import { appCopyUnreachable } from "@/modules/ui/offline-store";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LibraryIcon } from "./library-icons";
-import { ViewShapeBody, type ViewShape } from "./skeleton";
+import { ViewSkeletonBody, type SkeletonViewType } from "./skeleton";
 import { useSheetDrag } from "./sheet-drag";
 import { SHEET_HANDLE } from "./sheet-drag-shared";
 import { useImagePlaceholder } from "@/modules/ui/ui/image-placeholder";
@@ -575,7 +575,7 @@ export function PageSkeleton({
   knownTitle?: string;
   inlineIcon?: boolean;
   cover?: boolean;
-  view?: ViewShape;
+  view?: SkeletonViewType;
 }) {
   const t = useT();
   return (
@@ -609,7 +609,7 @@ export function PageSkeleton({
               <span className="sk" />
               <span className="sk sk-tools" />
             </div>
-            <ViewShapeBody type={view} />
+            <ViewSkeletonBody type={view} />
           </>
         ) : (
           <div className="sk-document display-grid gap-fixed-12">
