@@ -77799,6 +77799,17 @@
         "modules/app-shell/ui/use-doc-list-place.tsx"
       ],
       "note": "Untangle (workspace-app): useDocListPlace owns the document list's place (#1010): the place chosen in the tree, kept in sessionStorage per workspace, the phone screen of the list, toggling it, and opening a page from it. The hook body is the WorkspaceApp block moved verbatim (encryptedSpaces, which sat inside it but is not the list's, stays in WorkspaceApp just above the call). Port those WorkspaceApp changes into the hook."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/palette-actions.ts"
+      ],
+      "note": "Untangle (workspace-app): paletteActions owns what the command palette offers and does: the command list (paletteCommands), running a chosen command (runPaletteCommand, the tab after \"+\") and opening a chosen hit (openPaletteHit). The three closures are the WorkspaceApp block moved verbatim into one function; WorkspaceApp calls it right after feedback, which the commands read. Port new or changed palette commands into palette-actions.ts (its parameter list names what each command uses)."
     }
   ]
 }

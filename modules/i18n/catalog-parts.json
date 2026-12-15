@@ -262,6 +262,10 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/palette-actions.ts": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/palette-preview.tsx": [
    "shared"
   ],

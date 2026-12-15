@@ -5379,6 +5379,13 @@
       "names": [
         "Screen"
       ]
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "to": "modules/app-shell/ui/open-quick-capture.ts",
+      "names": [
+        "openQuickCapture"
+      ]
     }
   ],
   "packages": [
