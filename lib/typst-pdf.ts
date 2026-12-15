@@ -72,7 +72,15 @@ function started(s: State): ChildProcess {
   if (!existsSync(script)) throw new TypstLimitError("unavailable");
   // A plain Node.js process with a small JavaScript heap; the compiler's
   // memory is WebAssembly and watched from here.
-  const child = fork(script, [], { serialization: "advanced", execArgv: ["--max-old-space-size=256"], stdio: ["ignore", "inherit", "inherit", "ipc"] });
+  // In a try like lib/file-text-child.ts: Turbopack tries to resolve a
+  // fork() of a computed path and fails the build unless the call is guarded.
+  let child: ChildProcess;
+  try {
+    child = fork(/* turbopackIgnore: true */ script, [], { serialization: "advanced", execArgv: ["--max-old-space-size=256"], stdio: ["ignore", "inherit", "inherit", "ipc"] });
+  } catch (error) {
+    console.error("Typst: no child process:", (error as Error)?.message);
+    throw new TypstLimitError("unavailable");
+  }
   s.started++;
   s.child = child;
   hookShutdown(s);
