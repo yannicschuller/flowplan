@@ -5090,7 +5090,7 @@ export type CommandIssueSyncDisconnectResult = {
   ok: true;
 };
 
-/** Sync a database with the issues of a repository. Workspace owners and administrators with edit rights on the database. The sync acts as the person who set up the connection. `config` maps properties: `title`, `body` (a text property or `@document`), `status` ({ field, map: [{ value, state: open|closed, label }] }), `labels` (multi-select), `assignee` (person), `milestone` (date ↔ milestone due date), `number` and `url` (read-only), `direction` (both, pull, push), `comments` ({ pull, push }), `importExisting`. */
+/** Sync a database with the issues of a repository. Workspace owners and administrators with edit rights on the database. The sync acts as the person who set up the connection. `config` maps properties: `title`, `body` (a text property or `@document`), `status` ({ field, map: [{ value, state: open|closed, label }] }), `labels` (multi-select), `assignee` (person), `milestone` (date ↔ milestone due date), `number` and `url` (read-only), `direction` (both, pull, push), `comments` ({ pull, push }), `importExisting`. Statuses without an entry in `status.map` get the suggested one (done, closed or cancelled close the issue, the others keep it open). A repository already synced with another database answers 409; the answer names that database (`database: { id, title }`) only when the caller may open it. */
 export type CommandIssueSyncMap = {
   action: "issueSync.map";
   pageId: string;
@@ -8172,9 +8172,9 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/issue-sync`, { query }, options);
   }
 
-  /** Test a GitHub/GitLab/Forgejo connection or sync a database now — `{ op: "test", workspaceId, provider, baseUrl, repo, token | id }` makes one API call with the token; `{ op: "run", pageId }` pulls and pushes now. Rate limits of the provider (403/429) pause the connection until `Retry-After`. (POST /api/issue-sync) */
+  /** Test a GitHub/GitLab/Forgejo connection or sync a database now — `{ op: "test", workspaceId, provider, baseUrl, repo, token | id }` makes one API call with the token; `{ op: "run", pageId }` pulls and pushes now; `{ op: "labels", pageId, connectionId, repo? }` lists the repository's labels; `{ op: "createFields", pageId, connectionId?, repo?, fields: [title|body|status|labels|assignee|milestone|number|url], names?, states?: { open, closed } }` creates a property of the fitting type for each field (a status select with open and closed, a multi-select with the repository's labels, several people for assignees) through the same checks as `database.update`, maps them when the database is already mapped and returns `{ fields, status }`. Rate limits of the provider (403/429) pause the connection until `Retry-After`. (POST /api/issue-sync) */
   async issueSyncAction(body: {
-    op: "test" | "run";
+    op: "test" | "run" | "labels" | "createFields";
     pageId?: string;
     workspaceId?: string;
     [key: string]: unknown;

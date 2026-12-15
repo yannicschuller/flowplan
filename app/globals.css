@@ -37677,29 +37677,105 @@ html.hide-keyboard-fab-shown .modal {
 /* ======================= end of error presentation / mobile shell ======== */
 
 /* ---------- GitHub/GitLab issue sync (components/issue-sync-*.tsx) ---------- */
-.issue-sync-dialog > p svg {
-  vertical-align: -2px;
+/* The settings of a database's sync (#1184): cards as in Settings. */
+.issue-sync-dialog {
+  display: grid;
+  gap: 16px;
+}
+.issue-sync-dialog > p {
+  margin: 0;
+}
+.issue-sync-dialog .setting-group {
+  margin-bottom: 0;
+}
+.issue-sync-dialog .modal-actions {
+  margin-top: 0;
+}
+.issue-sync-dialog .setting-control > svg {
+  flex: none;
 }
 .issue-sync-databases {
   margin: 0;
   padding-left: 18px;
   font-size: 13px;
 }
-.issue-sync-grid {
+.issue-sync-mapping {
+  min-width: 0;
+}
+.issue-sync-mapping .responsive-table tr:last-child td {
+  border-bottom: 0;
+}
+.issue-sync-mapping .responsive-table td.end .button {
+  white-space: nowrap;
+}
+.issue-sync-field {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px 14px;
+  gap: 2px;
 }
-.issue-sync-status {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+.issue-sync-field strong {
+  font-weight: 550;
 }
-.issue-sync-status th,
-.issue-sync-status td {
-  padding: 4px 6px;
-  border-top: 1px solid var(--border);
-  text-align: left;
+.issue-sync-field small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.issue-sync-taken {
+  display: grid;
+  gap: 4px;
+}
+.issue-sync-taken p {
+  margin: 0;
+}
+.issue-sync-taken a {
+  color: var(--blue);
+  font-weight: 500;
+}
+/* Phones: each mapping line becomes a small card (the dialog is outside
+   the main container the settings tables answer to). */
+@media (max-width: 700px) {
+  .issue-sync-mapping .responsive-table thead {
+    display: none;
+  }
+  .issue-sync-mapping .responsive-table,
+  .issue-sync-mapping .responsive-table tbody,
+  .issue-sync-mapping .responsive-table tr,
+  .issue-sync-mapping .responsive-table td {
+    display: block;
+  }
+  .issue-sync-mapping .responsive-table tr {
+    display: grid;
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .issue-sync-mapping .responsive-table tr:last-child {
+    border-bottom: 0;
+  }
+  .issue-sync-mapping .responsive-table td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .issue-sync-mapping .responsive-table td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .issue-sync-mapping .responsive-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .issue-sync-mapping .responsive-table td.end {
+    text-align: left;
+  }
+  .issue-sync-mapping .responsive-table td[data-label=""]::before {
+    content: none;
+  }
+  .issue-sync-mapping :is(.control-sm, .control-md, .control-lg) {
+    width: 100%;
+  }
 }
 .issue-sync-chip {
   display: inline-flex;
