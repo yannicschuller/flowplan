@@ -19,6 +19,7 @@
 //
 // No server-only imports: the menu builds the links in the page.
 export { FEEDBACK_TARGETS, type FeedbackTarget, type FeedbackView } from "@/modules/shared/feedback-types";
+import type { z } from "zod";
 import { DISCORD_URL } from "@/modules/instance/about";
 import { ISSUE_REPOSITORY } from "@/modules/platform/error-report";
 
@@ -52,7 +53,7 @@ export { DISCORD_URL };
 // and . _ + - ( ) , only; words that look like an address (an e-mail, a
 // URL, a host name like "intranet.example.org") are dropped; at most
 // `max` characters, cut at a word.
-export function cleanDiagnostic(value: unknown, max = FEEDBACK_FIELD_MAX): string {
+export function cleanDiagnostic(value: z.JSONType | undefined, max = FEEDBACK_FIELD_MAX): string {
   const words = (typeof value === "string" ? value : "")
     .replace(/[^\p{L}\p{N} ._+\-(),@:/]/gu, " ")
     .split(/\s+/)
@@ -68,9 +69,9 @@ export function cleanDiagnostic(value: unknown, max = FEEDBACK_FIELD_MAX): strin
   return text;
 }
 
-const cleanVersion = (value: unknown) => (typeof value === "string" && /^[0-9A-Za-z.+-]{1,40}$/.test(value) ? value : "");
-const cleanCommit = (value: unknown) => (typeof value === "string" && /^[0-9a-f]{7,40}$/.test(value) ? value.slice(0, 7) : "");
-const cleanChannel = (value: unknown) => (value === "beta" || value === "release" ? value : "");
+const cleanVersion = (value: z.JSONType | undefined) => (typeof value === "string" && /^[0-9A-Za-z.+-]{1,40}$/.test(value) ? value : "");
+const cleanCommit = (value: z.JSONType | undefined) => (typeof value === "string" && /^[0-9a-f]{7,40}$/.test(value) ? value.slice(0, 7) : "");
+const cleanChannel = (value: z.JSONType | undefined) => (value === "beta" || value === "release" ? value : "");
 
 /* ---------- The kind of page ---------- */
 

@@ -10,6 +10,7 @@
 // stay out; a page whose parent is not visible sits at the top of its
 // space). Records of a database are not pages here: a database shows as
 // one entry. Tested in tests/document-list.test.ts.
+import type { z } from "zod";
 
 export type DocPlace = { kind: "space" | "page"; id: string };
 export type DocListSortBy = "updated" | "title";
@@ -129,7 +130,7 @@ export function sortEntries<P extends DocListPage>(entries: readonly DocListEntr
 
 // The settings kept on this device (sort and "with sub-pages"), read
 // leniently.
-export function docListPrefsOf(value: unknown): DocListPrefs {
+export function docListPrefsOf(value: z.JSONType | undefined): DocListPrefs {
   let data = value;
   if (typeof data === "string") {
     try {

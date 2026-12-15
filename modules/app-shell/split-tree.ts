@@ -4,6 +4,7 @@
 // ("column"), each child with its share (`sizes`, summing to 1). At most
 // four leaves (MAX_FRAMES). Pure, without the DOM (tests/split-tree.test.ts);
 // modules/app-shell/ui/frame-tabs.tsx and modules/app-shell/ui/workspace-app.tsx draw it.
+import type { z } from "zod";
 export type SplitAxis = "row" | "column";
 export type SplitNode = { direction: SplitAxis; sizes: number[]; children: SplitTree[] };
 export type SplitTree = number | SplitNode;
@@ -271,9 +272,9 @@ export function sideOf(a: Rect, b: Rect): Side {
 // A stored tree, checked (any value): only nodes of a known direction with
 // as many positive shares as children, leaves 0…n-1 each once, not deeper
 // than a handful of levels. Null otherwise.
-export function parseTree(value: unknown, n: number): SplitTree | null {
+export function parseTree(value: z.JSONType | undefined, n: number): SplitTree | null {
   const seen = new Set<number>();
-  const visit = (v: unknown, depth: number): SplitTree | null => {
+  const visit = (v: z.JSONType | undefined, depth: number): SplitTree | null => {
     if (typeof v === "number") {
       if (!Number.isInteger(v) || v < 0 || v >= n || seen.has(v)) return null;
       seen.add(v);

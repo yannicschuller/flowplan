@@ -9,6 +9,7 @@
 // the main frame closes, the first frame in reading order becomes the main
 // one. modules/app-shell/ui/frame-tabs.tsx keeps the layout per device and draws the
 // tab bars; this file is the pure model, without the DOM (tests/frame-tabs.test.ts).
+import type { z } from "zod";
 import { stepOf } from "@/modules/settings-kit/navigation-place";
 import { parsePageLocation } from "@/modules/ui/page-location";
 import {
@@ -487,11 +488,11 @@ export function nextGroupColor(frame: Frame): GroupColor {
   const order = [...GROUP_COLORS.filter((c) => c !== "gray"), "gray" as const];
   return order.find((c) => !used.has(c)) ?? order[(frame.groups?.length ?? 0) % order.length];
 }
-export const groupName = (name: unknown, fallback: string) => {
+export const groupName = (name: z.JSONType | undefined, fallback: string) => {
   const clean = typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_GROUP_NAME) : "";
   return clean || fallback;
 };
-export const isGroupColor = (value: unknown): value is GroupColor => GROUP_COLORS.some((entry) => entry === value);
+export const isGroupColor = (value: z.JSONType | undefined): value is GroupColor => GROUP_COLORS.some((entry) => entry === value);
 
 // A new group of one tab (where it stands); not for pinned tabs.
 export function createGroup(layout: Layout, frame: number, tabId: string, group: { name: string; color?: GroupColor; id?: string }): Layout {
@@ -659,7 +660,7 @@ export function legacyTree(n: number, legacy: LegacySplit = {}): SplitTree {
 // `valid` says still exist and may be read – a tab without any left goes,
 // a frame without tabs as well (its room goes to its neighbours). Null
 // when nothing remains.
-export function restore(value: unknown, valid: (place: string) => boolean, legacy?: LegacySplit): Layout | null {
+export function restore(value: z.JSONType | undefined, valid: (place: string) => boolean, legacy?: LegacySplit): Layout | null {
   if (!value || typeof value !== "object") return null;
   const stored = value as Partial<StoredLayout>;
   if (stored.v !== 1 || !Array.isArray(stored.frames)) return null;
@@ -668,7 +669,7 @@ export function restore(value: unknown, valid: (place: string) => boolean, legac
     all.push(null);
     if (!raw || !Array.isArray(raw.tabs)) continue;
     // The frame's groups, checked; a tab's index into them becomes the id.
-    const groups: TabGroup[] = (Array.isArray(raw.groups) ? raw.groups.slice(0, MAX_TABS) : []).map((g: unknown) => {
+    const groups: TabGroup[] = (Array.isArray(raw.groups) ? raw.groups.slice(0, MAX_TABS) : []).map((g: z.JSONType | undefined) => {
       const stored = (g && typeof g === "object" ? g : {}) as Partial<StoredGroup>;
       return {
         id: newGroupId(),

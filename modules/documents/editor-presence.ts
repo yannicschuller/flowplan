@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { and, count, desc, eq, gt, isNotNull, lt, not, sql } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -54,7 +55,7 @@ export async function editorLeft(sessionToken: string, clientId: string) {
 export async function editorPresence(
   user: Identity,
   sessionToken: string,
-  input: unknown,
+  input: z.JSONType | undefined,
   now = Date.now(),
 ) {
   const data = cursorRequestSchema.parse(input);
@@ -217,7 +218,7 @@ export function publishEditorPresence(presence: Awaited<ReturnType<typeof editor
 // document.sync / row.document.sync, modules/editor-kit/cursor-ride.ts) instead of a
 // request of its own. Taken off the command and checked like a presence
 // request before the save runs: an invalid one refuses the request.
-export function carriedPresence(body: unknown): CursorRequest | null {
+export function carriedPresence(body: z.JSONType | undefined): CursorRequest | null {
   if (!body || typeof body !== "object" || !("presence" in body)) return null;
   const b: Record<string, unknown> = body;
   const input = b.presence;

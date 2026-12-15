@@ -2104,7 +2104,7 @@ async function handlePOST(
           }
           chunks.push(value);
         }
-      let data: unknown;
+      let data: z.JSONType;
       try {
         data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       } catch {
