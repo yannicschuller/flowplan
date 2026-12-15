@@ -19,6 +19,7 @@ import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
 import { dayOf, meetingListed, meetingLive, monthGrid, shiftMonth, weekdayOrder } from "@/modules/scheduling/sidebar-month";
 import { localDay, localZone } from "@/modules/ui/ui/format";
+import { displayWeekdayDate } from "@/modules/shared/display-date";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 import { meetingHash } from "@/modules/calls/meeting-rules";
 
@@ -174,7 +175,7 @@ export default function SidebarCalendar({
   const dayTitle =
     selected === today
       ? t("Heute", "Today")
-      : new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${selected}T12:00:00`));
+      : displayWeekdayDate(new Date(`${selected}T12:00:00Z`), LOCALE_TAG, "long", "UTC");
 
   const upcoming = useMemo(
     () => (list ?? []).filter((m) => meetingListed(m, now)).slice(0, MEETINGS_SHOWN),

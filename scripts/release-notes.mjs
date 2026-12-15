@@ -125,7 +125,7 @@ export function readFragments(dir = UNRELEASED, order = (names) => [...names].so
 // The version's notes with the fragments added at the end of their
 // sections (`notes`: the version's file, if one was written by hand).
 export function mergeFragments(notes, fragments, date) {
-  const merged = { ...(notes || {}) };
+  const merged = { ...notes };
   if (date && !merged.date) merged.date = date;
   for (const { data } of fragments) {
     const { section, $schema: _schema, ...item } = data;

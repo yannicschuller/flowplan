@@ -262,7 +262,7 @@ function environment() {
   for (const m of read(".env.example").matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)) add(m[1], ".env.example");
   for (const m of read("Dockerfile").matchAll(/^\s*(?:ENV|ARG)\s+([A-Z][A-Z0-9_]+)/gm)) add(m[1], "Dockerfile");
   // Lowercase shell variables and proxies the system reads are not Flowplan's.
-  for (const name of [...found.keys()]) if (!/_/.test(name) && !["PORT", "HOSTNAME", "PUID", "PGID", "INBOX"].includes(name)) found.delete(name);
+  for (const name of Array.from(found.keys())) if (!/_/.test(name) && !["PORT", "HOSTNAME", "PUID", "PGID", "INBOX"].includes(name)) found.delete(name);
   const variables = [...found.keys()].sort().map((name) => ({ name, read: [...found.get(name)].sort() }));
   if (variables.length < 100) fail(`only ${variables.length} environment variables`);
   return variables.map((v) => v.name);

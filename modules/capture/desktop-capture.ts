@@ -34,6 +34,7 @@ import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { one, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
+import { displayWeekdayDate } from "@/modules/shared/display-date";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -239,7 +240,7 @@ function reminderChip(token: ReminderToken, wall: string, today: string, locale?
   const at = new Date(`${wall}:00Z`);
   const lang = locale || contentLocale();
   const time = new Intl.DateTimeFormat(lang, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" }).format(at);
-  const label = wall.slice(0, 10) === today ? time : `${new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(at)} ${time}`;
+  const label = wall.slice(0, 10) === today ? time : `${displayWeekdayDate(at, lang, "short", "UTC")} ${time}`;
   return {
     id: reminderChipId(token),
     kind: "reminder",

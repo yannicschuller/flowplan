@@ -48,7 +48,7 @@ const mock = providersMock();
 mock.state.pixabayKey = PIXABAY_KEY;
 const pexels = pexelsMock();
 // One fetch for all providers: Pexels' hosts to its mock, the rest to the other.
-const both: Parameters<typeof lib.setImageLibraryFetch>[0] = (url, request) => (/\.pexels\.com$/.test(new URL(url).hostname) ? pexels.fetch(url, request) : mock.fetch(url, request));
+const both: Parameters<typeof lib.setImageLibraryFetch>[0] = (url, request) => (new URL(url).hostname.endsWith(".pexels.com") ? pexels.fetch(url, request) : mock.fetch(url, request));
 lib.setImageLibraryFetch(both);
 
 const status = async <Result>(fn: () => Promise<Result>) => {

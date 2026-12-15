@@ -78513,7 +78513,65 @@
       "to": [
         "tests/image-library-providers.test.ts"
       ],
-      "note": "Imports the renamed helpers ./image-providers.test-utils and ./pexels.test-utils (anti-slop/test-file-names)."
+      "note": "Imports the renamed helpers ./image-providers.test-utils and ./pexels.test-utils (anti-slop/test-file-names). The Pexels host check uses endsWith(\".pexels.com\") (prefer-string-starts-ends-with)."
+    },
+    {
+      "from": "modules/scheduling/ui/sidebar-calendar.tsx",
+      "names": [
+        "SidebarCalendar"
+      ],
+      "to": [
+        "modules/scheduling/ui/sidebar-calendar.tsx"
+      ],
+      "note": "no-month-day-format: the picked day title is displayWeekdayDate(..., \"long\", \"UTC\") (date with year plus weekday) instead of a weekday-day-month Intl format."
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "names": [
+        "reminderChip"
+      ],
+      "to": [
+        "modules/capture/desktop-capture.ts"
+      ],
+      "note": "no-month-day-format: a reminder chip on another day shows displayWeekdayDate(at, lang, \"short\", \"UTC\") (date with year plus weekday) before the time."
+    },
+    {
+      "from": "scripts/gallery/pr-scenes.ts",
+      "names": [
+        "isUiFile"
+      ],
+      "to": [
+        "scripts/gallery/pr-scenes.ts"
+      ],
+      "note": "prefer-string-starts-ends-with: app/api is checked with startsWith."
+    },
+    {
+      "from": "scripts/docs-reference.mjs",
+      "names": [
+        "environment"
+      ],
+      "to": [
+        "scripts/docs-reference.mjs"
+      ],
+      "note": "no-useless-spread: the loop that deletes names iterates over Array.from(found.keys())."
+    },
+    {
+      "from": "scripts/release-notes.mjs",
+      "names": [
+        "mergeFragments"
+      ],
+      "to": [
+        "scripts/release-notes.mjs"
+      ],
+      "note": "no-useless-fallback-in-spread: spreads notes directly (null spreads to nothing)."
+    },
+    {
+      "from": "tests/browser/home-track-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-track-undo.spec.ts"
+      ],
+      "note": "no-unused-vars: the unused testInfo parameter is dropped."
     }
   ]
 }

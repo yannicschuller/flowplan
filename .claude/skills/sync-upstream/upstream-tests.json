@@ -3121,7 +3121,7 @@
     },
     "tests/browser/home-track-undo.spec.ts": {
       "upstream": "7c5e173a3add78f0c1c0e5496d67b18e0eda4d2e",
-      "fork": "b252aba5a5940e2bc6afa45d3e762fa442820aaa"
+      "fork": "12d76ec065e5636306c0cd6f9ffb74a184281927"
     },
     "tests/browser/html-viewer.spec.ts": {
       "upstream": "0d436efaecab66d995059695d723eae06cd5ef64",
@@ -5929,7 +5929,7 @@
     },
     "tests/image-library-providers.test.ts": {
       "upstream": "e8505ad17bcd75d8ff7d6a357ef4d3ba09704e88",
-      "fork": "b47167d8ef5ff20d00100b1df57e58bc8d6d9bfe"
+      "fork": "12a4ea9012561869dfd85b2097dbe50acf7877a7"
     },
     "tests/image-library.test.ts": {
       "upstream": "91c5eebe85d053e9a03edf448bafbde188994598",

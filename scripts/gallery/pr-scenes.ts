@@ -20,7 +20,7 @@ export const FALLBACK = ["home", "document", "database-table"];
 
 export function isUiFile(file: string) {
   if (/^modules\/[^/]+\/ui\/.+\.(tsx|ts|css)$/.test(file)) return true;
-  if (/^app\/api\//.test(file)) return false;
+  if (file.startsWith("app/api/")) return false;
   return /^app\/.+\.(css|tsx)$/.test(file);
 }
 
