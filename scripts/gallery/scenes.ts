@@ -1980,6 +1980,28 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Record");
     },
   },
+  // Previous / next record at the top of an open record (#1200), opened
+  // from a page: "Back to …" above its title.
+  {
+    id: "record-prev-next",
+    group: "Databases",
+    title: "Record – previous, next and back to the page",
+    devices: ["desktop"],
+    covers: ["components/record-pager.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Reading list" });
+      const rows = [];
+      for (const title of ["Deep Work", "The Mythical Man-Month", "Shape Up"]) rows.push(await ctx.command({ action: "row.create", pageId: db, cells: { title } }));
+      const notes = await ctx.fixture({ title: "Book club notes", html: "<p>Next month we read Fred Brooks.</p>" });
+      await ctx.open(`#page=${notes}`);
+      await editor(page).waitFor();
+      await page.evaluate((hash) => (location.hash = hash), `#page=${db}&row=${rows[1].id}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".record-came-from").waitFor();
+      await record.getByRole("button", { name: "Next record", exact: true }).waitFor();
+    },
+  },
   // The record's activity beside its comments (#1091): "Alles" shows the
   // changes (old → new) and a comment, grouped by day.
   {

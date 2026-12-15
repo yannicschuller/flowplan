@@ -90,7 +90,10 @@ import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
 import { RelatedRecord, useRelatedRecord } from "./related-record";
 import { shownPageIcon } from "@/lib/page-link-icons";
-import { leaveTo } from "@/lib/history-nav";
+import { leaveTo, replaceHash } from "@/lib/history-nav";
+import { cameFrom, recordPosition, type LastPlace } from "@/lib/record-step";
+import { RecordCameFrom, RecordPager } from "./record-pager";
+import { useHistorySteps } from "./history-buttons";
 import { NEW_TIMELINE, scheduleFields } from "@/lib/database-timeline";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
@@ -782,7 +785,9 @@ function DatabaseViewBody({
   // The record last opened: its row or card takes the focus back after closing.
   const lastOpened = useRef<string | null>(null);
   // `as`: opened as chosen in the right-click menu or the record's head (#859).
-  function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode) {
+  // `replace`: the record before or after it (#1200) takes the open one's
+  // entry in the history instead of adding a step.
+  function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode, replace?: boolean) {
     if (id) lastOpened.current = id;
     setRecordOpenAs(id ? (as ?? (rowId ? recordOpenAs : null)) : null);
     const mode = as ? modeOnScreen(as) : openMode;
@@ -801,7 +806,8 @@ function DatabaseViewBody({
       // Closing goes back to the database it was opened from – no step of
       // its own in the history; opened by a link from elsewhere, the
       // database is a new step (lib/history-nav.ts).
-      if (id) location.hash = hash;
+      if (id && replace) replaceHash(hash);
+      else if (id) location.hash = hash;
       else leaveTo(hash);
     }
   }
@@ -1516,6 +1522,16 @@ function DatabaseViewBody({
     const pageHash = pageLocationHash({ pageId: page.id, rowId: row.id, full: true });
     return (
       <>
+        {stepPosition && stepPosition.total > 1 && (
+          <>
+            <RecordPager
+              onPrevious={stepPosition.previous ? () => stepTo(stepPosition.previous!) : null}
+              onNext={stepNext}
+              also={docked ? () => boardRef.current : undefined}
+            />
+            <span className="modal-heading-divider" aria-hidden="true" />
+          </>
+        )}
         {pageRecord ? (
           openMode !== "full" && (
             <button
@@ -1997,6 +2013,43 @@ function DatabaseViewBody({
   const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
   const phoneGo = (id: string | null | undefined) => (id ? () => setRowId(id) : null);
   useRecordSwipe(phoneRecord ? phoneRecordEl : null, phoneGo(phonePosition?.previous), phoneGo(phonePosition?.next));
+  // Elsewhere (#1200): the arrows at the top of the record, Alt+↑ / Alt+↓
+  // and K / J – the record before or after it in the view's order. A
+  // record that left the order (edited out of the filter) keeps the
+  // neighbours of its last place; at the end of a large database's
+  // window, "next" loads the next window first.
+  const lastPlace = useRef<LastPlace | null>(null);
+  const stepIds = selected && !record && !phoneRecord ? viewOrder().map((r) => r.id) : null;
+  const stepAt = stepIds && selected ? stepIds.indexOf(selected.id) : -1;
+  const stepPosition = stepIds && selected ? recordPosition(stepIds, selected.id, lastPlace.current) : null;
+  useEffect(() => {
+    if (selected && stepAt >= 0) lastPlace.current = { id: selected.id, index: stepAt };
+  });
+  const moreAhead = paging.window && shownCount > data.rows.length;
+  const pendingStep = useRef<string | null>(null);
+  const stepTo = (id: string) => {
+    pendingStep.current = null;
+    setRowId(id, undefined, undefined, undefined, true);
+    // The view behind (a side peek beside it) shows where it is.
+    boardRef.current?.querySelector(`[data-row-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const stepNext = stepPosition?.next
+    ? () => stepTo(stepPosition.next!)
+    : stepPosition && moreAhead && selected
+      ? () => {
+          pendingStep.current = selected.id;
+          void paging.loadMore();
+        }
+      : null;
+  useEffect(() => {
+    if (!pendingStep.current) return;
+    if (selected?.id !== pendingStep.current) pendingStep.current = null;
+    else if (stepPosition?.next) stepTo(stepPosition.next);
+  });
+  // Opened from somewhere else (a page linking it, a mention, the search):
+  // "Zurück zu …" at its top.
+  const historySteps = useHistorySteps();
+  const backStep = routeNavigation && !record && selected ? cameFrom(historySteps, page.id, selected.id) : null;
   const deeperFields = subField
     ? deeperGroupingFields(fields, view, [groupField, subField])
     : [];
@@ -8489,6 +8542,7 @@ function DatabaseViewBody({
                 </button>
               </div>
             )}
+            {backStep && <RecordCameFrom step={backStep} />}
             {record && (
               // Opened from a relation in another view (#192): where the
               // record lives, and the way there.
