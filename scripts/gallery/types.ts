@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The UI gallery (scripts/gallery/run.ts): every page, dialog, menu and
 // popover of the app on one local HTML page, to spot what does not fit.
@@ -55,7 +56,7 @@ export type SceneContext = {
   variant: Variant;
   phone: boolean;
   // POST /api/command as the seeded account.
-  command: (data: Record<string, unknown>) => Promise<any>;
+  command: (data: Record<string, JsonValue | undefined>) => Promise<any>;
   api: APIRequestContext;
   // A page of its own below "Sandbox" for scenes that type or change
   // something, so parallel scenes do not see each other's edits.

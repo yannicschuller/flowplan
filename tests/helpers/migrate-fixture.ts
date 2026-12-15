@@ -8,6 +8,7 @@
 // English, French and Chinese, a database with records, comments, files,
 // tags and embeddings (two vector sizes, two workspaces).
 import type { Identity } from "../../modules/shared/types";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const mode = process.argv[2];
 const { one, all, run, id, transaction } = await import("../../modules/platform/db");
@@ -98,13 +99,13 @@ if (mode === "seed") {
   await run("DELETE FROM search_state");
   await refreshSearchIndex();
   await vectors.syncVectors();
-  const out: Record<string, unknown> = {};
+  const out: Record<string, JsonValue | undefined> = {};
   for (const w of await all<{ id: string; name: string; created_by: string }>("SELECT id,name,created_by FROM workspaces ORDER BY name")) {
     const user = { ...(await one<Identity>("SELECT * FROM users WHERE id=?", w.created_by))!, groups: [], isAdmin: true } as Identity;
-    const searches: Record<string, unknown> = {};
+    const searches: Record<string, JsonValue | undefined> = {};
     for (const q of QUERIES) searches[q] = (await searchWorkspace(user, w.id, q)).map((h) => [h.title, h.kind, h.rowId ? "row" : "", h.snippet]);
     const terms = (await termMatches(w.id, ["budget", "planung", "kühlschrank"], { limit: 20 })).length;
-    const semantic: Record<string, unknown> = {};
+    const semantic: Record<string, JsonValue | undefined> = {};
     for (const [model, dims] of [
       ["embed", 96],
       ["small", 48],

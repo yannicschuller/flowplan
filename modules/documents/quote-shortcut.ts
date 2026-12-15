@@ -10,11 +10,12 @@ import { InputRule, wrappingInputRule } from "@tiptap/core";
 import { toggleFromMarker } from "../document-model/toggle-commands";
 import { withTitleFocus } from "../document-model/toggle-view";
 import { DEFAULT_QUOTE_SHORTCUT, type QuoteShortcutPref } from "@/modules/shared/quote-shortcut-pref";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export const MARKER_RULE = /^\s*>\s$/;
 export const QUOTE_MARK_RULE = /^\s*["„“”]\s$/;
 
-export const ShortcutBlockquote = Blockquote.extend<{ HTMLAttributes: Record<string, unknown>; creates: () => QuoteShortcutPref }>({
+export const ShortcutBlockquote = Blockquote.extend<{ HTMLAttributes: Record<string, JsonValue | undefined>; creates: () => QuoteShortcutPref }>({
   addOptions() {
     return { HTMLAttributes: {}, creates: () => DEFAULT_QUOTE_SHORTCUT };
   },

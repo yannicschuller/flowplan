@@ -10,6 +10,7 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { chooseSource } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "";
@@ -152,7 +153,7 @@ test("A record: its status, moving on the board, the trash and undo", async ({ p
   const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: today } })).id;
   const cells = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    return (data.rows as { id: string; cells: Record<string, unknown> }[]).find((x) => x.id === rowId)?.cells ?? null;
+    return (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((x) => x.id === rowId)?.cells ?? null;
   };
 
   await page.goto("/#tasks");

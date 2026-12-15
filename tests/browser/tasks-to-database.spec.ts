@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // "Aufgaben in Datenbank verschieben" (#420): the tasks of a document
 // become records of a task database – status, due date and person mapped –
@@ -62,7 +63,7 @@ test("a document's tasks move into a task database as linked records; undo bring
   const toast = page.locator(".toast").filter({ hasText: `3 Aufgaben nach „${f.title}“ verschoben` });
   await expect(toast).toBeVisible();
   const data = await f.read(f.database.id);
-  const rows = (data.rows as { id: string; cells: Record<string, unknown> }[]).map((r): Record<string, unknown> & { id: string } => ({ ...r.cells, id: r.id }));
+  const rows = (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).map((r): Record<string, JsonValue | undefined> & { id: string } => ({ ...r.cells, id: r.id }));
   expect(rows.map((r) => [r.title, r.status, r.date ?? null, r.assignee ?? null])).toEqual([
     ["Angebot schreiben", "Nicht begonnen", "2026-12-24", f.me.id],
     ["Rechnung prüfen", "Erledigt", null, null],

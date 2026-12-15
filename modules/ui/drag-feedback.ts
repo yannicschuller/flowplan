@@ -46,11 +46,11 @@ export function dropCommitted() {
  * undefined) say the same: a state setter keeps the old one then, so the
  * view does not render for a pointer that moved within its target.
  */
-export function sameHint<T extends object>(a: T | null, b: T | null): boolean {
+export function sameHint<T extends Record<string, string | number | boolean | undefined>>(a: T | null, b: T | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  const x = a as Record<string, unknown>,
-    y = b as Record<string, unknown>;
+  const x: Record<string, string | number | boolean | undefined> = a,
+    y: Record<string, string | number | boolean | undefined> = b;
   const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
   for (const key of keys) if (x[key] !== y[key]) return false;
   return true;
@@ -78,6 +78,6 @@ export function dragMemo<V>() {
 }
 
 /** A setter's updater that keeps the previous hint when it says the same. */
-export function keepSame<T extends object>(next: T | null) {
+export function keepSame<T extends Record<string, string | number | boolean | undefined>>(next: T | null) {
   return (previous: T | null) => (sameHint(previous, next) ? previous : next);
 }

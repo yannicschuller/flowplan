@@ -427,7 +427,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         const safe = CSV_FORMULA.test(text) ? `'${text}` : text;
         return `"${safe.replace(/"/g, '""')}"`;
       };
-      const rowsCsv = await all<Record<string, unknown>>(
+      const rowsCsv = await all<{ created_at: string | null; name: string | null; email: string | null; action: string | null; resource_id: string | null; detail: string | null }>(
         "SELECT a.created_at,u.name,u.email,a.action,a.resource_id,a.detail FROM audit a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 100000",
       );
       const csv = [

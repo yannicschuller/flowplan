@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #942, second round: the arrow handles around a selected shape create a
 // connected shape (click), connect to another one (drag) or offer shapes
@@ -8,7 +9,7 @@ import * as Y from "yjs";
 // place on the side when the shapes move.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-type Item = Record<string, unknown> & { id: string };
+type Item = Record<string, JsonValue | undefined> & { id: string };
 async function setup(page: Page, title: string, items: Item[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -40,7 +41,7 @@ async function storedItems(page: Page, boardId: string): Promise<Item[]> {
   const data = await (await page.request.get(`/api/pages/${boardId}`)).json();
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
-  return [...ydoc.getMap<Y.Map<unknown>>("items").entries()].map(([id, value]) => ({ ...(value.toJSON() as Record<string, unknown>), id }));
+  return [...ydoc.getMap<Y.Map<unknown>>("items").entries()].map(([id, value]) => ({ ...(value.toJSON() as Record<string, JsonValue | undefined>), id }));
 }
 // Opens the board with world (0, 0) at the canvas's left edge, TOP px
 // below its top: clear of the page's title card, collapsed (#994).

@@ -19,6 +19,7 @@ import {
   testSftpBackup,
   trustSftpHostKey,
 } from "@/modules/admin/sftp-backup";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (e: unknown) => {
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
     const user = await requireUser();
     requireAdmin(user);
     if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
     const action = z.enum(["save", "remove", "test", "trust", "space", "run"]).parse(body.action);
     switch (action) {
       case "save":

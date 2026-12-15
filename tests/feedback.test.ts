@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-feedback-"));
 const { run, id } = await import("../modules/platform/db");
 const { command, database: readDatabase, bootstrap } = await import("../modules/api/api");
@@ -147,7 +148,7 @@ async function user(name: string, isAdmin = false): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@example.test`);
   return { id: uid, name, email: `${uid}@example.test`, disabled: 0, created_at: "", groups: isAdmin ? ["flowplan-admins"] : [], isAdmin };
 }
-const act = async <Input extends { action: string }>(who: Identity, input: Input) => (await command(who, input)) as Record<string, unknown> & { id: string };
+const act = async <Input extends { action: string }>(who: Identity, input: Input) => (await command(who, input)) as Record<string, JsonValue | undefined> & { id: string };
 const admin = await user("Admin", true);
 const colleague = await user("Colleague");
 const outsider = await user("Outsider");
@@ -165,7 +166,7 @@ async function formDatabase(title: string, options: { enabled?: boolean; interna
   await act(admin, { action: "form.update", pageId: page.id, enabled: options.enabled ?? true, internal: options.internal ?? true, anonymous: false });
   return page.id;
 }
-const saveSettings = (settings: Record<string, unknown>, who: Identity = admin) => command(who, { action: "admin.settings", settings });
+const saveSettings = (settings: Record<string, JsonValue | undefined>, who: Identity = admin) => command(who, { action: "admin.settings", settings });
 
 test("setting: GitHub by default, the three targets in the schema", async () => {
   const s = await instanceSettings();
@@ -254,7 +255,7 @@ test("setting: when the form disappears the entries are off and the administrati
 test("settings file: the target travels, the form (a page of a workspace) does not", async () => {
   const pageId = await formDatabase("Feedback 2");
   await saveSettings({ feedback: "form", feedbackForm: { pageId, viewId: "fb-form" } });
-  const file = (await command(admin, { action: "admin.settingsExport" })) as { instance: Record<string, unknown> };
+  const file = (await command(admin, { action: "admin.settingsExport" })) as { instance: Record<string, JsonValue | undefined> };
   assert.equal(file.instance.feedback, "form");
   assert.equal(file.instance.feedbackForm, undefined);
   // Round trip: no changes, the form stays.

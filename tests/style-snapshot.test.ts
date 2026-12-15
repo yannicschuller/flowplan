@@ -4,13 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { diffSnapshots as diffUntyped, load, pinLiveAdmin, save, unexpectedErrors, unknownStates } from "../scripts/style-snapshot.mjs";
+import type { JsonValue } from "../modules/shared/json-value";
 
 type SeedSettings = { aiEnabled: unknown; startScreen: unknown; settingsLevel: unknown };
 type Diff = { total: number; error?: string; states: Record<string, { error?: string; changes: { prop: string; paths: string[] }[] }> };
 const diffSnapshots = (a: unknown, b: unknown) => diffUntyped(a as never, b as never) as Diff;
 
 const state = { styles: ["color:red"], elements: { html: [0, "0,0 10×10"] } };
-const snapshot = (states: Record<string, unknown>) => ({ meta: {}, states });
+const snapshot = (states: Record<string, typeof state>) => ({ meta: {}, states });
 
 test("diff of two snapshots without states is a failure, not 'no differences'", () => {
   const result = diffSnapshots(snapshot({}), snapshot({}));
@@ -112,7 +113,7 @@ test("the administration's live measurements are the same on every run, times ar
 
 test("the capture segment's prepares leave the settings its states need, in runner order", async () => {
   const { STATES } = (await import("../scripts/style-snapshot-states.mjs")) as {
-    STATES: { name: string; prepare?: (command: (data: Record<string, unknown>) => Promise<object>, ids: Record<string, unknown>, admin: unknown) => Promise<void> }[];
+    STATES: { name: string; prepare?: (command: (data: Record<string, JsonValue | undefined>) => Promise<object>, ids: Record<string, string>, admin: unknown) => Promise<void> }[];
   };
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
@@ -130,8 +131,8 @@ test("the capture segment's prepares leave the settings its states need, in runn
     // The seed's initial settings, mutated by the prepares' commands.
     const settings: SeedSettings = { aiEnabled: false, startScreen: "home", settingsLevel: "normal" };
     let seq = 0;
-    const command = async (body: Record<string, unknown>) => {
-      if (body.action === "admin.ai") settings.aiEnabled = (body.settings as { enabled?: unknown } | undefined)?.enabled;
+    const command = async (body: Record<string, JsonValue | undefined>) => {
+      if (body.action === "admin.ai") settings.aiEnabled = (body.settings as { enabled?: boolean } | undefined)?.enabled;
       else if (body.action === "profile.startScreen") settings.startScreen = body.startScreen;
       else if (body.action === "profile.settingsLevel") settings.settingsLevel = body.level;
       else if (body.action === "page.create") return { id: `created-${++seq}` };

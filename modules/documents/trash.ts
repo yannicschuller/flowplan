@@ -57,7 +57,7 @@ async function trashedTree(user: Identity, root: Page) {
 // A page that is not in the trash brings back nothing below it (sub-pages
 // moved to the trash on their own stay there, also those trashed before it:
 // they carry an earlier date).
-export async function restoreTrashedPage(user: Identity, input: Record<string, unknown>) {
+export async function restoreTrashedPage(user: Identity, input: { pageId?: unknown }) {
   const page = await requirePage(user, uuid.parse(input.pageId), true, true);
   await requireUnlocked(user, page);
   const toTop = () => orm.update(pagesTable).set({ parent_id: null, parent_row_id: null }).where(eq(pagesTable.id, page.id));
@@ -100,7 +100,7 @@ export async function restoreTrashedPage(user: Identity, input: Record<string, u
 
 // page.purge: one trashed page with its trashed sub-pages. Inside the command
 // transaction; uploads are removed once it commits (modules/platform/db.ts).
-export async function purgeTrashedPage(user: Identity, input: Record<string, unknown>) {
+export async function purgeTrashedPage(user: Identity, input: { pageId?: unknown }) {
   // Raw: a whole page, it goes to pageRole and purgePages.
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", uuid.parse(input.pageId));
   if (!page || !(await pageRole(user, page))) throw new HttpError(404, "Seite nicht gefunden.");
@@ -118,7 +118,7 @@ export async function purgeTrashedPage(user: Identity, input: Record<string, unk
 // trash.empty: everything in the workspace's trash this person may delete –
 // pages, spaces they manage, records and files; or, with scope "templates", the
 // template trash. Nothing of others' private spaces or pages is touched.
-export async function emptyTrash(user: Identity, input: Record<string, unknown>) {
+export async function emptyTrash(user: Identity, input: { workspaceId?: unknown; scope?: unknown }) {
   const workspaceId = uuid.parse(input.workspaceId);
   const scope = z.enum(["workspace", "templates"]).default("workspace").parse(input.scope);
   await requireMember(user, workspaceId, "editor");
@@ -201,7 +201,7 @@ async function trashedTemplates(user: Identity, workspaceId: string) {
     .where(and(eq(templatesTable.workspace_id, workspaceId), isNotNull(templatesTable.deleted_at)))) as TemplateRow[]).filter((t) => mayManageTemplate(user, role, t, workspaceId));
 }
 // template.purge: one template from the template trash, with its stored files.
-export async function purgeTemplate(user: Identity, input: Record<string, unknown>) {
+export async function purgeTemplate(user: Identity, input: { workspaceId?: unknown; templateId?: unknown; version?: unknown }) {
   const workspaceId = uuid.parse(input.workspaceId);
   const role = await requireMember(user, workspaceId, "editor");
   const [template] = (await orm

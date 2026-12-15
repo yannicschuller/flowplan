@@ -219,7 +219,7 @@ export function publishEditorPresence(presence: Awaited<ReturnType<typeof editor
 // request before the save runs: an invalid one refuses the request.
 export function carriedPresence(body: unknown): CursorRequest | null {
   if (!body || typeof body !== "object" || !("presence" in body)) return null;
-  const b: Record<string, unknown> = body;
+  const b: { presence?: unknown; action?: unknown; rowId?: unknown; pageId?: unknown; generation?: unknown } = body;
   const input = b.presence;
   delete b.presence;
   if (b.action !== "document.sync" && b.action !== "row.document.sync")

@@ -16,6 +16,7 @@ import { assertRowAccess } from "@/modules/record-access/row-access";
 import type { Identity, Page } from "@/modules/shared/types";
 import { BLOCK_LINK_SEPARATOR } from "../document-model/block-ids";
 import { PAGE_CHIP, chipTitle } from "../document-model/page-chip";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Target = { pageId: string; rowId?: string };
 const address = /#page=([0-9a-f-]{36})(?:&row=([0-9a-f-]{36}))?$/i;
@@ -62,7 +63,7 @@ export function retitleLinks(doc: PMNode, target: Target, before: string, after:
     return false;
   });
   // Page links as chips (#466): the chip's text, same rules.
-  const chips: { pos: number; attrs: Record<string, unknown> }[] = [];
+  const chips: { pos: number; attrs: Record<string, JsonValue | undefined> }[] = [];
   doc.descendants((node, pos) => {
     if (node.type.name !== PAGE_CHIP) return true;
     const href = String(node.attrs.href || "");

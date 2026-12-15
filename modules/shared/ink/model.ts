@@ -9,6 +9,7 @@
 
 import { isInkFont, type InkFont } from "./fonts";
 import { cleanShape, type InkShape } from "./shapes";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export const INK_FORMAT = "flowplan-ink";
 export const INK_VERSION = 1;
@@ -75,7 +76,7 @@ export type InkTextAlign = "center" | "right";
 export const LINE_HEIGHT = { default: 1.25, min: 0.8, max: 3 };
 // The look fields of a text item as stored (after `font`); defaults (plain,
 // left, 1.25) are left out.
-export function cleanTextLook(raw: Record<string, unknown>): Pick<InkText, "bold" | "italic" | "underline" | "align" | "lineHeight"> {
+export function cleanTextLook(raw: Record<string, JsonValue | undefined>): Pick<InkText, "bold" | "italic" | "underline" | "align" | "lineHeight"> {
   const lh = finite(raw.lineHeight) ? round2(clamp(raw.lineHeight, LINE_HEIGHT.min, LINE_HEIGHT.max)) : LINE_HEIGHT.default;
   return {
     ...(raw.bold === true && { bold: true as const }),
@@ -139,7 +140,7 @@ export function cleanRec(raw: unknown): InkRec | null {
   if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id) || !finite(t)) return null;
   return { id, t: Math.round(clamp(t, 0, INK_REC_MAX_MS)) };
 }
-const withRec = (raw: Record<string, unknown>) => {
+const withRec = (raw: Record<string, JsonValue | undefined>) => {
   const rec = cleanRec(raw.rec);
   return rec ? { rec } : {};
 };
@@ -163,7 +164,7 @@ export function inkId() {
 // One item as stored, or null when it is unusable.
 export function cleanItem(raw: unknown): InkItem | null {
   if (!raw || typeof raw !== "object") return null;
-  const item = raw as Record<string, unknown>;
+  const item = raw as Record<string, JsonValue | undefined>;
   const id = typeof item.id === "string" && /^[\w-]{1,40}$/.test(item.id) ? item.id : inkId();
   const color = typeof item.color === "string" && COLOR.test(item.color) ? item.color.toLowerCase() : "#1f1f1f";
   if (item.type === "pen" || item.type === "highlighter") {
@@ -199,7 +200,7 @@ export function cleanItem(raw: unknown): InkItem | null {
   return null;
 }
 
-function cleanImage(item: Record<string, unknown>, id: string): InkImage | null {
+function cleanImage(item: Record<string, JsonValue | undefined>, id: string): InkImage | null {
   const file = typeof item.file === "string" && UUID.test(item.file) ? item.file.toLowerCase() : undefined;
   const sticker = !file && typeof item.sticker === "string" && STICKER.test(item.sticker) ? item.sticker : undefined;
   if ((!file && !sticker) || !finite(item.x) || !finite(item.y) || !finite(item.w) || !finite(item.h)) return null;
@@ -217,7 +218,7 @@ function cleanImage(item: Record<string, unknown>, id: string): InkImage | null 
     const turn = round2((((item.rotation % 360) + 540) % 360) - 180);
     if (turn) out.rotation = turn;
   }
-  const crop = item.crop as Record<string, unknown> | undefined;
+  const crop = item.crop as Record<string, JsonValue | undefined> | undefined;
   if (crop && typeof crop === "object" && finite(crop.x) && finite(crop.y) && finite(crop.w) && finite(crop.h)) {
     const x = clamp(crop.x, 0, 0.99),
       y = clamp(crop.y, 0, 0.99);
@@ -235,7 +236,7 @@ function cleanImage(item: Record<string, unknown>, id: string): InkImage | null 
 }
 export function cleanSource(raw: unknown): InkSource | null {
   if (!raw || typeof raw !== "object") return null;
-  const { file, page, title } = raw as Record<string, unknown>;
+  const { file, page, title } = raw as Record<string, JsonValue | undefined>;
   if (typeof file !== "string" || !UUID.test(file) || !finite(page) || page < 1 || page > 100000) return null;
   const name = typeof title === "string" ? title.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200) : "";
   return { file: file.toLowerCase(), page: Math.floor(page), title: name || "PDF" };
@@ -257,7 +258,7 @@ export function parseInk(value: unknown): InkDoc {
   const pages = (raw as { pages?: unknown }).pages;
   if (!pages || typeof pages !== "object" || Array.isArray(pages)) return doc;
   let count = 0;
-  for (const [key, list] of Object.entries(pages as Record<string, unknown>)) {
+  for (const [key, list] of Object.entries(pages as Record<string, JsonValue | undefined>)) {
     if (!KEY.test(key) || !Array.isArray(list) || ++count > INK_LIMITS.pages) continue;
     let images = 0;
     const items = list

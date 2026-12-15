@@ -283,7 +283,7 @@ export function ImageTools({
       ? []
       : (["separator", { icon: <ImageSquare />, label: t("Zurücksetzen", "Reset"), run: () => turn(pos, () => PLAIN_VIEW) }] as BlockMenuItem[])),
   ];
-  const button = (label: string, icon: React.ReactNode, action: (e: React.MouseEvent<HTMLButtonElement>) => void, extra: Record<string, unknown> = {}) => (
+  const button = (label: string, icon: React.ReactNode, action: (e: React.MouseEvent<HTMLButtonElement>) => void, extra: React.ComponentProps<"button"> = {}) => (
     <button type="button" aria-label={label} title={label} onPointerDown={keep} onMouseDown={keep} onClick={action} {...extra}>
       {icon}
     </button>

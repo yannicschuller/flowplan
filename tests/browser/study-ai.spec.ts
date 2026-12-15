@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { createdResult } from "../helpers/created-result";
 import { tcpAddress } from "../helpers/tcp-address";
 import { animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 keepInstanceAi();
 
@@ -70,7 +71,7 @@ async function shot(page: Page, name: string, project: string) {
   }
   await page.emulateMedia({ colorScheme: "light" });
 }
-const cardsOf = async (page: Page, deck: string) => (await (await page.request.get(`/api/pages/${deck}`)).json()).rows as { cells: Record<string, unknown> }[];
+const cardsOf = async (page: Page, deck: string) => (await (await page.request.get(`/api/pages/${deck}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[];
 
 test("cards from a selection: suggest, review, add", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "the text menu shows on a mouse selection");

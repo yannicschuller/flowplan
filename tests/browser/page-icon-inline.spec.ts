@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -8,7 +9,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // icon above the title (tests/page-icon-pref.test.ts); a test server may sign
 // every test in as the same person, so each test sets it and the last one
 // puts the default back.
-async function pageWith(page: Page, place: "above" | "inline", patch: Record<string, unknown>, title = `Symbol ${Date.now()}`) {
+async function pageWith(page: Page, place: "above" | "inline", patch: Record<string, JsonValue | undefined>, title = `Symbol ${Date.now()}`) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const saved = await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.pageIcon", pageIcon: place } });

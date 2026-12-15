@@ -8,11 +8,12 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { validBlockId } from "@/modules/document-model/block-find";
 import { nodeTargetPosition, openedNode } from "./node-target";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type TaskPopover = {
   box: HTMLDivElement;
   task: () => PMNode | null;
-  patch: (attrs: Record<string, unknown>) => void;
+  patch: (attrs: Record<string, JsonValue | undefined>) => void;
   finish: (refocus: boolean) => void;
 };
 

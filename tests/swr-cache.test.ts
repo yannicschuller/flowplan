@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createSwrCache, pageCachePolicy, pageKey, recordCachePolicy, rowKey, STORAGE_PREFIX } from "../modules/shared/swr-cache";
+import type { JsonValue } from "../modules/shared/json-value";
 
 function memoryStorage() {
   const map = new Map<string, string>();
@@ -24,7 +25,7 @@ function memoryStorage() {
     },
   };
 }
-const page = (id: string, extra: Record<string, unknown> = {}) => ({
+const page = (id: string, extra: Record<string, JsonValue | undefined> = {}) => ({
   page: { id, parent_id: null, kind: "document", space_id: "s", updated_at: "1", ...extra },
   html: `<p>${id}</p>`,
 });

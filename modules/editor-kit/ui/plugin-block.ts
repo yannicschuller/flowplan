@@ -24,6 +24,7 @@ import {
   trustedSource,
   type HostMessage,
 } from "@/modules/document-model/plugin-protocol";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type PluginInfo = {
   id: string;
@@ -32,7 +33,7 @@ export type PluginInfo = {
   blocks: { type: string; label: string; icon: string; description: string; entry: string }[];
   permissions: string[];
   size: { height: number; maxHeight: number };
-  settings: Record<string, unknown>;
+  settings: Record<string, JsonValue | undefined>;
 };
 
 // The plugins of a page's workspace, fetched once per page for a minute.

@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-kept-answers-"));
 const { id, run, one, all, db, tableClockNow, tablesUnchangedSince, notificationParamIndex } = await import("../modules/platform/db");
 const { database } = await import("../modules/platform/db-driver");
@@ -37,7 +38,7 @@ const owner = await user("owner"),
   wid = await createWorkspace(owner.id, "Kept"),
   team = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "editor");
-const page = async (extra: Record<string, unknown> = {}) =>
+const page = async (extra: Record<string, JsonValue | undefined> = {}) =>
   createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Seite", ...extra })).id;
 const doc = await page({ title: "Doc" });
 const tasks = await page({ title: "Tasks", kind: "database" });

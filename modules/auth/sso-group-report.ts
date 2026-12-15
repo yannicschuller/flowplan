@@ -13,13 +13,14 @@ import { ssoGroupReportsTable } from "./db-schema/sso-group-reports";
 import { adminGroup } from "@/modules/instance/admin-ids";
 import { requireAdmin } from "@/modules/workspaces/permissions";
 import type { Identity } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const groupName = z.string();
 
 export const MAX_REPORTED_GROUPS = 100;
 export const MAX_GROUP_LENGTH = 200;
 
-type Claims = { readonly [claim: string]: unknown };
+type Claims = { readonly [claim: string]: JsonValue | undefined };
 function isClaimContainer(value: Claims[string]): value is Claims {
   return z.util.isObject(value) || Array.isArray(value);
 }
@@ -31,7 +32,7 @@ export const groupsClaimName = () => process.env.OIDC_GROUPS_CLAIM || "groups";
 export function groupsClaimMissing(claims: Claims): boolean {
   const value = groupsClaimName()
     .split(".")
-    .reduce<unknown>((a, k) => (isClaimContainer(a) ? a[k] : undefined), claims);
+    .reduce<JsonValue | undefined>((a, k) => (isClaimContainer(a) ? a[k] : undefined), claims);
   return value === undefined || value === null;
 }
 

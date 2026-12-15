@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The timeline's settings card (#390): opened when it is closed.
 async function settings(scope: Page | Locator) {
@@ -46,7 +47,7 @@ async function fixture(page: Page, name: string) {
       },
     ],
   });
-  const row = (title: string, start: string, end: string, after: string[] = [], more: Record<string, unknown> = {}) =>
+  const row = (title: string, start: string, end: string, after: string[] = [], more: Record<string, JsonValue | undefined> = {}) =>
     command({ action: "row.create", pageId: p.id, cells: { title, start, end, after, ...more } });
   const plan = await row("Planung", "2026-11-10", "2026-12-04", [], { no: "A-1" });
   const build = await row("Rohbau", "2026-12-07", "2027-01-22", [plan.id], { no: "A-2" });

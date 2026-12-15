@@ -13,6 +13,7 @@ import { audit } from "@/modules/platform/db";
 import { pushIdentityStatus, rotatePushIdentity } from "@/modules/notifications/push-identity";
 import { deleteBanner, listBanners, saveBanner, showBannerAgain } from "@/modules/admin/instance-banners";
 import { auditExport, checkHealthAlerts, opsOverview, requireOpsAdmin, saveAlertSettings, saveMaintenance, sendTestAlert } from "@/modules/admin/admin-ops";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 function failure(e: unknown) {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
@@ -48,7 +49,7 @@ export const POST = withRequestLocale(async (req: Request) => {
   try {
     await checkOrigin(req);
     const user = await admin();
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
     switch (body.action) {
       case "alerts.save":
         await saveAlertSettings(user.id, body);

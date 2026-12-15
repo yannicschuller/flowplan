@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 // Flowplan documents as Notion blocks, for the export to Notion
 // (modules/import-export/exporters/notion-export.ts). The input is the
 // editor's ProseMirror JSON (htmlJson of modules/document-model/document-server.ts),
@@ -17,10 +18,10 @@
 
 export type PmNode = {
   type: string;
-  attrs?: Record<string, unknown>;
+  attrs?: Record<string, JsonValue | undefined>;
   content?: PmNode[];
   text?: string;
-  marks?: { type: string; attrs?: Record<string, unknown> }[];
+  marks?: { type: string; attrs?: Record<string, JsonValue | undefined> }[];
 };
 
 export type RichText = {
@@ -31,7 +32,7 @@ export type RichText = {
   annotations?: Partial<Record<"bold" | "italic" | "strikethrough" | "underline" | "code", boolean>> & { color?: string };
 };
 
-export type NotionBlock = { object?: "block"; type: string; [key: string]: unknown };
+export type NotionBlock = { object?: "block"; type: string; [key: string]: JsonValue | undefined };
 
 export type NotionFile = { type: "file_upload"; file_upload: { id: string } } | { type: "external"; external: { url: string } };
 
@@ -247,7 +248,7 @@ function mergeRuns(items: RichText[]) {
   return out;
 }
 
-const block = (type: string, data: Record<string, unknown>, children?: NotionBlock[]) =>
+const block = (type: string, data: Record<string, JsonValue | undefined>, children?: NotionBlock[]) =>
   ({
     object: "block",
     type,

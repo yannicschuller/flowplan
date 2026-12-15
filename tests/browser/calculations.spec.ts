@@ -5,6 +5,7 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 import { searchView, viewTabs } from "./database-controls";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const pendingAreas = new Map<string, { id: string; name: string }>();
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -145,7 +146,7 @@ async function fixture(page: Page, kind: string) {
       .click();
     await expect(dialog).toBeHidden();
   };
-  const updateView = async (patch: Record<string, unknown>) => {
+  const updateView = async (patch: Record<string, JsonValue | undefined>) => {
     const db = (await read()).database;
     await command({
       action: "database.update",

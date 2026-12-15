@@ -5,6 +5,7 @@ import { limitWidgets, widgetKinds, widgetOptions, widgetsData, type WidgetKind 
 import { SHARE_MAX_FILES, widgetAction, type UploadFile } from "@/modules/mobile/mobile-widget-actions";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // Configurable widgets, Live Activities and Shortcuts of the mobile apps
 // (modules/mobile/mobile-widgets.ts), only with the device token (Bearer fpd_…):
@@ -34,7 +35,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
 
 async function jsonBody(req: Request) {
   const text = await readTextLimited(req, JSON_LIMIT);
-  return JSON.parse(text || "{}") as Record<string, unknown>;
+  return JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
 }
 
 // Widget actions with Idempotency-Key (the apps send one per tap and keep

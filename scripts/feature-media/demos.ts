@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { FIXED_TIME } from "../../tests/visual/shared";
 import type { Demo, DemoContext } from "./types";
 import { clickOn, dragAlong, glideTo } from "./record";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The scripted demos of the building blocks (#837): per block a few
 // seconds of what it does, on content made for it, in the demo's language
@@ -70,7 +71,7 @@ async function readPage(ctx: DemoContext, id: string) {
 }
 
 // A database of the demo's own: fields, records, views.
-async function database(ctx: DemoContext, title: string, fields: Record<string, unknown>[], rows: Record<string, unknown>[], views?: Record<string, unknown>[]) {
+async function database(ctx: DemoContext, title: string, fields: Record<string, JsonValue | undefined>[], rows: Record<string, JsonValue | undefined>[], views?: Record<string, JsonValue | undefined>[]) {
   const id = await ctx.fixture({ kind: "database", title });
   const { database } = await readPage(ctx, id);
   await ctx.command({ action: "database.update", pageId: id, version: database.version, fields, views: views ?? database.views });
@@ -174,7 +175,7 @@ const COLLEAGUES = {
   ben: { id: "0d000000-0000-4000-8000-0000000c0002", name: "Ben Okafor" },
   jonas: { id: "0d000000-0000-4000-8000-0000000c0003", name: "Jonas Weber" },
 } as const;
-type Colleague = { id: string; name: string; token: string; command: (data: Record<string, unknown>) => Promise<any> };
+type Colleague = { id: string; name: string; token: string; command: (data: Record<string, JsonValue | undefined>) => Promise<any> };
 // What a demo opened besides its page; closed by closeColleagues().
 type Browsed = { context: BrowserContext; page: Page };
 const opened = new Set<{ dispose: () => Promise<void> }>();
@@ -1010,7 +1011,7 @@ export const DEMOS: Demo[] = [
     prepare: async (page, ctx) => {
       const notes = await ctx.fixture({ title: ctx.tx("Wochenrückblick", "Weekly review"), html: `<p>${ctx.tx("Was diese Woche geschafft wurde:", "What got done this week:")}</p>` });
       const id = await ctx.fixture({ kind: "workflow", title: ctx.tx("Freitags-Rückblick", "Friday review") });
-      const node = (nid: string, type: string, label: string, x: number, y: number, config: Record<string, unknown>) => ({ id: nid, type, typeVersion: 1, label, note: "", position: { x, y }, disabled: false, config });
+      const node = (nid: string, type: string, label: string, x: number, y: number, config: Record<string, JsonValue | undefined>) => ({ id: nid, type, typeVersion: 1, label, note: "", position: { x, y }, disabled: false, config });
       await ctx.command({
         action: "workflow.draft",
         pageId: id,

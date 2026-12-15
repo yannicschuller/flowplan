@@ -25,6 +25,7 @@ import type { Field, Identity } from "@/modules/shared/types";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { versionHtml, type StoredVersionContent } from "@/modules/document-model/version-payload";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export { htmlParagraphs } from "@/modules/document-model/text-diff";
 import type { DatabaseChanges, DocumentChanges } from "@/modules/document-model/version-changes";
@@ -40,12 +41,12 @@ function documentChanges(before: string, after: string): DocumentChanges {
 
 type DatabaseState = {
   database: { fields: Field[] };
-  rows: { id: string; cells: Record<string, unknown> }[];
+  rows: { id: string; cells: Record<string, JsonValue | undefined> }[];
 };
 function databaseChanges(before: DatabaseState, after: DatabaseState) {
   const oldFields = new Map(before.database.fields.map((f) => [f.id, f]));
   const newFields = new Map(after.database.fields.map((f) => [f.id, f]));
-  const title = (row: { cells: Record<string, unknown> }) =>
+  const title = (row: { cells: Record<string, JsonValue | undefined> }) =>
     cellText(row.cells[after.database.fields[0]?.id || "title"]) ||
     cellText(row.cells[before.database.fields[0]?.id || "title"]) ||
     "Ohne Titel";

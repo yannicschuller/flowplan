@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openView } from "./database-controls";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Suggestions in the form designer (#385): why earlier answers are off,
 // next to the switch, with the button that makes the form members-only;
@@ -123,6 +124,6 @@ test("the designer explains the members-only rule and a public form suggests the
   await form.getByRole("button", { name: "Antwort senden" }).click();
   await expect(form.getByRole("heading", { name: "Vielen Dank!" })).toBeVisible();
   await visitor.close();
-  expect((await read()).rows.some((r: { cells: Record<string, unknown> }) => r.cells.city === "Kiel" && r.cells.title === "Kim")).toBe(true);
+  expect((await read()).rows.some((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.city === "Kiel" && r.cells.title === "Kim")).toBe(true);
   expect(errors).toEqual([]);
 });

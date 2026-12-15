@@ -11,8 +11,9 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { aliasList, MAX_ALIAS_LENGTH, MAX_ALIASES, pageAliases } from "@/modules/shared/aliases";
 import type { Page } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
-type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
+type Act = (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 export const AliasIcon = Tag;
 export const openPageAliases = (pageId: string) => window.dispatchEvent(new CustomEvent("flowplan:page-aliases", { detail: pageId }));
 

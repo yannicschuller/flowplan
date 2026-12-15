@@ -19,6 +19,7 @@ import {
   setMessengerSettings,
   testMessenger,
 } from "@/modules/notifications/messengers";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
@@ -49,7 +50,7 @@ export const POST = withRequestLocale(async (req: Request) => {
     await checkOrigin(req);
     const user = await browserUser();
     const text = await readTextLimited(req, 10_000);
-    const body = JSON.parse(text || "{}") as Record<string, unknown>;
+    const body = JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
     const { action } = actionSchema.parse(body);
     switch (action) {
       case "connect":

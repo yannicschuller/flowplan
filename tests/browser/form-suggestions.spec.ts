@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openView } from "./database-controls";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Earlier answers as suggestions in forms (#374): the switch in the form
 // designer (off for anonymous forms, with the hint) and the list while
@@ -113,6 +114,6 @@ test("a text question suggests earlier answers while typing", async ({ page }, i
   await name.fill("Kim");
   await page.getByRole("button", { name: "Antwort senden" }).click();
   await expect(page.getByRole("heading", { name: "Vielen Dank!" })).toBeVisible();
-  expect((await read()).rows.some((r: { cells: Record<string, unknown> }) => r.cells.item === "Buntstifte" && r.cells.title === "Kim")).toBe(true);
+  expect((await read()).rows.some((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.item === "Buntstifte" && r.cells.title === "Kim")).toBe(true);
   expect(errors).toEqual([]);
 });

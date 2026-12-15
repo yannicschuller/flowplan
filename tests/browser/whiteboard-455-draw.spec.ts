@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
 import { boardDraw, boardDrawOptions, boardView } from "./whiteboard-ui";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #455 on the whiteboard: the pen's highlighter and opacity (remembered,
 // stored per stroke), the colour wheel besides the palettes (own colours
@@ -9,8 +10,8 @@ import { boardDraw, boardDrawOptions, boardView } from "./whiteboard-ui";
 // content, connectors to the bar, moving along, synced, opened by search).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-type Item = Record<string, unknown> & { id: string };
-async function setup(page: Page, title: string, items: Record<string, unknown>[] = []) {
+type Item = Record<string, JsonValue | undefined> & { id: string };
+async function setup(page: Page, title: string, items: Record<string, JsonValue | undefined>[] = []) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async <Input extends { action: string }>(data: Input) => {
@@ -49,7 +50,7 @@ async function stored(page: Page, boardId: string): Promise<Item[]> {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const out: Item[] = [];
-  ydoc.getMap<Y.Map<unknown>>("items").forEach((value, id) => out.push({ ...(value.toJSON() as Record<string, unknown>), id }));
+  ydoc.getMap<Y.Map<unknown>>("items").forEach((value, id) => out.push({ ...(value.toJSON() as Record<string, JsonValue | undefined>), id }));
   return out;
 }
 // Opens the board with world (0, 0) at the canvas's left edge, TOP px

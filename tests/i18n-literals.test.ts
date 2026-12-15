@@ -6,7 +6,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "@babel/parser";
 
-type Node = { type: string; loc: { start: { line: number } }; [key: string]: unknown };
+type Node = {
+  type: string;
+  loc: { start: { line: number } };
+  value?: string;
+  name?: string | Node;
+  callee?: Node;
+  property?: { name?: string };
+  arguments?: Node[];
+  quasis?: { value: { cooked: string } }[];
+};
 const files = (dir: string, ext: RegExp): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? (e.name === "node_modules" ? [] : files(join(dir, e.name), ext)) : ext.test(e.name) && !e.name.endsWith(".d.ts") ? [join(dir, e.name)] : [],
@@ -18,9 +27,8 @@ function walk(node: unknown, visit: (node: Node, parents: Node[]) => void, paren
   const n = node as Node;
   visit(n, parents);
   parents.push(n);
-  for (const key of Object.keys(n)) {
+  for (const [key, value] of Object.entries(n)) {
     if (key === "loc" || key.endsWith("Comments")) continue;
-    const value = n[key];
     if (Array.isArray(value)) for (const child of value) walk(child, visit, parents);
     else walk(value, visit, parents);
   }

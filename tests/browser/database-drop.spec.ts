@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Pages and files into a database (#905): a file page dragged from the
 // sidebar onto a database view opens "In Datenbank verschieben" with that
@@ -79,7 +80,7 @@ test.describe("desktop", () => {
     await expect(dialog).toBeHidden({ timeout: 20_000 });
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
     const files = (data.database.fields as { id: string; type: string }[]).find((f) => f.type === "files")!;
-    const row = (data.rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.cells.title === `Strand ${stamp}`)!;
+    const row = (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === `Strand ${stamp}`)!;
     expect(row.cells[files.id]).toEqual([upload.url]);
     // The record shows the picture in its Files property; the page is gone from the tree.
     await expect(page.locator(`img[src^="${upload.url}"]`).first()).toBeVisible({ timeout: 20_000 });
@@ -145,13 +146,13 @@ test("the Import button picks files, one record each, on desktop and phones", as
   const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
   await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => r.cells.title).sort())
+    .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => r.cells.title).sort())
     .toEqual([`Quittung ${stamp}`, `Vertrag ${stamp}`]);
   // Each record's document shows its file too (#949): the picture as an
   // image, the PDF as its card – the same file as in the Files property.
   const data = await (await page.request.get(`/api/pages/${db}`)).json();
   const filesField = (data.database.fields as { id: string; type: string }[]).find((f) => f.type === "files")!;
-  for (const row of data.rows as { id: string; cells: Record<string, unknown> }[]) {
+  for (const row of data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]) {
     const [url] = row.cells[filesField.id] as string[];
     const html = String((await (await page.request.get(`/api/pages/${db}/rows/${row.id}`)).json()).html);
     expect(html).toMatch(new RegExp(row.cells.title === `Quittung ${stamp}` ? `<img[^>]+src="${url}"` : `data-pdf="${url}"`));

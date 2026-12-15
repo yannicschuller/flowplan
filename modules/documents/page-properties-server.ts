@@ -27,6 +27,7 @@ import { pageTagsTable } from "@/modules/platform/db-schema/page-tags";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { usersTable } from "@/modules/platform/db-schema/users";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // The SQL dialect of this instance (modules/platform/db-driver/dialect.ts): the
 // synchronous functions below run on SQLite and, through the transitional
@@ -898,7 +899,7 @@ export const NOT_PROPERTIES = new Set([
 // the whole vault, modules/import-export/frontmatter-types.ts, #598). `consumed` lists the
 // keys taken.
 export async function frontmatterMeta(
-  data: Record<string, unknown>,
+  data: Record<string, JsonValue | undefined>,
   workspaceId: string,
   people: (name: string) => string | undefined,
   options: { createDefinitions?: boolean; spaceId?: string | null; hints?: PropertyHints } = {},
@@ -1029,7 +1030,7 @@ export async function memberByName(workspaceId: string) {
 
 // Git export: a file changed in the repository brings its tags and values
 // back – they replace the page's (as its aliases do). True when they changed.
-export async function syncMetaFromFrontmatter(user: Identity, page: Page, data: Record<string, unknown>): Promise<boolean> {
+export async function syncMetaFromFrontmatter(user: Identity, page: Page, data: Record<string, JsonValue | undefined>): Promise<boolean> {
   if (await isEncryptedPage(page)) return false;
   const before = JSON.stringify(await portableMeta(page.id) ?? {});
   const { meta } = await frontmatterMeta(data, page.workspace_id, await memberByName(page.workspace_id), { spaceId: page.space_id });

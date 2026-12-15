@@ -10,13 +10,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as Y from "yjs";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const NATIVE = "$blocksuite:internal:native$";
-export type Delta = { insert: string; attributes?: Record<string, unknown> }[];
+export type Delta = { insert: string; attributes?: Record<string, JsonValue | undefined> }[];
 // Markers for values that are not plain Y.Maps.
 export const text = (delta: Delta | string) => ({ $text: typeof delta === "string" ? [{ insert: delta }] : delta });
-export const boxed = (value: unknown) => ({ $boxed: value });
-export const raw = (value: unknown) => ({ $raw: value });
+export const boxed = (value: JsonValue) => ({ $boxed: value });
+export const raw = (value: JsonValue) => ({ $raw: value });
 
 function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
   if (value && typeof value === "object" && "$text" in value) {
@@ -48,7 +49,7 @@ function pushValue(array: Y.Array<unknown>, value: unknown) {
   } else array.push([value]);
 }
 
-export type BlockSpec = { id: string; flavour: string; props?: Record<string, unknown>; children?: BlockSpec[]; flat?: boolean };
+export type BlockSpec = { id: string; flavour: string; props?: Record<string, JsonValue | undefined>; children?: BlockSpec[]; flat?: boolean };
 // A document's Y.Doc from a block tree (affine:page at the top).
 export function docOf(id: string, root: BlockSpec) {
   const doc = new Y.Doc({ guid: id });
@@ -75,7 +76,7 @@ export function docOf(id: string, root: BlockSpec) {
   return doc;
 }
 // The document with the given notes (and surface) as AFFiNE creates it.
-export function page(id: string, title: string, notes: BlockSpec[], surface?: { elements?: Record<string, unknown>; children?: BlockSpec[] }) {
+export function page(id: string, title: string, notes: BlockSpec[], surface?: { elements?: Record<string, JsonValue | undefined>; children?: BlockSpec[] }) {
   return docOf(id, {
     id: `${id}-page`,
     flavour: "affine:page",
@@ -88,14 +89,14 @@ export function page(id: string, title: string, notes: BlockSpec[], surface?: { 
 }
 let counter = 0;
 export const uid = (prefix = "b") => `${prefix}${++counter}`;
-export const note = (children: BlockSpec[], props: Record<string, unknown> = {}): BlockSpec => ({
+export const note = (children: BlockSpec[], props: Record<string, JsonValue | undefined> = {}): BlockSpec => ({
   id: uid("note"),
   flavour: "affine:note",
   props: { xywh: "[0,0,800,400]", background: "--affine-note-background-white", index: "a0", displayMode: "both", ...props },
   children,
 });
 export const para = (delta: Delta | string, type = "text", children: BlockSpec[] = []): BlockSpec => ({ id: uid("p"), flavour: "affine:paragraph", props: { type, text: text(delta) }, children });
-export const list = (type: string, delta: Delta | string, extra: Record<string, unknown> = {}, children: BlockSpec[] = []): BlockSpec => ({
+export const list = (type: string, delta: Delta | string, extra: Record<string, JsonValue | undefined> = {}, children: BlockSpec[] = []): BlockSpec => ({
   id: uid("l"),
   flavour: "affine:list",
   props: { type, text: text(delta), checked: false, ...extra },
@@ -109,13 +110,13 @@ export type Workspace = {
   tags?: { id: string; value: string; color?: string }[];
   collections?: unknown[];
   folders?: { id: string; parentId: string | null; type: string; data: string; index: string }[];
-  docProperties?: Record<string, Record<string, unknown>>;
+  docProperties?: Record<string, Record<string, JsonValue | undefined>>;
   // Property definitions (table docCustomPropertyInfo) by id.
-  propertyInfo?: Record<string, Record<string, unknown>>;
+  propertyInfo?: Record<string, Record<string, JsonValue | undefined>>;
   // Icons (table explorerIcon) by "doc:<id>", "folder:<id>", "collection:<id>".
-  icons?: Record<string, Record<string, unknown>>;
+  icons?: Record<string, Record<string, JsonValue | undefined>>;
   // Older workspaces: map "affine:workspace-properties" of the root document.
-  legacyProperties?: Record<string, unknown>;
+  legacyProperties?: Record<string, JsonValue | undefined>;
   favorites?: string[];
   blobs?: { key: string; data: Buffer; mime: string }[];
   // Extra documents by doc_id (for broken data in tests).
@@ -141,7 +142,7 @@ export function rootDoc(ws: Workspace) {
   }
   return doc;
 }
-function table(rows: Record<string, Record<string, unknown>>) {
+function table(rows: Record<string, Record<string, JsonValue | undefined>>) {
   const doc = new Y.Doc();
   for (const [key, row] of Object.entries(rows)) {
     const map = doc.getMap<unknown>(key);

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { localeTag, pickLocale, textLocale, translate, weekStart } from "../modules/i18n/i18n";
 import { offeredLocalesOnly } from "./helpers/offered-locales";
+import type { JsonValue } from "../modules/shared/json-value";
 
 test("the language: the reader's choice first, then the browser, Japanese otherwise; only ja and en", () =>
   offeredLocalesOnly(() => {
@@ -223,7 +224,7 @@ test("label helpers rendered in English carry no German words", async () => {
   const checkbox = { id: "c", name: "Done", type: "checkbox" as const };
   const person = { id: "p", name: "Owner", type: "person" as const };
   const relation = { id: "r", name: "Project", type: "relation" as const, relationPage: "x" };
-  const row = (cells: Record<string, unknown>) =>
+  const row = (cells: Record<string, JsonValue | undefined>) =>
     ({ id: "1", page_id: "p", cells, position: 0, created_at: "", updated_at: "" }) as import("../modules/shared/types").Row;
   for (const field of [select, checkbox, person, relation])
     for (const group of databaseGroups([row({ p: "ghost", r: "missing" })], field as import("../modules/shared/types").Field, {}, [], en))

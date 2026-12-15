@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #100: dragging a database record showed the grab cursor until it moved,
 // then the browser's arrow (Safari): records were dragged with the browser's
@@ -28,7 +29,7 @@ async function fixture(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const database = async (title: string, views: Record<string, unknown>[]) => {
+  const database = async (title: string, views: Record<string, JsonValue | undefined>[]) => {
     const p = await command({
       action: "page.create",
       workspaceId: boot.workspace.id,
@@ -60,7 +61,7 @@ async function fixture(page: Page) {
         ).id,
       );
     const read = async () => (await (await page.request.get(`/api/pages/${p.id}`)).json()) as {
-      rows: { id: string; cells: Record<string, unknown> }[];
+      rows: { id: string; cells: Record<string, JsonValue | undefined> }[];
     };
     return { id: createdResult(p).id, rows, read };
   };

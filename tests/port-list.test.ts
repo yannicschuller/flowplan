@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeFile, attribute, forkPathOf, parseFiles, parseHunks } from "../.claude/skills/sync-upstream/port-list.mjs";
+import type { JsonValue } from "../modules/shared/json-value";
 
 type Item = { category: string; declaration?: string; kind?: string; to?: string; note?: string; derived?: boolean; diff?: string; hint?: { to: string; reasons: string[] }[] };
 
@@ -94,7 +95,7 @@ const forkNames = (overrides: Record<string, string | null> = {}) => ({
     return parsed.has(p) ? namesIn(parsed.get(p)) : null;
   },
 });
-const analyze = (extra: Record<string, unknown> = {}): Item[] =>
+const analyze = (extra: Record<string, JsonValue | undefined> = {}): Item[] =>
   analyzeFile({ file: "lib/journal-extras.ts", status: "M", forkFile: FROM, baseDecls: parsed.get("base"), tipDecls: parsed.get("tip"), hunks, fork: forkNames(), redirects: REDIRECTS, ...extra });
 const byName = (items: Item[]): Record<string, Item> => Object.fromEntries(items.map((i) => [i.declaration, i]));
 
@@ -683,7 +684,7 @@ const CSS_TIP = lines(
 );
 const CSS_FILE = "modules/viewers/ui/html-viewer.css";
 const cssHunks = diffOf(CSS_FILE, CSS_BASE, CSS_TIP);
-const analyzeCss = (extra: Record<string, unknown> = {}): Item[] =>
+const analyzeCss = (extra: Record<string, JsonValue | undefined> = {}): Item[] =>
   analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(CSS_BASE), tipRules: cssRulesOf(CSS_TIP), hunks: cssHunks, forkExists: true, ...extra });
 const VIEWER_TSX = "modules/viewers/ui/html-viewer.tsx";
 
@@ -797,7 +798,7 @@ test("an upstream CSS diff from history (acb701a7, content-manager.css)", { skip
 });
 
 // Review findings on the CSS classification (2026-12-09).
-const cssCase = (base: string, tip: string, extra: Record<string, unknown> = {}) =>
+const cssCase = (base: string, tip: string, extra: Record<string, JsonValue | undefined> = {}) =>
   analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(base), tipRules: cssRulesOf(tip), hunks: diffOf(CSS_FILE, base, tip), forkExists: true, ...extra }) as Item[];
 
 test("shared class tokens flag scoped selectors without matching longer class names", () => {

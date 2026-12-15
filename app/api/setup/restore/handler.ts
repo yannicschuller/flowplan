@@ -28,6 +28,7 @@ import {
   startRemoteRestore,
   uploadTarget,
 } from "@/modules/admin/setup-restore";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (e: unknown) => {
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
     await checkOrigin(req);
     await guard(req);
     if ((req.headers.get("content-type") || "").startsWith("application/json")) {
-      const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+      const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
       const action = z.enum(["probe-sftp", "s3", "sftp"]).parse(body.action);
       if (action === "probe-sftp") return Response.json(await probeSftp(body.target), { headers });
       return Response.json({ progress: startRemoteRestore(action, body.target, body.key) }, { headers });

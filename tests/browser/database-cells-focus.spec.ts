@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { Field, View } from "../../modules/shared/types";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Database fixes of #710–#719: the title cannot be hidden, a table cell's
 // editor takes the focus and closes cleanly, the file upload in a cell is a
@@ -37,7 +38,7 @@ async function setup(page: Page, name: string, fields: Field[], views?: View[], 
     fields,
     views: views ?? [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
-  const rows = async () => (await read()).rows as { id: string; cells: Record<string, unknown> }[];
+  const rows = async () => (await read()).rows as { id: string; cells: Record<string, JsonValue | undefined> }[];
   return { boot, db, command, read, rows };
 }
 

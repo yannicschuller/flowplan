@@ -6,6 +6,7 @@
 // where the frame is drawn. Pure, for the tests.
 import { imageToScreen } from "./image-markup-view";
 import type { FrameView } from "@/modules/shared/pinch-zoom";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type Point = [number, number];
 export type Shape =
@@ -41,7 +42,7 @@ export const textSize = (mark: Extract<Shape, { type: "text" }>, unit: number) =
 // A stored marking that can be drawn and edited (anything else is dropped).
 export function validShape(value: unknown): value is Shape {
   if (!value || typeof value !== "object") return false;
-  const s = value as Record<string, unknown>;
+  const s = value as Record<string, JsonValue | undefined>;
   if (typeof s.color !== "string" || !Number.isFinite(s.width)) return false;
   if (s.type === "pen" || s.type === "marker") return Array.isArray(s.points) && s.points.length > 0 && s.points.every(isPoint);
   if (s.type === "arrow" || s.type === "rect" || s.type === "ellipse") return isPoint(s.from) && isPoint(s.to);

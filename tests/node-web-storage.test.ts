@@ -4,9 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { quietUnconfiguredLocalStorage, storageFileGiven } from "../modules/platform/node-web-storage";
 
+type StorageHolder = { localStorage?: unknown };
 const nodeLike = () => {
   let reads = 0;
-  const target: Record<string, unknown> = {};
+  const target: StorageHolder = {};
   Object.defineProperty(target, "localStorage", {
     configurable: true,
     enumerable: true,

@@ -14,6 +14,7 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import { tcpAddress } from "./helpers/tcp-address";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clips-"));
 delete process.env.CALLS_WHISPER_URL;
@@ -35,7 +36,7 @@ async function account(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, unknown>;
+const act = async <Input extends { action: string }>(as: Identity, input: Input) => (await api.command(as, input)) as Record<string, JsonValue | undefined>;
 const status = async <Result>(fn: () => Result) => {
   try {
     await fn();

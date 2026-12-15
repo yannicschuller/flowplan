@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #394 and #395: calmer arrows (transparent over bars, orthogonal, focus on
 // hover, removing a link with undo, hiding them), shift modes with one undo
@@ -11,7 +12,7 @@ async function settings(scope: Page | Locator) {
   return scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true });
 }
 
-async function fixture(page: Page, name: string, timeline: Record<string, unknown>) {
+async function fixture(page: Page, name: string, timeline: Record<string, JsonValue | undefined>) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -47,7 +48,7 @@ async function fixture(page: Page, name: string, timeline: Record<string, unknow
       },
     ],
   });
-  const row = (title: string, start: string | null, end: string | null, more: Record<string, unknown> = {}) =>
+  const row = (title: string, start: string | null, end: string | null, more: Record<string, JsonValue | undefined> = {}) =>
     command({ action: "row.create", pageId: p.id, cells: { title, start, end, ...more } });
   const period = async (id: string) => {
     const r = (await read()).rows.find((x: { id: string }) => x.id === id);

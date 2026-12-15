@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as Y from "yjs";
 import { boardView } from "./whiteboard-ui";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The dark whiteboard canvas (#399): in dark mode the canvas is dark by
 // default – a black stroke shows light, a yellow note toned down with
@@ -30,7 +31,7 @@ async function setup(page: Page) {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const before = Y.encodeStateVector(ydoc);
-  const add = (props: Record<string, unknown>) => {
+  const add = (props: Record<string, JsonValue | undefined>) => {
     const map = new Y.Map<unknown>();
     for (const [k, v] of Object.entries(props)) map.set(k, v);
     ydoc.getMap("items").set(randomUUID(), map);

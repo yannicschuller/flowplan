@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // "Aufgabe erstellen" (#380): a rule set up in the editor writes a task
 // into the record's document (it shows in "Meine Aufgaben") and another
@@ -89,7 +90,7 @@ test("rules create tasks in the record and in a task database", async ({ page },
   // The rules at work.
   const row = await command({ action: "row.create", pageId: tickets, cells: { title: `Drucker ${stamp}`, status: "Offen" } });
   const read = async (pageId: string) => (await page.request.get(`/api/pages/${pageId}`)).json();
-  const task = (await read(todos)).rows.find((r: { cells: Record<string, unknown> }) => r.cells.title === `Prüfen: Drucker ${stamp}`);
+  const task = (await read(todos)).rows.find((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.title === `Prüfen: Drucker ${stamp}`);
   expect(task, "the task record").toBeTruthy();
   expect(task.cells.prio).toBe("Hoch");
   expect(task.cells.who).toBe(boot.user.id);

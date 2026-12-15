@@ -19,6 +19,7 @@ import { SettingsDialog, SettingsGroup, SettingsRow, SettingsSection, type Setti
 import { localeTag } from "@/modules/i18n/i18n";
 import { dayLabel } from "@/modules/documents/page-verification";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Filter = "stale" | "unowned" | "overdue" | "archived";
 type Item = {
@@ -42,7 +43,7 @@ type Item = {
 };
 type Answer = { items: Item[]; total: number; next: number | null; capped?: boolean };
 type Member = { id: string; name: string; guest?: number; disabled?: number };
-type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
+type Act = (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 
 export default function ContentManager({
   workspaceId,
@@ -131,7 +132,7 @@ export default function ContentManager({
       return copy;
     });
   const pagesLabel = (n: number) => (n === 1 ? t("1 Seite", "1 page") : t(`${n} Seiten`, `${n} pages`));
-  const bulk = async (operation: "archive" | "unarchive" | "owner" | "review", extra: Record<string, unknown> = {}, ids?: string[]) => {
+  const bulk = async (operation: "archive" | "unarchive" | "owner" | "review", extra: Record<string, JsonValue | undefined> = {}, ids?: string[]) => {
     const target = ids || [...selected];
     if (!target.length) return;
     setBusy(true);

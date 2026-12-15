@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Features a spec switches on in the demo's workspace (chat, calls,
 // scheduling … – off until its owners switch them on, #836/#951): the specs
@@ -12,7 +13,7 @@ export async function switchOn(owner: APIRequestContext, workspaceId: string, mo
   const boot = await (await owner.get("/api/bootstrap")).json();
   expect(boot.workspace.id, "the owner's request must show the workspace").toBe(workspaceId);
   const wasOff: string[] = boot.modules?.workspaceOff ?? [];
-  const command = async (request: APIRequestContext, data: Record<string, unknown>) => {
+  const command = async (request: APIRequestContext, data: Record<string, JsonValue | undefined>) => {
     const r = await request.post("/api/command", { data: { action: "workspace.modules", workspaceId, ...data }, headers: { origin } });
     expect(r.ok(), await r.text()).toBe(true);
   };

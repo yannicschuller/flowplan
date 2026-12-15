@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Issue #370 (report in the iPhone app): offline, a new record of a database
 // took its properties, but its content stayed "Loading …" with "This record
@@ -49,7 +50,7 @@ async function newRecord(page: Page, entry: ReturnType<Page["getByRole"]>, name:
 }
 const rowOf = async (page: Page, dbId: string, name: string) => {
   const data = await (await page.request.get(`/api/pages/${dbId}`)).json();
-  return (data.rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.cells.title === name);
+  return (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === name);
 };
 
 test("offline: a new record opens with an empty document; its text and title reach the server once online (#370)", async ({ page, context }, info) => {

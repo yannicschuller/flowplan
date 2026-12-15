@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 type KeyboardViewport = { height: number | null; offsetTop: number };
 
@@ -11,7 +12,7 @@ type KeyboardViewport = { height: number | null; offsetTop: number };
 // highlighted option; without a match "„…“ anlegen" adds the option to the
 // property and sets it at once. A multi-select stays open for more;
 // readers cannot change or create anything.
-async function setup(page: Page, title: string, initial: Record<string, unknown> = {}) {
+async function setup(page: Page, title: string, initial: Record<string, JsonValue | undefined> = {}) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
@@ -36,7 +37,7 @@ async function setup(page: Page, title: string, initial: Record<string, unknown>
   });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Birnen", ...initial } });
   const data = async () => read(db.id);
-  const cells = async () => ((await data()).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row.id)?.cells ?? {};
+  const cells = async () => ((await data()).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === row.id)?.cells ?? {};
   const options = async (field: string) => ((await data()).database.fields as { id: string; options?: string[] }[]).find((f) => f.id === field)?.options;
   return { origin, boot, db, row, command, cells, options };
 }

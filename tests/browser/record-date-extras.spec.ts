@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The recurrence and the repeating task below a record's first date (#521):
 // a documents database (empty properties hidden, no done rule) shows
 // neither until the empty properties are shown, and never the repeating
 // task; a task database (a status with a done option) offers it.
-async function database(page: Page, title: string, fields: Record<string, unknown>[], hideEmpty: boolean) {
+async function database(page: Page, title: string, fields: Record<string, JsonValue | undefined>[], hideEmpty: boolean) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });

@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 // The document list (#1010, modules/app-shell/ui/document-list.tsx): an optional
 // column between the sidebar's tree and the page that lists the pages of
 // one place – a space, or a page with sub-pages – chosen in the tree. The
@@ -139,7 +140,7 @@ export function docListPrefsOf(value: unknown): DocListPrefs {
     }
   }
   if (!data || typeof data !== "object") return { ...DOCLIST_DEFAULT_PREFS };
-  const d = data as Record<string, unknown>;
+  const d = data as Record<string, JsonValue | undefined>;
   return {
     by: d.by === "title" ? "title" : "updated",
     dir: d.dir === "asc" ? "asc" : d.dir === "desc" ? "desc" : d.by === "title" ? "asc" : "desc",

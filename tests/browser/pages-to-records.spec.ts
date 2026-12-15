@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Several selected pages dragged onto a database in the sidebar (#926):
 // all of them go, after one confirmation that sums up what changes, and
@@ -53,7 +54,7 @@ test("two selected pages dragged onto a database become two records", async ({ p
   await expect
     .poll(async () => {
       const data = await (await page.request.get(`/api/pages/${database}`)).json();
-      return (data.rows as { cells: Record<string, unknown> }[]).map((r) => String(Object.values(r.cells)[0] ?? "")).sort();
+      return (data.rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => String(Object.values(r.cells)[0] ?? "")).sort();
     })
     .toEqual(expect.arrayContaining([`Erste ${stamp}`, `Zweite ${stamp}`]));
   const after = await (await page.request.get("/api/bootstrap")).json();

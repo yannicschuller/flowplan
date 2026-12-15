@@ -10,6 +10,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { searchView, viewTabs } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const dataDir = process.env.FLOWPLAN_DATA_DIR;
@@ -147,7 +148,7 @@ test("another tab gets only what changed", async ({ browser, page }) => {
       if (url.pathname !== `/api/pages/${db.id}` || !url.searchParams.has("rowsSince") || r.status() !== 200) return;
       deltas.push({ url: r.url(), body: await r.json().catch(() => ({})) });
     });
-    const rows = (await (await page.request.get(`/api/pages/${db.id}`)).json()).rows as { id: string; version: number; cells: Record<string, unknown> }[];
+    const rows = (await (await page.request.get(`/api/pages/${db.id}`)).json()).rows as { id: string; version: number; cells: Record<string, JsonValue | undefined> }[];
     const target = rows.find((r) => r.cells.title === "Zeile 005")!;
     // Changed in the first tab's session.
     await db.command({ action: "row.update", pageId: db.id, rowId: target.id, version: target.version, cells: { ...target.cells, title: "Zeile 005 neu" } });

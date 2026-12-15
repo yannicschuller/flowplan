@@ -7,6 +7,7 @@ import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import * as Y from "yjs";
 import { tcpAddress } from "../helpers/tcp-address";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 keepInstanceAi();
 
@@ -261,7 +262,7 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     await expect(wb.locator(".wb-sticky")).toHaveCount(4);
     await expect(demoBoard.locator(".wb-row-card")).toHaveCount(2, { timeout: 15_000 });
     await expect(demoBoard.locator(".wb-row-card", { hasText: "Tests sind langsam" })).toBeVisible({ timeout: 15_000 });
-    const rows = (await (await ada.page.request.get(`/api/pages/${db.id}`)).json()).rows as { cells: Record<string, unknown> }[];
+    const rows = (await (await ada.page.request.get(`/api/pages/${db.id}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[];
     const made = rows.filter((r) => ["Tests sind langsam", "Builds dauern zu lange"].includes(String(r.cells.title)));
     expect(made).toHaveLength(2);
     for (const row of made) expect(row.cells).toMatchObject({ priority: "Hoch", assignee: ada.uid });

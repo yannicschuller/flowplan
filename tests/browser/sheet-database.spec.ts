@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Spreadsheets as databases (#779): a database's import takes an .xlsx and
 // asks which sheet; the spreadsheet viewer's "Als Datenbank" makes a new
@@ -93,7 +94,7 @@ test("an .xlsx into a database: the sheet asked for, its rows as records", async
   await mapping.getByRole("button", { name: "Importieren" }).click();
   await expect(mapping).toBeHidden();
   const rows = async () =>
-    ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, unknown> }[])
+    ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[])
       .map((r) => [r.cells[title.id], r.cells.betrag, r.cells.datum])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   await expect.poll(rows).toEqual([
@@ -166,7 +167,7 @@ test("the viewer's Als Datenbank: the shown sheet as a new database next to the 
     ["Umsatz", "number"],
     ["Datum", "date"],
   ]);
-  expect((data.rows as { cells: Record<string, unknown> }[]).map((r) => [r.cells.title, r.cells.f1, r.cells.f2]).sort()).toEqual([
+  expect((data.rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => [r.cells.title, r.cells.f1, r.cells.f2]).sort()).toEqual([
     ["Ost", 77, "2026-11-20"],
     ["West", 154, "2026-11-21"],
   ]);

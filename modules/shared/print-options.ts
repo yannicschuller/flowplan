@@ -8,6 +8,7 @@
 // no database – the dialog (modules/import-export/ui/print-dialog.tsx), the print copy
 // (modules/ui/ui/print-page.ts), the server's print view and the tests use it.
 import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export const PAPER_SIZES = ["auto", "a4", "letter"] as const;
 export const TITLE_SIZES = ["small", "normal", "large"] as const;
@@ -66,7 +67,7 @@ export function printOptionsOf(value: unknown): PrintOptions {
   if (!value || typeof value !== "object") return out;
   const shape = printOptionsSchema.shape;
   for (const key of Object.keys(shape) as (keyof PrintOptions)[]) {
-    const parsed = shape[key].safeParse((value as Record<string, unknown>)[key]);
+    const parsed = shape[key].safeParse((value as Record<string, JsonValue | undefined>)[key]);
     if (parsed.success) Object.assign(out, { [key]: parsed.data });
   }
   return out;

@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Field } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notion-export-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -30,7 +31,7 @@ await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, 
 const owner: Identity = { id: uid, name: "Pilot", email: "pilot@example.test", disabled: 0, created_at: "", groups: [], isAdmin: false };
 const wid = await createWorkspace(owner.id, "Pilot workspace");
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!;
-const create = async (title: string, extra: Record<string, unknown> = {}) =>
+const create = async (title: string, extra: Record<string, JsonValue | undefined> = {}) =>
   (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space.id, title, ...extra })) as { id: string };
 
 const guide = await create("Guide");

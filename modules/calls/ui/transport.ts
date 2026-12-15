@@ -18,7 +18,7 @@ export type TransportPeer = { id: string; speaker: boolean; camStream?: string; 
 // What the mesh sends through the server's relay (modules/calls/signal.ts).
 export type MeshSignal =
   | { kind: "offer" | "answer"; to: string; sdp: string }
-  | { kind: "ice"; to: string; candidate: RTCIceCandidateInit | null }
+  | { kind: "ice"; to: string; candidate: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null }
   | { kind: "bye"; to: string };
 
 export interface CallTransport {

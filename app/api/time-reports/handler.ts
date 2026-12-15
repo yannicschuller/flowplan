@@ -10,6 +10,7 @@ import { withRequestLocale } from "@/modules/platform/content-locale";
 import { requireModule } from "@/modules/feature-modules/instance-modules";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { setBilling, setCurrency, setRate, timeReportCsv, timeReportData } from "@/modules/timetracking/time-reports";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 function failure(e: unknown) {
   if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
@@ -54,7 +55,7 @@ export const POST = withRequestLocale(
       const body = (await readJsonLimited(req, 1_000_000).catch((e) => {
         if (e instanceof HttpError) throw e;
         return {};
-      })) as Record<string, unknown>;
+      })) as Record<string, JsonValue | undefined>;
       if (body.action === "billing") return Response.json(await setBilling(user, body));
       if (body.action === "rate") return Response.json({ rates: await setRate(user, body) });
       if (body.action === "currency") return Response.json(await setCurrency(user, body));

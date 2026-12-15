@@ -1,4 +1,5 @@
 import { formatTimestamp } from "./format-timestamp";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // 1 → "①" … 50 → "㊿", beyond that "(51)". Only the fallback of chips
 // stored with a number whose segment is gone.
@@ -33,7 +34,7 @@ export function citeAria(label: string, text: string | null | undefined, source:
 // The segments of a meeting block by id (a ProseMirror node or anything
 // with `descendants`): what its chips point at.
 export type CitedSegment = { start: number; text: string };
-type Walkable = { descendants: (f: (node: { type: { name: string }; attrs: Record<string, unknown>; textContent: string }) => boolean | void) => void };
+type Walkable = { descendants: (f: (node: { type: { name: string }; attrs: Record<string, JsonValue | undefined>; textContent: string }) => boolean | void) => void };
 export function meetingSegmentIndex(meeting: Walkable) {
   const index = new Map<string, CitedSegment>();
   meeting.descendants((node) => {

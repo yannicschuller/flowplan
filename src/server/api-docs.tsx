@@ -2,11 +2,12 @@ import { currentUser } from "@/modules/auth/auth"
 import { serverT } from "@/modules/auth/i18n-server"
 import { apiDocsAllowed } from "@/modules/admin/instance-disclosure"
 import { openApiDocument } from "@/modules/api/openapi"
+import type { JsonValue } from "@/modules/shared/json-value"
 
 // Human-readable view of the OpenAPI document (modules/api/openapi.ts): every path
 // with its parameters, bodies and answers, then the schemas. Rendered on
 // the server without scripts, so it works everywhere the JSON does.
-type Json = Record<string, unknown>
+type Json = Record<string, JsonValue | undefined>
 type Schemas = Record<string, Json>
 
 export async function generateMetadata() {

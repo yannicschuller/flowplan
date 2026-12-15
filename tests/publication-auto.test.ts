@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-publication-auto-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { id, run, one, all } = await import("../modules/platform/db");
@@ -27,7 +28,7 @@ const owner = await user("owner"),
   boot = await bootstrap(owner, wid),
   space = boot.spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, colleague.id, "editor");
-const create = async (who: Identity, title: string, parentId?: string | null, extra: Record<string, unknown> = {}) =>
+const create = async (who: Identity, title: string, parentId?: string | null, extra: Record<string, JsonValue | undefined> = {}) =>
   createdResult(await command(who, { action: "page.create", workspaceId: wid, spaceId: space, title, parentId, ...extra })).id;
 const publish = async (pageId: string, autoChildren: boolean, includeChildren = true) =>
   await command(owner, { action: "page.publish", pageId, enabled: true, includeChildren, autoChildren });

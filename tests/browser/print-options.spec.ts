@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -6,7 +7,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // page break block (#216). Nothing is really printed: the print frame's
 // print() is replaced as soon as the frame is there, and the test reads the
 // copy inside it.
-async function openPage(page: Page, patch: Record<string, unknown> = {}) {
+async function openPage(page: Page, patch: Record<string, JsonValue | undefined> = {}) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   // A fresh start: no remembered choice.

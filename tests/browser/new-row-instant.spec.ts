@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #608: "Neue Zeile" opens the new record at once – with the id the browser
 // chose – instead of after the server's answer (1–2 s on a slow line).
@@ -25,7 +26,7 @@ async function setup(page: Page, name: string) {
   }));
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
   const titleId = (await read()).database.fields[0].id as string;
-  const titles = async () => (await read()).rows.map((r: { cells: Record<string, unknown> }) => r.cells[titleId] ?? null);
+  const titles = async () => (await read()).rows.map((r: { cells: Record<string, JsonValue | undefined> }) => r.cells[titleId] ?? null);
   await page.goto(`/#page=${db.id}`);
   const skip = page.getByRole("dialog").getByRole("button", { name: "Überspringen" });
   if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();

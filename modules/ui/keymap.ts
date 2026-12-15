@@ -16,6 +16,7 @@
 // SEQUENCE_TIMEOUT_MS; like any combination without Ctrl, ⌘ or Alt, a
 // sequence of bare keys never counts while typing.
 import { SHORTCUT_ACTIONS, type ShortcutAction, DIGIT_ACTIONS, type DigitAction, type AnyShortcut, type KeymapOverrides } from "@/modules/shared/shortcut-actions";
+import type { JsonValue } from "@/modules/shared/json-value";
 export { SHORTCUT_ACTIONS, type ShortcutAction, DIGIT_ACTIONS, type DigitAction, type AnyShortcut, type KeymapOverrides } from "@/modules/shared/shortcut-actions";
 import { appleOS, currentOS } from "@/modules/shared/device-os";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -416,7 +417,7 @@ export function cleanOverrides(input: unknown): KeymapOverrides {
   const out: KeymapOverrides = {};
   if (!input || typeof input !== "object" || Array.isArray(input)) return out;
   for (const action of ALL_SHORTCUTS) {
-    const value = (input as Record<string, unknown>)[action];
+    const value = (input as Record<string, JsonValue | undefined>)[action];
     if (!Array.isArray(value)) continue;
     const combos = [...new Set(value.flatMap((c) => (typeof c === "string" ? normalizeFor(action, c) ?? [] : [])))].slice(0, MAX_COMBOS);
     if (combos.join("|") === DEFAULT_KEYMAP[action].join("|")) continue;

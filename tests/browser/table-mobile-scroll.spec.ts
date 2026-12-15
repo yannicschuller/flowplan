@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame, animationsDone } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #98: on a phone a database table whose first column was wider than the
 // screen did not scroll sideways – the pinned column covered all of it, so
@@ -23,7 +24,7 @@ async function fixture(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const database = async (title: string, view: Record<string, unknown>) => {
+  const database = async (title: string, view: Record<string, JsonValue | undefined>) => {
     const p = await command({
       action: "page.create",
       workspaceId: boot.workspace.id,

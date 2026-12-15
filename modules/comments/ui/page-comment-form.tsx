@@ -14,6 +14,7 @@ import type { Dropped } from "@/modules/files/dropped-files";
 import { commentReady, commentSendScope, plainCommentContent, type CommentNode } from "@/modules/document-model/comment-content";
 import { draftKey, draftSent, keyed } from "@/modules/platform/idempotency-key";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export default function PageCommentForm({
   pageId,
@@ -25,7 +26,7 @@ export default function PageCommentForm({
 }: {
   pageId: string;
   rowId?: string;
-  act: (body: Record<string, unknown>) => Promise<CommandAnswer>;
+  act: (body: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
   submitLabel?: string;
   // What was typed, dropped or pasted into the field before.
   initialText?: string;

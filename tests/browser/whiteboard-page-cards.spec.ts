@@ -6,6 +6,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import * as Y from "yjs";
 import { boardInsert } from "./whiteboard-ui";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.BOARD_PAGES_SHOTS || "test-results/board-pages";
@@ -92,7 +93,7 @@ test("a new page from the board, edited beside it, live on its card", async ({ p
   const stored = await (await page.request.get(`/api/pages/${board.id}`)).json();
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(stored.whiteboard.state, "base64"));
-  const elements = [...doc.getMap<Y.Map<unknown>>("items").entries()].map(([id, map]): Record<string, unknown> & { id: string } => ({ ...(map.toJSON() as Record<string, unknown>), id }));
+  const elements = [...doc.getMap<Y.Map<unknown>>("items").entries()].map(([id, map]): Record<string, JsonValue | undefined> & { id: string } => ({ ...(map.toJSON() as Record<string, JsonValue | undefined>), id }));
   const pageCard = elements.find((e) => e.type === "card" && e.pageId === pageId);
   expect(pageCard).toBeTruthy();
   const connector = elements.find((e) => e.type === "connector") as { from?: { id?: string }; to?: { id?: string } } | undefined;

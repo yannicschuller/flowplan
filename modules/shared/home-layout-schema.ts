@@ -10,6 +10,7 @@
 // saveSchema() is the strict check for what the browser sends.
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { homeWidgetKinds, type HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 import { DUE_RANGES } from "@/modules/shared/due-range";
 
@@ -285,8 +286,8 @@ function parseWidget(item: unknown): HomeWidget | null {
   const size = isOneOf(widgetSizes, w.size) ? w.size : defaultSizes[kind];
   // Keep the settings that are still valid, one by one.
   const schema: z.ZodObject<Record<string, z.ZodType>> = widgetConfigs[kind];
-  const source = w.config && typeof w.config === "object" ? (w.config as Record<string, unknown>) : {};
-  const kept: Record<string, unknown> = {};
+  const source = w.config && typeof w.config === "object" ? (w.config as Record<string, JsonValue | undefined>) : {};
+  const kept: Record<string, JsonValue | undefined> = {};
   for (const [key, field] of Object.entries(schema.shape))
     if (key in source && field.safeParse(source[key]).success) kept[key] = source[key];
   const config = schema.safeParse(kept);
@@ -295,10 +296,10 @@ function parseWidget(item: unknown): HomeWidget | null {
 function repairAppearance(raw: unknown): HomeAppearance {
   const out = appearanceDefaults();
   if (!raw || typeof raw !== "object") return out;
-  const shape: Record<string, z.ZodType> = appearanceSchema.shape;
-  for (const [key, field] of Object.entries(shape)) {
-    const parsed = field.safeParse((raw as Record<string, unknown>)[key]);
-    if (parsed.success) (out as Record<string, unknown>)[key] = parsed.data;
+  const appearanceFields = appearanceSchema.shape;
+  for (const key of Object.keys(appearanceFields) as (keyof HomeAppearance)[]) {
+    const parsed = appearanceFields[key].safeParse((raw as Record<string, JsonValue | undefined>)[key]);
+    if (parsed.success) (out as Record<keyof HomeAppearance, HomeAppearance[keyof HomeAppearance]>)[key] = parsed.data;
   }
   return out;
 }

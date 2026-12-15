@@ -1,6 +1,7 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Handwriting on flashcards (#812): a drawing block in a record's document
 // (drawn with the mouse on a desktop, a finger on a phone) is the card's
@@ -11,7 +12,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 type Point = { x: number; y: number };
 const strokes = (scope: Locator) => scope.locator(".ink-strokes > g[clip-path] > path:not(.ink-draft):not(.ink-lasso)");
 
-async function deck(page: Page, name: string, back: Record<string, unknown>, rows: Record<string, string>[]) {
+async function deck(page: Page, name: string, back: Record<string, JsonValue | undefined>, rows: Record<string, string>[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async <Input extends { action: string }>(data: Input) => {

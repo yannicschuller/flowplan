@@ -12,6 +12,7 @@ import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock, badgeColor, bad
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useEditorEditable, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
 import type { Editor } from "@tiptap/core";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const PageBlockView = dynamic(() => loadView(() => import("./page-blocks-view")), { ssr: false, loading: () => <div className="page-list-loading" aria-busy="true" /> });
 const StatusPopover = dynamic(() => import("./status-badge-popover"), { ssr: false });
@@ -27,7 +28,7 @@ const takeOpen = () => {
   return open;
 };
 // Changes an attribute of the node at its place (nothing while reading).
-function setAttrs({ editor, getPos, node }: NodeViewProps, attrs: Record<string, unknown>) {
+function setAttrs({ editor, getPos, node }: NodeViewProps, attrs: Record<string, JsonValue | undefined>) {
   const pos = typeof getPos === "function" ? getPos() : undefined;
   if (typeof pos !== "number" || !editor.isEditable) return;
   const at = editor.state.doc.nodeAt(pos);
@@ -110,7 +111,7 @@ function BadgeView(props: NodeViewProps) {
 }
 
 // A block or badge from the "/" menu (modules/screens/ui/editor.tsx), its settings open.
-export const insertPageBlock = (editor: Editor | null | undefined, content: Record<string, unknown>) => {
+export const insertPageBlock = (editor: Editor | null | undefined, content: Record<string, JsonValue | undefined>) => {
   if (!editor) return;
   openNextPageBlock();
   if (!editor.chain().focus().insertContent(content).run()) openNext = false;

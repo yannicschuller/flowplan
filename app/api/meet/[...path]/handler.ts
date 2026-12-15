@@ -41,6 +41,7 @@ import { guestLanding, guestLeaves, guestState, knock, requireGuest } from "@/mo
 import { guestCaptionChunk, guestCaptions, guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestShareOpen, guestSignal, guestStopRecording, guestVote } from "@/modules/calls/guest-call";
 // A first workspace copies the starter content, workflow pages included (modules/platform/workflow-page-hooks.ts).
 import "@/modules/workflows/store";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } };
@@ -126,7 +127,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     await checkOrigin(req);
     const address = limited(req);
     const path = ((await params).path ?? []).join("/");
-    const body = JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}") as Record<string, unknown>;
+    const body = JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}") as Record<string, JsonValue | undefined>;
     const auth = { t: body.t, guest: body.guest, key: body.key };
     const call = () => ({ callId: uuid.parse(body.call), clientId: uuid.parse(body.client) });
     switch (path) {

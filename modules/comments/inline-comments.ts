@@ -199,12 +199,26 @@ export async function inlineMentionCandidates(
   }
   return matches;
 }
+type CommentInput = { content?: unknown; body?: unknown };
+type InlineCommentInput = CommentInput & {
+  action?: unknown;
+  pageId?: unknown;
+  rowId?: unknown;
+  threadId?: unknown;
+  messageId?: unknown;
+  anchor?: unknown;
+  color?: unknown;
+  version?: unknown;
+  resolved?: unknown;
+  emoji?: unknown;
+  active?: unknown;
+};
 // The text and formatted content of a new or edited comment – also of page
 // and record comments (modules/api/api.ts comment.create): mentioned people must
 // still read the page, attachments and page mentions are checked
 // (modules/document-model/comment-extras.ts).
 export async function messageInput(
-  input: Record<string, unknown>,
+  input: CommentInput,
   page: Page,
   user: Identity,
   previous: CommentNode | null = null,
@@ -359,7 +373,7 @@ export async function syncCommentMoves(user: Identity, pageId: string, rowId: st
 }
 export async function inlineCommentCommand(
   user: Identity,
-  input: Record<string, unknown>,
+  input: InlineCommentInput,
 ) {
   const pageId = z.uuid().parse(input.pageId),
     rowId = input.rowId ? z.uuid().parse(input.rowId) : undefined;
