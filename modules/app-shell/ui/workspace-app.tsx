@@ -10,7 +10,6 @@ import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, ty
 import { setPageModeOverride } from "@/modules/document-model/read-mode";
 import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/modules/document-model/page-mode-client";
 import { foldAllSections } from "@/modules/ui/heading-folds";
-import { PAGES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/modules/settings-kit/settings-sections";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/modules/settings-kit/history-nav";
 import { usePaneScroll } from "@/modules/app-shell/pane-scroll";
@@ -276,7 +275,6 @@ import {
   OfflineNotice,
 } from "@/modules/ui/ui/ui";
 import { MovePageDialog } from "@/modules/documents/ui/move-page-dialog";
-import { MoveTargetPicker, searchHoldsEscape, touchInput } from "@/modules/documents/ui/move-target-picker";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/modules/document-model/meta-scope";
 import { JournalView, localDay, localZone } from "@/modules/journal/ui/journal-view";
@@ -477,6 +475,8 @@ import { TemplateGallery } from "./templates/template-gallery";
 import { VersionHistoryDialog } from "./version-history-dialog";
 import { NewSpaceDialog } from "./new-space-dialog";
 import { PageContextMenu } from "./page-context-menu";
+import { BulkMoveDialog } from "./page-selection/bulk-move-dialog";
+import { PageSelectionBar } from "./page-selection/page-selection-bar";
 // No record parents in the bootstrap: one empty list, so lookups over it
 // stay cached (modules/document-model/page-path.ts).
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
@@ -5151,78 +5151,19 @@ export default function WorkspaceApp({
               onFold={(fold) => foldGroup("collections", fold)}
             />
           )}
-          {(selecting || selectedPages.length > 0) && (
-            <div
-              className="page-selection-bar position-sticky top-fixed-40 z-3 [box-shadow:theme(--selection-bar-shadow)] flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)_theme(--spacing-fixed-8)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [font-size:var(--text-sm)]"
-              role="toolbar"
-              aria-label={t("Seitenauswahl", "Page selection")}
-            >
-              <span>{selectedPages.length} {t("ausgewählt", "selected")}</span>
-              {/* Two lines: the count and "Fertig", the actions below – in the
-                  narrow sidebar they wrapped into three uneven ones. */}
-              <button className="text-button page-selection-done" onClick={clearSelection}>
-                {t("Fertig", "Done")}
-              </button>
-              {tooManyPages && (
-                <p className="page-selection-limit basis-full m-[0] text-muted-foreground [font-size:var(--text-xs)]" role="status">
-                  {t(
-                    `Höchstens ${PAGES_BULK_MAX} Seiten auf einmal. Wähle weniger Seiten aus, um sie zu verschieben, zu duplizieren oder in den Papierkorb zu legen.`,
-                    `At most ${PAGES_BULK_MAX} pages at a time. Select fewer pages to move, duplicate or trash them.`,
-                  )}
-                </p>
-              )}
-              <div className="page-selection-actions basis-full flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)]">
-                <button
-                  className="text-button"
-                  disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => {
-                    setBulkTarget("");
-                    setBulkAsRecords(true);
-                    setBulkDialog("move");
-                  }}
-                >
-                  {t("Verschieben", "Move")}
-                </button>
-                <button
-                  className="text-button"
-                  disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => runWorkspaceAction(bulkPages("duplicate"))}
-                >
-                  {t("Duplizieren", "Duplicate")}
-                </button>
-                <button
-                  className="text-button danger"
-                  disabled={!selectedPages.length || bulkBusy || tooManyPages}
-                  onClick={() => setBulkDialog("delete")}
-                >
-                  {t("Papierkorb", "Trash")}
-                </button>
-                <Dropdown.Root modal={false}>
-                  <Dropdown.Trigger asChild>
-                    <button
-                      className="text-button"
-                      disabled={!selectedPages.length || bulkBusy}
-                      aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
-                      title={t("Weitere Aktionen", "More actions")}
-                    >
-                      <DotsThree size={16} />
-                    </button>
-                  </Dropdown.Trigger>
-                  <Dropdown.Portal>
-                    <Dropdown.Content
-                      className="dropdown"
-                      align="end"
-                      sideOffset={4}
-                      collisionPadding={safeCollisionPadding()}
-                      aria-label={t("Weitere Aktionen für die Auswahl", "More actions for the selection")}
-                    >
-                      {selectionMenuItems()}
-                    </Dropdown.Content>
-                  </Dropdown.Portal>
-                </Dropdown.Root>
-              </div>
-            </div>
-          )}
+          <PageSelectionBar
+            selecting={selecting}
+            selectedPages={selectedPages}
+            t={t}
+            clearSelection={clearSelection}
+            tooManyPages={tooManyPages}
+            bulkBusy={bulkBusy}
+            setBulkTarget={setBulkTarget}
+            setBulkAsRecords={setBulkAsRecords}
+            setBulkDialog={setBulkDialog}
+            bulkPages={bulkPages}
+            selectionMenuItems={selectionMenuItems}
+          />
           {branchPage && treeBranchView(branchPage)}
           {!branchPage && rootSpaces(boot.spaces)
             .filter((space) => spaceMatches(space.id))
@@ -7331,74 +7272,23 @@ export default function WorkspaceApp({
           onDone={refresh}
         />
       )}
-      <Modal sheet
-        open={bulkDialog === "move"}
-        onClose={() => setBulkDialog(null)}
-        title={t("Seiten verschieben", "Move pages")}
-        onEscapeKeyDown={searchHoldsEscape}
-        onOpenAutoFocus={(e) => {
-          // The search first on computers (#929); on touch the keyboard
-          // would cover the list.
-          if (touchInput()) return;
-          e.preventDefault();
-          bulkSearch.current?.focus();
-        }}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitBulkMove(bulkTarget);
-          }}
-        >
-          <MoveTargetPicker
-            options={bulkTargets}
-            value={bulkTarget}
-            onChange={setBulkTarget}
-            // Enter on a database chooses it first, so "Als Einträge" /
-            // "Als Unterseiten" can be seen; Enter again moves.
-            onConfirm={(v) => (v !== bulkTarget && activePages.some((p) => `page:${p.id}` === v && p.kind === "database") ? setBulkTarget(v) : submitBulkMove(v))}
-            workspaceId={boot.workspace.id}
-            label={t("Ziel suchen", "Search destination")}
-            inputRef={bulkSearch}
-          />
-          {bulkIntoDatabase && (
-            <fieldset className="bulk-move-as">
-              <legend>{t("In die Datenbank", "Into the database")}</legend>
-              <label className="checkbox-label">
-                <input type="radio" name="bulk-move-as" checked={bulkAsRecords} onChange={() => setBulkAsRecords(true)} />
-                {t("Als Einträge", "As records")}
-              </label>
-              <label className="checkbox-label">
-                <input type="radio" name="bulk-move-as" checked={!bulkAsRecords} onChange={() => setBulkAsRecords(false)} />
-                {t("Als Unterseiten", "As sub-pages")}
-              </label>
-            </fieldset>
-          )}
-          <p className="muted">
-            {bulkIntoDatabase && bulkAsRecords
-              ? t(
-                  `${selectedPages.length} Seiten werden Einträge der Datenbank. Was sich dabei ändert, siehst du im nächsten Schritt.`,
-                  `${selectedPages.length} pages become records of the database. The next step shows what changes.`,
-                )
-              : `${selectedPages.length} ${t("Seiten mit ihren Unterseiten verschieben.", "Move pages with their sub-pages.")}`}
-          </p>
-          <div className="modal-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => setBulkDialog(null)}
-            >
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button
-              className="button primary"
-              disabled={!bulkTarget || bulkBusy}
-            >
-              {t("Verschieben", "Move")}
-            </button>
-          </div>
-        </form>
-      </Modal>
+      <BulkMoveDialog
+        bulkDialog={bulkDialog}
+        setBulkDialog={setBulkDialog}
+        t={t}
+        bulkSearch={bulkSearch}
+        submitBulkMove={submitBulkMove}
+        bulkTarget={bulkTarget}
+        bulkTargets={bulkTargets}
+        setBulkTarget={setBulkTarget}
+        activePages={activePages}
+        boot={boot}
+        bulkIntoDatabase={bulkIntoDatabase}
+        bulkAsRecords={bulkAsRecords}
+        setBulkAsRecords={setBulkAsRecords}
+        selectedPages={selectedPages}
+        bulkBusy={bulkBusy}
+      />
       <Modal sheet
         open={bulkDialog === "delete"}
         onClose={() => setBulkDialog(null)}

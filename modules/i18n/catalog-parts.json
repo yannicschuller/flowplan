@@ -266,6 +266,14 @@
    "app-shell",
    "shared"
   ],
+  "modules/app-shell/ui/page-selection/bulk-move-dialog.tsx": [
+   "app-shell",
+   "shared"
+  ],
+  "modules/app-shell/ui/page-selection/page-selection-bar.tsx": [
+   "app-shell",
+   "shared"
+  ],
   "modules/app-shell/ui/page-selection/use-page-selection.tsx": [
    "app-shell",
    "shared"

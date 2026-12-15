@@ -33943,7 +33943,7 @@
         ".page-selection-bar"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -33954,7 +33954,7 @@
         ".page-selection-limit"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -33965,7 +33965,7 @@
         ".page-selection-actions"
       ],
       "to": [
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx"
       ],
       "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
       "inlineUtilities": true
@@ -77866,6 +77866,18 @@
         "modules/app-shell/ui/page-context-menu.tsx"
       ],
       "note": "Untangle (workspace-app): PageContextMenu owns the context menu of a page in the sidebar and the document list (open in a tab, a split, a window or the center, focus in the tree, favorite, share, duplicate, move, export, lock, delete, and the menu for several selected pages). Its JSX was moved verbatim out of WorkspaceApp, except that the tree branch is passed as branchId (branchRef.current read by WorkspaceApp) instead of the ref. Port upstream changes to that menu into this component."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/workspace-app.tsx",
+        "modules/app-shell/ui/page-selection/page-selection-bar.tsx",
+        "modules/app-shell/ui/page-selection/bulk-move-dialog.tsx"
+      ],
+      "note": "Untangle (workspace-app): PageSelectionBar owns the bar above the page tree while pages are selected (count, limit, move, delete, more actions) and BulkMoveDialog the dialog that moves the selected pages (target search, pages or database records). Their JSX was moved verbatim out of WorkspaceApp; WorkspaceApp passes the selection state as props. Port upstream changes to them into these components."
     }
   ]
 }
