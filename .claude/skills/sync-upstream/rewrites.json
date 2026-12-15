@@ -40047,7 +40047,7 @@
       ],
       "to": [
         "modules/app-shell/route-pending.ts",
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/navigation/use-address-navigation.ts"
       ],
       "note": "Queue the first Home click until the hydrated workspace can open it."
     },
@@ -76876,9 +76876,10 @@
         "modules/ui/ui/skeleton.tsx",
         "modules/ui/ui/ui.tsx",
         "modules/screens/ui/database-view.tsx",
-        "modules/app-shell/ui/workspace-app.tsx"
+        "modules/app-shell/ui/page-view/page-screen.tsx",
+        "modules/app-shell/ui/use-shell-commands.ts"
       ],
-      "note": "no-shape-in-symbol-names: ViewShape is SkeletonViewType, ViewShapeBody is ViewSkeletonBody, rememberViewShape is rememberViewType, viewShapeOf is lastViewTypeOf, and the private SHAPE_KEY, shapes and readShapes are VIEW_TYPE_KEY, viewTypesByPage and readViewTypes. The sessionStorage key string stays \"flowplan:view-shape\". Callers: modules/ui/ui/ui.tsx, modules/screens/ui/database-view.tsx, modules/app-shell/ui/workspace-app.tsx."
+      "note": "no-shape-in-symbol-names: ViewShape is SkeletonViewType, ViewShapeBody is ViewSkeletonBody, rememberViewShape is rememberViewType, viewShapeOf is lastViewTypeOf, and the private SHAPE_KEY, shapes and readShapes are VIEW_TYPE_KEY, viewTypesByPage and readViewTypes. The sessionStorage key string stays \"flowplan:view-shape\". Callers: modules/ui/ui/ui.tsx, modules/screens/ui/database-view.tsx, modules/app-shell/ui/page-view/page-screen.tsx, modules/app-shell/ui/use-shell-commands.ts."
     },
     {
       "from": "modules/ui/ui/ui.tsx",
