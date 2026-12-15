@@ -23,6 +23,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { TagSymbol } from "@/modules/document-model/ui/tag-symbol";
 import { placeAtCaret } from "@/modules/ui/caret-popover";
 import { popoverArea } from "@/modules/ui/ui/keyboard-area";
+import { useListOwner } from "@/modules/ui/ui/use-list-owner";
 import { TAG_MENTION, tagChoices, tagTriggerAt, type TagTrigger } from "@/modules/document-model/tag-mention";
 import type { PageTag } from "@/modules/document-model/page-properties";
 
@@ -210,6 +211,8 @@ function TagSuggestMenu({
     setMoved(false);
   }
   const chosen = Math.min(active, Math.max(0, count - 1));
+  // The editor keeps the focus and names the highlighted entry.
+  useListOwner(count ? controller.view?.dom : null, box, `${id}-${chosen}`);
   const pick = (index: number) => {
     const tag = matches[index];
     if (tag) {
@@ -285,8 +288,8 @@ function TagSuggestMenu({
       ref={box}
       className="fp-select-list fixed tag-suggest-list tag-mention-suggest"
       role="listbox"
+      id={`${id}-list`}
       aria-label={t("Passende Tags", "Matching tags")}
-      aria-activedescendant={`${id}-${chosen}`}
       aria-busy={busy || undefined}
       data-no-edge-swipe=""
       // Clicks and taps keep the caret (and the keyboard) in the text.

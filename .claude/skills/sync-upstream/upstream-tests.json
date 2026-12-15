@@ -2806,7 +2806,7 @@
     },
     "tests/browser/emoji-suggest.spec.ts": {
       "upstream": "df07c01d292d744e3dfd13c393d81588ac946d28",
-      "fork": "80117bbc4897c851d32ee415d056d018222de271"
+      "fork": "fe7ee6a9d8bf376585f0be700265d15f2e16f6a1"
     },
     "tests/browser/english-no-german.spec.ts": {
       "upstream": "7915aab560d3f00e37513f965a598509d51be8bd",
@@ -3574,7 +3574,7 @@
     },
     "tests/browser/page-blocks.spec.ts": {
       "upstream": "e639d93f89848c21691b3a5f9bfe9d6bb2323395",
-      "fork": "7ab621c7a4051f432c149ae21349a8214a313328"
+      "fork": "16fee3048b76015ca51ffdc0dc79dce3e6a75da3"
     },
     "tests/browser/page-chip-atomic.spec.ts": {
       "upstream": "2fb9f6e7521bca994254034454d28122fb88ad90",
@@ -4078,7 +4078,7 @@
     },
     "tests/browser/slash-menu.spec.ts": {
       "upstream": "f1fcad5f6a2e41dca416e08d5acc4fe2793f3b1d",
-      "fork": "6156737e3d5d0be90df335835ddac8791821eba5"
+      "fork": "1a02df18df68c2a7ceae2a68a2679e859a4f0d44"
     },
     "tests/browser/space-copy.spec.ts": {
       "upstream": "bb7273f151383cb59cfe60840b6dc37b7e59ce58",
@@ -4258,7 +4258,7 @@
     },
     "tests/browser/tag-mention.spec.ts": {
       "upstream": "60238bdfdbedc5281d48ea05972bf2e695ff2fa1",
-      "fork": "64a4183f1b4cff4e583ed9728ea8f9b14b1ecfbb"
+      "fork": "a80159cf09ed1e9193ddf8f04166064ed5dfbb3b"
     },
     "tests/browser/task-inline-date.spec.ts": {
       "upstream": "0613806589e5afc2f914595b5a421f143eb7cc26",

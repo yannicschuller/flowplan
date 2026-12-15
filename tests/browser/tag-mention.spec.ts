@@ -44,6 +44,8 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
   await expect(list).toBeVisible({ timeout: 15000 });
   await expect(list.getByRole("option")).toHaveText([`#${s}Roadmap`, `#${s}Rollout`, `Tag „${s}ro“ anlegen`]);
   await expect(list.getByRole("option", { selected: true })).toHaveText(`#${s}Roadmap`);
+  // The editor keeps the focus and names the highlighted tag.
+  await expect(editor).toHaveAttribute("aria-activedescendant", (await list.getByRole("option", { selected: true }).getAttribute("id"))!);
   if (shots) await page.screenshot({ path: `${shots}/tag-mention-list-${info.project.name}-${scheme}.png` });
   await page.keyboard.press("Enter");
   await expect(list).toHaveCount(0);

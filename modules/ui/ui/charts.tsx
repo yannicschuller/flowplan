@@ -215,7 +215,7 @@ export function LineChart({
       <div
         className="vz-plot relative rounded-[theme(--spacing-fixed-8)] [touch-action:pan-y] [outline:none]"
         tabIndex={0}
-        role="group"
+        role="region"
         aria-label={`${title}. ${description}`}
         onKeyDown={(e) => {
           if (onPick && e.key === "Enter" && cursor.index !== null) onPick(cursor.index);
@@ -359,7 +359,7 @@ export function BarChart({
       <div
         className="vz-plot relative rounded-[theme(--spacing-fixed-8)] [touch-action:pan-y] [outline:none]"
         tabIndex={0}
-        role="group"
+        role="region"
         aria-label={`${title}. ${description}`}
         onKeyDown={cursor.onKeyDown}
         onPointerMove={pick}

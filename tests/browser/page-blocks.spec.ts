@@ -45,7 +45,7 @@ test("table of contents, sub-pages, recently updated and a status badge from the
 
   await insert("eins", "inhaltsverzeichnis", "Inhaltsverzeichnis");
   const toc = editor.locator(".page-list-toc");
-  await expect(toc.locator(".page-list a")).toHaveText(["Abschnitt Eins", "Abschnitt Zwei"]);
+  await expect(toc.getByRole("button", { name: /^Abschnitt / })).toHaveText(["Abschnitt Eins", "Abschnitt Zwei"]);
 
   await insert("zwei", "unterseiten", "Unterseiten");
   const children = editor.locator(".page-list-sub-pages");

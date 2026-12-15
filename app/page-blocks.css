@@ -51,7 +51,8 @@ div.page-list-block:empty {
 .page-list li[data-depth="3"] {
   padding-inline-start: 60px;
 }
-.page-list a {
+.page-list a,
+.page-list-jump {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -60,13 +61,24 @@ div.page-list-block:empty {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.page-list a:hover {
+.page-list a:hover,
+.page-list-jump:hover {
   text-decoration: underline;
 }
-.page-list a:focus-visible {
+.page-list a:focus-visible,
+.page-list-jump:focus-visible {
   outline: 2px solid var(--focus-border);
   outline-offset: 2px;
   border-radius: 4px;
+}
+/* The table of contents' entries scroll to a heading: buttons that look
+   like the page links. */
+.page-list-jump,
+.page-list-jump:hover {
+  justify-content: flex-start;
+  padding: 0;
+  background: none;
+  text-align: start;
 }
 .page-list-detail {
   font-size: var(--text-sm);

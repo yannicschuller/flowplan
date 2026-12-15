@@ -191,15 +191,9 @@ function TocList({ max, editor, root, self }: { max: number; editor?: Editor | n
     <ul className="page-list" aria-label={t("Inhaltsverzeichnis", "Table of contents")}>
       {headings.map((h, i) => (
         <li key={i} data-depth={h.level - top}>
-          <a
-            href="#"
-            onClick={(event) => {
-              event.preventDefault();
-              h.go();
-            }}
-          >
+          <button type="button" className="page-list-jump" onClick={h.go}>
             {h.text}
-          </a>
+          </button>
         </li>
       ))}
     </ul>
