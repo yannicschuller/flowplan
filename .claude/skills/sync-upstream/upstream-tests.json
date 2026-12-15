@@ -2719,7 +2719,7 @@
     },
     "tests/browser/database-cells-focus.spec.ts": {
       "upstream": "e7551d97747079cbaebbc37a79a8b774c971c0aa",
-      "fork": "ccb8a953def2c2018e28566b47f0e54f42ae85a2"
+      "fork": "8cbe564e988a3d54ffae592918a68d3da108a33f"
     },
     "tests/browser/database-confirmations.spec.ts": {
       "upstream": "79775a5a74d6a4b8e94392ce1b0927b853f26d97",

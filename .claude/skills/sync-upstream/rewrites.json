@@ -22367,7 +22367,7 @@
       "to": [
         "tests/browser/database-cells-focus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Expect the K-Note display name or fork link and focus to return to the edited cell after Escape. HTML and SVG elements both expose blur. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the database kind in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Use shared Field and View types for database fixtures. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. #1135's people check counts the row's avatars and type icons (only the state's), because the Tailwind people group has no .my-record-people class."
     },
     {
       "from": "tests/browser/scroll-past-end.spec.ts",

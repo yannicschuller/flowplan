@@ -224,6 +224,8 @@ test("My tasks shows a record's status in its option's colour (#719)", async ({ 
   // #1121: the state shows its property type's icon too; the people do not
   // (#1135): their avatars say enough.
   await expect(chip.locator('svg.chip-type-icon[aria-hidden="true"]')).toHaveCount(1);
-  await expect(row.locator(".my-record-people .avatar")).toHaveCount(1);
-  await expect(row.locator(".my-record-people svg.chip-type-icon")).toHaveCount(0);
+  // The people's group has no class of its own (Tailwind): the row's only
+  // type icon is the state's.
+  await expect(row.locator(".avatar")).toHaveCount(1);
+  await expect(row.locator("svg.chip-type-icon")).toHaveCount(1);
 });
