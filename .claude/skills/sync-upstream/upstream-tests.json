@@ -4883,7 +4883,7 @@
     },
     "tests/browser/workflow-templates.spec.ts": {
       "upstream": "d4bb758e8911260e1cafa21d973635b7f247f875",
-      "fork": "7aedaacacd23cd6951979e4bd346d954dd13bddf"
+      "fork": "34a6ed68cc39bfb00e788ff745391367713ce541"
     },
     "tests/browser/workflows.spec.ts": {
       "upstream": "52137256a32f45b590453303ccfb2123bd53cc48",
