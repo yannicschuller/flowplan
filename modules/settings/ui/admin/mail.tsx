@@ -152,7 +152,7 @@ export default function MailSection() {
   );
 }
 
-type Act = (body: { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string }) => Promise<void>;
+type ActBody = { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string };
 
 // Given-up e-mails (#1208): the open ones count as an incident until they are
 // resolved, sent again or discarded; resolved ones stay in the history.
@@ -160,7 +160,7 @@ function GivenUp({ failures }: { failures: MailFailures }) {
   const t = useT();
   const { load, onError } = useAdmin();
   const [busy, setBusy] = useState(false);
-  const act: Act = async (body) => {
+  const act = async (body: ActBody) => {
     if (body.action === "mail.discard") {
       const question = body.id
         ? t("Diese E-Mail verwerfen? Sie wird nicht mehr gesendet.", "Discard this e-mail? It will not be sent.")
@@ -171,24 +171,27 @@ function GivenUp({ failures }: { failures: MailFailures }) {
     try {
       await api("/api/admin/operations", body);
       await load();
-    } catch (e) {
-      onError((e as Error).message);
+    } catch (error) {
+      onError(adminRequestError(error, t));
     } finally {
       setBusy(false);
     }
   };
+  const press = (body: ActBody) => () => {
+    act(body).catch((error) => onError(adminRequestError(error, t)));
+  };
   const open = failures.openTotal;
   const buttons = (f: MailFailure) => (
     <span className="admin-text-actions">
-      <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "mail.retry", id: f.id })}>
+      <button type="button" className="text-button" disabled={busy} onClick={press({ action: "mail.retry", id: f.id })}>
         {t("Erneut senden", "Send again")}
       </button>
       {!f.resolvedAt && (
-        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
+        <button type="button" className="text-button" disabled={busy} onClick={press({ action: "mail.resolve", id: f.id })}>
           {t("Erledigt", "Resolved")}
         </button>
       )}
-      <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id })}>
+      <button type="button" className="text-button danger" disabled={busy} onClick={press({ action: "mail.discard", id: f.id })}>
         {t("Verwerfen", "Discard")}
       </button>
     </span>
@@ -207,13 +210,13 @@ function GivenUp({ failures }: { failures: MailFailures }) {
       actions={
         open > 0 ? (
           <span className="admin-text-actions">
-            <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "mail.retry" })}>
+            <button type="button" className="button" disabled={busy} onClick={press({ action: "mail.retry" })}>
               <ArrowClockwise size={16} aria-hidden /> {open > 1 ? t("Alle erneut senden", "Send all again") : t("Erneut senden", "Send again")}
             </button>
-            <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "mail.resolve" })}>
+            <button type="button" className="button" disabled={busy} onClick={press({ action: "mail.resolve" })}>
               <Check size={16} aria-hidden /> {open > 1 ? t("Alle als erledigt markieren", "Mark all as resolved") : t("Als erledigt markieren", "Mark as resolved")}
             </button>
-            <button type="button" className="button danger" disabled={busy} onClick={() => void act({ action: "mail.discard" })}>
+            <button type="button" className="button danger" disabled={busy} onClick={press({ action: "mail.discard" })}>
               <Trash size={16} aria-hidden /> {open > 1 ? t("Alle verwerfen", "Discard all") : t("Verwerfen", "Discard")}
             </button>
           </span>

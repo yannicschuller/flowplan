@@ -122,7 +122,10 @@ async function readEmbed(user: Identity, sourceId: string, options: { block?: st
   // the files this person may read.
   const live = await withLiveFileNames(part.html, {
     workspaceId: page.workspace_id,
-    readable: async (fileId) => !!(await readableFile(user, fileId).catch(() => null)),
+    readable: async (fileId) => {
+      await readableFile(user, fileId);
+      return true;
+    },
   });
   const shown = live.trim() ? documentPreview(live).html : "";
   return {

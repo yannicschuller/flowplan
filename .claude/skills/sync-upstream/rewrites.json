@@ -45,18 +45,6 @@
       "note": "Both registrations share one helper for the per-page-or-record set and its cleanup."
     },
     {
-      "from": "modules/api/row-window.ts",
-      "names": [
-        "viewOf",
-        "windowRows",
-        "windowCsv"
-      ],
-      "to": [
-        "modules/api/row-window.ts"
-      ],
-      "note": "Row windows and CSV exports use viewQuery for view lookup, search truncation and guest-aware display labels."
-    },
-    {
       "from": "modules/whiteboards/whiteboard-geometry.ts",
       "names": [
         "connectorGeometry"
@@ -36283,14 +36271,6 @@
         "tests/docker-user.test.ts"
       ],
       "note": "Verify that the image ships the standalone Start output without requiring a writable application cache. Infer the stubs map from its literal."
-    },
-    {
-      "from": "tests/helm-chart.test.ts",
-      "names": [],
-      "to": [
-        "tests/helm-chart.test.ts"
-      ],
-      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only."
     },
     {
       "from": "instrumentation.ts",
@@ -89408,6 +89388,64 @@
         "scripts/gallery/scenes.ts"
       ],
       "note": "Upstream #1196's scenes sidebar-narrow and sidebar-narrow-desktop-app are dropped: they show the sidebar's brand head (mark, wordmark, hide button, .sidebar-top beside the desktop app's traffic lights), which the fork's K-Note sidebar does not have (the .sidebar-top head was intentionally not ported). Their step also waits for aria-valuenow 200 after one Shift+ArrowLeft from upstream's default width."
+    },
+    {
+      "from": "modules/api/row-window.ts",
+      "names": [
+        "viewOf",
+        "windowRows",
+        "windowCsv"
+      ],
+      "to": [
+        "modules/api/row-window.ts",
+        "modules/databases/view-rows.ts"
+      ],
+      "note": "Row windows and CSV exports use viewQuery for view lookup, search truncation and guest-aware display labels. Search in one property (#1171, upstream a4c83ac4): searchIn goes through ViewRequest into viewQuery's options."
+    },
+    {
+      "from": "tests/helm-chart.test.ts",
+      "names": [],
+      "to": [
+        "tests/helm-chart.test.ts"
+      ],
+      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan)."
+    },
+    {
+      "from": "modules/document-model/page-embed-server.ts",
+      "names": [
+        "readEmbed"
+      ],
+      "to": [
+        "modules/document-model/page-embed-server.ts"
+      ],
+      "note": "Strict lint: the live file names (#1143) check lets readableFile's refusal reject instead of catching it to null; withLiveFileNames already counts a rejected check as not readable."
+    },
+    {
+      "from": "modules/settings/ui/admin/mail.tsx",
+      "names": [
+        "Act",
+        "GivenUp"
+      ],
+      "to": [
+        "modules/settings/ui/admin/mail.tsx"
+      ],
+      "note": "Strict lint: the given-up e-mail buttons (#1208) call press(), which reports a rejected act through onError instead of void; a failed request shows adminRequestError's text instead of (e as Error).message. Act is the body type ActBody."
+    },
+    {
+      "from": "tests/issue-sync-fields.test.ts",
+      "names": [],
+      "to": [
+        "tests/issue-sync-fields.test.ts"
+      ],
+      "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string."
+    },
+    {
+      "from": "tests/date-reminder-language-1157.test.ts",
+      "names": [],
+      "to": [
+        "tests/date-reminder-language-1157.test.ts"
+      ],
+      "note": "The fork always shows 24 hours (modules/shared/clock-pref.ts, clockHours and withClock): the English reminder texts expect 08:00 where upstream expects 8:00 am / 8:00 AM, and the first test's name says so."
     }
   ]
 }

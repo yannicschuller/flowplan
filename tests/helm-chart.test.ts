@@ -44,8 +44,8 @@ test("chart version = app version, and every release publishes the chart to GHCR
   assert.match(job, /helm push "\$RUNNER_TEMP\/chart\/flowplan-\$VERSION\.tgz" oci:\/\/ghcr\.io\/yannicschuller\/charts\n/);
   // A failed push is an error of the run, with the way to publish it afterwards.
   assert.match(job, /if: failure\(\)\n\s+run: \|\n\s+echo "::error title=Helm chart not published::/);
-  // GHCR links the package to the repository through the chart's sources.
-  assert.match(chart, /^sources:\n {2}- https:\/\/github\.com\/yannicschuller\/flowplan$/m);
+  // GHCR links the package to the repository through the chart's sources (this fork's repository).
+  assert.match(chart, /^sources:\n {2}- https:\/\/github\.com\/anhdd-kuro\/knote$/m);
 });
 
 // The replica/strategy block: the cluster branch and the single-pod one.

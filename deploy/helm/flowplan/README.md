@@ -81,19 +81,16 @@ one exception is the setup token, which the chart can generate (below).
 
 ## Install
 
-From Flowplan 0.15.0 on, every release publishes the chart as an OCI
-artifact, `oci://ghcr.io/yannicschuller/charts/flowplan`; the chart version
-is the Flowplan version. One pod:
+The chart lives in this repository. One pod:
 
 ```sh
+git clone https://github.com/anhdd-kuro/knote.git
+cd knote
 kubectl create namespace flowplan
 kubectl -n flowplan create secret generic flowplan-env \
   --from-literal=FLOWPLAN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-# values-small.yaml of the release; set your address and host names, then:
-curl -fsSLo my-values.yaml \
-  https://raw.githubusercontent.com/yannicschuller/flowplan/v0.15.0/deploy/helm/flowplan/values-small.yaml
-helm upgrade --install flowplan oci://ghcr.io/yannicschuller/charts/flowplan \
-  --version 0.15.0 -n flowplan -f my-values.yaml
+# Copy values-small.yaml, set your address and host names, then:
+helm upgrade --install flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml
 helm test flowplan -n flowplan
 # The first account (administrator) is created with the setup link:
 echo "https://flowplan.example.org/register?setup=$(kubectl -n flowplan get secret flowplan-setup \
@@ -105,10 +102,10 @@ Several pods: create the Secrets listed at the top of
 the shared keys, the setup token), adjust the file and install it the same
 way. The pods start once the schema Job has run.
 
-From a checkout instead (also for versions before 0.15.0):
-`helm upgrade --install flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml`.
-Argo CD, Flux and Renovate can pin and update the OCI chart like any other
-chart: see [Kubernetes](https://docs.flowplan.org/en/kubernetes#gitops-and-automatic-updates).
+The OCI chart `oci://ghcr.io/yannicschuller/charts/flowplan` (published
+from upstream Flowplan 0.15.0 on, chart version = Flowplan version) installs
+upstream Flowplan, not this fork. Argo CD and Flux can follow this chart
+from the Git repository instead (path `deploy/helm/flowplan`).
 
 `appUrl` is required: the address exactly as typed in the browser. Without
 it the chart uses the first ingress host (https when TLS is configured) and
