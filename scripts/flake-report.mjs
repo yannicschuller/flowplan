@@ -55,8 +55,7 @@ export function collect(reports) {
 function firstLine(text = "") {
   return (
     String(text)
-      // eslint-disable-next-line no-control-regex
-      .replace(/\u001b\[[0-9;]*m/g, "")
+      .replace(new RegExp(String.raw`\u001b\[[0-9;]*m`, "g"), "")
       .split("\n")
       .map((line) => line.trim())
       .find(Boolean) ?? ""

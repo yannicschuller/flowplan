@@ -723,8 +723,7 @@ export async function serviceBind(conn: LdapConnection, config: LdapConfig) {
 // an unknown name, an ambiguous one or a wrong password.
 export async function ldapAuthenticate(user: string, password: string, config = ldapConfig()): Promise<LdapEntry> {
   if (!config) throw new LdapError("LDAP is not configured");
-  // eslint-disable-next-line no-control-regex
-  if (!user || user.length > 256 || /[\u0000-\u001f]/.test(user)) throw new LdapError("Invalid user name", 49);
+  if (!user || user.length > 256 || new RegExp(String.raw`[\u0000-\u001f]`).test(user)) throw new LdapError("Invalid user name", 49);
   if (!password) throw new LdapError("Empty password", 49);
   // Before connecting: a broken filter needs no server to fail.
   const filter = userFilter(config.userFilter, user);

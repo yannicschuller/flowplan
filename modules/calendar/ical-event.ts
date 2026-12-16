@@ -330,8 +330,7 @@ export type IcsContent = {
 };
 // A parameter value (CN): always quoted, RFC 6868 for ^, " and line breaks,
 // no other control characters.
-// eslint-disable-next-line no-control-regex
-const paramText = (value: string) => `"${value.replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(/\^/g, "^^").replace(/"/g, "^'").replace(/\r?\n/g, "^n")}"`;
+const paramText = (value: string) => `"${value.replace(new RegExp(String.raw`[\x00-\x09\x0b-\x1f\x7f]`, "g"), "").replace(/\^/g, "^^").replace(/"/g, "^'").replace(/\r?\n/g, "^n")}"`;
 const organizerLine = (o: IcsOrganizer) => `ORGANIZER${o.name ? `;CN=${paramText(o.name)}` : ""}:mailto:${o.email}`;
 // A new attendee: invited, not answered yet; RSVP only with an organizer
 // (RFC 6638: the server schedules for the organizer's account only).

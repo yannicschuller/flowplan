@@ -88973,6 +88973,126 @@
         "modules/import-export/export-typst.ts"
       ],
       "note": "eslint/no-misleading-character-class: the joiner (U+200D) and the emoji variation selector (U+FE0F) are alternatives outside the character class, the same code points (tests/typst-plain-text.test.ts)."
+    },
+    {
+      "from": "modules/auth/directory-groups.ts",
+      "names": [
+        "directoryGroupName"
+      ],
+      "to": [
+        "modules/auth/directory-groups.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/auth/ldap.ts",
+      "names": [
+        "ldapAuthenticate"
+      ],
+      "to": [
+        "modules/auth/ldap.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/calendar/caldav-client.ts",
+      "names": [
+        "paramText"
+      ],
+      "to": [
+        "modules/calendar/ical-event.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/files/pages-reader.ts",
+      "names": [
+        "clean"
+      ],
+      "to": [
+        "modules/files/pages-reader.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/notebooks/ink/svg.ts",
+      "names": [
+        "xml"
+      ],
+      "to": [
+        "modules/notebooks/ink/svg.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/platform/restarts/log-file.ts",
+      "names": [
+        "ANSI"
+      ],
+      "to": [
+        "modules/platform/restarts/log-file.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/ink/recognized.ts",
+      "names": [
+        "cleanRecognizedText"
+      ],
+      "to": [
+        "modules/shared/ink/recognized.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/workspaces/workspace-groups.ts",
+      "names": [
+        "groupName"
+      ],
+      "to": [
+        "modules/workspaces/workspace-groups.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/database-model/record-sections.ts",
+      "names": [
+        "controls"
+      ],
+      "to": [
+        "modules/shared/record-sections-schema.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "scripts/gallery/run.ts",
+      "names": [
+        "shortError"
+      ],
+      "to": [
+        "scripts/gallery/run.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "scripts/litestream-replica-reset.mjs",
+      "names": [
+        "replicaPrefixFrom"
+      ],
+      "to": [
+        "scripts/litestream-replica-reset.mjs"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "scripts/flake-report.mjs",
+      "names": [
+        "firstLine"
+      ],
+      "to": [
+        "scripts/flake-report.mjs"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
     }
   ]
 }

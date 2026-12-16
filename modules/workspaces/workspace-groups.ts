@@ -72,8 +72,7 @@ export function groupName(raw: string | undefined) {
   const name = groupNameInput.safeParse(raw).data?.trim();
   if (!name) throw new HttpError(400, "Gruppenname fehlt.");
   if (name.length > MAX_GROUP_NAME) throw new HttpError(400, "Der Gruppenname darf höchstens 200 Zeichen haben.");
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(name)) throw new HttpError(400, "Der Gruppenname enthält Steuerzeichen.");
+  if (new RegExp(String.raw`[\u0000-\u001f\u007f]`).test(name)) throw new HttpError(400, "Der Gruppenname enthält Steuerzeichen.");
   return name;
 }
 

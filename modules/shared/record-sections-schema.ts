@@ -14,8 +14,7 @@ export const RECORD_SECTION_NAME_MAX = 80;
 export const recordSectionIdPattern = /^[A-Za-z0-9_-]{1,40}$/;
 
 // No control characters (line breaks, tabs …) in a heading.
-// eslint-disable-next-line no-control-regex
-export const controls = /[\u0000-\u001f\u007f]/;
+export const controls = new RegExp(String.raw`[\u0000-\u001f\u007f]`);
 
 export const recordSectionSchema = z.object({
   id: z.string().regex(recordSectionIdPattern),

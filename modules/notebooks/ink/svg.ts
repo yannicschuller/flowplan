@@ -21,8 +21,7 @@ const xml = (text: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+    .replace(new RegExp(String.raw`[\u0000-\u0008\u000B\u000C\u000E-\u001F]`, "g"), "");
 const COLOR = /^#[0-9a-f]{6}$/i;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

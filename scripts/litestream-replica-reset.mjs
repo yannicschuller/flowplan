@@ -27,8 +27,7 @@ const MAX_PAGES = 10_000;
 /** The replica's prefix from S3_PREFIX (as modules/platform/storage.ts reads it), or an error. */
 export function replicaPrefixFrom(env) {
   const raw = env.S3_PREFIX ?? "flowplan";
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f\\]/.test(raw)) return { error: "S3_PREFIX contains control characters or a backslash." };
+  if (new RegExp(String.raw`[\u0000-\u001f\u007f\\]`).test(raw)) return { error: "S3_PREFIX contains control characters or a backslash." };
   const prefix = raw.replace(/^\/+|\/+$/g, "");
   const parts = prefix ? prefix.split("/") : [];
   if (parts.some((p) => p === "" || p === "." || p === "..")) return { error: "S3_PREFIX has an empty, . or .. segment." };

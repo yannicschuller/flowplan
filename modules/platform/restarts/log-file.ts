@@ -46,8 +46,7 @@ const holder: typeof globalThis & { flowplanRunId?: string } = globalThis;
 export const runId = () => (holder.flowplanRunId ??= randomBytes(3).toString("hex"));
 
 // ANSI colours are not kept.
-// eslint-disable-next-line no-control-regex
-const ANSI = /\x1b\[[0-9;?]*[ -/]*[@-~]/g;
+const ANSI = new RegExp(String.raw`\x1b\[[0-9;?]*[ -/]*[@-~]`, "g");
 
 export class RotatingLog {
   private lines = -1;

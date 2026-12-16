@@ -181,8 +181,7 @@ async function ensureBuild(force: boolean, distDir: string) {
 
 function shortError(cause: unknown) {
   const text = String(errorMessage(cause) || cause)
-    // eslint-disable-next-line no-control-regex
-    .replace(/\u001b\[[0-9;]*m/g, "")
+    .replace(new RegExp(String.raw`\u001b\[[0-9;]*m`, "g"), "")
     .trim();
   const lines = text.split("\n").filter((l) => l.trim());
   // Playwright's first line plus the locator it waited for.

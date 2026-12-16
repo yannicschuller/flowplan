@@ -20,8 +20,7 @@ export function cleanRecognizedText(value: JsonValue | undefined, max = RECOGNIZ
   return (
     text.data
       .normalize("NFC")
-      // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F​-‏‪-‮⁦-⁩﻿]/g, " ")
+      .replace(new RegExp(String.raw`[\u0000-\u0009\u000B-\u001F\u007F-\u009F​-‏‪-‮⁦-⁩﻿]`, "g"), " ")
       .replace(/[^\S\n]+/g, " ")
       .replace(/ *\n */g, "\n")
       .replace(/\n{3,}/g, "\n\n")

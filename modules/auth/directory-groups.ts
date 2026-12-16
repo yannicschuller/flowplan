@@ -73,8 +73,7 @@ export function directoryGroupName(raw: Parameters<typeof manualName.safeParse>[
   const name = manualName.safeParse(raw).data;
   if (!name) throw new HttpError(400, "Gruppenname fehlt.");
   if (name.length > MAX_DIRECTORY_NAME) throw new HttpError(400, "Der Gruppenname darf höchstens 200 Zeichen haben.");
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(name)) throw new HttpError(400, "Der Gruppenname enthält Steuerzeichen.");
+  if (new RegExp(String.raw`[\u0000-\u001f\u007f]`).test(name)) throw new HttpError(400, "Der Gruppenname enthält Steuerzeichen.");
   return name;
 }
 

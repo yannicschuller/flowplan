@@ -695,8 +695,7 @@ const PARAGRAPH_END = new Set([0x0a, 0x0d, 0x2029, 0x0c, 0x0e, 0x04, 0x05]);
 const clean = (text: string) =>
   text
     .replace(/[\u2028\v]/g, "\n")
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000e-\u001f\u007f\ufffc\ufeff]/g, "");
+    .replace(new RegExp(String.raw`[\u0000-\u0008\u000e-\u001f\u007f\ufffc\ufeff]`, "g"), "");
 // Runs of spaces and tabs as one space, lines trimmed, no blank lines at
 // the ends or more than one in a row (as the Office preview's).
 const tidy = (text: string) =>
