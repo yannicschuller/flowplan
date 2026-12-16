@@ -35946,6 +35946,58 @@ td.ai-filled {
 .sidebar-top {
   padding-right: 11px;
 }
+/* The head shrinks with the sidebar (#1196): dragged narrow, or with the
+   desktop app's traffic lights on its left (88 px, app/desktop-chrome.css),
+   first the instance's name goes, then the word "flowplan" gets smaller,
+   then it goes too; the mark (or the own logo) and the hide button always
+   show in full, clear of the resize handle. The steps are the room the
+   parts take (mark 28, word 80 or 69, "Hosted" 33, gaps, button 30): with
+   the traffic lights the word fits from the default width (246 px), the
+   name too from about 300 px; in a browser everything fits from 228 px.
+   Between the steps (a longer name, another font) the name gives way
+   before the word. */
+.sidebar-top {
+  container: sidebar-top / inline-size;
+  gap: 6px;
+}
+.sidebar-top .brand {
+  min-width: 0;
+}
+.sidebar-top .brand > .brand-mark {
+  flex-shrink: 0;
+}
+.sidebar-top .brand > :is(span, .instance-name) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sidebar-top .brand > span:first-of-type,
+.sidebar-top .brand > .brand-logo {
+  flex-shrink: 0.01;
+}
+.sidebar-top .brand > .brand-logo {
+  min-width: 0;
+  object-position: left center;
+}
+@container sidebar-top (width < 197px) {
+  .sidebar-top .instance-name {
+    display: none;
+  }
+}
+@container sidebar-top (width < 154px) {
+  .sidebar-top .brand {
+    gap: 8px;
+  }
+  .sidebar-top .brand > span:first-of-type {
+    font-size: 18px;
+  }
+}
+@container sidebar-top (width < 141px) {
+  .sidebar-top .brand > span:first-of-type {
+    display: none;
+  }
+}
 .workspace-switch {
   padding-right: 9px;
 }

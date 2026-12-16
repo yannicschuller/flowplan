@@ -743,6 +743,23 @@ const pages: Scene[] = [
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
+  // The sidebar at its narrowest (#1196): the head keeps the mark and the
+  // hide button; with the desktop app's traffic lights (macOS) on its left
+  // the word "flowplan" makes room too.
+  ...([false, true] as const).map((inset) => ({
+    id: inset ? "sidebar-narrow-desktop-app" : "sidebar-narrow",
+    group: "Pages" as const,
+    title: inset ? "Sidebar – narrowest, desktop app's traffic lights" : "Sidebar – narrowest width",
+    path: "#home",
+    devices: ["desktop" as const],
+    steps: async (page: Page) => {
+      const handle = page.locator("aside.sidebar .sidebar-resize");
+      await handle.press("Shift+ArrowLeft");
+      await page.waitForFunction(() => document.querySelector("aside.sidebar .sidebar-resize")?.getAttribute("aria-valuenow") === "200");
+      await handle.blur();
+      if (inset) await page.evaluate(() => document.documentElement.setAttribute("data-desktop-titlebar", "inset"));
+    },
+  })),
   // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
   // or meetings on); on phones in the slide-out sidebar.
   {
