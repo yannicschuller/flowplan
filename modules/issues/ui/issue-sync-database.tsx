@@ -1,6 +1,7 @@
 "use client";
 import { formatDateTime } from "@/modules/ui/clock";
 import { useCallback, useMemo, useState } from "react";
+import { z } from "zod";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -20,7 +21,7 @@ import { CONTROL, EmptyState, ResponsiveTable, StatusBadge, type Column } from "
 import { serverMessage } from "@/modules/i18n/server-message";
 import { pageLocationHash, parsePageLocation } from "@/modules/ui/page-location";
 import { completeStatusMap, ISSUE_FIELD_TYPES, ISSUE_FIELDS, type IssueField, type StatusEntry } from "@/modules/issues/issue-sync-mapping";
-import type { Database, Field, Page } from "@/modules/shared/types";
+import type { Database, Field, FieldType, Page } from "@/modules/shared/types";
 import { recordPart } from "@/modules/databases/record-context-client";
 
 // GitHub/GitLab/Forgejo issue sync of a database (modules/issues/issue-sync.ts): the
@@ -87,6 +88,9 @@ const mapped = (config: Config, key: IssueField) => (key === "status" ? config.s
 // mounted once next to the menu. Cards as in the settings: connection,
 // mapping, sync options, status.
 type DialogProps = { page: Page; database: Database; editable: boolean };
+// The database already synced with the repository (409), as the server names it.
+const takenDatabase = z.object({ id: z.string().min(1), title: z.string() });
+
 export function IssueSyncDialog(props: DialogProps) {
   const [open, setOpen] = useState(false);
   const pageId = props.page.id;
@@ -101,10 +105,10 @@ export function IssueSyncDialog(props: DialogProps) {
     history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId })}`);
     setOpen(true);
   }, [pageId]);
-  useWindowListener("hashchange", fromAddress);
   useSubscription(() => {
     fromAddress();
-    return () => {};
+    window.addEventListener("hashchange", fromAddress);
+    return () => window.removeEventListener("hashchange", fromAddress);
   }, [fromAddress]);
   return <PageIssueDialog key={pageId} {...props} open={open} onClose={() => setOpen(false)} />;
 }
@@ -175,10 +179,8 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
     } catch (error) {
       // Already synced with another database: named and linked when the person may open it.
       // Anyone else gets the neutral message alone.
-      const other = error instanceof ApiError && error.status === 409 ? error.data?.database : undefined;
-      const otherId = other && typeof other === "object" && !Array.isArray(other) ? other.id : undefined;
-      const otherTitle = other && typeof other === "object" && !Array.isArray(other) ? other.title : undefined;
-      if (typeof otherId === "string" && otherId && typeof otherTitle === "string") setTaken({ id: otherId, title: otherTitle });
+      const other = error instanceof ApiError && error.status === 409 ? takenDatabase.safeParse(error.data?.database).data : undefined;
+      if (other) setTaken(other);
       else setMessage(errorMessage(error) ?? "");
     }
     setBusy(false);
@@ -238,7 +240,7 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
       });
     });
   const choose = (key: IssueField) => {
-    const types = ISSUE_FIELD_TYPES[key];
+    const types: readonly FieldType[] = ISSUE_FIELD_TYPES[key];
     const value = mapped(config, key);
     const label = rows.find((r) => r.key === key)?.label;
     return (
@@ -262,8 +264,8 @@ function PageIssueDialog({ page, database, editable, open, onClose }: DialogProp
       primary: true,
       render: (row) => (
         <span className="display-grid gap-0.5">
-          <strong className="[font-weight:550]">{row.label}</strong>
-          <small className="text-xs-plus [font-weight:400] text-muted-foreground">{row.hint}</small>
+          <strong className="font-[550]">{row.label}</strong>
+          <small className="text-xs-plus font-normal text-muted-foreground">{row.hint}</small>
         </span>
       ),
     },

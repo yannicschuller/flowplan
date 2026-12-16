@@ -887,7 +887,7 @@ async function snapshotFor(user: Identity, wid: string) {
         binaries.set(`files/${f.id}`, data);
         const { former_names, ...file } = f;
         const former = formerNames(former_names);
-        return { ...file, size: data.size, sha256: data.sha256, ...(former.length ? { former_names: former } : {}), ...(await exportFileInk(f.id)) };
+        return { ...file, size: data.size, sha256: data.sha256, ...(former.length > 0 && { former_names: former }), ...(await exportFileInk(f.id)) };
       }),
     ),
   };

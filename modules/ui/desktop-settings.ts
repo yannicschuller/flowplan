@@ -13,13 +13,20 @@ import { useSyncExternalStore } from "react";
 export const DESKTOP_SETTINGS_SECTIONS = ["general", "tray", "start", "calls", "rail", "capture", "search", "notifications", "offline", "data", "spelling", "apple-intelligence", "updates"] as const;
 export type DesktopSettingsSection = (typeof DESKTOP_SETTINGS_SECTIONS)[number];
 
-type Host = { FlowplanDesktop?: { openAppSettings?: unknown } | null } | undefined;
-const hostWindow = (): Host => (typeof window === "undefined" ? undefined : (window as unknown as Host));
+type DesktopBridge = { openAppSettings?: unknown } | null;
+type Host = { FlowplanDesktop?: DesktopBridge } | undefined;
+function hostWindow(): Host {
+  const host: (Window & { FlowplanDesktop?: DesktopBridge }) | undefined = globalThis.window;
+  return host;
+}
 
 // The app's function, or null outside the desktop app (and in older apps). Pure, for the tests.
 export function desktopSettingsOpener(host: Host = hostWindow()): ((section?: DesktopSettingsSection) => void) | null {
   const open = host?.FlowplanDesktop?.openAppSettings;
-  return typeof open === "function" ? (section) => void open.call(host?.FlowplanDesktop, section) : null;
+  if (!(open instanceof Function)) return null;
+  return (section) => {
+    open.call(host?.FlowplanDesktop, section);
+  };
 }
 
 // Opens the desktop app's settings (at `section`); false outside the app.

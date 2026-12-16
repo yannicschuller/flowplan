@@ -15,6 +15,7 @@ import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { aliasList } from "@/modules/shared/aliases";
 import * as Y from "yjs";
 import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { HEX_COLOR } from "@/modules/shared/text-colors";
 import { documentRevision } from "@/modules/document-model/document-revision";
@@ -1615,7 +1616,8 @@ async function createMeetingNote(
 type Params = { protocolVersion?: unknown; name?: unknown; arguments?: unknown; uri?: unknown; _meta?: unknown };
 type Message = { jsonrpc?: unknown; id?: string | number | null; method?: unknown; params?: unknown };
 type Reply = { jsonrpc: string; id: string | number | null };
-type ReplyBody = { result: Record<string, unknown> } | { error: { code: number; message: string; data?: unknown } };
+type DispatchResult = Awaited<ReturnType<typeof dispatch>>;
+type ReplyBody = { result: DispatchResult | ReturnType<typeof statelessResult> } | { error: { code: number; message: string; data?: unknown } };
 const envelope = z.custom<Message>((input) => z.util.isObject(input));
 const isParams = (value: Message["params"]): value is Params => z.util.isObject(value) || Array.isArray(value);
 type WorkspaceArgs = { workspaceId?: unknown; pageId?: unknown; databaseId?: unknown; parentId?: unknown };
@@ -1824,9 +1826,9 @@ async function dispatch(user: Identity, method: string, params: Params, stateles
 
 // A 2026-07-28 result: resultType, the server's identity and, where the
 // revision asks for them, caching hints.
-function statelessResult(method: string, result: Record<string, unknown>) {
-  const meta = (result._meta && typeof result._meta === "object" ? result._meta : {}) as Record<string, unknown>;
-  return { ...result, resultType: "complete", ...(CACHE_HINTS[method] ?? {}), _meta: { ...meta, [META_SERVER_INFO]: serverInfo() } };
+function statelessResult(method: string, result: DispatchResult) {
+  const meta = "_meta" in result ? (storedObject.safeParse(result._meta).data ?? {}) : {};
+  return { ...result, resultType: "complete", ...CACHE_HINTS.get(method), _meta: { ...meta, [META_SERVER_INFO]: serverInfo() } };
 }
 
 // One JSON-RPC message with its HTTP status; body null for notifications
@@ -1849,7 +1851,7 @@ export async function mcpExchange(user: Identity, input: Parameters<typeof envel
     return { status, body: respond({ error }) };
   }
   try {
-    const result: Record<string, unknown> = await dispatch(user, msg.method, params, !!version);
+    const result = await dispatch(user, msg.method, params, !!version);
     return { status: 200, body: respond({ result: version ? statelessResult(msg.method, result) : result }) };
   } catch (e) {
     if (e instanceof RpcError) {
@@ -1866,7 +1868,7 @@ export async function mcpExchange(user: Identity, input: Parameters<typeof envel
   }
 }
 // The answer alone (null for notifications).
-export async function handleMcpMessage(user: Identity, input: unknown, headers?: Headers) {
+export async function handleMcpMessage(user: Identity, input: Parameters<typeof envelope.safeParse>[0], headers?: Headers) {
   return (await mcpExchange(user, input, headers)).body;
 }
 export const mcpToolNames = (user: Identity) => tools.filter((t) => may(user, t)).map((t) => t.name);

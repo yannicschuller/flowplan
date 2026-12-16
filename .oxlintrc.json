@@ -77,6 +77,7 @@
 //   grid-cols-[repeat(auto-fit,minmax(*rem,1fr))]  the issue sync's fields, as the old CSS's columns
 //   *:[border-top:0]           a setting row's top border gone, the whole shorthand as the old CSS
 //                              (border-t-0 keeps the style and colour)
+//   font-[550]                 the weight of the old CSS between medium and semibold (a mapped field's name)
 // Its no-unknown-classes list: the shared classes of unconverted modules and
 // issue-sync-connection (one connection after another, [.issue-sync-connection+&]).
 // Its no-unknown-classes list: the old classes the notifications keep for
@@ -1064,7 +1065,7 @@
         "shadcn/no-arbitrary-values": [
           "error",
           {
-            "allow": ["*-[*rem]", "*-[*rem*]", "*-[*%]", "grid-cols-[repeat(auto-fit,minmax(*rem,1fr))]", "*:[border-top:0]"]
+            "allow": ["*-[*rem]", "*-[*rem*]", "*-[*%]", "grid-cols-[repeat(auto-fit,minmax(*rem,1fr))]", "*:[border-top:0]", "font-[550]"]
           }
         ],
         "shadcn/require-static-classes": "error",

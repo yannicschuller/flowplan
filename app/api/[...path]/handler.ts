@@ -261,7 +261,7 @@ function error(cause: unknown) {
           : "Die Anfrage konnte nicht verarbeitet werden.",
       ...(!!requestId && { requestId }),
       // The database a repository is already synced with, for a person who may open it (#1184).
-      ...(cause instanceof RepositoryTaken ? cause.extra : {}),
+      ...(cause instanceof RepositoryTaken && cause.extra),
     },
     { status },
   );

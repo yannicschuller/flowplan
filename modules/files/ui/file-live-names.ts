@@ -13,10 +13,17 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { useSyncExternalStore } from "react";
+import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { liveFileId, shownFileName, type FileNames } from "@/modules/files/file-live-names";
 import { FILE_RENAMED_EVENT } from "./file-rename";
+
+const fileNamesAnswer = z.object({ files: z.array(z.object({ id: z.string(), name: z.string(), former: z.array(z.string()) })).optional() });
+const renamedDetail = z.object({ url: z.string() });
+const storedLabel = z.string().min(1);
 
 // Per request: ids in the address (a uuid and a comma each, well below the
 // server's 200).
@@ -40,7 +47,7 @@ async function ask(ids: string[]) {
     for (const id of part) asking.add(id);
     try {
       const r = await fetch(`/api/file-names?ids=${part.join(",")}`, { cache: "no-store", credentials: "same-origin" });
-      const answer = r.ok ? ((await r.json()) as { files?: { id: string; name: string; former: string[] }[] }) : null;
+      const answer = r.ok ? fileNamesAnswer.parse(await r.json()) : null;
       const found = new Map((answer?.files ?? []).map((file) => [file.id.toLowerCase(), { name: file.name, former: file.former }]));
       for (const id of part) known.set(id, found.get(id) ?? null);
     } catch {
@@ -58,7 +65,7 @@ function schedule() {
   timer = setTimeout(() => {
     timer = null;
     const ids = [...wanted].filter((id) => !known.has(id) && !asking.has(id));
-    if (ids.length) void ask(ids);
+    if (ids.length) ask(ids).catch(console.error);
   }, 30);
 }
 
@@ -82,7 +89,7 @@ function watch() {
   if (watching || typeof window === "undefined") return;
   watching = true;
   window.addEventListener(FILE_RENAMED_EVENT, (event) => {
-    const id = liveFileId((event as CustomEvent<{ url: string }>).detail?.url);
+    const id = liveFileId(event instanceof CustomEvent ? renamedDetail.safeParse(event.detail).data?.url : undefined);
     if (id) refresh([id]);
   });
   // Pages changed elsewhere (a rename signals the pages that show the
@@ -103,7 +110,7 @@ function subscribe(listener: () => void) {
 }
 
 // The name a file card labelled `label` for the file at `src` shows.
-export function useLiveFileName(src: unknown, label: string): string {
+export function useLiveFileName(src: JsonValue | undefined, label: string): string {
   useSyncExternalStore(subscribe, () => version, () => 0);
   const id = liveFileId(src);
   return id ? shownFileName(label, liveFileNames(id)) : label;
@@ -111,9 +118,10 @@ export function useLiveFileName(src: unknown, label: string): string {
 
 // What a node or link shows for the file at `url` under `label`, or null
 // when it shows the label (also before the names are known).
-function shownFor(url: unknown, label: unknown) {
+function shownFor(url: JsonValue | undefined, stored: JsonValue | undefined) {
   const id = liveFileId(url);
-  if (!id || typeof label !== "string" || !label) return null;
+  const label = storedLabel.safeParse(stored).data;
+  if (!id || label === undefined) return null;
   const name = shownFileName(label, liveFileNames(id));
   return name !== label ? name : null;
 }
@@ -151,11 +159,11 @@ function decorations(doc: PMNode) {
 
 // Images: the current name as their alternative text, set on the picture
 // the node view drew (it is drawn again from the stored one on a change).
-function imageNames(view: { dom: HTMLElement; state: { doc: PMNode } }) {
+function imageNames(view: EditorView) {
   view.state.doc.descendants((node, pos) => {
     if (node.type.name !== "image") return true;
     const name = shownFor(node.attrs.src, node.attrs.alt);
-    const dom = (view as unknown as { nodeDOM: (pos: number) => Node | null }).nodeDOM(pos);
+    const dom = view.nodeDOM(pos);
     const img = dom instanceof HTMLImageElement ? dom : dom instanceof HTMLElement ? dom.querySelector("img") : null;
     if (img) {
       const alt = name ?? String(node.attrs.alt || "");
@@ -189,7 +197,9 @@ export const LiveFileNames = Extension.create({
           imageNames(view);
           return {
             update: () => imageNames(view),
-            destroy: () => void stop(),
+            destroy: () => {
+              stop();
+            },
           };
         },
       }),

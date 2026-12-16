@@ -31,7 +31,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { openSecret, sealSecret } from "@/modules/platform/secret-box";
 import { issueSyncConfigSchema, type IssueSyncConfig } from "@/modules/database-model/issue-sync-config";
 import { ISSUE_PROVIDERS, type IssueProvider } from "@/modules/shared/issue-types";
-import type { Field, Identity, Page, User } from "@/modules/shared/types";
+import type { Field, FieldType, Identity, Page, User } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { database } from "@/modules/databases/database-row";
@@ -270,7 +270,8 @@ export function checkConfig(fields: Field[], config: IssueSyncConfig) {
   const want = (key: keyof typeof fieldTypes, value: string) => {
     if (!value || (key === "body" && value === "@document")) return;
     const field = fields.find((f) => f.id === value);
-    if (!field || !fieldTypes[key].includes(field.type)) throw new HttpError(400, "Die Zuordnung passt nicht zu den Eigenschaften der Datenbank.");
+    const types: readonly FieldType[] = fieldTypes[key];
+    if (!field || !types.includes(field.type)) throw new HttpError(400, "Die Zuordnung passt nicht zu den Eigenschaften der Datenbank.");
   };
   want("title", config.title);
   want("body", config.body);
@@ -424,7 +425,7 @@ const createInput = labelsInput.extend({
   names: z.partialRecord(z.enum(ISSUE_FIELDS), z.string().trim().min(1).max(200)).default({}),
   states: z.object({ open: z.string().trim().min(1).max(100), closed: z.string().trim().min(1).max(100) }).default({ open: "Offen", closed: "Geschlossen" }),
 });
-const defaultNames: Record<IssueField, string> = {
+const defaultNames = {
   title: "Titel",
   body: "Beschreibung",
   status: "Status",
@@ -433,7 +434,7 @@ const defaultNames: Record<IssueField, string> = {
   milestone: "Meilenstein fällig",
   number: "Issue-Nummer",
   url: "Issue-Adresse",
-};
+} satisfies Record<IssueField, string>;
 // POST /api/issue-sync { op: "createFields" }: a property of the right
 // type for each named issue field ("Eigenschaft anlegen", "Alle fehlenden
 // anlegen") – through the property dialog's command ("database.update",

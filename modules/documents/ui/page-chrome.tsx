@@ -19,6 +19,7 @@ import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { PageReview } from "./page-review";
 import { PagePropertyBar } from "./page-properties";
 import { PageTitleField } from "./page-title-field";
+import { documentFailed } from "./document-action";
 import { RelatedPages } from "./related-pages";
 import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
@@ -317,7 +318,6 @@ export function PageDiscovery({
   onLinked: () => void;
   onError: (cause: unknown) => void;
 }) {
-  const t = useT();
   // Each panel on its own (#1015, modules/shared/discovery-panels.ts): turned off it
   // is neither shown nor loaded.
   const shown = useDiscoveryPanels();
@@ -350,7 +350,9 @@ function LinkedFrom({ backlinks, onOpen }: { backlinks: Backlink[]; onOpen: (lin
           aria-expanded={!collapsed}
           aria-controls={bodyId}
           title={collapsed ? t(`„${heading}“ aufklappen`, `Expand “${heading}”`) : t(`„${heading}“ einklappen`, `Collapse “${heading}”`)}
-          onClick={() => void saveDiscoveryFold(command, "backlinks", !collapsed)}
+          onClick={() => {
+            saveDiscoveryFold(command, "backlinks", !collapsed).catch(documentFailed);
+          }}
         >
           <CaretRight size={13} weight="bold" className="page-properties-caret" aria-hidden />
           <span className="related-pages-label">{heading}</span> <span className="related-pages-count">· {backlinks.length}</span>
