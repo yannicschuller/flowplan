@@ -27,7 +27,7 @@ export function serverMessage(message: string | undefined) {
 // Loaded ahead while idle: a refusal shortly after the start is in the
 // page's language already.
 if (typeof window !== "undefined" && PAGE_LOCALE !== "de") {
-  const idle = (window as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  const idle = window.requestIdleCallback;
   if (idle) idle(() => { loadServerMessages().catch(() => console.debug("Server messages not loaded")); }, { timeout: 5000 });
   else setTimeout(() => { loadServerMessages().catch(() => console.debug("Server messages not loaded")); }, 2000);
 }

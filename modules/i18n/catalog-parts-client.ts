@@ -7,6 +7,7 @@
 // its texts are registered – the screen waits for them like for its code,
 // and never shows them in English first. German and English pages, the
 // server and the development server have nothing to load.
+import { z } from "zod";
 import { registerCatalog, registeredCatalog, type Catalog } from "./i18n-catalogs";
 
 export const PARTS_GLOBAL = "flowplanCatalogParts";
@@ -15,7 +16,8 @@ export const PARTS_GLOBAL = "flowplanCatalogParts";
 export const PATH_HEADER = "x-flowplan-path";
 // lazy: part → address; all: every part's address (the offline copy).
 export type PartsConfig = { locale: string; lazy: Record<string, string>; all: string[] };
-const config = (): PartsConfig | undefined => (globalThis as typeof globalThis & { [PARTS_GLOBAL]?: PartsConfig })[PARTS_GLOBAL];
+const host: typeof globalThis & { [PARTS_GLOBAL]?: PartsConfig } = globalThis;
+const config = () => host[PARTS_GLOBAL];
 
 const loading = new Map<string, Promise<void>>();
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,7 +35,7 @@ export async function fetchPart(url: string, { timeoutMs = ATTEMPT_MS, delays = 
     const timer = setTimeout(() => controller.abort(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs);
     try {
       const response = await fetch(url, { credentials: "same-origin", signal: controller.signal });
-      if (response.ok) return (await response.json()) as Catalog;
+      if (response.ok) return z.record(z.string(), z.string()).parse(await response.json());
       failure = new Error(`HTTP ${response.status}`);
     } catch (error) {
       failure = error instanceof Error ? error : new Error(String(error));
@@ -73,7 +75,7 @@ export function catalogPartAddresses(html: string): string[] {
   // The first copy is the head's script; the page's data repeats it escaped.
   for (const match of html.matchAll(new RegExp(`globalThis\\.${PARTS_GLOBAL}=(\\{[^<]*?\\});`, "g"))) {
     try {
-      const all = (JSON.parse(match[1]) as Partial<PartsConfig>).all;
+      const all = z.object({ all: z.array(z.unknown()).optional() }).parse(JSON.parse(match[1])).all;
       if (Array.isArray(all)) found.push(...all.filter((address): address is string => typeof address === "string" && address.startsWith("/i18n/")));
       break;
     } catch {

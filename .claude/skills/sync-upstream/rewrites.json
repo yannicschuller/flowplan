@@ -84277,6 +84277,40 @@
         "modules/files/file-page-uploads.ts"
       ],
       "note": "The fork updates file-page-uploads to validate values before consuming them."
+    },
+    {
+      "from": "modules/i18n/catalog-parts-client.ts",
+      "names": [
+        "host",
+        "config",
+        "fetchPart",
+        "catalogPartAddresses"
+      ],
+      "to": [
+        "modules/i18n/catalog-parts-client.ts"
+      ],
+      "note": "The fork updates catalog-parts-client to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/i18n/i18n.ts",
+      "names": [
+        "textLocale",
+        "CATALOG_LOCALES",
+        "testLocale",
+        "isLocale"
+      ],
+      "to": [
+        "modules/i18n/i18n.ts"
+      ],
+      "note": "The fork updates i18n to check declared types at their source."
+    },
+    {
+      "from": "modules/i18n/server-message.ts",
+      "names": [],
+      "to": [
+        "modules/i18n/server-message.ts"
+      ],
+      "note": "The fork updates server-message to use inferred types and checked values at the assertion sites."
     }
   ]
 }

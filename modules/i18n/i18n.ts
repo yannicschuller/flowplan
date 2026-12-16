@@ -48,7 +48,7 @@ export type TextLocale = Exclude<Locale, `${string}-${Uppercase<string>}`>;
 // German, French) keeps its docs, so the German browser specs see /de/.
 export const docsLanguage = (locale: string): "de" | "en" | "fr" | "zh" =>
   (locale === "de" || locale === "fr" || locale === "zh") && isLocale(locale) ? locale : "en";
-export const textLocale = (locale: Locale) => textLanguage(locale) as TextLocale;
+export const textLocale = (locale: Locale): TextLocale => locale === "en-US" ? "en" : locale;
 // The language AI features answer and label in (modules/shared/prompts.ts AiLocale):
 // their prompts and fixed headings know the text languages up to Simplified
 // Chinese; Traditional Chinese (#1057) gets English there until they exist –
@@ -65,7 +65,7 @@ export function textLanguage(tag: string): string {
 }
 // Every language with a catalogue (locales/*.json stay for upstream syncs
 // and `pnpm run i18n`), for code that reads content written in any of them.
-export const CATALOG_LOCALES = Object.keys(LANGUAGES) as Locale[];
+export const CATALOG_LOCALES = Object.keys(LANGUAGES).filter((key): key is Locale => Object.hasOwn(LANGUAGES, key));
 // The languages the fork offers: Japanese (the default) and English with its
 // US variant. Only these are listed, matched from a browser, cookie or
 // profile, or read back from stored settings; any other stored value counts
@@ -77,12 +77,12 @@ export const LOCALES: Locale[] = ["ja", "en", "en-US"];
 // but not listed. Never set in production. Read on each call, so a test can
 // turn it off; the browser gets the value of the build.
 const testLocale = (code: string) =>
-  !(LOCALES as string[]).includes(code) && Object.hasOwn(LANGUAGES, code) &&
+  !LOCALES.some((value) => value === code) && Object.hasOwn(LANGUAGES, code) &&
   (process.env.NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES || "").split(",").some((entry) => entry.trim() === code);
 export const LOCALE_COOKIE = "flowplan-lang";
 
 export function isLocale<T>(value: T): value is T & Locale {
-  return typeof value === "string" && ((LOCALES as string[]).includes(value) || testLocale(value));
+  return typeof value === "string" && (LOCALES.some((entry) => entry === value) || testLocale(value));
 }
 // A language from a request or stored setting: itself when offered, else the default.
 export const offeredOr = <T extends string>(locale: T): T | typeof DEFAULT_LOCALE => (isLocale(locale) ? locale : DEFAULT_LOCALE);

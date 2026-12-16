@@ -730,12 +730,6 @@
    "contacts",
    "shared"
   ],
-  "modules/database-model/cell-label.ts": [
-   "shared"
-  ],
-  "modules/database-model/database-chart.ts": [
-   "shared"
-  ],
   "modules/database-model/database-groups.ts": [
    "shared"
   ],
@@ -12535,6 +12529,7 @@
    "Rear",
    "Record not available",
    "Record “{0}”",
+   "Records",
    "Record||database noun",
    "References",
    "Refused requests",
@@ -12764,6 +12759,7 @@
    "Too long for a preview.",
    "Too many files.",
    "Too many requests – wait a moment, then try again.",
+   "Total",
    "Trash & retention",
    "Try the rules",
    "Tu",
@@ -12788,6 +12784,7 @@
    "User task",
    "Users",
    "Uses the first matching branch, otherwise the default value.",
+   "Value",
    "Version",
    "Version, licence and source code, links to help and community.",
    "View",
@@ -13943,6 +13940,7 @@
    "Reads an item; zero-based, negative positions count from the end. Outside the list: null.",
    "Rear",
    "Record not available",
+   "Records",
    "Recovery code",
    "References",
    "Refused requests",
@@ -14232,6 +14230,7 @@
    "Too many attempts with invite links. Please try again later.",
    "Too many files.",
    "Too many requests – wait a moment, then try again.",
+   "Total",
    "Trash & retention",
    "Try the rules",
    "Tu",
@@ -14262,6 +14261,7 @@
    "User task",
    "Users",
    "Uses the first matching branch, otherwise the default value.",
+   "Value",
    "Version",
    "Version, licence and source code, links to help and community.",
    "View",
