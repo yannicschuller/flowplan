@@ -16,6 +16,9 @@
   min-width: 0;
 }
 .sharing-overview .setting-rows {
+  /* The rows' grid has an auto column, which grows to the scrolling
+     pills' min-content; this one shrinks to the card. */
+  grid-template-columns: minmax(0, 1fr);
   padding: 0 22px 20px;
 }
 .sharing-scope {
