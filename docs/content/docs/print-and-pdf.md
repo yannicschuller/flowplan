@@ -43,7 +43,7 @@ Eine **Druckvorlage** ist eine benannte Auswahl dieser Optionen, etwa „Intern�
 - Höchstens 30 Vorlagen je Person und je Arbeitsbereich. Die Vorlagen des Arbeitsbereichs kommen im [Inhaltsarchiv](/import-export-versions#inhaltsarchiv) und im JSON-Export mit; beim Import ergänzen sie die vorhandenen (gleichnamige bleiben, wie sie sind).
 - Für Skripte: `profile.print` (eigene Auswahl und Vorlagen) und `workspace.printPresets` (Vorlagen des Arbeitsbereichs, nur Eigentümer) über `/api/command`; das PDF mit Unterseiten nimmt die Optionen als JSON im Parameter `print` (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
 
-## PDF-Datei herunterladen {since=0.14.4}
+## PDF-Datei herunterladen {since=0.15.0}
 
 **Seitenaktionen → PDF herunterladen** erstellt eine echte PDF-Datei auf dem Server und lädt sie herunter – ohne den Druckdialog des Browsers, in jedem Browser, in der Desktop-App und in den Apps gleich. Vorher fragt dasselbe Fenster nach den [Druckoptionen](#drucken-und-pdf) und Druckvorlagen; **Drucken / PDF** über den Browser bleibt daneben.
 
@@ -59,7 +59,7 @@ Das Layout ist das der Druckansicht: A4 oder US Letter, Seitenzahlen unten in de
 - Grenzen: 200 Seiten, 1.000 Einträge, 2.500 Seiten im PDF und zwei Minuten je Datei – darüber sagt Flowplan Bescheid.
 - Für Skripte mit einem Lese-Token: `GET /api/export/pdf-file?page=<id>` (dazu `&children=1`, `&row=<id>` oder `&view=<id>&q=<Suche>`) bzw. `?space=<id>`, die Druckoptionen als JSON in `print`; ausgewählte Einträge mit `POST /api/export/pdf-file` und `{"pageId": "…", "rowIds": […]}` (siehe [OpenAPI](/openapi)).
 
-### PDF-Vorlagen {since=0.14.4}
+### PDF-Vorlagen {since=0.15.0}
 
 Eine **PDF-Vorlage** ist ein eigenes Layout in [Typst](https://typst.app/docs/) für **PDF herunterladen**: Logo, Kopf- und Fußzeile, Ränder, Seitenzahlen, Bedingungen, Schleifen und Tabellen aus den Daten – etwa für Protokolle, Serviceberichte oder Angebote. Im Fenster **PDF herunterladen** wählst du oben unter **PDF-Vorlage** eine Vorlage oder das **Standardlayout**; die Standardvorlage einer Datenbank ist dort vorausgewählt. Vorlagen gibt es für eine Seite, einen Eintrag, ausgewählte Einträge und die Einträge einer Ansicht (nicht für Unterseiten oder ganze Bereiche).
 

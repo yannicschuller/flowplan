@@ -43,7 +43,7 @@ A **print preset** is a named choice of these options, such as “Internal” (e
 - At most 30 presets per person and per workspace. The workspace's presets travel in the [content archive](/import-export-versions#content-archive) and the JSON export; on import they are added to the existing ones (presets with the same name stay as they are).
 - For scripts: `profile.print` (your own choice and presets) and `workspace.printPresets` (the workspace's presets, owners only) via `/api/command`; the PDF with sub-pages takes the options as JSON in the `print` parameter (`GET /api/export/pdf?page=<id>&children=1&print={"toc":false}`).
 
-## Download a PDF file {since=0.14.4}
+## Download a PDF file {since=0.15.0}
 
 **Page actions → Download PDF** makes a real PDF file on the server and downloads it – without the browser's print dialog, the same in every browser, in the desktop app and in the apps. First the same window asks for the [print options](#print-and-pdf) and presets; **Print / PDF** through the browser stays next to it.
 
@@ -59,7 +59,7 @@ The layout is that of the print view: A4 or US Letter, page numbers at the botto
 - Limits: 200 pages, 1,000 records, 2,500 pages in the PDF and two minutes per file – beyond that Flowplan says so.
 - For scripts with a read token: `GET /api/export/pdf-file?page=<id>` (plus `&children=1`, `&row=<id>` or `&view=<id>&q=<search>`) or `?space=<id>`, the print options as JSON in `print`; selected records with `POST /api/export/pdf-file` and `{"pageId": "…", "rowIds": […]}` (see [OpenAPI](/openapi)).
 
-### PDF templates {since=0.14.4}
+### PDF templates {since=0.15.0}
 
 A **PDF template** is your own layout in [Typst](https://typst.app/docs/) for **Download PDF**: logo, header and footer, margins, page numbers, conditions, loops and tables from the data – for minutes, service reports or quotes, say. In the **Download PDF** window you pick a template or the **Standard layout** at the top under **PDF template**; a database's default template is preselected there. Templates work for a page, a record, selected records and a view's records (not for sub-pages or whole spaces).
 
