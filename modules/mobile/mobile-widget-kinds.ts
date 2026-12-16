@@ -496,7 +496,7 @@ export async function statusData(ctx: Context, config: WidgetConfig<"status">) {
         ? { ...base, metrics: true, errorsHour: s.live.errorsHour, errorRate: s.live.errorRate, requestsPerMinute: s.live.requestsPerMinute }
         : { ...base, metrics: false };
     case "live": {
-      const metric: StatusMetric = (STATUS_METRICS as readonly string[]).includes(config.metric ?? "") ? (config.metric as StatusMetric) : "activeNow";
+      const metric: StatusMetric = STATUS_METRICS.find((value) => value === config.metric) ?? "activeNow";
       if (!s.live) return { ...base, metric, metrics: false };
       // Requests per hour, the last 24 hours, oldest first (null: not collected).
       return { ...base, metric, metrics: true, value: s.live[metric], series: s.live.requests24h.slice(-24) };

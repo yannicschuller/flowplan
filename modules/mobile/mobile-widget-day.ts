@@ -14,6 +14,7 @@
 // The same rules as every widget: only what the person may read in the web
 // app; nothing of end-to-end encrypted spaces or pages behind a journal PIN
 // or protection; at most about 2 KB per answer.
+import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { all } from "@/modules/platform/db";
 import { ct } from "@/modules/platform/content-locale";
@@ -220,7 +221,7 @@ export async function progressData(ctx: Context) {
     const key = `doc:${t.pageId}:${t.rowId ?? ""}:${t.index}`;
     const due = t.due ? t.due.slice(0, 10) : null;
     if (due) add(due, key, t.checked);
-    const doneAt = (t as { doneAt?: number }).doneAt;
+    const doneAt = "doneAt" in t ? z.number().safeParse(t.doneAt).data : undefined;
     if (t.checked && doneAt) add(zonedDay(doneAt, ctx.zone), key, true);
   }
   for (const r of await myRecordTasks(ctx.user, inWindow, { done: true })) if (r.due) add(r.due, `row:${r.pageId}:${r.rowId}`, r.done);

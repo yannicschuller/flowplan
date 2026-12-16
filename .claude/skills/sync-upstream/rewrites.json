@@ -84425,6 +84425,26 @@
         "modules/mcp/mcp.ts"
       ],
       "note": "The fork updates mcp to check declared types at their source."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-day.ts",
+      "names": [
+        "progressData"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-day.ts"
+      ],
+      "note": "The fork updates mobile-widget-day to validate values before consuming them."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-kinds.ts",
+      "names": [
+        "statusData"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-kinds.ts"
+      ],
+      "note": "The fork updates mobile-widget-kinds to check declared types at their source."
     }
   ]
 }
