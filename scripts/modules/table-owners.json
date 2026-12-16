@@ -79,6 +79,7 @@
     "offline_log": "offline",
     "oidc_pending_links": "auth",
     "page_reminders": "notifications",
+    "pdf_templates": "import-export",
     "print_snapshots": "import-export",
     "public_share_events": "publishing",
     "publication_themes": "publishing",
