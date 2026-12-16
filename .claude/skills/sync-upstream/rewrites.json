@@ -36291,7 +36291,7 @@
       "to": [
         "tests/helm-chart.test.ts"
       ],
-      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only."
+      "note": "The Start server uses the data, home, and temporary volumes while the application directory remains read-only. The chart's sources name this fork's repository (anhdd-kuro/knote), not upstream's (#1235 asserts yannicschuller/flowplan)."
     },
     {
       "from": "instrumentation.ts",
