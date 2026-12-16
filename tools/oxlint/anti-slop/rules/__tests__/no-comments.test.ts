@@ -16,8 +16,6 @@ tester.run("anti-slop/no-comments", noCommentsRule, {
     "// oxlint-disable-next-line anti-slop/no-void\nvoid a",
     "/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */\nconst a = 1",
     "// oxlint-enable\nconst a = 1",
-    "// eslint-disable-next-line @typescript-eslint/no-explicit-any\nconst a = 1",
-    "/* eslint-disable no-var */\nvar a = 1",
     "// @ts-expect-error\nconst a: string = 1",
     "// @ts-ignore\nconst a = 1",
     "// @ts-nocheck\nconst a = 1",
@@ -36,6 +34,8 @@ tester.run("anti-slop/no-comments", noCommentsRule, {
     { code: "// explains\nconst a = 1", filename, options: [{ allow: { "packages/a/src/thing.ts": 1 } }] },
   ],
   invalid: [
+    { name: "eslint directive", code: "// eslint-disable-next-line @typescript-eslint/no-explicit-any\nconst a = 1", errors: [error] },
+    { name: "eslint block directive", code: "/* eslint-disable no-var */\nvar a = 1", errors: [error] },
     { name: "prose line", code: "// explains why\nconst a = 1", errors: [error] },
     { name: "prose block", code: "/* explains why */\nconst a = 1", errors: [error] },
     { name: "jsdoc", code: "/**\n * Returns one.\n */\nfunction one() { return 1 }", errors: [error] },

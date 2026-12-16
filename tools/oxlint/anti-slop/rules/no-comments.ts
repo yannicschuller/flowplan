@@ -7,7 +7,7 @@ import { pacedDirective } from "./no-fixed-sleep.ts"
 const RULE_NAME = String.raw`[\w@/.-]+`
 
 const directives = [
-  new RegExp(String.raw`^(?:oxlint|eslint)-(?:disable|enable)(?:-next-line|-line)?(?:\s+${RULE_NAME}(?:\s*,\s*${RULE_NAME})*)?$`, "u"),
+  new RegExp(String.raw`^oxlint-(?:disable|enable)(?:-next-line|-line)?(?:\s+${RULE_NAME}(?:\s*,\s*${RULE_NAME})*)?$`, "u"),
   /^@ts-(?:expect-error|ignore|nocheck|check)$/u,
   /^\/\s*<reference\s+(?:path|types|lib|no-default-lib)="[^"]*"\s*\/>$/u,
   /^[@#]__PURE__$/u,
