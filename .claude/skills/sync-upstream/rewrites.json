@@ -89354,6 +89354,73 @@
         "tests/text-diff.test.ts"
       ],
       "note": "Strict lint: the comparison result is checked with instanceof Object instead of typeof === \"object\"."
+    },
+    {
+      "from": "app/api/file-names/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/file-names/handler.ts",
+      "names": [
+        "(module scope)",
+        "GET"
+      ],
+      "to": [
+        "app/api/file-names/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/pdf-files/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/pdf-files/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/pdf-files/handler.ts"
+      ],
+      "note": "Reads its body with jsonBody(req, MAX_BODY, body), which parses it with the schema."
+    },
+    {
+      "from": "modules/import-export/pdf-files.ts",
+      "names": [
+        "pdfSelectionFields"
+      ],
+      "to": [
+        "modules/import-export/pdf-files.ts"
+      ],
+      "note": "The print options are parsedJson instead of z.unknown(), so printOptionsOf gets a JsonValue (anti-slop/no-unknown-parameters)."
+    },
+    {
+      "from": "modules/import-export/pdf-files.ts",
+      "names": [
+        "command",
+        "storePdf"
+      ],
+      "to": [
+        "modules/import-export/pdf-files.ts",
+        "modules/platform/command-runner.ts"
+      ],
+      "note": "Commands run through registeredCommandRunner() (modules/platform/command-runner.ts) instead of importing modules/api/api.ts (an upward edge); the Files property links of the row are read with the zod schema fileLinks instead of a cast and typeof filter."
     }
   ]
 }

@@ -35,7 +35,8 @@ import { exportTemplatePdf } from "./pdf-template-render";
 import { DEFAULT_PRINT_OPTIONS, type PrintOptions } from "@/modules/shared/print-options";
 import type { PoolJobOptions } from "@/modules/platform/worker-pool";
 import type { Identity, Page } from "@/modules/shared/types";
-import { parsedJson } from "@/modules/shared/json-value";
+import { jsonMembers, parsedJson } from "@/modules/shared/json-value";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 
 export type PdfRequest = { selection: NativePdfSelection; print?: PrintOptions; templateId?: string | null };
 export type MadePdf = { bytes: Buffer; name: string; pages: number };
@@ -83,8 +84,20 @@ export function pdfFileName(name: string | null | undefined, fallback: string) {
   return /\.pdf$/i.test(clean) ? clean : `${clean.slice(0, 196)}.pdf`;
 }
 
-// modules/api/api.ts imports nearly everything: loaded when needed.
-const command = async (user: Identity, body: Record<string, unknown>) => (await import("@/modules/api/api")).command(user, body, true);
+// The commands run inside the caller's transaction (modules/platform/command-runner.ts:
+// modules/api/api.ts composes every feature, so it is not imported here).
+const command: CommandRunner = (user, body) => registeredCommandRunner()(user, body, true);
+
+// The file links a Files property holds; other values are left out.
+const fileLinks = z
+  .array(z.unknown())
+  .catch([])
+  .transform((values) =>
+    values.flatMap((value) => {
+      const link = z.string().safeParse(value);
+      return link.success ? [link.data] : [];
+    }),
+  );
 
 // The target as the person may write it: an existing page of theirs to
 // change, not in an encrypted space (the server cannot write there).
@@ -119,8 +132,7 @@ export async function storePdf(user: Identity, pdf: MadePdf, target: PdfTarget, 
     if (target.rowId && fieldId) {
       const row = await one<{ version: number; cells: string }>("SELECT version,cells FROM rows WHERE id=? AND page_id=?", target.rowId, page.id);
       if (!row) throw new HttpError(404, "Den Eintrag gibt es nicht (mehr).");
-      const before = (JSON.parse(row.cells) as Record<string, unknown>)[fieldId];
-      const kept = target.replace ? [] : Array.isArray(before) ? before.filter((v) => typeof v === "string") : [];
+      const kept = target.replace ? [] : fileLinks.parse(jsonMembers(parsedJson.parse(JSON.parse(row.cells)))[fieldId]);
       // The field still exists (and is a Files property) when row.update runs.
       if (!(await storedFields(page.id)).some((f) => f.id === fieldId && f.type === "files")) throw new HttpError(400, "Diese Dateien-Eigenschaft gibt es nicht mehr.");
       await command(user, { action: "row.update", pageId: page.id, rowId: target.rowId, version: row.version, cells: { [fieldId]: [...kept, url] } });

@@ -6,8 +6,6 @@ import { withIdempotency } from "@/modules/platform/idempotency";
 import { checkPdfTarget, makePdf, pdfSelectionChecks, pdfSelectionFields, pdfSelectionOf, storePdf } from "@/modules/import-export/pdf-files";
 import { printOptionsOf } from "@/modules/shared/print-options";
 import { trackJob } from "@/modules/platform/background-jobs";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // "Save as PDF file" for scripts (#1207, modules/import-export/pdf-files.ts): the PDF of
 // POST /api/export/pdf-file (the same selection, print options and
 // templates, with the caller's read rights), stored as a file in Flowplan
@@ -40,7 +38,7 @@ export const POST = withRequestLocale(
     exportRoute(async (user, _query, job, req) => {
       await checkOrigin(req);
       refuseReadToken(user);
-      const o = body.parse(await jsonBody(req, MAX_BODY));
+      const o = await jsonBody(req, MAX_BODY, body);
       const target = { pageId: o.saveTo.pageId, rowId: o.saveTo.rowId ?? null, fieldId: o.saveTo.fieldId ?? null, replace: o.saveTo.replace };
       // The target first: a refusal costs no compiling.
       await checkPdfTarget(user, target);
