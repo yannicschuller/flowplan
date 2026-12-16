@@ -84665,9 +84665,10 @@
         "Whiteboard"
       ],
       "to": [
-        "modules/whiteboards/ui/whiteboard.tsx"
+        "modules/whiteboards/ui/whiteboard.tsx",
+        "modules/whiteboards/whiteboard-item-schema.ts"
       ],
-      "note": "The fork updates whiteboard to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+      "note": "The fork updates whiteboard to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. Stored items recover usable timeline bars, rack data and optional drawing properties independently."
     },
     {
       "from": "modules/whiteboards/whiteboard-svg.ts",
@@ -85094,9 +85095,10 @@
         "display"
       ],
       "to": [
-        "src/server/share-view.tsx"
+        "src/server/share-view.tsx",
+        "src/server/share-widget-props.ts"
       ],
-      "note": "The fork updates share-view to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates share-view to validate values before consuming them and check declared types at their source. Published boards filter invalid items individually. Published study, role and timeline props reuse their model enums."
     },
     {
       "from": "src/server/share.ts",

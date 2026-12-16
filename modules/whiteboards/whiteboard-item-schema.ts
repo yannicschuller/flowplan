@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { markerKinds, timelineSchema } from "@/modules/document-model/whiteboard-diagram-model-types";
+import { markerKinds } from "@/modules/document-model/whiteboard-diagram-model-types";
 import { relationGraphSpecSchema } from "@/modules/document-model/relation-graph-schema";
 import * as boardModel from "@/modules/document-model/whiteboard-model-types";
+import { parseTimeline } from "./whiteboard-diagram-model";
+import { cleanRack, cleanDevice, cleanCable } from "./whiteboard-rack";
 
 const linkPreview = z.looseObject({
   title: z.string(),
@@ -22,7 +24,7 @@ const connectorEnd = z.looseObject({
   x: z.number(),
   y: z.number(),
   port: z.string().optional(),
-  anchor: connectorAnchor.optional(),
+  anchor: connectorAnchor.optional().catch(undefined),
 });
 
 const rackPort = z.looseObject({
@@ -84,6 +86,15 @@ export const boardMessage = z.looseObject({
   deleted: z.boolean().optional(),
 });
 
+function validEntries<T>(schema: z.ZodType<T>) {
+  return z.record(z.string(), z.unknown()).transform((record) =>
+    Object.fromEntries(Object.entries(record).flatMap(([key, value]) => {
+      const parsed = schema.safeParse(value);
+      return parsed.success ? [[key, parsed.data] as const] : [];
+    })),
+  ).optional().catch(undefined);
+}
+
 export const boardItem = z.looseObject({
   id: z.string(),
   type: z.enum(boardModel.whiteboardItemTypes),
@@ -95,17 +106,17 @@ export const boardItem = z.looseObject({
   rotation: z.number().optional(),
   text: z.string().optional(),
   fontSize: z.number().optional(),
-  align: z.enum(["left", "center", "right"]).optional(),
+  align: z.enum(["left", "center", "right"]).optional().catch(undefined),
   bold: z.boolean().optional(),
   fill: z.string().optional(),
   stroke: z.string().optional(),
   strokeWidth: z.number().optional(),
   textColor: z.string().optional(),
-  "shape": z.enum(boardModel.shapeKinds).optional(),
-  points: z.array(z.number()).optional(),
-  from: connectorEnd.optional(),
-  to: connectorEnd.optional(),
-  route: z.enum(["straight", "elbow", "curved"]).optional(),
+  "shape": z.enum(boardModel.shapeKinds).optional().catch(undefined),
+  points: z.array(z.number()).optional().catch(undefined),
+  from: connectorEnd.optional().catch(undefined),
+  to: connectorEnd.optional().catch(undefined),
+  route: z.enum(["straight", "elbow", "curved"]).optional().catch(undefined),
   startArrow: z.boolean().optional(),
   endArrow: z.boolean().optional(),
   dashed: z.boolean().optional(),
@@ -115,52 +126,52 @@ export const boardItem = z.looseObject({
   locked: z.boolean().optional(),
   covered: z.boolean().optional(),
   author: z.string().optional(),
-  cells: z.array(z.array(z.string())).optional(),
+  cells: z.array(z.array(z.string().catch("")).catch([])).optional().catch(undefined),
   header: z.boolean().optional(),
   headerCol: z.boolean().optional(),
-  rowFills: z.array(z.string()).optional(),
-  colFills: z.array(z.string()).optional(),
-  links: z.record(z.string(), linkPreview).optional(),
-  messages: z.array(boardMessage).optional(),
+  rowFills: z.array(z.string().catch("")).optional().catch(undefined),
+  colFills: z.array(z.string().catch("")).optional().catch(undefined),
+  links: validEntries(linkPreview),
+  messages: z.array(boardMessage.optional().catch(undefined)).transform((list) => list.filter((message) => message !== undefined)).optional().catch(undefined),
   resolved: z.boolean().optional(),
-  votes: z.record(z.string(), z.boolean()).optional(),
-  stamps: z.record(z.string(), z.string()).optional(),
+  votes: validEntries(z.boolean()),
+  stamps: validEntries(z.string()),
   rowId: z.string().optional(),
-  cardStyle: z.enum(["pin"]).optional(),
-  pressures: z.array(z.number()).optional(),
+  cardStyle: z.enum(["pin"]).optional().catch(undefined),
+  pressures: z.array(z.number()).optional().catch(undefined),
   credit: z.string().optional(),
   lib: z.string().optional(),
-  startMarker: z.enum(markerKinds).optional(),
-  endMarker: z.enum(markerKinds).optional(),
+  startMarker: z.enum(markerKinds).optional().catch(undefined),
+  endMarker: z.enum(markerKinds).optional().catch(undefined),
   proto: z.string().optional(),
-  timeline: timelineSchema.optional(),
-  groups: z.array(z.string()).optional(),
+  timeline: z.transform((raw) => parseTimeline(raw) ?? undefined).optional(),
+  groups: z.array(z.string()).optional().catch(undefined),
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(z.string()).optional().catch(undefined),
   link: z.string().optional(),
-  crop: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional(),
+  crop: z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() }).optional().catch(undefined),
   slide: z.number().optional(),
   notes: z.string().optional(),
   presentHidden: z.boolean().optional(),
   url: z.string().optional(),
   page: z.number().optional(),
-  pages: z.array(z.number()).optional(),
+  pages: z.array(z.number()).optional().catch(undefined),
   hideInk: z.boolean().optional(),
   commentColor: z.string().optional(),
-  preview: linkPreview.optional(),
+  preview: linkPreview.optional().catch(undefined),
   estimate: z.string().optional(),
-  rack: rackData.optional(),
-  device: deviceData.optional(),
+  rack: rackData.or(z.json().transform((raw) => cleanRack(raw) ?? undefined)).optional(),
+  device: deviceData.or(z.json().transform((raw) => cleanDevice(raw) ?? undefined)).optional(),
   rackId: z.string().optional(),
   u: z.number().optional(),
-  cable: cableData.optional(),
+  cable: cableData.or(z.json().transform((raw) => cleanCable(raw) ?? undefined)).optional(),
   opacity: z.number().optional(),
   highlight: z.boolean().optional(),
-  collapsed: z.array(z.string()).optional(),
-  ownColors: z.array(z.string()).optional(),
-  textFit: z.enum(["grow", "shrink", "fixed"]).optional(),
+  collapsed: z.array(z.string()).optional().catch(undefined),
+  ownColors: z.array(z.string()).optional().catch(undefined),
+  textFit: z.enum(["grow", "shrink", "fixed"]).optional().catch(undefined),
   fitSize: z.number().optional(),
-  relationGraph: relationGraphSpecSchema.optional(),
-  font: z.enum(["serif", "mono", "patrick"]).optional(),
+  relationGraph: relationGraphSpecSchema.optional().catch(undefined),
+  font: z.enum(["serif", "mono", "patrick"]).optional().catch(undefined),
 });

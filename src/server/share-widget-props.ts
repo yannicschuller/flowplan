@@ -1,5 +1,8 @@
 import { z } from "zod"
 import { field } from "@/modules/databases/database-schema"
+import * as occlusion from "@/modules/document-model/study-occlusion"
+import { PAGE_SHARE_ROLES } from "@/modules/document-model/call-view"
+import { timelineSchema } from "@/modules/shared/timeline-schema"
 import { SCALES } from "@/modules/database-model/timeline-scale"
 import { boardItem } from "@/modules/whiteboards/whiteboard-item-schema"
 import { cardTypes } from "@/modules/shared/study-schema"
@@ -18,7 +21,7 @@ const side = z.union([
   z.object({ text, formatted: flag.optional(), cloze: z.object({ n: number, reveal: flag }).optional() }),
 ])
 const mask = rect.extend({
-  id: text, "shape": z.enum(["rect", "ellipse", "polygon"]),
+  id: text, "shape": z.enum(occlusion.OCCLUSION_SHAPES),
   points: z.array(z.tuple([number, number])).optional(), group: text.optional(), label: text.optional(),
 })
 const card = z.object({
@@ -26,7 +29,7 @@ const card = z.object({
   context: side.optional(), note: side.optional(), typed: z.object({ answer: text }).optional(),
   choice: z.object({ options: texts, correct: number }).optional(),
   occlusion: z.object({
-    src: text, alt: text, mode: z.enum(["hide-all", "hide-one"]), masks: z.array(mask),
+    src: text, alt: text, mode: z.enum(occlusion.OCCLUSION_MODES), masks: z.array(mask),
     texts: z.array(z.object({ id: text, x: number, y: number, text, size: number })).optional(),
     target: texts, index: number, total: number,
   }).optional(),
@@ -46,7 +49,7 @@ export const publicProps = {
   }),
   FeedCompact: z.object({ placeholder: z.union([text, number, flag, z.null()]).optional() }),
   WhiteboardStatic: z.object({
-    items: z.array(boardItem),
+    items: z.array(boardItem.optional().catch(undefined)).transform((items) => items.filter((item) => item !== undefined)),
     pages: z.array(page.extend({ kind: text.optional(), journal_date: text.nullish(), aliases: text.nullish() })),
     height: number.optional(),
   }),
@@ -63,7 +66,7 @@ export const publicProps = {
   SharedInteractions: z.object({
     draftScope: text, token: text, guestComments: flag.optional(),
     initial: z.object({
-      pageId: text, rowId: text.optional(), role: z.enum(["viewer", "commenter", "editor"]), locked: flag, title: text,
+      pageId: text, rowId: text.optional(), role: z.enum(PAGE_SHARE_ROLES), locked: flag, title: text,
       html: text, version: text, canEditContent: flag, titleField: text.optional(), fields: z.array(field),
       related: z.record(text, z.array(z.object({ id: text, cells: z.object({ title: text }) }))).optional(),
       files: z.array(z.object({ url: text, name: text, mime: text })).optional(), cells: z.record(text, parsedJson),
@@ -89,10 +92,10 @@ export const publicProps = {
       milestone: flag.optional(), detail: text.optional(), parent: text.optional(), group: text.optional(), color: text.optional(),
     })),
     links: z.array(z.object({ from: text, to: text, shift: number })), critical: texts,
-    linkType: z.enum(["fs", "ss", "ff", "sf"]), range: z.union([z.literal("fit"), z.object({ from: text, to: text })]).optional(),
+    linkType: timelineSchema.shape.dependencyType.unwrap(), range: z.union([z.literal("fit"), z.object({ from: text, to: text })]).optional(),
     dayWidth: number.optional(), scale: z.enum(SCALES), weekends: flag, today: number, tag: text,
     groups: z.array(z.object({ key: text, label: text })).optional(),
-    arrows: z.object({ visibility: z.enum(["all", "critical", "selected", "hidden"]), overlap: z.enum(["opaque", "transparent", "behind"]), routing: z.enum(["curved", "orthogonal"]) }).optional(),
+    arrows: z.object({ visibility: timelineSchema.shape.arrowVisibility.unwrap(), overlap: timelineSchema.shape.arrowOverlap.unwrap(), routing: timelineSchema.shape.arrowRouting.unwrap() }).optional(),
     milestoneOnly: flag.optional(), summaryBaseline: flag.optional(),
   }),
   LegalFooter: z.object({ links: z.object({ imprint: text.optional(), privacy: text.optional() }), locale: z.custom<Locale>((value) => text.safeParse(value).success && Object.hasOwn(LANGUAGES, String(value))), report: text.optional(), userContent: flag.optional() }),

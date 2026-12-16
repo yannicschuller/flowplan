@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const hooks = registerHooks({
   load(url, context, next) {
@@ -14,8 +15,16 @@ const hooks = registerHooks({
 });
 const { shareNode } = await import("../src/server/share");
 const { EmbedPolicy } = await import("../modules/editor-kit/ui/consent-embed");
+const { shareWidgets } = await import("../src/server/share-view");
 hooks.deregister();
 
 test("the embed policy of a published page passes the share projection", () => {
   assert.deepEqual(shareNode(createElement(EmbedPolicy, { google: true })), { element: "@EmbedPolicy", props: { google: true } });
+});
+
+test("the published whiteboard passes the remaining items to its renderer", () => {
+  const box = { id: "note", x: 0, y: 0, w: 100, h: 100 };
+  const item = { ...box, type: "sticky", text: "Visible" };
+  const view = shareWidgets.WhiteboardStatic.render({ items: [null, item, { ...box, type: "invalid" }], pages: [] }, 0, null);
+  assert.match(renderToStaticMarkup(view), /Visible/);
 });
