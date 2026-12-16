@@ -112,7 +112,7 @@ export async function importTemplate(
   // template import: browsers that append ".zip" to the download (Safari,
   // Firefox) name it like a template export (`.flowplan-template.zip`), so
   // the template list sends it here (#1097). Imported as a package.
-  if ((json as { format?: unknown } | null)?.format === MARKETPLACE_PACKAGE_FORMAT) {
+  if (z.object({ format: z.literal(MARKETPLACE_PACKAGE_FORMAT) }).safeParse(json).success) {
     if (!packageImport) throw new PackageImportNotRegisteredError();
     return packageImport(user, workspaceId, bytes, visibility, spaceId);
   }

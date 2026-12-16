@@ -84605,6 +84605,26 @@
         "modules/settings-kit/ui/side-panel.tsx"
       ],
       "note": "The fork updates side-panel to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/templates/template-catalog-linked.ts",
+      "names": [
+        "serviceDeskTemplate"
+      ],
+      "to": [
+        "modules/templates/template-catalog-linked.ts"
+      ],
+      "note": "The fork updates template-catalog-linked to check declared types at their source."
+    },
+    {
+      "from": "modules/templates/template-exchange.ts",
+      "names": [
+        "importTemplate"
+      ],
+      "to": [
+        "modules/templates/template-exchange.ts"
+      ],
+      "note": "The fork updates template-exchange to validate values before consuming them."
     }
   ]
 }

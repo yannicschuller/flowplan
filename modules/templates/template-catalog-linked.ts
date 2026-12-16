@@ -231,7 +231,7 @@ export function serviceDeskTemplate(w: W): CatalogTemplate {
   const assetsName = w("Geräte", "Devices");
   const workflowName = w("Bei Gelöst: Antwort an Anfragende", "When resolved: reply to requester");
   const notDone = { field: "status", op: "none_of" as const, value: "", values: [solved, closed] };
-  const side = { recordOpen: "side", sidePanel: "beside" } as Partial<View>;
+  const side = { recordOpen: "side", sidePanel: "beside" } satisfies Partial<View>;
   const { trigger, reply } = SERVICE_DESK_WORKFLOW;
   return {
     name: w("Service-Desk", "Service desk"),
