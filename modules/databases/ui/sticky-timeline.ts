@@ -19,7 +19,10 @@ export function nameTimeline(scroller: HTMLElement) {
 }
 export function unnameTimeline(scroller: HTMLElement) {
   const count = (named.get(scroller) || 0) - 1;
-  if (count > 0) return void named.set(scroller, count);
+  if (count > 0) {
+    named.set(scroller, count);
+    return;
+  }
   named.delete(scroller);
   delete scroller.dataset.stickyTableScroll;
 }

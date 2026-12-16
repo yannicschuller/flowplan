@@ -11,7 +11,8 @@ export type PageSize = (typeof PAGE_SIZES)[number];
 
 /** The view's page size, or null when it loads while scrolling. */
 export function pageSizeOf(view: Pick<View, "type" | "pageSize">): PageSize | null {
-  return view.type === "table" && PAGE_SIZES.includes(view.pageSize as PageSize) ? (view.pageSize as PageSize) : null;
+  if (view.type !== "table") return null;
+  return PAGE_SIZES.find((size) => size === view.pageSize) ?? null;
 }
 
 /** How many pages `total` records take (at least one, also when empty). */
@@ -24,8 +25,9 @@ export function clampPage(page: number, total: number, size: number): number {
   return Math.min(Math.max(0, Math.floor(page) || 0), pageCount(total, size) - 1);
 }
 
+export type PageRange = { from: number; to: number };
 /** The records a page shows, counted from 1 ("51–100"); 0–0 when there are none. */
-export function pageRange(page: number, total: number, size: number): { from: number; to: number } {
+export function pageRange(page: number, total: number, size: number): PageRange {
   if (total <= 0) return { from: 0, to: 0 };
   const start = clampPage(page, total, size) * size;
   return { from: start + 1, to: Math.min(total, start + size) };

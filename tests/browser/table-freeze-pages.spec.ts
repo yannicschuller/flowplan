@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // #1172, #1173, #1174 on an order overview: "Spalte fixieren" in the column
 // header menu keeps a second column at the left beside the title while the
@@ -11,7 +13,7 @@ async function setup(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -35,16 +37,16 @@ async function setup(page: Page, name: string) {
   for (let i = 1; i <= 45; i++)
     await command({ action: "row.create", pageId: db.id, cells: { title: `T-${String(i).padStart(2, "0")}`, order: `A-${1000 + i}`, customer: `Kunde ${i}`, amount: i, a: `a${i}`, b: `b${i}`, c: `c${i}`, d: `d${i}`, e: `e${i}` } });
   const view = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.views[0];
-  const update = async (patch: Record<string, unknown>) => {
-    const current = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database;
-    await command({ action: "database.update", pageId: db.id, version: current.version, fields: current.fields, views: current.views.map((v: Record<string, unknown>) => ({ ...v, ...patch })) });
+  const stored = z.object({ database: z.object({ version: z.number(), fields: z.array(z.json()), views: z.array(z.record(z.string(), z.json())) }) });
+  const update = async (patch: Record<string, JsonValue>) => {
+    const current = stored.parse(await (await page.request.get(`/api/pages/${db.id}`)).json()).database;
+    await command({ action: "database.update", pageId: db.id, version: current.version, fields: current.fields, views: current.views.map((v) => ({ ...v, ...patch })) });
   };
-  return { id: db.id as string, view, update };
+  return { id: z.object({ id: z.string() }).parse(db).id, view, update };
 }
 
 test("#1172 #1173 #1174: frozen columns stay editable, pages turn, the footer is one compact line", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Desktop: the header menu with the mouse, sideways scrolling with room for two frozen columns.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const db = await setup(page, info.project.name);
@@ -117,9 +119,9 @@ test("#1172 #1173 #1174: frozen columns stay editable, pages turn, the footer is
 
   // Windows at 115 % and the dark theme.
   if (process.env.SHOTS) {
-    await page.evaluate(() => ((document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = "1.15"));
+    await page.evaluate(() => (document.body.style.zoom = "1.15"));
     await page.screenshot({ path: `${process.env.SHOTS}/desktop-light-zoom115.png` });
-    await page.evaluate(() => ((document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = ""));
+    await page.evaluate(() => (document.body.style.zoom = ""));
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${process.env.SHOTS}/desktop-dark-pages.png` });
@@ -129,7 +131,6 @@ test("#1172 #1173 #1174: frozen columns stay editable, pages turn, the footer is
 
 test("#1172 #1173 on a phone: only the first frozen column stays, the pager fits", async ({ page }, info) => {
   test.skip(info.project.name === "desktop", "Phones only.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const db = await setup(page, info.project.name);

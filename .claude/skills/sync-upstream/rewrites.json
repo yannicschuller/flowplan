@@ -15734,7 +15734,7 @@
       "to": [
         "tests/task-reminders.test.ts"
       ],
-      "note": "Untangle (tasks): the \"moment already past\" case sent the device's today with zone UTC, so on a device ahead of UTC (JST before 09:00) 00:01 UTC of the device's day was still to come and the reminder was set; it sends UTC's yesterday, which is past also in the first minute of the UTC day. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate task and reminder command results while keeping the checks for ISO, absent and null reminders and reader-only ownership."
+      "note": "Upstream 6646aa83 fixed the \"moment already past\" case itself (yesterday in the text, \"Früher <day(-1)> 00:01\"); the fork takes that fix and keeps reading every task.add answer with its zod schema (taskResult) instead of casting it. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate task and reminder command results while keeping the checks for ISO, absent and null reminders and reader-only ownership."
     },
     {
       "from": "modules/tasks/ui/my-task-assign-dialog.tsx",
@@ -73314,7 +73314,7 @@
       "to": [
         "modules/databases/ui/row-window.ts"
       ],
-      "note": "useRowWindow defines loadMore, selectAll, csvUrl directly and leaves optional caching to the React Compiler."
+      "note": "useRowWindow defines loadMore, selectAll, csvUrl directly and leaves optional caching to the React Compiler. Pages of a table (#1173, upstream 6646aa83): the page offset and size are part of the memoised want and of the request key, loadMore skips pages, and usable keeps the shown page while the next one loads; the page answer adds its summaries with a guarded spread (no-conditional-empty-object-spread)."
     },
     {
       "from": "modules/documents/ui/page-properties.tsx",
@@ -88867,6 +88867,102 @@
         "tests/release-notes.test.ts"
       ],
       "note": "no-test-doubles: the broken fragment test observes console.warn with t.mock.method and checks the one warning instead of replacing console.warn."
+    },
+    {
+      "from": "modules/databases/table-pages.ts",
+      "names": [
+        "pageSizeOf",
+        "pageRange",
+        "PageRange"
+      ],
+      "to": [
+        "modules/databases/table-pages.ts"
+      ],
+      "note": "Strict lint (upstream 6646aa83): pageSizeOf finds the stored size in PAGE_SIZES instead of casting it to PageSize, and pageRange returns the named PageRange instead of an anonymous object type; same results."
+    },
+    {
+      "from": "modules/databases/frozen-columns.ts",
+      "names": [
+        "toggleFrozen"
+      ],
+      "to": [
+        "modules/databases/frozen-columns.ts"
+      ],
+      "note": "Strict lint (upstream 6646aa83): returns Required<Pick<View, \"frozenFields\" | \"fieldOrder\">>, the view fields it changes, instead of an anonymous object type."
+    },
+    {
+      "from": "modules/databases/pinned-column.ts",
+      "names": [
+        "pinnedColumnLeft",
+        "pinnedColumnLefts",
+        "stickyLeft"
+      ],
+      "to": [
+        "modules/databases/pinned-column.ts"
+      ],
+      "note": "Strict lint (upstream 6646aa83, no-runtime-typeof): the selection column offset is the constant SELECTION_LEFT, pinnedColumnLefts starts from it when the table is editable instead of checking typeof, and stickyLeft narrows a number with the type guard isPixels; same values."
+    },
+    {
+      "from": "modules/databases/ui/sticky-timeline.ts",
+      "names": [
+        "unnameTimeline"
+      ],
+      "to": [
+        "modules/databases/ui/sticky-timeline.ts"
+      ],
+      "note": "Strict lint (no-void): the count is set in a block, then returns, instead of `return void named.set(…)`."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "Frozen columns and pages (#1172 #1173 #1174, upstream 6646aa83) on the fork version: shownFields, frozenColumns and visibleFields follow the memoised orderedFields; stickyCell returns a typed style with --sticky-left instead of `as CSSProperties`; the page past the end is stored while rendering instead of in a useEffect; freezeColumn reports a failed save with .catch(reportError); the page size select finds the size in PAGE_SIZES instead of casting; upstream's new .table-footer-bar rule is the footer bar's utilities (flex items-center gap-fixed-8 min-h-fixed-30); the record count keeps its font size in JSX (css-partials.json) in its new place in the calculations row."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "frozenTable"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Strict lint (upstream 6646aa83): the database read for the scene is parsed with zod (version, fields with an id) instead of casting the title id."
+    },
+    {
+      "from": "tests/table-freeze-pages.test.ts",
+      "names": [],
+      "to": [
+        "tests/table-freeze-pages.test.ts"
+      ],
+      "note": "Strict lint and the fork types (upstream 6646aa83): the API document, page.create, pageData and windowRows answers are read with zod or narrowed with assert (\"rows\" in, \"view\" in) instead of casts; the invalid page size 30 is set with Reflect.set on a View instead of `as never`."
+    },
+    {
+      "from": "tests/sticky-foot.test.ts",
+      "names": [],
+      "to": [
+        "tests/sticky-foot.test.ts"
+      ],
+      "note": "Strict lint (no-known-value-widening, upstream 6646aa83): the test layouts use `satisfies Record<string, Layout>` instead of a type annotation."
+    },
+    {
+      "from": "tests/browser/table-footer-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-footer-scroll.spec.ts"
+      ],
+      "note": "Strict lint (upstream 6646aa83): the command payload is Record<string, JsonValue | undefined>, the database id is parsed with zod, the row pairs are typed by the map callback, and the raised test timeout is dropped (anti-slop/no-flake-masking)."
+    },
+    {
+      "from": "tests/browser/table-freeze-pages.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-freeze-pages.spec.ts"
+      ],
+      "note": "Strict lint (upstream 6646aa83): the command payload is Record<string, JsonValue | undefined>, the stored database and the page id are parsed with zod, body zoom is set without a cast, and the two raised test timeouts are dropped (anti-slop/no-flake-masking)."
     }
   ]
 }

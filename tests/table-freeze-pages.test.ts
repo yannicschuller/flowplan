@@ -5,6 +5,7 @@
 // page carries the footer's calculations.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -74,7 +75,10 @@ test("pages: count, range and the page kept inside the pages there are", () => {
   assert.equal(pageSizeOf({ type: "table", pageSize: 50 }), 50);
   assert.equal(pageSizeOf({ type: "table" }), null);
   assert.equal(pageSizeOf({ type: "list", pageSize: 50 }), null);
-  assert.equal(pageSizeOf({ type: "table", pageSize: 30 as never }), null);
+  // A size no view may store (an older or edited record): read as none.
+  const odd: Pick<View, "type" | "pageSize"> = { type: "table" };
+  Reflect.set(odd, "pageSize", 30);
+  assert.equal(pageSizeOf(odd), null);
   assert.equal(pageCount(65904, 50), 1319);
   assert.equal(pageCount(0, 50), 1);
   assert.deepEqual(pageRange(0, 65904, 50), { from: 1, to: 50 });
@@ -91,8 +95,10 @@ test("the view schema takes frozenFields and pageSize and refuses other values",
     assert.equal(viewSchema.safeParse({ ...base, ...good }).success, true, JSON.stringify(good));
   for (const bad of [{ frozenFields: ["a", "a"] }, { frozenFields: "a" }, { frozenFields: [""] }, { pageSize: 30 }, { pageSize: "50" }, { pageSize: null }])
     assert.equal(viewSchema.safeParse({ ...base, ...bad }).success, false, JSON.stringify(bad));
-  const doc = openApiDocument() as { components: { schemas: { View: { properties: Record<string, { type?: string; enum?: unknown[]; anyOf?: unknown[] }> } } } };
-  const props = doc.components.schemas.View.properties;
+  const properties = z.object({ frozenFields: z.object({ type: z.string() }), pageSize: z.json() });
+  const props = z.object({
+    components: z.object({ schemas: z.object({ View: z.object({ properties }) }) }),
+  }).parse(openApiDocument()).components.schemas.View.properties;
   assert.equal(props.frozenFields?.type, "array");
   assert.ok(props.pageSize, "pageSize in the API document");
 });
@@ -109,7 +115,7 @@ test("stored with the view, seen by everyone, set by MCP; every page of a large 
     wid = await createWorkspace(owner.id, "Freeze and pages"),
     space = (await bootstrap(owner, wid)).spaces[0].id;
   await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Orders", kind: "database" })) as { id: string }).id;
+  const pageId = z.object({ id: z.string() }).parse(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Orders", kind: "database" })).id;
   const before = await database(pageId);
   const fields: Field[] = [before.fields[0], { id: "ticket", name: "Ticket", type: "text" }, { id: "amount", name: "Amount", type: "number" }];
   const table = before.views.find((v) => v.type === "table")!;
@@ -120,28 +126,35 @@ test("stored with the view, seen by everyone, set by MCP; every page of a large 
     fields,
     views: before.views.map((v) => (v.id === table.id ? { ...v, frozenFields: ["ticket", fields[0].id], pageSize: 20 } : v)),
   });
-  const seen = (await pageData(viewer, pageId)) as { database: { views: View[] } };
+  const seen = z.object({ database: z.object({ views: z.array(viewSchema) }) }).parse(await pageData(viewer, pageId));
   const stored = seen.database.views.find((v) => v.id === table.id)!;
   assert.deepEqual(stored.frozenFields, ["ticket", fields[0].id]);
   assert.equal(stored.pageSize, 20);
 
   for (let i = 1; i <= 45; i++) await command(owner, { action: "row.create", pageId, cells: { [fields[0].id]: `Order ${i}`, ticket: `T-${i}`, amount: i } });
-  type Window = { total: number; offset: number; rows: { id: string }[]; summaries?: Record<string, { value?: unknown } | null> };
-  const first = (await windowRows(owner, pageId, { view: table.id, offset: 0, limit: 20 })) as unknown as Window;
-  const third = (await windowRows(owner, pageId, { view: table.id, offset: 40, limit: 20 })) as unknown as Window;
+  const rowWindow = (result: Awaited<ReturnType<typeof windowRows>>) => {
+    assert.ok("rows" in result);
+    return result;
+  };
+  const first = rowWindow(await windowRows(owner, pageId, { view: table.id, offset: 0, limit: 20 }));
+  const third = rowWindow(await windowRows(owner, pageId, { view: table.id, offset: 40, limit: 20 }));
   assert.equal(third.total, 45);
   assert.equal(third.rows.length, 5);
   assert.ok(third.summaries?.amount, "the last page has the footer's sum too");
   assert.deepEqual(third.summaries, first.summaries);
 
   // MCP: by name, null back to the default, the page size and back.
-  let answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { frozenColumns: ["Amount", "Ticket"], pageSize: 100 } })) as unknown as { view: { settings?: Record<string, unknown> } };
-  assert.deepEqual(answer.view.settings?.frozenColumns, ["Amount", "Ticket"]);
-  assert.equal(answer.view.settings?.pageSize, 100);
+  const viewOf = (result: Awaited<ReturnType<typeof setView>>) => {
+    assert.ok("view" in result);
+    return result.view;
+  };
+  let answer = viewOf(await setView(owner, { databaseId: pageId, view: table.id, settings: { frozenColumns: ["Amount", "Ticket"], pageSize: 100 } }));
+  assert.deepEqual(answer.settings?.frozenColumns, ["Amount", "Ticket"]);
+  assert.equal(answer.settings?.pageSize, 100);
   assert.deepEqual((await database(pageId)).views.find((v) => v.id === table.id)?.frozenFields, ["amount", "ticket"]);
-  answer = (await setView(owner, { databaseId: pageId, view: table.id, settings: { frozenColumns: null, pageSize: null } })) as unknown as { view: { settings?: Record<string, unknown> } };
-  assert.equal(answer.view.settings?.frozenColumns, undefined);
-  assert.equal(answer.view.settings?.pageSize, undefined);
+  answer = viewOf(await setView(owner, { databaseId: pageId, view: table.id, settings: { frozenColumns: null, pageSize: null } }));
+  assert.equal(answer.settings?.frozenColumns, undefined);
+  assert.equal(answer.settings?.pageSize, undefined);
   const after = (await database(pageId)).views.find((v) => v.id === table.id)!;
   assert.equal(after.frozenFields, undefined);
   assert.equal(after.pageSize, undefined);

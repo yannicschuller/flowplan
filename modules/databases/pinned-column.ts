@@ -32,10 +32,11 @@ export function tableWidth(widths: number[], editable: boolean, pinned = true): 
 }
 
 /** Where the pinned column sticks: after the selection column, if any. */
+// Phones set --pinned-column-left to 0: the selection column scrolls away
+// there and leaves the room to the content.
+const SELECTION_LEFT = `var(--pinned-column-left, ${SELECTION_COLUMN})`;
 export function pinnedColumnLeft(editable: boolean): string | number {
-  // Phones set --pinned-column-left to 0: the selection column scrolls away
-  // there and leaves the room to the content.
-  return editable ? `var(--pinned-column-left, ${SELECTION_COLUMN})` : 0;
+  return editable ? SELECTION_LEFT : 0;
 }
 
 /**
@@ -47,7 +48,7 @@ export function pinnedColumnLefts(widths: number[], editable: boolean): (string 
   const start = pinnedColumnLeft(editable);
   return widths.map((_, index) => {
     if (index === 0) return start;
-    const parts = typeof start === "string" ? [start] : [];
+    const parts = editable ? [SELECTION_LEFT] : [];
     parts.push(pinnedColumnWidth(widths[0]));
     const rest = widths.slice(1, index).reduce((sum, width) => sum + Math.max(0, Math.round(width)), 0);
     if (rest) parts.push(`${rest}px`);
@@ -56,6 +57,7 @@ export function pinnedColumnLefts(widths: number[], editable: boolean): (string 
 }
 
 /** An offset of pinnedColumnLefts as a CSS length (for --sticky-left). */
+const isPixels = (left: string | number): left is number => typeof left === "number";
 export function stickyLeft(left: string | number): string {
-  return typeof left === "number" ? `${left}px` : left;
+  return isPixels(left) ? `${left}px` : left;
 }

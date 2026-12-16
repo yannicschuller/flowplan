@@ -75,14 +75,14 @@ function perFrame(l: Layout, s: number) {
   const lifted = stickyFootOffset(m);
   return lifted < 0 ? Math.min(0, Math.round(m.footTop + lifted) - m.footTop) : 0;
 }
-const layouts: Record<string, Layout> = {
+const layouts = {
   // A long table below a page heading, as in the issue (1000 px pane).
   long: { headTop: 300, headHeight: 40, footTop: 300 + 40 + 65_000 * 45, boxBottom: 300 + 40 + 65_000 * 45 + 130, top: 0, line: 1000 },
   // With room for a taller stand-in scrollbar and a header below a bar.
   room: { headTop: 520, headHeight: 41, footTop: 9561, boxBottom: 9691, top: 56, line: 900, room: 6 },
   // A table starting below the fold.
   low: { headTop: 1800, headHeight: 40, footTop: 6840, boxBottom: 6970, top: 0, line: 1000 },
-};
+} satisfies Record<string, Layout>;
 
 test("the scroll-driven lift equals the per-frame lift at every scroll offset", () => {
   for (const [name, l] of Object.entries(layouts)) {

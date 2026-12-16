@@ -14,6 +14,8 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const dataDir = process.env.FLOWPLAN_DATA_DIR;
@@ -49,7 +51,7 @@ async function largeTable(page: Page, count: number) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
@@ -71,7 +73,7 @@ async function largeTable(page: Page, count: number) {
     pageId: db.id,
     rows: Array.from({ length: count }, (_, i) => ({ title: `Zeile ${i + 1}`, n: i + 1, ...Object.fromEntries(letters.map((l) => [l, `${l.toUpperCase()}${i + 1}`])) })),
   });
-  return db.id as string;
+  return z.object({ id: z.string() }).parse(db).id;
 }
 
 type Step = {
@@ -117,9 +119,9 @@ function scrollAndMeasure(page: Page, by: number): Promise<Step> {
             footTop: footRows[0].cells[0].getBoundingClientRect().top,
             footBottom: footRows[footRows.length - 1].cells[0].getBoundingClientRect().bottom,
             barHeight: document.querySelector<HTMLElement>(".table-hscroll")!.offsetHeight,
-            rows: [...table.querySelectorAll<HTMLElement>("tbody tr[data-row-id]")].map((r) => {
+            rows: [...table.querySelectorAll<HTMLElement>("tbody tr[data-row-id]")].map((r): [number, number] => {
               const b = r.getBoundingClientRect();
-              return [b.top, b.bottom] as [number, number];
+              return [b.top, b.bottom];
             }),
             scrollTop: main.scrollTop,
             end: main.scrollTop + main.clientHeight >= main.scrollHeight - 1,
@@ -156,7 +158,6 @@ function check(s: Step, label: string) {
 test("a large table's footer stays at the bottom while scrolling, in the same frame as the rows", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "phones keep the footer after the last row (sticky-table-footer.spec.ts)");
   test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
-  test.setTimeout(240_000);
   // Above this many records the table loads windows from the server.
   writeFileSync(hook!, "50");
   const errors: string[] = [];

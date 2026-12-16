@@ -140,7 +140,7 @@ export function useRowWindow({
       // A page: exactly its records (#1173).
       if (want.offset !== undefined) {
         const answer = await api<Answer>(windowUrl(pageId, { view: want.viewId, query: want.query, offset: want.offset, limit: want.size }));
-        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor, ...(answer.summaries ? { summaries: answer.summaries } : {}) } });
+        return () => ({ rows: expandRows(answer.rows, pageId, role), info: { ...want, total: answer.total, cursor: answer.cursor, ...(!!answer.summaries && { summaries: answer.summaries }) } });
       }
       // A window: as many records as were shown (a refresh), else the first.
       const keep = again ? Math.min(REFRESH_MAX, Math.max(WINDOW_STEP, loaded)) : WINDOW_STEP;

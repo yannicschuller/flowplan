@@ -3856,8 +3856,10 @@ const mobileScenes: Scene[] = [
 // of 20 (#1172, #1173); phones see the table, not cards.
 async function frozenTable(page: Page, ctx: SceneContext) {
   const db = await ctx.fixture({ kind: "database", title: "Orders" });
-  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
-  const title = database.fields[0].id as string;
+  const { database } = z
+    .object({ database: z.object({ version: z.number(), fields: z.array(z.looseObject({ id: z.string() })).min(1) }) })
+    .parse(await (await ctx.api.get(`/api/pages/${db}`)).json());
+  const title = database.fields[0].id;
   await ctx.command({
     action: "database.update",
     pageId: db,

@@ -33,7 +33,7 @@ export function toggleFrozen(
   id: string,
   visible: string[],
   order: string[],
-): { frozenFields: string[]; fieldOrder: string[] } {
+): Required<Pick<View, "frozenFields" | "fieldOrder">> {
   const stored = view.frozenFields ?? visible.slice(0, 1);
   const before = frozenIds(view, visible);
   const freeze = !before.includes(id);
