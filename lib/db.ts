@@ -3728,6 +3728,7 @@ export function migrateMailFailureAck(d: DatabaseSync) {
   if (!columns.includes("failed_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN failed_at INTEGER");
   if (!columns.includes("acked_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_at INTEGER");
   if (!columns.includes("acked_by")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_by TEXT");
+}
 // The text of a database's cells for its search (#1170, lib/cell-search.ts):
 // one entry per record, `text` the texts of its cells lower case (as the
 // view's search compares them) joined by U+0001, `fields` the properties

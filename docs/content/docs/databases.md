@@ -75,7 +75,7 @@ Ein Eintrag kann eigene Seiten enthalten – etwa Gesprächsnotizen, eine Spezif
 
 ### Dateien auf eine Datenbank ziehen {since=0.13.2}
 
-Zieh Dateien von deinem Computer auf die freie Fläche einer Datenbankansicht – oder wähle **Importieren → Dateien (je ein Eintrag)**, auch auf dem Smartphone {since=0.13.3}. Jede Datei wird ein Eintrag mit dem Dateinamen als Titel, der Datei in der Dateien-Eigenschaft und der Standardvorlage; gibt es mehrere Dateien-Eigenschaften oder keine, fragt Flowplan vorher. {since=0.13.4} Bilder, PDFs und Videos zeigt auch das Dokument des Eintrags. **Rückgängig** entfernt die neuen Einträge wieder. Ordner werden abgelehnt, Pakete (Pages-Dokumente) gezippt. Du brauchst das Recht, Einträge anzulegen.
+Zieh Dateien auf die freie Fläche einer Datenbankansicht – oder wähle **Importieren → Dateien (je ein Eintrag)**, auch auf dem Smartphone {since=0.13.3}. Jede Datei wird ein Eintrag mit dem Dateinamen als Titel, der Datei in der Dateien-Eigenschaft und der Standardvorlage; gibt es mehrere Dateien-Eigenschaften oder keine, fragt Flowplan vorher. {since=0.13.4} Bilder, PDFs und Videos zeigt auch das Dokument des Eintrags. **Rückgängig** entfernt sie wieder. Ordner werden abgelehnt, Pakete (Pages-Dokumente) gezippt. Du brauchst das Recht, Einträge anzulegen.
 
 ### Eintrag in eine Seite umwandeln
 
@@ -122,7 +122,7 @@ Jede Ansicht hat eigene Einstellungen:
 - **Datum und Zeitzone:** Bei **Erstellt am**, **Bearbeitet am** und Datumsfeldern mit Uhrzeit vergleichen Filter den Tag in der Zeitzone des Filters (voreingestellt die deines Browsers, im Filter änderbar). Datumswerte ohne Uhrzeit bleiben Kalendertage. Bedingungen in Automationen rechnen genauso.
 - **Sortierung** nach mehreren Eigenschaften. Personen, **Erstellt von**, **Bearbeitet von** und Sprints sortieren nach dem Namen, Relationen nach dem Titel des verknüpften Eintrags – so, wie die Tabelle sie zeigt.
 - **Gruppierung** nach fast jeder Eigenschaft (nicht Dateien oder Checklisten), bis zu fünf Ebenen in Tabellen und Listen; Boards zeigen die zweite als Zeilen (Swimlanes).
-- **Suche** innerhalb der Datenbank, auch in den Texten der Einträge – in allen Spalten oder in einer, siehe [In einer Datenbank suchen](/search-and-notifications#in-einer-datenbank-suchen). {since=0.15.0}
+- **Suche** innerhalb der Datenbank, auch in den Texten der Einträge – in allen Spalten oder einer, siehe [In einer Datenbank suchen](/search-and-notifications#in-einer-datenbank-suchen). {since=0.15.0}
 - **Spaltenberechnungen** unter Tabellenspalten: Summe, Durchschnitt, Median, Minimum, Maximum, Anteile, früheste und späteste Daten und mehr.
 
 ## Wiederkehrende Einträge
@@ -131,7 +131,7 @@ Datumsfelder lassen sich täglich, wöchentlich, monatlich oder jährlich wieder
 
 ### Wiederkehrende Aufgaben
 
-Für Aufgaben, die jedes Mal einzeln abgehakt werden („Monatsabschluss“, „Server-Updates“), stellst du im Eintrag unter **Wiederkehrende Aufgabe** einen Rhythmus ein: täglich, wöchentlich (auch an bestimmten Wochentagen), monatlich oder jährlich, jeweils alle N Tage, Wochen, Monate oder Jahre. **Gerechnet ab** erscheint nur bei mehreren Datumseigenschaften und legt fest, von welchem Datum aus der nächste Eintrag weiterrechnet; darunter steht, wann er folgt. {since=0.9.8}
+Für Aufgaben, die jedes Mal einzeln abgehakt werden („Monatsabschluss“), stellst du im Eintrag unter **Wiederkehrende Aufgabe** einen Rhythmus ein: alle N Tage, Wochen (auch an bestimmten Wochentagen), Monate oder Jahre. **Gerechnet ab** erscheint nur bei mehreren Datumseigenschaften und legt fest, von welchem Datum aus der nächste Eintrag weiterrechnet; darunter steht, wann er folgt. {since=0.9.8}
 
 Sobald der Eintrag erledigt ist (Status oder Häkchen, siehe [Wann ist ein Eintrag erledigt?](/projects-and-tickets#wann-ist-ein-eintrag-erledigt)), legt Flowplan den nächsten Eintrag an: eine Kopie mit dem Status von vorher, das gewählte Datum auf dem nächsten Termin und alle anderen Datumsfelder um gleich viele Tage verschoben. Der Rhythmus wandert zum neuen Eintrag; den alten erneut zu erledigen, legt keinen weiteren an.
 

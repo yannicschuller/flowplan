@@ -60,8 +60,8 @@ test("a window loaded for other filters, sorts or footer is not the view's", () 
   assert.ok(windowSpec({ ...base, rowOrder: records.map((r) => r.id) }).length < 40);
 
   const cursor = "12.abcdefghijklmnop";
-  const loaded = { viewId: "all", query: "", all: false, total: COUNT, cursor, spec, version: 4 };
-  const want = { viewId: "all", query: "", all: false, spec, version: 4 };
+  const loaded = { viewId: "all", query: "", searchIn: "", all: false, total: COUNT, cursor, spec, version: 4 };
+  const want = { viewId: "all", query: "", searchIn: "", all: false, spec, version: 4 };
   assert.deepEqual(windowState(loaded, want, cursor), { sameView: true, current: true, usable: true, fresh: true });
   // The filter changed: the window is not shown, the view loads its result.
   assert.deepEqual(windowState(loaded, { ...want, spec: windowSpec(filtered) }, cursor), { sameView: false, current: false, usable: false, fresh: false });
@@ -70,8 +70,8 @@ test("a window loaded for other filters, sorts or footer is not the view's", () 
   // The records changed: as before.
   assert.deepEqual(windowState(loaded, want, "13.abcdefghijklmnop"), { sameView: true, current: true, usable: true, fresh: false });
   // Every record (the other views): the filter is the browser's.
-  const every = { viewId: "", query: "", all: true, total: COUNT, cursor, spec: "", version: 0 };
-  assert.deepEqual(windowState(every, { viewId: "", query: "", all: true, spec: "", version: 0 }, cursor), { sameView: true, current: true, usable: true, fresh: true });
+  const every = { viewId: "", query: "", searchIn: "", all: true, total: COUNT, cursor, spec: "", version: 0 };
+  assert.deepEqual(windowState(every, { viewId: "", query: "", searchIn: "", all: true, spec: "", version: 0 }, cursor), { sameView: true, current: true, usable: true, fresh: true });
   // A window kept from before this version (no print): loaded anew.
   const { spec: _s, version: _v, ...old } = loaded;
   assert.equal(windowState(old, want, cursor).current, false);
@@ -80,7 +80,7 @@ test("a window loaded for other filters, sorts or footer is not the view's", () 
 test("a table in pages: another page of the view stays shown, a page for other filters never", () => {
   const cursor = "12.abcdefghijklmnop";
   const spec = windowSpec(base);
-  const want = { viewId: "all", query: "", all: false, spec, version: 4, offset: 50, size: 50 };
+  const want = { viewId: "all", query: "", searchIn: "", all: false, spec, version: 4, offset: 50, size: 50 };
   const loaded = { ...want, total: COUNT, cursor };
   assert.deepEqual(windowState(loaded, want, cursor), { sameView: true, current: true, usable: true, fresh: true });
   // The next page: loaded, the one shown stays until it arrives.

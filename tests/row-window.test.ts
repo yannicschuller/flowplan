@@ -194,7 +194,7 @@ test("the footer, select all and the CSV cover every record of the view", async 
 test("a window or page is the view's only for the same search, column and page", async () => {
   const { windowState } = await import("../components/page-rows");
   const cursor = "12.abcdefghijklmnop";
-  const want = { viewId: "all", query: "Müller", searchIn: "customer", all: false, offset: 50, size: 50 };
+  const want = { viewId: "all", query: "Müller", searchIn: "customer", all: false, spec: "", version: 0, offset: 50, size: 50 };
   const loaded = { ...want, total: 350, cursor };
   assert.deepEqual(windowState(loaded, want, cursor), { sameView: true, current: true, usable: true, fresh: true });
   // Another page of the same search: the one shown stays until it arrives.
