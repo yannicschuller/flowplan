@@ -27,6 +27,9 @@ When the maintainer decides something lasting, add it here in the same commit as
   itself once the required checks (`test`, `browser`, `visual`, and the repo's own) are green.
   Claude may create these PRs and turn on auto-merge. Direct pushes to `main` only for the release
   workflow and as an emergency by the maintainer.
+- Claude merges its own PRs without asking, in every repository (by hand where auto-merge is not
+  available), once all checks are green and the work is finished and looked at. The exceptions
+  below (releases, publishing, flowplan-website `main`/`beta`, legal pages) still need his OK.
 - The `main` ruleset keeps "require branches up to date" (a merge queue needs a repository owned by
   an organization; flowplan is a personal one). Bring `main` into one green PR at a time, the next
   to merge, not into every open PR after each merge.
