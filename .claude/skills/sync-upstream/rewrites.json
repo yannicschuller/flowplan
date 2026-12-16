@@ -89372,6 +89372,22 @@
         "tests/stale-copy.test.ts"
       ],
       "note": "Upstream #1214 test runs unchanged except its `as` cast on p.window.history: the stand-in history's replaceState takes a typed HistoryState ({ tree } or null), so the test reads p.window.history directly and records HistoryState calls (strict lint: require-safety-comment-for-type-assertion, no-unknown-parameters). The stand-in timers are an oldest-first array of callable timers with their ms (upstream's test calls timers.shift()?.()); flush runs short timers (under 5 s and within `through`) until none is left, those they schedule too, as upstream did, then fires longer ones up to `through` from a snapshot so fetch settles first."
+    },
+    {
+      "from": "tests/browser/my-tasks-move-journal.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-move-journal.spec.ts"
+      ],
+      "note": "Upstream #1214 (a4c83ac4) reads the target label from the server's task.moveTargets; the fork keeps its own fix of the same miscount (trashed journals in the bootstrap): it counts the writable journal options in the dialog's tree (role=option, data-section=tree, data-kind=journal) and picks \"Heute (Journal)\" or \"Heute (<Titel>)\" among them. Upstream's `const journal = await command(page.create)` is kept; the fork checks the task.move request goes to that journal and the row then shows the target title from the response, instead of only not \"Aufgaben\"."
+    },
+    {
+      "from": "tests/browser/query-block.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/query-block.spec.ts"
+      ],
+      "note": "Upstream #1214 (a4c83ac4) gives the task query its own source page (page.import) and the fork takes that, with upstream's comment plus a one-line fork comment. The fork's source page is titled `Aufgaben <time>` and its task carries data-due of today, and the tick-off is checked through /api/tasks?done=1 (parsed with zod) rather than the source page's HTML."
     }
   ]
 }
