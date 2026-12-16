@@ -32,7 +32,7 @@ import { hiddenFileIds } from "@/modules/databases/row-files";
 import { uploadSource } from "@/modules/platform/storage";
 import { readFileSync } from "node:fs";
 import { offThread, type PoolJobOptions } from "@/modules/platform/worker-pool";
-import { database } from "@/modules/api/api";
+import { database } from "@/modules/databases/database-row";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
 import type { Field, Identity } from "@/modules/shared/types";
 
