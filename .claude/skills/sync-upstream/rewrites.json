@@ -84654,6 +84654,36 @@
         "modules/viewers/html-scripts-trust.ts"
       ],
       "note": "The fork updates html-scripts-trust to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/whiteboards/ui/breakout-follow.ts",
+      "names": [],
+      "to": [
+        "modules/whiteboards/ui/breakout-follow.ts"
+      ],
+      "note": "The fork updates breakout-follow to check declared types at their source."
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "boardMessages",
+        "storedItem",
+        "Whiteboard"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "The fork updates whiteboard to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/whiteboards/whiteboard-svg.ts",
+      "names": [
+        "prepareBoardSvg"
+      ],
+      "to": [
+        "modules/whiteboards/whiteboard-svg.ts"
+      ],
+      "note": "The fork updates whiteboard-svg to check declared types at their source."
     }
   ]
 }

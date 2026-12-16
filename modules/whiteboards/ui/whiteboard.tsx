@@ -1,4 +1,5 @@
 "use client";
+import { boardItem, boardMessage } from "../whiteboard-item-schema";
 import { ZOOM_DOCK, ZOOM_PRESENT, ZOOM_RESET, ZOOM_SEPARATOR, ZOOM_STATUS } from "./zoom-styles";
 import { ARRANGE_ANCHOR, ARRANGE_MENU, ARRANGE_ROW } from "./arrange-styles";
 import { postUpload } from "@/modules/ui/upload-progress";
@@ -392,8 +393,10 @@ const figureLabels = {
   cloud: ["Wolke", "Cloud"],
 } satisfies Record<ShapeKind, [string, string]>;
 const boardText = z.string();
-function storedItem(map: Y.Map<unknown>) {
-  return map.toJSON() as WhiteboardItem;
+const boardMessages = z.array(boardMessage);
+function storedItem(map: Y.Map<unknown>, id: string): WhiteboardItem | undefined {
+  const parsed = boardItem.safeParse({ ...map.toJSON(), id });
+  return parsed.success ? parsed.data : undefined;
 }
 function targetElement(target: EventTarget | null) {
   return target instanceof Element ? target : null;
@@ -547,13 +550,14 @@ export default function Whiteboard({
   }, [localBoard, userId, pageId, doc]);
   const itemNow = (id: string) => {
     const map = itemsMap.get(id);
-    return map == null ? undefined : storedItem(map);
+    return map == null ? undefined : storedItem(map, id);
   };
   const read = useCallback(() => {
     const list: WhiteboardItem[] = [];
     itemsMap.forEach((value, key) => {
-      if (value instanceof Y.Map)
-        list.push({ ...storedItem(value), id: key });
+      if (!(value instanceof Y.Map)) return;
+      const item = storedItem(value, key);
+      if (item) list.push(item);
     });
     // Racks give their devices their place (modules/whiteboards/whiteboard-rack.ts).
     return applyRackLayout(list.sort((a, b) => (a.z || 0) - (b.z || 0)));
@@ -1495,8 +1499,8 @@ export default function Whiteboard({
     for (const [id] of pending) {
       const map = itemsMap.get(id);
       if (!map) continue;
-      const item = storedItem(map);
-      if (!hasTextFit(item)) continue;
+      const item = storedItem(map, id);
+      if (!item || !hasTextFit(item)) continue;
       const measure = item.text?.trim() ? textMeasure(host, item) : null;
       const props = measure ? fitProps(item, measure, fitKeepBottom.current) : item.fitSize !== undefined ? { fitSize: undefined } : {};
       for (const [key, value] of Object.entries(props))
@@ -1692,7 +1696,9 @@ export default function Whiteboard({
     const map = itemsMap.get(id);
     if (!map) return false;
     const list = sharedArray(map, "messages");
-    const before = list.toArray() as WhiteboardMessage[];
+    const parsed = boardMessages.safeParse(list.toArray());
+    if (!parsed.success) return false;
+    const before = parsed.data;
     const message = before.find((m) => m?.id === messageId);
     if (!message || guest || !mayChangeBoardMessage(message, userId)) return false;
     const after = next(before);
@@ -3540,7 +3546,7 @@ export default function Whiteboard({
     byId,
     live: (id) => {
       const map = itemsMap.get(id);
-      return map instanceof Y.Map ? ({ ...storedItem(map), id }) : undefined;
+      return map instanceof Y.Map ? storedItem(map, id) : undefined;
     },
     selection,
     select: (ids) => setSelection(new Set(ids)),

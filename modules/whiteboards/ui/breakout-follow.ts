@@ -5,8 +5,7 @@
 // in (modules/ui/active-call.ts, written by modules/calls/ui/call-store.ts) – nothing when it is in no call, the
 // call's rooms are not on this board, or the call screen is a guest's.
 import { useMemo, useSyncExternalStore } from "react";
-import type { CallSession, SessionView } from "@/modules/document-model/call-session-types";
-import { readActiveCall, serverActiveCall, subscribeActiveCall } from "@/modules/ui/active-call";
+import { type ActiveRoom, readActiveCall, serverActiveCall, subscribeActiveCall } from "@/modules/ui/active-call";
 
 export type BreakoutFollow = { room: number; frame: string | null; away: ReadonlySet<string> };
 
@@ -15,7 +14,7 @@ type BreakoutSnapshot = [room: number, frame: string, away: string[]];
 // What the board needs of the call, as a string (a stable snapshot): this
 // person's room, its frame on board `pageId` and who is in another room.
 // "" when the rooms do not work on this board. Pure (tests).
-export function breakoutFollowKey(view: Pick<SessionView, "status" | "call" | "room" | "self">, pageId: string): string {
+export function breakoutFollowKey(view: ActiveRoom, pageId: string): string {
   const b = view.call?.breakout;
   if (view.status !== "joined" || !b?.board || b.board.pageId !== pageId) return "";
   const frame = view.room > 0 ? (b.board.frames[view.room - 1] ?? "") : "";
@@ -33,7 +32,7 @@ export function parseBreakoutFollow(key: string): BreakoutFollow | null {
 
 const quiet = () => () => {};
 export function useBreakoutFollow(pageId: string): BreakoutFollow | null {
-  const active = useSyncExternalStore(subscribeActiveCall, () => readActiveCall<{ session: CallSession | null }>(), serverActiveCall);
+  const active = useSyncExternalStore(subscribeActiveCall, readActiveCall, serverActiveCall);
   const session = active?.session ?? null;
   const key = useSyncExternalStore(
     session ? session.subscribe : quiet,

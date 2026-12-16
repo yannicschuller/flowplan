@@ -1,3 +1,4 @@
+import type { Awaitable, LookupPass } from "@/modules/shared/resolve-ahead";
 // A whiteboard as a self-contained SVG, for the Markdown export (#34). It
 // draws what modules/whiteboards/ui/render.tsx draws, cropped like "Export as
 // SVG" in the board (content bounds, 40 px padding), without anything of the
@@ -38,6 +39,14 @@ export type WhiteboardSvgContext = {
   label: (de: string, en: string) => string;
 };
 
+export function prepareBoardSvg(context: Awaitable<Omit<WhiteboardSvgContext, "label">> & Pick<WhiteboardSvgContext, "label">) {
+  return (pass: LookupPass): WhiteboardSvgContext => ({
+    image: pass.read(context.image),
+    page: pass.read(context.page),
+    record: pass.read(context.record),
+    label: pass.sync(context.label),
+  });
+}
 const PAD = 40;
 const attr = (value: string | number) =>
   String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
