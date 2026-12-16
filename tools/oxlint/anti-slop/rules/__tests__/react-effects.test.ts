@@ -9,6 +9,7 @@ const filename = fileURLToPath(new URL("../../../../../src/a.tsx", import.meta.u
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "tsx" } } })
 const header = 'import { useEffect, useLayoutEffect, useState } from "react";\n'
 const removable = (name: string, body: string, messageId: string) => ({ name, code: header + body, errors: [{ messageId }] })
+const events = header + 'import { onFileRenamed, onResize } from "./events";\n'
 const layoutSyncImport = 'import { useLayoutSync } from "@internal-agents/ui/hooks/effects";\n'
 
 const legitimate = [
@@ -31,9 +32,9 @@ tester.run("anti-slop/no-removable-effect", noRemovableEffectRule, {
     header + "function useDrag() { const current = useRef(null); useEffect(() => () => current.current?.(), []) }",
     header + "export function useFollow() { useLayoutEffect(() => () => stopFollowing(last.current), []) }",
     header + "const useTimer = () => { useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, []) }",
-    header + "useEffect(() => onFileRenamed(cb), [])",
-    header + "useEffect(() => { const stop = onFileRenamed(cb); return () => { stop() } }, [url])",
-    header + "useEffect(() => { if (!el) return; return onResize(el, cb) }, [el])",
+    events + "useEffect(() => onFileRenamed(cb), [])",
+    events + "useEffect(() => { const stop = onFileRenamed(cb); return () => { stop() } }, [url])",
+    events + "useEffect(() => { if (!el) return; return onResize(el, cb) }, [el])",
     header + "let current = null;\nfunction setStore(value) { current = value }\nuseEffect(() => { setStore(config) }, [config])",
     header + "const setStore = (value) => { current = value };\nfunction C() { useEffect(() => { if (ready) setStore(config) }, [ready, config]) }",
     {
@@ -50,6 +51,20 @@ tester.run("anti-slop/no-removable-effect", noRemovableEffectRule, {
     removable("hook unmount cleanup after setup", "function useDrag() { useEffect(() => { started.current = true; return () => stop(drag.current) }, []) }", "unmountOnly"),
     removable("parent callback beside a subscription", "useEffect(() => { onChange(value); return onResize(cb) }, [value])", "notifyParent"),
     removable("parent callback result kept", "useEffect(() => { const handled = onChange(value); log(handled) }, [value])", "notifyParent"),
+    removable("typed parent callback as the arrow body", "function C({ onChange }: { onChange: () => void }) { useEffect(() => onChange(value), [value]) }", "notifyParent"),
+    removable("module callback returning nothing as the arrow body", "function onChange(value: string): void { log(value) }\nfunction C() { useEffect(() => onChange(value), [value]) }", "notifyParent"),
+    removable("unbound callback as the arrow body", "useEffect(() => onChange(value), [value])", "notifyParent"),
+    removable(
+      "callback result only logged in the cleanup",
+      'import { onChange } from "./events";\nuseEffect(() => { const handled = onChange(value); return () => log(handled) }, [value])',
+      "notifyParent",
+    ),
+    removable("hook mounted flag cleanup that also reads it", "function useMounted() { useEffect(() => () => { log(mounted.current); mounted.current = false }, []) }", "unmountOnly"),
+    removable(
+      "state setter passed to a module helper",
+      "function setDerived(set, value) { set(value) }\nfunction C({ n }) { const [v, setV] = useState(0); useEffect(() => { setDerived(setV, n * 2) }, [n]) }",
+      "derivedState",
+    ),
     removable("imported store setter", 'import { setStore } from "./store";\nuseEffect(() => { setStore(config) }, [config])', "derivedState"),
     removable("setter declared in the component", "function C() { const setFull = (v) => v; useEffect(() => { setFull(a) }, [a]) }", "derivedState"),
     removable("module setter shadowed by a prop", "function setStore() {}\nfunction C({ setStore }) { useEffect(() => { setStore(config) }, [config]) }", "derivedState"),
