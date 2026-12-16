@@ -136,7 +136,8 @@ Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktion
 
 ## Was unterstützt wird
 
-- Transport: **Streamable HTTP** (`POST /api/mcp`, JSON-Antworten, ohne Sitzung). Protokollversionen 2025-06-18, 2025-03-26 und 2024-11-05.
+- Transport: **Streamable HTTP** (`POST /api/mcp`, JSON-Antworten, ohne Sitzung). Protokollversionen 2026-07-28 und 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 und 2024-11-05.
+- Protokoll 2026-07-28 kommt ohne Handshake aus: Jede Anfrage nennt ihre Version in `_meta` und braucht kein `initialize`, `server/discover` nennt Versionen und Fähigkeiten, Listen kommen mit Hinweisen fürs Zwischenspeichern, und die Header `Mcp-Method` und `Mcp-Name` müssen zur Anfrage passen. Clients mit einer älteren Version verbinden sich wie bisher mit `initialize`. Jede Anfrage braucht weiterhin dein Token und hat seine Rechte. {since=0.15.0}
 - Anmeldung: persönliche API-Tokens als `Authorization: Bearer fp_…`. Eine Anmeldung per **OAuth** (für Clients, die nur OAuth können) gibt es noch nicht.
 - Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}
 - Die eigenen Blöcke von Flowplan in Markdown und Whiteboard-Inhalte: siehe [MCP: Blöcke und Whiteboards](/mcp-blocks). {since=0.13.3}
