@@ -118,8 +118,9 @@ test("the Content Security Policy frames Google only while allowed", () => {
   assert.doesNotMatch(off, /google/);
   assert.match(off, /player\.vimeo\.com/);
   assert.deepEqual(embedFrameOrigins({ google: false }).filter((o) => o.includes("google")), []);
-  assert.ok(embedHosts.includes("docs.google.com") && new Set(embedHosts).size === embedHosts.length);
-  assert.ok(embedHosts.includes("www.google.com"));
+  const hosts = new Set(embedHosts);
+  assert.ok(hosts.has("docs.google.com") && hosts.size === embedHosts.length);
+  assert.ok(hosts.has("www.google.com"));
 });
 
 // Google Maps and My Maps (#1220): "Share → Embed a map" and My Maps' links.
