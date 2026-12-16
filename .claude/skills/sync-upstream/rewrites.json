@@ -74208,7 +74208,7 @@
       "to": [
         "modules/databases/ui/sticky-table-foot.ts"
       ],
-      "note": "Strict lint (effect-hooks-only): the listener is a useSubscription, as in sticky-table-head.ts, with an empty cleanup before the table mounts."
+      "note": "Strict lint (effect-hooks-only): the listener is a useSubscription, as in sticky-table-head.ts, with an empty cleanup before the table mounts; the stand-in scrollbar's scroll target is narrowed with instanceof instead of a cast. Fork fix (tests/browser/table-footer-scroll.spec.ts step 21): a MutationObserver on the table (rowsChanged) measures and writes the footer's range at once when rows or sections are added or removed, in the microtask after React's commit; upstream only reschedules through ResizeObserver and requestAnimationFrame, so the first frame after the next 200-row window painted the shorter table's range and the footer sat a window of rows below the pane."
     },
     {
       "from": "modules/editor-kit/ui/consent-embed.tsx",
