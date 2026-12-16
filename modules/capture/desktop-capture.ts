@@ -209,8 +209,7 @@ function reminderIn(text: string, literal: string[]) {
 // The moment as local wall time: the applied date chip's day and time, else `fallback` (a day).
 function reminderWall(token: ReminderToken, chips: { kind: string; field: unknown; value?: unknown }[], fallback: string | null) {
   const chip = chips.find((c) => c.kind === "date" && c.field);
-  const fields = storedObject.safeParse(chip?.value).data;
-  const value = fields && "date" in fields ? (fields as { date: string; time?: string }) : null;
+  const value = z.object({ date: z.string(), time: z.string().optional() }).safeParse(chip?.value).data;
   const base = value ? (value.time ? `${value.date}T${value.time}` : value.date) : fallback;
   return base ? reminderWallTime(base, token.offset) : null;
 }
@@ -650,7 +649,7 @@ export async function desktopCaptureSave(user: Identity, raw: Parameters<typeof 
 async function recordReminder(user: Identity, pageId: string, rowId: string, token: ReminderToken, property: { id: string } | null, zone: string | null) {
   if (!property || !zone) return undefined;
   const [row] = await orm.select({ cells: rowsTable.cells }).from(rowsTable).where(eq(rowsTable.id, rowId)).limit(1);
-  const value = row ? (JSON.parse(row.cells) as Row["cells"])[property.id] : undefined;
+  const value = row ? (storedObject.parse(JSON.parse(row.cells)))[property.id] : undefined;
   if (!validDateValue(value) || !reminderOffsets(value).includes(token.offset)) return undefined;
   const target = reminderTarget(value, token.offset, zone);
   if (!target) return undefined;

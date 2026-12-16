@@ -82677,6 +82677,33 @@
         "modules/calendar/ui/calendar-event-settings.tsx"
       ],
       "note": "The fork updates calendar-event-settings to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "names": [
+        "reminderWall",
+        "recordReminder"
+      ],
+      "to": [
+        "modules/capture/desktop-capture.ts"
+      ],
+      "note": "The fork updates desktop-capture to validate values before consuming them."
+    },
+    {
+      "from": "modules/capture/requester-mail.ts",
+      "names": [
+        "ensureRequesterField",
+        "requesterStatus",
+        "queueReply",
+        "matchAnswer",
+        "storeAnswer",
+        "reviewMail",
+        "reviewList"
+      ],
+      "to": [
+        "modules/capture/requester-mail.ts"
+      ],
+      "note": "The fork updates requester-mail to validate values before consuming them and check declared types at their source."
     }
   ]
 }

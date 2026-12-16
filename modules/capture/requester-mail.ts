@@ -37,6 +37,7 @@
 // unknown; it gets replies only when an owner switched on "Antworten auch an
 // neu eingetragene Adressen" (replies_unknown), and the first one to it is
 // audited (requester.reply.unknown, no address, no text).
+import { z } from "zod";
 import { createHash, timingSafeEqual } from "node:crypto";
 import sanitize from "sanitize-html";
 import { all, audit, id, nowText, one, run } from "@/modules/platform/db";
@@ -136,7 +137,7 @@ export async function ensureRequesterField(pageId: string, chosen?: string | nul
   const names = new Set(["anfragende person", "requester", ct("Anfragende Person", "Requester").toLowerCase()]);
   const named = fields.find((f) => f.type === "email" && names.has(f.name.trim().toLowerCase()));
   if (named) return named.id;
-  const field = { id: id().slice(0, 8), name: ct("Anfragende Person", "Requester"), type: "email" } as Field;
+  const field = { id: id().slice(0, 8), name: ct("Anfragende Person", "Requester"), type: "email" } satisfies Field;
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify([...fields, field]), pageId);
   return field.id;
 }
@@ -186,7 +187,7 @@ export async function requesterStatus(user: Identity, pageId: string, rowId: str
   const { page, row } = await requireRow(user, pageId, rowId);
   const fields = await fieldsOf(page.id);
   const config = await replyConfig(page.id, fields);
-  if (!config) return { enabled: false, requesters: [] as string[], recipients: [] as string[], mayReply: false, mail: false };
+  if (!config) return { enabled: false, requesters: [], recipients: [], mayReply: false, mail: false };
   const hidden = await hiddenFieldsFor(user, page, fields);
   const role = await pageRole(user, page);
   let mayReply = (role === "editor" || role === "owner") && !page.locked && !hidden.has(config.field.id);
@@ -287,7 +288,7 @@ export function commentMailHtml(node: CommentNode): string {
 // After the comment is stored: the mail to the requester(s).
 export async function queueReply(user: Identity, ctx: ReplyContext, commentId: string, body: string, content: CommentNode | null, now = Date.now()) {
   const thread = await ensureThread(ctx.row.id, ctx.page.id, ctx.addressId, now);
-  const ticket = ticketLabel(ctx.fields, ctx.row as Row & { number?: number | null });
+  const ticket = ticketLabel(ctx.fields, ctx.row);
   const title = cellText(cellsOf(ctx.row)[ctx.fields[0]?.id || "title"]).replace(/\s+/g, " ").trim();
   const subject = headerSafe(`[${ticket}] ${title || ct("Deine Anfrage", "Your request")}`).slice(0, 250);
   const earlier = (await all<{ message_id: string }>("SELECT message_id FROM requester_mails WHERE row_id=? ORDER BY at", ctx.row.id)).map((m) => m.message_id);
@@ -346,7 +347,7 @@ export async function queueReply(user: Identity, ctx: ReplyContext, commentId: s
 // The thread an incoming mail answers: by its Reply-To token first, then by
 // In-Reply-To/References naming a Message-ID of the thread. Only threads of
 // the receiving address's workspace and records that still exist.
-export async function matchAnswer(workspaceId: string, mail: Pick<InboundMail, "to" | "inReplyTo" | "references">) {
+export async function matchAnswer(workspaceId: string, mail: Pick<InboundMail, "to" | "inReplyTo" | "references">): Promise<{ thread: Thread; row: Row } | null> {
   const candidates: Thread[] = [];
   for (const token of replyTokens(mail.to)) {
     const thread = await threadByToken(token);
@@ -369,7 +370,7 @@ export async function matchAnswer(workspaceId: string, mail: Pick<InboundMail, "
       thread.row_id,
       thread.page_id,
     );
-    if (row && row.workspace_id === workspaceId) return { thread, row: row as Row };
+    if (row && row.workspace_id === workspaceId) return { thread, row };
   }
   return null;
 }
@@ -501,7 +502,7 @@ export async function storeAnswer(input: {
   const fields = await fieldsOf(page.id);
   const title = cellText(cellsOf(row)[fields[0]?.id || "title"]).slice(0, 200) || page.title;
   const actor = ct("Anfragende Person", "Requester");
-  for (const recipient of await commentRecipients({ id: "" } as Identity, page, row.id))
+  for (const recipient of await commentRecipients({ id: "" }, page, row.id))
     await run(
       `INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,?,${NOTIFICATION_FIELD_VALUES})`,
       id(),
@@ -598,7 +599,12 @@ export async function holdForReview(address: { id: string }, mail: InboundMail, 
   return true;
 }
 export function reviewMail(payload: string): InboundMail & { skipped: string[] } {
-  const p = JSON.parse(payload) as ReviewPayload;
+  const p = z.object({
+    from: z.string(), to: z.array(z.string()).optional(), subject: z.string().optional(),
+    text: z.string().optional(), html: z.string().optional(), messageId: z.string(), date: z.string().nullish(),
+    inReplyTo: z.string().optional(), references: z.array(z.string()).optional(), skipped: z.array(z.string()).optional(),
+    attachments: z.array(z.object({ filename: z.string(), contentType: z.string(), contentId: z.string(), inline: z.boolean(), data: z.string() })).optional(),
+  }).parse(JSON.parse(payload));
   return {
     from: p.from,
     to: p.to || [],
@@ -618,5 +624,5 @@ export async function reviewList(addressId: string) {
   return (await all<{ id: string; row_id: string | null; reason: string; sender: string; subject: string; received_at: number }>(
     "SELECT id,row_id,reason,sender,subject,received_at FROM inbound_review WHERE address_id=? ORDER BY received_at DESC LIMIT 100",
     addressId,
-  )).map((r) => ({ id: r.id, kind: r.row_id ? ("answer" as const) : ("new" as const), reason: r.reason as ReviewReason, sender: r.sender, subject: r.subject, receivedAt: Number(r.received_at) }));
+  )).map((r) => ({ id: r.id, kind: r.row_id ? ("answer" as const) : ("new" as const), reason: z.enum(["auth", "requester"]).parse(r.reason), sender: r.sender, subject: r.subject, receivedAt: Number(r.received_at) }));
 }
