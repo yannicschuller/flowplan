@@ -447,6 +447,20 @@ kbd,
   color: var(--secondary);
   flex-shrink: 0;
 }
+/* A link styled as an icon button (download, open, switch off): the same
+   centred box as a <button>, which gets it from the button base rule –
+   without it the icon sat on the text baseline, too high (#1164). */
+a.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+@media (hover: hover) {
+  a.icon-button:hover {
+    background: var(--hover);
+  }
+}
 .icon-button.active {
   color: var(--blue);
   background: var(--blue-light);

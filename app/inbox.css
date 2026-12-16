@@ -287,6 +287,7 @@
 .inbox-cta {
   flex: none;
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 .inbox-tools {
