@@ -86,7 +86,7 @@ In the settings of every widget:
 
 From iOS 26 the instance has your iPhones reload their widgets as soon as something changes they could show – notifications, tasks, records, pages, time tracking, focus, flashcards, dashboards. It collects changes for about 30 seconds and sends **at most one push per device every 5 minutes**, none when nothing changes. The push goes through the [push relay](/configuration-ai-push) and carries **no content**, only the signal to reload; the widget fetches its data itself. Without the push relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) the background updates remain.
 
-### Instance colour, Inbox and Instance status {since=0.14.4}
+### Instance colour, Inbox and Instance status {since=0.15.0}
 
 - **Colour:** the accent of the instance's [branding](/workspace-appearance#instance-branding) (or a domain profile's) is the default, signed-out widgets included; without it the workspace's. Otherwise one Flowplan blue everywhere (#4146e6, dark #8f93ff).
 - **Inbox:** unread notifications or mentions, 1–10 rows, to mark read singly or all at once.
@@ -94,7 +94,7 @@ From iOS 26 the instance has your iPhones reload their widgets as soon as someth
 - **Deadline** ticks off its record or task. **Tasks** and **Pages** show 1–10 rows.
 - **Android** reloads widgets after changes (at most every 2 minutes) by an encrypted, content-free signal through the [push relay](/configuration-ai-push).
 
-### Cockpit, Chat, Next call, On this day and Progress {since=0.14.4}
+### Cockpit, Chat, Next call, On this day and Progress {since=0.15.0}
 
 - **Cockpit** ([administrators only](#widgets-for-administrators)): the instance's whole state in numbers – live, storage, S3, backup, e-mail, push, AI, security, CPU, restarts. No names.
 - **Chat:** unread conversations that notify you, with sender and line (end-to-end encrypted: no text).
@@ -145,14 +145,14 @@ On iPhone what is running appears on the lock screen and in the Dynamic Island, 
 | --- | --- | --- |
 | **Timer** | a running clock | – |
 | **Focus** | e.g. 25 minutes of focus, then the break | *End* |
-| **Meeting now** | the time left | *Open notes* – creates the meeting note in your journal if there is none yet |
+| **Meeting now** | the time left; not while your timer runs on it {since=0.15.0} | *Open notes* – creates the meeting note in your journal if there is none yet |
 | **Imports and exports** | their progress | – |
 | **Voice memo** | recording | *Stop recording* |
 | **Incident of the instance** | administrators only, only while it lasts | – |
 
 Meetings, imports/exports and incidents can be switched off in the app settings under *Live Activities*; the timer, focus and voice memos always appear while they run.
 
-If you start or stop the timer or focus elsewhere – in the browser, on another device – or focus moves on to the break, the instance updates the Live Activity on the iPhone by push through the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption), even when the app is not open. By default this push holds only times and the phase; the Live Activity already knows the title and link from when it started on the device.
+If you start or stop the timer or focus elsewhere (browser, another device) or focus moves on to the break, the instance updates the iPhone's Live Activity by push through the [push relay](/configuration-ai-push#push-relay-and-end-to-end-encryption), even with the app closed. By default the push holds only times and the phase; the title and link are known from the start.
 
 ## Focus filters
 

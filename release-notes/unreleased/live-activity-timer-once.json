@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "App: Läuft die Zeiterfassung auf einer Aufgabe oder einem Termin, der gerade geplant ist, zeigen iPhone und Android nur noch eine laufende Mitteilung bzw. Live-Aktivität – die der Zeiterfassung – statt zusätzlich „Laufende Besprechung“ für denselben Eintrag.",
+  "en": "App: when the timer runs on a task or appointment scheduled for now, iPhone and Android show a single ongoing notification or Live Activity, the timer's, instead of a second “Meeting now” for the same entry.",
+  "issues": [
+    1156
+  ]
+}

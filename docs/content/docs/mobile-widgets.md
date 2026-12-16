@@ -86,7 +86,7 @@ In den Einstellungen jedes Widgets:
 
 Ab iOS 26 lässt die Instanz deine iPhones die Widgets neu laden, sobald sich etwas ändert, das sie zeigen könnten – Mitteilungen, Aufgaben, Einträge, Seiten, Zeiterfassung, Fokus, Lernkarten, Dashboards. Sie sammelt Änderungen etwa 30 Sekunden und schickt **höchstens alle 5 Minuten einen Push pro Gerät**, ohne Änderung keinen. Der Push geht über das [Push-Relay](/configuration-ai-push) und enthält **keine Inhalte**, nur das Signal zum Neuladen; die Daten holt das Widget selbst. Ohne Push-Relay (`PUSH_RELAY=off`, `MOBILE_PUSH=off`) bleibt es bei der Aktualisierung im Hintergrund.
 
-### Instanzfarbe, Posteingang und Instanzstatus {since=0.14.4}
+### Instanzfarbe, Posteingang und Instanzstatus {since=0.15.0}
 
 - **Farbe:** Die Akzentfarbe des [Brandings der Instanz](/workspace-appearance#branding-der-instanz) (oder eines Domain-Profils) ist die Standardfarbe, auch abgemeldeter Widgets; ohne sie die des Arbeitsbereichs. Sonst überall ein Flowplan-Blau (#4146e6, dunkel #8f93ff).
 - **Posteingang:** ungelesene Mitteilungen oder Erwähnungen, 1–10 Zeilen, einzeln oder alle als gelesen markierbar.
@@ -94,7 +94,7 @@ Ab iOS 26 lässt die Instanz deine iPhones die Widgets neu laden, sobald sich et
 - **Frist** hakt ihren Eintrag oder ihre Aufgabe ab. **Aufgaben** und **Seiten** zeigen 1–10 Zeilen.
 - **Android** lädt Widgets nach Änderungen neu (höchstens alle 2 Minuten), per verschlüsseltem Signal ohne Inhalt über das [Push-Relay](/configuration-ai-push).
 
-### Cockpit, Chat, Nächster Call, An diesem Tag und Fortschritt {since=0.14.4}
+### Cockpit, Chat, Nächster Call, An diesem Tag und Fortschritt {since=0.15.0}
 
 - **Cockpit** ([nur Administration](#widgets-fuer-administratoren)): der ganze Zustand der Instanz in Zahlen – Live, Speicher, S3, Sicherung, E-Mail, Push, KI, Sicherheit, CPU, Neustarts. Keine Namen.
 - **Chat:** ungelesene Unterhaltungen, die dich benachrichtigen, mit Absender und Zeile (Ende-zu-Ende-verschlüsselt ohne Text).
@@ -145,14 +145,14 @@ Auf dem iPhone erscheinen laufende Vorgänge auf dem Sperrbildschirm und in der 
 | --- | --- | --- |
 | **Zeiterfassung** | laufende Uhr | – |
 | **Fokus** | z. B. 25 Minuten Fokus, dann die Pause | *Beenden* |
-| **Laufende Besprechung** | Restzeit | *Notizen öffnen* – legt die Besprechungsnotiz im Journal an, falls es sie noch nicht gibt |
+| **Laufende Besprechung** | Restzeit; nicht, solange deine Zeiterfassung darauf läuft {since=0.15.0} | *Notizen öffnen* – legt die Besprechungsnotiz im Journal an, falls es sie noch nicht gibt |
 | **Import und Export** | Fortschritt | – |
 | **Sprachnotiz** | Aufnahme läuft | *Aufnahme beenden* |
 | **Störung der Instanz** | nur für Administratoren, nur solange sie besteht | – |
 
 Besprechungen, Import/Export und Störungen lassen sich in den App-Einstellungen unter *Live-Aktivitäten* ausschalten; Zeiterfassung, Fokus und Sprachnotizen erscheinen immer, solange sie laufen.
 
-Startest oder stoppst du Zeiterfassung oder Fokus anderswo – im Browser, auf einem anderen Gerät – oder geht der Fokus in die Pause über, aktualisiert die Instanz die Live-Aktivität auf dem iPhone per Push über das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung), auch wenn die App nicht offen ist. Dieser Push enthält standardmäßig nur Zeiten und die Phase; Titel und Link kennt die Live-Aktivität schon vom Start auf dem Gerät.
+Startest oder stoppst du Zeiterfassung oder Fokus anderswo (Browser, anderes Gerät) oder geht der Fokus in die Pause über, aktualisiert die Instanz die Live-Aktivität auf dem iPhone per Push über das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung), auch wenn die App nicht offen ist. Dieser Push enthält standardmäßig nur Zeiten und die Phase; Titel und Link kennt die Live-Aktivität schon vom Start auf dem Gerät.
 
 ## Fokus-Filter
 
