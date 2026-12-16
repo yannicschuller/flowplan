@@ -121,6 +121,8 @@ Der Test geht nur an deine eigenen Geräte, ungeachtet der **Benachrichtigungsar
 
 > [!DESKTOP]
 > In der [Desktop-App](/desktop-app#mitteilungen-in-der-desktop-app) gibt es kein Web-Push. Die App fragt selbst nach neuen Benachrichtigungen und zeigt sie als Mitteilungen des Systems, die Zahl der ungelesenen steht am App-Symbol. **Einstellungen → Benachrichtigungen** zeigt dort statt **Push aktivieren** einen Schalter für die Mitteilungen der App; **Nicht stören** und **Alle Profile** stehen im Menü **Mitteilungen** der App. **Benachrichtigungsarten** gelten auch hier: Mitteilungen gibt es nur für Arten mit Push.
+>
+> **Testbenachrichtigung senden** erreicht die Desktop-App nicht; sie hat **Testbenachrichtigung auf diesem Computer** (ab Desktop 1.5.1). Unter Windows prüfe **Einstellungen → System → Benachrichtigungen**. {since=0.15.0}
 
 ## Chat-Apps
 
