@@ -439,7 +439,7 @@ import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
 import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-client";
 import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
-import { pageRequest, withPageRows } from "./page-rows";
+import { keepInWindow, pageRequest, withPageRows } from "./page-rows";
 import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
@@ -1877,6 +1877,10 @@ export default function WorkspaceApp({
         if (options?.refresh === false) return result;
         for (const reload of splitReloads.current.values()) void reload.current?.().catch(() => {});
         await refresh();
+        // A large database (#383): the reload kept the window's old records
+        // until the view loads them anew; the change stays shown in them.
+        const keep = layer?.page;
+        if (keep) setData((d) => (d ? keepInWindow(d, keep) : d));
         return result;
       } finally {
         if (layer) setLayers((list) => list.filter((x) => x !== layer));
