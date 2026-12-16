@@ -81081,12 +81081,14 @@
     {
       "from": "app/api/pdf-templates/preview/handler.ts",
       "names": [
-        "POST"
+        "POST",
+        "runtime",
+        "dynamic"
       ],
       "to": [
         "app/api/pdf-templates/preview/handler.ts"
       ],
-      "note": "Reads its body with jsonBody(req, max, input): the fork's jsonBody parses with the route's zod schema (as app/api/export/pdf-file/handler.ts)."
+      "note": "Reads its body with jsonBody(req, max, input): the fork's jsonBody parses with the route's zod schema (as app/api/export/pdf-file/handler.ts). The Next route segment options runtime and dynamic are dropped: the fork serves every handler from app/api/[...path]/route.ts (tests/api-routes.test.ts)."
     },
     {
       "from": "modules/api/api.ts",

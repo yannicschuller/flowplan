@@ -7,8 +7,6 @@ import { jsonBody } from "@/modules/import-export/export-route";
 import { logoSchema, PDF_TEMPLATE_LIMITS } from "@/modules/import-export/pdf-templates";
 import { previewTemplate, TemplateError } from "@/modules/import-export/pdf-template-render";
 import { allow } from "@/modules/platform/action-limits";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 // The live preview of a PDF template (#1206): the draft's source with
 // sample data, a page or a record (read with the caller's rights). Only for
 // those who may change templates in that workspace or database. Answers
