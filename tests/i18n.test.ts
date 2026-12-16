@@ -8,7 +8,7 @@ test("the language: the reader's choice first, then the browser, English otherwi
   assert.equal(pickLocale(null, "de-AT,de;q=0.9,en;q=0.8"), "de");
   assert.equal(pickLocale(undefined, "en-GB,en;q=0.9,de;q=0.8"), "en");
   assert.equal(pickLocale(undefined, "fr-FR,fr;q=0.9,de;q=0.8"), "fr");
-  assert.equal(pickLocale(undefined, "it-IT,es;q=0.9"), "en");
+  assert.equal(pickLocale(undefined, "it-IT,sv;q=0.9"), "en");
   assert.equal(pickLocale("fr", "de-DE"), "fr");
   assert.equal(pickLocale(undefined, "en;q=0.5,de;q=0.9"), "de");
   assert.equal(pickLocale("xx", null), "en");
@@ -37,7 +37,7 @@ test("US English: chosen for US browsers, English texts with US dates and Sunday
   assert.equal(short("en-US"), "11/6/2026");
   assert.equal(short("en"), "06/11/2026");
   assert.equal(weekStart("en-US"), "sunday");
-  for (const locale of ["de", "en", "fr", "zh", "ru"] as const) assert.equal(weekStart(locale), "monday", locale);
+  for (const locale of ["de", "en", "fr", "zh", "ru", "es"] as const) assert.equal(weekStart(locale), "monday", locale);
 });
 
 test("server messages have an English version, with values kept", async () => {
@@ -165,6 +165,23 @@ test("Russian is offered: its catalogue, ru-RU dates, the English docs", async (
   assert.equal(t("Anmelden", "Sign in"), "Войти");
   const { localizedMessage } = await import("../lib/i18n-errors");
   assert.equal(localizedMessage("Seite nicht gefunden.", "ru"), "Страница не найдена.");
+});
+
+// Spanish (#1244): one neutral Spanish for Spain and Latin America – every
+// Spanish browser gets it, whatever its region; dates and numbers in es-ES.
+test("Spanish is offered: every Spanish browser gets it, es-ES dates, the English docs", async () => {
+  const { LOCALES, LANGUAGES, docsLanguage, isLocale, decimalComma } = await import("../lib/i18n");
+  assert.ok(LOCALES.includes("es") && isLocale("es"));
+  assert.equal(LANGUAGES.es.name, "Español");
+  assert.equal(localeTag("es"), "es-ES");
+  assert.equal(textLocale("es"), "es");
+  assert.equal(docsLanguage("es"), "en");
+  assert.ok(decimalComma("es"));
+  for (const header of ["es", "es-ES", "es-419", "es-MX", "es-AR,es;q=0.9,en;q=0.8", "es_CO", "it-IT,es-US;q=0.9"]) assert.equal(pickLocale(undefined, header), "es", header);
+  assert.equal(pickLocale("de", "es-ES"), "de");
+  assert.equal(pickLocale("es", "de-DE"), "es");
+  const { SERVER_CATALOGS } = await import("../lib/i18n-catalogs-server");
+  assert.ok(SERVER_CATALOGS.includes("es"));
 });
 
 test("catalogues keep the placeholders of their texts (missing translations are only reported)", async () => {
