@@ -36,6 +36,7 @@ import { ct } from "./content-locale";
 import { ROWS_BULK_MAX } from "./bulk-limits";
 import { headerNames } from "./table-database";
 import { contentMarkdown } from "./content-column";
+import { pageSizeOf } from "./table-pages";
 import type { Field, Identity, Page, Row, View } from "./types";
 
 // The largest window; the views ask for WINDOW_STEP at a time.
@@ -61,7 +62,8 @@ export type RowWindow = {
   offset: number;
   rows: Record<string, unknown>[];
   cursor: string;
-  // With the first window: the footer's calculations over every record.
+  // With the first window (every page of a table in pages, #1173): the
+  // footer's calculations over every record.
   summaries?: Record<string, ColumnSummary | null>;
 };
 
@@ -117,7 +119,9 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   }
   const offset = Math.max(0, Math.floor(request.offset || 0));
   const limit = Math.min(WINDOW_MAX, Math.max(1, Math.floor(request.limit || 200)));
-  const footer = offset === 0 && view.type === "table" && fields.some((f) => summarised(view, f));
+  // The first window carries the footer's calculations; a table shown in
+  // pages (#1173) every page, as any page may be the first one loaded.
+  const footer = (offset === 0 || !!pageSizeOf(view)) && view.type === "table" && fields.some((f) => summarised(view, f));
   if (!footer) {
     const found = await queryDatabaseRows(user, page, fields, view, { ...options, offset, limit, stored: true });
     return { total: found.total, offset, rows: slim(await presentRows(user, page, found.rows, { only: true })), cursor };
