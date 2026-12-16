@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Erinnerungen an Seiten, Einträge und Aufgaben (auch per „!“) kommen als Push und als Benachrichtigung der Desktop-App in deiner Sprache statt immer auf Deutsch.",
+  "en": "Reminders of pages, records and tasks (also set with “!”) arrive as push and desktop app notifications in your language instead of always in German.",
+  "issues": [
+    1157
+  ]
+}

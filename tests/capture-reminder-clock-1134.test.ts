@@ -1,0 +1,53 @@
+// #1134: quick capture's reminder chip ("!", lib/desktop-capture.ts) words
+// its time in the person's clock (lib/clock-pref.ts, #986) like the date
+// chip: "Tue, Dec 15, 08:00" for 24 hours on an English page, never
+// "08:00 AM". Automatic: the app's clock (`hours24`), else the regional
+// format of Accept-Language, else the language's.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Identity } from "../lib/types";
+
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-reminder-clock-1134-"));
+process.env.FLOWPLAN_OCR = "0";
+const { id, run } = await import("../lib/db");
+const { command, bootstrap } = await import("../lib/api");
+const { createWorkspace } = await import("../lib/seed");
+const { withContentLocale } = await import("../lib/content-locale");
+const { setUserClock } = await import("../lib/user-clock");
+const D = await import("../lib/desktop-capture");
+
+const uid = id();
+await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Clock Owner", "clock-owner@example.test");
+const O = { id: uid, name: "Clock Owner", email: "clock-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const wid = await createWorkspace(O.id, "Clock");
+const sid = (await bootstrap(O, wid)).spaces[0].id;
+const notes = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })) as { id: string }).id;
+const TODAY = "2026-12-14";
+const label = async (text: string, extra: Record<string, unknown> = {}, acceptLanguage?: string, locale = "en") =>
+  (await withContentLocale(locale as "en", () => D.capturePreview(O, { targetId: notes, today: TODAY, locale, task: true, text, ...extra }, acceptLanguage))).chips.find((c) => c.kind === "reminder")?.label;
+
+test("24 hours chosen: the reminder chip reads 08:00 on an English page, like the date chip", async () => {
+  await setUserClock(O, "24");
+  assert.equal(await label("Test tomorrow 08:00 !"), "Tue, Dec 15, 08:00");
+  assert.equal(await label("Test today 20:30 !"), "20:30");
+  // The app's or browser's 12 hours do not override a chosen clock.
+  assert.equal(await label("Test tomorrow 08:00 !", { hours24: false }, "en-US"), "Tue, Dec 15, 08:00");
+});
+
+test("12 hours chosen: without a leading zero, also on a German page", async () => {
+  await setUserClock(O, "12");
+  assert.equal(await label("Test tomorrow 08:00 !"), "Tue, Dec 15, 8:00 AM");
+  assert.match((await label("Test morgen 20:30 !", {}, undefined, "de"))!, /^Di\., 15\. Dez\., 8:30\sPM$/);
+});
+
+test("automatic: the app's clock, else the regional format, else the language's", async () => {
+  await setUserClock(O, "auto");
+  assert.equal(await label("Test tomorrow 08:00 !", { hours24: true }), "Tue, Dec 15, 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !", {}, "en-DK,en;q=0.9"), "Tue, Dec 15, 08:00");
+  assert.equal(await label("Test tomorrow 08:00 !", {}, "en-US,en;q=0.9"), "Tue, Dec 15, 8:00 AM");
+  assert.equal(await label("Test tomorrow 08:00 !"), "Tue, Dec 15, 8:00 AM");
+  assert.equal(await label("Test morgen 08:00 !", {}, undefined, "de"), "Di., 15. Dez., 08:00");
+});

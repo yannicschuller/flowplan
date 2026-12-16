@@ -93,3 +93,4 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   window.addEventListener("flowplan:clock", changed);
   window.addEventListener("languagechange", changed);
 }
+

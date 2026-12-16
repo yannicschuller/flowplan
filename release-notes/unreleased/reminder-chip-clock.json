@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Schnellerfassung: Der Erinnerungs-Chip („!“) zeigt die Uhrzeit im eingestellten Format (24 oder 12 Stunden) wie der Fälligkeits-Chip, statt immer im Format der Sprache.",
+  "en": "Quick capture: the reminder chip (“!”) shows its time in your time format (24 or 12 hours) like the due date chip, instead of always in the language's format.",
+  "issues": [
+    1134
+  ]
+}

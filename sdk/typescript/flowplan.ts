@@ -6858,6 +6858,8 @@ export class FlowplanClient {
     task?: boolean;
     dueToday?: boolean;
     locale?: "de" | "en" | "fr";
+    /** The device's clock (true: 24 hours) for a person whose time format is automatic (flowplan#1134): the reminder chip's `label` follows the person's time format, else this, else the regional format the Accept-Language header names, else the language's. */
+    hours24?: boolean;
   }, options?: RequestOptions): Promise<{
     title?: string;
     text?: string;

@@ -2638,7 +2638,15 @@ const patterns: [RegExp, string][] = [
   [/^Der Notfallzugriff von (.+) ist abgelaufen\.$/, "The emergency access of $1 has expired."],
   [/^(.+) hat deinen Notfallzugriff beendet\.$/, "$1 ended your emergency access."],
   [/^(.+) hat deine Inhalte über den Notfallzugriff exportiert \(„(.+)“\)\.$/, "$1 exported your content through emergency access (“$2”)."],
+  // A date property's reminder (lib/date-reminders.ts) and a page's or
+  // record's (lib/page-reminders.ts, #810) – also the "!" of My tasks and
+  // quick capture (#973, #1116), whose note is the task (#1157): the title,
+  // and the note where there is one.
+  [/^Erinnerung: „Ohne Titel“ – ([\s\S]+)$/, "Reminder: “Untitled” – $1"],
+  [/^Erinnerung: „Ohne Titel“$/, "Reminder: “Untitled”"],
   [/^Erinnerung: „(.+)“ – (.+): (.+)$/, "Reminder: “$1” – $2: $3"],
+  [/^Erinnerung: „(.+?)“ – ([\s\S]+)$/, "Reminder: “$1” – $2"],
+  [/^Erinnerung: „(.+)“$/, "Reminder: “$1”"],
   [/^Die Besprechung „(.+)“ beginnt gleich\.$/, "The meeting “$1” starts soon."],
   // The daily study reminder (lib/study-reminders.ts reminderText).
   [/^1 Karte wartet auf dich – „(.+)“\.$/, "1 card is waiting for you – “$1”."],

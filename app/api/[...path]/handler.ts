@@ -505,7 +505,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path.length === 1 && path[0] === "notifications")
-      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1" }), {
+      return NextResponse.json(await notificationFeed(user, parseSince(url.searchParams.get("since")), { pushOnly: url.searchParams.get("push") === "1", acceptLanguage: req.headers.get("accept-language") }), {
         headers: { "Cache-Control": "no-store" },
       });
     // Tags and property definitions of pages (#70); /api/tags/<id> also
@@ -2213,7 +2213,7 @@ async function handlePOST(
     if (path.length === 2 && path[0] === "capture") {
       if (path[1] === "preview") {
         const text = await readTextLimited(req, 100_000);
-        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}")), { headers: { "Cache-Control": "no-store" } });
+        return NextResponse.json(await capturePreview(user, JSON.parse(text || "{}"), req.headers.get("accept-language")), { headers: { "Cache-Control": "no-store" } });
       }
       if (path[1] === "undo") return NextResponse.json(await captureUndo(user, await req.json()));
       if (path[1] === "save") {
