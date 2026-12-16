@@ -1,0 +1,145 @@
+credentials/BarApi.credentials.ts:1:2 cred-filename-against-convention: Rename file to BazApi.credentials.ts [non-autofixable]
+credentials/BarApi.credentials.ts:3:48 cred-class-field-documentation-url-missing: Add `documentationUrl` [autofixable]
+credentials/BarApi.credentials.ts:3:8 cred-class-field-icon-missing: Credential class is missing required `icon` property
+credentials/BarApi.credentials.ts:3:8 credential-test-required: Credential class "BazApi" must have a test property or be tested by a node via testedBy
+credentials/BarApi.credentials.ts:3:8 icon-validation: Node/Credential class must have an icon property defined
+credentials/FooThing.credentials.ts:10:2 cred-class-field-placeholder-url-missing-eg: Prepend 'e.g.' [autofixable]
+credentials/FooThing.credentials.ts:15:3 credential-password-field: Field 'token' appears to be a sensitive field but is missing 'typeOptions: { password: true }'
+credentials/FooThing.credentials.ts:18:10 cred-class-field-properties-assertion: Remove assertion and type field 'properties' with 'INodeProperties[]' [autofixable]
+credentials/FooThing.credentials.ts:23:17 cred-class-field-authenticate-type-assertion: Remove assertion and type field `authenticate` with `IAuthenticateGeneric` [autofixable]
+credentials/FooThing.credentials.ts:3:14 cred-class-name-missing-oauth2-suffix: Insert 'OAuth2' [non-autofixable]
+credentials/FooThing.credentials.ts:3:14 cred-class-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/FooThing.credentials.ts:3:14 cred-class-oauth2-naming: OAuth2 credential class name 'FooThing' must end with 'OAuth2Api'
+credentials/FooThing.credentials.ts:3:8 cred-class-field-icon-missing: Credential class is missing required `icon` property
+credentials/FooThing.credentials.ts:3:8 icon-validation: Node/Credential class must have an icon property defined
+credentials/FooThing.credentials.ts:4:2 cred-class-field-name-missing-oauth2: Insert 'OAuth2' [non-autofixable]
+credentials/FooThing.credentials.ts:4:2 cred-class-field-name-unsuffixed: Suffix with '-Api' [autofixable]
+credentials/FooThing.credentials.ts:4:2 cred-class-field-name-uppercase-first-char: Change first char to lowercase [autofixable]
+credentials/FooThing.credentials.ts:4:9 cred-class-oauth2-naming: OAuth2 credential `name` field 'FooThing' must contain 'OAuth2'
+credentials/FooThing.credentials.ts:6:16 cred-class-oauth2-naming: OAuth2 credential `displayName` field 'foo thing' must contain 'OAuth2'
+credentials/FooThing.credentials.ts:6:2 cred-class-field-display-name-miscased: Change to title case [autofixable]
+credentials/FooThing.credentials.ts:6:2 cred-class-field-display-name-missing-api: Append 'API' [autofixable]
+credentials/FooThing.credentials.ts:6:2 cred-class-field-display-name-missing-oauth2: Add 'OAuth2' [non-autofixable]
+credentials/FooThing.credentials.ts:8:2 cred-class-field-documentation-url-not-http-url: Use an HTTP URL, e.g. `https://example.com/docs/auth` [non-autofixable]
+credentials/FooThing.credentials.ts:8:21 credential-documentation-url: documentationUrl 'foo' must be a valid URL
+nodes/Thing/ThingTrigger.node.ts:1:2 node-filename-against-convention: Rename file to Thing.node.ts [non-autofixable]
+nodes/Thing/ThingTrigger.node.ts:10:3 node-class-description-empty-string: Fill out description [non-autofixable]
+nodes/Thing/ThingTrigger.node.ts:13:4 node-class-description-non-core-color-present: Remove `color` property [autofixable]
+nodes/Thing/ThingTrigger.node.ts:15:11 trigger-node-conventions: Trigger node `description.inputs` must be an empty array `[]`
+nodes/Thing/ThingTrigger.node.ts:15:12 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "inputs".
+nodes/Thing/ThingTrigger.node.ts:15:3 node-class-description-inputs-wrong-trigger-node: Replace with '[]' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:16:13 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "outputs".
+nodes/Thing/ThingTrigger.node.ts:19:5 node-class-description-credentials-name-unsuffixed: Suffix with `-Api` [autofixable]
+nodes/Thing/ThingTrigger.node.ts:24:4 node-param-resource-without-no-data-expression: Add 'noDataExpression: true' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:29:8 node-param-resource-with-plural-option: Use singular [autofixable]
+nodes/Thing/ThingTrigger.node.ts:38:5 node-param-operation-without-no-data-expression: Enable 'noDataExpression' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:4:2 require-node-description-fields: Node class description is missing required `subtitle` property
+nodes/Thing/ThingTrigger.node.ts:4:38 node-class-description-missing-subtitle: Add subtitle: '={{ $parameter["operation"] + ": " + $parameter["resource"] }}' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:40:42 node-param-operation-option-description-wrong-for-get-many: Change to 'Get many items' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:40:72 node-param-operation-option-action-wrong-for-get-many: Change to 'Get many items' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:40:8 node-param-option-name-wrong-for-get-many: Replace with 'Get Many' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:41:41 node-param-operation-option-action-miscased: Change to sentence case [autofixable]
+nodes/Thing/ThingTrigger.node.ts:42:6 node-param-operation-option-without-action: Add `action: 'Delete a contact list'` [autofixable]
+nodes/Thing/ThingTrigger.node.ts:5:16 trigger-node-conventions: Trigger node `description.displayName` 'Thing' must contain 'Trigger'
+nodes/Thing/ThingTrigger.node.ts:5:3 node-class-description-display-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:6:3 node-class-description-name-unsuffixed-trigger-node: Suffix with '-Trigger' [autofixable]
+nodes/Thing/ThingTrigger.node.ts:6:9 trigger-node-conventions: Trigger node `description.name` 'thing' must end with 'Trigger'
+nodes/Thing/ThingTrigger.node.ts:7:3 node-class-description-icon-not-svg: Try to use an SVG icon. Icon sources: https://vecta.io/symbols | https://github.com/gilbarbara/logos [non-autofixable]
+nodes/Thing/ThingTrigger.node.ts:7:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/Thing/ThingTrigger.node.ts:7:9 icon-validation: Icon file "thing.png" does not exist
+nodes/Widget/contactsDescription.ts:1:2 node-resource-description-filename-against-convention: Rename file to contactDescription.ts [non-autofixable]
+nodes/Widget/contactsDescription.ts:3:30 node-param-array-type-assertion: Use ': INodeProperties[]' [autofixable]
+nodes/Widget/Gadget.node.ts:1:2 node-dirname-against-convention: Rename node dir to Gadget [non-autofixable]
+nodes/Widget/Gadget.node.ts:1:2 node-dirname-against-convention: Rename node dir to Gadget [non-autofixable]
+nodes/Widget/Gadget.node.ts:1:2 node-dirname-against-convention: Rename node dir to Gadget [non-autofixable]
+nodes/Widget/Gadget.node.ts:1:2 node-filename-against-convention: Rename file to Some widget.node.ts [non-autofixable]
+nodes/Widget/Gadget.node.ts:100:70 node-param-description-unneeded-backticks: Use quotes instead [autofixable]
+nodes/Widget/Gadget.node.ts:101:68 node-param-description-untrimmed: Trim whitespace [autofixable]
+nodes/Widget/Gadget.node.ts:102:70 node-param-description-url-missing-protocol: Prepend 'https://' [autofixable]
+nodes/Widget/Gadget.node.ts:103:70 node-param-description-weak: Remove omittable description [autofixable]
+nodes/Widget/Gadget.node.ts:104:4 node-param-description-missing-for-ignore-ssl-issues: Add description: 'Whether to connect even if SSL certificate validation is not possible' [autofixable]
+nodes/Widget/Gadget.node.ts:105:105 node-param-description-wrong-for-ignore-ssl-issues: Replace with 'Whether to connect even if SSL certificate validation is not possible' [autofixable]
+nodes/Widget/Gadget.node.ts:106:4 node-param-description-missing-for-return-all: Add description: 'Whether to return all results or only up to a given limit' [autofixable]
+nodes/Widget/Gadget.node.ts:107:85 node-param-description-wrong-for-return-all: Replace with 'Whether to return all results or only up to a given limit' [autofixable]
+nodes/Widget/Gadget.node.ts:114:41 node-param-description-wrong-for-upsert: Replace with 'Create a new record, or update the current one if it already exists (upsert)'.  [autofixable]
+nodes/Widget/Gadget.node.ts:114:8 node-param-option-name-wrong-for-upsert: Replace with 'Create or Update' [autofixable]
+nodes/Widget/Gadget.node.ts:115:8 node-param-option-name-wrong-for-get-many: Replace with 'Get Many' [autofixable]
+nodes/Widget/Gadget.node.ts:118:6 node-param-display-name-excess-inner-whitespace: Remove excess inner whitespace [autofixable]
+nodes/Widget/Gadget.node.ts:119:6 node-param-display-name-miscased-id: Use 'ID' [autofixable]
+nodes/Widget/Gadget.node.ts:120:21 node-param-display-name-not-first-position: Place `displayName` as first property [non-autofixable]
+nodes/Widget/Gadget.node.ts:121:6 node-param-display-name-untrimmed: Trim whitespace [autofixable]
+nodes/Widget/Gadget.node.ts:122:6 node-param-display-name-wrong-for-update-fields: Use 'Update Fields' [autofixable]
+nodes/Widget/Gadget.node.ts:123:29 node-param-name-untrimmed: Trim whitespace [autofixable]
+nodes/Widget/Gadget.node.ts:124:74 node-param-hint-untrimmed: Trim whitespace [autofixable]
+nodes/Widget/Gadget.node.ts:125:79 node-param-hint-url-missing-protocol: Prepend 'https://' [autofixable]
+nodes/Widget/Gadget.node.ts:126:72 node-param-placeholder-miscased-id: Use 'ID' [autofixable]
+nodes/Widget/Gadget.node.ts:127:4 node-param-placeholder-missing-email: Add "placeholder: 'name@email.com'" [autofixable]
+nodes/Widget/Gadget.node.ts:128:68 node-param-required-false: Remove superfluous property [autofixable]
+nodes/Widget/Gadget.node.ts:129:46 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [autofixable]
+nodes/Widget/Gadget.node.ts:13:12 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "inputs".
+nodes/Widget/Gadget.node.ts:130:74 node-param-type-options-password-missing: Add `typeOptions.password` with `true` [non-autofixable]
+nodes/Widget/Gadget.node.ts:137:26 node-execute-block-wrong-error-thrown: Use `NodeOperationError`, `NodeApiError`, `TriggerCloseError`, `UserError`, `OperationalError`, or `UnexpectedError` [non-autofixable]
+nodes/Widget/Gadget.node.ts:14:13 node-connection-type-literal: Use NodeConnectionTypes.Main from "n8n-workflow" instead of the string literal "main" in "outputs".
+nodes/Widget/Gadget.node.ts:143:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/Widget/Gadget.node.ts:148:17 node-execute-block-double-assertion-for-items: Remove double assertion [autofixable]
+nodes/Widget/Gadget.node.ts:156:7 node-execute-block-error-missing-item-index: Add `{ itemIndex: i }` as third argument [non-autofixable]
+nodes/Widget/Gadget.node.ts:158:7 node-execute-block-error-missing-item-index: Change third argument to `{ itemIndex: i }` [non-autofixable]
+nodes/Widget/Gadget.node.ts:16:45 node-param-color-type-unused: Use 'color' for 'type' [autofixable]
+nodes/Widget/Gadget.node.ts:162:5 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of re-throwing raw errors. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Widget/Gadget.node.ts:169:8 icon-validation: Node/Credential class must have an icon property defined
+nodes/Widget/Gadget.node.ts:17:4 node-param-default-missing: Add a default [autofixable]
+nodes/Widget/Gadget.node.ts:172:2 node-execute-block-missing-continue-on-fail: Implement 'continueOnFail' [non-autofixable]
+nodes/Widget/Gadget.node.ts:177:5 require-node-api-error: Use `NodeApiError` or `NodeOperationError` instead of re-throwing raw errors. Example: `throw new NodeApiError(this.getNode(), error as JsonObject)`
+nodes/Widget/Gadget.node.ts:18:6 node-param-display-name-miscased: Change to title case [autofixable]
+nodes/Widget/Gadget.node.ts:19:58 node-param-default-wrong-for-boolean: Set a boolean default [autofixable]
+nodes/Widget/Gadget.node.ts:19:74 node-param-description-boolean-without-whether: Start with 'Whether' [non-autofixable]
+nodes/Widget/Gadget.node.ts:24:5 node-param-default-wrong-for-collection: Set an object default [autofixable]
+nodes/Widget/Gadget.node.ts:25:5 node-param-collection-type-unsorted-items: Alphabetize by 'name'. Order: Alpha | Beta | Delta | Gamma | Zeta [non-autofixable]
+nodes/Widget/Gadget.node.ts:26:72 node-param-collection-type-item-required: Remove `required: true` [autofixable]
+nodes/Widget/Gadget.node.ts:37:5 node-param-default-wrong-for-fixed-collection: Set an object default [autofixable]
+nodes/Widget/Gadget.node.ts:4:8 node-usable-as-tool: Node class should have usableAsTool property. When in doubt, set it to true.
+nodes/Widget/Gadget.node.ts:42:7 node-param-fixed-collection-type-unsorted-items: Alphabetize by 'displayName'. Order: Alpha | Beta | Delta | Gamma | Zeta [non-autofixable]
+nodes/Widget/Gadget.node.ts:5:2 require-node-description-fields: Node class description is missing required `subtitle` property
+nodes/Widget/Gadget.node.ts:52:102 node-param-description-wrong-for-limit: Replace with 'Max number of results to return' [autofixable]
+nodes/Widget/Gadget.node.ts:52:59 node-param-default-wrong-for-limit: Set 50 as default [autofixable]
+nodes/Widget/Gadget.node.ts:52:87 node-param-min-value-wrong-for-limit: Set a positive integer [autofixable]
+nodes/Widget/Gadget.node.ts:53:4 node-param-description-missing-from-limit: Add description: 'Max number of results to return' [autofixable]
+nodes/Widget/Gadget.node.ts:53:4 node-param-type-options-missing-from-limit: Add 'typeOptions' [autofixable]
+nodes/Widget/Gadget.node.ts:58:5 node-param-default-wrong-for-multi-options: Set an array as default [autofixable]
+nodes/Widget/Gadget.node.ts:59:5 node-param-multi-options-type-unsorted-items: Alphabetized by 'name'. Order: Ann | Bob | Cid | Dan | Zed [autofixable]
+nodes/Widget/Gadget.node.ts:67:47 node-param-description-missing-from-dynamic-multi-options: Add description: 'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>' [autofixable]
+nodes/Widget/Gadget.node.ts:67:6 node-param-display-name-wrong-for-dynamic-multi-options: End with '{Entity} Names or IDs' [autofixable]
+nodes/Widget/Gadget.node.ts:68:142 node-param-description-wrong-for-dynamic-multi-options: Use 'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>' [autofixable]
+nodes/Widget/Gadget.node.ts:69:59 node-param-default-wrong-for-number: Set a number default [autofixable]
+nodes/Widget/Gadget.node.ts:7:3 node-class-description-name-miscased: Change to camel case [autofixable]
+nodes/Widget/Gadget.node.ts:74:5 node-param-default-wrong-for-options: Set one of z or all or b or c or d or d as default [autofixable]
+nodes/Widget/Gadget.node.ts:75:5 node-param-options-type-unsorted-items: Alphabetize by 'name'. Order: All * | Bob | Bob | Dan | Eve | Zed [autofixable]
+nodes/Widget/Gadget.node.ts:77:8 node-param-option-name-containing-star: Replace with '[All]' [autofixable]
+nodes/Widget/Gadget.node.ts:78:33 node-param-option-description-identical-to-name: Remove omittable description [autofixable]
+nodes/Widget/Gadget.node.ts:79:6 node-param-option-name-duplicate: Remove duplicate option [autofixable]
+nodes/Widget/Gadget.node.ts:8:9 icon-prefer-themed-variants: Icon is defined as a single file. Provide both light and dark variants using the `{ light, dark }` form so the icon renders well on both themes.
+nodes/Widget/Gadget.node.ts:8:9 icon-validation: Icon file "gadget.svg" does not exist
+nodes/Widget/Gadget.node.ts:81:6 node-param-option-value-duplicate: Remove duplicate option [autofixable]
+nodes/Widget/Gadget.node.ts:84:60 node-param-default-wrong-for-options: Set an empty string as default [autofixable]
+nodes/Widget/Gadget.node.ts:85:49 node-param-description-missing-from-dynamic-options: Add description: 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>' [autofixable]
+nodes/Widget/Gadget.node.ts:85:6 node-param-display-name-wrong-for-dynamic-options: End with '{Entity} Name or ID' [autofixable]
+nodes/Widget/Gadget.node.ts:86:132 node-param-description-wrong-for-dynamic-options: Use 'Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>' [autofixable]
+nodes/Widget/Gadget.node.ts:87:4 node-param-description-missing-for-simplify: Add description: 'Whether to return a simplified version of the response instead of the raw data' [autofixable]
+nodes/Widget/Gadget.node.ts:87:6 node-param-display-name-wrong-for-simplify: Replace with 'Simplify' [autofixable]
+nodes/Widget/Gadget.node.ts:87:62 node-param-default-wrong-for-simplify: Set 'true' as default [autofixable]
+nodes/Widget/Gadget.node.ts:88:79 node-param-description-wrong-for-simplify: Replace with 'Whether to return a simplified version of the response instead of the raw data' [autofixable]
+nodes/Widget/Gadget.node.ts:89:57 node-param-default-wrong-for-string: Set a string default [autofixable]
+nodes/Widget/Gadget.node.ts:90:6 node-param-display-name-miscased-id: Use 'ID' [autofixable]
+nodes/Widget/Gadget.node.ts:90:68 node-param-description-comma-separated-hyphen: Hyphenate [autofixable]
+nodes/Widget/Gadget.node.ts:91:72 node-param-description-empty-string: Fill out or remove description [autofixable]
+nodes/Widget/Gadget.node.ts:92:72 node-param-description-excess-final-period: Remove final period [autofixable]
+nodes/Widget/Gadget.node.ts:93:74 node-param-description-excess-inner-whitespace: Remove excess inner whitespace [autofixable]
+nodes/Widget/Gadget.node.ts:94:72 node-param-description-excess-final-period: Remove final period [autofixable]
+nodes/Widget/Gadget.node.ts:94:72 node-param-description-identical-to-display-name: Remove omittable description [autofixable]
+nodes/Widget/Gadget.node.ts:95:72 node-param-description-line-break-html-tag: Remove line break [autofixable]
+nodes/Widget/Gadget.node.ts:96:72 node-param-description-lowercase-first-char: Change first char to uppercase [autofixable]
+nodes/Widget/Gadget.node.ts:97:68 node-param-description-miscased-id: Use 'ID' [autofixable]
+nodes/Widget/Gadget.node.ts:97:68 node-param-description-miscased-json: Use 'JSON' [autofixable]
+nodes/Widget/Gadget.node.ts:97:68 node-param-description-miscased-url: Use 'URL' [autofixable]
+nodes/Widget/Gadget.node.ts:98:68 node-param-description-missing-final-period: Add final period [autofixable]
+nodes/Widget/Gadget.node.ts:99:72 node-param-description-unencoded-angle-brackets: Encode angle brackets with '&lt;' and '&gt;' [autofixable]

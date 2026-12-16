@@ -1,0 +1,17 @@
+{
+  "name": "n8n-nodes-probe",
+  "version": "1.0.0",
+  "description": "Probe",
+  "license": "MIT",
+  "homepage": "https://example.com",
+  "author": { "name": "A", "email": "a@example.com" },
+  "files": ["dist"],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": ["dist/credentials/ProbeApi.credentials.js", "dist/credentials/ProbeOAuth2Api.credentials.js"],
+    "nodes": ["dist/nodes/Probe/Probe.node.js", "dist/nodes/ProbeTrigger/ProbeTrigger.node.js"]
+  },
+  "devDependencies": { "vitest": "*", "@types/node": "*" },
+  "peerDependencies": { "n8n-workflow": "*" }
+}

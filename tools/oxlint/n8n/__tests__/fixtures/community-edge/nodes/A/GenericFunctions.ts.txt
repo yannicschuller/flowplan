@@ -1,0 +1,7 @@
+export async function apiRequest(this: IExecuteFunctions) {
+	try {
+		return await this.helpers.httpRequest({});
+	} catch (error) {
+		throw error;
+	}
+}
