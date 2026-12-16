@@ -145,14 +145,14 @@ Auf dem iPhone erscheinen laufende Vorgänge auf dem Sperrbildschirm und in der 
 | --- | --- | --- |
 | **Zeiterfassung** | laufende Uhr | – |
 | **Fokus** | z. B. 25 Minuten Fokus, dann die Pause | *Beenden* |
-| **Laufende Besprechung** | Restzeit | *Notizen öffnen* – legt die Besprechungsnotiz im Journal an, falls es sie noch nicht gibt |
+| **Laufende Besprechung** | Restzeit; nicht, solange deine Zeiterfassung darauf läuft {since=0.15.0} | *Notizen öffnen* – legt die Besprechungsnotiz im Journal an, falls es sie noch nicht gibt |
 | **Import und Export** | Fortschritt | – |
 | **Sprachnotiz** | Aufnahme läuft | *Aufnahme beenden* |
 | **Störung der Instanz** | nur für Administratoren, nur solange sie besteht | – |
 
 Besprechungen, Import/Export und Störungen lassen sich in den App-Einstellungen unter *Live-Aktivitäten* ausschalten; Zeiterfassung, Fokus und Sprachnotizen erscheinen immer, solange sie laufen.
 
-Startest oder stoppst du Zeiterfassung oder Fokus anderswo – im Browser, auf einem anderen Gerät – oder geht der Fokus in die Pause über, aktualisiert die Instanz die Live-Aktivität auf dem iPhone per Push über das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung), auch wenn die App nicht offen ist. Dieser Push enthält standardmäßig nur Zeiten und die Phase; Titel und Link kennt die Live-Aktivität schon vom Start auf dem Gerät.
+Startest oder stoppst du Zeiterfassung oder Fokus anderswo (Browser, anderes Gerät) oder geht der Fokus in die Pause über, aktualisiert die Instanz die Live-Aktivität auf dem iPhone per Push über das [Push-Relay](/configuration-ai-push#push-relay-und-ende-zu-ende-verschluesselung), auch wenn die App nicht offen ist. Dieser Push enthält standardmäßig nur Zeiten und die Phase; Titel und Link kennt die Live-Aktivität schon vom Start auf dem Gerät.
 
 ## Fokus-Filter
 
