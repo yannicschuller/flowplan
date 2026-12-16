@@ -241,7 +241,11 @@ export async function register(input: unknown, locale: Locale, address = "") {
       // two instances): the lock serialises them, the second sees the first.
       if (await accountByEmail(email))
         throw new AccountExists(t("Für diese E-Mail-Adresse gibt es schon ein Konto.", "There already is an account for this e-mail address."), email, !!mailConfig());
-      await db.run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, `local:${uid}`, name, email);
+      // The account set up with the setup link vouches for its own address
+      // (the operator's); any other address is proven only by its link
+      // (or an administrator), even where nothing is sent to confirm it:
+      // SCIM, LDAP and invitations go by users.email_verified.
+      await db.run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,?)", uid, `local:${uid}`, name, email, first ? 1 : 0);
       await db.run(
         "INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,verify_required,created_at) VALUES(?,?,?,?,?,?,?)",
       uid,
@@ -791,8 +795,10 @@ export async function finishPasskeyRegistration(user: Pick<User, "id">, token: s
   }).catch(() => ({ verified: false, registrationInfo: undefined }));
   if (!verified || !registrationInfo) throw new HttpError(400, t("Der Passkey konnte nicht geprüft werden.", "The passkey could not be verified."));
   const credential = registrationInfo.credential;
-  await run(
-    "INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,public_key=excluded.public_key,counter=excluded.counter,transports=excluded.transports,name=excluded.name,created_at=excluded.created_at,last_used_at=excluded.last_used_at",
+  // A credential ID already stored – this account's or another's – is
+  // refused: registering never moves or rekeys an existing passkey.
+  const added = await run(
+    "INSERT INTO passkeys(id,user_id,public_key,counter,transports,name,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",
     credential.id,
     user.id,
     Buffer.from(credential.publicKey),
@@ -801,6 +807,7 @@ export async function finishPasskeyRegistration(user: Pick<User, "id">, token: s
     name || t("Passkey", "Passkey"),
     Date.now(),
   );
+  if (!added.changes) throw new HttpError(409, t("Dieser Passkey ist schon registriert.", "This passkey is already registered."));
   securityEvent("account.passkey_added", { actorId: user.id, detail: name || "" });
   return credential.id;
 }
@@ -813,10 +820,11 @@ export async function deletePasskey(userId: string, passkeyId: string) {
 // ---- Adding a passkey in the app's sign-in sheet (lib/app-passkey.ts) ----
 //
 // The sheet has none of the app's cookies: a one-time token stands in for
-// the session, for this one step only. Adding a passkey asks for no more
-// than a browser session today (no step-up, like passkey-register-options),
-// and the link asks for the same: issued only to a signed-in browser session
-// (never an API token or a demo), for an account with e-mail and password.
+// the session, for this one step only. Adding a passkey is confirmed like
+// the other sensitive steps (lib/step-up.ts confirmEnrollment, as at
+// passkey-register-options), and the link asks for the same: issued only to
+// a signed-in browser session (never an API token or a demo) after that
+// confirmation, for an account with e-mail and password.
 // It is kept hashed, lasts five minutes, replaces the account's previous one
 // and is used up by the first exchange for a ceremony, whatever follows.
 // Used, it stays as "passkey-app-used" for the ceremony's five minutes, so

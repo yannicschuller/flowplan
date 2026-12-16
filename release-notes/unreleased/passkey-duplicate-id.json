@@ -1,0 +1,5 @@
+{
+  "section": "security",
+  "de": "Ein Passkey, der schon registriert ist, lässt sich kein zweites Mal registrieren – auch nicht von einem anderen Konto.",
+  "en": "A passkey that is already registered can no longer be registered a second time, not even by another account."
+}
