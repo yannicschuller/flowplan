@@ -1,11 +1,12 @@
 # A release at the push of a button: Actions → Release → Run workflow.
 # Raises the version in package.json (patch, minor or major) and the Helm
-# chart's appVersion, commits it on
+# chart's version and appVersion (both the release version), commits it on
 # main together with CHANGELOG.md, tags v1.2.3, creates the GitHub release
 # with the curated notes – the fragments of release-notes/unreleased/,
 # collected into release-notes/<version>.json in the release commit – and
 # the commits since the last release (scripts/release-notes.mjs) and
-# publishes the image as :latest, :1.2.3, :1.2 and :1 (docker.yml).
+# publishes the image as :latest, :1.2.3, :1.2 and :1 (docker.yml) and the
+# Helm chart as oci://ghcr.io/yannicschuller/charts/flowplan:1.2.3 (#1235).
 # A version already raised on main but never tagged is released as it is.
 # Pushing to the protected main and creating the tag needs the deploy key
 # RELEASE_DEPLOY_KEY (environment "production"), which the rulesets let
@@ -57,8 +58,10 @@ jobs:
             npm version "${{ inputs.bump }}" --no-git-tag-version
           fi
           version="$(node -p 'require("./package.json").version')"
-          # The Helm chart deploys this release by default.
+          # The Helm chart deploys this release by default, and is published
+          # under the same version (chart version = app version, #1235).
           sed -i "s/^appVersion: .*/appVersion: \"$version\"/" deploy/helm/flowplan/Chart.yaml
+          sed -i "s/^version: .*/version: $version/" deploy/helm/flowplan/Chart.yaml
           echo "version=$version" >> "$GITHUB_OUTPUT"
       # The curated notes: every change since the last release added a
       # fragment (release-notes/unreleased/<slug>.json); they become
@@ -104,3 +107,68 @@ jobs:
     with:
       version: ${{ needs.release.outputs.version }}
     secrets: inherit
+
+  # The Helm chart of the release as an OCI artifact on GHCR (#1235):
+  #   helm upgrade --install flowplan oci://ghcr.io/yannicschuller/charts/flowplan --version 1.2.3
+  # Packaged from the release tag, whose Chart.yaml carries the release
+  # version as version and appVersion. Runs next to the image, not before
+  # it: a failed push never holds back the image or the release. It fails
+  # this job (the run turns red) with an error that says how to publish the
+  # chart afterwards – "Re-run failed jobs" pushes the same version again.
+  # Only GITHUB_TOKEN with packages: write. Helm puts the chart's sources
+  # (the repository) into the manifest's org.opencontainers.image.source
+  # annotation, which links the package to this repository on GHCR. Helm is
+  # pinned like in helm.yml; the download is checked against its checksum.
+  chart:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      HELM_VERSION: v3.18.6
+      CHART: deploy/helm/flowplan
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.release.outputs.version }}
+          persist-credentials: false
+      - name: Install helm
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+          sha256sum -c "helm-${HELM_VERSION}-linux-amd64.tar.gz.sha256sum"
+          tar -xzf "helm-${HELM_VERSION}-linux-amd64.tar.gz" linux-amd64/helm
+          mv linux-amd64/helm bin/helm
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Lint and package the chart
+        run: |
+          set -eu
+          helm version
+          # The tag's chart must be this release, or the push would publish
+          # another version under its name.
+          grep -qx "version: $VERSION" "$CHART/Chart.yaml"
+          grep -qx "appVersion: \"$VERSION\"" "$CHART/Chart.yaml"
+          helm lint --strict "$CHART" --set appUrl=https://flowplan.example.org
+          helm package "$CHART" --destination "$RUNNER_TEMP/chart"
+          test -f "$RUNNER_TEMP/chart/flowplan-$VERSION.tgz"
+      - name: Push to ghcr.io/yannicschuller/charts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          printf '%s' "$GITHUB_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+          helm push "$RUNNER_TEMP/chart/flowplan-$VERSION.tgz" oci://ghcr.io/yannicschuller/charts
+          helm registry logout ghcr.io
+          echo "Helm chart: \`oci://ghcr.io/yannicschuller/charts/flowplan --version $VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Say what is missing
+        if: failure()
+        run: |
+          echo "::error title=Helm chart not published::v$VERSION is released and its image is built separately, but the chart oci://ghcr.io/yannicschuller/charts/flowplan:$VERSION is not on GHCR. Fix the cause (log above), then Re-run failed jobs: it publishes the chart from the tag v$VERSION."
+          echo "**The Helm chart $VERSION was not published.** Re-run the failed job once the cause is fixed." >> "$GITHUB_STEP_SUMMARY"

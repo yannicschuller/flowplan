@@ -1,0 +1,5 @@
+{
+  "section": "security",
+  "de": "„PDF erzeugen“ in Workflows nutzt eine PDF-Vorlage, die nach dem Aktivieren jemand anderes geändert hat, erst nach erneutem Aktivieren.",
+  "en": "“Generate PDF” in workflows uses a PDF template someone else changed after the activation only once the workflow is activated again."
+}
