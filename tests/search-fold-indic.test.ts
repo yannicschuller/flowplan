@@ -97,3 +97,9 @@ test("the data step folds the stored index again, once", async () => {
     assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM search_index WHERE search_index MATCH ? AND page_id=?", '"कमी"', page))!.n), 0);
   }
 });
+
+test("Arabic harakat and Hebrew niqqud go, as before: a search typed without them finds the text", async () => {
+  const { foldDiacritics } = await import("../lib/diacritics");
+  assert.equal(foldDiacritics("كِتَابٌ"), "كتاب");
+  assert.equal(foldDiacritics("שָׁלוֹם"), "שלום");
+});

@@ -1,8 +1,9 @@
 // Diacritics for searching (#1251): "café" finds "cafe", "Müller" finds
 // "muller" – but only the accents of Latin, Greek and Cyrillic letters go.
-// In Devanagari and the other Brahmic scripts, Thai, Arabic, Hebrew or the
-// kana's dakuten a combining mark is a vowel sign, a virama or part of the
-// letter: "काम" (work) and "कम" (less) differ only by one, so those marks
+// Arabic harakat and Hebrew niqqud are optional and usually left out when
+// typing, so they go too. In Devanagari and the other Brahmic scripts, Thai
+// or the kana's dakuten a combining mark is a vowel sign, a virama or part
+// of the letter: "काम" (work) and "कम" (less) differ only by one, so those marks
 // stay (SQLite's FTS5 trigram index keeps them as well). No dependencies:
 // the server's search index (lib/search-store.ts foldText) and the
 // browser use it.
@@ -12,7 +13,7 @@ const MARKS = /\p{M}+/gu;
 // A base whose marks stay: a letter or digit of a script other than these
 // (and not Common, e.g. "1" of a keycap "1️⃣" or a space before a stray mark).
 const LETTER = /^[\p{L}\p{N}]/u;
-const ACCENTED = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Common}\p{Script=Inherited}]/u;
+const ACCENTED = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Common}\p{Script=Inherited}]/u;
 export const keepsMarks = (base: string) => LETTER.test(base) && !ACCENTED.test(base);
 
 // One character (code point) after another, `keep` carried from the last
