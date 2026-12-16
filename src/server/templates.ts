@@ -9,7 +9,6 @@ import { resolveCatalogDates } from "@/modules/shared/catalog-dates"
 import { catalogFor } from "@/modules/templates/template-catalogs"
 import { catalogRows } from "@/modules/templates/template-rows"
 import { computedCells } from "@/modules/database-model/database"
-import type { Row } from "@/modules/shared/types"
 import { templateCategories, templateKindLabel } from "@/modules/platform/template-categories"
 import { siteUrl } from "@/modules/publishing/seo"
 import { getRequest } from "@tanstack/react-start/server"
@@ -59,7 +58,7 @@ export async function loadTemplate(id: string) {
     if (!Object.hasOwn(catalog, key)) throw notFound()
     const builtIn = catalog[key]
     const fields = builtIn.fields || []
-    const rows = catalogRows(key, builtIn, locale).map((r) => computedCells({ cells: resolveCatalogDates(r.cells) } as Row, fields))
+    const rows = catalogRows(key, builtIn, locale).map((r) => computedCells({ cells: resolveCatalogDates(r.cells) }, fields))
     return { head: preview(builtIn.name, builtIn.description), builtIn, rows }
   }
   let template

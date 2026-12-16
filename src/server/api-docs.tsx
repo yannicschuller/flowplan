@@ -2,14 +2,16 @@ import { currentUser } from "@/modules/auth/auth"
 import { serverT } from "@/modules/auth/i18n-server"
 import { apiDocsAllowed } from "@/modules/admin/instance-disclosure"
 import { openApiDocument } from "@/modules/api/openapi"
-import type { JsonValue } from "@/modules/shared/json-value"
-import { storedObject } from "@/modules/shared/stored-object";
+import type { z } from "zod"
 
 // Human-readable view of the OpenAPI document (modules/api/openapi.ts): every path
 // with its parameters, bodies and answers, then the schemas. Rendered on
 // the server without scripts, so it works everywhere the JSON does.
-type Json = Record<string, JsonValue | undefined>
-type Schemas = Record<string, Json>
+type Json = z.core.JSONSchema.JSONSchema
+
+function objectSchema(value: Json["items"]) {
+  if (value && value !== true && !Array.isArray(value)) return value
+}
 
 export async function generateMetadata() {
   const t = await serverT()
@@ -43,17 +45,17 @@ const refName = (schema: Json) => String(schema.$ref).split("/").pop() || ""
 function typeText(schema: Json | undefined): string {
   if (!schema) return "any"
   if (schema.$ref) return refName(schema)
-  const variants = (schema.oneOf || schema.anyOf) as Json[] | undefined
+  const variants = schema.oneOf || schema.anyOf
   if (variants) return variants.map(typeText).join(" | ")
-  if (schema.allOf) return (schema.allOf as Json[]).map(typeText).join(" & ")
-  if (schema.enum) return (schema.enum as unknown[]).map((v) => JSON.stringify(v)).join(" | ")
+  if (schema.allOf) return schema.allOf.map(typeText).join(" & ")
+  if (schema.enum) return schema.enum.map((v) => JSON.stringify(v)).join(" | ")
   if (schema.const !== undefined) return JSON.stringify(schema.const)
-  const types = Array.isArray(schema.type) ? (schema.type as string[]) : schema.type ? [String(schema.type)] : schema.properties ? ["object"] : []
+  const types = Array.isArray(schema.type) ? schema.type : schema.type ? [String(schema.type)] : schema.properties ? ["object"] : []
   if (!types.length) return "any"
   return types
     .map((type) => {
       if (type === "array") {
-        const item = typeText(schema.items as Json | undefined)
+        const item = typeText(objectSchema(schema.items))
         return `${/[|&]/.test(item) ? `(${item})` : item}[]`
       }
       if (type === "string" && schema.format) return `string (${String(schema.format)})`
@@ -61,13 +63,13 @@ function typeText(schema: Json | undefined): string {
     })
     .join(" | ")
 }
-const properties = (schema: Json | undefined) => (schema?.properties ? Object.entries(schema.properties as Schemas) : [])
+const properties = (schema: Json | undefined) => (schema?.properties ? Object.entries(schema.properties).map(([name, value]) => [name, objectSchema(value) ?? {}] as const) : [])
 
 // Properties of an object, nested two levels deep; references stay links.
 function SchemaView({ schema, depth = 0 }: { schema: Json | undefined; depth?: number }) {
   if (!schema) return null
   if (schema.$ref) return <SchemaLink name={refName(schema)} />
-  const variants = (schema.oneOf || schema.anyOf) as Json[] | undefined
+  const variants = schema.oneOf || schema.anyOf
   if (variants)
     return (
       <ul className="api-variants">
@@ -79,17 +81,17 @@ function SchemaView({ schema, depth = 0 }: { schema: Json | undefined; depth?: n
       </ul>
     )
   if (schema.type === "array" && schema.items) {
-    const items = schema.items as Json
+    const items = objectSchema(schema.items)
     return (
       <span>
         {typeText(schema)}
-        {!items.$ref && properties(items).length > 0 && <SchemaView schema={items} depth={depth} />}
+        {!items?.$ref && properties(items).length > 0 && <SchemaView schema={items} depth={depth} />}
       </span>
     )
   }
   const props = properties(schema)
   if (!props.length) return <span className="api-type">{typeText(schema)}</span>
-  const required = new Set((schema.required as string[]) || [])
+  const required = new Set(schema.required || [])
   return (
     <ul className="api-props">
       {props.map(([name, prop]) => (
@@ -98,15 +100,15 @@ function SchemaView({ schema, depth = 0 }: { schema: Json | undefined; depth?: n
           {required.has(name) && <span className="api-required">*</span>}{" "}
           <span className="api-type">{prop.$ref ? <SchemaLink name={refName(prop)} /> : typeText(prop)}</span>
           {prop.description ? <span className="api-desc"> — {String(prop.description)}</span> : null}
-          {depth < 2 && !prop.$ref && (properties(prop).length > 0 || properties(prop.items as Json | undefined).length > 0 || !!prop.oneOf) && (
-            <SchemaView schema={prop.type === "array" ? (prop.items as Json) : prop} depth={depth + 1} />
+          {depth < 2 && !prop.$ref && (properties(prop).length > 0 || properties(objectSchema(prop.items)).length > 0 || !!prop.oneOf) && (
+            <SchemaView schema={prop.type === "array" ? objectSchema(prop.items) : prop} depth={depth + 1} />
           )}
         </li>
       ))}
       {schema.additionalProperties ? (
         <li className="api-desc">
           …{" "}
-          <span className="api-type">{storedObject.safeParse(schema.additionalProperties).success ? typeText(schema.additionalProperties as Json) : "any"}</span>
+          <span className="api-type">{typeText(objectSchema(schema.additionalProperties))}</span>
         </li>
       ) : null}
     </ul>
@@ -133,12 +135,12 @@ async function ApiDocs() {
       </main>
     )
   const doc = openApiDocument({ exactVersion: !!user && !user.twoFactorSetup })
-  const info = doc.info as Json
-  const schemas = (doc.components as { schemas: Schemas }).schemas
-  const tags = doc.tags as { name: string; description?: string }[]
-  const paths = doc.paths as Record<string, Record<string, Json>>
+  const info = doc.info
+  const schemas = doc.components.schemas
+  const tags = doc.tags
+  const paths = doc.paths
   const operations = Object.entries(paths).flatMap(([path, item]) => Object.entries(item).map(([method, op]) => ({ path, method, op })))
-  const server = (doc.servers as { url: string }[])[0]?.url
+  const server = doc.servers[0]?.url
   const labels = {
     parameters: t("Parameter", "Parameters"),
     body: t("Anfrage", "Request body"),
@@ -156,7 +158,7 @@ async function ApiDocs() {
       <h1>{String(info.title)}</h1>
       <p className="muted">
         {t("Version", "Version")} {String(info.version)} · <a href="/api/openapi.json">openapi.json</a> ·{" "}
-        <a href={String((doc.externalDocs as Json).url)}>{t("Anleitung", "Guide")}</a> · {t("Server", "Server")} <code>{server}</code>
+        <a href={String(doc.externalDocs.url)}>{t("Anleitung", "Guide")}</a> · {t("Server", "Server")} <code>{server}</code>
       </p>
       <Text text={String(info.description)} />
       <nav className="api-nav" aria-label={t("Bereiche", "Sections")}>
@@ -168,17 +170,17 @@ async function ApiDocs() {
         <a href="#schemas">{t("Schemas", "Schemas")}</a>
       </nav>
       {tags.map((tag) => {
-        const ops = operations.filter(({ op }) => (op.tags as string[])?.includes(tag.name))
+        const ops = operations.filter(({ op }) => op.tags.includes(tag.name))
         if (!ops.length) return null
         return (
           <section key={tag.name} id={`tag-${tag.name.replace(/\W+/g, "-")}`}>
             <h2>{tag.name}</h2>
             {tag.description && <Text text={tag.description} />}
             {ops.map(({ path, method, op }) => {
-              const params = (op.parameters as Json[]) || []
-              const body = op.requestBody as { required?: boolean; content: Record<string, { schema?: Json }> } | undefined
-              const responses = op.responses as Record<string, { description: string; content?: Record<string, { schema?: Json }> }>
-              const security = (op.security as Json[]) || []
+              const params = op.parameters || []
+              const body = op.requestBody
+              const responses = op.responses
+              const security = op.security
               return (
                 <article key={String(op.operationId)} id={String(op.operationId)} className="api-op">
                   <h3>
@@ -201,7 +203,7 @@ async function ApiDocs() {
                                 <code>{String(prm.name)}</code>
                               </td>
                               <td className="muted">{String(prm.in)}</td>
-                              <td className="api-type">{typeText(prm.schema as Json)}</td>
+                              <td className="api-type">{typeText(prm.schema)}</td>
                               <td>
                                 {prm.required ? <span className="api-required">{labels.required}</span> : null}{" "}
                                 {prm.description ? String(prm.description) : ""}

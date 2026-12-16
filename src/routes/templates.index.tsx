@@ -4,6 +4,7 @@ import { PageIcon } from "@/modules/ui/ui/ui"
 import { createFileRoute } from "@tanstack/react-router"
 import { createServerOnlyFn } from "@tanstack/react-start"
 import { loadGallery } from "../server/templates"
+const categoryLabels = new Map<string, string>(Object.entries(templateCategories))
 const readData = createServerOnlyFn(loadGallery)
 export const Route = createFileRoute("/templates/")({
   loader: () => readData(),
@@ -56,7 +57,7 @@ function Page() {
             <strong>{template.name}</strong>
             <small className="muted">
               {template.kind === "database" ? t("Datenbank", "Database") : t("Dokument", "Document")}
-              {template.category && ` · ${t(templateCategories[template.category as keyof typeof templateCategories] || "")}`}
+              {template.category && ` · ${t(categoryLabels.get(template.category) || "")}`}
             </small>
           </a>
         ))}

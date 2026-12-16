@@ -85033,6 +85033,86 @@
         "app/api/auth/[action]/handler.ts"
       ],
       "note": "Keep the sign-in body reader explicitly bounded and infer its return type from the checked object, including its empty fallback."
+    },
+    {
+      "from": "src/routes/templates.index.tsx",
+      "names": [
+        "categoryLabels",
+        "Page"
+      ],
+      "to": [
+        "src/routes/templates.index.tsx"
+      ],
+      "note": "The fork updates templates.index to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "src/server/api-docs.tsx",
+      "names": [
+        "Json",
+        "objectSchema",
+        "typeText",
+        "properties",
+        "SchemaView",
+        "ApiDocs"
+      ],
+      "to": [
+        "src/server/api-docs.tsx"
+      ],
+      "note": "The fork updates api-docs to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "src/server/share-view.tsx",
+      "names": [
+        "widgetsByName",
+        "display"
+      ],
+      "to": [
+        "src/server/share-view.tsx"
+      ],
+      "note": "The fork updates share-view to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "src/server/share.ts",
+      "names": [
+        "presentedBy",
+        "shareNode"
+      ],
+      "to": [
+        "src/server/share.ts"
+      ],
+      "note": "The fork updates share to check declared types at their source."
+    },
+    {
+      "from": "src/server/templates.ts",
+      "names": [
+        "loadTemplate"
+      ],
+      "to": [
+        "src/server/templates.ts"
+      ],
+      "note": "The fork updates templates to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "src/server/share-view.tsx",
+      "names": [
+        "widget",
+        "shareWidgets",
+        "display"
+      ],
+      "to": [
+        "src/server/share-view.tsx"
+      ],
+      "note": "The fork updates share-view to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "src/server/share.ts",
+      "names": [
+        "widgetNames"
+      ],
+      "to": [
+        "src/server/share.ts"
+      ],
+      "note": "The fork updates share to use inferred types and checked values at the assertion sites."
     }
   ]
 }

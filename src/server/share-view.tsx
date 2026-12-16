@@ -1,5 +1,5 @@
 import { useSubscription } from "@/modules/ui/ui/effects"
-import { createElement, Fragment, type ComponentType, type ReactNode } from "react"
+import { createElement, Fragment, type JSXElementConstructor, type ReactNode } from "react"
 import { useRouter } from "@tanstack/react-router"
 import { ASK_LINK_EVENT } from "@/modules/publishing/external-links"
 import { RECORD_DOCK_MEDIA } from "@/modules/ui/side-panel"
@@ -27,32 +27,45 @@ import { LegalFooter } from "@/modules/ui/ui/legal-footer"
 import type { JsonValue } from "@/modules/shared/json-value"
 import { EmbedPolicy } from "@/modules/editor-kit/ui/consent-embed"
 
+import type { z } from "zod"
+import { publicProps } from "./share-widget-props"
+
+function widget<P extends object>(schema: z.ZodType<P>, Widget: JSXElementConstructor<NoInfer<P> & { children: ReactNode }>) {
+  return {
+    component: Widget,
+    render: (raw: Record<string, JsonValue | undefined>, key: number, children: ReactNode) =>
+      <Widget {...schema.parse(raw)} key={key}>{children}</Widget>,
+  }
+}
+
 // Only these components receive public props. Server views that work with
 // entire rows and fields finish their projections before this boundary.
 export const shareWidgets = {
-  PublicOutline,
-  LinkFileIcon,
-  CoverView,
-  ReadOnlyDocument,
-  FeedCompact,
-  WhiteboardStatic,
-  PublicNotebook,
-  PageIcon,
-  SharePasswordForm,
-  InlineText,
-  PublicationCopy,
-  SharedInteractions,
-  SharedCanvas,
-  PublicThemeToggle,
-  PublicBackLink,
-  PublicViewMemory,
-  PublicRecordPeek,
-  PublicStudy,
-  PublicCalendarGrid,
-  PublicTimelineGrid,
-  LegalFooter,
-  EmbedPolicy,
+  PublicOutline: widget(publicProps.PublicOutline, PublicOutline),
+  LinkFileIcon: widget(publicProps.LinkFileIcon, LinkFileIcon),
+  CoverView: widget(publicProps.CoverView, CoverView),
+  ReadOnlyDocument: widget(publicProps.ReadOnlyDocument, ReadOnlyDocument),
+  FeedCompact: widget(publicProps.FeedCompact, FeedCompact),
+  WhiteboardStatic: widget(publicProps.WhiteboardStatic, WhiteboardStatic),
+  PublicNotebook: widget(publicProps.PublicNotebook, PublicNotebook),
+  PageIcon: widget(publicProps.PageIcon, PageIcon),
+  SharePasswordForm: widget(publicProps.SharePasswordForm, SharePasswordForm),
+  InlineText: widget(publicProps.InlineText, InlineText),
+  PublicationCopy: widget(publicProps.PublicationCopy, PublicationCopy),
+  SharedInteractions: widget(publicProps.SharedInteractions, SharedInteractions),
+  SharedCanvas: widget(publicProps.SharedCanvas, SharedCanvas),
+  PublicThemeToggle: widget(publicProps.PublicThemeToggle, PublicThemeToggle),
+  PublicBackLink: widget(publicProps.PublicBackLink, PublicBackLink),
+  PublicViewMemory: widget(publicProps.PublicViewMemory, PublicViewMemory),
+  PublicRecordPeek: widget(publicProps.PublicRecordPeek, PublicRecordPeek),
+  PublicStudy: widget(publicProps.PublicStudy, PublicStudy),
+  PublicCalendarGrid: widget(publicProps.PublicCalendarGrid, PublicCalendarGrid),
+  PublicTimelineGrid: widget(publicProps.PublicTimelineGrid, PublicTimelineGrid),
+  LegalFooter: widget(publicProps.LegalFooter, LegalFooter),
+  EmbedPolicy: widget(publicProps.EmbedPolicy, EmbedPolicy),
 }
+
+const widgetsByName = new Map(Object.entries(shareWidgets))
 
 export type ShareNode =
   | string
@@ -68,9 +81,14 @@ export type ShareNode =
 function display(node: ShareNode, key = 0): ReactNode {
   if (node === null || !(node instanceof Object)) return node
   if (Array.isArray(node)) return node.map(display)
-  const type = node.element.startsWith("@") ? (shareWidgets[node.element.slice(1) as keyof typeof shareWidgets] as ComponentType) : node.element
+  const children = node.children === undefined ? undefined : display(node.children)
+  if (node.element.startsWith("@")) {
+    const registered = widgetsByName.get(node.element.slice(1))
+    if (!registered) throw new Error("Unregistered public widget")
+    return registered.render(node.props, key, children)
+  }
   const props = { ...node.props, key }
-  return node.children === undefined ? createElement(type, props) : createElement(type, props, display(node.children))
+  return children === undefined ? createElement(node.element, props) : createElement(node.element, props, children)
 }
 
 // Server-rendered links are live before ExternalLinkGuard and PublicRecordPeek
