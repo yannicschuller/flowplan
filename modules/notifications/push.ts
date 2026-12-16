@@ -35,7 +35,7 @@ import { pageRole } from "@/modules/workspaces/permissions";
 import type { Identity, Page } from "@/modules/shared/types";
 import { userLocale } from "@/modules/platform/user-locale";
 import { notificationBody } from "./notification-body";
-import { userClockHours } from "@/modules/appearance/user-clock";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { focusSilences } from "./mobile-focus";
 import { lockedNotification } from "./locked-notification";

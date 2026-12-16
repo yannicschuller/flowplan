@@ -18,7 +18,7 @@ const { id, run } = await import("../modules/platform/db");
 const { command, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { withContentLocale } = await import("../modules/platform/content-locale");
-const { setUserClock } = await import("../modules/appearance/user-clock");
+const { setUserClock } = await import("../modules/notifications/user-clock");
 const D = await import("../modules/capture/desktop-capture");
 
 const uid = id();

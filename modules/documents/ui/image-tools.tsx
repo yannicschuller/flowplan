@@ -40,7 +40,7 @@ import { BlockMenu, type BlockMenuClose, type BlockMenuItem } from "./block-menu
 import { editCaption } from "@/modules/editor-kit/ui/block-captions-view";
 import { imageAlign } from "@/modules/document-model/document-schema";
 import { expandableImage, requestExpand } from "@/modules/ui/expand-items";
-import { flipView, isPlainView, orientedSize, PLAIN_VIEW, rotateView, viewAspect, viewAttrs, viewOf, type ImageView } from "@/modules/files/image-view";
+import { flipView, isPlainView, orientedSize, PLAIN_VIEW, rotateView, viewAspect, viewAttrs, viewOf, type ImageView } from "@/modules/shared/image-view";
 
 // Cropping (#804): loaded when opened.
 const ImageCropDialog = dynamic(() => import("@/modules/files/ui/image-crop").then((m) => m.ImageCropDialog), { ssr: false });

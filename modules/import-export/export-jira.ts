@@ -28,7 +28,7 @@ import { formatTimestamp } from "@/modules/shared/format-timestamp";
 import { exportName } from "@/modules/shared/export-name";
 import { exportUrl, collectExportContent, documentNode, withExportLookups, type ExportContent, type ExportPage } from "./export-content";
 import type { Identity } from "@/modules/shared/types";
-import { exportImageSource } from "@/modules/files/image-view";
+import { exportImageSource } from "@/modules/shared/image-view";
 import { TAG_MENTION, tagMentionText } from "@/modules/document-model/tag-mention";
 import { taskAssigneesText } from "@/modules/document-model/task-assignee";
 

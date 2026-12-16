@@ -4,7 +4,7 @@
 // published pages too) and plain DOM node views use it; the viewer itself
 // is loaded on first use (modules/editor-kit/ui/expand-host.tsx).
 import { imageItem, imageViewOf, shouldExpandDiagram, shouldExpandImage, viewAttributesOf, type ExpandItem } from "./expand-viewer";
-import { viewSize } from "@/modules/files/image-view";
+import { viewSize } from "@/modules/shared/image-view";
 import { tr } from "@/modules/i18n/locale-tag";
 
 export const EXPAND_EVENT = "flowplan:expand";

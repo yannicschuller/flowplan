@@ -9,7 +9,7 @@ export const imageMimes = [
   "image/avif",
 ] as const;
 export const imageAccept = imageMimes.join(",");
-// An image of the page; a cover may carry its view (#804, modules/files/image-view.ts)
+// An image of the page; a cover may carry its view (#804, modules/shared/image-view.ts)
 // as the fragment: "/api/files/<id>#crop=…&rotate=90&flip=h".
 export const imageFileId = (url: string) =>
   /^\/api\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:#(?:crop=[\d.,]+|rotate=\d+|flip=[hv]+)(?:&(?:crop=[\d.,]+|rotate=\d+|flip=[hv]+))*)?$/i.exec(

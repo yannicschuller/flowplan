@@ -31,8 +31,8 @@ const {
   viewOf,
   viewPlacement,
   viewSource,
-} = await import("../modules/files/image-view");
-type ImageView = import("../modules/files/image-view").ImageView;
+} = await import("../modules/shared/image-view");
+type ImageView = import("../modules/shared/image-view").ImageView;
 const { drawImageView, exportPicture, turnedJpeg } = await import("../modules/files/image-view-render");
 const { cleanHtml, htmlJson, htmlState, stateHtml } = await import("../modules/document-model/document-server");
 const { coverSchema, imageFileId } = await import("../modules/ui/page-appearance");

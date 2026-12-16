@@ -1,12 +1,12 @@
 "use client";
-// Images with a view (#804: cropped, turned, mirrored; modules/files/image-view.ts) in
+// Images with a view (#804: cropped, turned, mirrored; modules/shared/image-view.ts) in
 // the editor: their own node view – a box with the shown aspect around the
 // image (modules/files/image-view-dom.ts). The resize handles size the box, so the
 // width kept is the shown one. Images without a view keep Tiptap's view;
 // a view added or taken away draws the image anew.
 import { ResizableNodeView, getRenderedAttributes, mergeAttributes, type NodeViewRenderer } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { isPlainView, viewOf } from "@/modules/files/image-view";
+import { isPlainView, viewOf } from "@/modules/shared/image-view";
 import { showView } from "@/modules/files/image-view-dom";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";

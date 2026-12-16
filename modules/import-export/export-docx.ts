@@ -28,7 +28,7 @@ import { exportUrl, collectExportContent, withExportLookups, documentNode, image
 import type { Identity } from "@/modules/shared/types";
 import { citeScope } from "@/modules/shared/meeting-cites";
 import { formatTimestamp } from "@/modules/shared/format-timestamp";
-import { exportImageSource } from "@/modules/files/image-view";
+import { exportImageSource } from "@/modules/shared/image-view";
 import { TAG_MENTION, tagMentionText } from "@/modules/document-model/tag-mention";
 import { taskAssigneesText } from "@/modules/document-model/task-assignee";
 

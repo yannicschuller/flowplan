@@ -10,7 +10,7 @@ import { linkIconHref, showsLinkIcon } from "@/modules/database-model/cell-links
 import { choiceChipClass, columnTint } from "@/modules/database-model/option-colors";
 import { serverT } from "@/modules/auth/i18n-server";
 import { imageFileId } from "@/modules/ui/page-appearance";
-import { isPlainView, splitViewSource } from "@/modules/files/image-view";
+import { isPlainView, splitViewSource } from "@/modules/shared/image-view";
 import { CoverView } from "@/modules/document-model/ui/cover-frame";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { fileCredit } from "@/modules/files/file-credits";

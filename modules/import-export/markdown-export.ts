@@ -81,7 +81,7 @@ import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
 import { uploadSource } from "@/modules/platform/storage";
 import { offThread, type PoolJobOptions } from "@/modules/platform/worker-pool";
-import { splitViewSource, viewFromParams, viewQuery, viewSource } from "@/modules/files/image-view";
+import { splitViewSource, viewFromParams, viewQuery, viewSource } from "@/modules/shared/image-view";
 import { drawImageView, viewableMime } from "@/modules/files/image-view-render";
 import { withLiveFileNames } from "@/modules/document-model/file-live-names-server";
 export type MarkdownExportOptions = {

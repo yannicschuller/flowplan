@@ -323,7 +323,7 @@ export const previewSchema = z.object({
 // format its languages name (Accept-Language "en-DK", "en-GB": 24 hours,
 // "en-US": 12; modules/shared/clock-pref.ts regionalHours24), else the language's.
 async function previewClock(user: Identity, input: { locale?: string; hours24?: boolean }, acceptLanguage?: string | null): Promise<ClockHours> {
-  const { userClock } = await import("@/modules/appearance/user-clock");
+  const { userClock } = await import("@/modules/notifications/user-clock");
   const tags = (acceptLanguage || "").split(",").map((part) => part.split(";")[0].trim()).filter(Boolean);
   return clockHours(await userClock(user.id), input.hours24 ?? null, regionalHours24(input.locale || contentLocale(), tags));
 }

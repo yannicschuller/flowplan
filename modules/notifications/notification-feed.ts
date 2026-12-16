@@ -21,7 +21,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { cellText } from "@/modules/shared/cell-text";
 import { contentLocale } from "@/modules/platform/content-locale";
 import { notificationBody } from "./notification-body";
-import { userClockHours } from "@/modules/appearance/user-clock";
+import { userClockHours } from "@/modules/notifications/user-clock";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { notificationUrl } from "@/modules/ui/page-location";
 import { pageRole } from "@/modules/workspaces/permissions";

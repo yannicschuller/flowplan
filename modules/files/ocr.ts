@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { PLAIN_VIEW } from "./image-view";
+import { PLAIN_VIEW } from "@/modules/shared/image-view";
 import { drawImageView, turnedJpeg } from "./image-view-render";
 import type { ChildOcr } from "./file-text-child";
 import { workerDir } from "./pdf-text";

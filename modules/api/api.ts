@@ -48,7 +48,7 @@ import { setUserTextSize, userTextSize } from "@/modules/appearance/user-text-si
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "@/modules/app-shell/user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "@/modules/notifications/user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "@/modules/notifications/user-task-done-sound";
-import { setUserClock, userClock } from "@/modules/appearance/user-clock";
+import { setUserClock, userClock } from "@/modules/notifications/user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "@/modules/tasks/user-my-tasks-folded";
 import { setUserPostponeOptions, userPostponeOptions } from "@/modules/tasks/user-postpone-options";
 import { setFeedFolds } from "@/modules/databases/user-feed-folds";

@@ -2,7 +2,7 @@
 // modules/editor-kit/ui/expand-viewer.tsx): which items get an "Expand" control, and
 // the zoom and pan arithmetic. Pure, so it is tested without a browser
 // (tests/expand-viewer-1046.test.ts, tests/expand-viewer-view-1139.test.ts).
-import { PLAIN_VIEW, isPlainView, orientedSize, splitViewSource, viewOf, viewPlacement, viewSize, type ImageView } from "@/modules/files/image-view";
+import { PLAIN_VIEW, isPlainView, orientedSize, splitViewSource, viewOf, viewPlacement, viewSize, type ImageView } from "@/modules/shared/image-view";
 
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };

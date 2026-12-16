@@ -7,7 +7,7 @@
 // (its rows are skipped and counted), so nothing is guessed.
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
-import { rowChanged } from "@/modules/workflows/automations";
+import { rowChanged } from "./record-hooks";
 import { all, nowText, run, sql } from "@/modules/platform/db";
 import { assertRequiredKept } from "./database-operations";
 import { importKey, isKeyField, type ImportSummary, type MatchAnswer } from "./import-keys";

@@ -1,11 +1,11 @@
 // Pictures as they are shown (#804), drawn on the server with sharp for the
 // exports (Word, EPUB, Markdown, PDF) and /api/files/<id>?crop=…: upright
 // (EXIF orientation applied – Word and some readers ignore it), turned,
-// mirrored and cut as the view says (modules/files/image-view.ts). The stored file
+// mirrored and cut as the view says (modules/shared/image-view.ts). The stored file
 // is never changed; nothing drawn here is kept. Without sharp, or for a
 // picture it cannot read, the answer is null and the caller uses the
 // original.
-import { isPlainView, pixelCrop, type ImageView } from "./image-view";
+import { isPlainView, pixelCrop, type ImageView } from "@/modules/shared/image-view";
 import { jpegInfo } from "./image-decode";
 import { sharpModule } from "@/modules/platform/sharp-module";
 

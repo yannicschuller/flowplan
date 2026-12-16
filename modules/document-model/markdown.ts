@@ -228,7 +228,7 @@ export type MarkdownSource = {
 };
 export { BLOCK_MARKER } from "./markdown-html";
 import { flowFenceMeta } from "@/modules/document-model/flow-diagram";
-import { exportImageSource } from "@/modules/files/image-view";
+import { exportImageSource } from "@/modules/shared/image-view";
 // Blocks Markdown holds completely (with their content).
 const MARKDOWN_BLOCKS = new Set([
   "paragraph",

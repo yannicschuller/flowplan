@@ -32,6 +32,7 @@ import { instanceSettings } from "@/modules/instance/instance-settings";
 import { mailConfig, mailEscape, mailLayout, queueMail } from "@/modules/notifications/mail";
 import { dispatchPushNow } from "@/modules/notifications/push-dispatch";
 import { DORMANT, LOCKED, isDormant, lockedOut, type Disabled } from "./dormant-state";
+import { maskEmail } from "@/modules/shared/mask-email";
 export { DORMANT, LOCKED, isDormant, lockedOut };
 import { securityEvent } from "./security-events";
 import { signValue, validSignature } from "@/modules/platform/secret-box";
@@ -46,13 +47,8 @@ const HOUR = 3600_000;
 const REQUEST_MS = 15 * 60_000;
 
 const validAddress = (email: string | null | undefined) => /^[^\s@]+@[^\s@]+$/.test(email || "");
-// "j•••@example.org": enough to recognise one's own address.
-export function maskEmail(email: string) {
-  const at = email.lastIndexOf("@");
-  if (at < 1) return "•••";
-  const local = email.slice(0, at);
-  return `${local.slice(0, local.length > 4 ? 2 : 1)}•••${email.slice(at)}`;
-}
+// "j•••@example.org" (modules/shared/mask-email.ts).
+export { maskEmail };
 
 const u = usersTable,
   at = authTokensTable;

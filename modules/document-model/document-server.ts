@@ -20,7 +20,7 @@ import { isPageBreakStyle } from "./page-break-node";
 import { occlusionAttribute } from "@/modules/document-model/study-occlusion";
 import { MEETING_LANGUAGES } from "@/modules/shared/meeting-languages";
 import { COLUMN_WIDTH_VALUES } from "./column-widths";
-import { cropAttribute, parseCrop } from "@/modules/files/image-view";
+import { cropAttribute, parseCrop } from "@/modules/shared/image-view";
 import { recentAttribute, statusColor, subPagesAttribute, tocLevel } from "./page-blocks";
 const dir = { name: "dir", multiple: false, values: ["ltr", "rtl", "auto"] };
 // Block and cell colours (#238, #240, modules/document-model/block-colors.ts) and toggle headings: only their names.
@@ -327,7 +327,7 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           const masks = result.tagName === "img" ? occlusionAttribute(raw) : null;
           result.attribs = masks ? { ...rest, "data-occlusion": masks } : rest;
         }
-        // A crop only as four shares within the picture (modules/files/image-view.ts).
+        // A crop only as four shares within the picture (modules/shared/image-view.ts).
         if ("data-crop" in result.attribs) {
           const { "data-crop": raw, ...rest } = result.attribs;
           const crop = result.tagName === "img" ? cropAttribute(parseCrop(raw)) : null;

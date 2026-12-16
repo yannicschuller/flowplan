@@ -1,6 +1,6 @@
 import { localUpload, uploadPath } from "@/modules/platform/storage";
 import { open, readFile } from "node:fs/promises";
-import { isPlainView, viewFromParams } from "./image-view";
+import { isPlainView, viewFromParams } from "@/modules/shared/image-view";
 import { drawImageView, viewableMime } from "./image-view-render";
 import { webReadable } from "@/modules/platform/web-readable";
 import { HttpError } from "@/modules/platform/http-error";

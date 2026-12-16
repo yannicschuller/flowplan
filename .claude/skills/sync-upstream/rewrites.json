@@ -4143,13 +4143,13 @@
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (search_meta in modules/search/db-schema, the others in modules/platform/db-schema); spaceOf (new) is the SELECT space_id FROM pages of indexPage and indexExtra, ranOnce and markRan (new) read and write search_meta; the string concatenations of indexExtra are sql`` fragments; withIcons reads rows with inArray() instead of sql.jsonValues(); indexPage, indexRow and the file entry of indexExtra keep the old row types by assertion. Raw: the INSERT INTO search_dirty … SELECT statements of ensureSearchIndex (bulk data steps), every statement on search_index (FTS: termMatches, the candidates and snippets of searchWorkspace), searchWorkspace's and recentlyVisited's SELECT * / p.* FROM pages (read as a Page). Port an upstream SQL change into the query; the column names are the SQL's; processSearchIndex reads search_dirty raw (bound LIMIT: a negative limit keeps each database's answer); fork fix: indexExtra coalesces a NULL file name, type or text-comment author, so such an entry no longer stops the batch. Replace only C0 controls with spaces before the 400-unit cut. Parse stored record cells only when a readable title field is present."
     },
     {
-      "from": "modules/appearance/user-clock.ts",
+      "from": "modules/notifications/user-clock.ts",
       "names": [
         "userClock",
         "setUserClock"
       ],
       "to": [
-        "modules/appearance/user-clock.ts"
+        "modules/notifications/user-clock.ts"
       ],
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). Raw: none. Port an upstream SQL change into the query."
     },
@@ -63065,7 +63065,7 @@
       "note": "Use inferred nullable file columns and check space encryption by ID. Serialize decodes through settled jobs while returning failures to each caller."
     },
     {
-      "from": "modules/files/image-view.ts",
+      "from": "modules/shared/image-view.ts",
       "names": [
         "parseCrop",
         "parseRotation",
@@ -63076,7 +63076,7 @@
         "exportImageSource"
       ],
       "to": [
-        "modules/files/image-view.ts"
+        "modules/shared/image-view.ts"
       ],
       "note": "Share raw and serialized image attribute contracts, parse crop text once and reuse quarter-turn validation."
     },
