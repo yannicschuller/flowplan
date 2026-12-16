@@ -35888,9 +35888,18 @@
         "modules/ui/ui/query-boundary.tsx",
         "modules/shared/swr-cache.ts",
         "src/router.tsx",
-        "modules/app-shell/route-pending.ts"
+        "modules/app-shell/route-pending.ts",
+        "modules/app-shell/ui/frames/use-app-chrome.ts",
+        "modules/app-shell/ui/new-page/use-title-focus.ts",
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx",
+        "modules/app-shell/ui/shell-data/use-workspace-services.ts",
+        "modules/app-shell/ui/sidebar/use-sidebar-places.ts",
+        "modules/app-shell/ui/sidebar/use-tree-branch.ts",
+        "modules/app-shell/ui/use-doc-list-place.tsx",
+        "modules/app-shell/ui/use-workspace-layout.ts",
+        "modules/app-shell/ui/navigation/use-address-navigation.ts"
       ],
-      "note": "Scope the snapshot store to the router QueryClient. Signal Home readiness after hydration and keep navigation refs intact while a page loads."
+      "note": "Scope the snapshot store to the router QueryClient. Signal Home readiness after hydration and keep navigation refs intact while a page loads. react/exhaustive-deps: the workspace hooks have no eslint-disable comments; t joins the dependency lists, mount-only and run-on-change work reads the current values through useEffectEvent (invite and join notices, the branch leave toast, the device layout, the URL template), and the meeting context depends on the calls and guest link switches it reads."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -51032,7 +51041,7 @@
       "to": [
         "modules/editor-kit/ui/comment-composer.tsx"
       ],
-      "note": "Claim the initial drop only from a live upload scope on the original page and row."
+      "note": "Claim the initial drop only from a live upload scope on the original page and row. react/exhaustive-deps: the link preview subscription keeps pageId and rowId as restart dependencies under an oxlint-disable-next-line react/exhaustive-deps comment instead of an eslint-disable one."
     },
     {
       "from": "modules/offline/ui/offline-mark.tsx",
@@ -71189,7 +71198,7 @@
       "to": [
         "modules/document-model/ui/cover-frame.tsx"
       ],
-      "note": "Apply cover position to the mounted span and release image listeners and crop styling when the view changes."
+      "note": "Apply cover position to the mounted span and release image listeners and crop styling when the view changes. react/exhaustive-deps: the shown src and view are kept in state, replaced during render only when src or the view text changes, and the view subscription depends on that state instead of an eslint-disable comment."
     },
     {
       "from": "modules/document-model/ui/tag-picker.tsx",
@@ -71355,7 +71364,7 @@
       "to": [
         "modules/documents/ui/code-block-menu.tsx"
       ],
-      "note": "Capture the dialog host with anchor measurements, retain drafts until the source changes and release positioning and dismissal listeners."
+      "note": "Capture the dialog host with anchor measurements, retain drafts until the source changes and release positioning and dismissal listeners. react/exhaustive-deps: the stale eslint-disable comment on the open subscription is gone (oxlint reports nothing there)."
     },
     {
       "from": "modules/documents/ui/code-block.tsx",
@@ -71796,7 +71805,7 @@
       "to": [
         "modules/drawio/ui/drawio-editor.tsx"
       ],
-      "note": "Fall back to on-demand SVG loading after preload failure and call the current close handler on iframe save or exit without reloading the diagram."
+      "note": "Fall back to on-demand SVG loading after preload failure and call the current close handler on iframe save or exit without reloading the diagram. react/exhaustive-deps: the bundled config of an offline opening is kept in state for the offline check, and the iframe listener runs as an effect event from a mount-only subscription, instead of eslint-disable comments."
     },
     {
       "from": "modules/editor-kit/block-gaps.ts",
@@ -89175,6 +89184,26 @@
         "modules/platform/api-routes.ts"
       ],
       "note": "No any: a handler takes a Request and a RouteContext ({ params: Promise<RouteParams> }), typed as a method so that each handler's own request and params types fit."
+    },
+    {
+      "from": "modules/documents/ui/cover-library.tsx",
+      "names": [
+        "CoverLibrary"
+      ],
+      "to": [
+        "modules/documents/ui/cover-library.tsx"
+      ],
+      "note": "react/exhaustive-deps: the search callback lists the failure text it reads (a stable string) instead of an eslint-disable comment."
+    },
+    {
+      "from": "modules/documents/ui/mention-picker.tsx",
+      "names": [
+        "MentionPicker"
+      ],
+      "to": [
+        "modules/editor-kit/ui/mention-picker.tsx"
+      ],
+      "note": "react/exhaustive-deps: optionId is a useCallback over the list id and a dependency of the scroll sync instead of an eslint-disable comment."
     }
   ]
 }

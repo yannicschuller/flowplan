@@ -22,7 +22,7 @@ export function useSidebarPlaces({ core, env, frames, navigation, places, prefs,
   const { setMobile, tabs } = frames;
   const { go } = navigation;
   const { setConnectingCalendar, setPlanning } = places;
-  const { featureShown, hiddenModules } = prefs;
+  const { featureShown } = prefs;
   const { chatShown } = sidebarTabState;
   const { activePages, writableSpaces } = view;
   // Working here – in a document, the pages, the calendar, whichever tab
@@ -50,19 +50,20 @@ export function useSidebarPlaces({ core, env, frames, navigation, places, prefs,
     }),
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages],
   );
+  const callsShown = featureShown("calls");
+  const guestLinksShown = featureShown("guestlinks") && callsShown;
   const meetingCtx = useMemo(
     () => ({
       workspaceId: boot.workspace.id,
       me: { id: boot.user.id, name: boot.user.name },
       members: boot.members,
       spaces: boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id)) && boot.workspace.role !== "viewer").map((sp) => ({ id: sp.id, name: sp.name })),
-      guestLinks: featureShown("guestlinks") && featureShown("calls"),
+      guestLinks: guestLinksShown,
       mail: !!boot.instance?.mail,
-      calls: featureShown("calls"),
+      calls: callsShown,
       recording: !!boot.myLimits?.mediaServer,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, boot.myLimits?.mediaServer, hiddenModules],
+    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, boot.myLimits?.mediaServer, guestLinksShown, callsShown],
   );
   const meetingDatabases = useMemo(() => activePages.filter((p) => p.kind === "database").map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") })), [activePages, t]);
   useWindowListener(PLAN_MEETING_EVENT, (event) => setPlanning(event.detail ?? {}));

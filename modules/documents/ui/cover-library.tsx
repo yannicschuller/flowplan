@@ -67,8 +67,7 @@ export function CoverLibrary({
       await fetch(`/api/image-library/search?${params}`, { signal, cache: "no-store" }),
       failed,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId, shown.q, shown.page]);
+  }, [pageId, shown.q, shown.page, failed]);
   useAbortableTask(search, {
     onSuccess: (result) => {
       setPhotos(result.photos);

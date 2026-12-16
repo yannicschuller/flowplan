@@ -508,7 +508,7 @@ export function CommentComposer({
       active = false;
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [editor, links, pageId, rowId]);
   const removePreview = (url: string) => {
     if (!editor) return;

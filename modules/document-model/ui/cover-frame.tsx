@@ -5,7 +5,7 @@
 // view in the address's fragment, modules/files/image-view.ts) fills the box the
 // same way, cut and turned in the browser.
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useImagePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { isPlainView, splitViewSource, viewQuery, type ImageView } from "@/modules/files/image-view";
 import { showView } from "@/modules/files/image-view-dom";
@@ -17,13 +17,13 @@ export function CoverView({ src, view, position, alt = "", lazy = false }: { src
   const outer = useRef<HTMLSpanElement>(null),
     box = useRef<HTMLSpanElement>(null),
     img = useRef<HTMLImageElement>(null);
-  const query = viewQuery(view);
+  // The view by its text: a new object with the same view changes nothing.
+  const [shown, setShown] = useState({ src, view });
+  if (shown.src !== src || viewQuery(shown.view) !== viewQuery(view)) setShown({ src, view });
   useSubscription(() => {
     if (!box.current || !img.current) return () => {};
-    return showView(box.current, img.current, view);
-    // The view by its text: a new object with the same view changes nothing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, query]);
+    return showView(box.current, img.current, shown.view);
+  }, [shown]);
   const y = coverY(position);
   useLayoutSync(() => {
     outer.current?.style.setProperty("--fp-cover-y", String(y));

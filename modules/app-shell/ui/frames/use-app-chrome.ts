@@ -41,8 +41,7 @@ export function useAppChrome({ env, frames, shortcutState }: { env: ShellEnviron
         (action) => shortcutRef.current(action),
         (action) => (action === "shortcuts" ? t("Tastenkürzel", "Keyboard shortcuts") : actionLabel(action, t)),
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [shortcutRef, t],
   );
   // The navigation drawer on phones closes on back like a dialog.
   useSubscription(() => (mobile ? addBackCloser(() => setMobile(false)) : () => {}), [mobile, setMobile]);

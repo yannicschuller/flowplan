@@ -1,7 +1,7 @@
 import { tr } from "@/modules/i18n/locale-tag";
 import { STUDY_PENDING, studyPendingFlag } from "@/modules/study/study-pending-flag";
 import { joinRefusalText } from "@/modules/workspaces/ui/join-refusal";
-import { useCallback } from "react";
+import { useCallback, useEffectEvent } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { showToast } from "@/modules/ui/ui/toast";
 import { appCache, bootKey, pageCachePolicy, pageKey, type PolicyData } from "@/modules/shared/swr-cache";
@@ -143,29 +143,35 @@ export function useWorkspaceServices({ core, env, props }: { core: PageDataState
     };
   }, []);
   // An invitation link: say what happened and drop it from the address.
-  useLayoutSync(() => {
-    if (!inviteResult) return;
+  const announceInvite = useEffectEvent(() => {
+    if (!inviteResult) return false;
     notify(
       inviteResult === "accepted"
         ? t(`Einladung angenommen – willkommen in „${boot.workspace.name}“.`, `Invitation accepted – welcome to “${boot.workspace.name}”.`)
         : t("Dieser Einladungslink ist ungültig oder wurde schon verwendet.", "This invitation link is invalid or was already used."),
     );
+    return true;
+  });
+  useLayoutSync(() => {
+    if (!announceInvite()) return;
     const url = new URL(location.href);
     url.searchParams.delete("invite");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useLayoutSync(() => {
-    if (!joinResult) return;
+  const announceJoin = useEffectEvent(() => {
+    if (!joinResult) return false;
     notify(
       joinResult === "joined" || joinResult === "member"
         ? t(`Willkommen in „${boot.workspace.name}“.`, `Welcome to “${boot.workspace.name}”.`)
         : joinRefusalText(joinResult, t),
     );
+    return true;
+  });
+  useLayoutSync(() => {
+    if (!announceJoin()) return;
     const url = new URL(location.href);
     url.searchParams.delete("join");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return { cachePolicy };
 }

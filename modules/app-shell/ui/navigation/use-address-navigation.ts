@@ -428,10 +428,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
     setRouteSettled(true);
   }, [screen, setRouteSettled]);
   const templateUsed = useRef(false);
-  const applyUrlTemplate = useCallback(async () => {
-    if (!useTemplate || templateUsed.current) return;
-    templateUsed.current = true;
-    window.history.replaceState(null, "", location.pathname + location.hash);
+  const applyTemplateFromUrl = useEffectEvent(async (useTemplate: string) => {
     const applyTemplate = async () => {
       const space = boot.spaces.find((s) =>
         ["owner", "editor"].includes(("role" in s && z.string().safeParse(s.role).data) || "editor"),
@@ -456,7 +453,12 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       newPageFromTemplate({ saved: template.id, name: template.name, kind: template.kind }, sid, null, false);
     };
     await applyTemplate().catch(notifyError);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  const applyUrlTemplate = useCallback(async () => {
+    if (!useTemplate || templateUsed.current) return;
+    templateUsed.current = true;
+    window.history.replaceState(null, "", location.pathname + location.hash);
+    await applyTemplateFromUrl(useTemplate);
   }, [useTemplate]);
   useAbortableTask(applyUrlTemplate, { onError: notifyError });
   return { switching, leaveDeleted, reorderWorkspaces, switchWorkspace };

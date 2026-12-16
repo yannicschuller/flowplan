@@ -95,7 +95,6 @@ export function CodeBlockMenu({
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", reposition, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const saveLines = () => {

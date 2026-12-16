@@ -1,6 +1,6 @@
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
-import { useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { writeAskPinned, writeAskWidth } from "@/modules/ai/ask-panel";
 import { readOverlayWidth, writeOverlayWidth } from "@/modules/ui/edge-swipe";
 import { SIDEBAR_WIDTH_KEY, deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/modules/app-shell/layout-cookie";
@@ -47,6 +47,7 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
   const [docList, setDocList] = useState(layout?.doclist ?? false);
   const [docListWidth, setDocListWidth] = useState<number | null>(layout?.doclistWidth ?? null);
   const layoutRead = useRef(false);
+  const deviceUpdate = useEffectEvent(() => layoutUpdate(layout, deviceLayout(document.cookie)));
   useLayoutSync(() => {
     if (!layoutRead.current) {
       layoutRead.current = true;
@@ -57,7 +58,7 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
       // resized (#641). The device's values (localStorage, else its cookie)
       // after the first render; the next run writes them back. Online the
       // two agree: nothing changes, no flash.
-      const update = layoutUpdate(layout, deviceLayout(document.cookie));
+      const update = deviceUpdate();
       if (update) {
         setSidebarWidth(update.sidebar);
         setAskWidth(update.ask);
@@ -79,7 +80,6 @@ export function useWorkspaceLayout(layout?: StoredLayout | null) {
     const current = { sidebar: sidebarWidth, ask: askWidth, askPinned, collapsed: collapsedChoice, doclist: docList, doclistWidth: docListWidth };
     writeStoredLayout(current);
     document.cookie = layoutCookie(current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sidebarWidth, askWidth, askPinned, collapsedChoice, docList, docListWidth]);
   // The sidebar's width while it lies over the page (phones, and tablets
   // whose sidebar is collapsed; #285): its own, dragged at its right edge

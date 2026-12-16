@@ -72,26 +72,28 @@ export function useTreeBranch({ core, env, preload, spaceOrder, treeFolds, treeU
   // Opening a page outside the branch leaves it. Not for the page the app
   // opens with (the address after a reload): only changes after that.
   const branchSeen = useRef<{ armed: boolean; page: string | null }>({ armed: false, page: null });
-  useLayoutSync(() => {
+  const leaveBranchFor = useEffectEvent((openedPageId: string) => {
     const seen = branchSeen.current;
+    const branch = branchRef.current;
+    if (seen.armed && branch && leavesBranch(activePages, branch, seen.page, openedPageId)) {
+      const from = activePages.find((p) => p.id === branch),
+        to = activePages.find((p) => p.id === openedPageId);
+      const untitled = t("Ohne Titel", "Untitled");
+      setTreeBranch(null);
+      showToast({
+        text: t(
+          `„${to?.title || untitled}“ liegt nicht unter „${from?.title || untitled}“ – der Seitenbaum zeigt wieder alles.`,
+          `“${to?.title || untitled}” is not below “${from?.title || untitled}” – the page tree shows everything again.`,
+        ),
+        action: { label: t("Wieder fokussieren", "Focus again"), run: () => setTreeBranch(branch) },
+      });
+    }
+  });
+  useLayoutSync(() => {
     if (screen === "page" && pageId) {
-      const branch = branchRef.current;
-      if (seen.armed && branch && leavesBranch(activePages, branch, seen.page, pageId)) {
-        const from = activePages.find((p) => p.id === branch),
-          to = activePages.find((p) => p.id === pageId);
-        const untitled = t("Ohne Titel", "Untitled");
-        setTreeBranch(null);
-        showToast({
-          text: t(
-            `„${to?.title || untitled}“ liegt nicht unter „${from?.title || untitled}“ – der Seitenbaum zeigt wieder alles.`,
-            `“${to?.title || untitled}” is not below “${from?.title || untitled}” – the page tree shows everything again.`,
-          ),
-          action: { label: t("Wieder fokussieren", "Focus again"), run: () => setTreeBranch(branch) },
-        });
-      }
+      leaveBranchFor(pageId);
       branchSeen.current = { armed: true, page: pageId };
     } else if (!location.hash.startsWith("#page=")) branchSeen.current = { armed: true, page: null };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, pageId]);
   // "Alle aufklappen" / "Alle zuklappen" in a space's menu.
   const foldAll = (spaceId: string, open: boolean) => {

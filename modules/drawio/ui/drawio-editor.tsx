@@ -159,11 +159,11 @@ export function DrawioEditorDialog({
   // Without a connection: draw.io loads only from this device's copy (#454).
   const [offlineAtOpen] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
   const [unreachable, setUnreachable] = useState<"" | "online-only" | "not-kept">(config && offlineAtOpen && !config.bundled ? "online-only" : "");
+  const [bundledOffline] = useState(() => (config?.bundled && offlineAtOpen ? config : null));
   const checkOffline = useCallback(async (): Promise<typeof unreachable | null> => {
-    if (!config?.bundled || !offlineAtOpen) return null;
-    return (await drawioKeptOffline(config)) ? "" : "not-kept";
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!bundledOffline) return null;
+    return (await drawioKeptOffline(bundledOffline)) ? "" : "not-kept";
+  }, [bundledOffline]);
   useAbortableTask(checkOffline, {
     onSuccess: (found) => {
       if (found !== null) setUnreachable(found);
@@ -175,7 +175,7 @@ export function DrawioEditorDialog({
   const modified = useRef(false);
   const closeFromListener = useEffectEvent(onClose);
 
-  useSubscription(() => {
+  const listenToFrame = useEffectEvent(() => {
     if (!config) return () => {};
     // The picture's cleaning is loaded while draw.io opens, not on saving –
     // a connection lost meanwhile does not stop the save.
@@ -268,8 +268,8 @@ export function DrawioEditorDialog({
       window.removeEventListener("message", listener);
       window.removeEventListener("blur", guardFrameEdits);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  });
+  useSubscription(() => listenToFrame(), []);
 
   const dismiss = async () => {
     if (modified.current && !(await confirmDanger(t("Änderungen am Diagramm verwerfen?", "Discard changes to the diagram?"), t("Verwerfen", "Discard")))) return;

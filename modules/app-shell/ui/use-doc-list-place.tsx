@@ -61,7 +61,6 @@ export function useDocListPlace({ boot, mobile, screen, pageId, activePages, doc
   const docIndex = useMemo(() => docListIndex(activePages), [activePages]);
   const docPlace = useMemo(
     () => docListPlace(docPlaceChosen, activePages, boot.spaces, activePages.find((p) => p.id === pageId)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [docPlaceChosen, activePages, boot.spaces, pageId],
   );
   const toggleDocList = () => {
@@ -92,8 +91,7 @@ export function useDocListPlace({ boot, mobile, screen, pageId, activePages, doc
     }
     const sp = boot.spaces.find((x) => x.id === docPlace?.id);
     return { title: sp?.name || "", icon: <SpaceIcon icon={sp?.icon || ""} color={sp?.icon_color} /> };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docPlace, activePages, boot.spaces]);
+  }, [docPlace, activePages, boot.spaces, t]);
   const openFromList = (e: React.MouseEvent | React.KeyboardEvent, id: string) => {
     if ((e.metaKey || e.ctrlKey) && tabs.on) {
       e.preventDefault();

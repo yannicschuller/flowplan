@@ -190,8 +190,7 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
             untitled: t("Ohne Titel", "Untitled"),
           })
         : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bulkDialog, boot.spaces, activePages, selectedPages, recordItems],
+    [bulkDialog, boot.spaces, activePages, selectedPages, recordItems, t],
   );
   function submitBulkMove(target: string) {
     if (!target) return;

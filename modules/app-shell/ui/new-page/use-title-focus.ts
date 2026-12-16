@@ -16,8 +16,7 @@ export function useTitleFocus({ core, env }: { core: PageDataState; env: ShellEn
     title?.focus();
     // "Ohne Titel" (a page from "/Seite", #444): typing replaces it.
     if (title && title.value === t("Ohne Titel", "Untitled")) title.select();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownPage]);
+  }, [shownPage, t]);
   return { shownPage, focusTitleOf };
 }
 export type TitleFocus = ReturnType<typeof useTitleFocus>;

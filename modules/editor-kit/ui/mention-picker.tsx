@@ -21,7 +21,7 @@
 // modules/screens/ui/editor.tsx).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
@@ -179,7 +179,7 @@ export function MentionPicker({
   // (aria-activedescendant).
   const activeFound = items.findIndex((item) => item.key === active);
   const index = Math.max(0, activeFound);
-  const optionId = (i: number) => `${listId}-option-${i}`;
+  const optionId = useCallback((i: number) => `${listId}-option-${i}`, [listId]);
   const [activeFor, setActiveFor] = useState({ open, query });
   if (activeFor.open !== open || activeFor.query !== query) {
     setActiveFor({ open, query });
@@ -189,8 +189,7 @@ export function MentionPicker({
   if (gone) setActive(null);
   useLayoutSync(() => {
     if (open) document.getElementById(optionId(index))?.scrollIntoView({ block: "nearest" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, index]);
+  }, [open, index, optionId]);
   const indexes = new Map(items.map((item, i) => [item.key, i]));
   const option = (key: string): ReferenceOptionProps => {
     const i = indexes.get(key) ?? -1;
