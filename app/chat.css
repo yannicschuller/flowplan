@@ -1310,3 +1310,173 @@
 .chat-voice-bar {
   background: var(--hover);
 }
+/* Incoming webhooks (#1234, lib/chat-webhooks.ts): the webhook's symbol
+   or emoji instead of an avatar, its badge, and Slack's attachments as
+   cards with a stripe in a named block colour. */
+.chat-webhook-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 18px;
+  line-height: 1;
+}
+.chat-webhook-badge {
+  align-self: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--secondary);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+.chat-cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  max-width: 640px;
+}
+.chat-card-pretext {
+  margin-bottom: 4px;
+}
+.chat-card {
+  --card-stripe: var(--border);
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--card-stripe);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.chat-card.color-green {
+  --card-stripe: var(--block-green);
+}
+.chat-card.color-yellow {
+  --card-stripe: var(--block-yellow);
+}
+.chat-card.color-orange {
+  --card-stripe: var(--block-orange);
+}
+.chat-card.color-red {
+  --card-stripe: var(--block-red);
+}
+.chat-card.color-pink {
+  --card-stripe: var(--block-pink);
+}
+.chat-card.color-purple {
+  --card-stripe: var(--block-purple);
+}
+.chat-card.color-blue {
+  --card-stripe: var(--block-blue);
+}
+.chat-card.color-gray {
+  --card-stripe: var(--block-gray);
+}
+.chat-card-author,
+.chat-card-footer {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.chat-card-title {
+  font-weight: 600;
+}
+a.chat-card-title {
+  color: var(--blue);
+}
+.chat-card-text .ai-md > :last-child,
+.chat-card-pretext .ai-md > :last-child,
+.chat-card-fields dd .ai-md > :last-child {
+  margin-bottom: 0;
+}
+.chat-card-text .ai-md > :first-child,
+.chat-card-pretext .ai-md > :first-child,
+.chat-card-fields dd .ai-md > :first-child {
+  margin-top: 0;
+}
+.chat-card-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 2px 0 0;
+}
+.chat-card-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.chat-card-field.short {
+  grid-column: auto;
+}
+.chat-card-fields dt {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.chat-card-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .chat-card-field.short {
+    grid-column: 1 / -1;
+  }
+}
+/* The webhooks of a channel's settings. */
+.cs-webhooks {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.cs-webhook {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+}
+.cs-webhook + .cs-webhook {
+  border-top: 1px solid var(--border);
+}
+.cs-webhook-icon {
+  display: inline-flex;
+  color: var(--secondary);
+}
+.cs-webhook-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.cs-webhook-text strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cs-webhook-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.cs-webhook-url {
+  display: flex;
+  gap: 8px;
+}
+.cs-webhook-url .input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+@media (max-width: 600px) {
+  .cs-webhook {
+    flex-wrap: wrap;
+  }
+  .cs-webhook-url {
+    flex-direction: column;
+  }
+}

@@ -1,5 +1,5 @@
 ---
-keywords: API, REST, Token, Webhook, Idempotenz, n8n, Integration
+keywords: API, REST, Token, Webhook, Idempotenz, n8n, Integration, eingehender Chat-Webhook, Slack-Webhook, Alertmanager, Uptime Kuma
 ---
 
 # API und Webhooks
@@ -171,6 +171,36 @@ urllib.request.urlopen(urllib.request.Request(url, body.encode(), {"Content-Type
 ```
 
 Für Dienste, die nicht signieren können, gibt es bewusst gewählt **Nur Token** (höchstens 10 Aufrufe je Minute). Der HTTP-Knoten eines Workflows schickt ausgehend einen `Idempotency-Key: <Lauf>:<Knoten>:<Durchlauf>`, damit Wiederholungen beim Empfänger nicht doppelt wirken.
+
+## Eingehende Chat-Webhooks {since=0.15.0}
+
+Der [eingehende Webhook](/chat#eingehende-webhooks-slack-kompatibel) eines Chatkanals nimmt das Format der eingehenden Webhooks von Slack an `POST /api/chat/webhooks/<token>` an – das geheime Token in der Adresse ist die einzige Berechtigung. Der Inhalt ist JSON oder ein Formular mit dem JSON im Feld `payload`, höchstens 128 KB.
+
+| Feld | Was daraus wird |
+|---|---|
+| `text` | Die Nachricht, Slacks mrkdwn als Markdown: `*fett*`, `_kursiv_`, `~durchgestrichen~`, Code, Codeblöcke, Links `<https://…>` mit oder ohne Beschriftung, `:emoji:` |
+| `blocks` | Der Text von section-, header-, context-, divider- und rich_text-Blöcken; `text` ist dann nur der Ersatztext der Benachrichtigung |
+| `attachments` | Karten: `pretext`, `author_name`, `title` mit `title_link`, `text`, `fields` (`title`, `value`, `short`), `footer` und `color` (`good`, `warning`, `danger` oder eine Hex-Farbe) als Streifen; `fallback`, wenn sonst nichts da ist |
+| `username`, `icon_emoji` | Name und Emoji statt der des Webhooks; `icon_url` wird nicht gezeigt |
+
+Verfasser ist immer der Webhook: `<@U…>`, `<!channel>` und `<!here>` bleiben bloßer Text und benachrichtigen niemanden. Links führen nur zu http(s) und mailto. Wer einen Kanal auf **Alle Nachrichten** gestellt hat, wird wie bei jeder Nachricht benachrichtigt. Die Antwort ist Text wie bei Slack: `ok`, oder `invalid_payload` / `no_text` (400), `invalid_token` (403), `no_service` (404: Chat ist aus, oder nicht die eigene Adresse der App – die Adresse für öffentliche Seiten und eigene Domains nehmen nichts an), `channel_not_found` / `channel_is_archived` (404), `rate_limited` (429; 60 pro Minute und 1.000 pro Stunde je Webhook).
+
+```bash
+curl -X POST "$URL" -H "Content-Type: application/json" \
+  -d '{"text":"*Backup* fertig: <https://backup.example.org/runs/42|Lauf 42> :white_check_mark:"}'
+```
+
+**Prometheus Alertmanager**: ein Slack-Empfänger mit der Adresse als `api_url` – seine Alarme kommen als farbige Karten an.
+
+```yaml
+receivers:
+  - name: flowplan
+    slack_configs:
+      - api_url: https://flowplan.example.org/api/chat/webhooks/fpcw_…
+        send_resolved: true
+```
+
+**Uptime Kuma**: **Einstellungen → Benachrichtigungen → Benachrichtigung einrichten**, Typ **Slack**, die Adresse als **Webhook URL**. GitLab (Slack-Benachrichtigungen), Forgejo und Gitea (Webhook-Typ Slack; den Kanal, nach dem sie fragen, übergeht Flowplan) gehen genauso.
 
 ## n8n
 

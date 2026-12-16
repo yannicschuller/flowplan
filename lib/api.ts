@@ -5592,6 +5592,9 @@ async function runCommand(
       case "chat.quiet":
       case "chat.typing":
       case "chat.showTyping":
+      case "chat.webhook.create":
+      case "chat.webhook.regenerate":
+      case "chat.webhook.revoke":
         if (!isChatAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await chatCommand(user, action, b);
         break;
