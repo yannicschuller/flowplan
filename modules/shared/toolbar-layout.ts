@@ -277,7 +277,7 @@ function tidy(order: ToolbarEntry[]): ToolbarEntry[] {
 }
 // The index of the entry holding a button (itself or its group), or -1.
 export function entryIndexOf(order: readonly ToolbarEntry[], item: ToolbarItem): number {
-  return order.findIndex((e) => e === item || (isToolbarGroup(e) && (e as string[]).includes(item)));
+  return order.findIndex((e) => e === item || (isToolbarGroup(e) && e.some((value) => value === item)));
 }
 
 // What a stored value means, leniently: unknown buttons (from a newer or
@@ -438,7 +438,7 @@ export function canGroupWithNext(layout: ToolbarLayout, index: number): boolean 
 // The entry at `index` and the next one become one group.
 export function groupWithNext(layout: ToolbarLayout, index: number): ToolbarLayout {
   if (!canGroupWithNext(layout, index)) return layout;
-  const members = (e: ToolbarEntry) => (isToolbarGroup(e) ? e : [e as GroupableItem]);
+  const members = (e: ToolbarEntry) => (isToolbarGroup(e) ? e : isGroupableItem(e) ? [e] : []);
   const order = [...layout.order];
   order.splice(index, 2, [...members(order[index]), ...members(order[index + 1])]);
   return { ...layout, order };
@@ -482,12 +482,12 @@ export function applyGroupPreset(layout: ToolbarLayout, preset: ToolbarGroupPres
       const rest = entry.filter((item) => !items.includes(item));
       return rest.length > 1 ? rest : rest.length === 1 ? rest[0] : null;
     }
-    return items.includes(entry as GroupableItem) ? null : entry;
+    return items.some((value) => value === entry) ? null : entry;
   });
   order.splice(Number.isFinite(at) ? at : order.length, 0, [...items]);
   return {
     order: tidy(order.filter((e): e is ToolbarEntry => e !== null)),
-    hidden: layout.hidden.filter((item) => !items.includes(item as GroupableItem)),
+    hidden: layout.hidden.filter((item) => !items.some((value) => value === item)),
   };
 }
 // Whether the layout already has exactly this preset group.

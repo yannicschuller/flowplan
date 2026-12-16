@@ -108,8 +108,8 @@ const templateMessage = z.object({
 export const parseTemplateMessage = templateMessage.nullable().catch(null).parse;
 
 export async function sha256Hex(bytes: ArrayBuffer | Uint8Array) {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const digest = await crypto.subtle.digest("SHA-256", view as Uint8Array<ArrayBuffer>);
+  const view = new Uint8Array(bytes);
+  const digest = await crypto.subtle.digest("SHA-256", view);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 export async function checksumMatches(message: TemplateMessage) {

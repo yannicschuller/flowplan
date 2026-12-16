@@ -142,7 +142,7 @@ export const effectivePaper = (defaults: Paper, override: PaperOverride | null |
 };
 // The own template a sheet shows (a copy on the page), or null.
 export const paperImageOf = (paper: Pick<Paper, "image">): (PaperImage & { file: string; width: number; height: number }) | null =>
-  paper.image?.file && paper.image.width && paper.image.height ? (paper.image as PaperImage & { file: string; width: number; height: number }) : null;
+  paper.image?.file && paper.image.width && paper.image.height ? { ...paper.image, file: paper.image.file, width: paper.image.width, height: paper.image.height } : null;
 // Tiles of an own template on a sheet (page units): the whole sheet when
 // stretched, its own size from the top left when tiled (at most 400).
 export function paperImageTiles(image: Pick<PaperImage, "fit" | "width" | "height">, size: { width: number; height: number }) {

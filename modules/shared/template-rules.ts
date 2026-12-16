@@ -1,6 +1,7 @@
 // The rules of saved page templates that the server, the trash and the
 // browser share: who sees a template, who manages it and the refusal of a
 // template for the whole workspace that would carry a space's tags (#136).
+import { z } from "zod";
 import type { Identity } from "./types";
 
 export const TEMPLATE_VISIBILITIES = ["private", "workspace", "instance", "public"] as const;
@@ -13,7 +14,7 @@ export const forAllWorkspaces = (visibility: string) => FOR_ALL_WORKSPACES.some(
 // The largest stored template content: saving, drafts, exchange and backups.
 export const MAX_TEMPLATE_PAYLOAD = 20_000_000;
 
-type ManagedTemplate = { workspace_id: string; created_by: string; visibility: string };
+type ManagedTemplate = { workspace_id: string | null; created_by: string | null; visibility: string };
 // Why `user` (with `role` in `workspaceId`) may not change, delete, restore
 // or purge the template: "manager" – another workspace's, a viewer, someone
 // else's template without being an owner, or someone else's private one;
@@ -40,4 +41,4 @@ export function spaceRefsMessage(refs: SpaceRef[]) {
     .join(", ")}. Nimm sie heraus („spaceMeta: remove“) oder mache sie zuerst arbeitsbereichsweit.`;
 }
 export const isSpaceRefsRefusal = (cause: unknown): cause is { status: 409; message: string } =>
-  (cause as { status?: unknown } | null)?.status === 409 && /spaceMeta/.test(String((cause as { message?: unknown }).message ?? ""));
+  z.object({ status: z.literal(409), message: z.string().regex(/spaceMeta/) }).safeParse(cause).success;

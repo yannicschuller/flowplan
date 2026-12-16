@@ -25,6 +25,9 @@ export async function filterAsync<T, R>(items: Items<T>, fn: (item: T, index: nu
   for (let i = 0; i < array.length; i++) if (await fn(array[i], i, array)) out.push(array[i]);
   return out;
 }
+function isList<U>(value: U | readonly U[]): value is readonly U[] {
+  return Array.isArray(value);
+}
 export async function flatMapAsync<T, U>(
   items: Items<T>,
   fn: (item: T, index: number, array: readonly T[]) => U | readonly U[] | Promise<U | readonly U[]>,
@@ -33,8 +36,8 @@ export async function flatMapAsync<T, U>(
   const out: U[] = [];
   for (let i = 0; i < array.length; i++) {
     const value = await fn(array[i], i, array);
-    if (Array.isArray(value)) out.push(...(value as readonly U[]));
-    else out.push(value as U);
+    if (isList<U>(value)) out.push(...value);
+    else out.push(value);
   }
   return out;
 }
@@ -89,20 +92,20 @@ export async function replaceAsync(
 // nothing is left running behind the caller's back (a rollback cleans up).
 export async function forEachLimited<T, R>(items: Items<T>, limit: number, fn: (item: T, index: number) => R): Promise<void> {
   const array = list(items);
-  let next = 0,
-    failure: { error: unknown } | null = null;
+  let next = 0;
+  const failures: unknown[] = [];
   const lane = async () => {
-    while (!failure && next < array.length) {
+    while (!failures.length && next < array.length) {
       const index = next++;
       try {
         await fn(array[index], index);
       } catch (error) {
-        failure ??= { error };
+        if (!failures.length) failures.push(error);
       }
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, array.length)) }, lane));
-  if (failure) throw (failure as { error: unknown }).error;
+  if (failures.length) throw failures[0];
 }
 // Up to `limit` items at once, keeping the order (modules/ai/summarize.ts and
 // modules/ai/flashcards.ts: the parts and prompts of one request, a few

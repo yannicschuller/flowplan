@@ -18,7 +18,7 @@ type TimerHandle = ReturnType<typeof setTimeout> | number;
 type Timers = { set: (fn: () => void, ms: number) => TimerHandle; clear: (timer: TimerHandle) => void };
 const realTimers: Timers = {
   set: (fn, ms) => setTimeout(fn, ms),
-  clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+  clear: (timer) => clearTimeout(timer),
 };
 
 export function pendingPatch<P extends object>(send: (patch: P) => void, timers: Timers = realTimers): PendingPatch<P> {

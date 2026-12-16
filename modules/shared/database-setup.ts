@@ -108,11 +108,11 @@ export function flashcardsSetup(tr: Translate) {
         type: "select",
         options: [tr("Vorder-/Rückseite", "Front/back"), tr("Lückentext", "Cloze"), tr("Antwort eintippen", "Type the answer"), tr("Multiple Choice", "Multiple choice"), tr("Bildverdeckung", "Image occlusion")],
       },
-    ] as Field[],
+    ] satisfies Field[],
     views: [
       { id: "study", name: tr("Lernen", "Study"), type: "study", filters: [], sorts: [], default: true },
       { id: "table", name: tr("Alle Karten", "All cards"), type: "table", filters: [], sorts: [] },
-    ] as View[],
+    ] satisfies View[],
     settings: { study: studySettingsSchema.parse({ version: 1, type: { field: "type" }, front: { field: "title" }, back: { field: "back" }, tags: { field: "tags" } }) },
   };
 }

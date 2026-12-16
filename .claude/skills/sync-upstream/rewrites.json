@@ -81056,6 +81056,260 @@
         "modules/databases/row-activity.ts"
       ],
       "note": "no-shape-in-symbol-names: the cut value in boundValue is named clipped instead of shaped."
+    },
+    {
+      "from": "modules/shared/types.ts",
+      "names": [
+        "Space"
+      ],
+      "to": [
+        "modules/shared/types.ts"
+      ],
+      "note": "Describe the optional encryption flag included on spaces in the bootstrap."
+    },
+    {
+      "from": "modules/shared/database-setup.ts",
+      "names": [
+        "flashcardsSetup"
+      ],
+      "to": [
+        "modules/shared/database-setup.ts"
+      ],
+      "note": "The fork updates database-setup to check declared types at their source."
+    },
+    {
+      "from": "modules/shared/each-async.ts",
+      "names": [
+        "isList",
+        "flatMapAsync",
+        "forEachLimited"
+      ],
+      "to": [
+        "modules/shared/each-async.ts"
+      ],
+      "note": "The fork updates each-async to check declared types at their source."
+    },
+    {
+      "from": "modules/shared/error-kinds.ts",
+      "names": [
+        "classified",
+        "classifyKind"
+      ],
+      "to": [
+        "modules/shared/error-kinds.ts"
+      ],
+      "note": "The fork updates error-kinds to validate values before consuming them."
+    },
+    {
+      "from": "modules/shared/features.ts",
+      "names": [
+        "withFeatureDefaults",
+        "withoutDerivedFeatures",
+        "isAiFeature"
+      ],
+      "to": [
+        "modules/shared/features.ts"
+      ],
+      "note": "The fork updates features to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/field-visibility.ts",
+      "names": [
+        "Cells",
+        "stripCells",
+        "stripCells",
+        "stripCells",
+        "stripCells",
+        "stripCells"
+      ],
+      "to": [
+        "modules/shared/field-visibility.ts"
+      ],
+      "note": "The fork updates field-visibility to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/shared/fullscreen.ts",
+      "names": [
+        "FullscreenTarget",
+        "enterFullscreen",
+        "requestFullscreen"
+      ],
+      "to": [
+        "modules/shared/fullscreen.ts"
+      ],
+      "note": "The fork updates fullscreen to check declared types at their source."
+    },
+    {
+      "from": "modules/shared/home-layout-schema.ts",
+      "names": [
+        "widgetOption",
+        "widgetSchema",
+        "makeWidget",
+        "parseWidget",
+        "repairAppearance"
+      ],
+      "to": [
+        "modules/shared/home-layout-schema.ts"
+      ],
+      "note": "The fork updates home-layout-schema to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/shared/ink/coords.ts",
+      "names": [
+        "normalRotation"
+      ],
+      "to": [
+        "modules/shared/ink/coords.ts"
+      ],
+      "note": "The fork updates coords to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/ink/shapes.ts",
+      "names": [
+        "dragHandle"
+      ],
+      "to": [
+        "modules/shared/ink/shapes.ts"
+      ],
+      "note": "The fork updates shapes to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/marketplace-handover.ts",
+      "names": [
+        "sha256Hex"
+      ],
+      "to": [
+        "modules/shared/marketplace-handover.ts"
+      ],
+      "note": "The fork updates marketplace-handover to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/notebook-paper.ts",
+      "names": [
+        "paperImageOf"
+      ],
+      "to": [
+        "modules/shared/notebook-paper.ts"
+      ],
+      "note": "The fork updates notebook-paper to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/page-properties.ts",
+      "names": [
+        "COMPUTED_PAGE_PROPERTIES",
+        "isComputedProperty",
+        "propertyFilter"
+      ],
+      "to": [
+        "modules/shared/page-properties.ts"
+      ],
+      "note": "The fork updates page-properties to check declared types at their source."
+    },
+    {
+      "from": "modules/shared/pending-patch.ts",
+      "names": [
+        "realTimers"
+      ],
+      "to": [
+        "modules/shared/pending-patch.ts"
+      ],
+      "note": "The fork updates pending-patch to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/print-options.ts",
+      "names": [
+        "sameOptions",
+        "printOptionsQuery"
+      ],
+      "to": [
+        "modules/shared/print-options.ts"
+      ],
+      "note": "The fork updates print-options to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/prompts.ts",
+      "names": [
+        "guessLanguage"
+      ],
+      "to": [
+        "modules/shared/prompts.ts"
+      ],
+      "note": "The fork updates prompts to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/qr.ts",
+      "names": [
+        "remainder"
+      ],
+      "to": [
+        "modules/shared/qr.ts"
+      ],
+      "note": "The fork updates qr to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/resolve-ahead.ts",
+      "names": [
+        "LookupPass",
+        "withLookups"
+      ],
+      "to": [
+        "modules/shared/resolve-ahead.ts"
+      ],
+      "note": "The fork updates resolve-ahead to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/shared/swr-cache.ts",
+      "names": [
+        "storedEntry",
+        "createSwrCache"
+      ],
+      "to": [
+        "modules/shared/swr-cache.ts"
+      ],
+      "note": "The fork updates swr-cache to validate values before consuming them."
+    },
+    {
+      "from": "modules/shared/template-rules.ts",
+      "names": [
+        "ManagedTemplate",
+        "isSpaceRefsRefusal"
+      ],
+      "to": [
+        "modules/shared/template-rules.ts"
+      ],
+      "note": "The fork updates template-rules to validate values before consuming them."
+    },
+    {
+      "from": "modules/shared/toolbar-layout.ts",
+      "names": [
+        "entryIndexOf",
+        "groupWithNext",
+        "applyGroupPreset"
+      ],
+      "to": [
+        "modules/shared/toolbar-layout.ts"
+      ],
+      "note": "The fork updates toolbar-layout to check declared types at their source."
+    },
+    {
+      "from": "modules/shared/types.ts",
+      "names": [
+        "Space"
+      ],
+      "to": [
+        "modules/shared/types.ts"
+      ],
+      "note": "The fork updates types to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/shared/workspace-look.ts",
+      "names": [
+        "BACKGROUND_IDS"
+      ],
+      "to": [
+        "modules/shared/workspace-look.ts"
+      ],
+      "note": "The fork updates workspace-look to use inferred types and checked values at the assertion sites."
     }
   ]
 }

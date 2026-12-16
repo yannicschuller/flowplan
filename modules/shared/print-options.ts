@@ -119,7 +119,7 @@ export function initialPrintOptions(user: UserPrintSettings | null | undefined, 
   return preset ? printOptionsOf(preset.options) : { ...DEFAULT_PRINT_OPTIONS };
 }
 export const sameOptions = (a: PrintOptions, b: PrintOptions) =>
-  (Object.keys(DEFAULT_PRINT_OPTIONS) as (keyof PrintOptions)[]).every((key) => a[key] === b[key]);
+  printOptionsSchema.keyof().options.every((key) => a[key] === b[key]);
 
 // ---- The print view ----
 
@@ -230,7 +230,7 @@ export function printOptionsCss(options: PrintOptions, context: PrintContext, st
 // (app/api/export/pdf?print=…): only what differs from the defaults.
 export function printOptionsQuery(options: PrintOptions) {
   const changed = Object.fromEntries(
-    (Object.keys(DEFAULT_PRINT_OPTIONS) as (keyof PrintOptions)[]).filter((key) => options[key] !== DEFAULT_PRINT_OPTIONS[key]).map((key) => [key, options[key]]),
+    printOptionsSchema.keyof().options.filter((key) => options[key] !== DEFAULT_PRINT_OPTIONS[key]).map((key) => [key, options[key]]),
   );
   return Object.keys(changed).length ? JSON.stringify(changed) : "";
 }

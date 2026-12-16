@@ -34,7 +34,7 @@ export const BACKGROUND_PRESETS = [
 
 export type BackgroundId = (typeof BACKGROUND_PRESETS)[number]["id"];
 
-export const BACKGROUND_IDS = BACKGROUND_PRESETS.map((p) => p.id) as [BackgroundId, ...BackgroundId[]];
+export const BACKGROUND_IDS = BACKGROUND_PRESETS.map((p) => p.id);
 
 // ---- The stored look ----
 

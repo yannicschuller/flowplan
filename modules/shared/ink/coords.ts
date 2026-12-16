@@ -45,7 +45,7 @@ export function deviceToPage(x: number, y: number, page: PageSize, cssWidth: num
 
 export type Matrix = [number, number, number, number, number, number];
 export type PdfBox = { x: number; y: number; width: number; height: number };
-export const normalRotation = (angle: number) => ((((Math.round(angle / 90) * 90) % 360) + 360) % 360) as 0 | 90 | 180 | 270;
+export const normalRotation = (angle: number) => ((((Math.round(angle / 90) * 90) % 360) + 360) % 360);
 
 // The page as shown (pdf.js at scale 1: rotated, crop box) → PDF user space,
 // as a PDF matrix [a b c d e f]: ux = a·x + c·y + e, uy = b·x + d·y + f.

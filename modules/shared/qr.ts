@@ -47,7 +47,7 @@ function divisor(degree: number) {
 function remainder(data: number[], div: number[]) {
   const result = div.map(() => 0);
   for (const byte of data) {
-    const factor = byte ^ (result.shift() as number);
+    const factor = byte ^ (result.shift() ?? 0);
     result.push(0);
     div.forEach((coef, i) => (result[i] ^= multiply(coef, factor)));
   }

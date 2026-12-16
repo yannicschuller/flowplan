@@ -173,10 +173,33 @@ export const defaultSizes = {
 } satisfies Record<HomeWidgetKind, WidgetSize>;
 
 const widgetId = z.string().regex(/^[a-z0-9-]{1,40}$/i);
-const widgetOption = (kind: HomeWidgetKind) =>
+const widgetOption = <K extends HomeWidgetKind>(kind: K) =>
   z.object({ id: widgetId, kind: z.literal(kind), size: z.enum(widgetSizes), config: widgetConfigs[kind] });
-const [firstKind, ...otherKinds] = homeWidgetKinds;
-export const widgetSchema = z.discriminatedUnion("kind", [widgetOption(firstKind), ...otherKinds.map(widgetOption)]);
+
+export const widgetSchema = z.discriminatedUnion("kind", [
+  widgetOption("greeting"),
+  widgetOption("recent"),
+  widgetOption("quick"),
+  widgetOption("pages"),
+  widgetOption("favorites"),
+  widgetOption("tasks"),
+  widgetOption("inbox"),
+  widgetOption("journal"),
+  widgetOption("calendar"),
+  widgetOption("database"),
+  widgetOption("pinned"),
+  widgetOption("capture"),
+  widgetOption("focus"),
+  widgetOption("habits"),
+  widgetOption("counter"),
+  widgetOption("notes"),
+  widgetOption("activity"),
+  widgetOption("stats"),
+  widgetOption("links"),
+  widgetOption("instance"),
+  widgetOption("myActivity"),
+  widgetOption("study"),
+]);
 export type HomeWidget = { [K in HomeWidgetKind]: { id: string; kind: K; size: WidgetSize; config: WidgetConfig<K> } }[HomeWidgetKind];
 
 // Header: nothing, a colour, a gradient or an image the person may see
@@ -222,7 +245,7 @@ export type HomeLayout = { version: typeof LAYOUT_VERSION; widgets: HomeWidget[]
 const appearanceDefaults = (): HomeAppearance => appearanceSchema.parse({});
 
 export function makeWidget<K extends HomeWidgetKind>(kind: K, id: string, config: Partial<WidgetConfig<K>> = {}, size?: WidgetSize): HomeWidget {
-  return { id, kind, size: size ?? defaultSizes[kind], config: widgetConfigs[kind].parse(config) } as HomeWidget;
+  return widgetSchema.parse({ id, kind, size: size ?? defaultSizes[kind], config });
 }
 
 // What everybody starts with: the start page as it always was – greeting,
@@ -279,12 +302,12 @@ export function parseLayout(raw: JsonValue | undefined): HomeLayout {
 }
 function parseWidget(item: JsonValue | undefined): HomeWidget | null {
   const parsed = widgetSchema.safeParse(item);
-  if (parsed.success) return parsed.data as HomeWidget;
+  if (parsed.success) return parsed.data;
   const w = storedObject.safeParse(item).data;
   if (!w) return null;
   if (!isOneOf(homeWidgetKinds, w.kind)) return null;
   const kind: HomeWidgetKind = w.kind;
-  const id = widgetId.safeParse(w.id).success ? (w.id as string) : `${kind}-${Math.random().toString(36).slice(2, 8)}`;
+  const id = widgetId.safeParse(w.id).data ?? `${kind}-${Math.random().toString(36).slice(2, 8)}`;
   const size = isOneOf(widgetSizes, w.size) ? w.size : defaultSizes[kind];
   // Keep the settings that are still valid, one by one.
   const schema: z.ZodObject<Record<string, z.ZodType>> = widgetConfigs[kind];
@@ -292,17 +315,16 @@ function parseWidget(item: JsonValue | undefined): HomeWidget | null {
   const kept: Record<string, JsonValue | undefined> = {};
   for (const [key, field] of Object.entries(schema.shape))
     if (key in source && field.safeParse(source[key]).success) kept[key] = source[key];
-  const config = schema.safeParse(kept);
-  return config.success ? ({ id, kind, size, config: config.data } as HomeWidget) : null;
+  return widgetSchema.safeParse({ id, kind, size, config: kept }).data ?? null;
 }
 function repairAppearance(raw: JsonValue | undefined): HomeAppearance {
   const out = appearanceDefaults();
   const stored = storedObject.safeParse(raw).data;
   if (!stored) return out;
   const appearanceFields = appearanceSchema.shape;
-  for (const key of Object.keys(appearanceFields) as (keyof HomeAppearance)[]) {
+  for (const key of appearanceSchema.keyof().options) {
     const parsed = appearanceFields[key].safeParse(stored[key]);
-    if (parsed.success) (out as Record<keyof HomeAppearance, HomeAppearance[keyof HomeAppearance]>)[key] = parsed.data;
+    if (parsed.success) Object.assign(out, { [key]: parsed.data });
   }
   return out;
 }

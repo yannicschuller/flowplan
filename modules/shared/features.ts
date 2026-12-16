@@ -116,22 +116,24 @@ export type FeatureDefaults = { readonly [Feature in AiFeature]?: AiFeature };
 export const FEATURE_DEFAULTS: FeatureDefaults = { titles: "write" };
 export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>>>(features: T, stored: Partial<Record<AiFeature, boolean>> | null | undefined): T {
   const next = { ...features };
-  for (const [id, from] of Object.entries(FEATURE_DEFAULTS) as [AiFeature, AiFeature][])
-    if (!stored || !(id in stored)) {
+  for (const id of AI_FEATURE_IDS) {
+    const from = FEATURE_DEFAULTS[id];
+    if (from && (!stored || !(id in stored))) {
       if (features[from] === undefined) delete next[id];
       else Object.assign(next, { [id]: features[from] });
     }
+  }
   return next;
 }
 // What is saved: such a feature stays unset until it is set itself (stored
 // before or in this change), so it keeps following the older one.
 export function withoutDerivedFeatures<T extends Partial<Record<AiFeature, boolean>>>(features: T, ...explicit: (object | null | undefined)[]): T {
   const next = { ...features };
-  for (const id of Object.keys(FEATURE_DEFAULTS) as AiFeature[]) if (!explicit.some((e) => !!e && id in e)) delete next[id];
+  for (const id of AI_FEATURE_IDS) if (FEATURE_DEFAULTS[id] && !explicit.some((e) => !!e && id in e)) delete next[id];
   return next;
 }
 export const isAiFeature = (value: z.JSONType | undefined): value is AiFeature =>
-  typeof value === "string" && (AI_FEATURE_IDS as string[]).includes(value);
+  typeof value === "string" && AI_FEATURE_IDS.some((entry) => entry === value);
 
 // The provider kinds. "openai" covers every OpenAI-compatible server
 // (OpenAI, Mistral, OpenRouter, LM Studio, vLLM, LocalAI …).

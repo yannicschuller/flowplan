@@ -417,7 +417,7 @@ export function dragHandle(initialFigure: InkShape, id: string, from: XY, to: XY
     if (initialFigure.box) {
       const target = initialFigure.box[4] + now - start;
       const angle = snap ? snapAngle(normDeg(target), 15, 4) : target;
-      return { ...initialFigure, box: [...initialFigure.box.slice(0, 4), normDeg(angle)] as InkShape["box"] };
+      return { ...initialFigure, box: [initialFigure.box[0], initialFigure.box[1], initialFigure.box[2], initialFigure.box[3], normDeg(angle)] };
     }
     let delta = now - start;
     if (snap) delta = snapAngle(delta, 15, 4);

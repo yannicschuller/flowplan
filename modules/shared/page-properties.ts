@@ -34,8 +34,8 @@ export const PAGE_PROPERTY_TYPES = [
   "updated_by",
 ] as const;
 export type PagePropertyType = (typeof PAGE_PROPERTY_TYPES)[number];
-export const COMPUTED_PAGE_PROPERTIES: readonly PagePropertyType[] = ["created_at", "updated_at", "created_by", "updated_by"];
-export const isComputedProperty = (type: string) => COMPUTED_PAGE_PROPERTIES.some((entry) => entry === type);
+export const COMPUTED_PAGE_PROPERTIES = ["created_at", "updated_at", "created_by", "updated_by"] as const satisfies readonly PagePropertyType[];
+export const isComputedProperty = (type: string): type is (typeof COMPUTED_PAGE_PROPERTIES)[number] => COMPUTED_PAGE_PROPERTIES.some((entry) => entry === type);
 
 export const MAX_TAG_NAME = 60,
   MAX_PROPERTY_NAME = 80,
@@ -246,7 +246,10 @@ export function propertyFilter(propertyId: string, type: PagePropertyType, raw: 
     const range = /^(.+?)\.\.(.+)$/.exec(raw);
     if (range) return { propertyId, op: "between", value: range[1], to: range[2] };
     const cmp = /^(>=|<=|>|<|=)(.+)$/.exec(raw);
-    if (cmp) return { propertyId, op: ({ ">=": "gte", "<=": "lte", ">": "gt", "<": "lt", "=": "eq" } as const)[cmp[1] as ">="], value: cmp[2] };
+    if (cmp) {
+      const op = cmp[1] === ">=" ? "gte" : cmp[1] === "<=" ? "lte" : cmp[1] === ">" ? "gt" : cmp[1] === "<" ? "lt" : "eq";
+      return { propertyId, op, value: cmp[2] };
+    }
     return { propertyId, op: "eq", value: raw };
   }
   if (type === "checkbox") return { propertyId, op: "eq", value: /^(yes|ja|oui|true|1|x|on|wahr)$/i.test(raw) ? "true" : "false" };

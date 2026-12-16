@@ -75,6 +75,7 @@ const isStatus = (cause: unknown): cause is number =>
   Number.isFinite(cause) || Number.isNaN(cause) || cause === Infinity || cause === -Infinity;
 
 // "… Fehler-ID: abc123" (modules/ui/ui/ui.tsx adds it to a 5xx message).
+const classified = z.object({ kind: z.enum(["offline", "unauthorized", "forbidden", "conflict", "locked", "too-large", "rate-limited", "server", "unknown"]), detail: z.string().optional(), requestId: z.string().optional() });
 const REQUEST_ID = /(?:Fehler-ID|Error ID): ([A-Za-z0-9]{4,32})\s*$/;
 export function classifyError(cause: unknown): ClassifiedError {
   const found = classifyKind(cause);
@@ -86,7 +87,10 @@ export function classifyError(cause: unknown): ClassifiedError {
 }
 function classifyKind(cause: unknown): ClassifiedError {
   const object = isErrorObject(cause);
-  if (object && "kind" in cause && isErrorText(cause.kind)) return cause as ClassifiedError;
+  if (object && "kind" in cause) {
+    const known = classified.safeParse(cause);
+    if (known.success) return known.data;
+  }
   // fetch() rejects with a TypeError when the network is gone.
   if (cause instanceof TypeError) return { kind: "offline" };
   if (globalThis.navigator?.onLine === false) return { kind: "offline" };
@@ -103,7 +107,7 @@ function classifyKind(cause: unknown): ClassifiedError {
   const known = recall(message);
   if (known) return classifyError({ message, status: known.status, transient: known.transient });
   if (/^internal( server error)?\.?$/i.test(message.trim())) return { kind: "server" };
-  if (/^(Abort|Timeout)Error$/.test((cause as Error)?.name || "")) return { kind: "offline" };
+  if (/^(Abort|Timeout)Error$/.test(z.object({ name: z.string() }).safeParse(cause).data?.name || "")) return { kind: "offline" };
   return informative(message) ? { kind: "unknown", detail: message } : { kind: "unknown" };
 }
 

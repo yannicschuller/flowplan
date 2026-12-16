@@ -75,6 +75,8 @@ export type Workspace = {
   guest?: number;
 };
 export type Space = {
+  encrypted?: number;
+  encrypt_titles?: number;
   icon_color?: string;
   id: string;
   workspace_id: string;

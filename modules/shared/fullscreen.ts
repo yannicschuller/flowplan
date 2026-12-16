@@ -14,12 +14,13 @@ const settle = (run: () => Maybe) => {
     });
   } catch {}
 };
-export function enterFullscreen(el: Element | null | undefined) {
+type FullscreenTarget = { isConnected: boolean; requestFullscreen?: () => Maybe; webkitRequestFullscreen?: () => Maybe };
+export function enterFullscreen(el: FullscreenTarget | null | undefined) {
   if (!el || !el.isConnected || typeof el.requestFullscreen !== "function") return;
-  settle(() => el.requestFullscreen());
+  const request = el.requestFullscreen;
+  settle(() => request.call(el));
 }
 // Safari before 16.4 (iPad) only knows the webkit-prefixed calls.
-type WebkitElement = Element & { webkitRequestFullscreen?: () => Maybe };
 type FullscreenDocument<E> = {
   fullscreenElement: E | null;
   exitFullscreen?: () => Maybe;
@@ -42,18 +43,10 @@ export function fullscreenElement<E>(doc: FullscreenDocument<E>): E | null {
 // browser granted it (#730). A refusal, a throw or a call that returns
 // nothing (an old webkit or an extension's wrapper) is no grant – whoever
 // asked tracks the real state with fullscreenchange from then on.
-export async function requestFullscreen(el: Element | null | undefined): Promise<boolean> {
+export async function requestFullscreen(el: FullscreenTarget | null | undefined): Promise<boolean> {
   if (!el || !el.isConnected) return false;
-  const w: WebkitElement = el;
-  const request =
-    typeof w.requestFullscreen === "function"
-      ? () => w.requestFullscreen()
-      : typeof w.webkitRequestFullscreen === "function"
-        ? () => w.webkitRequestFullscreen!()
-        : null;
-  if (!request) return false;
   try {
-    const result = request();
+    const result = typeof el.requestFullscreen === "function" ? el.requestFullscreen() : el.webkitRequestFullscreen?.();
     if (!result || typeof result.then !== "function") return false;
     await result;
     return true;

@@ -4,10 +4,10 @@
 // cells stripped of what a reader may not see. In shared because notifications
 // strip webhook events of properties public readers may not read
 // (modules/notifications/webhook-emit.ts).
+import { storedObject } from "@/modules/shared/stored-object";
 import { formulaReferences } from "@/modules/shared/formula";
 import type { Field, Role } from "@/modules/shared/types";
 import type { AccessRule } from "@/modules/shared/field-access-rules";
-import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 
 export type FieldViewer = {
@@ -104,17 +104,22 @@ export function canWriteField(viewer: FieldViewer, field: Field, readable: Set<s
   return open(rule) || ruleAllows(rule, viewer);
 }
 
-export function stripCells<T>(cells: T, hidden: Set<string>): T {
+type Cells = Record<string, unknown>;
+export function stripCells<T extends Cells>(cells: T, hidden: Set<string>): Partial<T>;
+export function stripCells(cells: string, hidden: Set<string>): string;
+export function stripCells(cells: string | Cells, hidden: Set<string>): string | Cells;
+export function stripCells<T>(cells: T, hidden: Set<string>): T | Cells | string;
+export function stripCells<T>(cells: T, hidden: Set<string>) {
   if (!hidden.size || !cells) return cells;
   const text = z.string().safeParse(cells);
   if (text.success) {
-    const parsed = JSON.parse(text.data) as Record<string, JsonValue | undefined>;
+    const parsed = storedObject.parse(JSON.parse(text.data));
     for (const key of hidden) delete parsed[key];
-    return JSON.stringify(parsed) as T;
+    return JSON.stringify(parsed);
   }
-  const copy = { ...(cells as Record<string, JsonValue | undefined>) };
+  const copy = { ...storedObject.parse(cells) };
   for (const key of hidden) delete copy[key];
-  return copy as T;
+  return copy;
 }
 export function publicHiddenFieldIds(fields: Field[]) {
   return hiddenFieldIds(publicViewer, fields);

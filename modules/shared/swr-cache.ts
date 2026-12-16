@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Stale-while-revalidate for what the app loaded recently: a page's data,
 // a record's document, a workspace's bootstrap. Opening it again shows the
 // kept copy at once while the fresh one loads; live updates (the editor's
@@ -22,6 +23,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { isAccountTabKey, SWR_STORAGE_PREFIX } from "./tab-storage";
 
 export type CachePolicy = "none" | "memory" | "persist";
+const storedEntry = z.object({ value: z.unknown(), version: z.string(), at: z.number(), persist: z.boolean() });
 export type CacheEntry<T> = { value: T; version: string; at: number; persist: boolean };
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 
@@ -106,7 +108,7 @@ export function createSwrCache({
         const raw = safe(() => storage.getItem(key), null);
         let at = 0;
         try {
-          at = raw ? (JSON.parse(raw) as CacheEntry<unknown>).at : 0;
+          at = raw ? (storedEntry.parse(JSON.parse(raw))).at : 0;
         } catch {}
         return { key, size: raw?.length || 0, at };
       })
@@ -146,7 +148,7 @@ export function createSwrCache({
           continue;
         }
         try {
-          const entry = JSON.parse(storage.getItem(key) || "null") as CacheEntry<unknown> | null;
+          const entry = storedEntry.nullable().parse(JSON.parse(storage.getItem(key) || "null"));
           if (entry && entry.persist) restored.push([key.slice(`${STORAGE_PREFIX}${userId}:`.length), entry]);
         } catch {
           safe(() => storage.removeItem(key), undefined);

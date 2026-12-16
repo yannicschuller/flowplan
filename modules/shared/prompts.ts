@@ -107,7 +107,8 @@ export function guessLanguage(text: string, locale?: string): TextLanguage | nul
   score.fr += Math.min(3, (text.match(/[éèêàçù]/gi) || []).length);
   score.pl += Math.min(3, (text.match(/[ąćęłńóśźż]/gi) || []).length);
   score.pt += Math.min(3, (text.match(/[ãõáíóôú]/gi) || []).length);
-  const ranked = (Object.entries(score) as ["de" | "en" | "fr" | "pl" | "pt", number][]).sort((a, b) => b[1] - a[1]);
+  const languages = ["de", "en", "fr", "pl", "pt"] as const;
+  const ranked = languages.map((language) => [language, score[language]] as const).sort((a, b) => b[1] - a[1]);
   const [best, second] = ranked;
   if (best[1] < 2 || best[1] < second[1] * 1.5 + 1) return null;
   return best[0];
