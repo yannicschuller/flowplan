@@ -497,10 +497,10 @@ label.hit-check {
     top: -6px;
   }
   /* Under a fold toggle (#1201) the first page's area still reaches up
-     beside the narrow toggle; the toggle lies above it, so its own box
-     stays its own. */
-  .related-pages.foldable h3 {
-    position: relative;
+     beside the narrow toggle; the toggle alone lies above it (not its
+     full-width heading), so its own box stays its own and the room beside
+     it stays the page's. */
+  .related-pages.foldable .related-pages-toggle {
     z-index: 1;
   }
   .record-property-handle::after {
