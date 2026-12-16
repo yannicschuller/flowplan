@@ -254,9 +254,9 @@ async function pageMarkdown(user: Identity, pageId: string) {
 type StoredDocument = { state: Uint8Array | null; html: string; generation: string };
 async function storedDocument(pageId: string) {
   const d = documentsTable;
-  const [stored] = (await orm.select({ state: d.state, html: d.html, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1)) as StoredDocument[];
+  const [stored] = await orm.select({ state: d.state, html: d.html, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1);
   if (!stored) throw new HttpError(404, "Dokument nicht gefunden.");
-  return stored;
+  return { ...stored, html: stored.html ?? "", generation: stored.generation ?? "1" };
 }
 const revisionOf = (page: Page, stored: StoredDocument) => documentRevision({ ...stored, title: page.title, icon: page.icon });
 function documentNode(stored: Pick<StoredDocument, "state" | "html">) {
@@ -1253,8 +1253,8 @@ const tools: Tool[] = [
     input: z.object({ databaseId: id("Page ID of the database"), recordId: id("Record ID"), before: z.string().max(40).optional(), limit: z.number().int().min(1).max(200).optional() }),
     write: false,
     thirdParty: true,
-    run: (async (user: Identity, args: { databaseId: string; recordId: string; before?: string; limit?: number }) =>
-      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50 })) as Tool["run"],
+    run: async (user: Identity, args: { databaseId: string; recordId: string; before?: string; limit?: number }) =>
+      await rowActivity(user, args.databaseId, args.recordId, { before: args.before, limit: args.limit ?? 50 }),
   },
   {
     name: "my_tasks",

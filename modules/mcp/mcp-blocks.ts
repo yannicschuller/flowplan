@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Flowplan's own blocks over MCP (#920): the directives of
 // modules/import-export/markdown-directives.ts written with the rights of the token's person
 // and read losslessly.
@@ -41,6 +42,7 @@ import { registeredPageDataReader } from "@/modules/platform/page-data-reader";
 import { getCollection } from "@/modules/search/collections";
 import { lockedPageIds } from "@/modules/workspaces/page-locks";
 import { linkedViewsSchema } from "@/modules/databases/linked-views";
+import { normalizeQueryConfig } from "@/modules/document-model/query-block";
 import { effectiveQueryConfig } from "@/modules/document-model/query-block-directive";
 import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -53,7 +55,7 @@ import { filterAsync } from "@/modules/shared/each-async";
 import { journalDayLink } from "@/modules/journal/journal-days";
 import { DirectiveError, KEPT_BLOCKS, keepKey } from "@/modules/import-export/markdown-directives";
 import { markdownToHtmlAsync } from "@/modules/import-export/markdown-import";
-import { htmlToMarkdown, type MarkdownContext } from "@/modules/import-export/markdown";
+import { htmlToMarkdown, prepareMarkdown, type MarkdownContext } from "@/modules/import-export/markdown";
 import { findEmbedPage } from "@/modules/document-model/page-embed";
 import { isGuest, memberRole, pageRole, requirePage, spaceRole } from "@/modules/workspaces/permissions";
 import { withLookups } from "@/modules/shared/resolve-ahead";
@@ -248,7 +250,7 @@ export async function mcpMarkdownHtml(
   const contents = new Map<string, string>();
   for (const [token, body] of made) contents.set(token, await mcpMarkdownHtml(user, body, { page: host.page, inSynced: true }, resolve));
   for (const [token] of made) {
-    const created = (await registeredCommandRunner()(user, { action: "synced.create", pageId: host.page.id, html: contents.get(token) })) as { id: string };
+    const created = z.object({ id: z.string() }).parse(await registeredCommandRunner()(user, { action: "synced.create", pageId: host.page.id, html: contents.get(token) }));
     html = html.replaceAll(`data-synced-block="${token}"`, `data-synced-block="${created.id}"`);
   }
   return html;
@@ -276,7 +278,7 @@ async function syncedSource(user: Identity, workspaceId: string, pageId: string)
 // settings offer them, modules/documents/query-block-server.ts queryBlockOptions).
 async function checkQuery(user: Identity, host: Page, raw: string) {
   if (!raw) return;
-  const config = JSON.parse(raw) as { mode: string; source: string; collection: string; tasks: { scope: string; scopeId: string; assignee: string } };
+  const config = normalizeQueryConfig(raw);
   const workspaceId = host.workspace_id;
   if (config.mode === "items" && config.source === "collection") {
     let visible = false;
@@ -314,8 +316,8 @@ async function linkedView(user: Identity, workspaceId: string, source: string, v
   } catch {
     throw missing();
   }
-  const database = (data as { page: Page; database?: { views: View[] } }).database;
-  if ((data as { page: Page }).page.kind !== "database") throw refused("Diese Seite ist keine Datenbank.");
+  const database = "database" in data ? data.database : undefined;
+  if (data.page.kind !== "database") throw refused("Diese Seite ist keine Datenbank.");
   if (!database?.views?.length) throw missing();
   const view = viewId ? database.views.find((v) => v.id === viewId) : database.views[0];
   if (!view) throw refused(`Die Datenbank hat keine Ansicht ${viewId.slice(0, 60)}.`);
@@ -327,7 +329,7 @@ async function linkedView(user: Identity, workspaceId: string, source: string, v
 // embedded pages by title when the reader may read them.
 export async function directiveMarkdown(user: Identity, html: string, context: MarkdownContext) {
   return await withLookups<MarkdownContext, string>(
-    {
+    prepareMarkdown({
       ...context,
       embed: async (pageId: string) => {
         try {
@@ -336,7 +338,7 @@ export async function directiveMarkdown(user: Identity, html: string, context: M
           return null;
         }
       },
-    },
+    }),
     (lookups) => htmlToMarkdown(html, lookups, { directives: true }),
   );
 }

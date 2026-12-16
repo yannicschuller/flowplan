@@ -84401,6 +84401,30 @@
         "modules/import-export/typst-pdf.ts"
       ],
       "note": "The fork updates typst-pdf to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/mcp/mcp-blocks.ts",
+      "names": [
+        "mcpMarkdownHtml",
+        "checkQuery",
+        "linkedView",
+        "directiveMarkdown"
+      ],
+      "to": [
+        "modules/mcp/mcp-blocks.ts"
+      ],
+      "note": "The fork updates mcp-blocks to validate values before consuming them."
+    },
+    {
+      "from": "modules/mcp/mcp.ts",
+      "names": [
+        "storedDocument",
+        "tools"
+      ],
+      "to": [
+        "modules/mcp/mcp.ts"
+      ],
+      "note": "The fork updates mcp to check declared types at their source."
     }
   ]
 }
