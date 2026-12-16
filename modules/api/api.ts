@@ -4692,8 +4692,8 @@ async function runCommand(
         break;
       case "group.member": {
         const gid = uuid.parse(b.groupId),
-          [g] = (await orm.select({ workspace_id: groupsTable.workspace_id }).from(groupsTable).where(eq(groupsTable.id, gid)).limit(1)) as { workspace_id: string }[];
-        if (!g) throw new HttpError(404, "Gruppe fehlt");
+          [g] = (await orm.select({ workspace_id: groupsTable.workspace_id }).from(groupsTable).where(eq(groupsTable.id, gid)).limit(1));
+        if (!g?.workspace_id) throw new HttpError(404, "Gruppe fehlt");
         await lockMembership(g.workspace_id);
         await requireMember(user, g.workspace_id, "owner");
         const uid = uuid.parse(b.userId);
@@ -5352,8 +5352,8 @@ async function commandWebhooks(action: string, b: CommandBody, result: CommandRe
       .from(pagesTable)
       .where(eq(pagesTable.id, created))
       .limit(1);
-    if (page)
-      await emitWebhook(page.workspace_id as string, "page.created", {
+    if (page?.workspace_id)
+      await emitWebhook(page.workspace_id, "page.created", {
         pageId: created,
         title: page.title,
         kind: page.kind,
@@ -5369,8 +5369,8 @@ async function commandWebhooks(action: string, b: CommandBody, result: CommandRe
     .innerJoin(pagesTable, eq(pagesTable.id, rowsTable.page_id))
     .where(eq(rowsTable.id, rowId))
     .limit(1);
-  if (!row) return;
-  await emitWebhook(row.workspace_id as string, action === "row.create" ? "row.created" : "row.updated", {
+  if (!row?.workspace_id) return;
+  await emitWebhook(row.workspace_id, action === "row.create" ? "row.created" : "row.updated", {
     pageId: row.page_id,
     rowId,
     cells: JSON.parse(row.cells),

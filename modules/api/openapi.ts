@@ -3953,7 +3953,7 @@ function operation(o: Op) {
 }
 
 // `exactVersion: false` for readers without a session (modules/admin/instance-disclosure.ts).
-export function openApiDocument(options: { exactVersion?: boolean } = {}): Json {
+export function openApiDocument(options: { exactVersion?: boolean } = {}) {
   const paths: Record<string, Record<string, ReturnType<typeof operation>>> = {};
   for (const { path, method, op } of operations) (paths[path] ||= {})[method] = operation(op);
   const tags = [

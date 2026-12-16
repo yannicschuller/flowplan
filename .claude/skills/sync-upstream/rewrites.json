@@ -81979,6 +81979,35 @@
         "modules/ai/plan.ts"
       ],
       "note": "Import only the action helpers the server plan still uses after the schema was shared."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "runCommand",
+        "commandWebhooks"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "The fork updates api to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/api/data-steps.ts",
+      "names": [],
+      "to": [
+        "modules/api/data-steps.ts"
+      ],
+      "note": "The fork updates data-steps to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/api/openapi.ts",
+      "names": [
+        "openApiDocument"
+      ],
+      "to": [
+        "modules/api/openapi.ts"
+      ],
+      "note": "The fork updates openapi to use inferred types and checked values at the assertion sites."
     }
   ]
 }

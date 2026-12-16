@@ -18,7 +18,7 @@ import { emojiPresentation } from "@/modules/document-model/emoji-presentation";
 import { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } from "@/modules/platform/formatted-text";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { isSealed, sealGit, sealWebhookSecret, sealWebhookUrl, SEALED_SECRETS_MIGRATION, type StoredGit } from "@/modules/platform/sealed-values";
-import type { Field, Row, View } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import { RETENTION_DAYS } from "@/modules/document-model/search-visits";
 import { drainTextLinks, markAllTextLinks } from "@/modules/document-model/text-links";
 import { registerDataSteps } from "@/modules/platform/data-steps-registry";
@@ -187,10 +187,14 @@ async function intrawordUnderscores() {
 // documents (their own views, sorted by the source's properties).
 async function sortsByNameForExistingViews() {
   const { keepNameOrder } = await import("@/modules/database-model/sort-by");
-  const fieldsOf = new Map<string, Field[]>();
-  const parse = <T>(text: string | null | undefined): T | null => {
+  const migrationFields = z.array(z.object({ id: z.string(), type: z.string() }));
+  const migrationViews = z.array(z.looseObject({
+    sorts: z.array(z.looseObject({ field: z.string(), by: z.string().optional() })).optional(),
+  }));
+  const fieldsOf = new Map<string, z.infer<typeof migrationFields>>();
+  const parse = <T>(schema: z.ZodType<T>, text: string | null | undefined): T | null => {
     try {
-      return JSON.parse(text || "null") as T;
+      return schema.parse(JSON.parse(text || "null"));
     } catch {
       return null;
     }
@@ -203,8 +207,8 @@ async function sortsByNameForExistingViews() {
     );
     if (!batch.length) break;
     for (const d of batch) {
-      const fields = parse<Field[]>(d.fields),
-        views = parse<View[]>(d.views);
+      const fields = parse(migrationFields, d.fields),
+        views = parse(migrationViews, d.views);
       if (!Array.isArray(fields)) continue;
       fieldsOf.set(d.page_id, fields);
       if (!Array.isArray(views)) continue;
@@ -222,7 +226,7 @@ async function sortsByNameForExistingViews() {
     doc.descendants((node, pos) => {
       if (node.type.name !== "linkedDatabase") return true;
       const fields = fieldsOf.get(String(node.attrs.source || ""));
-      const views = parse<View[]>(String(node.attrs.views || "[]"));
+      const views = parse(migrationViews, String(node.attrs.views || "[]"));
       const next = fields && Array.isArray(views) ? keepNameOrder(views, fields) : null;
       if (next) edits.push({ pos, attrs: { ...node.attrs, views: JSON.stringify(next) } });
       return false;
