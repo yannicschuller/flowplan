@@ -6,7 +6,7 @@
 // modules/databases/column-fit.ts headerMenuOptions; the actions are the view's own
 // (modules/screens/ui/database-view.tsx).
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowsOutLineHorizontal, EyeSlash, PencilSimple, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
+import { ArrowsOutLineHorizontal, EyeSlash, PencilSimple, PushPin, PushPinSlash, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { fitColumnWidth, headerMenuOptions } from "@/modules/databases/column-fit";
@@ -18,10 +18,12 @@ export default function ColumnHeaderMenu({
   fieldChanges,
   viewEditable,
   canHide,
+  frozen,
   onEdit,
   onSort,
   onHide,
   onFit,
+  onFreeze,
   onClose,
 }: {
   x: number;
@@ -30,10 +32,13 @@ export default function ColumnHeaderMenu({
   fieldChanges: boolean;
   viewEditable: boolean;
   canHide: boolean;
+  // Frozen at the left (#1172).
+  frozen: boolean;
   onEdit: () => void;
   onSort: (direction: "asc" | "desc") => void;
   onHide: () => void;
   onFit: (all: boolean) => void;
+  onFreeze: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -57,7 +62,15 @@ export default function ColumnHeaderMenu({
       { icon: <SortDescending />, label: t("Absteigend sortieren", "Sort descending"), run: () => onSort("desc") },
     );
   }
-  if (can.hide) items.push("separator", { icon: <EyeSlash />, label: t("Spalte ausblenden", "Hide column"), run: onHide });
+  if (can.freeze || can.hide) items.push("separator");
+  // Several columns can be frozen; they stay at the left, in order (#1172).
+  if (can.freeze)
+    items.push(
+      frozen
+        ? { icon: <PushPinSlash />, label: t("Fixierung lösen", "Unfreeze column"), run: onFreeze }
+        : { icon: <PushPin />, label: t("Spalte fixieren", "Freeze column"), run: onFreeze },
+    );
+  if (can.hide) items.push({ icon: <EyeSlash />, label: t("Spalte ausblenden", "Hide column"), run: onHide });
   if (can.fit)
     items.push(
       "separator",

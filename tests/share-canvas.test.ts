@@ -20,6 +20,7 @@ const canvas = await import("../modules/publishing/share-canvas");
 const { guestUpload } = await import("../modules/publishing/shared-uploads");
 const { whiteboardSnapshotItems, whiteboardData } = await import("../modules/whiteboards/whiteboard");
 const { pageInkDocs } = await import("../modules/notebooks/page-ink-store");
+const { securityWritesSettled } = await import("../modules/auth/security-events");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -218,6 +219,8 @@ test("guests get no ids, records, votes or covered content, and write only what 
   // The guest's projection is corrected.
   assert.equal(g.shown()["card-shared"].pageId, shared);
   assert.ok(!g.shown()["new-card"]);
+  // Security events are written after the request (on Postgres a turn later).
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='blocked.content' AND detail LIKE '%whiteboard%'"));
 });
 

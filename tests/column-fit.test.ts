@@ -18,14 +18,14 @@ test("fit to content: the widest content plus padding, within the drag's limits"
 
 test("the header menu offers only what the other controls allow", () => {
   // Someone who may change the view and the properties: everything.
-  assert.deepEqual(headerMenuOptions({ fieldChanges: true, viewEditable: true, canHide: true }), { edit: true, sort: true, hide: true, fit: true });
+  assert.deepEqual(headerMenuOptions({ fieldChanges: true, viewEditable: true, canHide: true }), { edit: true, sort: true, hide: true, fit: true, freeze: true });
   // The title column is never hidden.
   assert.equal(headerMenuOptions({ fieldChanges: true, viewEditable: true, canHide: false }).hide, false);
   // A linked or embedded database: the view yes, the properties in the source.
-  assert.deepEqual(headerMenuOptions({ fieldChanges: false, viewEditable: true, canHide: true }), { edit: false, sort: true, hide: true, fit: true });
+  assert.deepEqual(headerMenuOptions({ fieldChanges: false, viewEditable: true, canHide: true }), { edit: false, sort: true, hide: true, fit: true, freeze: true });
   // Read only: the property's settings to look at, nothing of the view.
-  assert.deepEqual(headerMenuOptions({ fieldChanges: true, viewEditable: false, canHide: true }), { edit: true, sort: false, hide: false, fit: false });
-  assert.deepEqual(headerMenuOptions({ fieldChanges: false, viewEditable: false, canHide: true }), { edit: false, sort: false, hide: false, fit: false });
+  assert.deepEqual(headerMenuOptions({ fieldChanges: true, viewEditable: false, canHide: true }), { edit: true, sort: false, hide: false, fit: false, freeze: false });
+  assert.deepEqual(headerMenuOptions({ fieldChanges: false, viewEditable: false, canHide: true }), { edit: false, sort: false, hide: false, fit: false, freeze: false });
 });
 
 test("sorting by a column makes it the first rule and keeps the others", () => {

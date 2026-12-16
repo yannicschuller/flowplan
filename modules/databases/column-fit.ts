@@ -8,9 +8,10 @@ import type { View } from "@/modules/shared/types";
 // property" whoever may click the header (not in a linked or embedded
 // database, whose properties are edited in the source), sorting, hiding
 // and widths whoever may change the view; the title is never hidden.
+// Freezing a column (#1172) changes the view too.
 export function headerMenuOptions(options: { fieldChanges: boolean; viewEditable: boolean; canHide: boolean }) {
   const { fieldChanges, viewEditable, canHide } = options;
-  return { edit: fieldChanges, sort: viewEditable, hide: viewEditable && canHide, fit: viewEditable };
+  return { edit: fieldChanges, sort: viewEditable, hide: viewEditable && canHide, fit: viewEditable, freeze: viewEditable };
 }
 
 // "Sort ascending / descending": the column becomes the first rule, the

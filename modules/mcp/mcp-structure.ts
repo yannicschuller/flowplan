@@ -66,6 +66,8 @@ const LAYOUT_SETTINGS = {
   checklist: ["checklist"],
   tree: ["table"],
   wrapCells: ["table"],
+  frozenColumns: ["table"],
+  pageSize: ["table"],
   contentMark: ["table"],
   tintColumns: ["board"],
 } satisfies Partial<Record<keyof SettingsIn, View["type"][]>>;
@@ -122,6 +124,17 @@ const group: z.ZodType<GroupIn> = z.lazy(() =>
 const settings = z.object({
   tree: z.boolean().optional().describe("table: records below their parent record (subtasks); clears the grouping"),
   wrapCells: z.boolean().optional().describe("table: cells show their whole content"),
+  frozenColumns: z
+    .array(property)
+    .max(80)
+    .nullable()
+    .optional()
+    .describe("table: properties (name or ID) frozen at the left while the table scrolls sideways, shown first and still editable; [] none; null: the first column (default)"),
+  pageSize: z
+    .union([z.literal(20), z.literal(50), z.literal(100), z.literal(200)])
+    .nullable()
+    .optional()
+    .describe("table: records per page with page navigation; null: load more while scrolling (default)"),
   contentMark: z.boolean().optional().describe("table: a mark in the title cell of records with content (default true)"),
   tintColumns: z.boolean().optional().describe("board: columns lightly tinted with their option's colour (default true)"),
   recordOpen: z.enum(["center", "side", "full"]).optional().describe("How records open"),
@@ -240,6 +253,8 @@ export function viewInfo(view: View, fields: Field[]) {
   const extra = {
     ...(!!view.tree && { tree: true }),
     ...(!!view.wrapCells && { wrapCells: true }),
+    ...(view.type === "table" && !!view.frozenFields && { frozenColumns: view.frozenFields.filter((id) => readable.has(id)).map((id) => name(id)) }),
+    ...(view.type === "table" && !!view.pageSize && { pageSize: view.pageSize }),
     ...(view.type === "table" && view.contentMark === false && { contentMark: false }),
     ...(view.type === "board" && view.tintColumns === false && { tintColumns: false }),
     ...(!!view.recordOpen && { recordOpen: view.recordOpen }),
@@ -455,6 +470,16 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
       }
     }
     if (s.wrapCells !== undefined) next.wrapCells = s.wrapCells || undefined;
+    if (s.frozenColumns !== undefined)
+      next.frozenFields =
+        s.frozenColumns === null
+          ? undefined
+          : [
+              ...new Set(s.frozenColumns.map((key) => findProperty(fields, key).id)),
+              // Frozen properties hidden from this person stay frozen.
+              ...(old?.frozenFields || []).filter((id) => !readable.has(id)),
+            ];
+    if (s.pageSize !== undefined) next.pageSize = s.pageSize ?? undefined;
     if (s.contentMark !== undefined) next.contentMark = s.contentMark ? undefined : false;
     if (s.tintColumns !== undefined) next.tintColumns = s.tintColumns ? undefined : false;
     if (s.recordOpen !== undefined) next.recordOpen = s.recordOpen;

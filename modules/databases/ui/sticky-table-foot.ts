@@ -15,10 +15,22 @@
 // row and the table's own scrollbar below it, as before. Phones (also
 // turned sideways) keep the table as it was: touch scrolls sideways anyway
 // and the screen has no room for a stuck footer.
+//
+// Where the browser has scroll-driven animations, footer and stand-in move
+// with an animation on the vertical scroller's scroll timeline (#1180,
+// stickyFootRange()): the browser moves them in the same frame as the rows.
+// Moved by script once per frame they lagged behind a pane the browser
+// scrolls on its own: the footer rode up into the rows by what the pane
+// scrolled in between, with rows below it – most in a large table, whose
+// frames take longer. The script then only measures
+// (once per frame while something scrolls) and writes when the layout
+// changed. Elsewhere it moves them as before, with the offset on the
+// footer only (on the table every cell's style was recomputed per frame).
 import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { bottomLine, showStuckScrollbar, stickyFootOffset } from "@/modules/databases/sticky-foot";
+import { bottomLine, showStuckScrollbar, stickyFootOffset, stickyFootRange, stuckBarRange, type StickyRange } from "@/modules/databases/sticky-foot";
 import { PHONE_MEDIA } from "@/modules/ui/phone-media";
+import { canScrollDrive, nameTimeline, unnameTimeline, writeRange } from "./sticky-timeline";
 
 const SCROLLS = /^(auto|scroll|overlay)$/;
 // The phone layout of tables (app/globals.css, the pinned column's rules).
@@ -39,6 +51,10 @@ function verticalScroller(from: HTMLElement): HTMLElement | null {
 
 const matches = (query: string) => typeof window.matchMedia === "function" && window.matchMedia(query).matches;
 
+// The custom properties of each range (app/globals.css).
+const FOOT_RANGE = ["--sticky-foot-start", "--sticky-foot-end", "--sticky-foot-lift"] as const;
+const BAR_RANGE = ["--sticky-bar-start", "--sticky-bar-end", "--sticky-bar-lift"] as const;
+
 /** A ref callback for the `<table>`; it may mount later (switching views). */
 export function useStickyTableFoot() {
   const [el, setTable] = useState<HTMLTableElement | null>(null);
@@ -50,12 +66,29 @@ export function useStickyTableFoot() {
     let frame = 0;
     let shown = 0;
     let shownBar = false;
-    const set = (y: number, barY: number, withBar: boolean) => {
+    let shownRoom = "";
+    // The element whose scroll timeline the animations follow (#1180).
+    let timelineOn: HTMLElement | null = null;
+    const follow = (scroller: HTMLElement | null) => {
+      if (scroller === timelineOn) return;
+      if (timelineOn) unnameTimeline(timelineOn);
+      timelineOn = scroller;
+      if (scroller) nameTimeline(scroller);
+    };
+    // The ranges of footer and stand-in for the scroll-driven animation, or
+    // null (no such animation: moved by script, or not at all).
+    const animate = (range: StickyRange | null, room: number, withBar: boolean) => {
+      const foot = el.tFoot;
+      const proxy = bar();
+      if (foot) writeRange(foot, FOOT_RANGE, range);
+      if (proxy) writeRange(proxy, BAR_RANGE, withBar ? stuckBarRange(range, room) : null);
+    };
+    const set = (y: number, barY: number, withBar: boolean, scrollDriven = false) => {
       const foot = el.tFoot;
       const proxy = bar();
       if (proxy && withBar) {
         proxy.style.setProperty("--table-hscroll-width", `${scroll.scrollWidth}px`);
-        proxy.style.setProperty("--sticky-bar-y", `${barY}px`);
+        if (!scrollDriven) proxy.style.setProperty("--sticky-bar-y", `${barY}px`);
         if (Math.abs(proxy.scrollLeft - scroll.scrollLeft) >= 1) proxy.scrollLeft = scroll.scrollLeft;
       }
       if (proxy && withBar !== shownBar) {
@@ -64,18 +97,25 @@ export function useStickyTableFoot() {
       }
       shownBar = withBar;
       if (!foot) return;
+      // Rows focused with the keyboard scroll into view above the stuck
+      // footer (scroll-margin-bottom on the rows): written on the table only
+      // when it changes – it is inherited by every cell.
+      const room = y < 0 ? `${Math.ceil(foot.offsetHeight + (withBar ? proxy?.offsetHeight || 0 : 0))}px` : "";
+      if (room !== shownRoom) {
+        shownRoom = room;
+        if (room) el.style.setProperty("--sticky-foot-room", room);
+        else el.style.removeProperty("--sticky-foot-room");
+      }
       // Unchanged (to a quarter pixel): nothing to write.
       if (Math.abs(y - shown) < 0.25 && y < 0 === foot.hasAttribute("data-stuck")) return;
       shown = y;
       if (y < 0) {
-        el.style.setProperty("--sticky-foot-y", `${y}px`);
-        // Rows focused with the keyboard scroll into view above the stuck
-        // footer (scroll-margin-bottom on the rows).
-        el.style.setProperty("--sticky-foot-room", `${Math.ceil(foot.offsetHeight + (withBar ? proxy?.offsetHeight || 0 : 0))}px`);
+        // On the footer, not the table: every cell would be restyled.
+        if (scrollDriven) foot.style.removeProperty("--sticky-foot-y");
+        else foot.style.setProperty("--sticky-foot-y", `${y}px`);
         foot.dataset.stuck = "";
       } else {
-        el.style.removeProperty("--sticky-foot-y");
-        el.style.removeProperty("--sticky-foot-room");
+        foot.style.removeProperty("--sticky-foot-y");
         delete foot.dataset.stuck;
       }
     };
@@ -83,17 +123,25 @@ export function useStickyTableFoot() {
       frame = 0;
       const foot = el.tFoot;
       const headRow = el.tHead?.rows[0];
-      if (!foot || !headRow || !el.isConnected || matches(PHONE_TABLE)) return set(0, 0, false);
+      const off = () => {
+        animate(null, 0, false);
+        follow(null);
+        set(0, 0, false);
+      };
+      if (!foot || !headRow || !el.isConnected || matches(PHONE_TABLE)) return off();
       const rect = box.getBoundingClientRect();
-      if (!rect.height) return set(0, 0, false);
+      if (!rect.height) return off();
       const scroller = verticalScroller(box);
       let scrollerBottom: number | null = null;
+      let inView = true;
       if (scroller) {
         const s = scroller.getBoundingClientRect();
         scrollerBottom = s.top + scroller.clientTop + scroller.clientHeight;
-        // Not in view at all: nothing to stick.
-        if (rect.top > scrollerBottom || rect.bottom < s.top) return set(0, 0, false);
+        // Not in view at all: nothing stuck (an animation stays as it is).
+        inView = !(rect.top > scrollerBottom || rect.bottom < s.top);
       }
+      const scrollDriven = canScrollDrive();
+      if (!inView && !scrollDriven) return set(0, 0, false);
       const line = bottomLine(scrollerBottom, document.documentElement.clientHeight || window.innerHeight);
       // The header cells move (stuck header), the row box does not.
       const headBottom = (headRow.cells[0] || headRow).getBoundingClientRect().bottom;
@@ -108,7 +156,19 @@ export function useStickyTableFoot() {
       // On whole pixels: the footer's rows at a fractional position leave a
       // hairline between them that the rows below show through.
       const y = lifted < 0 ? Math.min(0, Math.round(footTop + lifted) - footTop) : 0;
-      set(y, Math.min(0, y + room), wider && !!proxy && showStuckScrollbar({ scrollWidth: scroll.scrollWidth, clientWidth: scroll.clientWidth, offset: y }));
+      const withBar = wider && !!proxy;
+      if (scrollDriven) {
+        const timeline = scroller || document.documentElement;
+        follow(timeline);
+        const scrollTop = scroller ? scroller.scrollTop : (document.scrollingElement || document.documentElement).scrollTop;
+        animate(
+          stickyFootRange({ scrollTop, boxBottom: rect.bottom, footTop, rowBottom: headRow.getBoundingClientRect().bottom, headBottom, line, room, minBody: MIN_BODY }),
+          room,
+          withBar,
+        );
+        if (!inView) return set(0, 0, false, true);
+      }
+      set(y, Math.min(0, y + room), withBar && showStuckScrollbar({ scrollWidth: scroll.scrollWidth, clientWidth: scroll.clientWidth, offset: y }), scrollDriven);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -144,9 +204,13 @@ export function useStickyTableFoot() {
       window.removeEventListener("resize", schedule);
       sizes.disconnect();
       if (frame) cancelAnimationFrame(frame);
-      el.style.removeProperty("--sticky-foot-y");
+      animate(null, 0, false);
+      follow(null);
       el.style.removeProperty("--sticky-foot-room");
-      if (el.tFoot) delete el.tFoot.dataset.stuck;
+      if (el.tFoot) {
+        el.tFoot.style.removeProperty("--sticky-foot-y");
+        delete el.tFoot.dataset.stuck;
+      }
     };
   }, [el]);
   return setTable;

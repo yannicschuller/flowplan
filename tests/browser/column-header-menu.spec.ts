@@ -60,6 +60,7 @@ test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-c
     "Eigenschaft bearbeiten",
     "Aufsteigend sortieren",
     "Absteigend sortieren",
+    "Spalte fixieren",
     "Spalte ausblenden",
     "Breite an Inhalt anpassen",
     "Alle Spalten anpassen",

@@ -210,6 +210,19 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table: "Spalte fixieren" (#1172) – the columns kept at the left while
+    // the table scrolls sideways, shown first and still editable
+    // (modules/databases/frozen-columns.ts); unset freezes the first visible column, an
+    // empty list none.
+    frozenFields: z
+      .array(z.string().min(1).max(500))
+      .max(80)
+      .refine((values) => new Set(values).size === values.length)
+      .optional(),
+    // Table: "Seiten" (#1173) – pages of 20, 50, 100 or 200 records with
+    // page navigation in the footer (modules/databases/table-pages.ts); unset loads more
+    // while scrolling.
+    pageSize: z.union([z.literal(20), z.literal(50), z.literal(100), z.literal(200)]).optional(),
     // Table: "Inhaltshinweis anzeigen" (#1096) – a mark in the title cell
     // of records with content (modules/databases/content-mark.ts); unset is on, false off.
     contentMark: z.boolean().optional(),

@@ -55,3 +55,71 @@ export function stickyFootOffset(input: {
 export function showStuckScrollbar(input: { scrollWidth: number; clientWidth: number; offset: number }): boolean {
   return input.offset < 0 && input.scrollWidth - input.clientWidth > 1;
 }
+
+/** A lift that the browser itself applies while the pane scrolls (#1180). */
+export type StickyRange = {
+  /** Scroll offset (px) up to which the lift is `lift` (the most). */
+  start: number;
+  /** Scroll offset (px) from which nothing is lifted. */
+  end: number;
+  /** The most it is lifted (px, positive). */
+  lift: number;
+};
+
+/**
+ * The footer's lift as a function of the pane's scroll offset S, for a
+ * scroll-driven animation (#1180): `-lift` up to `start`, then rising one
+ * pixel per pixel scrolled, 0 from `end` on – exactly stickyFootOffset() at
+ * every S while the layout stays as measured. Moved by script once per
+ * frame, the footer lagged behind the pane, which the browser scrolls on
+ * its own: in a large table it rode up into the rows with rows below it.
+ * As an animation on the pane's scroll timeline the browser moves it in the
+ * same frame as the rows; the script only measures again when the layout
+ * changes. All positions are measured at the scroll offset `scrollTop`:
+ *   - `rowBottom`: the bottom of the header row's own box (it never moves),
+ *   - `headBottom`: the header row's bottom on screen (moved while stuck).
+ * Null when the footer never moves up (it is too close to the header).
+ */
+export function stickyFootRange(input: {
+  scrollTop: number;
+  boxBottom: number;
+  footTop: number;
+  rowBottom: number;
+  headBottom: number;
+  line: number;
+  room?: number;
+  minBody?: number;
+}): StickyRange | null {
+  const { scrollTop, boxBottom, footTop, rowBottom, headBottom, line, room = 0, minBody = 0 } = input;
+  // The most the footer moves up while the header scrolls with the table:
+  // until its top meets the rows kept below the header.
+  const lift = Math.round(footTop - rowBottom - Math.max(0, minBody));
+  if (!(lift > 0)) return null;
+  // Where the box's bottom (plus room) meets the line.
+  const reach = scrollTop + boxBottom + Math.max(0, room) - line;
+  // A stuck header (on screen below its box) stops the footer earlier in a
+  // very short pane: its top never above the stuck header and minBody.
+  const stuck = headBottom > rowBottom + 0.5 ? scrollTop + footTop - headBottom - Math.max(0, minBody) : Infinity;
+  const raw = Math.min(reach, stuck);
+  if (!Number.isFinite(raw)) return null;
+  // While it is stuck the footer's top on screen is footTop + scrollTop - end:
+  // on a whole pixel (a fractional one leaves a hairline between its rows).
+  const end = scrollTop + footTop - Math.round(scrollTop + footTop - raw);
+  return { start: end - lift, end, lift };
+}
+
+/** The lift at scroll offset `scrollTop` (0 or less), see stickyFootRange. */
+export function liftAt(range: StickyRange | null, scrollTop: number): number {
+  if (!range) return 0;
+  return Math.min(0, Math.max(-range.lift, scrollTop - range.end));
+}
+
+/**
+ * The stand-in scrollbar's range: it sits `room` below the footer's bottom,
+ * but never below the line (min(0, lift + room)). Null when it never moves.
+ */
+export function stuckBarRange(range: StickyRange | null, room: number): StickyRange | null {
+  const r = Math.max(0, room);
+  if (!range || !(range.lift - r > 0)) return null;
+  return { start: range.start, end: range.end - r, lift: range.lift - r };
+}

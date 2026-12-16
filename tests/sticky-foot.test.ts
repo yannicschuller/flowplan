@@ -3,7 +3,8 @@
 // and when the stand-in scrollbar shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bottomLine, showStuckScrollbar, stickyFootOffset } from "../modules/databases/sticky-foot";
+import { bottomLine, liftAt, showStuckScrollbar, stickyFootOffset, stickyFootRange, stuckBarRange } from "../modules/databases/sticky-foot";
+import { stickyHeadOffset } from "../modules/databases/sticky-head";
 
 // A pane whose visible bottom is at 1000 px, a header ending at 140 px.
 const offset = (boxBottom: number, footTop = boxBottom - 130, line = 1000, headBottom = 140, room = 0) =>
@@ -55,4 +56,71 @@ test("the stand-in scrollbar shows only for a stuck footer of a wider table", ()
   assert.equal(showStuckScrollbar({ scrollWidth: 2000, clientWidth: 1000, offset: 0 }), false);
   assert.equal(showStuckScrollbar({ scrollWidth: 1000.5, clientWidth: 1000, offset: -20 }), false);
   assert.equal(showStuckScrollbar({ scrollWidth: 900, clientWidth: 1000, offset: -20 }), false);
+});
+
+// #1180: the lift as a scroll-driven animation. A pane scrolled by S; the
+// table's parts at their layout positions (S = 0), the header sticking to
+// `top`, the footer to `line` – what the script computes per frame
+// (stickyFootOffset over what it measures) and what the animation applies
+// (liftAt over the range measured once) agree at every scroll offset.
+type Layout = { headTop: number; headHeight: number; footTop: number; boxBottom: number; top: number; line: number; room?: number; minBody?: number };
+function measured(l: Layout, s: number) {
+  const headTop = l.headTop - s;
+  const footTop = l.footTop - s;
+  const head = stickyHeadOffset({ headTop, headHeight: l.headHeight, bodyEnd: footTop, line: l.top });
+  return { scrollTop: s, boxBottom: l.boxBottom - s, footTop, rowBottom: headTop + l.headHeight, headBottom: headTop + l.headHeight + head, line: l.line, room: l.room ?? 0, minBody: l.minBody ?? 96 };
+}
+function perFrame(l: Layout, s: number) {
+  const m = measured(l, s);
+  const lifted = stickyFootOffset(m);
+  return lifted < 0 ? Math.min(0, Math.round(m.footTop + lifted) - m.footTop) : 0;
+}
+const layouts: Record<string, Layout> = {
+  // A long table below a page heading, as in the issue (1000 px pane).
+  long: { headTop: 300, headHeight: 40, footTop: 300 + 40 + 65_000 * 45, boxBottom: 300 + 40 + 65_000 * 45 + 130, top: 0, line: 1000 },
+  // With room for a taller stand-in scrollbar and a header below a bar.
+  room: { headTop: 520, headHeight: 41, footTop: 9561, boxBottom: 9691, top: 56, line: 900, room: 6 },
+  // A table starting below the fold.
+  low: { headTop: 1800, headHeight: 40, footTop: 6840, boxBottom: 6970, top: 0, line: 1000 },
+};
+
+test("the scroll-driven lift equals the per-frame lift at every scroll offset", () => {
+  for (const [name, l] of Object.entries(layouts)) {
+    for (const at of [0, 250, 1337, 4000]) {
+      const range = stickyFootRange(measured(l, at));
+      assert.ok(range, name);
+      for (let s = 0; s < l.boxBottom; s += s < 12_000 ? 7 : 9_973) {
+        const want = perFrame(l, s);
+        assert.ok(Math.abs(liftAt(range, s) - want) <= 0.5, `${name} measured at ${at}, scrolled to ${s}: ${liftAt(range, s)} != ${want}`);
+      }
+    }
+  }
+});
+
+test("the stuck footer sits on a whole pixel", () => {
+  const l = { ...layouts.long, footTop: layouts.long.footTop + 0.4, boxBottom: layouts.long.boxBottom + 0.4 };
+  const range = stickyFootRange(measured(l, 500))!;
+  const top = l.footTop - 900 + liftAt(range, 900);
+  assert.equal(top, Math.round(top));
+});
+
+test("a very short pane: the footer stays below the stuck header", () => {
+  // 260 px of pane, the header stuck at its top: the footer's top never
+  // above the header's bottom and the rows kept below it.
+  const l: Layout = { headTop: 100, headHeight: 40, footTop: 5140, boxBottom: 5270, top: 0, line: 260 };
+  for (const at of [2000, 3000]) {
+    const range = stickyFootRange(measured(l, at))!;
+    for (let s = 200; s < 5000; s += 37) assert.ok(Math.abs(liftAt(range, s) - perFrame(l, s)) <= 0.5, `scrolled to ${s}`);
+  }
+});
+
+test("a footer that cannot rise has no range; the stand-in follows the footer", () => {
+  // The footer already right below the header and the rows kept there.
+  assert.equal(stickyFootRange({ scrollTop: 0, boxBottom: 5000, footTop: 236, rowBottom: 140, headBottom: 140, line: 1000, minBody: 96 }), null);
+  assert.equal(liftAt(null, 300), 0);
+  const range = stickyFootRange(measured(layouts.room, 0))!;
+  const bar = stuckBarRange(range, 6)!;
+  for (let s = 0; s < 9000; s += 11) assert.equal(liftAt(bar, s), Math.min(0, liftAt(range, s) + 6));
+  assert.equal(stuckBarRange(range, range.lift), null);
+  assert.deepEqual(stuckBarRange(range, -3), range);
 });

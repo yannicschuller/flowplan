@@ -7,9 +7,18 @@
 // instead (app/globals.css). They stay the real `th` and keep scrolling
 // sideways with the body. Only the header and a few boxes are measured,
 // once per frame while something scrolls: no work per row.
+// Where the browser has scroll-driven animations the offset is an animation
+// on the vertical scroller's scroll timeline (#1180, stickyHeadRange(),
+// modules/databases/ui/sticky-timeline.ts): the browser moves the header in the same
+// frame as the rows – moved by script a frame later it slid into the rows
+// (or out of view) while a large table scrolled.
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useState } from "react";
-import { stickLine, stickyHeadOffset, type TopBar } from "@/modules/databases/sticky-head";
+import { stickLine, stickyHeadOffset, stickyHeadRange, type TopBar } from "@/modules/databases/sticky-head";
+import { canScrollDrive, nameTimeline, unnameTimeline, writeRange } from "./sticky-timeline";
+
+// The custom properties of the range (app/globals.css).
+const HEAD_RANGE = ["--sticky-head-start", "--sticky-head-end", "--sticky-head-lift"] as const;
 
 // Bars that stick to the top of a scroller themselves: the header sticks
 // below them (formatting toolbar, dialog heading, a sheet's handle, the bar
@@ -49,15 +58,24 @@ export function useStickyTableHead() {
       }
       return bars.list;
     };
-    const set = (y: number) => {
+    // The element whose scroll timeline the animation follows (#1180).
+    let timelineOn: HTMLElement | null = null;
+    const follow = (scroller: HTMLElement | null) => {
+      if (scroller === timelineOn) return;
+      if (timelineOn) unnameTimeline(timelineOn);
+      timelineOn = scroller;
+      if (scroller) nameTimeline(scroller);
+    };
+    const set = (y: number, scrollDriven = false) => {
       const head = el.tHead;
       if (!head) return;
       // Unchanged (to a quarter pixel) on the same header: nothing to write.
-      if (head === shownOn && y > 0 === shown > 0 && Math.abs(y - shown) < 0.25) return;
+      if (head === shownOn && y > 0 === shown > 0 && Math.abs(y - shown) < 0.25 && head.hasAttribute("data-stuck") === y > 0) return;
       shown = y;
       shownOn = head;
       if (y > 0) {
-        head.style.setProperty("--sticky-head-y", `${y}px`);
+        if (scrollDriven) head.style.removeProperty("--sticky-head-y");
+        else head.style.setProperty("--sticky-head-y", `${y}px`);
         head.dataset.stuck = "";
       } else {
         head.style.removeProperty("--sticky-head-y");
@@ -87,14 +105,19 @@ export function useStickyTableHead() {
         if (r.height && r.right > box.left && r.left < box.right) list.push({ top: r.top, bottom: r.bottom });
       }
       const foot = el.tFoot;
-      set(
-        stickyHeadOffset({
-          headTop,
-          headHeight: head.offsetHeight,
-          bodyEnd: foot ? foot.getBoundingClientRect().top : box.bottom,
-          line: stickLine(top, list),
-        }),
-      );
+      const measured = {
+        headTop,
+        headHeight: head.offsetHeight,
+        bodyEnd: foot ? foot.getBoundingClientRect().top : box.bottom,
+        line: stickLine(top, list),
+      };
+      const scrollDriven = canScrollDrive();
+      if (scrollDriven) {
+        follow(scroller || document.documentElement);
+        const scrollTop = scroller ? scroller.scrollTop : (document.scrollingElement || document.documentElement).scrollTop;
+        writeRange(head, HEAD_RANGE, stickyHeadRange({ scrollTop, ...measured }));
+      }
+      set(stickyHeadOffset(measured), scrollDriven);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -117,6 +140,8 @@ export function useStickyTableHead() {
       window.removeEventListener("resize", schedule);
       sizes.disconnect();
       if (frame) cancelAnimationFrame(frame);
+      follow(null);
+      if (el.tHead) writeRange(el.tHead, HEAD_RANGE, null);
     };
   }, [el]);
   return setTable;
