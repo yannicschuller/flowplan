@@ -45,6 +45,14 @@ let current: Question | null = null;
 // Where the focus goes once the dialog has closed (the dialog itself
 // returns it nowhere, as Radix did without a Dialog.Trigger).
 let returnTo: HTMLElement | null = null;
+// Read and cleared outside the component: the React Compiler (oxc-transform-react
+// 0.156) turns `const target = returnTo; returnTo = null;` inside a component
+// into `returnTo = null;` and then reads null (tests/react-compiler-module-let.test.ts).
+const takeReturnTo = () => {
+  const target = returnTo;
+  returnTo = null;
+  return target;
+};
 let serial = 0;
 let hosts = 0;
 const listeners = new Set<() => void>();
@@ -89,6 +97,15 @@ function settle(ok: boolean, answer = "") {
   returnTo = question.returnTo;
   emit();
   question.resolve(ok ? answer : null);
+}
+
+// Cancels the open question once the event that closed it is over, unless
+// another one was asked meanwhile. Outside the component for the React
+// Compiler (see takeReturnTo): inside, `current === asked` became
+// `current === current`.
+function cancelAfterEvent() {
+  const asked = current;
+  setTimeout(() => current === asked && settle(false));
 }
 
 function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number, dismiss?: string, extra: Pick<Question, "suffix" | "check"> = {}): Promise<string | null> {
@@ -163,8 +180,7 @@ export function ConfirmHost() {
   };
   const finalFocus = () => {
     if (current) return false;
-    const target = returnTo;
-    returnTo = null;
+    const target = takeReturnTo();
     if (target?.isConnected) target.focus({ preventScroll: true });
     return false;
   };
@@ -182,8 +198,7 @@ export function ConfirmHost() {
           details.allowPropagation();
           return;
         }
-        const asked = current;
-        setTimeout(() => current === asked && settle(false));
+        cancelAfterEvent();
       }}>
       <Dialog.Portal>
         <Dialog.Backdrop className="modal-overlay confirm-overlay" forceRender data-state={question ? "open" : "closed"} />
