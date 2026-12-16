@@ -63,6 +63,9 @@ export async function uploadToPage(pageId: string, file: File): Promise<Uploaded
   requireConnection();
   const form = new FormData();
   form.append("pageId", pageId);
+  // Pictures here show only the page's own files: no reuse of another
+  // page's copy (modules/databases/upload-request.ts acceptUpload).
+  form.append("ownFile", "1");
   form.append("file", file);
   const response = await postUpload(form, { headers: idempotencyHeaders() });
   const body = await response.json().catch(() => ({}));

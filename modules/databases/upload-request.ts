@@ -205,9 +205,13 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   // (#947, modules/files/file-hashes.ts): used here instead of a second copy. Not for
   // a comment's attachment (its own upload, modules/document-model/comment-extras.ts), a file
   // the device named (offline, #370) or an encrypted page.
+  // `ownFile`: the caller needs a file of the page itself – notebook
+  // pictures, PDF clips and tape-card decks only show their page's own
+  // files (modules/notebooks/ui/notebook-media.ts uploadToPage); a file of the page is
+  // still reused, another page's is stored again.
   if (!encrypted && !claimed && purpose !== "comment") {
     const existing = await reusableFile(user, p, { sha256, name, size: file.size });
-    if (existing) {
+    if (existing && (existing.page_id === p.id || fields.get("ownFile") !== "1")) {
       if (existing.page_id !== p.id) await linkFile(existing.id, p.id, user.id);
       return { ...fileAnswer(existing), reused: true };
     }
