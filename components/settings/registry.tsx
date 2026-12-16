@@ -30,6 +30,7 @@ import {
   Printer,
   Pulse,
   PuzzlePiece,
+  ShareNetwork,
   ShieldCheck,
   SlidersHorizontal,
   Sparkle,
@@ -55,6 +56,7 @@ const Loading = () => <AdminLoading />;
 const UsageSection = dynamic(() => loadView(() => import("./user/usage")), { ssr: false, loading: Loading });
 const AccountSection = dynamic(() => loadView(() => import("./user/account")), { ssr: false, loading: Loading });
 const MySecuritySection = dynamic(() => loadView(() => import("./user/security")), { ssr: false, loading: Loading });
+const SharingSection = dynamic(() => loadView(() => import("./user/sharing")), { ssr: false, loading: Loading });
 const AppearanceSection = dynamic(() => loadView(() => import("./user/appearance")), { ssr: false, loading: Loading });
 const NotificationsSection = dynamic(() => loadView(() => import("./user/notifications")), { ssr: false, loading: Loading });
 const AiSection = dynamic(() => loadView(() => import("./user/ai")), { ssr: false, loading: Loading });
@@ -125,6 +127,7 @@ export const ICONS: Record<string, Icon> = {
   Printer,
   Pulse,
   PuzzlePiece,
+  ShareNetwork,
   ShieldCheck,
   SlidersHorizontal,
   Sparkle,
@@ -141,6 +144,7 @@ export const ICONS: Record<string, Icon> = {
 const USER_COMPONENTS: Record<string, ComponentType> = {
   usage: UsageSection,
   account: AccountSection,
+  sharing: SharingSection,
   security: MySecuritySection,
   appearance: AppearanceSection,
   notifications: NotificationsSection,

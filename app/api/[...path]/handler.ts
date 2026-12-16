@@ -142,6 +142,7 @@ import { appUsage } from "@/lib/app-usage";
 import { SIGNED_OUT_HEADERS } from "@/lib/sign-out";
 import { sessionSettings } from "@/lib/session-policy";
 import { mySecurity } from "@/lib/my-security";
+import { sharingOverview } from "@/lib/sharing-overview";
 import { pageToRecordPlan } from "@/lib/page-to-record";
 import { fileFieldOptions } from "@/lib/file-records";
 import { tasksToDatabasePlan } from "@/lib/tasks-to-database";
@@ -794,6 +795,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Settings → Sicherheitscheck: one's own account, shares and sign-ins.
     if (path.length === 1 && path[0] === "security")
       return NextResponse.json(await mySecurity(user, (await cookies()).get(cookieName)?.value), { headers: { "Cache-Control": "no-store" } });
+    // Settings → Freigaben (#1232): everything one shared; `?scope=all`
+    // every share of the instance, for administrators only.
+    if (path.length === 1 && path[0] === "sharing")
+      return NextResponse.json(await sharingOverview(user, z.enum(["mine", "all"]).catch("mine").parse(url.searchParams.get("scope") ?? "mine")), { headers: { "Cache-Control": "no-store" } });
     // Who has access to exactly this page (the share dialog).
     if (path.length === 3 && path[0] === "pages" && path[2] === "shares")
       return NextResponse.json(await pageShares(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });
