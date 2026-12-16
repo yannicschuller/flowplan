@@ -40,7 +40,7 @@ Unter **Einstellungen → Konto & Sicherheit** stehen in der Karte **Anmeldung &
 
 - Passkeys gibt es für Konten mit E-Mail und Passwort. SSO-Konten melden sich beim Anbieter an, der seinerseits Passkeys anbieten kann.
 - Passkeys gehören zur Domain aus `APP_URL`. Sie brauchen HTTPS (oder `http://localhost` beim Entwickeln); eine reine IP-Adresse funktioniert nicht. Wer die Domain wechselt, legt die Passkeys neu an.
-- **Hinzufügen bestätigen:** Ein Passkey bestätigt selbst wichtige Schritte, darum bestätigst du ihn beim Hinzufügen wie die E-Mail-Änderung – mit dem Passwort, einem vorhandenen Passkey oder einem Code aus der Authenticator-App. Das gilt auch, wenn die App einen Passkey anlegt. {since=0.15.0}
+- **Hinzufügen bestätigen:** Ein Passkey bestätigt selbst wichtige Schritte, darum bestätigst du ihn beim Hinzufügen wie die E-Mail-Änderung – mit dem Passwort oder einem vorhandenen Passkey. Das gilt auch, wenn die App einen Passkey anlegt. {since=0.15.0}
 - Ein Passkey lässt sich in den Einstellungen jederzeit wieder entfernen.
 - In der Desktop-App öffnen **Mit Passkey anmelden** und **Mit SSO anmelden** die Anmeldung im Standardbrowser und geben sie danach an die App zurück ([Desktop-Apps](/operations#desktop-apps)).
 
