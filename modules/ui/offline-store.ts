@@ -167,7 +167,7 @@ export function appStore(bridge: AppOfflineBridge): OfflineStore {
 // The app's storage, when this page runs in an app that offers it.
 export function appOfflineBridge(): AppOfflineBridge | null {
   if (typeof window === "undefined") return null;
-  const bridge = (window as { FlowplanApp?: { offline?: AppOfflineBridge } }).FlowplanApp?.offline;
+  const bridge = window.FlowplanApp?.offline;
   return bridge && bridge.version >= 1 && typeof bridge.put === "function" ? bridge : null;
 }
 // The app's stored copy is showing and the instance has not been reached

@@ -1,4 +1,5 @@
 "use client";
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "./effects";
 import { useEffectEvent, useRef, type ReactNode } from "react";
 import { safeInsets } from "./safe-area";
@@ -21,7 +22,7 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
     // Scrolling closes the menu – not the layout settling right after opening.
     const opened = Date.now();
     const scrolled = () => Date.now() - opened > 300 && shut();
-    const away = (e: Event) => !menu.current?.contains(e.target as Node) && shut();
+    const away = (e: Event) => !menu.current?.contains(nodeOf(e.target)) && shut();
     const key = (e: KeyboardEvent) => e.key === "Escape" && shut();
     document.addEventListener("mousedown", away, true);
     document.addEventListener("keydown", key);

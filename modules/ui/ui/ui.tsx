@@ -83,6 +83,7 @@ const icons = {
   // Records without an icon of their own (links to them, #96).
   record: Rows,
 };
+const knownIcon = (name: string): name is keyof typeof icons => Object.hasOwn(icons, name);
 // The emoji of a page in the sidebar's rows (the tree, Favoriten): as large
 // to the eye as the 17–18 px line icons beside it (#619).
 export const SIDEBAR_EMOJI = 14;
@@ -131,7 +132,7 @@ export function PageIcon({
         {name}
       </span>
     );
-  const Icon = icons[name as keyof typeof icons] || FileText;
+  const Icon = knownIcon(name) ? icons[name] : FileText;
   return <Icon size={size} {...props} />;
 }
 export const viewIcons = {
@@ -309,7 +310,7 @@ export function Modal({
   return (
     <Dialog.Root
       open={open}
-      actionsRef={unmount as Dialog.Root.Props["actionsRef"]}
+      actionsRef={unmount}
       onOpenChange={(v, details) => {
         if (v) return;
         // Escape is the layer's (above); focus leaving a modal dialog closes
@@ -393,14 +394,14 @@ function firstFocusable(container: HTMLElement | null): HTMLElement | null {
   if (!container) return null;
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) => {
-      const el = node as HTMLElement & { disabled?: boolean; type?: string };
-      if (el.disabled || el.hidden || (el.tagName === "INPUT" && el.type === "hidden")) return NodeFilter.FILTER_SKIP;
+      const el = node;
+      if (!(el instanceof HTMLElement) || ("disabled" in el && el.disabled) || el.hidden || (el instanceof HTMLInputElement && el.type === "hidden")) return NodeFilter.FILTER_SKIP;
       return el.tabIndex >= 0 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
     },
   });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const el = node as HTMLElement;
-    if (el.tagName === "A" || hiddenIn(el, container)) continue;
+    const el = node;
+    if (!(el instanceof HTMLElement) || el.tagName === "A" || hiddenIn(el, container)) continue;
     return el;
   }
   return null;
@@ -704,7 +705,7 @@ export function Avatar({
       style={{
         // The pastel by name; a workspace's accent takes its place for the
         // initials (--avatar-bg, globals.css .avatar, #277).
-        ["--avatar-tint" as string]: tint,
+        ["--avatar-tint"]: tint,
         // The thin ring around a picture (globals.css .avatar.has-picture).
         outlineColor: tint,
         ...placeholder.frameStyle,

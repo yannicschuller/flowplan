@@ -5,6 +5,7 @@
 // out in rows) move between the entries, Home and End to the first and
 // last, Escape closes it and gives the focus back to its button (#770).
 // Keys it handles don't reach the shortcuts around it (the whiteboard's).
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useEffectEvent, useRef, type KeyboardEvent, type RefObject } from "react";
 import { nextMenuIndex, type MenuOrientation } from "@/modules/ui/menu-keys";
@@ -64,7 +65,7 @@ export function useMenuKeys<T extends HTMLElement = HTMLElement>({
     if (!open || !dismissOnOutside) return () => {};
     // Capture: the whiteboard's bars stop pointerdown from bubbling.
     const away = (event: PointerEvent) => {
-      const target = event.target as Node | null;
+      const target = nodeOf(event.target);
       if (target) closeIfAway(target);
     };
     document.addEventListener("pointerdown", away, true);
@@ -85,7 +86,7 @@ export function useMenuKeys<T extends HTMLElement = HTMLElement>({
       return;
     }
     const items = menuItems(event.currentTarget);
-    const next = nextMenuIndex(event.key, items.indexOf(document.activeElement as HTMLElement), items.length, orientation);
+    const next = nextMenuIndex(event.key, items.findIndex((item) => item === document.activeElement), items.length, orientation);
     if (next === null) return;
     event.preventDefault();
     event.stopPropagation();

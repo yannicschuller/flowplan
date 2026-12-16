@@ -5,6 +5,7 @@
 // accepting input. Pure parts (deltas, easing, camera interpolation) are
 // unit-tested in tests/motion.test.ts.
 
+import { htmlElementOf, inputElementOf } from "@/modules/ui/dom-target";
 import { unfoldElement } from "@/modules/ui/heading-folds";
 import { effectiveMotion, motionPrefOf, type MotionPref } from "@/modules/shared/motion-pref";
 import { DONE_TASKS_PLAIN_CLASS } from "@/modules/ui/done-strike-pref";
@@ -50,7 +51,7 @@ function install() {
   if (input.installed || typeof document === "undefined") return;
   input.installed = true;
   const typed = (e: Event) => {
-    const target = e.target as HTMLElement | null;
+    const target = htmlElementOf(e.target);
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) input.typedAt = Date.now();
   };
   document.addEventListener("input", typed, true);
@@ -393,7 +394,7 @@ export function installTaskFeedback() {
   doc.addEventListener(
     "change",
     (e) => {
-      const box = e.target as HTMLInputElement | null;
+      const box = inputElementOf(e.target);
       if (!box || box.type !== "checkbox" || !box.checked) return;
       // My tasks and the task widget (#960): the box is marked and the CSS
       // animation "task-tick" (app/globals.css) pops it – which itself

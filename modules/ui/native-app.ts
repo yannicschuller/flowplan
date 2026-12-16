@@ -7,7 +7,17 @@ import { z } from "zod";
 // widgets, badge and Live Activity follow at once, and hands files to it,
 // because the web views cannot download them. Everything is optional: in a
 // browser, or with an older app, nothing happens.
+declare global {
+  interface Window {
+    FlowplanApp?: FlowplanApp;
+    FlowplanDesktop?: FlowplanDesktop;
+  }
+  interface Navigator { standalone?: boolean }
+}
+
 type FlowplanApp = {
+  ai?: unknown;
+  offline?: import("./offline-store").AppOfflineBridge;
   platform: "ios" | "android";
   version: string;
   // Re-reads the summary (unread notifications, tasks, running timer).
@@ -104,7 +114,7 @@ export type AppDeviceKey = { id: string; secret: string };
 
 export function nativeApp(): FlowplanApp | undefined {
   if (typeof window === "undefined") return undefined;
-  return (window as { FlowplanApp?: FlowplanApp }).FlowplanApp;
+  return window.FlowplanApp;
 }
 
 // A short tick through the app's haptics (#777: "moderate" – a sheet swiped
@@ -122,6 +132,7 @@ export function nativeHaptic(kind: "light" | "success" | "warning" | "error" = "
 // system notifications with the badge on its icon. Older versions of the app
 // have no bridge; they still name themselves in the user agent.
 type FlowplanDesktop = {
+  ai?: unknown;
   platform: "desktop";
   version: string;
   notifications?: {
@@ -308,7 +319,7 @@ export const inDesktopApp = () => typeof navigator !== "undefined" && /FlowplanD
 // or, for older apps without one, the user agent. Texts that speak of "the
 // browser" say "the device" there. Pure, for the tests.
 export function flowplanAppHost(
-  host: { FlowplanApp?: unknown; FlowplanDesktop?: unknown } | undefined = typeof window === "undefined" ? undefined : (window as never),
+  host: { FlowplanApp?: unknown; FlowplanDesktop?: unknown } | undefined = typeof window === "undefined" ? undefined : window,
   agent: string = typeof navigator === "undefined" ? "" : navigator.userAgent,
 ): boolean {
   return !!host?.FlowplanApp || !!host?.FlowplanDesktop || /\bFlowplan(Mobile|Desktop)\//.test(agent);

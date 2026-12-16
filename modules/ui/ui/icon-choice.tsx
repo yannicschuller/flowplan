@@ -47,7 +47,7 @@ export function IconChoice({
   const tabs: [IconTab, string][] = [
     ["emoji", t("Emoji", "Emoji")],
     ["library", t("Symbole", "Icons")],
-    ...(image ? [["image", t("Bild", "Image")] as [IconTab, string]] : []),
+    ...(image ? [["image", t("Bild", "Image")] satisfies [IconTab, string]] : []),
   ];
   return (
     <div className="icon-choice">

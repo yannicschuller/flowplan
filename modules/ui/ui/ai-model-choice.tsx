@@ -6,6 +6,7 @@
 // the server (command ai.settings { instanceModel }) and applies at once to
 // every feature, on every device; workflows keep the default. The server
 // checks it against the allowed set – the browser only offers.
+import { errorMessage } from "@/modules/platform/error-message";
 import { useId, useState } from "react";
 import { api } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -59,7 +60,7 @@ function useChoice(current: string, choice: AiModelChoiceInfo, onChanged?: () =>
       await onChanged?.();
     } catch (e) {
       setPicked(null);
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     } finally {
       setBusy(false);
     }

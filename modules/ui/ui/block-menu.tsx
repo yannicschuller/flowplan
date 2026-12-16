@@ -19,6 +19,7 @@
 // The menu and its flyouts move with the document while it scrolls (#1187,
 // modules/ui/scroll-follow.ts): the browser moves them with their block in the
 // same frame.
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription, useLayoutSync } from "./effects";
 import { Fragment, useEffectEvent, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { CaretLeft, CaretRight, Check, MagnifyingGlass } from "@phosphor-icons/react";
@@ -196,7 +197,7 @@ export function BlockMenu({
   useSubscription(() => {
     if (phone) return () => {};
     const away = (e: Event) =>
-      !root.current?.contains(e.target as Node) && !owner?.contains(e.target as Node) && closeFromListener("away");
+      !root.current?.contains(nodeOf(e.target)) && !owner?.contains(nodeOf(e.target)) && closeFromListener("away");
     const resize = () => closeFromListener("away");
     document.addEventListener("pointerdown", away, true);
     window.addEventListener("resize", resize);
@@ -322,7 +323,7 @@ export function BlockMenu({
     );
   const keys = (e: ReactKeyboardEvent<HTMLDivElement>, level: number, onBack: (() => void) | null) => {
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const i = all.indexOf(document.activeElement as HTMLElement);
+    const i = all.findIndex((item) => item === document.activeElement);
     if (e.key === "ArrowDown") (e.preventDefault(), all[(i + 1) % all.length]?.focus());
     else if (e.key === "ArrowUp") {
       e.preventDefault();

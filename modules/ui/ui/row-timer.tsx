@@ -15,6 +15,7 @@
 //
 // #1030: starting a timer – here or in the record (modules/timetracking/ui/record-time.tsx)
 // – shows "Timer gestartet: … · Rückgängig" (offerUndoStart).
+import { errorMessage } from "@/modules/platform/error-message";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useInterval } from "@/modules/ui/ui/browser-effects";
 import { useCallback, useState } from "react";
@@ -53,7 +54,7 @@ export function offerUndoStart(
       timerChanged();
       after?.();
     } catch (e) {
-      showToast({ text: (e as Error).message, tone: "error" });
+      showToast({ text: (errorMessage(e) ?? ""), tone: "error" });
     }
   });
 }
@@ -136,7 +137,7 @@ export function RowTimerButton({
       onChanged?.();
       if (action === "time.start") offerUndoStart(t, { pageId, entryId: result.entryId, title }, onChanged);
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorMessage(e) ?? "");
     }
     setBusy(false);
   };

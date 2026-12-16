@@ -64,15 +64,16 @@ export function sameHint<T extends Record<string, string | number | boolean | un
  */
 export function dragMemo<V, Version extends object = object>() {
   let version: Version | undefined = undefined;
-  let answers = new Map<string, V>();
+  let answers = new Map<string, { value: V }>();
   return (now: Version, key: string, compute: () => V): V => {
     if (now !== version) {
       version = now;
       answers = new Map();
     }
-    if (answers.has(key)) return answers.get(key) as V;
+    const cached = answers.get(key);
+    if (cached) return cached.value;
     const answer = compute();
-    answers.set(key, answer);
+    answers.set(key, { value: answer });
     return answer;
   };
 }

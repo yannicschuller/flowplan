@@ -128,7 +128,7 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
   try {
     await task.promise;
   } catch (error) {
-    if ((error as Error)?.name !== "RenderingCancelledException") throw error;
+    if ((error instanceof Error ? error.name : undefined) !== "RenderingCancelledException") throw error;
   } finally {
     if (drawing.get(canvas) === task) drawing.delete(canvas);
   }

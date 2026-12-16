@@ -1,3 +1,4 @@
+import { elementOf } from "@/modules/ui/dom-target";
 import { isFollowing } from "@/modules/ui/scroll-follow";
 
 // Where a menu or popover that floats above the content is rendered: inside
@@ -25,7 +26,7 @@ export function layerHost(from: Element | null | undefined): HTMLElement {
 // menu still takes it.
 const layerEscapes = new WeakSet<Event>();
 export function keepDialogForLayer(dialog: Element | null, event: KeyboardEvent) {
-  const layer = (event.target as Element | null)?.closest?.("[data-layer]");
+  const layer = elementOf(event.target)?.closest("[data-layer]");
   if (!dialog || !layer || !dialog.contains(layer)) return;
   event.preventDefault();
   layerEscapes.add(event);

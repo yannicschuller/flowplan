@@ -24,7 +24,7 @@ import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 
 export const ALL_SHORTCUTS: readonly AnyShortcut[] = [...SHORTCUT_ACTIONS, ...DIGIT_ACTIONS];
-export const isDigitAction = (action: string): action is DigitAction => (DIGIT_ACTIONS as readonly string[]).includes(action);
+export const isDigitAction = (action: string): action is DigitAction => DIGIT_ACTIONS.some((choice) => choice === action);
 export type Keymap = { [Action in AnyShortcut]: string[] };
 
 export const DEFAULT_KEYMAP: Keymap = {

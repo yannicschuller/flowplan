@@ -1,4 +1,5 @@
 "use client";
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useLiveRef } from "./use-live-ref";
 import { useSubscription, useLayoutSync } from "./effects";
 import { useCallback, useImperativeHandle, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
@@ -233,8 +234,8 @@ export function Select({
     if (!open) return () => {};
     const outside = (e: PointerEvent) => {
       if (
-        !wrapper.current?.contains(e.target as Node) &&
-        !list.current?.contains(e.target as Node)
+        !wrapper.current?.contains(nodeOf(e.target)) &&
+        !list.current?.contains(nodeOf(e.target))
       )
         setOpen(false);
     };
@@ -314,7 +315,7 @@ export function Select({
       style={style}
       onPointerDown={(e) => {
         // Events from the list arrive here through the portal.
-        if (e.button !== 0 || list.current?.contains(e.target as Node)) return;
+        if (e.button !== 0 || list.current?.contains(nodeOf(e.target))) return;
         // Touch: the system picker opens anyway (iOS, Android); showing the
         // styled list as well would open two lists at once.
         if (e.pointerType === "touch" || e.pointerType === "pen") {
@@ -340,12 +341,12 @@ export function Select({
       // press was cancelled above) – a browser that opens its picker on
       // that click, or on the mouse down, showed both lists at once.
       onMouseDown={(e) => {
-        if (mousePress.current && !list.current?.contains(e.target as Node)) e.preventDefault();
+        if (mousePress.current && !list.current?.contains(nodeOf(e.target))) e.preventDefault();
       }}
       onClick={(e) => {
         if (!mousePress.current) return;
         mousePress.current = false;
-        if (!list.current?.contains(e.target as Node)) e.preventDefault();
+        if (!list.current?.contains(nodeOf(e.target))) e.preventDefault();
       }}
     >
       <select
@@ -381,7 +382,7 @@ export function Select({
               top: place.top,
               left: place.left,
               minWidth: place.width,
-              ["--select-room" as string]: `${Math.max(120, place.room)}px`,
+              ["--select-room"]: `${Math.max(120, place.room)}px`,
             }}
             aria-hidden="true"
             onPointerDown={(e) => e.preventDefault()}

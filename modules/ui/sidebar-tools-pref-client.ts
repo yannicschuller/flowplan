@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { listDelta, type ListDelta } from "@/modules/shared/list-delta";
 import { hiddenSidebarToolsOf, sameHiddenSidebarTools, type SidebarToolId } from "@/modules/shared/sidebar-tools-pref";
@@ -54,7 +54,7 @@ export function saveHiddenSidebarTools<Answer>(next: readonly SidebarToolId[], s
   queue = Promise.allSettled([done]);
   return done
     .then((result) => {
-      const saved = (result as { hidden?: z.JSONType } | null)?.hidden;
+      const saved = (z.object({ hidden: z.json().optional() }).safeParse(result).data)?.hidden;
       if (pending === 1 && saved !== undefined) setLocal(saved);
       return result;
     })

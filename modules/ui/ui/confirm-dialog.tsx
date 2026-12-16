@@ -19,6 +19,7 @@
 // (`{ dismiss }`, e.g. "Weiter importieren"); when the action itself is
 // called "Abbrechen", the safe button says "Zurück" – never two buttons
 // with the same name (#1088).
+import { htmlElementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { Dialog } from "@base-ui/react/dialog";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -56,7 +57,7 @@ const subscribe = (listener: () => void) => {
 // What had the focus when the question was asked – for an entry of a
 // dropdown (which closes now), the dropdown's trigger.
 function focusOrigin() {
-  const active = document.activeElement as HTMLElement | null;
+  const active = htmlElementOf(document.activeElement);
   const menu = active?.closest<HTMLElement>("[role=menu]");
   if (menu) {
     const trigger = menu.getAttribute("aria-labelledby");
@@ -174,7 +175,7 @@ export function ConfirmHost() {
     // A click beside it (Escape is taken by escape() above): cancelled once
     // the event is over – closed at once, a dialog below would take the
     // same event as its own.
-    <Dialog.Root open={!!question} actionsRef={unmount as Dialog.Root.Props["actionsRef"]} onOpenChange={(open, details) => {
+    <Dialog.Root open={!!question} actionsRef={unmount} onOpenChange={(open, details) => {
         if (open) return;
         if (details.reason === "escape-key" || details.reason === "focus-out" || (details.reason === "outside-press" && !outsidePressCounts())) {
           details.cancel();

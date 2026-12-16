@@ -50,7 +50,7 @@ export function loadPageModes(store: Store | null = storage()): [string, PageMod
 // Keeps the person's switch of one page or record; the list is read again
 // first, so switches made in another tab in the meantime stay in it.
 export function savePageMode(id: string, mode: PageMode, store: Store | null = storage()): [string, PageMode][] {
-  const next = [...loadPageModes(store).filter(([x]) => x !== id), [id, mode] as [string, PageMode]].slice(-MAX_PAGE_MODES);
+  const next = [...loadPageModes(store).filter(([x]) => x !== id), [id, mode] satisfies [string, PageMode]].slice(-MAX_PAGE_MODES);
   try {
     store?.setItem(PAGE_MODES_KEY, JSON.stringify(next));
   } catch {}

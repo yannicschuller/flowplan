@@ -184,11 +184,12 @@ export function LineChart({
         last = i;
         line += `${line ? "L" : "M"}${px(i).toFixed(1)},${py(v, secondary).toFixed(1)}`;
       } else if (line) {
+        const firstValue = s.values[first];
         parts.push({
           line,
           area: `${line}L${px(last).toFixed(1)},${py(0, secondary).toFixed(1)}L${px(first).toFixed(1)},${py(0, secondary).toFixed(1)}Z`,
           // A lone value has no line: it shows as a dot.
-          dot: first === last ? { x: px(first), y: py(s.values[first] as number, secondary) } : null,
+          dot: first === last && isNumber(firstValue) ? { x: px(first), y: py(firstValue, secondary) } : null,
         });
         line = "";
       }

@@ -133,7 +133,7 @@ export function decorateExpandImages(root: HTMLElement) {
     const button = frame.querySelector<HTMLButtonElement>(":scope > .expand-button");
     if (img && button) button.hidden = !expandableImage(img);
   };
-  const resize = typeof globalThis.ResizeObserver === "function" ? new ResizeObserver((entries) => entries.forEach((entry) => update(entry.target as HTMLElement))) : null;
+  const resize = typeof globalThis.ResizeObserver === "function" ? new ResizeObserver((entries) => entries.forEach((entry) => { if (entry.target instanceof HTMLElement) update(entry.target); })) : null;
   for (const img of root.querySelectorAll("img")) {
     if (!isDocumentImage(img) || documentRoot(img) !== root || img.closest(".expand-frame")) continue;
     const shown = shownBox(img);

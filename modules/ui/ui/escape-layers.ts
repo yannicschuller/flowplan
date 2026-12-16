@@ -56,8 +56,8 @@ export function keepKeysGoing(event: { preventBaseUIHandler?: () => void }) {
 // end (a frame at least); Radix removed it at once when there were none, and
 // the app has none. Ends the closing at once: a menu opened right after
 // another one never finds the old one still there (offline-keep.spec.ts).
-export function useUnmountOnClose(open: boolean): RefObject<{ unmount: () => void } | null> {
-  const actions = useRef<{ unmount: () => void } | null>(null);
+export function useUnmountOnClose(open: boolean): RefObject<{ unmount: () => void; close: () => void } | null> {
+  const actions = useRef<{ unmount: () => void; close: () => void } | null>(null);
   useLayoutSync(() => {
     if (!open) actions.current?.unmount();
   }, [open]);

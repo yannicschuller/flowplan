@@ -81,13 +81,13 @@ export function loadEmojiEntries(locale: string): Promise<EmojiEntry[]> {
   if (!entries) {
     entries = (async () => {
       const [english, github] = await Promise.all([
-        import("emojibase-data/en/data.json").then((m) => m.default as Entry[]),
-        import("emojibase-data/en/shortcodes/github.json").then((m) => m.default as Shortcodes),
+        import("emojibase-data/en/data.json").then((m) => m.default),
+        import("emojibase-data/en/shortcodes/github.json").then((m) => m.default),
       ]);
       if (key !== "de") return drawableEntries(buildEmojiEntries(english, english, [github]), deviceCanRender());
       const [german, cldr] = await Promise.all([
-        import("emojibase-data/de/data.json").then((m) => m.default as Entry[]),
-        import("emojibase-data/de/shortcodes/cldr.json").then((m) => m.default as Shortcodes),
+        import("emojibase-data/de/data.json").then((m) => m.default),
+        import("emojibase-data/de/shortcodes/cldr.json").then((m) => m.default),
       ]);
       return drawableEntries(buildEmojiEntries(german, english, [github, cldr]), deviceCanRender());
     })();

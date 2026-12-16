@@ -1,13 +1,14 @@
 // Whether offline use is on for this device: the marker the offline copy
 // (modules/offline/ui/offline.ts) writes, read without loading the copy's
 // refresh, e.g. by the draw.io editor (modules/drawio/ui/drawio-editor.tsx).
+import { z } from "zod";
 import { OFFLINE_MARKER, SETTINGS_CACHE, appOfflineBridge, offlineStore, type OfflineStore } from "@/modules/ui/offline-store";
 import type { KeepItem, SpaceUsage } from "@/modules/shared/offline-keep";
 
 export type OfflineMarker = {
   user: string;
   // When offline use was switched on.
-  since: number;
+  since?: number;
   workspace?: string;
   // Last complete refresh (device time) and the server time to ask from.
   lastRefresh?: number;
@@ -57,14 +58,27 @@ export const browserSupported = () =>
   "caches" in window;
 export const offlineSupported = () => !!appOfflineBridge() || browserSupported();
 // The copy's storage; supported() first.
-export const store = () => offlineStore() as OfflineStore;
+export function store(): OfflineStore {
+  const available = offlineStore();
+  if (!available) throw new Error("Offline storage is unavailable");
+  return available;
+}
+const keepItems = z.array(z.object({ kind: z.enum(["space", "page"]), id: z.string() }));
+const markerData = z.looseObject({
+  user: z.union([z.string().min(1), z.number().refine((id) => id !== 0)]).transform(String), since: z.number().optional(),
+  workspace: z.string().optional(), lastRefresh: z.number().optional(), cursor: z.string().optional(), pages: z.number().optional(),
+  bytes: z.number().optional(), includeRecords: z.boolean().optional(),
+  app: z.object({ build: z.string(), version: z.string(), stored: z.number(), total: z.number(), bytes: z.number(), complete: z.boolean(), shell: z.boolean().optional(), space: z.boolean().optional() }).optional(),
+  budget: z.number().optional(), keep: keepItems.optional(), released: keepItems.optional(), budgetUsed: z.number().optional(),
+  spaces: z.record(z.string(), z.object({ pages: z.number(), records: z.number(), files: z.number() })).optional(),
+  trim: z.boolean().optional(), desktopLimit: z.number().optional(), desktopPages: z.array(z.string()).optional(), pageBytes: z.record(z.string(), z.number()).optional(),
+});
 export async function offlineMarker(): Promise<OfflineMarker | null> {
   if (!offlineSupported()) return null;
   const marker = await (await store().open(SETTINGS_CACHE)).match(OFFLINE_MARKER);
   if (!marker) return null;
   try {
-    const value = (await marker.json()) as OfflineMarker;
-    return value && value.user ? { ...value, user: String(value.user) } : null;
+    return markerData.safeParse(await marker.json()).data ?? null;
   } catch {
     return null;
   }

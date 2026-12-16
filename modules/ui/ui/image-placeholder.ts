@@ -6,6 +6,7 @@
 // batches (GET /api/files/placeholders), kept for the tab and dropped on
 // sign-out. Images that are not uploads of this instance (links, encrypted
 // files shown from blob: URLs) stay as they were.
+import { z } from "zod";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useState, useSyncExternalStore, type CSSProperties, type SyntheticEvent } from "react";
 import { thumbHashFromBase64, thumbHashToDataURL } from "@/modules/ui/thumbhash";
@@ -67,7 +68,7 @@ async function flush() {
         credentials: "same-origin",
       });
       if (!response.ok) continue;
-      const { placeholders } = (await response.json()) as { placeholders: Record<string, PlaceholderInfo> };
+      const { placeholders } = z.object({ placeholders: z.record(z.string(), z.object({ w: z.number(), h: z.number(), hash: z.string().optional() })) }).parse(await response.json());
       for (const key of batch) {
         const info = placeholders?.[key];
         known.set(key, info && info.w > 0 && info.h > 0 ? entryOf(info) : null);

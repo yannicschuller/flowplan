@@ -1,4 +1,5 @@
 "use client";
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { cn } from "@/modules/ui/cn";
 import {
@@ -87,7 +88,7 @@ export function ChipPopover({
   useSubscription(() => {
     if (!open) return () => {};
     const away = (e: Event) => {
-      const target = e.target as Node;
+      const target = nodeOf(e.target);
       if (wrap.current?.contains(target)) return;
       setOwnOpen(false);
       onOpenChange?.(false);

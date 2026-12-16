@@ -54,7 +54,7 @@ let hardware = false;
 const listeners = new Set<() => void>();
 
 function mobileApp() {
-  const w = window as { FlowplanApp?: unknown };
+  const w = window;
   return !!w.FlowplanApp || /FlowplanMobile\//.test(navigator.userAgent);
 }
 const media = (query: string) => typeof globalThis.matchMedia === "function" && matchMedia(query).matches;

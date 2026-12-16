@@ -4,7 +4,14 @@
 // publishActiveCall on every change. Nothing is published until a call starts, so a reader
 // sees "in no call". On globalThis because bundles may hold this module more than once and a
 // reader must see what the writer published (as in modules/ui/host-slots.ts).
-type Holder = { value: unknown; listeners: Set<() => void> };
+export type ActiveRoom = {
+  status: string;
+  call: { people: { id: string; room?: number | null }[]; breakout?: { board?: { pageId: string; frames: string[] } | null } | null } | null;
+  room: number;
+  self: { id: string; name: string };
+};
+type ActiveCall = { session: { subscribe: (listener: () => void) => () => void; snapshot: () => ActiveRoom } | null };
+type Holder = { value: ActiveCall | null; listeners: Set<() => void> };
 const holder: typeof globalThis & { flowplanActiveCall?: Holder } = globalThis;
 const state = (): Holder => (holder.flowplanActiveCall ??= { value: null, listeners: new Set() });
 
@@ -13,11 +20,10 @@ export const subscribeActiveCall = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-export const publishActiveCall = <T>(value: T) => {
+export const publishActiveCall = (value: ActiveCall | null) => {
   const current = state();
   current.value = value;
   for (const listener of Array.from(current.listeners)) listener();
 };
-// The value last published, typed by the reader.
-export const readActiveCall = <T>() => state().value as T | null;
+export const readActiveCall = () => state().value;
 export const serverActiveCall = () => null;

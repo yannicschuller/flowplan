@@ -81358,6 +81358,569 @@
         "modules/platform/sharp-module.ts"
       ],
       "note": "The fork updates sharp-module to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/active-call.ts",
+      "names": [
+        "ActiveRoom",
+        "ActiveCall",
+        "Holder",
+        "publishActiveCall",
+        "readActiveCall"
+      ],
+      "to": [
+        "modules/ui/active-call.ts"
+      ],
+      "note": "The fork updates active-call to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/ai-request.ts",
+      "names": [
+        "postJson",
+        "recognizeHandwritingAi"
+      ],
+      "to": [
+        "modules/ui/ai-request.ts"
+      ],
+      "note": "The fork updates ai-request to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/chunked-upload-client.ts",
+      "names": [
+        "global",
+        "hook",
+        "uploadInParts"
+      ],
+      "to": [
+        "modules/ui/chunked-upload-client.ts"
+      ],
+      "note": "The fork updates chunked-upload-client to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/desktop-chrome.ts",
+      "names": [
+        "optInDesktopChrome"
+      ],
+      "to": [
+        "modules/ui/desktop-chrome.ts"
+      ],
+      "note": "The fork updates desktop-chrome to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/device.ts",
+      "names": [
+        "deviceErrorCode",
+        "isAbort",
+        "browserHost",
+        "deviceBridge",
+        "deviceBridgeSchema",
+        "normalize",
+        "runRouted",
+        "once"
+      ],
+      "to": [
+        "modules/ui/device.ts"
+      ],
+      "note": "The fork updates device to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/drag-feedback.ts",
+      "names": [
+        "dragMemo"
+      ],
+      "to": [
+        "modules/ui/drag-feedback.ts"
+      ],
+      "note": "The fork updates drag-feedback to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/emoji-data.ts",
+      "names": [
+        "loadEmojiEntries"
+      ],
+      "to": [
+        "modules/ui/emoji-data.ts"
+      ],
+      "note": "The fork updates emoji-data to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/expand-items.ts",
+      "names": [
+        "decorateExpandImages"
+      ],
+      "to": [
+        "modules/ui/expand-items.ts"
+      ],
+      "note": "The fork updates expand-items to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/ui/keyboard-hints.ts",
+      "names": [
+        "mobileApp"
+      ],
+      "to": [
+        "modules/ui/keyboard-hints.ts"
+      ],
+      "note": "The fork updates keyboard-hints to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/keymap.ts",
+      "names": [
+        "isDigitAction"
+      ],
+      "to": [
+        "modules/ui/keymap.ts"
+      ],
+      "note": "The fork updates keymap to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/motion.ts",
+      "names": [
+        "install",
+        "installTaskFeedback"
+      ],
+      "to": [
+        "modules/ui/motion.ts"
+      ],
+      "note": "The fork updates motion to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/native-app.ts",
+      "names": [
+        "global",
+        "FlowplanApp",
+        "nativeApp",
+        "FlowplanDesktop",
+        "flowplanAppHost"
+      ],
+      "to": [
+        "modules/ui/native-app.ts"
+      ],
+      "note": "The fork updates native-app to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/offline-marker.ts",
+      "names": [
+        "store",
+        "keepItems",
+        "markerData",
+        "offlineMarker"
+      ],
+      "to": [
+        "modules/ui/offline-marker.ts"
+      ],
+      "note": "The fork updates offline-marker to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/offline-store.ts",
+      "names": [
+        "appOfflineBridge"
+      ],
+      "to": [
+        "modules/ui/offline-store.ts"
+      ],
+      "note": "The fork updates offline-store to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/read-mode.ts",
+      "names": [
+        "savePageMode"
+      ],
+      "to": [
+        "modules/ui/read-mode.ts"
+      ],
+      "note": "The fork updates read-mode to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/scroll-follow.ts",
+      "names": [
+        "followScroll"
+      ],
+      "to": [
+        "modules/ui/scroll-follow.ts"
+      ],
+      "note": "The fork updates scroll-follow to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/side-panel.ts",
+      "names": [
+        "recordDocks"
+      ],
+      "to": [
+        "modules/ui/side-panel.ts"
+      ],
+      "note": "The fork updates side-panel to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/sidebar-tools-pref-client.ts",
+      "names": [
+        "saveHiddenSidebarTools"
+      ],
+      "to": [
+        "modules/ui/sidebar-tools-pref-client.ts"
+      ],
+      "note": "The fork updates sidebar-tools-pref-client to validate values before consuming them."
+    },
+    {
+      "from": "modules/ui/ui/ai-model-choice.tsx",
+      "names": [
+        "useChoice"
+      ],
+      "to": [
+        "modules/ui/ui/ai-model-choice.tsx"
+      ],
+      "note": "The fork updates ai-model-choice to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/block-menu.tsx",
+      "names": [
+        "BlockMenu"
+      ],
+      "to": [
+        "modules/ui/ui/block-menu.tsx"
+      ],
+      "note": "The fork updates block-menu to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/charts.tsx",
+      "names": [
+        "LineChart"
+      ],
+      "to": [
+        "modules/ui/ui/charts.tsx"
+      ],
+      "note": "The fork updates charts to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/chip-popover.tsx",
+      "names": [
+        "ChipPopover"
+      ],
+      "to": [
+        "modules/ui/ui/chip-popover.tsx"
+      ],
+      "note": "The fork updates chip-popover to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/clipboard-fallback.tsx",
+      "names": [
+        "copyText"
+      ],
+      "to": [
+        "modules/ui/ui/clipboard-fallback.tsx"
+      ],
+      "note": "The fork updates clipboard-fallback to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/confirm-dialog.tsx",
+      "names": [
+        "focusOrigin",
+        "ConfirmHost"
+      ],
+      "to": [
+        "modules/ui/ui/confirm-dialog.tsx"
+      ],
+      "note": "The fork updates confirm-dialog to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/contact-avatar.tsx",
+      "names": [
+        "ContactAvatar"
+      ],
+      "to": [
+        "modules/ui/ui/contact-avatar.tsx"
+      ],
+      "note": "The fork updates contact-avatar to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/context-menu.tsx",
+      "names": [
+        "ContextMenu"
+      ],
+      "to": [
+        "modules/ui/ui/context-menu.tsx"
+      ],
+      "note": "The fork updates context-menu to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/ui/date-input.tsx",
+      "names": [
+        "DateInput"
+      ],
+      "to": [
+        "modules/ui/ui/date-input.tsx"
+      ],
+      "note": "The fork updates date-input to validate values before consuming them."
+    },
+    {
+      "from": "modules/ui/ui/dropdown-menu.tsx",
+      "names": [
+        "PointerDownOutsideEvent",
+        "FocusOutsideEvent",
+        "outsideEvent",
+        "CONTENT_VARS",
+        "keepTab",
+        "Root",
+        "Trigger",
+        "Sub"
+      ],
+      "to": [
+        "modules/ui/ui/dropdown-menu.tsx"
+      ],
+      "note": "The fork updates dropdown-menu to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/ui/escape-layers.ts",
+      "names": [
+        "useUnmountOnClose"
+      ],
+      "to": [
+        "modules/ui/ui/escape-layers.ts"
+      ],
+      "note": "The fork updates escape-layers to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/ui/form-primitives.tsx",
+      "names": [
+        "useSaveState"
+      ],
+      "to": [
+        "modules/ui/ui/form-primitives.tsx"
+      ],
+      "note": "The fork updates form-primitives to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/icon-choice.tsx",
+      "names": [
+        "IconChoice"
+      ],
+      "to": [
+        "modules/ui/ui/icon-choice.tsx"
+      ],
+      "note": "The fork updates icon-choice to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/ui/icon-image-picker.tsx",
+      "names": [
+        "IconImagePicker"
+      ],
+      "to": [
+        "modules/ui/ui/icon-image-picker.tsx"
+      ],
+      "note": "The fork updates icon-image-picker to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/image-placeholder.ts",
+      "names": [
+        "flush"
+      ],
+      "to": [
+        "modules/ui/ui/image-placeholder.ts"
+      ],
+      "note": "The fork updates image-placeholder to validate values before consuming them."
+    },
+    {
+      "from": "modules/ui/ui/layer-host.ts",
+      "names": [
+        "keepDialogForLayer"
+      ],
+      "to": [
+        "modules/ui/ui/layer-host.ts"
+      ],
+      "note": "The fork updates layer-host to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/link-question.tsx",
+      "names": [
+        "LinkQuestion"
+      ],
+      "to": [
+        "modules/ui/ui/link-question.tsx"
+      ],
+      "note": "The fork updates link-question to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/meeting-popover.tsx",
+      "names": [
+        "AnchoredPopover"
+      ],
+      "to": [
+        "modules/ui/ui/meeting-popover.tsx"
+      ],
+      "note": "The fork updates meeting-popover to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/menu-keys.ts",
+      "names": [
+        "useMenuKeys"
+      ],
+      "to": [
+        "modules/ui/ui/menu-keys.ts"
+      ],
+      "note": "The fork updates menu-keys to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/pdf-links.tsx",
+      "names": [
+        "asDoc"
+      ],
+      "to": [
+        "modules/ui/ui/pdf-links.tsx"
+      ],
+      "note": "The fork updates pdf-links to check declared types at their source."
+    },
+    {
+      "from": "modules/ui/ui/pdf-loader.tsx",
+      "names": [
+        "renderPage"
+      ],
+      "to": [
+        "modules/ui/ui/pdf-loader.tsx"
+      ],
+      "note": "The fork updates pdf-loader to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/ui/ui/pointer-drag.ts",
+      "names": [
+        "faceOf",
+        "startPointerDrag"
+      ],
+      "to": [
+        "modules/ui/ui/pointer-drag.ts"
+      ],
+      "note": "The fork updates pointer-drag to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/ui/ui/print-page.ts",
+      "names": [
+        "printPage",
+        "printDocument",
+        "isStandalone",
+        "printInBrowser",
+        "inlineImages",
+        "leanCopy"
+      ],
+      "to": [
+        "modules/ui/ui/print-page.ts"
+      ],
+      "note": "The fork updates print-page to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "modules/ui/ui/reactions.tsx",
+      "names": [
+        "Reactions"
+      ],
+      "to": [
+        "modules/ui/ui/reactions.tsx"
+      ],
+      "note": "The fork updates reactions to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/row-timer.tsx",
+      "names": [
+        "offerUndoStart",
+        "RowTimerButton"
+      ],
+      "to": [
+        "modules/ui/ui/row-timer.tsx"
+      ],
+      "note": "The fork updates row-timer to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/select.tsx",
+      "names": [
+        "Select"
+      ],
+      "to": [
+        "modules/ui/ui/select.tsx"
+      ],
+      "note": "The fork updates select to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/sheet-gesture.ts",
+      "names": [
+        "attachSheetDrag"
+      ],
+      "to": [
+        "modules/ui/ui/sheet-gesture.ts"
+      ],
+      "note": "The fork updates sheet-gesture to narrow DOM elements and event targets."
+    },
+    {
+      "from": "modules/ui/ui/touch-feedback.tsx",
+      "names": [
+        "pressTarget"
+      ],
+      "to": [
+        "modules/ui/ui/touch-feedback.tsx"
+      ],
+      "note": "The fork updates touch-feedback to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "knownIcon",
+        "PageIcon",
+        "Modal",
+        "firstFocusable",
+        "Avatar"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx"
+      ],
+      "note": "The fork updates ui to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/unreadable-file.ts",
+      "names": [
+        "nameOf"
+      ],
+      "to": [
+        "modules/ui/unreadable-file.ts"
+      ],
+      "note": "The fork updates unreadable-file to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/upload-progress.ts",
+      "names": [
+        "partsHook",
+        "readAnswer",
+        "sendWithProgress"
+      ],
+      "to": [
+        "modules/ui/upload-progress.ts"
+      ],
+      "note": "The fork updates upload-progress to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/ui/offline-marker.ts",
+      "names": [
+        "OfflineMarker",
+        "markerData"
+      ],
+      "to": [
+        "modules/ui/offline-marker.ts"
+      ],
+      "note": "Read older offline markers that only stored the user ID and preserve their missing activation timestamp."
+    },
+    {
+      "from": "modules/ui/upload-progress.ts",
+      "names": [
+        "readAnswer",
+        "sendWithProgress"
+      ],
+      "to": [
+        "modules/ui/upload-progress.ts"
+      ],
+      "note": "Validate success payloads as JSON objects in both upload transports and retain all returned file metadata."
+    },
+    {
+      "from": "modules/ui/ui/clipboard-fallback.tsx",
+      "names": [],
+      "to": [
+        "modules/ui/ui/clipboard-fallback.tsx"
+      ],
+      "note": "Keep the client boundary while finding the active element for the legacy copy path."
     }
   ]
 }

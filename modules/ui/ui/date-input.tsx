@@ -1,4 +1,6 @@
 "use client";
+import { z } from "zod";
+import { errorMessage } from "@/modules/platform/error-message";
 import { useLayoutSync } from "./effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "./select";
@@ -103,7 +105,7 @@ export default function DateInput({
           throw error;
         });
     } catch (e) {
-      setError(serverMessage((e as Error).message));
+      setError(serverMessage(errorMessage(e) ?? ""));
     }
   }
   const failed = () =>
@@ -121,7 +123,7 @@ export default function DateInput({
       setError("");
     } catch (e) {
       changed.current = true;
-      setError(serverMessage((e as Error).message));
+      setError(serverMessage(errorMessage(e) ?? ""));
     }
   }
   // A change still pending when the editor goes away is saved then, as in
@@ -356,7 +358,7 @@ export default function DateInput({
           aria-label={t(`${name}: Zeitumstellung`, `${name}: clock change`)}
           disabled={disabled}
           value={choice}
-          onChange={(e) => update(draft, timed, e.target.value as TimeChoice)}
+          onChange={(e) => update(draft, timed, z.enum(["reject", "earlier", "later"]).parse(e.target.value))}
         >
           <option value="reject">{t("Doppelte Uhrzeit: nachfragen", "Repeated time: ask")}</option>
           <option value="earlier">{t("Erstes Vorkommen", "First occurrence")}</option>

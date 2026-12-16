@@ -1,4 +1,5 @@
 "use client";
+import { htmlElementOf } from "@/modules/ui/dom-target";
 // Browsers offer navigator.clipboard only in secure contexts. On a plain-http
 // instance (#62) every "Copy" button would throw on `undefined.writeText`;
 // this stand-in copies text the old way (a selected text field and
@@ -11,7 +12,7 @@ function copyText(text: string) {
   field.value = text;
   field.setAttribute("readonly", "");
   field.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none";
-  const active = document.activeElement as HTMLElement | null;
+  const active = htmlElementOf(document.activeElement);
   document.body.appendChild(field);
   field.select();
   let copied = false;

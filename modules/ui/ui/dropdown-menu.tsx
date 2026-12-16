@@ -26,6 +26,8 @@
 //   layer opened last only (modules/ui/ui/escape-layers.ts).
 // data-highlighted, data-disabled, data-side, data-align, roles and aria-*
 // come from Base UI as they are.
+import { z } from "zod";
+import { elementOf } from "@/modules/ui/dom-target";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { Menu } from "@base-ui/react/menu";
 import {
@@ -38,7 +40,6 @@ import {
   useRef,
   useState,
   type ComponentPropsWithoutRef,
-  type CSSProperties,
   type MutableRefObject,
   type ReactElement,
   type ReactNode,
@@ -57,8 +58,8 @@ type CheckedState = boolean | "indeterminate";
 type BaseClick = React.MouseEvent<HTMLDivElement> & { preventBaseUIHandler: () => void };
 
 // Radix's outside events: a CustomEvent with the DOM event in `detail`.
-export type PointerDownOutsideEvent = CustomEvent<{ originalEvent: PointerEvent }>;
-export type FocusOutsideEvent = CustomEvent<{ originalEvent: FocusEvent }>;
+export type PointerDownOutsideEvent = CustomEvent<{ originalEvent: MouseEvent | PointerEvent | TouchEvent }>;
+export type FocusOutsideEvent = CustomEvent<{ originalEvent: FocusEvent | KeyboardEvent }>;
 
 const ITEM_SELECT = "menu.itemSelect";
 const NO_COLLISION_AVOIDANCE = { side: "none", align: "none" } as const;
@@ -91,7 +92,7 @@ function dispatchSelect(item: HTMLElement, onSelect: ((event: Event) => void) | 
   return !event.defaultPrevented;
 }
 
-function outsideEvent<E extends Event>(originalEvent: E | undefined) {
+function outsideEvent<E extends Event>(originalEvent: E) {
   return new CustomEvent("dismissableLayer.outside", { bubbles: false, cancelable: true, detail: { originalEvent } });
 }
 
@@ -118,12 +119,12 @@ const CONTENT_VARS = {
   "--radix-dropdown-menu-content-available-height": "var(--available-height)",
   "--radix-dropdown-menu-trigger-width": "var(--anchor-width)",
   "--radix-dropdown-menu-trigger-height": "var(--anchor-height)",
-} as CSSProperties;
+};
 
 // Radix: Tab inside a menu does nothing (focus does not leave it).
 function keepTab(event: React.KeyboardEvent<HTMLDivElement>) {
   if (event.key !== "Tab") return;
-  const own = (event.target as Element).closest("[data-fp-menu-content]");
+  const own = elementOf(event.target)?.closest("[data-fp-menu-content]");
   if (own === event.currentTarget) event.preventDefault();
 }
 
@@ -191,12 +192,12 @@ export function Root({ children, open: openProp, defaultOpen = false, onOpenChan
       if (details.reason === "outside-press" || details.reason === "focus-out") {
         const handlers = content.current;
         if (details.reason === "outside-press") {
-          const event = outsideEvent(details.event as PointerEvent) as PointerDownOutsideEvent;
+          const event = outsideEvent(details.event);
           handlers.onPointerDownOutside?.(event);
           handlers.onInteractOutside?.(event);
           if (event.defaultPrevented) return details.cancel();
         } else {
-          const event = outsideEvent(details.event as FocusEvent) as FocusOutsideEvent;
+          const event = outsideEvent(details.event);
           handlers.onFocusOutside?.(event);
           handlers.onInteractOutside?.(event);
           if (event.defaultPrevented) return details.cancel();
@@ -226,7 +227,7 @@ export function Root({ children, open: openProp, defaultOpen = false, onOpenChan
   const ctx: RootContextValue = { open, modal, close, setContentHandlers, consumeOutsidePress, trigger, setLoop };
   return (
     <RootContext.Provider value={ctx}>
-      <Menu.Root open={open} onOpenChange={change} modal={modal} loopFocus={loop} actionsRef={unmount as Menu.Root.Props["actionsRef"]}>
+      <Menu.Root open={open} onOpenChange={change} modal={modal} loopFocus={loop} actionsRef={unmount}>
         {children}
       </Menu.Root>
     </RootContext.Provider>
@@ -253,7 +254,8 @@ export const Trigger = forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(f
   }, [native]);
   const merged = useMergedRef<HTMLElement>(ref, element, root.trigger);
   // A span or div keeps its own role and tab stop (Radix adds none).
-  const plain = child && !native ? { role: (child.props as { role?: string }).role, tabIndex: (child.props as { tabIndex?: number }).tabIndex } : {};
+  const childProps = child && !native ? z.object({ role: z.string().optional(), tabIndex: z.number().optional() }).safeParse(child.props).data : undefined;
+  const plain = child && !native ? { role: childProps?.role, tabIndex: childProps?.tabIndex } : undefined;
   return (
     <Menu.Trigger
       ref={merged}
@@ -653,7 +655,7 @@ export function Sub({ children, open: openProp, defaultOpen = false, onOpenChang
   const unmount = useUnmountOnClose(open);
   return (
     <SubContext.Provider value={{ open }}>
-      <Menu.SubmenuRoot open={open} onOpenChange={change} loopFocus={false} actionsRef={unmount as Menu.SubmenuRoot.Props["actionsRef"]}>
+      <Menu.SubmenuRoot open={open} onOpenChange={change} loopFocus={false} actionsRef={unmount}>
         {children}
       </Menu.SubmenuRoot>
     </SubContext.Provider>

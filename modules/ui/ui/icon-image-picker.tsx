@@ -1,4 +1,5 @@
 "use client";
+import { errorMessage } from "@/modules/platform/error-message";
 import { postUpload } from "@/modules/ui/upload-progress";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -39,7 +40,7 @@ export function IconImagePicker({
   const at = Math.max(0, focused ? all.findIndex((i) => i.url === focused) : chosen);
   function move(event: KeyboardEvent<HTMLDivElement>) {
     const options = [...(grid.current?.querySelectorAll<HTMLButtonElement>("[role='option']") ?? [])];
-    const from = options.indexOf(document.activeElement as HTMLButtonElement);
+    const from = options.findIndex((item) => item === document.activeElement);
     const columns = columnsFromTops(options.map((o) => o.offsetTop));
     const next = nextGridIndex(event.key, from < 0 ? at : from, options.length, columns);
     if (next === null) return;
@@ -88,7 +89,7 @@ export function IconImagePicker({
               setUploads((prior) => [...prior, result]);
               await onSelect(result.url);
             } catch (e) {
-              setError((e as Error).message);
+              setError(errorMessage(e) ?? "");
             } finally {
               setBusy(false);
             }

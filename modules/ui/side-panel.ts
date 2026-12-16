@@ -71,7 +71,7 @@ export const RECORD_DOCK_MEDIA = `(min-width: ${RECORD_DOCK_MIN}px)`;
 
 export const DOCKABLE_VIEWS = ["timeline", "table", "board", "list", "checklist"] as const;
 export function recordDocks(viewType: string, place: SidePanelPlace | undefined) {
-  if (!(DOCKABLE_VIEWS as readonly string[]).includes(viewType)) return false;
+  if (!DOCKABLE_VIEWS.some((choice) => choice === viewType)) return false;
   return (place ?? (viewType === "timeline" ? "beside" : "over")) === "beside";
 }
 

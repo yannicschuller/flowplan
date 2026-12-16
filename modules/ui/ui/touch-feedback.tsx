@@ -40,7 +40,7 @@ function pressTarget(target: EventTarget | null): HTMLElement | null {
   if (target instanceof HTMLElement && target.isContentEditable) return null;
   const el = target.closest<HTMLElement>(PRESSABLE);
   if (!el || el.isContentEditable) return null;
-  if ((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") return null;
+  if (("disabled" in el && el.disabled) || el.getAttribute("aria-disabled") === "true") return null;
   return el;
 }
 

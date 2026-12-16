@@ -4,6 +4,7 @@
 // status badges, the inline saving state, an empty state and a table that
 // becomes a list on phones. The level-aware cards and rows that hold them
 // are in modules/settings-kit/ui/settings-ui.tsx.
+import { errorMessage } from "@/modules/platform/error-message";
 import type { ReactNode } from "react";
 import { useCallback, useId, useState } from "react";
 import { useSubscription } from "./effects";
@@ -135,7 +136,7 @@ export function useSaveState(): [SaveStatus, <T>(fn: () => Promise<T>) => Promis
       setStatus({ state: "saved" });
       return result;
     } catch (e) {
-      setStatus({ state: "error", error: (e as Error).message });
+      setStatus({ state: "error", error: (errorMessage(e) ?? "") });
       return undefined;
     }
   }, []);

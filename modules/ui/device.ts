@@ -20,6 +20,7 @@
 // workspace, AI in databases and AI actions stay on the server.
 //
 // Browser only, no server imports.
+import { errorMessage } from "@/modules/platform/error-message";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
@@ -79,43 +80,44 @@ export class DeviceAiError extends Error {
 }
 export const deviceErrorCode = (cause: unknown): DeviceAiCode => {
   const code = z.object({ code: z.unknown().optional() }).safeParse(cause).data?.code;
-  return CODES.includes(code as DeviceAiCode) ? (code as DeviceAiCode) : "error";
+  return CODES.find((item) => item === code) ?? "error";
 };
 export const deviceErrorText = (cause: unknown, t: (de: string, en: string) => string) => {
   const [de, en] = DEVICE_ERROR_TEXT[deviceErrorCode(cause)];
   return t(de, en);
 };
-const isAbort = (cause: unknown) => (cause as Error | undefined)?.name === "AbortError";
+const isAbort = (cause: unknown) => z.object({ name: z.string() }).safeParse(cause).data?.name === "AbortError";
 const abortError = () => new DOMException("The operation was aborted.", "AbortError");
 
 // ---- The bridge ----
 
 type Host = { FlowplanApp?: { ai?: unknown } | null; FlowplanDesktop?: { ai?: unknown } | null };
-const browserHost = (): Host | undefined => (typeof window === "undefined" ? undefined : (window as Host));
+const browserHost = (): Host | undefined => (typeof window === "undefined" ? undefined : window);
 
 // The app's bridge, or null in a browser (or an app without it).
 export function deviceBridge(host: Host | undefined = browserHost()): DeviceAiBridge | null {
   for (const candidate of [host?.FlowplanApp?.ai, host?.FlowplanDesktop?.ai]) {
-    const bridge = candidate as Partial<DeviceAiBridge> | null | undefined;
-    if (
-      bridge &&
+    const bridge = deviceBridgeSchema.safeParse(candidate);
+    if (bridge.success) return bridge.data;
+  }
+  return null;
+}
+
+const deviceBridgeSchema = z.custom<DeviceAiBridge>((bridge) =>
+      z.util.isObject(bridge) &&
       bridge.version === 1 &&
       typeof bridge.availability === "function" &&
       typeof bridge.generate === "function" &&
       typeof bridge.stream === "function" &&
       typeof bridge.cancel === "function"
-    )
-      return bridge as DeviceAiBridge;
-  }
-  return null;
-}
+);
 
 function normalize(raw: JsonValue | undefined): DeviceAvailability {
   const r = storedObject.safeParse(raw).data;
   if (!r) return { available: false, reason: "error" };
   const languages = Array.isArray(r.languages) ? r.languages.flatMap((l) => z.string().safeParse(l).data ?? []).slice(0, 100) : undefined;
   if (r.available === true) return { available: true, ...(!!languages && { languages }) };
-  return { available: false, reason: REASONS.includes(r.reason as DeviceUnavailableReason) ? (r.reason as DeviceUnavailableReason) : "error", ...(!!languages && { languages }) };
+  return { available: false, reason: REASONS.find((item) => item === r.reason) ?? "error", ...(!!languages && { languages }) };
 }
 
 // Whether the model speaks the interface's language (without a list: yes).
@@ -221,7 +223,7 @@ export async function runRouted<T>(
   } catch (error) {
     if (isAbort(error)) throw error;
     const code = deviceErrorCode(error);
-    if (route.fallback !== "server" || !FALLBACK.includes(code)) throw error instanceof DeviceAiError ? error : new DeviceAiError(code, (error as Error)?.message);
+    if (route.fallback !== "server" || !FALLBACK.includes(code)) throw error instanceof DeviceAiError ? error : new DeviceAiError(code, errorMessage(error) ?? "");
     return { result: await run.server(), ranOn: "server", deviceError: code };
   }
 }
@@ -296,7 +298,7 @@ function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: 
         if (done) return;
         done = true;
         signal?.removeEventListener("abort", abort);
-        const r = (result || {}) as { text?: unknown; json?: unknown };
+        const r = (z.object({ text: z.unknown().optional(), json: z.unknown().optional() }).safeParse((result || {})).data ?? {});
         if (prompt.schema) {
           let json: ReturnType<ReturnType<typeof z.json>["safeParse"]> | null = null;
           try {
@@ -312,7 +314,7 @@ function once(bridge: DeviceAiBridge, prompt: DevicePrompt, { signal, onText }: 
         if (done) return;
         done = true;
         signal?.removeEventListener("abort", abort);
-        reject(new DeviceAiError(deviceErrorCode(error), (error as Error)?.message || String(error)));
+        reject(new DeviceAiError(deviceErrorCode(error), errorMessage(error) || String(error)));
       },
     );
   });

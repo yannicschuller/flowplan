@@ -172,7 +172,8 @@ const sameTracks = (a: ScrollTrack[], b: ScrollTrack[]) =>
  */
 export function followScroll(el: HTMLElement | null | undefined, snapshot: ScrollSnapshot | Node | null | undefined) {
   if (!el || !canFollowScroll()) return;
-  const all = Array.isArray(snapshot) ? (snapshot as ScrollSnapshot) : scrollSnapshot(snapshot as Node | null | undefined);
+  const isSnapshot = (value: typeof snapshot): value is ScrollSnapshot => Array.isArray(value);
+  const all = isSnapshot(snapshot) ? snapshot : scrollSnapshot(snapshot);
   // A container around the popover itself moves it already – unless the
   // popover is fixed (and no transformed box holds it).
   let fixed: boolean | null = null;
@@ -195,8 +196,7 @@ export function followScroll(el: HTMLElement | null | undefined, snapshot: Scrol
   try {
     tracks.forEach((t, i) => {
       const [from, to] = followKeyframes(t, i ? "none" : base);
-      animations.push(
-        el.animate([{ translate: from }, { translate: to }], {
+      const options = {
           timeline: new Timeline({ source: t.source, axis: t.axis }),
           rangeStart: "0px",
           rangeEnd: `${t.end}px`,
@@ -205,8 +205,8 @@ export function followScroll(el: HTMLElement | null | undefined, snapshot: Scrol
           // The first one replaces (so the browser can run it with the
           // scroll itself), the others add to it.
           composite: i ? "add" : "replace",
-        } as KeyframeAnimationOptions),
-      );
+        } satisfies KeyframeAnimationOptions & { rangeStart: string; rangeEnd: string };
+      animations.push(el.animate([{ translate: from }, { translate: to }], options));
     });
   } catch {
     for (const a of animations) a.cancel();

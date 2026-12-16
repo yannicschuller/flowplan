@@ -1,4 +1,7 @@
 "use client";
+import { z } from "zod";
+import { htmlElementOf } from "@/modules/ui/dom-target";
+import { errorMessage } from "@/modules/platform/error-message";
 import { tr } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { applyPrintOptions, printOptionsCss, type PrintOptions } from "@/modules/shared/print-options";
@@ -14,7 +17,7 @@ import { showToast } from "./toast";
 // them it prints as before.
 export function printPage(root?: HTMLElement, options?: PrintOptions) {
   setTimeout(() => {
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    htmlElementOf(document.activeElement)?.blur?.();
     const source = root || document.querySelector<HTMLElement>(".page-content");
     if (!source) return window.print();
     document.querySelector("iframe.print-frame")?.remove();
@@ -57,7 +60,7 @@ export function printPage(root?: HTMLElement, options?: PrintOptions) {
 // as data.
 export function printDocument(html: string) {
   setTimeout(() => {
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    htmlElementOf(document.activeElement)?.blur?.();
     document.querySelector("iframe.print-frame")?.remove();
     document.querySelector(".print-copy")?.remove();
     const way = currentWay();
@@ -90,7 +93,7 @@ const optionsStyle = (options?: PrintOptions) => {
 };
 const currentWay = () => printWay({ app: nativeApp(), ios: isIOS(), standalone: isStandalone() });
 const isStandalone = () =>
-  (navigator as Navigator & { standalone?: boolean }).standalone === true || matchMedia("(display-mode: standalone)").matches;
+  navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const appStyles = () =>
   [...document.head.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style')]
@@ -208,7 +211,7 @@ async function printInBrowser(build: () => Promise<string>) {
   try {
     const html = await build();
     const res = await fetch("/api/print", { method: "POST", headers: { "Content-Type": "text/html; charset=utf-8" }, body: html });
-    const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+    const body = z.object({ url: z.string().optional(), error: z.string().optional() }).parse(await res.json().catch(() => ({})));
     if (!res.ok || !body.url) throw new Error(body.error ? serverMessage(body.error) : tr("Druckansicht konnte nicht erstellt werden.", "The print view could not be created."));
     const url = new URL(body.url, location.href).href;
     status.textContent = tr(
@@ -233,7 +236,7 @@ async function printInBrowser(build: () => Promise<string>) {
     }
     open.focus();
   } catch (e) {
-    status.textContent = (e as Error).message || tr("Druckansicht konnte nicht erstellt werden.", "The print view could not be created.");
+    status.textContent = errorMessage(e) || tr("Druckansicht konnte nicht erstellt werden.", "The print view could not be created.");
   }
 }
 // Own pictures (behind the session) as data, up to 30 MB together (the
@@ -253,7 +256,11 @@ async function inlineImages(root: HTMLElement, budget = 30 * 1024 * 1024) {
         budget -= blob.size;
         img.src = await new Promise<string>((done, fail) => {
           const reader = new FileReader();
-          reader.onload = () => done(reader.result as string);
+          reader.onload = () => {
+            const result = z.string().safeParse(reader.result);
+            if (result.success) done(result.data);
+            else fail(new Error("Expected an image data URL"));
+          };
           reader.onerror = fail;
           reader.readAsDataURL(blob);
         });
@@ -266,7 +273,8 @@ const isIOS = () =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 // A copy of the page content that prints like the original.
 function leanCopy(source: HTMLElement, doc: Document, options?: PrintOptions) {
-  const copy = source.cloneNode(true) as HTMLElement;
+  const copy = source.cloneNode(true);
+  if (!(copy instanceof HTMLElement)) throw new Error("Expected an HTML element in the print copy");
   // Drawings on a canvas do not survive copying: as pictures instead.
   const canvases = source.querySelectorAll("canvas");
   copy.querySelectorAll("canvas").forEach((canvas, i) => {

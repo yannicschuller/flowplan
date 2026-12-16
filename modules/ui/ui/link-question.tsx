@@ -5,6 +5,7 @@
 // the viewer); Escape and a click beside it cancel, the focus starts on
 // "Abbrechen" and stays inside, and returns where it was. The link opens
 // in a new tab without the opener or referrer.
+import { htmlElementOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useId, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -20,7 +21,7 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
   const cancel = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   useSubscription(() => {
-    returnTo.current = document.activeElement as HTMLElement | null;
+    returnTo.current = htmlElementOf(document.activeElement);
     cancel.current?.focus({ preventScroll: true });
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -33,7 +34,7 @@ export function LinkQuestion({ url, onClose }: { url: string; onClose: () => voi
       if (event.key !== "Tab" || !box.current) return;
       const items = [...box.current.querySelectorAll<HTMLElement>("button, a[href]")];
       if (!items.length) return;
-      const at = items.indexOf(document.activeElement as HTMLElement);
+      const at = items.findIndex((item) => item === document.activeElement);
       const next = event.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at === items.length - 1 ? 0 : at + 1;
       event.preventDefault();
       items[next].focus();

@@ -7,6 +7,7 @@
 // elsewhere closes it as well. On phones it is a bottom sheet. Also the
 // editor of a record's property (modules/databases/ui/record-property-value.tsx,
 // #519).
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription, useLayoutSync } from "./effects";
 import { useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -80,7 +81,7 @@ export function AnchoredPopover({
   useSubscription(() => {
     if (phone) return () => {};
     const away = (e: Event) => {
-      const target = e.target as Node;
+      const target = nodeOf(e.target);
       if (panel.current?.contains(target) || anchor?.contains(target)) return;
       // The list of a select or search inside the panel goes to the
       // dialog or the window, outside the panel.

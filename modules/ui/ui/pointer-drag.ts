@@ -23,6 +23,7 @@
 // on a phone the events come faster than frames, and every hit test forces
 // the layout the previous move's hint dirtied. The release flushes a frame
 // still waiting, so the caller has seen the last position before onDrop.
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useCallback, useEffect, useRef } from "react";
 import { nativeApp } from "@/modules/ui/native-app";
 import {
@@ -244,6 +245,8 @@ function faceOf(el: HTMLElement) {
     node.querySelectorAll("input, button, select, textarea, a").forEach((n) => n.setAttribute("tabindex", "-1"));
     return node;
   };
+  const clone = el.cloneNode(true);
+  if (!(clone instanceof HTMLElement)) throw new Error("Expected an HTML drag target");
   if (el instanceof HTMLTableRowElement) {
     const table = el.closest("table");
     const copy = document.createElement("table");
@@ -253,11 +256,11 @@ function faceOf(el: HTMLElement) {
     const columns = table?.querySelector(":scope > colgroup");
     if (columns) copy.appendChild(columns.cloneNode(true));
     const body = document.createElement("tbody");
-    body.appendChild(strip(el.cloneNode(true) as HTMLElement));
+    body.appendChild(strip(clone));
     copy.appendChild(body);
     return copy;
   }
-  const face = strip(el.cloneNode(true) as HTMLElement);
+  const face = strip(clone);
   // Out of its place the copy loses the styles of its ancestors' rules.
   const style = getComputedStyle(el);
   for (const name of KEPT_STYLES) face.style.setProperty(name, style.getPropertyValue(name));
@@ -507,6 +510,7 @@ export function startPointerDrag(
     shown = { x: point.x, y: point.y, altKey: point.altKey };
     options.onMove?.(hit());
   };
+  const active = () => state === "active";
   const move = (ev: PointerEvent) => {
     if (ev.pointerId !== pointerId) return;
     point = { ...point, x: ev.clientX, y: ev.clientY, altKey: ev.altKey };
@@ -520,7 +524,7 @@ export function startPointerDrag(
       if (!far) return;
       activate();
       // onStart may have refused it.
-      if ((state as string) !== "active") return;
+      if (!active()) return;
     }
     if (ev.cancelable) ev.preventDefault();
     if (!roamed) roamed = pastThreshold(point.x - x0, point.y - y0, TOUCH_SLOP * 2);
@@ -568,7 +572,7 @@ export function startPointerDrag(
   };
   // Images and links in a card would start the browser's own drag.
   const nativeDrag = (ev: DragEvent) => {
-    const from = ev.target as Node | null;
+    const from = nodeOf(ev.target);
     if (from && (options.source?.contains(from) || handle?.contains(from))) ev.preventDefault();
   };
   const blur = () => cancel();

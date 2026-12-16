@@ -17,8 +17,9 @@ const uploadStatus = z.object({ size: z.number(), received: anyNumber, partSize:
 // Which files go in parts: needsParts (modules/ui/upload-progress.ts, 64 MB). The
 // browser specs make small files go in small parts through this global
 // (Playwright's addInitScript): { threshold, partSize } in bytes.
+declare global { var __flowplanChunkedUpload: TestHook | undefined }
 type TestHook = { threshold?: number; partSize?: number };
-const hook = () => (globalThis as { __flowplanChunkedUpload?: TestHook }).__flowplanChunkedUpload;
+const hook = () => globalThis.__flowplanChunkedUpload;
 
 export type PartsOptions = {
   purpose: "upload" | "import";
@@ -105,7 +106,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       body: JSON.stringify({ purpose: options.purpose, name, size: total, type: file.type || "", fields: options.fields, ...(!!hook()?.partSize && { partSize: hook()!.partSize }) }),
     });
     if (!started.ok) return started;
-    const data = (await started.json()) as { id: string; partSize: number; received: number };
+    const data = z.object({ id: z.string(), partSize: z.number(), received: z.number() }).parse(await started.json());
     id = data.id;
     partSize = data.partSize;
     received = data.received;
@@ -135,7 +136,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
         if (signal?.aborted) throw error;
       }
       if (response?.ok) {
-        received = ((await response.json()) as { received: number }).received;
+        received = (z.object({ received: z.number() }).parse(await response.json())).received;
         failures = 0;
         progress(received);
         continue;
@@ -152,7 +153,7 @@ export async function uploadInParts(file: Blob & { name?: string; lastModified?:
       await wait(1000 * 2 ** (failures - 1));
       // Where the server is now (the part may have arrived after all).
       const status = await probe(at);
-      if (status?.ok) received = ((await status.json()) as { received: number }).received;
+      if (status?.ok) received = (z.object({ received: z.number() }).parse(await status.json())).received;
       else if (status && status.status < 500) {
         forget();
         return status;

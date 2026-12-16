@@ -3,6 +3,8 @@
 // answer is read as fetch() callers read it – JSON, a refusal as the
 // server's message (modules/i18n/server-message.ts), no connection as fetch()'s
 // TypeError – and the request can be cancelled.
+import { z } from "zod";
+import { parsedJson } from "@/modules/shared/json-value";
 import type { Progress } from "@/modules/ui/upload-types";
 export type { Progress } from "@/modules/ui/upload-types";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -32,27 +34,28 @@ type Options = {
 // modules/ui/chunked-upload-client.ts, loaded only then): same answer, same
 // progress, same cancel.
 const CHUNKED_THRESHOLD = 64 * 1024 * 1024;
-const partsHook = () => (globalThis as { __flowplanChunkedUpload?: { threshold?: number } }).__flowplanChunkedUpload;
+const partsHook = () => globalThis.__flowplanChunkedUpload;
 export const needsParts = (size: number) => size > (partsHook()?.threshold ?? CHUNKED_THRESHOLD);
 export function inParts(url: string, body: FormData) {
   const file = body.get("file");
   return url === "/api/upload" && file instanceof Blob && needsParts(file.size);
 }
 
-async function readAnswer<T>(response: Response): Promise<T> {
-  const data = (await response.json()) as { error?: string };
-  if (response.ok) return data as T;
-  throw new Error(serverMessage(data?.error));
+const uploadResponse = z.record(z.string(), parsedJson);
+async function readAnswer(response: Response) {
+  const data: unknown = await response.json();
+  if (response.ok) return uploadResponse.parse(data);
+  throw new Error(serverMessage(z.object({ error: z.string().optional() }).safeParse(data).data?.error));
 }
 
-export function sendWithProgress<T = unknown>(url: string, body: FormData, options: Options = {}) {
+export function sendWithProgress(url: string, body: FormData, options: Options = {}) {
   if (inParts(url, body) && !options.Request) {
     const controller = new AbortController();
     const done = (async () => {
       const { uploadInParts, partsOfForm } = await import("./chunked-upload-client");
       const { file, fields } = partsOfForm(body);
       try {
-        return await readAnswer<T>(
+        return await readAnswer(
           await uploadInParts(file!, { purpose: "upload", fields, headers: options.headers, onProgress: options.onProgress, onStatus: options.onStatus, signal: controller.signal }),
         );
       } catch (error) {
@@ -65,21 +68,24 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
   const Request = options.Request ?? XMLHttpRequest;
   const request = new Request();
   let cancelled = false;
-  const done = new Promise<T>((resolve, reject) => {
+  const done = new Promise<z.infer<typeof uploadResponse>>((resolve, reject) => {
     request.open("POST", url);
     for (const [name, value] of Object.entries(options.headers ?? {})) request.setRequestHeader(name, value);
     const size = options.size ?? 0;
     request.upload.onprogress = (e) => options.onProgress?.({ loaded: e.loaded, total: e.lengthComputable && e.total ? e.total : Math.max(size, e.loaded) });
     request.onload = () => {
       options.onStatus?.(request.status);
-      let data: { error?: string };
+      let data: unknown;
       try {
         data = JSON.parse(request.responseText);
       } catch (error) {
         return reject(error);
       }
-      if (request.status >= 200 && request.status < 300) resolve(data as T);
-      else reject(new Error(serverMessage(data?.error)));
+      if (request.status >= 200 && request.status < 300) {
+        const answer = uploadResponse.safeParse(data);
+        if (answer.success) resolve(answer.data);
+        else reject(answer.error);
+      } else reject(new Error(serverMessage(z.object({ error: z.string().optional() }).safeParse(data).data?.error)));
     };
     // A file that cannot be read (a folder handed over as a file, #799)
     // fails the request like a lost connection: named as what it is.

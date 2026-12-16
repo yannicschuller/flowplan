@@ -14,9 +14,9 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { LinkQuestion } from "@/modules/ui/ui/link-question";
-import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfDocLike, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/modules/shared/pdf-links";
+import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/modules/shared/pdf-links";
 
-const asDoc = (doc: PdfDocument) => doc as PdfDocLike;
+const asDoc = (doc: PdfDocument) => doc;
 
 // The contents beside the pages (the viewer, the side panel): a list over
 // them on narrow screens.

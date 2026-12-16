@@ -1,6 +1,7 @@
 "use client";
 // Emoji reactions under a comment (or on a block): existing reactions as
 // buttons, and a small picker with frequent emojis.
+import { nodeOf } from "@/modules/ui/dom-target";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { useRef, useState } from "react";
@@ -30,7 +31,7 @@ export function Reactions({
   useSubscription(() => {
     if (!open) return () => {};
     const away = (e: PointerEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+      if (!wrap.current?.contains(nodeOf(e.target))) setOpen(false);
     };
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);

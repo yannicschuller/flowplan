@@ -253,7 +253,7 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
       return;
     }
     const touch = e.touches[0];
-    begin(touch.clientX, touch.clientY, e.target as Element, timeOf(e));
+    if (e.target instanceof Element) begin(touch.clientX, touch.clientY, e.target, timeOf(e));
   };
   const touchMove = (e: TouchEvent) => {
     if (state !== "pending" && state !== "dragging") return;
@@ -266,7 +266,8 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
   // Mouse and pen: only on the handle (the content keeps selecting text).
   const pointerDown = (e: PointerEvent) => {
     if (e.pointerType === "touch" || e.button !== 0) return;
-    const target = e.target as Element;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
     if (!target.closest(`.${SHEET_HANDLE}`) || !begin(e.clientX, e.clientY, target, timeOf(e))) return;
     pointerId = e.pointerId;
     try {

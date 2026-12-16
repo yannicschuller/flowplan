@@ -12,7 +12,7 @@ export function optInDesktopChrome(app: { windowChrome?: { optIn?: unknown } } |
   const chrome = app?.windowChrome;
   if (!chrome || typeof chrome.optIn !== "function") return false;
   try {
-    (chrome.optIn as (features: { titleBar: boolean; material: boolean }) => void)({ titleBar: true, material: true });
+    chrome.optIn({ titleBar: true, material: true });
     return true;
   } catch {
     return false;

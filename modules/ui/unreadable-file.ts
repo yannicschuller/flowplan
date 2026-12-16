@@ -4,6 +4,7 @@
 // reading fails (NotReadableError, NotFoundError …), and an upload of it
 // fails like a lost connection. Such a file gets its own message, naming
 // it, never "No connection".
+import { z } from "zod";
 import { tr } from "@/modules/i18n/locale-tag";
 
 // Pages, Numbers and Keynote documents and RTFD texts can be packages:
@@ -38,7 +39,7 @@ export async function isReadable(file: Blob) {
     return false;
   }
 }
-const nameOf = (file: Blob) => (file as Partial<File>).name || "";
+const nameOf = (file: Blob) => "name" in file ? z.string().safeParse(file.name).data ?? "" : "";
 
 // Throws UnreadableFile when the file cannot be read.
 export async function ensureReadable(file: Blob) {
