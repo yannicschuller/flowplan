@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for taking the time to report a bug! Please write in English if you can.
         **Security problems:** please don't open an issue – report them privately (see the link on the previous page).
-        Problems that only happen in the [iPhone/Android app](https://github.com/yannicschuller/flowplan-app/issues) or the [desktop app](https://github.com/yannicschuller/flowplan-desktop/issues) are welcome in their repositories – if you are unsure, report them here.
+        Problems with the iPhone/Android app belong here. Problems that only happen in the [desktop app](https://github.com/yannicschuller/flowplan-desktop/issues) are welcome in its repository – if you are unsure, report them here.
   - type: checkboxes
     id: searched
     attributes:

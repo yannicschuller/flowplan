@@ -207,16 +207,19 @@ export async function visibleFields(user: Identity, page: Page, fields: Field[])
 export async function readableDatabase<D extends { fields: Field[] }>(user: Identity, page: Page, d: D): Promise<D> {
   return { ...d, fields: await visibleFields(user, page, d.fields) };
 }
-export function stripCells<T>(cells: T, hidden: Set<string>): T {
-  if (!hidden.size || !cells) return cells;
-  if (typeof cells === "string") {
-    const parsed = JSON.parse(cells) as Record<string, unknown>;
-    for (const key of hidden) delete parsed[key];
-    return JSON.stringify(parsed) as T;
-  }
-  const copy = { ...(cells as Record<string, unknown>) };
-  for (const key of hidden) delete copy[key];
-  return copy as T;
+// The cells without the hidden ones. With `fields` (the database's current
+// properties), also without cells of no property: the values of a removed
+// property are never read as anyone's (its read rule left with it).
+export function stripCells<T>(cells: T, hidden: Set<string>, fields?: readonly { id: string }[]): T {
+  if ((!hidden.size && !fields) || !cells) return cells;
+  const known = fields ? new Set(fields.map((f) => f.id)) : null;
+  const strip = (target: Record<string, unknown>) => {
+    for (const key of hidden) delete target[key];
+    if (known) for (const key of Object.keys(target)) if (!known.has(key)) delete target[key];
+    return target;
+  };
+  if (typeof cells === "string") return JSON.stringify(strip(JSON.parse(cells) as Record<string, unknown>)) as T;
+  return strip({ ...(cells as Record<string, unknown>) }) as T;
 }
 // Records without the cells a person may not read (cells stored as JSON
 // text or as an object).

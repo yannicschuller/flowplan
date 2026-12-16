@@ -49,7 +49,7 @@ import {
   type Templates,
 } from "./notification-templates";
 import { buildNotice, dueItems, localClock, recordUrl } from "./notification-events";
-import type { Identity, Page, User } from "./types";
+import type { Field, Identity, Page, User } from "./types";
 import { mapAsync } from "./each-async";
 import { mentionEvent } from "./workflows/hooks";
 import { workersPaused } from "./instance-read-only";
@@ -386,17 +386,17 @@ export async function emitWebhook(
   // Pages of end-to-end encrypted spaces: ids only, never content.
   data = (await metadataOnly(data)) as typeof data;
   // Receivers are outside: properties with a read rule are never sent
-  // (lib/field-access.ts).
+  // (lib/field-access.ts), nor cells of no property (a removed property's
+  // values).
   if (data.pageId && (data.cells || data.changed) && hooks.length) {
-    const hidden = publicHiddenFieldIds(
-      JSON.parse(
-        String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", data.pageId))?.fields || "[]"),
-      ),
-    );
-    if (hidden.size)
+    const fields = JSON.parse(
+      String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", data.pageId))?.fields || "[]"),
+    ) as Field[];
+    const hidden = publicHiddenFieldIds(fields);
+    if (hidden.size || data.cells)
       data = {
         ...data,
-        ...(data.cells ? { cells: stripCells(data.cells, hidden) } : {}),
+        ...(data.cells ? { cells: stripCells(data.cells, hidden, fields) } : {}),
         ...(Array.isArray(data.changed)
           ? { changed: (data.changed as string[]).filter((key) => !hidden.has(key)) }
           : {}),

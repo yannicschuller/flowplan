@@ -287,8 +287,9 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       };
     }
     case "database.update": {
-      // A property removed: the definition comes back (the records kept
-      // their values).
+      // A property removed: the definition comes back, its values from the
+      // version the server kept before dropping them (`restoreValues`,
+      // lib/removed-field-values.ts).
       if (!pageId || !data?.database || !Array.isArray(b.fields) || b.relation) return null;
       const kept = new Set((b.fields as { id: string }[]).map((f) => f.id));
       const removed = data.database.fields.filter((f) => !kept.has(f.id));
@@ -306,6 +307,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
             version: now.data?.page.id === pageId && now.data.database ? now.data.database.version : data.database!.version + 1,
             fields,
             views,
+            restoreValues: true,
           },
         ],
       };

@@ -82,6 +82,19 @@ html[data-desktop-material="mica"] .app-shell {
     background: color-mix(in srgb, var(--sidebar) 62%, transparent);
   }
 }
+/* Mica takes its tint from Windows (light or dark), not from Flowplan's look:
+   a light look on a dark Windows (or the other way round) would show the
+   sidebar as a muddy grey. Then the sidebar keeps its solid colour. */
+@media (min-width: 768px) and (prefers-color-scheme: dark) {
+  html[data-desktop-material="mica"][data-theme="light"] .app-shell:not(.desktop-collapsed) > .sidebar {
+    background: var(--sidebar);
+  }
+}
+@media (min-width: 768px) and (prefers-color-scheme: light) {
+  html[data-desktop-material="mica"][data-theme="dark"] .app-shell:not(.desktop-collapsed) > .sidebar {
+    background: var(--sidebar);
+  }
+}
 html[data-desktop-material="mica"] .app-shell > .main,
 html[data-desktop-material="mica"] .app-shell > .side-dock-root:not(:empty) {
   background: var(--bg);

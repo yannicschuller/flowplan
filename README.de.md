@@ -56,7 +56,7 @@
 - **Datenschutz von Grund auf** – kein Tracking, Rechte bis auf den einzelnen Eintrag, Zwei-Faktor-Anmeldung, Verschlüsselung von Dateien und Sicherungen mit eigenem Schlüssel.
 - **Deine Daten bleiben mitnehmbar** – Markdown mit Frontmatter, CSV und ZIP, geplante Exporte nach S3 oder Git, Import aus Notion, AppFlowy, Obsidian, Jira und Trello.
 
-Die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Polnisch, Portugiesisch, vereinfachtem Chinesisch und Russisch, traditionelles Chinesisch ist in Arbeit – weitere Sprachen lassen sich als JSON-Kataloge ergänzen ([Hilf beim Übersetzen](#hilf-beim-übersetzen)); die Dokumentation ist auf Deutsch und Englisch.
+Die Oberfläche gibt es auf Deutsch, Englisch, Spanisch, Französisch, Polnisch, Portugiesisch, vereinfachtem Chinesisch und Russisch, traditionelles Chinesisch ist in Arbeit – weitere Sprachen lassen sich als JSON-Kataloge ergänzen ([Hilf beim Übersetzen](#hilf-beim-übersetzen)); die Dokumentation ist auf Deutsch und Englisch.
 
 ## Schnellstart
 
@@ -575,6 +575,7 @@ Deutsch und Englisch stehen direkt im Code; jede weitere Sprache ist ein JSON-Ka
 | 🇩🇪 Deutsch (im Code) | `de` | 19.709 / 19.709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
 | 🇬🇧 English (im Code) | `en` | 19.709 / 19.709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
 | 🇺🇸 English (US) (im Code) | `en-US` | 19.709 / 19.709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇪🇸 Español | `es` | 19.708 / 19.709 | [![Español](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=es)](https://translate.flowplan.org/c/flowplan-web/es) |
 | 🇫🇷 Français | `fr` | 19.660 / 19.709 | [![Français](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=fr)](https://translate.flowplan.org/c/flowplan-web/fr) |
 | 🇵🇱 Polski | `pl` | 19.660 / 19.709 | [![Polski](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pl)](https://translate.flowplan.org/c/flowplan-web/pl) |
 | 🇵🇹 Português | `pt` | 19.660 / 19.709 | [![Português](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pt)](https://translate.flowplan.org/c/flowplan-web/pt) |
