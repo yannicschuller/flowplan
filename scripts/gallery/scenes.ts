@@ -55,13 +55,16 @@ async function studyDeck(ctx: SceneContext, title: string, settings: Record<stri
 // The issue sync example (#1184): one connection to acme/web (no request
 // leaves the server until a sync runs) and one database mapped to it. A
 // repository feeds one database only, so every variant reuses the first.
+const issueSyncOverview = z.object({
+  connections: z.array(z.object({ id: z.string(), provider: z.string(), repo: z.string(), databases: z.array(z.object({ pageId: z.string() })) })).optional(),
+});
 async function issueSyncExample(ctx: SceneContext): Promise<string> {
-  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string }[] }[] };
-  const overview = async () => (await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json()) as Overview;
+  const overview = async () => issueSyncOverview.parse(await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json());
   const find = async () => (await overview()).connections?.find((c) => c.provider === "github" && c.repo === "acme/web");
   let connection = await find();
   if (!connection) {
-    await ctx.command({ action: "issueSync.connect", workspaceId: ctx.ids.workspaceId, provider: "github", repo: "acme/web", token: "gallery-example-token" }).catch(() => {});
+    await ctx.command({ action: "issueSync.connect", workspaceId: ctx.ids.workspaceId, provider: "github", repo: "acme/web", token: "gallery-example-token" })
+      .catch((cause) => console.warn("issue sync: connecting failed, looking for another variant's connection", cause));
     connection = await find();
   }
   if (!connection) throw new Error("issue sync: no connection");
@@ -795,23 +798,6 @@ const pages: Scene[] = [
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
-  // The sidebar at its narrowest (#1196): the head keeps the mark and the
-  // hide button; with the desktop app's traffic lights (macOS) on its left
-  // the word "flowplan" makes room too.
-  ...([false, true] as const).map((inset) => ({
-    id: inset ? "sidebar-narrow-desktop-app" : "sidebar-narrow",
-    group: "Pages" as const,
-    title: inset ? "Sidebar – narrowest, desktop app's traffic lights" : "Sidebar – narrowest width",
-    path: "#home",
-    devices: ["desktop" as const],
-    steps: async (page: Page) => {
-      const handle = page.locator("aside.sidebar .sidebar-resize");
-      await handle.press("Shift+ArrowLeft");
-      await page.waitForFunction(() => document.querySelector("aside.sidebar .sidebar-resize")?.getAttribute("aria-valuenow") === "200");
-      await handle.blur();
-      if (inset) await page.evaluate(() => document.documentElement.setAttribute("data-desktop-titlebar", "inset"));
-    },
-  })),
   // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
   // or meetings on); on phones in the slide-out sidebar.
   {
