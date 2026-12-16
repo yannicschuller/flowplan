@@ -22,7 +22,7 @@ export async function withCommentDocument<T>(
   const [stored] = rowId
     ? await orm.select({ state: r.state, generation: r.generation }).from(r).where(eq(r.row_id, rowId)).limit(1)
     : await orm.select({ state: d.state, generation: d.generation }).from(d).where(eq(d.page_id, pageId)).limit(1);
-  if (!stored?.state)
+  if (!stored?.state || stored.generation == null)
     throw new HttpError(409, "Das Dokument ist noch nicht gespeichert.");
   const doc = new Y.Doc();
   try {
@@ -31,7 +31,7 @@ export async function withCommentDocument<T>(
       result = initProseMirrorDoc(type, documentSchema());
     return fn(
       { doc, type, mapping: result.mapping, content: result.doc },
-      stored.generation as string,
+      stored.generation,
     );
   } finally {
     doc.destroy();

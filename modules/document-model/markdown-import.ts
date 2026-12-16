@@ -25,7 +25,16 @@ export function markdownToHtmlAsync(
   options: Awaitable<MarkdownImportOptions> = {},
 ) {
   type Lookups = { resolve: (href: string, kind: "link" | "image") => string | null } & MarkdownImportOptions;
-  return withLookups<Lookups, string>({ ...options, resolve }, ({ resolve: sync, ...rest }) => markdownToHtml(markdown, sync, rest));
+  return withLookups<Lookups, string>(
+    (pass) => ({
+      resolve: pass.read(resolve),
+      source: options.source,
+      blocks: options.blocks && pass.read(options.blocks),
+      directive: options.directive && pass.read(options.directive),
+      whiteboard: options.whiteboard && pass.read(options.whiteboard),
+    }),
+    ({ resolve: sync, ...rest }) => markdownToHtml(markdown, sync, rest),
+  );
 }
 
 // Block ids from markers (#88), as Obsidian writes them and Flowplan's

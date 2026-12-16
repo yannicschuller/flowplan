@@ -11,7 +11,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 
 export type AuthorRun = { from: number; to: number; client: number };
 export type AuthorRange = { from: number; to: number; userId: string | null };
-type Mapping = ReadonlyMap<Y.AbstractType<unknown> | Y.XmlElement, PMNode | PMNode[]>;
+type Mapping = { get: (element: Y.XmlElement) => PMNode | PMNode[] | undefined };
 type ItemLike = {
   deleted: boolean;
   countable: boolean;

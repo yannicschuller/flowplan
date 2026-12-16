@@ -82941,6 +82941,129 @@
         "modules/databases/record-template-apply.ts"
       ],
       "note": "The fork updates record-template-apply to check declared types at their source."
+    },
+    {
+      "from": "modules/document-model/authorship.ts",
+      "names": [
+        "Mapping"
+      ],
+      "to": [
+        "modules/document-model/authorship.ts"
+      ],
+      "note": "The fork updates authorship to check declared types at their source."
+    },
+    {
+      "from": "modules/document-model/comment-document.ts",
+      "names": [
+        "withCommentDocument"
+      ],
+      "to": [
+        "modules/document-model/comment-document.ts"
+      ],
+      "note": "The fork updates comment-document to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/document-model/comment-recipients.ts",
+      "names": [
+        "commentRecipients"
+      ],
+      "to": [
+        "modules/document-model/comment-recipients.ts"
+      ],
+      "note": "The fork updates comment-recipients to check declared types at their source."
+    },
+    {
+      "from": "modules/document-model/document-schema.ts",
+      "names": [
+        "Media"
+      ],
+      "to": [
+        "modules/document-model/document-schema.ts"
+      ],
+      "note": "The fork updates document-schema to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/document-model/markdown-directives.ts",
+      "names": [
+        "colorSpanExtension",
+        "directiveExtensions"
+      ],
+      "to": [
+        "modules/document-model/markdown-directives.ts"
+      ],
+      "note": "The fork updates markdown-directives to validate values before consuming them."
+    },
+    {
+      "from": "modules/document-model/markdown-html.ts",
+      "names": [
+        "MarkdownImportOptions"
+      ],
+      "to": [
+        "modules/document-model/markdown-html.ts"
+      ],
+      "note": "The fork updates markdown-html to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/document-model/markdown-import.ts",
+      "names": [
+        "markdownToHtmlAsync"
+      ],
+      "to": [
+        "modules/document-model/markdown-import.ts"
+      ],
+      "note": "The fork updates markdown-import to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/document-model/markdown.ts",
+      "names": [
+        "MarkdownContext",
+        "prepareMarkdown"
+      ],
+      "to": [
+        "modules/document-model/markdown.ts"
+      ],
+      "note": "The fork updates markdown to check declared types at their source."
+    },
+    {
+      "from": "modules/document-model/query-block-directive.ts",
+      "names": [
+        "queryDirectiveConfig"
+      ],
+      "to": [
+        "modules/document-model/query-block-directive.ts"
+      ],
+      "note": "The fork updates query-block-directive to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/document-model/task-repeat.ts",
+      "names": [
+        "taskRepeatValue"
+      ],
+      "to": [
+        "modules/document-model/task-repeat.ts"
+      ],
+      "note": "The fork updates task-repeat to validate values before consuming them."
+    },
+    {
+      "from": "modules/document-model/ui/meta-scope.tsx",
+      "names": [
+        "parseChoice"
+      ],
+      "to": [
+        "modules/document-model/ui/meta-scope.tsx"
+      ],
+      "note": "The fork updates meta-scope to check declared types at their source."
+    },
+    {
+      "from": "modules/document-model/task-repeat.ts",
+      "names": [
+        "repeatInput",
+        "taskRepeatValue"
+      ],
+      "to": [
+        "modules/document-model/task-repeat.ts"
+      ],
+      "note": "Accept a missing done flag and normalize legacy object-form repeat rules one property at a time."
     }
   ]
 }

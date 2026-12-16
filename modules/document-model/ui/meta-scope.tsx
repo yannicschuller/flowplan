@@ -65,7 +65,7 @@ export function ScopeChoice({
 }
 
 const choiceValue = (choice: MetaChoice) => (choice.action === "map" ? `map:${choice.to}` : choice.action);
-const parseChoice = (value: string): MetaChoice => (value.startsWith("map:") ? { action: "map", to: value.slice(4) } : { action: value as "copy" | "remove" });
+const parseChoice = (value: string): MetaChoice => (value.startsWith("map:") ? { action: "map", to: value.slice(4) } : { action: value === "remove" ? "remove" : "copy" });
 
 // One row per item a move or template brings: where it comes from, what
 // carries it, and the choice – the same-named one there, another one, a

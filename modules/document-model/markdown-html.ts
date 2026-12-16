@@ -276,7 +276,7 @@ export type MarkdownImportOptions = {
   // Embedded whiteboards from Flowplan's own export (modules/import-export/markdown.ts): the
   // marker, the SVG and the link become the embed again when the board may
   // be embedded here; otherwise the image and link stay as they are.
-  whiteboard?: (pageId: string) => boolean;
+  whiteboard?: (pageId: string) => boolean | null;
   // Source view (modules/import-export/markdown.ts markdownSource): the blocks kept aside,
   // by the number in their marker, and inline HTML read as such.
   blocks?: (index: number) => string | null;

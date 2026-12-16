@@ -1,3 +1,4 @@
+import type { Awaitable, LookupPass } from "@/modules/shared/resolve-ahead";
 import { z } from "zod";
 import type { DOMOutputSpec, Mark, Node } from "@tiptap/pm/model";
 import { embedOpenUrl, embedProvider } from "@/modules/document-model/embed-providers";
@@ -57,10 +58,22 @@ export type MarkdownContext = {
   // to. A text block ends with " ^id" (Obsidian's block reference), any
   // other block is followed by a line "^id"; modules/import-export/markdown-import.ts reads
   // both back.
-  blockIds?: (blockId: string) => boolean;
+  blockIds?: (blockId: string) => boolean | null;
   // Live embeds (#809): the embedded page's title, when the reader may read it.
   embed?: (pageId: string) => { title: string } | null;
 };
+export function prepareMarkdown(context: Awaitable<MarkdownContext>) {
+  return (pass: LookupPass): MarkdownContext => ({
+    url: pass.read(context.url),
+    linked: pass.read(context.linked),
+    whiteboard: context.whiteboard && pass.read(context.whiteboard),
+    plugin: context.plugin && pass.read(context.plugin),
+    ink: context.ink && pass.read(context.ink),
+    drawio: context.drawio && pass.read(context.drawio),
+    blockIds: context.blockIds && pass.read(context.blockIds),
+    embed: context.embed && pass.read(context.embed),
+  });
+}
 const MARKER_ID = /^[A-Za-z0-9-]{1,64}$/;
 // Text blocks carry the marker at the end of their (last) line.
 const LINE_MARKED = new Set(["paragraph", "heading"]);

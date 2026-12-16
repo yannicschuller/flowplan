@@ -70,7 +70,7 @@ async function recordPeople(page: Page, rowId: string) {
   return people;
 }
 
-export async function commentRecipients(author: Identity, page: Page, rowId: string | null, mentions: Iterable<string> = []) {
+export async function commentRecipients(author: Pick<Identity, "id">, page: Page, rowId: string | null, mentions: Iterable<string> = []) {
   const c = commentsTable,
     m = inlineMessagesTable,
     t = inlineThreadsTable;

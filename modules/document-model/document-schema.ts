@@ -1308,8 +1308,8 @@ export const Media = Node.create({
       tag: "div[data-consent-embed]",
       priority: 60,
       getAttrs: (el) => {
-        const src = (el as HTMLElement).getAttribute("data-consent-embed") || "";
-        return embedProvider(src)?.consent ? { src, kind: "embed", title: (el as HTMLElement).getAttribute("data-title") || "" } : false;
+        const src = (el).getAttribute("data-consent-embed") || "";
+        return embedProvider(src)?.consent ? { src, kind: "embed", title: (el).getAttribute("data-title") || "" } : false;
       },
     },
     // PDF with a preview of its first page (modules/pdf/ui/pdf-viewer.tsx).

@@ -98,7 +98,7 @@ export function queryDirectiveConfig(label: string, attrs: Record<string, string
   const pick = <T extends string>(name: string, list: readonly T[], fallback: T, props = false): string => {
     const value = attrs[name];
     if (value === undefined) return fallback;
-    if ((list as readonly string[]).includes(value)) return value;
+    if (list.some((entry) => entry === value)) return value;
     const prop = props ? propKey(value) : null;
     if (prop) return prop;
     errors.push(wrong(name, value, props ? [...list, "prop:<Name>"] : list));
@@ -109,7 +109,7 @@ export function queryDirectiveConfig(label: string, attrs: Record<string, string
   if (attrs.columns !== undefined) {
     const list = attrs.columns === "none" ? [] : attrs.columns.split(",").map((c) => c.trim()).filter(Boolean);
     for (const column of list)
-      if (!(QUERY_BUILTIN_COLUMNS as readonly string[]).includes(column) && !propKey(column)) errors.push(wrong("columns", column, [...QUERY_BUILTIN_COLUMNS, "prop:<Name>", "none"]));
+      if (!QUERY_BUILTIN_COLUMNS.some((value) => value === column) && !propKey(column)) errors.push(wrong("columns", column, [...QUERY_BUILTIN_COLUMNS, "prop:<Name>", "none"]));
     if (list.length > QUERY_COLUMNS_MAX) errors.push(`Höchstens ${QUERY_COLUMNS_MAX} Spalten in ::query.`);
     raw.columns = list.map((c) => propKey(c) ?? c);
   }
@@ -118,7 +118,7 @@ export function queryDirectiveConfig(label: string, attrs: Record<string, string
   raw.group = pick("group", mode === "items" ? QUERY_ITEM_GROUPS : QUERY_TASK_GROUPS, base.group, mode === "items");
   if (attrs.limit !== undefined) {
     const limit = Number(attrs.limit);
-    if (!(QUERY_LIMITS as readonly number[]).includes(limit)) errors.push(wrong("limit", attrs.limit, QUERY_LIMITS.map(String)));
+    if (!QUERY_LIMITS.some((value) => value === limit)) errors.push(wrong("limit", attrs.limit, QUERY_LIMITS.map(String)));
     else raw.limit = limit;
   }
   if (mode === "items") {

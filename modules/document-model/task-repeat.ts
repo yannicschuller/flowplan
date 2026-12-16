@@ -60,10 +60,19 @@ export function parseTaskRepeat(raw: z.JSONType | undefined): TaskRepeat | null 
   }
   return normalizeTaskRepeat(rule);
 }
+const repeatInput = z.object({
+  freq: z.enum(TASK_REPEAT_FREQS),
+  interval: z.number().optional().catch(undefined),
+  weekdays: z.array(z.unknown()).transform((days) =>
+    days.filter((day): day is number => z.number().safeParse(day).success)
+  ).optional().catch(undefined),
+  day: z.number().optional().catch(undefined),
+  done: z.coerce.boolean().optional(),
+});
 // The stored text of a rule given in any form (text or object), or null.
 export function taskRepeatValue<T>(value: T): string | null {
   const text = z.string().safeParse(value);
-  const rule = text.success ? parseTaskRepeat(text.data) : normalizeTaskRepeat(value as Partial<TaskRepeat> | null);
+  const rule = text.success ? parseTaskRepeat(text.data) : normalizeTaskRepeat(repeatInput.safeParse(value).data);
   return rule ? formatTaskRepeat(rule) : null;
 }
 

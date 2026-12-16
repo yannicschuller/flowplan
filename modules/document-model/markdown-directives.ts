@@ -300,7 +300,7 @@ export function colorSpanExtension(): TokenizerAndRendererExtension {
       return { type: "flowColorSpan", raw: src.slice(0, close + 1), colors, tokens: this.lexer.inlineTokens(label.label) };
     },
     renderer(token) {
-      const { color, highlight } = token.colors as SpanColors;
+      const { color, highlight } = z.object({ color: z.string().optional(), highlight: z.string().optional() }).parse(token.colors);
       let html = this.parser.parseInline(token.tokens || []);
       // Validated above: "#" and six hex digits, nothing else.
       if (color) html = `<span style="color: ${color}">${html}</span>`;
@@ -522,7 +522,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
     },
     renderer(token) {
       if (token.name === "synced") {
-        if (Object.keys(token.attrs as Record<string, string>).length) throw new DirectiveError("Ein neuer :::synced-Block nimmt keine Attribute; einen bestehenden zeigt ::synced{id=…}.");
+        if (Object.keys(token.attrs).length) throw new DirectiveError("Ein neuer :::synced-Block nimmt keine Attribute; einen bestehenden zeigt ::synced{id=…}.");
         const body = String(token.body || "").trim();
         if (!body) throw new DirectiveError("Ein neuer :::synced-Block braucht Inhalt.");
         const made = lookup("syncedNew", body, String(++count));
