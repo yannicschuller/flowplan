@@ -459,7 +459,7 @@ export async function statusData(ctx: Context, config: WidgetConfig<"status">) {
   const [{ mobileAdminSummary }, { knownUpdate }] = await Promise.all([import("./mobile-admin"), import("@/modules/admin/update-check")]);
   const s = await mobileAdminSummary(
     ctx.now,
-    await knownUpdate().catch((error: unknown) => {
+    await knownUpdate().catch((error) => {
       console.warn("Status widget: update check", error);
       return null;
     }),

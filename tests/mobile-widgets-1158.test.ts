@@ -39,7 +39,7 @@ const one_ = async (user: Identity, kind: string, config: Record<string, unknown
   return result.data!;
 };
 const act = async (user: Identity, input: Record<string, unknown>) => (await command(user, input)) as Record<string, any>;
-const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+const bytes = <Value,>(value: Value) => Buffer.byteLength(JSON.stringify(value));
 
 const owner = await account("w58-owner"),
   editor = await account("w58-editor"),

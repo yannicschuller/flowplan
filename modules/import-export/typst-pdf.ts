@@ -166,7 +166,7 @@ function hookShutdown(s: State) {
   s.hooked = true;
   import("@/modules/platform/cluster/runtime")
     .then(({ onShutdownTask, SHUTDOWN_PHASE }) => onShutdownTask("typst-child", SHUTDOWN_PHASE.close, async () => stopTypstChild()))
-    .catch((error: unknown) => console.warn("Typst child: no shutdown hook", error));
+    .catch((error) => console.warn("Typst child: no shutdown hook", error));
 }
 // Tests: the child's state, and another script in its place.
 export const typstChildState = () => ({ running: !!state().child, pid: state().child?.pid ?? null, started: state().started, waiting: state().queue.length });

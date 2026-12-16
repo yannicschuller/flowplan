@@ -2136,7 +2136,7 @@
       "to": [
         "tests/widget-push.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): a1fc22ff0 refactor(mobile): app registrations and widget pushes use the Drizzle query builder. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Narrow the DELETE reply before checking that the registered widget push was disabled."
+      "note": "Fork-added tests or assertions (upstream's stay): a1fc22ff0 refactor(mobile): app registrations and widget pushes use the Drizzle query builder. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Narrow the DELETE reply before checking that the registered widget push was disabled. post takes a generic body instead of unknown (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "tests/workflows-push.test.ts",
@@ -71875,7 +71875,7 @@
       "to": [
         "modules/editor-kit/task-due-picker.ts"
       ],
-      "note": "Name the repeat attrs type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Name the repeat attrs type. (anti-slop/no-known-value-widening) Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The month calendar's import failure callback takes its error unannotated (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "modules/editor-kit/ui/comment-composer.tsx",
@@ -80752,7 +80752,7 @@
       "to": [
         "modules/import-export/ui/print-dialog.tsx"
       ],
-      "note": "Download and print errors go through the fork's reportActionError and Tailwind classes."
+      "note": "Download and print errors go through the fork's reportActionError and Tailwind classes. The download's failure callback takes its error unannotated (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "modules/import-export/export-route.ts",
@@ -80812,7 +80812,7 @@
       "to": [
         "modules/import-export/typst-pdf.ts"
       ],
-      "note": "The child state is a declared global (flowplanTypstChild) and the shutdown hook logs its failure instead of void."
+      "note": "The child state is a declared global (flowplanTypstChild) and the shutdown hook logs its failure instead of void. The failure callback takes its error unannotated (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "modules/platform/workers/typst-child.mjs",
@@ -80873,7 +80873,7 @@
       "to": [
         "modules/mobile/mobile-widget-cockpit.ts"
       ],
-      "note": "Imports from widget-admin.ts and widget-data.ts (no file cycle with mobile-widgets.ts); a failed update check is logged."
+      "note": "Imports from widget-admin.ts and widget-data.ts (no file cycle with mobile-widgets.ts); a failed update check is logged. The update check's failure callback takes its error unannotated (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "modules/mobile/mobile-widget-day.ts",
@@ -80895,7 +80895,7 @@
       "to": [
         "modules/mobile/mobile-widget-kinds.ts"
       ],
-      "note": "Imports from widget-admin.ts, widget-page-access.ts, readable-pages and chat-access (no file cycle); a failed update check is logged."
+      "note": "Imports from widget-admin.ts, widget-page-access.ts, readable-pages and chat-access (no file cycle); a failed update check is logged. The update check's failure callback takes its error unannotated (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "modules/mobile/mobile-widget-theme.ts",
@@ -80949,7 +80949,7 @@
       "to": [
         "tests/browser/pdf-file.spec.ts"
       ],
-      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler."
+      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler. Drops both test.setTimeout lines (anti-slop/no-flake-masking): the tests run well inside the default minute."
     },
     {
       "from": "tests/export-native-pdf.test.ts",
@@ -80973,7 +80973,7 @@
       "to": [
         "tests/mobile-widgets-1158.test.ts"
       ],
-      "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof."
+      "note": "Numbers are checked with Number.isFinite and booleans by value instead of typeof. bytes takes a generic value instead of unknown (anti-slop/no-unknown-parameters)."
     },
     {
       "from": "modules/editor-kit/ui/task-status-menu.tsx",
@@ -80984,6 +80984,52 @@
         "modules/editor-kit/ui/task-status-menu.tsx"
       ],
       "note": "\"use no memo\" keeps the compiler off; the scroll snapshot memo lists target and editor, with no lint suppression (React Compiler reports a suppression as an error)."
+    },
+    {
+      "from": "modules/import-export/export-native-pdf.ts",
+      "names": [
+        "refusal"
+      ],
+      "to": [
+        "modules/import-export/export-native-pdf.ts"
+      ],
+      "note": "The thrown value is named cause, the name the rule allows for an unknown caught value (anti-slop/no-unknown-parameters)."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "typstColor"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "Takes string | null | undefined (node attributes and colour constants) instead of unknown (anti-slop/no-unknown-parameters)."
+    },
+    {
+      "from": "modules/shared/date-grid.ts",
+      "names": [
+        "isDay"
+      ],
+      "to": [
+        "modules/shared/date-grid.ts"
+      ],
+      "note": "Takes string | null | undefined instead of unknown and checks emptiness instead of typeof (anti-slop/no-unknown-parameters)."
+    },
+    {
+      "from": "tests/browser/menus-follow-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/menus-follow-scroll.spec.ts"
+      ],
+      "note": "Drops both test.setTimeout lines (anti-slop/no-flake-masking): the tests run well inside the default minute."
+    },
+    {
+      "from": "tests/browser/overlay-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/overlay-scroll.spec.ts"
+      ],
+      "note": "Drops the option list test's test.setTimeout (anti-slop/no-flake-masking): it runs well inside the default minute."
     }
   ]
 }

@@ -147,7 +147,6 @@ test("the text menu moves with its selection while the document scrolls (#1186)"
   page,
 }, info) => {
   test.skip(info.project.name !== "desktop", "selecting with a mouse");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await longDocument(page, `Textmenü scrollt ${Date.now()}`);
@@ -223,7 +222,6 @@ test("a block's menu moves with its block while the document scrolls (#1187)", a
     info.project.name !== "desktop",
     "phones show the block menu as a sheet",
   );
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await longDocument(page, `Blockmenü scrollt ${Date.now()}`);

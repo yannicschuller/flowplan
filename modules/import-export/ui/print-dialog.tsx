@@ -365,7 +365,7 @@ function PrintDialog<Result>({
       setError("");
       runPrint(request, last)
         .then(close)
-        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+        .catch((e) => setError(e instanceof Error ? e.message : String(e)))
         .finally(() => setBusy(false));
       return;
     }

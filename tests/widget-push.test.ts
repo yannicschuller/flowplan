@@ -324,7 +324,7 @@ test("Android: widget pushes switched on through the notification registration, 
   const push = relayToken();
   const installationId = randomUUID();
   const ctx = { params: Promise.resolve({ action: "widget-push" }) };
-  const post = async (deviceToken: string, body: unknown) =>
+  const post = async <Body,>(deviceToken: string, body: Body) =>
     await route.POST(new Request("http://localhost/api/mobile/widget-push", { method: "POST", headers: { authorization: bearer(deviceToken) }, body: JSON.stringify(body) }), ctx);
 
   // Without a relay registration for notifications: refused with a reason.

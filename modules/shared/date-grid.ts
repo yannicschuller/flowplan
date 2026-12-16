@@ -14,8 +14,8 @@ const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 const format = (d: Date) => `${String(d.getUTCFullYear()).padStart(4, "0")}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 
 // A real calendar day: "2026-02-30" is not one.
-export function isDay(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+export function isDay(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = utc(value);
   return !Number.isNaN(d.getTime()) && format(d) === value;
 }

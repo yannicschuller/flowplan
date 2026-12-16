@@ -245,17 +245,17 @@ async function sourceHere(user: Identity, selection: NativePdfSelection, print: 
 }
 
 // The compiler's limits as answers for the person.
-function refusal(error: unknown): never {
-  if (error instanceof TypstLimitError) {
-    if (error.reason === "timeout") throw new HttpError(413, "Das PDF braucht zu lange. Bitte wähle weniger Seiten oder Einträge.");
-    if (error.reason === "memory") throw new HttpError(413, "Das PDF braucht zu viel Arbeitsspeicher. Bitte wähle weniger Seiten oder Einträge.");
+function refusal(cause: unknown): never {
+  if (cause instanceof TypstLimitError) {
+    if (cause.reason === "timeout") throw new HttpError(413, "Das PDF braucht zu lange. Bitte wähle weniger Seiten oder Einträge.");
+    if (cause.reason === "memory") throw new HttpError(413, "Das PDF braucht zu viel Arbeitsspeicher. Bitte wähle weniger Seiten oder Einträge.");
     throw new HttpError(503, "Die PDF-Erstellung ist auf diesem Server gerade nicht verfügbar.");
   }
-  if (error instanceof TypstCompileError) {
-    console.error("PDF: Typst did not compile:", error.diagnostics.filter((d) => d.severity === "error").map((d) => `${d.range} ${d.message}`).join("; "));
+  if (cause instanceof TypstCompileError) {
+    console.error("PDF: Typst did not compile:", cause.diagnostics.filter((d) => d.severity === "error").map((d) => `${d.range} ${d.message}`).join("; "));
     throw new HttpError(500, "Das PDF ließ sich nicht erstellen.");
   }
-  throw error;
+  throw cause;
 }
 
 // Both steps: the PDF as bytes, with its file name.

@@ -67,7 +67,7 @@ export const typstString = (text: string) => literal(plainText(text));
 // The text in markup: a string, never interpreted.
 export const typstText = (text: string) => (text ? `#${typstString(text)}` : "");
 // A colour from "#rrggbb" or "rrggbb" (anything else: null).
-export const typstColor = (value: unknown) => {
+export const typstColor = (value: string | null | undefined) => {
   const hex = String(value || "").replace(/^#/, "");
   return /^[0-9a-f]{6}$/i.test(hex) ? `rgb("#${hex.toLowerCase()}")` : null;
 };

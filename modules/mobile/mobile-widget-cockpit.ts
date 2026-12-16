@@ -34,7 +34,7 @@ export async function cockpitData(ctx: Context) {
   const [{ mobileAdminSummary, storageSizes }, { knownUpdate }] = await Promise.all([import("./mobile-admin"), import("@/modules/admin/update-check")]);
   const s = await mobileAdminSummary(
     now,
-    await knownUpdate().catch((error: unknown) => {
+    await knownUpdate().catch((error) => {
       console.warn("Cockpit widget: update check", error);
       return null;
     }),

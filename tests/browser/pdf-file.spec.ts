@@ -27,7 +27,6 @@ async function pdfOf(download: import("@playwright/test").Download) {
 }
 
 test("Download PDF of a page: the options dialog, then a PDF file", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);
@@ -59,7 +58,6 @@ test("Download PDF of a page: the options dialog, then a PDF file", async ({ pag
 });
 
 test("Download PDF of a view's records from the database's export menu", async ({ page }) => {
-  test.setTimeout(120_000);
   const { boot, command } = await signIn(page);
   const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kunden ${Date.now()}`, kind: "database" })).id;
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
