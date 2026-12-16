@@ -1,7 +1,7 @@
 {
   "section": "features",
-  "de": "Hindi als Sprache der Oberfläche: Standard-Hindi in Devanagari mit der höflichen Anrede, das jeder Browser auf Hindi automatisch bekommt; auch Besprechungen werden auf Hindi zusammengefasst.",
-  "en": "Hindi as an interface language: standard Hindi in Devanagari script with the polite form of address, which every Hindi browser gets automatically; meetings are summarised in Hindi too.",
+  "de": "Hindi als Sprache der Oberfläche: Standard-Hindi in Devanagari mit der höflichen Anrede, das jeder Browser auf Hindi automatisch bekommt; auch Besprechungen werden auf Hindi zusammengefasst, und die PDF-Dateien des Servers setzen Hindi in Noto Sans Devanagari.",
+  "en": "Hindi as an interface language: standard Hindi in Devanagari script with the polite form of address, which every Hindi browser gets automatically; meetings are summarised in Hindi too, and the server's PDF files set Hindi in Noto Sans Devanagari.",
   "issues": [
     1251
   ]

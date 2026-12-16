@@ -49,14 +49,17 @@ export const TYPST_SERIF = "Libertinus Serif",
 // Docker image (lib/workers/typst-child.mjs); Traditional first for zh-Hant.
 // Without the files (local development) Typst skips the names.
 export const TYPST_CJK = ["Noto Sans SC", "Noto Sans TC"];
-const cjkFamilies = (locale: string) => (locale === "zh-Hant" ? [...TYPST_CJK].reverse() : TYPST_CJK).map(typstString);
+// Hindi and the other languages in Devanagari (#1251): Noto Sans
+// Devanagari, shipped and skipped the same way, after the CJK fonts.
+export const TYPST_DEVANAGARI = "Noto Sans Devanagari";
+const cjkFamilies = (locale: string) => [...(locale === "zh-Hant" ? [...TYPST_CJK].reverse() : TYPST_CJK), TYPST_DEVANAGARI].map(typstString);
 // Default: the look of the combined print view, a serif text with sans
 // headings. The workspace's typefaces are web fonts the compiler cannot
 // read: they print as the default.
 const family = (font: PrintFont, slot: "body" | "heading") => (font === "sans" || (font !== "serif" && slot === "heading") ? TYPST_SANS : TYPST_SERIF);
 const TITLE_SCALE = { small: 0.8, normal: 1, large: 1.25 } as const;
 // Typst knows these languages' hyphenation and quotes (Hindi: its shaping
-// only – no hyphenation, and no Devanagari font ships yet, see TYPST_CJK).
+// only – no hyphenation; the font is TYPST_DEVANAGARI).
 const LANGUAGES = new Set(["de", "en", "fr", "pl", "pt", "ru", "zh", "es", "hi"]);
 // Pictures the compiler draws.
 const TYPST_IMAGES = new Set(["png", "jpg", "gif", "webp", "svg"]);
