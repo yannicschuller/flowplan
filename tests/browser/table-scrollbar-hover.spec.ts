@@ -72,7 +72,9 @@ const geometry = (page: Page, settled = false) =>
   page.evaluate(async (settled) => {
     if (settled) {
       await new Promise<void>((done) => requestAnimationFrame(() => done()));
-      const animations = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+      // Only time-based ones: the stuck header's and footer's scroll-driven
+      // animations (#1180) follow the scroll and never finish.
+      const animations = document.getAnimations().filter((a) => a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity);
       await Promise.allSettled(animations.map((a) => a.finished));
       await new Promise<void>((done) => requestAnimationFrame(() => done()));
     }
