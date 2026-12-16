@@ -11,12 +11,17 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { randomUUID } from "node:crypto";
 import { tcpAddress } from "./tcp-address";
 import { z } from "zod";
+import { jsonMembers, optionalList, parsedJson, requiredMembers, type JsonMembers, type JsonValue } from "../../modules/shared/json-value";
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = JsonMembers;
 
 export type NotionMock = Awaited<ReturnType<typeof notionMock>>;
 
-const richTextItems = z.array(z.looseObject({}));
+const jsonObject = z.record(z.string(), parsedJson.optional());
+const jsonObjects = z.array(jsonObject);
+const richTextItems = jsonObjects;
+const blockData = z.object({ rich_text: richTextItems.optional(), caption: richTextItems.optional(), cells: z.array(richTextItems).optional() }).catchall(parsedJson.optional());
+const text = z.string();
 const bare = (id: string) => id.replaceAll("-", "").toLowerCase();
 const ANNOTATIONS = { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: "default" };
 
@@ -30,20 +35,22 @@ export async function notionMock(token: string) {
   let base = "";
 
   const addChild = (parent: string, blockId: string) => children.set(bare(parent), [...(children.get(bare(parent)) || []), blockId]);
-  const richText = (items: Json[] | undefined): Json[] =>
-    (items || []).map((item) => {
-      if (item.type === "equation") return { ...item, annotations: { ...ANNOTATIONS }, plain_text: item.equation.expression, href: null };
+  const richText = (items: JsonValue | undefined): Json[] =>
+    richTextItems.parse(items || []).map((item): Json => {
+      if (item.type === "equation") return { ...item, annotations: { ...ANNOTATIONS }, plain_text: requiredMembers(item.equation).expression, href: null };
       if (item.type === "mention") {
-        const target = pages.get(bare(item.mention.page.id));
-        return { ...item, annotations: { ...ANNOTATIONS }, plain_text: titleOf(target) || "Untitled", href: `https://www.notion.so/${bare(item.mention.page.id)}` };
+        const pageId = text.parse(requiredMembers(requiredMembers(item.mention).page).id);
+        const target = pages.get(bare(pageId));
+        return { ...item, annotations: { ...ANNOTATIONS }, plain_text: titleOf(target) || "Untitled", href: `https://www.notion.so/${bare(pageId)}` };
       }
-      const link = item.text?.link || null;
+      const content = jsonMembers(item.text);
+      const link = content.link || null;
       return {
         type: "text",
-        text: { content: item.text?.content || "", link },
-        annotations: { ...ANNOTATIONS, ...item.annotations },
-        plain_text: item.text?.content || "",
-        href: link?.url || null,
+        text: { content: content.content || "", link },
+        annotations: { ...ANNOTATIONS, ...jsonMembers(item.annotations) },
+        plain_text: content.content || "",
+        href: jsonMembers(link).url || null,
       };
     });
   const titleOf = (page: Json | undefined) => {
@@ -51,17 +58,18 @@ export async function notionMock(token: string) {
     return "";
   };
   // A file as Notion hands it out: an upload becomes a hosted file.
-  const file = (value: Json) => {
-    if (value?.type !== "file_upload") return value;
-    const upload = uploads.get(value.file_upload.id);
+  const file = (value: Json): Json => {
+    if (value.type !== "file_upload") return value;
+    const uploadId = String(requiredMembers(value.file_upload).id);
+    const upload = uploads.get(uploadId);
     if (!upload || upload.status !== "uploaded") throw Object.assign(new Error("file upload not ready"), { status: 400, code: "validation_error" });
-    return { type: "file", file: { url: `${base}/files/${value.file_upload.id}/${encodeURIComponent(upload.name)}`, expiry_time: "2099-01-01T00:00:00.000Z" } };
+    return { type: "file", file: { url: `${base}/files/${uploadId}/${encodeURIComponent(upload.name)}`, expiry_time: "2099-01-01T00:00:00.000Z" } };
   };
 
   function storeBlock(parent: string, input: Json) {
     const id = randomUUID();
     const type = z.string().parse(input.type);
-    const { children: kids, ...rawData } = z.looseObject({ rich_text: richTextItems.optional(), caption: richTextItems.optional(), cells: z.array(richTextItems).optional() }).parse(input[type] || {});
+    const { children: kids, ...rawData } = blockData.parse(input[type] || {});
     const data = { ...rawData };
     if ("rich_text" in data) data.rich_text = richText(data.rich_text);
     if ("caption" in data) data.caption = richText(data.caption);
@@ -69,24 +77,24 @@ export async function notionMock(token: string) {
     const stored = { object: "block", id, type, has_children: false, [type]: ["image", "file", "pdf", "video", "audio"].includes(type) ? { ...data, ...file(data) } : data };
     blocks.set(bare(id), stored);
     addChild(parent, id);
-    for (const kid of z.array(z.looseObject({})).optional().parse(kids) || []) storeBlock(id, kid);
+    for (const kid of jsonObjects.optional().parse(kids) || []) storeBlock(id, kid);
     stored.has_children = !!children.get(bare(id))?.length;
     return stored;
   }
 
   function propertyValue(schema: Json, value: Json) {
-    const type = z.string().parse(schema.type);
+    const type = text.parse(schema.type);
     const data = value[type];
     switch (type) {
       case "title":
       case "rich_text":
         return { id: schema.id, type, [type]: richText(data) };
       case "select":
-        return { id: schema.id, type, select: data ? { name: data.name, color: optionColor(schema, data.name) } : null };
+        return { id: schema.id, type, select: data ? { name: jsonMembers(data).name, color: optionColor(schema, jsonMembers(data).name) } : null };
       case "multi_select":
-        return { id: schema.id, type, multi_select: (data || []).map((o: Json) => ({ name: o.name, color: optionColor(schema, o.name) })) };
+        return { id: schema.id, type, multi_select: optionalList(data).map(requiredMembers).map((o) => ({ name: o.name, color: optionColor(schema, o.name) })) };
       case "files":
-        return { id: schema.id, type, files: (data || []).map((f: Json) => ({ name: f.name, ...file(f) })) };
+        return { id: schema.id, type, files: optionalList(data).map(requiredMembers).map((f) => ({ name: f.name, ...file(f) })) };
       case "relation":
         return { id: schema.id, type, relation: data || [], has_more: false };
       default:
@@ -94,24 +102,26 @@ export async function notionMock(token: string) {
     }
   }
   // Options a value names that the schema does not have yet are added, as in Notion.
-  function optionColor(schema: Json, name: string) {
-    const config = schema[schema.type];
-    let option = config.options.find((o: Json) => o.name === name);
+  function optionColor(schema: Json, name: JsonValue | undefined) {
+    const options = requiredMembers(schema[String(schema.type)]).options;
+    if (!Array.isArray(options)) throw new TypeError("The property has no options");
+    let option = options.map(requiredMembers).find((o) => o.name === name);
     if (!option) {
       option = { id: randomUUID(), name, color: "default" };
-      config.options.push(option);
+      options.push(option);
     }
     return option.color;
   }
   const emptyValue = (schema: Json) => {
     const empty = { title: [], rich_text: [], select: null, multi_select: [], files: [], relation: [], checkbox: false };
     const hasEmpty = (type: string): type is keyof typeof empty => Object.hasOwn(empty, type);
-    return { id: schema.id, type: schema.type, [schema.type]: hasEmpty(schema.type) ? empty[schema.type] : null };
+    const type = String(schema.type);
+    return { id: schema.id, type: schema.type, [type]: hasEmpty(type) ? empty[type] : null };
   };
   function schemaProperty(name: string, config: Json, id = name === "title" ? "title" : randomUUID().slice(0, 4)) {
     const type = Object.keys(config)[0];
-    const inner = { ...config[type] };
-    if (type === "select" || type === "multi_select") inner.options = (inner.options || []).map((o: Json) => ({ id: randomUUID(), color: "default", ...o }));
+    const inner = { ...jsonMembers(config[type]) };
+    if (type === "select" || type === "multi_select") inner.options = optionalList(inner.options).map((o) => ({ id: randomUUID(), color: "default", ...jsonMembers(o) }));
     return { id, name, type, [type]: inner };
   }
 
@@ -122,13 +132,17 @@ export async function notionMock(token: string) {
     if (parent.type === "database_id") {
       const db = databases.get(bare(parent.database_id));
       if (!db) throw Object.assign(new Error("database"), { status: 404, code: "object_not_found" });
-      for (const [name, schema] of Object.entries(z.record(z.string(), z.looseObject({})).parse(db.properties))) properties[name] = body.properties?.[name] ? propertyValue(schema, body.properties[name]) : emptyValue(schema);
-      for (const name of Object.keys(body.properties || {})) if (!db.properties[name]) throw Object.assign(new Error(`no property ${name}`), { status: 400, code: "validation_error" });
+      const given = jsonMembers(body.properties);
+      for (const [name, schema] of Object.entries(z.record(z.string(), jsonObject).parse(db.properties))) {
+        const value = given[name];
+        properties[name] = value ? propertyValue(schema, requiredMembers(value)) : emptyValue(schema);
+      }
+      for (const name of Object.keys(body.properties || {})) if (!jsonMembers(db.properties)[name]) throw Object.assign(new Error(`no property ${name}`), { status: 400, code: "validation_error" });
     } else {
       if (!pages.has(bare(parent.page_id)) && !blocks.has(bare(parent.page_id))) throw Object.assign(new Error("parent"), { status: 404, code: "object_not_found" });
-      properties.title = { id: "title", type: "title", title: richText(body.properties?.title?.title) };
+      properties.title = { id: "title", type: "title", title: richText(jsonMembers(jsonMembers(body.properties).title).title) };
     }
-    const page = {
+    const page: Json = {
       object: "page",
       id,
       created_time: new Date().toISOString(),
@@ -146,25 +160,26 @@ export async function notionMock(token: string) {
       blocks.set(bare(id), block);
       addChild(parent.page_id, id);
     }
-    for (const kid of z.array(z.looseObject({})).optional().parse(body.children) || []) storeBlock(id, kid);
+    for (const kid of jsonObjects.optional().parse(body.children) || []) storeBlock(id, kid);
     return page;
   }
 
   function createDatabase(body: Json) {
     const id = randomUUID();
     const properties: Json = {};
-    for (const [name, config] of Object.entries(z.record(z.string(), z.looseObject({})).parse((body.properties || {})))) properties[name] = schemaProperty(name, config, "title" in config ? "title" : undefined);
-    const titles = Object.values(properties).filter((p: Json) => p.type === "title");
+    for (const [name, config] of Object.entries(z.record(z.string(), jsonObject).parse((body.properties || {})))) properties[name] = schemaProperty(name, config, "title" in config ? "title" : undefined);
+    const titles = Object.values(properties).filter((p) => jsonMembers(p).type === "title");
     if (titles.length !== 1) throw Object.assign(new Error("one title property"), { status: 400, code: "validation_error" });
     const db = { object: "database", id, title: richText(body.title), parent: body.parent, is_inline: !!body.is_inline, icon: body.icon || null, properties, url: `https://www.notion.so/${bare(id)}` };
     databases.set(bare(id), db);
-    const block = { object: "block", id, type: "child_database", has_children: false, child_database: { title: db.title.map((t: Json) => t.plain_text).join("") } };
+    const block = { object: "block", id, type: "child_database", has_children: false, child_database: { title: db.title.map((t) => t.plain_text).join("") } };
     blocks.set(bare(id), block);
-    addChild(body.parent.page_id, id);
+    addChild(text.parse(requiredMembers(body.parent).page_id), id);
     return db;
   }
 
   const list = (results: Json[]) => ({ object: "list", results, has_more: false, next_cursor: null });
+  const databaseOf = (page: Json) => bare(text.parse(jsonMembers(page.parent).database_id || ""));
 
   function route(method: string, path: string, json: Json): [number, Json] {
     let m: RegExpExecArray | null;
@@ -174,11 +189,11 @@ export async function notionMock(token: string) {
       const page = pages.get(bare(m[1]));
       if (!page) return [404, { code: "object_not_found" }];
       if (method === "PATCH") {
-        const db = databases.get(bare(page.parent.database_id || ""));
-        for (const [name, value] of Object.entries(z.record(z.string(), z.looseObject({})).parse((json.properties || {})))) {
-          const schema = db?.properties[name];
+        const db = databases.get(databaseOf(page));
+        for (const [name, value] of Object.entries(z.record(z.string(), jsonObject).parse((json.properties || {})))) {
+          const schema = db ? jsonMembers(db.properties)[name] : undefined;
           if (!schema) return [400, { code: "validation_error" }];
-          page.properties[name] = propertyValue(schema, value);
+          jsonMembers(page.properties)[name] = propertyValue(requiredMembers(schema), value);
         }
       }
       return [200, page];
@@ -186,13 +201,14 @@ export async function notionMock(token: string) {
     if ((m = /^\/databases\/([0-9a-f-]+)(\/query)?$/.exec(path))) {
       const db = databases.get(bare(m[1]));
       if (!db) return [404, { code: "object_not_found" }];
-      if (m[2]) return [200, list([...pages.values()].filter((p) => bare(p.parent.database_id || "") === bare(db.id)))];
+      const dbId = bare(text.parse(db.id));
+      if (m[2]) return [200, list([...pages.values()].filter((p) => databaseOf(p) === dbId))];
       if (method === "PATCH") {
-        for (const [name, config] of Object.entries(z.record(z.string(), z.looseObject({})).parse((json.properties || {})))) {
+        for (const [name, config] of Object.entries(z.record(z.string(), jsonObject).parse((json.properties || {})))) {
           const property = schemaProperty(name, config);
-          if (property.type === "relation" && !databases.has(bare(property.relation.database_id))) return [400, { code: "validation_error" }];
-          db.properties[name] = property;
-          for (const page of pages.values()) if (bare(page.parent.database_id || "") === bare(db.id)) page.properties[name] = emptyValue(property);
+          if (property.type === "relation" && !databases.has(bare(text.parse(jsonMembers(property.relation).database_id)))) return [400, { code: "validation_error" }];
+          jsonMembers(db.properties)[name] = property;
+          for (const page of pages.values()) if (databaseOf(page) === dbId) jsonMembers(page.properties)[name] = emptyValue(property);
         }
       }
       return [200, db];
@@ -201,7 +217,7 @@ export async function notionMock(token: string) {
       const parent = bare(m[1]);
       if (!pages.has(parent) && !blocks.has(parent)) return [404, { code: "object_not_found" }];
       if (method === "PATCH") {
-        const items = z.array(z.looseObject({})).optional().parse(json.children) || [];
+        const items = jsonObjects.optional().parse(json.children) || [];
         if (items.length > 100) return [400, { code: "validation_error" }];
         const results = items.map((item) => storeBlock(parent, item));
         const owner = blocks.get(parent);
@@ -212,7 +228,7 @@ export async function notionMock(token: string) {
     }
     if (method === "POST" && path === "/file_uploads") {
       const id = randomUUID();
-      uploads.set(id, { name: json.filename, mime: json.content_type, parts: [], status: "pending" });
+      uploads.set(id, { name: text.parse(json.filename), mime: text.parse(json.content_type), parts: [], status: "pending" });
       return [200, { object: "file_upload", id, status: "pending" }];
     }
     if (method === "POST" && (m = /^\/file_uploads\/([0-9a-f-]+)\/complete$/.exec(path))) {
@@ -250,7 +266,7 @@ export async function notionMock(token: string) {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     const raw = Buffer.concat(chunks);
-    const send = (status: number, data: Json) => {
+    const send = (status: number, data: JsonValue) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(data));
     };

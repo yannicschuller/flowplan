@@ -26,6 +26,7 @@ import { gitTokenHash, openGit } from "@/modules/platform/sealed-values";
 export { gitSetup } from "./git-setup";
 import { hookJson, issueSyncHosts, requireHookToken, same, str, webhookEvent, webhookProvider } from "./provider-api";
 import type { IssueProvider } from "@/modules/shared/issue-types";
+import { jsonMembers, requiredMembers, type JsonValue } from "@/modules/shared/json-value";
 import { backLinkTarget, gitBackLinkStatus, publicAccess, queueBackLink } from "./git-backlinks";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
@@ -40,24 +41,24 @@ function verify(headers: Headers, body: string, secret: string) {
   return provider && event ? { provider, event } : null;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function items(provider: IssueProvider, event: string, p: any): Item[] {
+function items(provider: IssueProvider, event: string, payload: JsonValue): Item[] {
+  const p = requiredMembers(payload);
   if (event === "push" || event === "Push Hook") {
     const branch = str(p.ref).replace(/^refs\/heads\//, "");
-    const main = str(p.repository?.default_branch || p.project?.default_branch) || "main";
-    return (Array.isArray(p.commits) ? p.commits : []).slice(0, 100).map((c: any) => ({
+    const main = str(jsonMembers(p.repository).default_branch || jsonMembers(p.project).default_branch) || "main";
+    return (Array.isArray(p.commits) ? p.commits : []).slice(0, 100).map(requiredMembers).map((c) => ({
       kind: "commit" as const,
       ref: str(c.id).slice(0, 40),
       title: str(c.message).split("\n")[0].slice(0, 300),
       text: str(c.message),
       url: str(c.url),
-      author: str(c.author?.name || c.author?.username),
+      author: str(jsonMembers(c.author).name || jsonMembers(c.author).username),
       state: branch,
       closes: branch === main,
     }));
   }
   if (provider === "gitlab" && event === "Merge Request Hook") {
-    const mr = p.object_attributes || {};
+    const mr = jsonMembers(p.object_attributes);
     const merged = mr.state === "merged" || mr.action === "merge";
     return [
       {
@@ -66,23 +67,23 @@ function items(provider: IssueProvider, event: string, p: any): Item[] {
         title: str(mr.title).slice(0, 300),
         text: `${str(mr.title)}\n${str(mr.description)}`,
         url: str(mr.url),
-        author: str(p.user?.name || p.user?.username),
+        author: str(jsonMembers(p.user).name || jsonMembers(p.user).username),
         state: merged ? "merged" : str(mr.state) || "opened",
         closes: merged,
       },
     ];
   }
   if (event === "pull_request") {
-    const pr = p.pull_request || {};
+    const pr = jsonMembers(p.pull_request);
     const merged = !!pr.merged;
     return [
       {
         kind: "pr",
         ref: String(pr.number ?? ""),
         title: str(pr.title).slice(0, 300),
-        text: `${str(pr.title)}\n${str(pr.body)}\n${str(pr.head?.ref)}`,
+        text: `${str(pr.title)}\n${str(pr.body)}\n${str(jsonMembers(pr.head).ref)}`,
         url: str(pr.html_url),
-        author: str(pr.user?.login),
+        author: str(jsonMembers(pr.user).login),
         state: merged ? "merged" : str(pr.state) || "open",
         closes: merged,
       },
@@ -90,7 +91,6 @@ function items(provider: IssueProvider, event: string, p: any): Item[] {
   }
   return [];
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // Marks a record done (the database's done rule) as the Git connection.
 async function closeRecord(pageId: string, rowId: string) {
@@ -145,7 +145,7 @@ export async function receiveGitWebhook(token: string, headers: Headers, body: s
   const source = verify(headers, body, git.secret);
   if (!source) throw new HttpError(401, "Signatur ungültig.");
   if (source.event === "ping") return { ok: true, linked: 0, closed: 0 };
-  const payload = hookJson<unknown>(body);
+  const payload = hookJson<JsonValue>(body);
   let linked = 0,
     closed = 0;
   const backLinks = !!(await databaseSettings(db.page_id)).git?.access;

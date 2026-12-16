@@ -18,6 +18,7 @@ import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { privateAddress, safeFetch } from "@/modules/platform/safe-fetch";
 import type { IssueProvider } from "@/modules/shared/issue-types";
+import { jsonMembers, requiredMembers, type JsonValue } from "@/modules/shared/json-value";
 
 const MINUTE = 60_000;
 const PER_PAGE = 50;
@@ -157,7 +158,6 @@ export const issueRateLimited = (status: number, headers: Record<string, string>
 export type Endpoint = ReturnType<typeof issueEndpoint>;
 export type Client = { provider: IssueProvider; endpoint: Endpoint; token: string; repo: string };
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // What every request to the provider sends, with a fixed user agent.
 export function baseHeaders(provider: IssueProvider, agent: string): Record<string, string> {
   return provider === "github"
@@ -173,11 +173,11 @@ export function authHeaders(client: Client): IssueHttpRequest["headers"] {
         : { authorization: `token ${client.token}` };
   return { ...auth, ...baseHeaders(client.provider, "Flowplan-IssueSync") };
 }
-async function call(client: Client, method: string, path: string, body?: z.util.JSONType): Promise<any> {
+async function call(client: Client, method: string, path: string, body?: z.util.JSONType): Promise<JsonValue> {
   return (await request(client, method, path, body)).data;
 }
 // The answer with its headers (Forgejo/Gitea: X-Total-Count, Link).
-async function request(client: Client, method: string, path: string, body?: z.util.JSONType): Promise<{ data: any; headers: Record<string, string> }> {
+async function request(client: Client, method: string, path: string, body?: z.util.JSONType): Promise<{ data: JsonValue; headers: Record<string, string> }> {
   const headers = authHeaders(client);
   if (body !== undefined) headers["content-type"] = "application/json";
   const response = await issueTransport()({
@@ -204,7 +204,7 @@ async function request(client: Client, method: string, path: string, body?: z.ut
 // One authenticated call to a provider's API outside of the issue sync
 // (the back-link comments of the Git connection, git-backlinks.ts):
 // the same transport, address checks and error handling.
-export async function providerCall(provider: IssueProvider, endpoint: Endpoint, token: string, method: string, path: string, body?: z.util.JSONType): Promise<any> {
+export async function providerCall(provider: IssueProvider, endpoint: Endpoint, token: string, method: string, path: string, body?: z.util.JSONType): Promise<JsonValue> {
   return await call({ provider, endpoint, token, repo: "" }, method, path, body);
 }
 
@@ -234,11 +234,14 @@ type GitLabIssueChange = {
   state_event?: "close" | "reopen";
 };
 const providerText = z.string();
-export const str = (v: z.util.JSONType | undefined) => providerText.safeParse(v).data ?? "";
-const issueLabels = (labels: z.util.JSONType | undefined) =>
+export const str = (v: JsonValue | undefined) => providerText.safeParse(v).data ?? "";
+const issueLabels = (labels: JsonValue | undefined) =>
   (Array.isArray(labels) ? labels : []).map((label) => str(z.util.isObject(label) ? label.name : label)).filter(Boolean);
+const assigneesOf = (i: ReturnType<typeof requiredMembers>, name: string) =>
+  (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a) => str(jsonMembers(a)[name])).filter(Boolean);
 
-function githubIssue(i: any): RemoteIssue {
+function githubIssue(answer: JsonValue | undefined): RemoteIssue {
+  const i = requiredMembers(answer);
   return {
     id: String(i.id),
     number: Number(i.number),
@@ -247,14 +250,15 @@ function githubIssue(i: any): RemoteIssue {
     body: str(i.body),
     state: i.state === "closed" ? "closed" : "open",
     labels: issueLabels(i.labels),
-    assignees: (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a: any) => str(a?.login)).filter(Boolean),
-    milestone: i.milestone ? { id: Number(i.milestone.number), due: str(i.milestone.due_on).slice(0, 10) || null } : null,
-    updatedAt: Date.parse(i.updated_at) || 0,
+    assignees: assigneesOf(i, "login"),
+    milestone: i.milestone ? { id: Number(jsonMembers(i.milestone).number), due: str(jsonMembers(i.milestone).due_on).slice(0, 10) || null } : null,
+    updatedAt: Date.parse(String(i.updated_at)) || 0,
     comments: Number(i.comments) || 0,
     pull: !!i.pull_request,
   };
 }
-function gitlabIssue(i: any): RemoteIssue {
+function gitlabIssue(answer: JsonValue | undefined): RemoteIssue {
+  const i = requiredMembers(answer);
   return {
     id: String(i.id),
     number: Number(i.iid),
@@ -263,9 +267,9 @@ function gitlabIssue(i: any): RemoteIssue {
     body: str(i.description),
     state: i.state === "closed" ? "closed" : "open",
     labels: issueLabels(i.labels),
-    assignees: (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a: any) => str(a?.username)).filter(Boolean),
-    milestone: i.milestone ? { id: Number(i.milestone.id), due: str(i.milestone.due_date).slice(0, 10) || null } : null,
-    updatedAt: Date.parse(i.updated_at) || 0,
+    assignees: assigneesOf(i, "username"),
+    milestone: i.milestone ? { id: Number(jsonMembers(i.milestone).id), due: str(jsonMembers(i.milestone).due_date).slice(0, 10) || null } : null,
+    updatedAt: Date.parse(String(i.updated_at)) || 0,
     comments: Number(i.user_notes_count) || 0,
     pull: false,
   };
@@ -273,7 +277,8 @@ function gitlabIssue(i: any): RemoteIssue {
 
 // Forgejo and Gitea (the same API): pull requests are issues too, marked by
 // `pull_request` (and left out by type=issues).
-function forgejoIssue(i: any): RemoteIssue {
+function forgejoIssue(answer: JsonValue | undefined): RemoteIssue {
+  const i = requiredMembers(answer);
   return {
     id: String(i.id),
     number: Number(i.number),
@@ -282,9 +287,9 @@ function forgejoIssue(i: any): RemoteIssue {
     body: str(i.body),
     state: i.state === "closed" ? "closed" : "open",
     labels: issueLabels(i.labels),
-    assignees: (Array.isArray(i.assignees) ? i.assignees : i.assignee ? [i.assignee] : []).map((a: any) => str(a?.login)).filter(Boolean),
-    milestone: i.milestone ? { id: Number(i.milestone.id), due: str(i.milestone.due_on).slice(0, 10) || null } : null,
-    updatedAt: Date.parse(i.updated_at) || 0,
+    assignees: assigneesOf(i, "login"),
+    milestone: i.milestone ? { id: Number(jsonMembers(i.milestone).id), due: str(jsonMembers(i.milestone).due_on).slice(0, 10) || null } : null,
+    updatedAt: Date.parse(String(i.updated_at)) || 0,
     comments: Number(i.comments) || 0,
     pull: !!i.pull_request,
   };
@@ -318,7 +323,8 @@ export function issueApi(client: Client) {
       for (const login of change.assignees) {
         if (!userIds.has(login)) {
           const found = await call(client, "GET", `/users?username=${encodeURIComponent(login)}`);
-          userIds.set(login, Array.isArray(found) && found[0]?.id ? Number(found[0].id) : null);
+          const id = Array.isArray(found) ? jsonMembers(found[0]).id : undefined;
+          userIds.set(login, id ? Number(id) : null);
         }
         const uid = userIds.get(login);
         if (uid) ids.push(uid);
@@ -340,7 +346,7 @@ export function issueApi(client: Client) {
   // Forgejo/Gitea lists: `limit` per page, as long as X-Total-Count or the
   // Link header say there is more (a server may allow fewer than asked).
   const pagedList = async (path: string, pages: number) => {
-    const items: any[] = [];
+    const items: JsonValue[] = [];
     for (let page = 1; page <= pages; page++) {
       const { data, headers } = await request(client, "GET", `${path}${path.includes("?") ? "&" : "?"}limit=${PER_PAGE}&page=${page}`);
       const list = Array.isArray(data) ? data : [];
@@ -356,17 +362,17 @@ export function issueApi(client: Client) {
     if (!labelIds) {
       const known = new Map<string, number>();
       try {
-        for (const l of await pagedList(`/orgs/${encodeURIComponent(client.repo.split("/")[0])}/labels`, 5)) if (str(l?.name)) known.set(str(l.name), Number(l.id));
+        for (const l of (await pagedList(`/orgs/${encodeURIComponent(client.repo.split("/")[0])}/labels`, 5)).map(jsonMembers)) if (str(l.name)) known.set(str(l.name), Number(l.id));
       } catch (error) {
         // A person's repository has no organisation (404), or the token may not read it.
         if (error instanceof IssueRateLimit) throw error;
       }
-      for (const l of await pagedList(`${repo}/labels`, 20)) if (str(l?.name)) known.set(str(l.name), Number(l.id));
+      for (const l of (await pagedList(`${repo}/labels`, 20)).map(jsonMembers)) if (str(l.name)) known.set(str(l.name), Number(l.id));
       labelIds = known;
     }
     const ids: number[] = [];
     for (const name of names) {
-      if (!labelIds.has(name)) labelIds.set(name, Number((await call(client, "POST", `${repo}/labels`, { name, color: "#9e9e9e" }))?.id));
+      if (!labelIds.has(name)) labelIds.set(name, Number(jsonMembers(await call(client, "POST", `${repo}/labels`, { name, color: "#9e9e9e" })).id));
       ids.push(labelIds.get(name)!);
     }
     return ids;
@@ -428,7 +434,7 @@ export function issueApi(client: Client) {
   return {
     async verify() {
       const data = await call(client, "GET", repo);
-      return { name: str(gl ? data?.path_with_namespace : data?.full_name) || client.repo };
+      return { name: str(gl ? jsonMembers(data).path_with_namespace : jsonMembers(data).full_name) || client.repo };
     },
     // Issues updated since the cursor, a page at a time, oldest change first.
     async *changed(since: number | null): AsyncGenerator<RemoteIssue[]> {
@@ -472,25 +478,25 @@ export function issueApi(client: Client) {
         ? await pagedList(`${repo}/issues/${number}/comments`, 2)
         : await call(client, "GET", gh ? `${repo}/issues/${number}/comments?per_page=100` : `${repo}/issues/${number}/notes?sort=asc&order_by=created_at&per_page=100`);
       return (Array.isArray(data) ? data : [])
-        .filter((c: any) => !gl || !c.system)
-        .map((c: any) => ({
+        .map(requiredMembers)
+        .filter((c) => !gl || !c.system)
+        .map((c) => ({
           id: String(c.id),
-          author: str(gl ? c.author?.name || c.author?.username : c.user?.login),
+          author: str(gl ? jsonMembers(c.author).name || jsonMembers(c.author).username : jsonMembers(c.user).login),
           body: str(c.body),
           url: gl ? "" : str(c.html_url),
         }));
     },
     async comment(number: number, body: string): Promise<RemoteComment> {
       const c = await call(client, "POST", gl ? `${repo}/issues/${number}/notes` : `${repo}/issues/${number}/comments`, { body });
-      return { id: String(c?.id ?? ""), author: "", body, url: gl ? "" : str(c?.html_url) };
+      return { id: String(jsonMembers(c).id ?? ""), author: "", body, url: gl ? "" : str(jsonMembers(c).html_url) };
     },
     async milestones() {
       const data = fj ? await pagedList(`${repo}/milestones?state=all`, 10) : await call(client, "GET", `${repo}/milestones?${gh ? "state=all&" : ""}per_page=100`);
-      return (Array.isArray(data) ? data : []).map((m: any) => ({ id: Number(gh ? m.number : m.id), due: str(gh || fj ? m.due_on : m.due_date).slice(0, 10) || null }));
+      return (Array.isArray(data) ? data : []).map(requiredMembers).map((m) => ({ id: Number(gh ? m.number : m.id), due: str(gh || fj ? m.due_on : m.due_date).slice(0, 10) || null }));
     },
   };
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 export type IssueApi = ReturnType<typeof issueApi>;
 
 /* ---------- Webhooks ---------- */

@@ -15,10 +15,13 @@ import { isOneOf } from "@/modules/shared/is-one-of";
 // Next.js's HTTP_METHODS (next/dist/server/web/http), in its order.
 export const HTTP_METHODS = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE", "PATCH"] as const;
 export type HttpMethod = (typeof HTTP_METHODS)[number];
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- every handler declares its own params
-export type RouteHandler = (request: any, context: any) => Response | Promise<Response>;
-export type RouteModule = Partial<Record<HttpMethod, RouteHandler>>;
 export type RouteParams = Record<string, string | string[]>;
+export type RouteContext = { params: Promise<RouteParams> };
+// Every handler declares its own request and params (NextRequest, `{ params: Promise<{ id: string }> }`):
+// a method's parameters are checked both ways, so each fits the table.
+type RouteHandlerMethod = { handle(request: Request, context: RouteContext): Response | Promise<Response> };
+export type RouteHandler = RouteHandlerMethod["handle"];
+export type RouteModule = Partial<Record<HttpMethod, RouteHandler>>;
 
 type Segment =
   | { kind: 0; name: string } // static

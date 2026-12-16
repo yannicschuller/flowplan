@@ -39,13 +39,27 @@ async function tokenFor(user: Identity, scope: "read" | "write") {
   return (await identityFromApiToken(`Bearer ${token}`))!;
 }
 const { call, list } = mcpClient(handleMcpMessage);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Json = any;
-const ok = async (user: Identity, name: string, args: McpArguments): Promise<Json> => {
+const ok = async (user: Identity, name: string, args: McpArguments): Promise<z.JSONType> => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, false);
   return JSON.parse(answer.text.replace(/^\[Flowplan content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, ""));
 };
+const fieldsAnswer = z.record(z.string(), z.json());
+const idAnswer = z.object({ id: z.string() });
+const viewAnswer = z.object({
+  view: z.object({
+    id: z.string(),
+    type: z.string(),
+    groupBy: z.string().optional(),
+    properties: z.json().optional(),
+    filterGroup: z.object({ join: z.string() }).optional(),
+    settings: z.object({ checklist: z.json().optional() }).optional(),
+    sorts: z.json().optional(),
+  }),
+});
+const queryAnswer = z.object({ views: z.array(fieldsAnswer) });
+const spaceAnswer = z.object({ spaceId: z.string() }).catchall(z.json());
+const recordAnswer = z.object({ documentRevision: z.json() }).catchall(z.json());
 const refused = async (user: Identity, name: string, args: McpArguments, pattern?: RegExp) => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, true, `${name} should be refused`);
@@ -93,7 +107,7 @@ test("#919: record links keep their record through read_page and update_page", a
   const db = await createPage(wid, teamSpace, ana.id, "Dienste", "database");
   const { id: record } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "AdGuard Home" } }));
   const markdown = `- [AdGuard Home](</#page=${db}&row=${record}>)\n- [Ganz](</#page=${db}&row=${record}&full=1>)\n- [Datenbank](</#page=${db}>)`;
-  const created = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Links", markdown });
+  const created = idAnswer.parse(await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Links", markdown }));
   const read = await call(benWrite, "read_page", { pageId: created.id });
   assert.equal(read.error, false);
   assert.ok(read.parts[0].includes(`#page=${db}&row=${record})`) || read.parts[0].includes(`#page=${db}&row=${record}>)`));
@@ -116,32 +130,36 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   const props = await fields(db);
   const select = props.find((f) => f.type === "select")!;
   const date = props.find((f) => f.type === "date")!;
-  const board = await ok(benWrite, "set_view", { databaseId: db, name: "Nach Status", type: "board", groupBy: select.name, position: 1 });
+  const board = viewAnswer.parse(await ok(benWrite, "set_view", { databaseId: db, name: "Nach Status", type: "board", groupBy: select.name, position: 1 }));
   assert.equal(board.view.type, "board");
   assert.equal(board.view.groupBy, select.name);
   assert.equal((await views(db))[0].id, board.view.id);
   assert.equal((await views(db))[0].groupBy, select.id);
-  const cal = await ok(benWrite, "set_view", {
-    databaseId: db,
-    name: "Woche",
-    type: "calendar",
-    dateProperty: date.name,
-    settings: { calendar: { mode: "week", weekStart: "monday" } },
-    default: true,
-  });
+  const cal = viewAnswer.parse(
+    await ok(benWrite, "set_view", {
+      databaseId: db,
+      name: "Woche",
+      type: "calendar",
+      dateProperty: date.name,
+      settings: { calendar: { mode: "week", weekStart: "monday" } },
+      default: true,
+    }),
+  );
   const storedCal = (await views(db)).find((v) => v.id === cal.view.id)!;
   assert.equal(storedCal.dateField, date.id);
   assert.equal(storedCal.calendar?.mode, "week");
   assert.equal(storedCal.default, true);
   // Filters, a filter group, sorts and the visible properties.
-  const changed = await ok(benWrite, "set_view", {
-    databaseId: db,
-    view: "Nach Status",
-    filters: [{ property: date.name, op: "in_relative", value: "this_week" }, { property: select.name, op: "any_of", values: [select.options![0]] }],
-    sorts: [{ property: date.name, direction: "desc" }],
-    properties: [props[0].name, date.name],
-    settings: { hideEmptyGroups: true },
-  });
+  const changed = viewAnswer.parse(
+    await ok(benWrite, "set_view", {
+      databaseId: db,
+      view: "Nach Status",
+      filters: [{ property: date.name, op: "in_relative", value: "this_week" }, { property: select.name, op: "any_of", values: [select.options![0]] }],
+      sorts: [{ property: date.name, direction: "desc" }],
+      properties: [props[0].name, date.name],
+      settings: { hideEmptyGroups: true },
+    }),
+  );
   const storedBoard = (await views(db)).find((v) => v.id === board.view.id)!;
   assert.equal(storedBoard.filters.length, 2);
   assert.equal(storedBoard.filters[0].field, date.id);
@@ -150,12 +168,14 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   assert.deepEqual(changed.view.properties, [props[0].name, date.name]);
   assert.ok(storedBoard.hiddenFields!.includes(select.id));
   assert.equal(storedBoard.groupSettings?.hideEmpty, true);
-  const grouped = await ok(benWrite, "set_view", {
-    databaseId: db,
-    view: board.view.id,
-    filterGroup: { join: "or", rules: [{ property: select.name, op: "eq", value: select.options![0] }, { join: "and", rules: [{ property: date.name, op: "empty" }] }] },
-  });
-  assert.equal(grouped.view.filterGroup.join, "or");
+  const grouped = viewAnswer.parse(
+    await ok(benWrite, "set_view", {
+      databaseId: db,
+      view: board.view.id,
+      filterGroup: { join: "or", rules: [{ property: select.name, op: "eq", value: select.options![0] }, { join: "and", rules: [{ property: date.name, op: "empty" }] }] },
+    }),
+  );
+  assert.equal(grouped.view.filterGroup?.join, "or");
   assert.equal((await views(db)).find((v) => v.id === board.view.id)!.filters.length, 0);
   // read_page and query_database list the views with their settings.
   const read = await call(benWrite, "read_page", { pageId: db });
@@ -164,10 +184,10 @@ test("#921: set_view creates a board grouped by a select property and a calendar
   }), 1);
   assert.equal(facts.views.find((v) => v.id === board.view.id)!.groupBy, select.name);
   assert.equal(facts.views.find((v) => v.id === cal.view.id)!.dateProperty, date.name);
-  const queried = await ok(benWrite, "query_database", { databaseId: db });
-  assert.equal(queried.views.find((v: { id: string }) => v.id === cal.view.id).type, "calendar");
+  const queried = queryAnswer.parse(await ok(benWrite, "query_database", { databaseId: db }));
+  assert.equal(queried.views.find((v) => v.id === cal.view.id)?.type, "calendar");
   // Delete: the records stay; the last view cannot go.
-  const deleted = await ok(benWrite, "set_view", { databaseId: db, view: "woche", delete: true });
+  const deleted = z.object({ deleted: z.object({ name: z.string() }) }).parse(await ok(benWrite, "set_view", { databaseId: db, view: "woche", delete: true }));
   assert.equal(deleted.deleted.name, "Woche");
   assert.equal((await views(db)).some((v) => v.id === cal.view.id), false);
   for (const v of (await views(db)).slice(1)) await ok(benWrite, "set_view", { databaseId: db, view: v.id, delete: true });
@@ -185,26 +205,28 @@ test("#921: set_view explains what is wrong", async () => {
   await refused(benWrite, "set_view", { databaseId: db, type: "board", settings: { calendar: { mode: "week" } } }, /calendar/);
   await refused(benWrite, "set_view", { databaseId: db, view: "Gibt es nicht", name: "x" }, /(Vorhanden|Its views)/);
   // A calendar needs a date property.
-  const plain = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Ohne Datum", kind: "database", properties: [{ name: "Ort", type: "text" }] });
+  const plain = idAnswer.parse(await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Ohne Datum", kind: "database", properties: [{ name: "Ort", type: "text" }] }));
   await refused(benWrite, "set_view", { databaseId: plain.id, type: "calendar" }, /(Datumseigenschaft|date property)/);
 });
 
 test("#1050: set_view makes a checklist of a task database, grouped by a select, with small properties", async () => {
-  const shop = await ok(benWrite, "create_page", {
-    workspaceId: wid,
-    spaceId: teamSpace,
-    title: "Einkauf",
-    kind: "database",
-    properties: [
-      { name: "Erledigt", type: "checkbox" },
-      { name: "Gang", type: "select", options: ["Obst", "Milch"] },
-      { name: "Menge", type: "text" },
-      { name: "Tags", type: "multiselect", options: ["a"] },
-    ],
-  });
-  const list = await ok(benWrite, "set_view", { databaseId: shop.id, name: "Liste", type: "checklist", groupBy: "Gang", settings: { checklist: { meta: ["Menge"], completed: "end" } } });
+  const shop = idAnswer.parse(
+    await ok(benWrite, "create_page", {
+      workspaceId: wid,
+      spaceId: teamSpace,
+      title: "Einkauf",
+      kind: "database",
+      properties: [
+        { name: "Erledigt", type: "checkbox" },
+        { name: "Gang", type: "select", options: ["Obst", "Milch"] },
+        { name: "Menge", type: "text" },
+        { name: "Tags", type: "multiselect", options: ["a"] },
+      ],
+    }),
+  );
+  const list = viewAnswer.parse(await ok(benWrite, "set_view", { databaseId: shop.id, name: "Liste", type: "checklist", groupBy: "Gang", settings: { checklist: { meta: ["Menge"], completed: "end" } } }));
   assert.equal(list.view.type, "checklist");
-  assert.deepEqual(list.view.settings.checklist, { meta: ["Menge"], completed: "end" });
+  assert.deepEqual(list.view.settings?.checklist, { meta: ["Menge"], completed: "end" });
   const props = await fields(shop.id);
   const stored = (await views(shop.id)).find((v) => v.id === list.view.id)!;
   assert.equal(stored.groupBy, props.find((f) => f.name === "Gang")!.id);
@@ -212,7 +234,7 @@ test("#1050: set_view makes a checklist of a task database, grouped by a select,
   // Only a select groups it; only task databases get one.
   await refused(benWrite, "set_view", { databaseId: shop.id, view: "Liste", groupBy: "Tags" }, /(Auswahl-Eigenschaft|select property)/);
   await refused(benWrite, "set_view", { databaseId: shop.id, type: "board", settings: { checklist: { completed: "end" } } }, /checklist/);
-  const notes = await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Notizen", kind: "database", properties: [{ name: "Ort", type: "text" }] });
+  const notes = idAnswer.parse(await ok(benWrite, "create_page", { workspaceId: wid, spaceId: teamSpace, title: "Notizen", kind: "database", properties: [{ name: "Ort", type: "text" }] }));
   await refused(benWrite, "set_view", { databaseId: notes.id, type: "checklist" }, /(Erledigt-Eigenschaft|done property)/);
 });
 
@@ -238,9 +260,9 @@ test("#921: rights – viewers, read tokens, locked and encrypted databases; hid
     JSON.stringify([{ ...first, filters: [{ field: "salary", op: "gt", value: "1000" }] }, ...stored.views.slice(1)]),
     db,
   );
-  const listed = await ok(benWrite, "query_database", { databaseId: db });
-  const shown = listed.views.find((v: { id: string }) => v.id === first.id);
-  assert.equal(shown.hiddenConditions, 1);
+  const listed = queryAnswer.parse(await ok(benWrite, "query_database", { databaseId: db }));
+  const shown = listed.views.find((v) => v.id === first.id);
+  assert.equal(shown?.hiddenConditions, 1);
   assert.equal(JSON.stringify(shown).includes("1000"), false);
   await refused(benWrite, "set_view", { databaseId: db, view: first.id, filters: [{ property: "Gehalt", op: "gt", value: "5" }] }, /Gehalt/);
   const status = (await fields(db)).find((f) => f.type === "select")!;
@@ -248,12 +270,13 @@ test("#921: rights – viewers, read tokens, locked and encrypted databases; hid
   const after = (await views(db)).find((v) => v.id === first.id)!;
   assert.deepEqual(after.filters.map((f) => f.field).sort(), [status.id, "salary"].sort());
   // Ana sees and changes it.
-  const ana_ = await ok(anaWrite, "query_database", { databaseId: db });
-  assert.ok(ana_.views.find((v: { id: string }) => v.id === first.id).filters.some((f: { property: string }) => f.property === "Gehalt"));
+  const ana_ = queryAnswer.parse(await ok(anaWrite, "query_database", { databaseId: db }));
+  const anaFilters = z.object({ filters: z.array(z.object({ property: z.string().optional() })) }).parse(ana_.views.find((v) => v.id === first.id)).filters;
+  assert.ok(anaFilters.some((f) => f.property === "Gehalt"));
 });
 
 test("#922: create_space and update_space with the rights of the space dialogs", async () => {
-  const created = await ok(benWrite, "create_space", { workspaceId: wid, name: "Wiki", icon: "📚", library: true });
+  const created = spaceAnswer.parse(await ok(benWrite, "create_space", { workspaceId: wid, name: "Wiki", icon: "📚", library: true }));
   const row = (await one<{ name: string; icon: string; library: number; visibility: string; owner_id: string }>("SELECT * FROM spaces WHERE id=?", created.spaceId))!;
   assert.equal(row.name, "Wiki");
   assert.equal(row.icon, "📚");
@@ -264,11 +287,11 @@ test("#922: create_space and update_space with the rights of the space dialogs",
   // Pages go in at once.
   await ok(benWrite, "create_page", { workspaceId: wid, spaceId: created.spaceId, title: "Start" });
   // A private sub-space.
-  const sub = await ok(benWrite, "create_space", { workspaceId: wid, name: "Archiv", parentId: created.spaceId, private: true });
+  const sub = spaceAnswer.parse(await ok(benWrite, "create_space", { workspaceId: wid, name: "Archiv", parentId: created.spaceId, private: true }));
   assert.equal(sub.parentId, created.spaceId);
   assert.equal(sub.private, true);
   // Changed by its manager: name, icon, library; who sees it stays.
-  const changed = await ok(benWrite, "update_space", { spaceId: sub.spaceId, name: "Altes Archiv", icon: "🗄️", library: true });
+  const changed = fieldsAnswer.parse(await ok(benWrite, "update_space", { spaceId: sub.spaceId, name: "Altes Archiv", icon: "🗄️", library: true }));
   assert.equal(changed.name, "Altes Archiv");
   assert.equal(changed.private, true);
   assert.equal(changed.library, true);
@@ -290,10 +313,10 @@ test("#925: update_record replaces one section of the record's document and refu
   const db = await createPage(wid, teamSpace, ana.id, "Notizen", "database");
   const { id: record } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Eintrag" } }));
   await ok(benWrite, "update_record", { databaseId: db, recordId: record, document: "# Ziele\n\nAlt\n\n# Notizen\n\nErste\n\n# Notizen\n\nZweite" });
-  const read = await ok(benWrite, "get_record", { databaseId: db, recordId: record });
-  assert.deepEqual(read.headings.map((h: { text: string }) => h.text), ["Ziele", "Notizen", "Notizen"]);
+  const read = recordAnswer.parse(await ok(benWrite, "get_record", { databaseId: db, recordId: record }));
+  assert.deepEqual(z.array(z.object({ text: z.string() })).parse(read.headings).map((h) => h.text), ["Ziele", "Notizen", "Notizen"]);
   assert.equal(z.util.getParsedType(read.documentRevision), "string");
-  const written = await ok(benWrite, "update_record", { databaseId: db, recordId: record, document: "Neu", section: "Ziele", revision: read.documentRevision });
+  const written = recordAnswer.parse(await ok(benWrite, "update_record", { databaseId: db, recordId: record, document: "Neu", section: "Ziele", revision: read.documentRevision }));
   assert.notEqual(written.documentRevision, read.documentRevision);
   let html = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", record))!.html;
   assert.ok(html.includes("Neu") && !html.includes("Alt") && html.includes("Erste"), html);
@@ -309,16 +332,16 @@ test("#925: update_record replaces one section of the record's document and refu
   await refused(benWrite, "update_record", { databaseId: db, recordId: record, properties: {}, revision: "x" }, /document/);
   // A record that was never opened has a revision too, and it holds.
   const { id: fresh } = createdResult(await command(ana, { action: "row.create", pageId: db, cells: { title: "Frisch" } }));
-  const freshRead = await ok(benWrite, "get_record", { databaseId: db, recordId: fresh });
+  const freshRead = recordAnswer.parse(await ok(benWrite, "get_record", { databaseId: db, recordId: fresh }));
   await ok(benWrite, "update_record", { databaseId: db, recordId: fresh, document: "# A\n\nB", revision: freshRead.documentRevision });
   // Rights: viewers, read tokens, locked databases.
-  const now = await ok(benWrite, "get_record", { databaseId: db, recordId: record });
+  const now = recordAnswer.parse(await ok(benWrite, "get_record", { databaseId: db, recordId: record }));
   await refused(cleoWrite, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele" });
   await refused(benRead, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele" }, /only read/);
   await run("UPDATE pages SET locked=1 WHERE id=?", db);
   await refused(benWrite, "update_record", { databaseId: db, recordId: record, document: "x", section: "Ziele", revision: now.documentRevision }, /locked|gesperrt/);
   await run("UPDATE pages SET locked=0 WHERE id=?", db);
-  assert.equal((await ok(benWrite, "get_record", { databaseId: db, recordId: record })).documentRevision, now.documentRevision);
+  assert.equal(recordAnswer.parse(await ok(benWrite, "get_record", { databaseId: db, recordId: record })).documentRevision, now.documentRevision);
 });
 
 test("#1105: set_view takes a select sort's order (options or name) and shows it", async () => {
@@ -326,18 +349,20 @@ test("#1105: set_view takes a select sort's order (options or name) and shows it
   const props = await fields(db);
   const select = props.find((f) => f.type === "select")!;
   const date = props.find((f) => f.type === "date")!;
-  const byName = await ok(benWrite, "set_view", {
-    databaseId: db,
-    name: "Alphabetisch",
-    type: "table",
-    sorts: [{ property: select.name, direction: "asc", by: "name" }, { property: date.name, direction: "desc", by: "name" }],
-  });
+  const byName = viewAnswer.parse(
+    await ok(benWrite, "set_view", {
+      databaseId: db,
+      name: "Alphabetisch",
+      type: "table",
+      sorts: [{ property: select.name, direction: "asc", by: "name" }, { property: date.name, direction: "desc", by: "name" }],
+    }),
+  );
   const stored = (await views(db)).find((v) => v.id === byName.view.id)!;
   // `by` only for selects and multi-selects.
   assert.deepEqual(stored.sorts, [{ field: select.id, direction: "asc", by: "name" }, { field: date.id, direction: "desc" }]);
   assert.deepEqual(byName.view.sorts, [{ property: select.name, direction: "asc", by: "name" }, { property: date.name, direction: "desc" }]);
   // Without `by`: the options' order (stored as no `by`, shown as "options").
-  const byOptions = await ok(benWrite, "set_view", { databaseId: db, view: byName.view.id, sorts: [{ property: select.name, direction: "desc" }] });
+  const byOptions = viewAnswer.parse(await ok(benWrite, "set_view", { databaseId: db, view: byName.view.id, sorts: [{ property: select.name, direction: "desc" }] }));
   assert.deepEqual((await views(db)).find((v) => v.id === byName.view.id)!.sorts, [{ field: select.id, direction: "desc" }]);
   assert.deepEqual(byOptions.view.sorts, [{ property: select.name, direction: "desc", by: "options" }]);
   await refused(benWrite, "set_view", { databaseId: db, view: byName.view.id, sorts: [{ property: select.name, direction: "asc", by: "random" }] });

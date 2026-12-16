@@ -29,8 +29,7 @@ const wid = await createWorkspace(owner.id, "Zeit");
 const sid = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "viewer");
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async <Input extends { action: string }>(user: Identity, body: Input): Promise<any> => await command(user, body);
+const act = async <Input extends { action: string }>(user: Identity, body: Input) => await command(user, body);
 
 async function makeDatabase(title: string, fields: Field[], views?: View[]) {
   const pageId = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: sid, kind: "database", title })).id;

@@ -1448,7 +1448,7 @@
       "to": [
         "tests/mcp-structure.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers)."
     },
     {
       "from": "tests/mcp-whiteboard.test.ts",
@@ -1664,7 +1664,7 @@
       "to": [
         "tests/page-archive.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 67baafe73 refactor(documents): page owners and reviews, the content manager's page list, the bibliography and the rescue of unsent changes use the Drizzle query builder. Remove the redundant cast through unknown for the Bootstrap result while retaining the target type. Use a guarded spread to include the parent page ID only when supplied. Require a string action in page-archive act input while preserving fields for page.archive, page.unarchive, pages.bulk and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Advance the test clock by the original 1100 ms twice to separate child and parent timestamps and use the inferred bootstrap result for the overlay."
+      "note": "Fork-added tests or assertions (upstream's stay): 67baafe73 refactor(documents): page owners and reviews, the content manager's page list, the bibliography and the rescue of unsent changes use the Drizzle query builder. Remove the redundant cast through unknown for the Bootstrap result while retaining the target type. Use a guarded spread to include the parent page ID only when supplied. Require a string action in page-archive act input while preserving fields for page.archive, page.unarchive, pages.bulk and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Advance the test clock by the original 1100 ms twice to separate child and parent timestamps and use the inferred bootstrap result for the overlay. act returns the command's answer without any; archive, unarchive, bulk and review answers are read with zod."
     },
     {
       "from": "tests/page-blocks.test.ts",
@@ -12322,7 +12322,7 @@
       "to": [
         "tests/git-backlinks.test.ts"
       ],
-      "note": "Untangle: the transport and its types are imported from provider-api.ts; the comment texts are literal (not renderComment); the slow provider is held on a promise instead of timed; the deleted-comment and the log tests set up their own pull request and failure. Require a string action in git-backlinks act input while preserving fields for row.create, git.token, git.setup and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate comment and setup results, type provider payloads and retain raw log scanning and the 10 ms request poll."
+      "note": "Untangle: the transport and its types are imported from provider-api.ts; the comment texts are literal (not renderComment); the slow provider is held on a promise instead of timed; the deleted-comment and the log tests set up their own pull request and failure. Require a string action in git-backlinks act input while preserving fields for row.create, git.token, git.setup and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate comment and setup results, type provider payloads and retain raw log scanning and the 10 ms request poll. act returns the command's answer without any; git.token and git.setup answers are read with zod."
     },
     {
       "from": "modules/editor-kit/ui/issue-links-store.tsx",
@@ -35698,7 +35698,7 @@
       "to": [
         "tests/api-routes.test.ts"
       ],
-      "note": "Compare all handlers to the pre-migration route order and 177 matching fixtures, retaining explicit method, Allow and fallback checks without framework internals. Type each local method fixture as an optional response factory so HEAD fallback, allow headers and response text use the actual handlers."
+      "note": "Compare all handlers to the pre-migration route order and 177 matching fixtures, retaining explicit method, Allow and fallback checks without framework internals. Type each local method fixture as an optional response factory so HEAD fallback, allow headers and response text use the actual handlers. The handlers get a Request and { params } (RouteHandler has no any)."
     },
     {
       "from": "tests/app-passkey.test.ts",
@@ -41489,7 +41489,7 @@
       "to": [
         "tests/time-targets.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in time-targets act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Type time rows and validate target and focus data while keeping private record exclusions."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Require a string action in time-targets act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Type time rows and validate target and focus data while keeping private record exclusions. act returns the command's answer without any."
     },
     {
       "from": "tests/timeline-unschedule.test.ts",
@@ -43344,7 +43344,7 @@
       "to": [
         "tests/home-stats-access.test.ts"
       ],
-      "note": "Use a guarded spread to include optional status access settings. Require a string action in home-stats-access act input while preserving fields for page.create, database.update, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type the owner-only field restriction and validate the stats widget count for each reader."
+      "note": "Use a guarded spread to include optional status access settings. Require a string action in home-stats-access act input while preserving fields for page.create, database.update, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type the owner-only field restriction and validate the stats widget count for each reader. act returns the command's answer without any; created record ids are read with createdResult."
     },
     {
       "from": "tests/import-zip-1088.test.ts",
@@ -44532,7 +44532,7 @@
       "to": [
         "tests/study-export-access.test.ts"
       ],
-      "note": "Require a string action in study-export-access act input while preserving fields for row.create, row.access, study.queue and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type export access fixtures."
+      "note": "Require a string action in study-export-access act input while preserving fields for row.create, row.access, study.queue and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type export access fixtures. act returns the command's answer without any; record ids are read with createdResult, the queue and history answers with zod."
     },
     {
       "from": "tests/study-phase5.test.ts",
@@ -44572,7 +44572,7 @@
       "to": [
         "tests/time-week.test.ts"
       ],
-      "note": "Require a string action in time-week act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate numeric stats and focus fields before checking week and day totals."
+      "note": "Require a string action in time-week act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate numeric stats and focus fields before checking week and day totals. act returns the command's answer without any."
     },
     {
       "from": "tests/timeline.test.ts",
@@ -89093,6 +89093,88 @@
         "scripts/flake-report.mjs"
       ],
       "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/issues/issue-sync.ts",
+      "names": [
+        "call",
+        "request",
+        "providerCall",
+        "githubIssue",
+        "gitlabIssue",
+        "forgejoIssue",
+        "issueApi"
+      ],
+      "to": [
+        "modules/issues/provider-api.ts"
+      ],
+      "note": "No any: the provider's answers are JsonValue; members are read with jsonMembers (as `?.` reads them), requiredMembers (null fails as `.` does) and Array.isArray, the same values and the same failures."
+    },
+    {
+      "from": "modules/issues/issue-preview.ts",
+      "names": [
+        "githubPreview",
+        "gitlabPreview",
+        "forgejoPreview",
+        "Attempt",
+        "attempt"
+      ],
+      "to": [
+        "modules/issues/issue-preview.ts"
+      ],
+      "note": "No any: the provider's answer is JsonValue and its members are read with jsonMembers (as `?.` reads them), the same values."
+    },
+    {
+      "from": "modules/issues/git-integration.ts",
+      "names": [
+        "items",
+        "receiveGitWebhook"
+      ],
+      "to": [
+        "modules/issues/git-integration.ts"
+      ],
+      "note": "No any: the webhook payload is JsonValue; members are read with jsonMembers (as `?.` and `|| {}` read them) and requiredMembers (a null payload or commit fails as `.` does), the same items."
+    },
+    {
+      "from": "modules/issues/git-backlinks.ts",
+      "names": [
+        "backLinkTarget",
+        "deliver"
+      ],
+      "to": [
+        "modules/issues/git-backlinks.ts"
+      ],
+      "note": "No any: the webhook payload and the provider's answer are JsonValue, read with jsonMembers (as `?.` reads them), the same target and comment id."
+    },
+    {
+      "from": "modules/import-export/tracker-import.ts",
+      "names": [
+        "parseTrello"
+      ],
+      "to": [
+        "modules/import-export/tracker-import.ts"
+      ],
+      "note": "No any: the Trello export is JsonValue; members are read with jsonMembers (`?.`), requiredMembers (null fails as `.` does), optionalList (`x || []` with a list method) and iteratedItems (`for … of x || []`, spread), the same draft and the same failures."
+    },
+    {
+      "from": "modules/whiteboards/whiteboard-private-mode.ts",
+      "names": [
+        "ItemsMap"
+      ],
+      "to": [
+        "modules/whiteboards/whiteboard-private-mode.ts"
+      ],
+      "note": "No any: the board's items map is Y.Map<Y.Map<unknown>>, a Y.Map per item, as the callers pass it."
+    },
+    {
+      "from": "modules/platform/api-routes.ts",
+      "names": [
+        "RouteHandler"
+      ],
+      "to": [
+        "modules/platform/api-routes.ts"
+      ],
+      "note": "No any: a handler takes a Request and a RouteContext ({ params: Promise<RouteParams> }), typed as a method so that each handler's own request and params types fit."
     }
   ]
 }

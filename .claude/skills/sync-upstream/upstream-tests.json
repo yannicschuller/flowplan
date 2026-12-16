@@ -2149,7 +2149,7 @@
     },
     "tests/api-routes.test.ts": {
       "upstream": "5f7cc1a195c7de1de618bbe20bfdebd9a3003ba3",
-      "fork": "885e2c28087462e4be6fefe09f5d468fca69f905"
+      "fork": "0ebe156b80f6a726e99e3ade0647d925b8ce5809"
     },
     "tests/app-back.test.ts": {
       "upstream": "44de2016c5e3b044d26ea21c9f2a27f8e2faff5c",
@@ -5929,7 +5929,7 @@
     },
     "tests/git-backlinks.test.ts": {
       "upstream": "d7c8b81bd301472d718c339f0e351148cf40b3cc",
-      "fork": "892206e8727e3ac33a262a0873ec48aa035871d1"
+      "fork": "42a6a4c4a99fa3b593e6bde7899f57e272143d2b"
     },
     "tests/git-integration.test.ts": {
       "upstream": "6a30503d624d0dbba324799d0239fbc023f6565b",
@@ -6097,7 +6097,7 @@
     },
     "tests/home-stats-access.test.ts": {
       "upstream": "7f5537120fdfcb0e950aeb0833e012124cbf88b0",
-      "fork": "cd1bb5aebae50cf3b93a75760b27d2a4f39f09e6"
+      "fork": "d92f8a15c6ad7c709326186ddc9bc651143f4eae"
     },
     "tests/home-tasks-widget.test.ts": {
       "upstream": "78eba370123fa1ef1f2497a3d59553be85f5cc1a",
@@ -6609,7 +6609,7 @@
     },
     "tests/mcp-structure.test.ts": {
       "upstream": "eee244ef9e430968b5d8207c11e98950ed5d24bb",
-      "fork": "d6b1b1ee0461d234f26883aecb56190d9735e6fc"
+      "fork": "1714d621363de5fb263a81a63ba5f41f5aca0145"
     },
     "tests/mcp-text-colors.test.ts": {
       "upstream": "8d9ed7fddbd09ddb9efa7984b4163fb0df9c923b",
@@ -7025,7 +7025,7 @@
     },
     "tests/page-archive.test.ts": {
       "upstream": "866a1d10eb38a92f0d92bee0a641eb8b171e05d4",
-      "fork": "f7f28497d694f751346cf6617d014f38008176e9"
+      "fork": "ee04ef975e2481a9209c7e9c066cb71691dd7fbd"
     },
     "tests/page-blocks.test.ts": {
       "upstream": "6ad68506d7a6e100ab9acdb0efc126a100c12b19",
@@ -7885,7 +7885,7 @@
     },
     "tests/study-export-access.test.ts": {
       "upstream": "60ebed2e2b0b003505855564dfdf79ee3b5e7345",
-      "fork": "aed3e2a164eb450ba4350df296ca0481a9706ed9"
+      "fork": "ab1a57b30f2a07791c8bbd5791ffbc4f76956e43"
     },
     "tests/study-hidden-filter.test.ts": {
       "upstream": "60bf5e0d55a6b1ef436a9a4ccad863162720f359",
@@ -8121,7 +8121,7 @@
     },
     "tests/time-targets.test.ts": {
       "upstream": "4961691d43fcc1d5654415ac37201c22d7fc43ee",
-      "fork": "78ee55b3fbb54c87d3a1a2b4fb1aad9e1839c1a1"
+      "fork": "81dcd8fedf6e76fbb73187d50e8d870a6cc60520"
     },
     "tests/time-tracking.test.ts": {
       "upstream": "d1333c31843db1910fe8842d91c05004c93d0a6b",
@@ -8133,7 +8133,7 @@
     },
     "tests/time-week.test.ts": {
       "upstream": "4075e2a07c9344aa9c1f797adfbf0accb0703f48",
-      "fork": "d89e079cf0a37d199662d7203cc75ca400f603a7"
+      "fork": "030eb6fb02d166a1c641df0e89a16ac1c711bb52"
     },
     "tests/timeline-go-to.test.ts": {
       "upstream": "1df629a76862815a39299671bfa11aa622f2c1f3",

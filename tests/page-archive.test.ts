@@ -1,4 +1,5 @@
 // Archived pages, the content manager and verified pages (#806).
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -30,8 +31,8 @@ const owner = await user("owner"),
 const wid = await createWorkspace(owner.id, "Archive");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async <Input extends { action: string }>(body: Input, who = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who = owner) => await command(who, body);
+const bulkResult = z.object({ count: z.number(), skipped: z.number().optional() });
 const spaceId = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, parentId?: string) =>
   createdResult(await act({ action: "page.create", workspaceId: wid, spaceId, title, ...(!!parentId && { parentId }) })).id;
@@ -49,7 +50,7 @@ const other = await create("Andere Seite");
 
 test("archiving takes the sub-pages along; viewers may not; restoring brings them back together", async () => {
   await assert.rejects(async () => await act({ action: "page.archive", pageId: handbook }, viewer), /Berechtigung/);
-  const archived = await act({ action: "page.archive", pageId: handbook }, editor);
+  const archived = z.object({ archived: z.array(z.string()) }).parse(await act({ action: "page.archive", pageId: handbook }, editor));
   assert.deepEqual(new Set(archived.archived), new Set([handbook, chapter, section]));
   for (const pid of [handbook, chapter, section]) {
     const r = await row(pid);
@@ -64,7 +65,7 @@ test("archiving takes the sub-pages along; viewers may not; restoring brings the
   // An audit entry per command.
   assert.ok(await one("SELECT 1 FROM audit WHERE action='page.archive' AND resource_id=?", handbook));
   await assert.rejects(async () => await act({ action: "page.unarchive", pageId: handbook }, viewer), /Berechtigung/);
-  const restored = await act({ action: "page.unarchive", pageId: handbook });
+  const restored = z.object({ restored: z.array(z.string()) }).parse(await act({ action: "page.unarchive", pageId: handbook }));
   assert.deepEqual(new Set(restored.restored), new Set([handbook, chapter, section]));
   for (const pid of [handbook, chapter, section]) assert.equal((await row(pid)).archived_at, null);
   assert.equal((await row(chapter)).parent_id, handbook);
@@ -137,16 +138,16 @@ test("tasks of archived pages leave My tasks", async () => {
 test("pages.bulk archives a selection page by page, skipping what the person may not change", async () => {
   const locked = await create("Nur für den Besitzer");
   await run("INSERT INTO grants(resource_id,user_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?)", locked, editor.id, "viewer", "page", wid);
-  const result = await act({ action: "pages.bulk", workspaceId: wid, operation: "archive", pageIds: [handbook, chapter, other, locked] }, editor);
+  const result = bulkResult.parse(await act({ action: "pages.bulk", workspaceId: wid, operation: "archive", pageIds: [handbook, chapter, other, locked] }, editor));
   assert.equal(result.count, 2, "handbook (with chapter) and other");
   assert.equal(result.skipped, 1);
   assert.ok((await row(chapter)).archived_at);
   assert.equal((await row(locked)).archived_at, null);
-  const back = await act({ action: "pages.bulk", workspaceId: wid, operation: "unarchive", pageIds: [handbook, other] }, editor);
+  const back = bulkResult.parse(await act({ action: "pages.bulk", workspaceId: wid, operation: "unarchive", pageIds: [handbook, other] }, editor));
   assert.equal(back.count, 2);
   assert.equal((await row(chapter)).archived_at, null);
   // Owner and review date for many pages at once.
-  const set = await act({ action: "pages.bulk", workspaceId: wid, operation: "owner", pageIds: [handbook, other], ownerId: editor.id });
+  const set = bulkResult.parse(await act({ action: "pages.bulk", workspaceId: wid, operation: "owner", pageIds: [handbook, other], ownerId: editor.id }));
   assert.equal(set.count, 2);
   await act({ action: "pages.bulk", workspaceId: wid, operation: "review", pageIds: [handbook, other], reviewAt: day(-3) });
   assert.equal((await one<{ review_at: string }>("SELECT review_at FROM pages WHERE id=?", other))!.review_at, day(-3));
@@ -201,7 +202,7 @@ test("verified pages: the owner's review verifies until the next date, which the
   await act({ action: "page.review", pageId: other, done: true });
   assert.equal((await row(other)).verified_at, null);
   await act({ action: "page.review", pageId: other, reviewAt: day(-1) });
-  const done = await act({ action: "page.review", pageId: other, done: true }, editor);
+  const done = z.object({ verified: z.string() }).parse(await act({ action: "page.review", pageId: other, done: true }, editor));
   assert.equal(done.verified, day(0));
   const verified = await row(other);
   assert.equal(verified.verified_at, day(0));

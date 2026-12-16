@@ -59,7 +59,7 @@ test("methods keep explicit handlers, HEAD falls back to GET, OPTIONS lists Allo
   ];
   for (const [module, allow] of cases) {
     for (const method of ["GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE", "PATCH", "PROPFIND"]) {
-      const actual = await routeMethod(module, method)({}, {});
+      const actual = await routeMethod(module, method)(new Request("http://localhost/api/test"), { params: Promise.resolve({}) });
       const handler = module[method] ?? (method === "HEAD" ? module.GET : undefined);
       const implicitOptions = method === "OPTIONS" && !handler;
       assert.equal(actual.status, handler ? 200 : implicitOptions ? 204 : 405, method);

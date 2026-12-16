@@ -26,8 +26,7 @@ const viewer = await user("hs-viewer");
 const wid = await createWorkspace(owner.id, "Stats");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, viewer.id, "viewer");
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input) => await command(owner, body);
 async function tasks(title: string, statusAccess?: { read: "owners" }) {
   const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title, databaseKind: "empty" })).id;
   const d = await database(pageId);
@@ -51,8 +50,8 @@ const done = async (pageId: string, rowId: string) =>
 
 test("#499: recordsDone leaves out private records and hidden done properties", async () => {
   const open = await tasks("Tasks");
-  const visible = (await act({ action: "row.create", pageId: open, cells: { title: "visible", status: "Offen" } })).id;
-  const hidden = (await act({ action: "row.create", pageId: open, cells: { title: "private", status: "Offen" } })).id;
+  const visible = createdResult(await act({ action: "row.create", pageId: open, cells: { title: "visible", status: "Offen" } })).id;
+  const hidden = createdResult(await act({ action: "row.create", pageId: open, cells: { title: "private", status: "Offen" } })).id;
   await act({ action: "row.access", pageId: open, rowId: hidden, access: "private", grants: [] });
   assert.equal(await recordsDone(viewer), 0);
   await done(open, visible);
@@ -61,7 +60,7 @@ test("#499: recordsDone leaves out private records and hidden done properties", 
   assert.equal(await recordsDone(viewer), 1, "a private record of someone else does not count");
 
   const restricted = await tasks("Hidden status", { read: "owners" });
-  const row = (await act({ action: "row.create", pageId: restricted, cells: { title: "vis", status: "Offen" } })).id;
+  const row = createdResult(await act({ action: "row.create", pageId: restricted, cells: { title: "vis", status: "Offen" } })).id;
   await done(restricted, row);
   assert.equal(await recordsDone(viewer), 1, "a done property the reader may not read does not count");
   // The owner sees all three.

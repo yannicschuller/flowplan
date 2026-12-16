@@ -33,9 +33,8 @@ export const PRIVATE_LIMITS = {
 const ALL = 0x7fffffff;
 
 type Rect = { x: number; y: number; w: number; h: number };
-// The board's "items" map (any value type).
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type ItemsMap = Y.Map<any>;
+// The board's "items" map: a Y.Map per item.
+type ItemsMap = Y.Map<Y.Map<unknown>>;
 type AnchorItem = { type?: unknown; x?: unknown; y?: unknown; w?: unknown; h?: unknown; from?: unknown; to?: unknown };
 type Routing = {
   // The tab's ordinary client id (Yjs may change it; the setter keeps it).

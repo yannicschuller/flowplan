@@ -33,6 +33,7 @@ import { cellText } from "@/modules/shared/cell-text";
 import { ticketId } from "@/modules/database-model/ticket-ids";
 import { IssueRateLimit, ProviderError, issueEndpoint, providerCall, str } from "./provider-api";
 import { ISSUE_PROVIDERS, type IssueProvider } from "@/modules/shared/issue-types";
+import { jsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import { openGitAccess, sealGitAccess } from "@/modules/platform/sealed-values";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
@@ -59,20 +60,24 @@ function serverOf(repoUrl: string, repo: string) {
   const url = repoUrl.replace(/\/+$/, "");
   return url.toLowerCase().endsWith(suffix) ? url.slice(0, -suffix.length) : "";
 }
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export function backLinkTarget(provider: IssueProvider, event: string, p: any): BackLinkTarget | null {
+export function backLinkTarget(provider: IssueProvider, event: string, payload: JsonValue | undefined): BackLinkTarget | null {
+  const p = jsonMembers(payload);
   let target: BackLinkTarget;
   if (provider === "gitlab" && event === "Merge Request Hook") {
-    const repo = str(p?.project?.path_with_namespace);
-    target = { provider, repo, web: serverOf(str(p?.project?.web_url), repo), number: Number(p?.object_attributes?.iid), url: str(p?.object_attributes?.url) };
+    const project = jsonMembers(p.project);
+    const mr = jsonMembers(p.object_attributes);
+    const repo = str(project.path_with_namespace);
+    target = { provider, repo, web: serverOf(str(project.web_url), repo), number: Number(mr.iid), url: str(mr.url) };
   } else if (provider !== "gitlab" && event === "pull_request") {
-    const repo = str(p?.repository?.full_name);
+    const repository = jsonMembers(p.repository);
+    const pr = jsonMembers(p.pull_request);
+    const repo = str(repository.full_name);
     target = {
       provider,
       repo,
-      web: serverOf(str(p?.repository?.html_url), repo),
-      number: Number(p?.pull_request?.number ?? p?.number),
-      url: str(p?.pull_request?.html_url),
+      web: serverOf(str(repository.html_url), repo),
+      number: Number(pr.number ?? p.number),
+      url: str(pr.html_url),
     };
   } else return null;
   if (!REPO.test(target.repo) || target.repo.length > 300 || (target.provider !== "gitlab" && target.repo.split("/").length !== 2)) return null;
@@ -80,7 +85,6 @@ export function backLinkTarget(provider: IssueProvider, event: string, p: any): 
   if (!target.web.startsWith("https://") || !/^https?:\/\//.test(target.url)) return null;
   return target;
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /* ---------- Access token (settings) ---------- */
 
@@ -311,7 +315,7 @@ async function deliver(job: Job, q: Queue) {
     if (!commentId) {
       const { method, path } = paths(target);
       const made = await providerCall(access.provider, endpoint, token, method, path, { body });
-      const id = z.union([z.number(), z.string()]).safeParse(made?.id);
+      const id = z.union([z.number(), z.string()]).safeParse(jsonMembers(made).id);
       commentId = id.success ? String(id.data).slice(0, 64) : "";
       if (!/^\d+$/.test(commentId)) throw new HttpError(502, "Der Git-Anbieter hat keinen Kommentar angelegt.", { service: "git", host: endpoint.api });
     }

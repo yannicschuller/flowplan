@@ -23,6 +23,7 @@ import { markdownToHtml } from "./markdown-import";
 import { ct } from "@/modules/platform/content-locale";
 import type { Field, Identity, Row, Space, View } from "@/modules/shared/types";
 import { forEachAsync } from "@/modules/shared/each-async";
+import { iteratedItems, jsonMembers, optionalList, requiredMembers, type JsonValue } from "@/modules/shared/json-value";
 
 const MAX_ROWS = 5000;
 type Record_ = {
@@ -155,59 +156,78 @@ export function parseJira(csv: string, title = "Jira"): Draft {
 
 /* ---------- Trello ---------- */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export function parseTrello(json: string): Draft {
-  let board: any;
+  let parsed: JsonValue;
   try {
-    board = JSON.parse(json);
+    parsed = JSON.parse(json);
   } catch {
     throw new HttpError(400, "Die Datei ist kein gültiges JSON.");
   }
-  if (!Array.isArray(board?.cards) || !Array.isArray(board?.lists))
+  const board = jsonMembers(parsed);
+  const allCards = board.cards;
+  const allLists = board.lists;
+  if (!Array.isArray(allCards) || !Array.isArray(allLists))
     throw new HttpError(400, "Das sieht nicht nach einem Trello-Export aus (Karten oder Listen fehlen).");
-  const cards = board.cards.filter((c: any) => !c.closed);
+  const cards = allCards.map(requiredMembers).filter((c) => !c.closed);
   if (cards.length > MAX_ROWS) throw new HttpError(413, `Maximal ${MAX_ROWS} Karten je Import.`);
-  const lists = new Map<string, string>(board.lists.filter((l: any) => !l.closed).map((l: any) => [l.id, String(l.name || "")]));
-  const members = new Map<string, string>((board.members || []).map((m: any) => [m.id, String(m.fullName || m.username || "")]));
-  const labelName = (l: any) => String(l.name || l.color || "").trim();
+  const lists = new Map<JsonValue | undefined, string>(
+    allLists
+      .map(requiredMembers)
+      .filter((l) => !l.closed)
+      .map((l) => [l.id, String(l.name || "")]),
+  );
+  const members = new Map<JsonValue | undefined, string>(optionalList(board.members).map(requiredMembers).map((m) => [m.id, String(m.fullName || m.username || "")]));
+  const labelName = (label: JsonValue) => {
+    const l = requiredMembers(label);
+    return String(l.name || l.color || "").trim();
+  };
   const f = {
     title: { id: "title", name: ct("Titel", "Title"), type: "text" },
     status: { id: fieldId(), name: ct("Liste", "List"), type: "select", options: unique([...lists.values()]) },
-    labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(cards.flatMap((c: any) => (c.labels || []).map(labelName))) },
+    labels: { id: fieldId(), name: "Labels", type: "multiselect", options: unique(cards.flatMap((c) => optionalList(c.labels).map(labelName))) },
     assignee: { id: fieldId(), name: ct("Mitglieder", "Members"), type: "text" },
     due: { id: fieldId(), name: ct("Fällig", "Due"), type: "date" },
     done: { id: fieldId(), name: ct("Erledigt", "Done"), type: "checkbox" },
     checklist: { id: fieldId(), name: ct("Checkliste", "Checklist"), type: "checklist" },
   } satisfies Record<string, Field>;
-  const comments = new Map<string, Record_["comments"]>();
-  for (const a of board.actions || [])
-    if (a.type === "commentCard" && a.data?.card?.id)
-      comments.set(a.data.card.id, [
-        ...(comments.get(a.data.card.id) || []),
-        { author: String(a.memberCreator?.fullName || ""), at: day(String(a.date || "")), text: String(a.data.text || "") },
+  const comments = new Map<JsonValue | undefined, Record_["comments"]>();
+  for (const a of iteratedItems(board.actions).map(requiredMembers)) {
+    const data = jsonMembers(a.data);
+    const card = jsonMembers(data.card).id;
+    if (a.type === "commentCard" && card)
+      comments.set(card, [
+        ...(comments.get(card) || []),
+        { author: String(jsonMembers(a.memberCreator).fullName || ""), at: day(String(a.date || "")), text: String(data.text || "") },
       ]);
-  const checklists = new Map<string, any[]>();
-  for (const c of board.checklists || []) checklists.set(c.idCard, [...(checklists.get(c.idCard) || []), ...(c.checkItems || [])]);
-  const records = cards.map((c: any): Record_ => {
-    const attachments = (c.attachments || []).filter((a: any) => /^https?:\/\//.test(String(a.url || "")));
+  }
+  const checklists = new Map<JsonValue | undefined, JsonValue[]>();
+  for (const c of iteratedItems(board.checklists).map(requiredMembers)) checklists.set(c.idCard, [...(checklists.get(c.idCard) || []), ...iteratedItems(c.checkItems)]);
+  const records = cards.map((c): Record_ => {
+    const attachments = optionalList(c.attachments)
+      .map(requiredMembers)
+      .filter((a) => /^https?:\/\//.test(String(a.url || "")));
     const html =
       (c.desc ? markdownToHtml(String(c.desc)) : "") +
       (attachments.length
-        ? `<h3>${escaped(ct("Anhänge", "Attachments"))}</h3><ul>${attachments.map((a: any) => `<li><a href="${escaped(String(a.url))}">${escaped(String(a.name || a.url))}</a></li>`).join("")}</ul>`
+        ? `<h3>${escaped(ct("Anhänge", "Attachments"))}</h3><ul>${attachments.map((a) => `<li><a href="${escaped(String(a.url))}">${escaped(String(a.name || a.url))}</a></li>`).join("")}</ul>`
         : "");
     return {
       key: String(c.idShort ?? ""),
       cells: {
         title: String(c.name || ""),
         [f.status.id]: lists.get(c.idList) || "",
-        [f.labels.id]: unique((c.labels || []).map(labelName)),
-        [f.assignee.id]: (c.idMembers || []).map((m: string) => members.get(m)).filter(Boolean).join(", "),
+        [f.labels.id]: unique(optionalList(c.labels).map(labelName)),
+        [f.assignee.id]: optionalList(c.idMembers)
+          .map((m) => members.get(m))
+          .filter(Boolean)
+          .join(", "),
         [f.due.id]: c.due ? day(String(c.due)) : "",
         [f.done.id]: !!c.dueComplete,
         [f.checklist.id]: (checklists.get(c.id) || [])
           .slice(0, 100)
-          .map((i: any) => ({ text: String(i.name || "").slice(0, 500), done: i.state === "complete" }))
-          .filter((i: { text: string }) => i.text),
+          .map(requiredMembers)
+          .map((i) => ({ text: String(i.name || "").slice(0, 500), done: i.state === "complete" }))
+          .filter((i) => i.text),
       },
       html,
       comments: (comments.get(c.id) || []).reverse(),
@@ -215,7 +235,6 @@ export function parseTrello(json: string): Draft {
   });
   return finish(String(board.name || "Trello"), Object.values(f), records, f.status, f.assignee);
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 function finish(title: string, fields: Field[], records: Record_[], status: Field, assignee: Field, parent?: Field): Draft {
   const views: View[] = [

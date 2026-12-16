@@ -32,8 +32,7 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("tw-owner");
 const wid = await createWorkspace(owner.id, "Week");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input) => await command(owner, body);
 const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tasks" })).id;
 await act({
   action: "database.update",

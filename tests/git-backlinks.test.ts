@@ -80,8 +80,7 @@ async function user(name: string): Promise<Identity> {
 const owner = await user("owner");
 const wid = await createWorkspace(owner.id, "Dev"),
   boot = await bootstrap(owner, wid);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async <Input extends { action: string }>(body: Input): Promise<any> => await command(owner, body);
+const act = async <Input extends { action: string }>(body: Input) => await command(owner, body);
 async function ticketDatabase(title: string, prefix: string) {
   const pageId = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   await act({
@@ -154,8 +153,9 @@ test("without an access token nothing is sent", async () => {
 test("the token is sealed, bound to its server and never returned", async () => {
   await assert.rejects(act({ action: "git.token", pageId, provider: "gitlab", baseUrl: "https://git.evil.example", token: "x" }), /nicht freigegeben/);
   const saved = await act({ action: "git.token", pageId, provider: "github", baseUrl: "", token: TOKENS[0] });
-  assert.deepEqual(saved.access.provider, "github");
-  assert.equal(saved.access.web, "https://github.com");
+  const { access } = z.object({ access: z.object({ provider: z.string(), web: z.string() }) }).parse(saved);
+  assert.deepEqual(access.provider, "github");
+  assert.equal(access.web, "https://github.com");
   const raw = (await one<{ settings: string }>("SELECT settings FROM databases WHERE page_id=?", pageId))!.settings;
   assert.ok(!raw.includes(TOKENS[0]), "stored sealed");
   assert.match(raw, /"sealed":"fps1:/);
@@ -163,7 +163,7 @@ test("the token is sealed, bound to its server and never returned", async () => 
   assert.ok(!JSON.stringify(await config()).includes(TOKENS[0]));
   assert.ok(!JSON.stringify(await database(pageId)).includes(TOKENS[0]));
   // A new address and secret keep the token.
-  const renewed = await act({ action: "git.setup", pageId });
+  const renewed = z.object({ token: z.string(), secret: z.string() }).parse(await act({ action: "git.setup", pageId }));
   web.token = renewed.token;
   web.secret = renewed.secret;
   assert.equal((await config()).access?.web, "https://github.com");

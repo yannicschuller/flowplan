@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity, Field } from "../modules/shared/types";
-import type { JsonValue } from "../modules/shared/json-value";
+import { jsonMembers, parsedJson, type JsonMembers, type JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-notion-export-"));
 const { one, run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -103,7 +103,19 @@ const archive = archiveSchema.parse(JSON.parse(zip.get("flowplan.json")!.toStrin
 const result = await exportToNotion(TOKEN, mock.rootId, archive, { ...options, fileData: (fileId) => zip.get(`files/${fileId}`) });
 
 const byTitle = (name: string) => [...mock.pages.values()].find((p) => mock.titleOf(p) === name);
-const databaseNamed = (name: string) => [...mock.databases.values()].find((d) => d.title.map((t: { plain_text: string }) => t.plain_text).join("") === name);
+const plainTexts = z.array(z.object({ plain_text: z.string() }));
+const databaseNamed = (name: string) => [...mock.databases.values()].find((d) => plainTexts.parse(d.title).map((t) => t.plain_text).join("") === name);
+const idOf = (item: JsonMembers | undefined) => z.string().parse(item?.id);
+const titleIn = (block: JsonMembers, kind: "child_page" | "child_database") => z.object({ title: z.string() }).optional().parse(block[kind])?.title;
+const richTextIn = (block: JsonMembers, kind: string) =>
+  z.object({ rich_text: z.array(z.object({ plain_text: z.string(), href: z.string().nullable(), annotations: z.object({ bold: z.boolean() }) })) }).parse(block[kind]).rich_text;
+const recordValues = z.object({
+  Status: z.object({ select: z.object({ name: z.string() }) }),
+  Tags: z.object({ multi_select: z.array(z.object({ name: z.string() })) }),
+  Due: z.object({ date: z.object({ start: z.string() }) }),
+  Done: z.object({ checkbox: z.boolean() }),
+  Budget: z.object({ number: z.number() }),
+});
 
 test("the export creates the page tree below the chosen page", () => {
   assert.equal(result.databases, 2);
@@ -111,32 +123,32 @@ test("the export creates the page tree below the chosen page", () => {
   assert.equal(result.files, 1);
   const root = mock.childrenOf(mock.rootId);
   assert.equal(root.length, 1);
-  assert.match(root[0].child_page.title, /^Pilot workspace \(Flowplan \d{4}-\d{2}-\d{2}\)$/);
+  assert.match(titleIn(root[0], "child_page") ?? "", /^Pilot workspace \(Flowplan \d{4}-\d{2}-\d{2}\)$/);
   const guidePage = byTitle("Guide")!;
-  const kids = mock.childrenOf(guidePage.id).filter((b) => b.type === "child_page" || b.type === "child_database");
+  const kids = mock.childrenOf(idOf(guidePage)).filter((b) => b.type === "child_page" || b.type === "child_database");
   assert.deepEqual(
-    kids.map((b) => b.child_page?.title || b.child_database?.title).sort(),
+    kids.map((b) => titleIn(b, "child_page") || titleIn(b, "child_database")).sort(),
     ["Child page", "Projects", "Tasks"],
   );
 });
 
 test("document blocks keep their kind, marks and links", () => {
-  const blocks = mock.childrenOf(byTitle("Guide")!.id).filter((b) => b.type !== "child_page" && b.type !== "child_database");
+  const blocks = mock.childrenOf(idOf(byTitle("Guide"))).filter((b) => b.type !== "child_page" && b.type !== "child_database");
   assert.deepEqual(
     blocks.map((b) => b.type),
     ["heading_1", "paragraph", "bulleted_list_item", "bulleted_list_item", "numbered_list_item", "numbered_list_item", "to_do", "to_do", "code", "quote", "table", "image", "divider", "paragraph"],
   );
-  const paragraph = blocks[1].paragraph.rich_text;
-  assert.ok(paragraph.some((t: { annotations: { bold: boolean }; plain_text: string }) => t.annotations.bold && t.plain_text === "bold"));
-  assert.ok(paragraph.some((t: { href: string }) => t.href === "https://example.com"));
+  const paragraph = richTextIn(blocks[1], "paragraph");
+  assert.ok(paragraph.some((t) => t.annotations.bold && t.plain_text === "bold"));
+  assert.ok(paragraph.some((t) => t.href === "https://example.com"));
   // The link to another page points at its Notion page.
   const childPage = byTitle("Child page")!;
-  assert.ok(paragraph.some((t: { href: string }) => t.href === `https://www.notion.so/${childPage.id.replaceAll("-", "")}`));
-  assert.equal(mock.childrenOf(blocks[2].id)[0].bulleted_list_item.rich_text[0].plain_text, "Nested");
-  assert.deepEqual(blocks.filter((b) => b.type === "to_do").map((b) => b.to_do.checked), [true, false]);
-  assert.equal(blocks[8].code.language, "typescript");
-  assert.equal(blocks[10].table.has_column_header, true);
-  assert.equal(mock.childrenOf(blocks[10].id).length, 2);
+  assert.ok(paragraph.some((t) => t.href === `https://www.notion.so/${idOf(childPage).replaceAll("-", "")}`));
+  assert.equal(richTextIn(mock.childrenOf(idOf(blocks[2]))[0], "bulleted_list_item")[0].plain_text, "Nested");
+  assert.deepEqual(blocks.filter((b) => b.type === "to_do").map((b) => z.object({ checked: z.boolean() }).parse(b.to_do).checked), [true, false]);
+  assert.equal(z.object({ language: z.string() }).parse(blocks[8].code).language, "typescript");
+  assert.equal(z.object({ has_column_header: z.boolean() }).parse(blocks[10].table).has_column_header, true);
+  assert.equal(mock.childrenOf(idOf(blocks[10])).length, 2);
   assert.deepEqual([...mock.uploads.values()][0].data, png);
 });
 
@@ -145,17 +157,18 @@ test("databases get typed properties, records their values and relations", () =>
   const types = Object.fromEntries(Object.values(z.record(z.string(), z.looseObject({ name: z.string(), type: z.string() })).parse(db.properties)).map((p) => [p.name, p.type]));
   assert.deepEqual(types, { [title.name]: "title", Status: "select", Tags: "multi_select", Due: "date", Done: "checkbox", Budget: "number", Site: "url" });
   assert.ok(result.notes.some((n) => n.kind === "property" && /Score – formula/.test(n.detail)));
-  const site = [...mock.pages.values()].find((p) => p.parent.database_id === db.id && mock.titleOf(p) === "Website")!;
-  assert.equal(site.properties.Status.select.name, "Running");
-  assert.deepEqual(site.properties.Tags.multi_select.map((o: { name: string }) => o.name), ["Web", "Mobile"]);
-  assert.equal(site.properties.Due.date.start, "2026-12-24");
-  assert.equal(site.properties.Done.checkbox, true);
-  assert.equal(site.properties.Budget.number, 1200);
-  assert.equal(mock.childrenOf(site.id).find((b) => b.type !== "child_page")!.type, "heading_2");
-  const design = [...mock.pages.values()].find((p) => mock.titleOf(p) === "Design")!;
-  assert.deepEqual(design.properties.Project.relation, [{ id: site.id }]);
+  const site = [...mock.pages.values()].find((p) => jsonMembers(p.parent).database_id === db.id && mock.titleOf(p) === "Website");
+  const values = recordValues.parse(site?.properties);
+  assert.equal(values.Status.select.name, "Running");
+  assert.deepEqual(values.Tags.multi_select.map((o) => o.name), ["Web", "Mobile"]);
+  assert.equal(values.Due.date.start, "2026-12-24");
+  assert.equal(values.Done.checkbox, true);
+  assert.equal(values.Budget.number, 1200);
+  assert.equal(mock.childrenOf(idOf(site)).find((b) => b.type !== "child_page")!.type, "heading_2");
+  const design = [...mock.pages.values()].find((p) => mock.titleOf(p) === "Design");
+  assert.deepEqual(z.object({ Project: z.object({ relation: z.array(parsedJson) }) }).parse(design?.properties).Project.relation, [{ id: idOf(site) }]);
   // A page below a record sits below the record's Notion page.
-  assert.deepEqual(mock.childrenOf(site.id).filter((b) => b.type === "child_page").map((b) => b.child_page.title), ["Meeting notes"]);
+  assert.deepEqual(mock.childrenOf(idOf(site)).filter((b) => b.type === "child_page").map((b) => titleIn(b, "child_page")), ["Meeting notes"]);
 });
 
 test("what went to Notion comes back through the Notion import", async () => {

@@ -3,6 +3,7 @@
 // hidden from the person, the Anki media leave out files of others' private
 // records and trashed files, and the optimiser's groups and workload
 // simulation count only cards of records the person may see.
+import { z } from "zod";
 import type { StudySettings } from "../modules/shared/study-schema";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -32,8 +33,8 @@ const wid = await createWorkspace(owner.id, "Study access");
 const boot = await bootstrap(owner, wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, reader.id, "viewer");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, editor.id, "editor");
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const act = async <Input extends { action: string }>(who: Identity, body: Input): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(who: Identity, body: Input) => await command(who, body);
+const studyHistory = z.object({ groups: z.array(z.object({ key: z.string(), cards: z.number() })), deck: z.object({ newCards: z.number() }) });
 async function deck(title: string, fields: Field[], settings: Pick<StudySettings, "version" | "front" | "back" | "tags" | "subdeck">) {
   const pageId = createdResult(await act(owner, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title })).id;
   const db = await database(pageId);
@@ -105,10 +106,10 @@ test("#497: the Anki export leaves out files of others' private records and tras
   const privateFile = await file("PRIVBYTES-98765", owner.id);
   const trashedFile = await file("TRASHBYTES-11111", editor.id, true);
   const ownFile = await file("OWNBYTES-22222", editor.id);
-  const priv = await act(owner, { action: "row.create", pageId, cells: { title: "owner private" } });
+  const priv = createdResult(await act(owner, { action: "row.create", pageId, cells: { title: "owner private" } }));
   await run("UPDATE rows SET content=? WHERE id=?", `<p>s</p><img src="/api/files/${privateFile}">`, priv.id);
   await act(owner, { action: "row.access", pageId, rowId: priv.id, access: "private", grants: [] });
-  const mine = await act(editor, { action: "row.create", pageId, cells: { title: "editor card" } });
+  const mine = createdResult(await act(editor, { action: "row.create", pageId, cells: { title: "editor card" } }));
   await run(
     "UPDATE rows SET content=? WHERE id=?",
     `<p>a</p><img src="/api/files/${privateFile}"><img src="/api/files/${trashedFile}"><img src="/api/files/${ownFile}">`,
@@ -135,19 +136,17 @@ test("#498: history groups and the workload simulation count only visible record
   );
   await act(owner, { action: "row.create", pageId, cells: { title: "open1", back: "x", sub: "Open" } });
   for (let i = 0; i < 2; i++) {
-    const r = await act(owner, { action: "row.create", pageId, cells: { title: `h${i}`, back: "y", sub: "Hidden" } });
+    const r = createdResult(await act(owner, { action: "row.create", pageId, cells: { title: `h${i}`, back: "y", sub: "Hidden" } }));
     await act(owner, { action: "row.access", pageId, rowId: r.id, access: "private", grants: [] });
   }
-  const queue = await act(reader, { action: "study.queue", pageId, zone: "UTC" });
+  const queue = z.object({ total: z.number() }).parse(await act(reader, { action: "study.queue", pageId, zone: "UTC" }));
   assert.equal(queue.total, 1);
-  const history = await act(reader, { action: "study.history", pageId, zone: "UTC" });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  assert.deepEqual(history.groups.map((g: any) => [g.key, g.cards]), [["subdeck:Open", 1]]);
+  const history = studyHistory.parse(await act(reader, { action: "study.history", pageId, zone: "UTC" }));
+  assert.deepEqual(history.groups.map((g) => [g.key, g.cards]), [["subdeck:Open", 1]]);
   assert.equal(history.deck.newCards, 1);
   await assert.rejects(act(reader, { action: "study.history", pageId, zone: "UTC", group: "subdeck:Hidden" }), (e: { status?: number }) => e.status === 404);
   // The owner sees all three.
-  const own = await act(owner, { action: "study.history", pageId, zone: "UTC" });
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  assert.deepEqual(own.groups.map((g: any) => [g.key, g.cards]), [["subdeck:Hidden", 2], ["subdeck:Open", 1]]);
+  const own = studyHistory.parse(await act(owner, { action: "study.history", pageId, zone: "UTC" }));
+  assert.deepEqual(own.groups.map((g) => [g.key, g.cards]), [["subdeck:Hidden", 2], ["subdeck:Open", 1]]);
   assert.equal(own.deck.newCards, 3);
 });

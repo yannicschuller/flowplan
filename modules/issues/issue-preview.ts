@@ -27,6 +27,7 @@ import { errorMessage } from "@/modules/platform/error-message";
 import { allow } from "@/modules/platform/action-limits";
 import { baseHeaders, str as providerString, issueEndpoint, issueRateLimited, issueSyncHosts, issueTransport, type Endpoint } from "./provider-api";
 import { issueReadCredentials, issueServersOf, type IssueReadCredential } from "./issue-connections";
+import { jsonMembers, type JsonValue } from "@/modules/shared/json-value";
 import { MAX_PREVIEW_URLS, type IssuePreview, type IssuePreviewResult, type IssueLabel, type IssueProvider } from "@/modules/shared/issue-types";
 import { parseIssueUrl, type IssueLinkKind, type IssueLinkRef } from "@/modules/shared/issue-link-url";
 import type { Identity } from "@/modules/shared/types";
@@ -81,8 +82,7 @@ export function plainExcerpt(markdown: string, max = EXCERPT) {
 
 /* ---------- The providers' answers ---------- */
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type PreviewField = z.util.JSONType | undefined;
+type PreviewField = JsonValue | undefined;
 const str = (v: PreviewField, max = 300) => providerString(v).slice(0, max);
 const color = (v: PreviewField) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(providerString(v).trim());
@@ -100,51 +100,55 @@ const date = (v: PreviewField) => {
 type Mapped = Omit<IssuePreview, "url" | "provider" | "host" | "repo">;
 
 // GitHub's issues API answers pull requests too (with `pull_request`).
-export function githubPreview(i: any): Mapped {
-  const pull = !!i?.pull_request;
-  const merged = pull && !!i.pull_request?.merged_at;
-  const closed = i?.state === "closed";
+export function githubPreview(answer: PreviewField): Mapped {
+  const i = jsonMembers(answer);
+  const pull = !!i.pull_request;
+  const merged = pull && !!jsonMembers(i.pull_request).merged_at;
+  const closed = i.state === "closed";
   return {
-    number: Number(i?.number) || 0,
+    number: Number(i.number) || 0,
     kind: pull ? "pull" : "issue",
-    state: merged ? "merged" : closed ? "closed" : pull && i?.draft ? "draft" : "open",
-    title: str(i?.title),
-    author: str(i?.user?.login, 100),
-    createdAt: date(i?.created_at),
-    excerpt: plainExcerpt(str(i?.body, 20_000)),
-    labels: labelsOf(i?.labels),
+    state: merged ? "merged" : closed ? "closed" : pull && i.draft ? "draft" : "open",
+    title: str(i.title),
+    author: str(jsonMembers(i.user).login, 100),
+    createdAt: date(i.created_at),
+    excerpt: plainExcerpt(str(i.body, 20_000)),
+    labels: labelsOf(i.labels),
   };
 }
-export function gitlabPreview(i: any, kind: IssueLinkKind): Mapped {
-  const state = str(i?.state, 20);
+export function gitlabPreview(answer: PreviewField, kind: IssueLinkKind): Mapped {
+  const i = jsonMembers(answer);
+  const state = str(i.state, 20);
   return {
-    number: Number(i?.iid) || 0,
+    number: Number(i.iid) || 0,
     kind,
     state:
-      state === "merged" ? "merged" : state === "closed" || state === "locked" ? "closed" : kind === "pull" && (i?.draft || i?.work_in_progress) ? "draft" : "open",
-    title: str(i?.title),
-    author: str(i?.author?.username, 100),
-    createdAt: date(i?.created_at),
-    excerpt: plainExcerpt(str(i?.description, 20_000)),
-    labels: labelsOf(i?.labels),
+      state === "merged" ? "merged" : state === "closed" || state === "locked" ? "closed" : kind === "pull" && (i.draft || i.work_in_progress) ? "draft" : "open",
+    title: str(i.title),
+    author: str(jsonMembers(i.author).username, 100),
+    createdAt: date(i.created_at),
+    excerpt: plainExcerpt(str(i.description, 20_000)),
+    labels: labelsOf(i.labels),
   };
 }
 // Forgejo and Gitea: pull requests are issues with `pull_request`; a draft
 // is marked by `draft` (newer servers) or a "WIP:"/"[WIP]" title.
-export function forgejoPreview(i: any): Mapped {
-  const pull = !!i?.pull_request;
-  const merged = pull && (!!i.pull_request?.merged || !!i.pull_request?.merged_at);
-  const title = str(i?.title);
-  const draft = pull && (!!i.pull_request?.draft || /^\s*(wip:|\[wip\])/i.test(title));
+export function forgejoPreview(answer: PreviewField): Mapped {
+  const i = jsonMembers(answer);
+  const pullRequest = jsonMembers(i.pull_request);
+  const pull = !!i.pull_request;
+  const merged = pull && (!!pullRequest.merged || !!pullRequest.merged_at);
+  const title = str(i.title);
+  const draft = pull && (!!pullRequest.draft || /^\s*(wip:|\[wip\])/i.test(title));
   return {
-    number: Number(i?.number) || 0,
+    number: Number(i.number) || 0,
     kind: pull ? "pull" : "issue",
-    state: merged ? "merged" : i?.state === "closed" ? "closed" : draft ? "draft" : "open",
+    state: merged ? "merged" : i.state === "closed" ? "closed" : draft ? "draft" : "open",
     title,
-    author: str(i?.user?.login, 100),
-    createdAt: date(i?.created_at),
-    excerpt: plainExcerpt(str(i?.body, 20_000)),
-    labels: labelsOf(i?.labels),
+    author: str(jsonMembers(i.user).login, 100),
+    createdAt: date(i.created_at),
+    excerpt: plainExcerpt(str(i.body, 20_000)),
+    labels: labelsOf(i.labels),
   };
 }
 
@@ -155,7 +159,7 @@ const apiPath = (provider: IssueProvider, ref: IssueLinkRef) =>
     ? `/projects/${encodeURIComponent(ref.repo)}/${ref.kind === "pull" ? "merge_requests" : "issues"}/${ref.number}`
     : `/repos/${ref.repo}/issues/${ref.number}`;
 
-type Attempt = { kind: "ok"; data: any } | { kind: "refused" } | { kind: "limited" } | { kind: "failed" };
+type Attempt = { kind: "ok"; data: JsonValue } | { kind: "refused" } | { kind: "limited" } | { kind: "failed" };
 async function attempt(endpoint: Endpoint, path: string, headers: Record<string, string>): Promise<Attempt> {
   try {
     const response = await issueTransport()({
@@ -169,7 +173,7 @@ async function attempt(endpoint: Endpoint, path: string, headers: Record<string,
     if (issueRateLimited(response.status, response.headers)) return { kind: "limited" };
     if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 410) return { kind: "refused" };
     if (response.status < 200 || response.status >= 300) return { kind: "failed" };
-    const data = JSON.parse(response.body || "null");
+    const data: JsonValue = JSON.parse(response.body || "null");
     return z.util.isObject(data) ? { kind: "ok", data } : { kind: "failed" };
   } catch (error) {
     console.warn(`Issue preview: ${new URL(endpoint.api).host} did not answer: ${errorMessage(error) || "Unknown error"}`);
