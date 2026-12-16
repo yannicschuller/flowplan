@@ -5,7 +5,15 @@
    come from the theme tokens, so dark mode follows by itself. */
 .sharing-overview {
   display: grid;
+  /* minmax(0, 1fr): the scrolling kind pills must not widen the column
+     past the phone's width (their min-content is the whole row). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+}
+.sharing-overview > *,
+.sharing-toolbar > *,
+.sharing-toolbar .admin-user-filters {
+  min-width: 0;
 }
 .sharing-overview .setting-rows {
   padding: 0 22px 20px;
