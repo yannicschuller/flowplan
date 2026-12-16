@@ -81174,7 +81174,7 @@
       "to": [
         "tests/pdf-templates.test.ts"
       ],
-      "note": "Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's."
     },
     {
       "from": "tests/browser/pdf-templates.spec.ts",

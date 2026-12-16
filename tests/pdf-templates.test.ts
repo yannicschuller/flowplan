@@ -18,6 +18,8 @@ const { replaceRowDocument } = await import("../modules/document-model/row-docum
 const { templatePdfSource, exportTemplatePdf, previewTemplate, templateDiagnostics, TemplateError } = await import("../modules/import-export/pdf-template-render");
 const { stopTypstChild } = await import("../modules/import-export/typst-pdf");
 const { englishMessage } = await import("../modules/i18n/i18n-errors");
+const { enterContentLocale } = await import("../modules/platform/content-locale");
+enterContentLocale("de");
 
 after(() => stopTypstChild());
 
