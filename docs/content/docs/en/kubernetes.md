@@ -19,7 +19,7 @@ How many pods and how much CPU and memory: see [Sizing](/en/sizing). What the po
 
 ## Requirements {since=0.10.0}
 
-- **Kubernetes 1.23** or newer, **Helm 3**, an ingress controller (ingress-nginx is set up by default) and a certificate for your address (e.g. cert-manager).
+- **Kubernetes 1.23** or newer, **Helm 3.8** or newer (OCI registries) {since=0.15.0}, an ingress controller (ingress-nginx is set up by default) and a certificate for your address (e.g. cert-manager).
 - **One pod:** a block or local volume (`ReadWriteOnce`) – no NFS, SQLite can break on it.
 - **Several pods:** **PostgreSQL 16** or newer, **Redis** (tested with 7, no persistence needed) and an **S3 bucket** (MinIO, Garage, AWS …). The chart does not install any of them – use managed services or their own charts or operators. The PostgreSQL role should own the database but not be a superuser ([Role without superuser rights](/en/postgresql#role-without-superuser-rights)); PostgreSQL's `max_connections` must stay above `replicas × (cluster.poolSize + 3)`.
 
@@ -28,19 +28,21 @@ How many pods and how much CPU and memory: see [Sizing](/en/sizing). What the po
 
 ## Install with Helm {since=0.10.0}
 
-The chart lives in the repository under [`deploy/helm/flowplan`](https://github.com/yannicschuller/flowplan/tree/main/deploy/helm/flowplan); its README describes every value.
+Every release publishes the chart as an OCI artifact on GitHub's registry: `oci://ghcr.io/yannicschuller/charts/flowplan`, with the Flowplan version as the chart version (`--version 0.15.0` installs Flowplan 0.15.0). No repository to clone and no `helm repo add`. {since=0.15.0} The sources are in [`deploy/helm/flowplan`](https://github.com/yannicschuller/flowplan/tree/main/deploy/helm/flowplan); its README describes every value.
 
 ::: tabs
 
 == One pod
 
 ```bash
-git clone https://github.com/yannicschuller/flowplan.git && cd flowplan
 kubectl create namespace flowplan
 kubectl -n flowplan create secret generic flowplan-env \
   --from-literal=FLOWPLAN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-cp deploy/helm/flowplan/values-small.yaml my-values.yaml   # address, host, SMTP, S3
-helm install flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml
+curl -fsSLo my-values.yaml \
+  https://raw.githubusercontent.com/yannicschuller/flowplan/v0.15.0/deploy/helm/flowplan/values-small.yaml
+# set address, host, SMTP, S3 in my-values.yaml
+helm upgrade --install flowplan oci://ghcr.io/yannicschuller/charts/flowplan \
+  --version 0.15.0 -n flowplan -f my-values.yaml
 ```
 
 The chart creates the Secret `flowplan-setup` with a random setup token, keeps it on upgrades and does not delete it on uninstall.
@@ -65,8 +67,11 @@ kubectl -n flowplan create secret generic flowplan-env \
   --from-literal=FLOWPLAN_METRICS_TOKEN="$(openssl rand -hex 24)"
 kubectl -n flowplan create secret generic flowplan-setup \
   --from-literal=FLOWPLAN_SETUP_TOKEN="$(openssl rand -hex 20)"
-cp deploy/helm/flowplan/values-ha.yaml my-values.yaml   # address, hosts, bucket, replicas
-helm install flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml
+curl -fsSLo my-values.yaml \
+  https://raw.githubusercontent.com/yannicschuller/flowplan/v0.15.0/deploy/helm/flowplan/values-ha.yaml
+# set address, hosts, bucket, replicas in my-values.yaml
+helm upgrade --install flowplan oci://ghcr.io/yannicschuller/charts/flowplan \
+  --version 0.15.0 -n flowplan -f my-values.yaml
 ```
 
 Before the pods start, a Job brings the database schema up to this version. A pod is ready once its schema and data steps are done.
@@ -82,6 +87,14 @@ echo "https://flowplan.example.org/register?setup=$(kubectl -n flowplan get secr
 ```
 
 Open the link and create the first account – it administers the instance. Keep a copy of `FLOWPLAN_ENCRYPTION_KEY` apart from the backups: without it, encrypted files and backups cannot be read.
+
+### From the repository instead {since=0.15.0}
+
+Versions before 0.15.0 are not in the registry, and you can also install from a checkout: clone the repository (or a release tag), copy `deploy/helm/flowplan/values-small.yaml` or `values-ha.yaml` to `my-values.yaml` and run `helm upgrade --install flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml`. `helm pull oci://ghcr.io/yannicschuller/charts/flowplan --version 0.15.0 --untar` gives you the packaged chart as a folder.
+
+### GitOps and automatic updates {since=0.15.0}
+
+Since the chart is a versioned artifact, GitOps tools can pin it like any other chart: in Argo CD an Application with the source `oci://ghcr.io/yannicschuller/charts/flowplan` (older versions: repository `ghcr.io/yannicschuller/charts` with OCI turned on, chart `flowplan`) and `targetRevision: 0.15.0`; in Flux a `HelmRepository` of `type: oci` with the URL `oci://ghcr.io/yannicschuller/charts` and a `HelmRelease` for the chart `flowplan`. Renovate finds the chart in these files and proposes a pull request for every new Flowplan version.
 
 ### What the chart sets up
 
@@ -137,7 +150,7 @@ You bring the data into PostgreSQL with the migration tool and the files into th
    ```
 
    `kubectl -n flowplan apply -f migrate.yaml`, then `kubectl -n flowplan logs -f flowplan-migrate`. The last line must read `verified: every table has the same rows`. Delete the pod afterwards. Details and options of the tool: [Switching the database](/en/database-migration).
-8. **Switch to cluster mode:** `helm upgrade flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml` with `cluster.enabled: true` and the same bucket. The PVC is kept – delete it only once the cluster runs and its first backup exists.
+8. **Switch to cluster mode:** `helm upgrade flowplan oci://ghcr.io/yannicschuller/charts/flowplan --version <version> -n flowplan -f my-values.yaml` {since=0.15.0} (or `deploy/helm/flowplan` from a checkout) with `cluster.enabled: true` and the same bucket. The PVC is kept – delete it only once the cluster runs and its first backup exists.
 9. **Check:** sign in, open a page with images, search, and under **Settings → Instance → Monitoring → System** see the pods, the leader and **PostgreSQL**.
 
 :::
@@ -145,9 +158,11 @@ You bring the data into PostgreSQL with the migration tool and the files into th
 ## Updates {since=0.10.0}
 
 ```bash
-git pull
-helm upgrade flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml
+helm upgrade flowplan oci://ghcr.io/yannicschuller/charts/flowplan \
+  --version <new version> -n flowplan -f my-values.yaml
 ```
+
+The chart version is the Flowplan version: raising it updates Flowplan; the [release notes](https://github.com/yannicschuller/flowplan/releases) list what changed. From a checkout: `git pull`, then `helm upgrade flowplan deploy/helm/flowplan -n flowplan -f my-values.yaml`. {since=0.15.0}
 
 With several pods, the schema Job runs first (it only adds, never removes), then the pods are replaced one by one: a new pod only gets requests once it is ready, an old one stops only after that. Browsers of a stopping pod reconnect to another one by themselves. If the Job fails, nothing is replaced – `kubectl -n flowplan logs job/flowplan-schema` says why. Going back with `helm rollback` works: an older version runs on the newer schema.
 
