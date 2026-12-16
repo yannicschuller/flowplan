@@ -10,7 +10,7 @@
 // raised ahead in package.json), exactly where a file written ahead used to
 // be. The files are part of the build (scripts/package-start.mjs copies them
 // into the image), so the server never asks the internet what changed.
-import { errorMessage } from "@/modules/platform/error-message";
+import { errorText, errorMessage } from "@/modules/platform/error-message";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -96,7 +96,7 @@ export function loadFragments(dir = join(RELEASE_NOTES_DIR, UNRELEASED_DIR_NAME)
     try {
       list.push(releaseNoteFragmentSchema.parse(JSON.parse(readFileSync(join(/*turbopackIgnore: true*/ dir, name), "utf8"))));
     } catch (e) {
-      console.warn(`release-notes/${UNRELEASED_DIR_NAME}/${name} is not valid and is left out: ${(e as Error).message}`);
+      console.warn(`release-notes/${UNRELEASED_DIR_NAME}/${name} is not valid and is left out: ${errorText(e)}`);
     }
   }
   return list;

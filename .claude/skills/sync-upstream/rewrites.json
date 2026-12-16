@@ -81921,6 +81921,16 @@
         "modules/ui/ui/clipboard-fallback.tsx"
       ],
       "note": "Keep the client boundary while finding the active element for the legacy copy path."
+    },
+    {
+      "from": "modules/admin/release-notes.ts",
+      "names": [
+        "loadFragments"
+      ],
+      "to": [
+        "modules/admin/release-notes.ts"
+      ],
+      "note": "The fork updates release-notes to use inferred types and checked values at the assertion sites."
     }
   ]
 }
