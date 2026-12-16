@@ -12,7 +12,10 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { onPostgres } from "./helpers/backend";
 import type { Identity } from "../lib/types";
+// Insertion order of audit rows on both backends (rowid is SQLite-only).
+const INSERT_ORDER = onPostgres ? "xmin::text::bigint,ctid" : "rowid";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-webhooks-"));
 process.env.APP_URL = "https://app.example.org";
@@ -120,7 +123,7 @@ test("channel admins create, list, regenerate and revoke; only a hash of the tok
   assert.equal((await newest(c)).deleted, true);
   assert.equal(await status(() => act(olga, { action: "chat.webhook.revoke", webhookId: made.webhook.id })), 404);
   assert.deepEqual((await hooks.listWebhooks(olga, c)).webhooks.map((w) => w.id), [second.webhook.id]);
-  const logged = (await all<{ action: string; resource_id: string }>("SELECT action,resource_id FROM audit WHERE action LIKE 'chat.webhook.%' AND resource_id=? ORDER BY rowid", c)).map((a) => a.action);
+  const logged = (await all<{ action: string; resource_id: string }>(`SELECT action,resource_id FROM audit WHERE action LIKE 'chat.webhook.%' AND resource_id=? ORDER BY created_at,${INSERT_ORDER}`, c)).map((a) => a.action);
   assert.deepEqual(logged, ["chat.webhook.create", "chat.webhook.create", "chat.webhook.regenerate", "chat.webhook.revoke"]);
   // Direct conversations have none.
   const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })).id;
