@@ -30,7 +30,7 @@ const p = (text: string): Json => ({ type: "paragraph", content: [{ type: "text"
 const item = (text: string, children: Json[] = []): Json => ({ type: "taskItem", attrs: { checked: false }, content: [p(text), ...children] });
 const list = (...items: Json[]): Json => ({ type: "taskList", content: items });
 const doc = (...content: Json[]) => schema.nodeFromJSON({ type: "doc", content });
-const shape = (node: PMNode) => {
+const blockOutline = (node: PMNode) => {
   const out: string[] = [];
   node.forEach((child) => out.push(child.type.name === "taskList" ? `list(${itemTexts(child).join(",")})` : `${child.type.name}:${child.textContent}`));
   return out;
@@ -45,26 +45,26 @@ const newList = (text: string) => schema.nodeFromJSON(list(item(text)));
 test("appendBlocks: a task joins the task list the document ends with", () => {
   const out = appendBlocks(doc(p("Intro"), list(item("A"), item("B"))), [newList("C")]);
   assert.equal(out.merged, 1);
-  assert.deepEqual(shape(out.doc), ["paragraph:Intro", "list(A,B,C)"]);
+  assert.deepEqual(blockOutline(out.doc), ["paragraph:Intro", "list(A,B,C)"]);
 });
 
 test("appendBlocks: a new task list when the document does not end with one", () => {
   const out = appendBlocks(doc(list(item("A")), p("Danach")), [newList("C")]);
   assert.equal(out.merged, 0);
-  assert.deepEqual(shape(out.doc), ["list(A)", "paragraph:Danach", "list(C)"]);
+  assert.deepEqual(blockOutline(out.doc), ["list(A)", "paragraph:Danach", "list(C)"]);
   // A bullet list is no task list.
   const bullets = doc({ type: "bulletList", content: [{ type: "listItem", content: [p("x")] }] });
-  assert.deepEqual(shape(appendBlocks(bullets, [newList("C")]).doc), ["bulletList:x", "list(C)"]);
+  assert.deepEqual(blockOutline(appendBlocks(bullets, [newList("C")]).doc), ["bulletList:x", "list(C)"]);
 });
 
 test("appendBlocks: the rest of the capture follows the list", () => {
   const out = appendBlocks(doc(list(item("A"))), [newList("C"), schema.nodeFromJSON(p("Details"))]);
   assert.equal(out.merged, 1);
-  assert.deepEqual(shape(out.doc), ["list(A,C)", "paragraph:Details"]);
+  assert.deepEqual(blockOutline(out.doc), ["list(A,C)", "paragraph:Details"]);
   // Notes (no task first) are appended as they are.
   const note = appendBlocks(doc(list(item("A"))), [schema.nodeFromJSON(p("Notiz"))]);
   assert.equal(note.merged, 0);
-  assert.deepEqual(shape(note.doc), ["list(A)", "paragraph:Notiz"]);
+  assert.deepEqual(blockOutline(note.doc), ["list(A)", "paragraph:Notiz"]);
 });
 
 test("appendBlocks: a nested list – the task becomes a top-level item, not a child's", () => {
@@ -77,30 +77,30 @@ test("appendBlocks: a nested list – the task becomes a top-level item, not a c
 
 test("appendBlocks: an empty document becomes the task list; a list inside a toggle is not at the end", () => {
   const empty = appendBlocks(doc({ type: "paragraph" }), [newList("C")]);
-  assert.deepEqual(shape(empty.doc), ["list(C)"]);
+  assert.deepEqual(blockOutline(empty.doc), ["list(C)"]);
   // A note into an empty document keeps it as it was before (#1111 changes tasks only).
-  assert.deepEqual(shape(appendBlocks(doc({ type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["paragraph:", "paragraph:Notiz"]);
+  assert.deepEqual(blockOutline(appendBlocks(doc({ type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["paragraph:", "paragraph:Notiz"]);
   const toggled = doc({ type: "toggle", content: [p("Zu"), list(item("A"))] } as Json);
   const out = appendBlocks(toggled, [newList("C")]);
   assert.equal(out.merged, 0);
-  assert.deepEqual(shape(out.doc).at(-1), "list(C)");
+  assert.deepEqual(blockOutline(out.doc).at(-1), "list(C)");
   assert.equal(out.doc.childCount, 2);
 });
 
 test("appendBlocks: an editor's empty paragraph after the list (TrailingNode) – the task still joins, the paragraph stays last", () => {
   const out = appendBlocks(doc(p("Intro"), list(item("A")), { type: "paragraph" }), [newList("C"), schema.nodeFromJSON(p("Details"))]);
   assert.equal(out.merged, 1);
-  assert.deepEqual(shape(out.doc), ["paragraph:Intro", "list(A,C)", "paragraph:Details", "paragraph:"]);
+  assert.deepEqual(blockOutline(out.doc), ["paragraph:Intro", "list(A,C)", "paragraph:Details", "paragraph:"]);
   // Only empty paragraphs count so: text after the list starts a new one.
   assert.equal(appendBlocks(doc(list(item("A")), p("Danach"), { type: "paragraph" }), [newList("C")]).merged, 0);
   // A note is appended at the very end, as before.
-  assert.deepEqual(shape(appendBlocks(doc(list(item("A")), { type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["list(A)", "paragraph:", "paragraph:Notiz"]);
-  assert.deepEqual(shape(appendTask(doc(list(item("A")), { type: "paragraph" }), schema, taskItemJson([{ type: "text", text: "B" }]) as never)), ["list(A,B)", "paragraph:"]);
+  assert.deepEqual(blockOutline(appendBlocks(doc(list(item("A")), { type: "paragraph" }), [schema.nodeFromJSON(p("Notiz"))]).doc), ["list(A)", "paragraph:", "paragraph:Notiz"]);
+  assert.deepEqual(blockOutline(appendTask(doc(list(item("A")), { type: "paragraph" }), schema, taskItemJson([{ type: "text", text: "B" }]) as never)), ["list(A,B)", "paragraph:"]);
 });
 
 test("appendTask (My tasks, the widget): the same rule", () => {
   const out = appendTask(doc(list(item("A"))), schema, taskItemJson([{ type: "text", text: "B" }], { due: "2026-12-14" }) as never);
-  assert.deepEqual(shape(out), ["list(A,B)"]);
+  assert.deepEqual(blockOutline(out), ["list(A,B)"]);
   assert.equal(out.child(0).child(1).attrs.due, "2026-12-14");
 });
 
@@ -130,7 +130,7 @@ test("quick capture twice into the same page: one task list with two items, both
   const second = await save({ targetId: pageId, text: "Zweite Aufgabe morgen" });
   assert.equal(first.kind, "append");
   const pm = pmOf(await stored(pageId));
-  assert.deepEqual(shape(pm), ["list(Erste Aufgabe,Zweite Aufgabe)"]);
+  assert.deepEqual(blockOutline(pm), ["list(Erste Aufgabe,Zweite Aufgabe)"]);
   const tomorrow = new Date(`${TODAY}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   assert.deepEqual(await tasksOf(pageId), [`Erste Aufgabe|${TODAY}`, `Zweite Aufgabe|${tomorrow.toISOString().slice(0, 10)}`]);
@@ -139,11 +139,11 @@ test("quick capture twice into the same page: one task list with two items, both
 
   // Undo takes back the second task only, then the first (the list with it).
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...second.undo! })), { undone: true });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste Aufgabe)"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Erste Aufgabe)"]);
   assert.deepEqual(await tasksOf(pageId), [`Erste Aufgabe|${TODAY}`]);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...second.undo! })), { undone: false, reason: "changed" }, "only once");
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...first.undo! })), { undone: true });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["paragraph:"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["paragraph:"]);
   assert.deepEqual(await tasksOf(pageId), []);
 });
 
@@ -151,15 +151,15 @@ test("quick capture: a task with more text, a note in between, undo of a joined 
   const pageId = await page("Mixed");
   await save({ targetId: pageId, text: "Eins" });
   const withBody = await save({ targetId: pageId, text: "Zwei\n\nmit Details" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Eins,Zwei)", "paragraph:mit Details"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Eins,Zwei)", "paragraph:mit Details"]);
   assert.equal(withBody.undo?.blocks, 1);
   // The paragraph after the list: the next task starts a new list.
   await save({ targetId: pageId, text: "Drei" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Eins,Zwei)", "paragraph:mit Details", "list(Drei)"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Eins,Zwei)", "paragraph:mit Details", "list(Drei)"]);
   // A note keeps its place after the list.
   await save({ targetId: pageId, text: "Nur notiert", task: false });
   const four = await save({ targetId: pageId, text: "Vier" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))).slice(-2), ["paragraph:Nur notiert", "list(Vier)"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))).slice(-2), ["paragraph:Nur notiert", "list(Vier)"]);
   assert.equal(four.undo?.blocks, 1, "a list of its own: undone as a block");
   // A joined task ticked off since: kept.
   const five = await save({ targetId: pageId, text: "Fünf" });
@@ -171,7 +171,7 @@ test("quick capture: a task with more text, a note in between, undo of a joined 
   tick.transact(() => updateYFragment(tick, tick.getXmlFragment("default"), next, { mapping: new Map(), isOMark: new Map() }));
   await run("UPDATE documents SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(tick), pageId);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...five.undo! })), { undone: false, reason: "changed" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))).at(-1), "list(Vier,Fünf)");
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))).at(-1), "list(Vier,Fünf)");
 });
 
 test("quick capture with an open editor: undo while the editor's empty paragraph ends the page", async () => {
@@ -185,14 +185,14 @@ test("quick capture with an open editor: undo while the editor's empty paragraph
   );
   await run("UPDATE documents SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(editor), pageId);
   const second = await save({ targetId: pageId, text: "Zweite\n\nmit Details" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste,Zweite)", "paragraph:mit Details", "paragraph:"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Erste,Zweite)", "paragraph:mit Details", "paragraph:"]);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...second.undo! })), { undone: true });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste)", "paragraph:"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Erste)", "paragraph:"]);
   // The editor's paragraph added only after the capture: the same.
   const third = await save({ targetId: pageId, text: "Dritte" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste,Dritte)", "paragraph:"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Erste,Dritte)", "paragraph:"]);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...third.undo! })), { undone: true });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Erste)", "paragraph:"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Erste)", "paragraph:"]);
 });
 
 test("quick capture with an open editor: the joined task merges with the editor's change", async () => {
@@ -229,13 +229,13 @@ test("today's journal: tasks join the day's task list", async () => {
   const pm = pmOf(await stored(a.pageId));
   assert.equal(pm.lastChild?.type.name, "taskList");
   assert.deepEqual(itemTexts(pm.lastChild!).slice(-2), ["Morgens", "Abends"]);
-  assert.equal(shape(pm).filter((s) => s.startsWith("list(")).length, 1);
+  assert.equal(blockOutline(pm).filter((s) => s.startsWith("list(")).length, 1);
 });
 
 test("the mobile capture widget (capture.task): the same rule", async () => {
   const pageId = await page("Widget");
   await en(() => widgetAction(O, { action: "capture.task", targetId: pageId, title: "Eins" }));
   await en(() => widgetAction(O, { action: "capture.task", targetId: pageId, title: "Zwei", due: TODAY }));
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["list(Eins,Zwei)"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["list(Eins,Zwei)"]);
   assert.deepEqual(await tasksOf(pageId), ["Eins|", `Zwei|${TODAY}`]);
 });

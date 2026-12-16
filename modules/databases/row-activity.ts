@@ -65,8 +65,8 @@ export function boundValue(value: JsonValue | undefined): string | null {
     const long = z.string().min(TEXT_MAX + 1).safeParse(v);
     return long.success ? `${long.data.slice(0, TEXT_MAX)}…` : v;
   };
-  const shaped = Array.isArray(value) ? value.slice(0, LIST_MAX).map(cut) : cut(value);
-  const text = JSON.stringify(shaped);
+  const clipped = Array.isArray(value) ? value.slice(0, LIST_MAX).map(cut) : cut(value);
+  const text = JSON.stringify(clipped);
   return text.length <= VALUE_MAX ? text : JSON.stringify(`${cellText(value).slice(0, TEXT_MAX)}…`);
 }
 const empty = (v: JsonValue | undefined) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);

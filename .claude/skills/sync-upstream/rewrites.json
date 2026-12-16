@@ -80697,6 +80697,32 @@
         "modules/workflows/placeholders.ts"
       ],
       "note": "Type parameters that took unknown with their real input (anti-slop/no-unknown-parameters): stored or received JSON as JsonValue, total helpers and guards as generics, request bodies as z.core.$loose input."
+    },
+    {
+      "from": "tests/capture-heading-1122.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-heading-1122.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: helper shape → blockOutline."
+    },
+    {
+      "from": "tests/task-append-1111.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-append-1111.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: helper shape → blockOutline."
+    },
+    {
+      "from": "modules/databases/row-activity.ts",
+      "names": [
+        "boundValue"
+      ],
+      "to": [
+        "modules/databases/row-activity.ts"
+      ],
+      "note": "no-shape-in-symbol-names: the cut value in boundValue is named clipped instead of shaped."
     }
   ]
 }

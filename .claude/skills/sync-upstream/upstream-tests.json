@@ -5067,7 +5067,7 @@
     },
     "tests/capture-heading-1122.test.ts": {
       "upstream": "bfc9a3e4d5a3666e7c85b9f3b3d8ac7ecb6623e1",
-      "fork": "f3c5f15ea50bbc8b382c45184a4aa43f6e6acd23"
+      "fork": "405003578cd22ad56ca8462cf47ac783e1b28626"
     },
     "tests/capture-improve.test.ts": {
       "upstream": "c16df1c0e86b1edb2dd93688c844062fd72fc261",
@@ -7839,7 +7839,7 @@
     },
     "tests/task-append-1111.test.ts": {
       "upstream": "8d12bdd9fe7595c83dd0c24f569594c0e6f50cd6",
-      "fork": "a3bfa963b43083f7c7ab9e66efaa8beb82142a81"
+      "fork": "a2698b11ecca0ff67aada080001b3fcf5055959c"
     },
     "tests/task-assignee.test.ts": {
       "upstream": "3ef879e2b0e4065a8e616a3730b3df8c248e0426",

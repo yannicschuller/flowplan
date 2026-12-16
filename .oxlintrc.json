@@ -527,7 +527,7 @@
     "anti-slop/no-reflect-get": "error",
     "anti-slop/no-removable-effect": "warn",
     "anti-slop/no-runtime-typeof": ["error", { "allowInTypeGuards": true }],
-    "anti-slop/no-shape-in-symbol-names": "warn",
+    "anti-slop/no-shape-in-symbol-names": "error",
     "anti-slop/no-test-doubles": "warn",
     "anti-slop/no-unknown-parameters": "error",
     "anti-slop/no-unknown-returns": "error",
@@ -2584,9 +2584,10 @@
     // no-shape-in-symbol-names off for files whose remaining hits are all drawn
     // geometry (ink shapes, whiteboard shapes, image markup, occlusion masks:
     // the product's own term) or stored/wire names (the `shape` field of saved
-    // ink, boards and masks, AFFiNE's shapeType) that cannot change. Files with
-    // a library name (zod's `.shape`, an icon `Shapes`, React's `shapeRendering`)
-    // stay checked. oxlint.strict.mjs reads this list too (base.overrides).
+    // ink, boards and masks, AFFiNE's shapeType) that cannot change. Library
+    // names (zod's `.shape`, an icon `Shapes`, React's `shapeRendering`) need no
+    // entry: the rule skips them itself. oxlint.strict.mjs reads this list too
+    // (base.overrides).
     {
       "files": [
         "modules/api/demo-content.ts",
@@ -2632,6 +2633,7 @@
         "modules/whiteboards/ui/library-shape.tsx",
         "modules/whiteboards/ui/render.tsx",
         "modules/whiteboards/ui/shape-library.tsx",
+        "modules/whiteboards/ui/whiteboard.tsx",
         "modules/whiteboards/whiteboard-ai.ts",
         "modules/whiteboards/whiteboard-connect.ts",
         "modules/whiteboards/whiteboard-diagram-graph.ts",
