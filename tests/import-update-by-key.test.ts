@@ -10,10 +10,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../modules/shared/types";
+import { z } from "zod";
+import type { Field, Identity, Row } from "../modules/shared/types";
 import { fileKeys, importKey, importPreview, isKeyField, updateCells, type ImportSummary, type MatchAnswer } from "../modules/databases/import-keys";
 import { importInBatches } from "../modules/databases/import-batches";
 import { csvImporter, parseCsvFile } from "../modules/databases/database-csv";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-import-update-"));
 const { all, one, run, id } = await import("../modules/platform/db");
@@ -24,7 +26,7 @@ const { HttpError } = await import("../modules/platform/http-error");
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
 const owner = await user("Owner"),
   editor = await user("Editor"),
@@ -41,8 +43,8 @@ const FIELDS: Field[] = [
   { id: "note", name: "Notiz", type: "text" },
   { id: "paid", name: "Bezahlt", type: "checkbox" },
 ];
-async function orders(records: Record<string, unknown>[] = []) {
-  const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })) as { id: string }).id;
+async function orders(records: Row["cells"][] = []) {
+  const pageId = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Bestellungen", kind: "database" })).id;
   const d = await database(pageId);
   await command(owner, { action: "database.update", pageId, version: d.version, views: d.views, fields: FIELDS });
   if (records.length) await command(owner, { action: "rows.import", pageId, rows: records });
@@ -51,14 +53,28 @@ async function orders(records: Record<string, unknown>[] = []) {
 const byKey = async (pageId: string) =>
   new Map(
     (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", pageId)).map((r) => {
-      const cells = JSON.parse(r.cells) as Record<string, unknown>;
+      const cells: Row["cells"] = JSON.parse(r.cells);
       return [String(cells.title), cells] as const;
     }),
   );
 const count = async (pageId: string) => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", pageId))!.n);
 const refused = async (promise: Promise<unknown>, status: number) =>
-  await assert.rejects(promise, (e: unknown) => e instanceof HttpError && e.status === status);
-type Answer = { imported: number; updated: number; unchanged: number; skipped: ImportSummary["skipped"] };
+  await assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
+const skipped = z.looseObject({
+  duplicateInFile: z.number(),
+  duplicateInDatabase: z.number(),
+  noKey: z.number(),
+  readOnly: z.number(),
+  notAdded: z.number(),
+}) satisfies z.ZodType<ImportSummary["skipped"]>;
+const answerOf = z.looseObject({ imported: z.number(), updated: z.number(), unchanged: z.number(), skipped });
+const matchOf = z.looseObject({
+  matched: z.number(),
+  readOnly: z.number(),
+  ambiguous: z.number(),
+  missing: z.number(),
+  ambiguousKeys: z.array(z.string()),
+}) satisfies z.ZodType<MatchAnswer>;
 
 test("keys: text without formatting, white space trimmed, letter case counts; lists are no key", () => {
   const text: Field = { id: "nr", name: "Nr", type: "text" };
@@ -108,10 +124,10 @@ test("rows.import with match: updates the one record of a key, adds the rest, sk
     { title: "A-4", amount: 40, note: "bleibt" },
   ]);
   // The preview: per unique key of the file.
-  const preview = (await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: ["A-1", "A-3", "A-9", "A-4"] })) as MatchAnswer;
+  const preview = matchOf.parse(await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: ["A-1", "A-3", "A-9", "A-4"] }));
   assert.deepEqual(preview, { matched: 2, readOnly: 0, ambiguous: 1, missing: 1, ambiguousKeys: ["A-3"] });
 
-  const answer = (await command(owner, {
+  const answer = answerOf.extend({ newOptions: z.array(z.looseObject({ options: z.array(z.string()) })) }).parse(await command(owner, {
     action: "rows.import",
     pageId,
     match: { fieldId: "title" },
@@ -131,7 +147,7 @@ test("rows.import with match: updates the one record of a key, adds the rest, sk
       // "Leere Zellen leeren" is on).
       { title: "A-4", note: "" },
     ],
-  })) as Answer & { newOptions: { options: string[] }[] };
+  }));
   assert.equal(answer.imported, 1);
   assert.equal(answer.updated, 2);
   assert.equal(answer.unchanged, 0);
@@ -148,18 +164,18 @@ test("rows.import with match: updates the one record of a key, adds the rest, sk
   assert.equal(await count(pageId), 6);
 
   // The same rows again: nothing changes, nothing is added twice.
-  const again = (await command(owner, { action: "rows.import", pageId, match: { fieldId: "title" }, rows: [{ title: "A-1", status: "versandt", amount: 12 }, { title: "A-9", amount: 90 }] })) as Answer;
+  const again = answerOf.parse(await command(owner, { action: "rows.import", pageId, match: { fieldId: "title" }, rows: [{ title: "A-1", status: "versandt", amount: 12 }, { title: "A-9", amount: 90 }] }));
   assert.deepEqual([again.imported, again.updated, again.unchanged], [0, 0, 2]);
   assert.equal(await count(pageId), 6);
 
   // "Neue hinzufügen" off: rows without a match are left out.
-  const only = (await command(owner, { action: "rows.import", pageId, match: { fieldId: "title", addMissing: false }, rows: [{ title: "A-10", amount: 1 }, { title: "A-1", amount: 13 }] })) as Answer;
+  const only = answerOf.parse(await command(owner, { action: "rows.import", pageId, match: { fieldId: "title", addMissing: false }, rows: [{ title: "A-10", amount: 1 }, { title: "A-1", amount: 13 }] }));
   assert.deepEqual([only.imported, only.updated, only.skipped.notAdded], [0, 1, 1]);
   assert.equal(await count(pageId), 6);
   assert.equal((await byKey(pageId)).get("A-1")!.amount, 13);
 
   // A number property as the key: 7 and "7" are one key.
-  const byNumber = (await command(owner, { action: "rows.import", pageId, match: { fieldId: "amount" }, rows: [{ amount: 90, note: "per Betrag" }] })) as Answer;
+  const byNumber = answerOf.parse(await command(owner, { action: "rows.import", pageId, match: { fieldId: "amount" }, rows: [{ amount: 90, note: "per Betrag" }] }));
   assert.equal(byNumber.updated, 1);
   assert.equal((await byKey(pageId)).get("A-9")!.note, "per Betrag");
 });
@@ -174,13 +190,15 @@ test("what cannot be the key, and what does not go with an update", async () => 
   await refused(command(owner, { action: "rows.import", pageId, match: { fieldId: "title" }, rows: [{ title: "A-1", amount: 5 }, { title: "A-2", amount: "viel" }] }), 400);
   assert.equal((await byKey(pageId)).get("A-1")!.amount, undefined);
   // Content goes only with added records.
-  const answer = (await command(owner, {
-    action: "rows.import",
-    pageId,
-    match: { fieldId: "title" },
-    rows: [{ title: "A-1", note: "x" }, { title: "A-2" }],
-    contents: ["# Nicht hier", "Neu hier"],
-  })) as Answer;
+  const answer = answerOf.parse(
+    await command(owner, {
+      action: "rows.import",
+      pageId,
+      match: { fieldId: "title" },
+      rows: [{ title: "A-1", note: "x" }, { title: "A-2" }],
+      contents: ["# Nicht hier", "Neu hier"],
+    }),
+  );
   assert.deepEqual([answer.updated, answer.imported], [1, 1]);
   const docs = await all<{ cells: string; content: string }>("SELECT cells,content FROM rows WHERE page_id=? ORDER BY position", pageId);
   assert.deepEqual(docs.map((d) => [JSON.parse(d.cells).title, d.content.includes("Neu hier"), d.content.includes("Nicht hier")]), [
@@ -196,22 +214,24 @@ test("permissions: viewers may not; read-only records are skipped, hidden ones a
   await run("UPDATE rows SET access='private' WHERE id=?", await idOf("P-1"));
   await refused(command(viewer, { action: "rows.import", pageId, match: { fieldId: "title" }, rows: [{ title: "E-1", amount: 9 }] }), 403);
   await refused(command(viewer, { action: "rows.import.match", pageId, fieldId: "title", keys: ["E-1"] }), 403);
-  await refused(command({ ...editor, apiScope: "read" } as Identity, { action: "rows.import.match", pageId, fieldId: "title", keys: ["E-1"] }), 403);
+  await refused(command({ ...editor, apiScope: "read" }, { action: "rows.import.match", pageId, fieldId: "title", keys: ["E-1"] }), 403);
 
-  const preview = (await command(editor, { action: "rows.import.match", pageId, fieldId: "title", keys: ["R-1", "P-1", "E-1"] })) as MatchAnswer;
+  const preview = matchOf.parse(await command(editor, { action: "rows.import.match", pageId, fieldId: "title", keys: ["R-1", "P-1", "E-1"] }));
   // The private record is not the editor's to see: it counts as missing.
   assert.deepEqual(preview, { matched: 1, readOnly: 1, ambiguous: 0, missing: 1, ambiguousKeys: [] });
-  const answer = (await command(editor, {
-    action: "rows.import",
-    pageId,
-    match: { fieldId: "title", addMissing: false },
-    rows: [{ title: "R-1", amount: 9 }, { title: "P-1", amount: 9 }, { title: "E-1", amount: 9 }],
-  })) as Answer;
+  const answer = answerOf.parse(
+    await command(editor, {
+      action: "rows.import",
+      pageId,
+      match: { fieldId: "title", addMissing: false },
+      rows: [{ title: "R-1", amount: 9 }, { title: "P-1", amount: 9 }, { title: "E-1", amount: 9 }],
+    }),
+  );
   assert.deepEqual([answer.updated, answer.imported, answer.skipped.readOnly, answer.skipped.notAdded], [1, 0, 1, 1]);
   const rows = await byKey(pageId);
   assert.deepEqual([rows.get("R-1")!.amount, rows.get("P-1")!.amount, rows.get("E-1")!.amount], [1, 2, 9]);
   // The owner sees and may change all three.
-  const own = (await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: ["R-1", "P-1", "E-1"] })) as MatchAnswer;
+  const own = matchOf.parse(await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: ["R-1", "P-1", "E-1"] }));
   assert.equal(own.matched, 3);
 });
 
@@ -230,7 +250,7 @@ test("the activity says import, the database keeps one version before it", async
 test("10,000 rows from a CSV in batches: 9,000 updated, 1,000 added, within the time budget", async () => {
   const start = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `B-${i + 1}`, status: "offen", amount: i + 1, note: `Notiz ${i + 1}` }));
   const pageId = await orders();
-  await importInBatches({ records: start(9_000), send: async (batch) => (await command(owner, { action: "rows.import", pageId, ...batch })) as { imported: number } });
+  await importInBatches({ records: start(9_000), send: async (batch) => z.looseObject({ imported: z.number() }).parse(await command(owner, { action: "rows.import", pageId, ...batch })) });
   assert.equal(await count(pageId), 9_000);
 
   const lines = ["Bestellnummer,Status,Betrag,Notiz"];
@@ -243,13 +263,13 @@ test("10,000 rows from a CSV in batches: 9,000 updated, 1,000 added, within the 
   const records = plan.unique.map((i) => updateCells(mapped[i], parsed.rows[i], fields, "title", false));
 
   const began = Date.now();
-  const preview = (await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: plan.unique.map((i) => plan.keys[i]) })) as MatchAnswer;
+  const preview = matchOf.parse(await command(owner, { action: "rows.import.match", pageId, fieldId: "title", keys: plan.unique.map((i) => plan.keys[i]) }));
   assert.deepEqual([preview.matched, preview.missing], [9_000, 1_000]);
   const seen: number[] = [];
   const outcome = await importInBatches({
     records,
     onProgress: (p) => seen.push(p.done),
-    send: async (batch) => (await command(owner, { action: "rows.import", pageId, ...batch, match: { fieldId: "title" } })) as Answer,
+    send: async (batch) => answerOf.parse(await command(owner, { action: "rows.import", pageId, ...batch, match: { fieldId: "title" } })),
   });
   const took = Date.now() - began;
   assert.equal(outcome.failed, undefined);

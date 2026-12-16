@@ -9,6 +9,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import type { Locale } from "../modules/i18n/i18n";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-capture-reminder-clock-1134-"));
 process.env.FLOWPLAN_OCR = "0";
@@ -21,13 +23,13 @@ const D = await import("../modules/capture/desktop-capture");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Clock Owner", "clock-owner@example.test");
-const O = { id: uid, name: "Clock Owner", email: "clock-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity;
+const O: Identity = { id: uid, name: "Clock Owner", email: "clock-owner@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 const wid = await createWorkspace(O.id, "Clock");
 const sid = (await bootstrap(O, wid)).spaces[0].id;
-const notes = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })) as { id: string }).id;
+const notes = createdResult(await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Notes", kind: "document" })).id;
 const TODAY = "2026-12-14";
-const label = async (text: string, extra: Record<string, unknown> = {}, acceptLanguage?: string, locale = "en") =>
-  (await withContentLocale(locale as "en", () => D.capturePreview(O, { targetId: notes, today: TODAY, locale, task: true, text, ...extra }, acceptLanguage))).chips.find((c) => c.kind === "reminder")?.label;
+const label = async (text: string, extra: { hours24?: boolean } = {}, acceptLanguage?: string, locale: Locale = "en") =>
+  (await withContentLocale(locale, () => D.capturePreview(O, { targetId: notes, today: TODAY, locale, task: true, text, ...extra }, acceptLanguage))).chips.find((c) => c.kind === "reminder")?.label;
 
 test("24 hours chosen: the reminder chip reads 08:00 on an English page, like the date chip", async () => {
   await setUserClock(O, "24");

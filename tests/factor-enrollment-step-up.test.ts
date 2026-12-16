@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
+import { z } from "zod";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-factor-enrollment-"));
 process.env.APP_URL = "https://flowplan.example.test";
 process.env.FLOWPLAN_WORKERS = "0";
@@ -28,8 +29,16 @@ const b64 = (b: Uint8Array | Buffer) => Buffer.from(b).toString("base64url");
 let addresses = 0;
 
 type Jar = Record<string, string>;
+const authAnswer = z.looseObject({
+  error: z.string().optional(),
+  challenge: z.string().optional(),
+  secret: z.string().optional(),
+  url: z.string().optional(),
+  confirm: z.looseObject({ password: z.boolean().optional(), recentOk: z.boolean().optional() }).optional(),
+});
+const scimAnswer = z.looseObject({ id: z.string().optional() });
 // Calls the auth route like a browser: cookies in, Set-Cookie kept.
-async function call(action: string, jar: Jar, body?: unknown) {
+async function call(action: string, jar: Jar, body?: z.JSONType) {
   const cookie = Object.entries(jar).map(([k, v]) => `${k}=${v}`).join("; ");
   const req = new Request(`${ORIGIN}/api/auth/${action}`, {
     method: "POST",
@@ -47,13 +56,14 @@ async function call(action: string, jar: Jar, body?: unknown) {
       }
     },
   });
-  return { status: res.status, json: (await res.json().catch(() => null)) as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: authAnswer.parse(await res.json().catch(() => ({}))) };
 }
 
 // A software authenticator: a P-256 key with the credential ID it is given.
 function softKey(credId = randomBytes(16)) {
   const { publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+  const jwk = publicKey.export({ format: "jwk" });
+  assert.ok(jwk.x && jwk.y);
   const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]]));
   const rpHash = createHash("sha256").update("flowplan.example.test").digest();
   return {
@@ -62,7 +72,7 @@ function softKey(credId = randomBytes(16)) {
       const len = Buffer.alloc(2);
       len.writeUInt16BE(credId.length);
       const authData = Buffer.concat([rpHash, Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), len, credId, Buffer.from(cose)]);
-      const att = isoCBOR.encode(new Map<string, unknown>([["fmt", "none"], ["attStmt", new Map()], ["authData", authData]]) as never);
+      const att = isoCBOR.encode(new Map<string, string | Uint8Array | Map<string, number>>([["fmt", "none"], ["attStmt", new Map<string, number>()], ["authData", authData]]));
       const cdj = Buffer.from(JSON.stringify({ type: "webauthn.create", challenge, origin: ORIGIN, crossOrigin: false }));
       return { id: b64(credId), rawId: b64(credId), type: "public-key", response: { clientDataJSON: b64(cdj), attestationObject: b64(att), transports: ["internal"] }, clientExtensionResults: {} };
     },
@@ -102,18 +112,18 @@ test("a session alone adds no passkey; with the password it does", async () => {
   const jar = await sessionFor(vera);
   const refused = await call("passkey-register-options", jar);
   assert.equal(refused.status, 401);
-  assert.match(refused.json.error, /bestätige|confirm/i);
+  assert.match(refused.json.error!, /bestätige|confirm/i);
   assert.equal(jar.flowplan_webauthn, undefined, "no registration ceremony begins");
   // A wrong password does not help either.
   assert.equal((await call("passkey-register-options", jar, { confirm: { password: "falsches-passwort" } })).status, 401);
   // The listing says how the dialog confirms.
   const listed = await call("passkeys", jar);
-  assert.deepEqual({ password: listed.json.confirm.password, recentOk: listed.json.confirm.recentOk }, { password: true, recentOk: false });
+  assert.deepEqual({ password: listed.json.confirm?.password, recentOk: listed.json.confirm?.recentOk }, { password: true, recentOk: false });
   // Confirmed with the password: the ceremony runs as before.
   const options = await call("passkey-register-options", jar, { confirm: { password: PASSWORD } });
   assert.equal(options.status, 200);
   const key = softKey();
-  assert.equal((await call("passkey-register", jar, { response: key.register(options.json.challenge), name: "Laptop" })).status, 200);
+  assert.equal((await call("passkey-register", jar, { response: key.register(options.json.challenge!), name: "Laptop" })).status, 200);
   assert.equal(await passkeys(vera), 1);
 });
 
@@ -126,10 +136,10 @@ test("a session alone turns on no authenticator app; with the password it does",
   assert.equal((await call("totp-confirm", jar, { code: "123456" })).status, 400);
   assert.equal(await totpOn(tina), false);
   const status = await call("two-factor", jar);
-  assert.equal(status.json.confirm.password, true);
+  assert.equal(status.json.confirm?.password, true);
   const setup = await call("totp-setup", jar, { confirm: { password: PASSWORD } });
   assert.equal(setup.status, 200);
-  assert.equal((await call("totp-confirm", jar, { code: totpCode(setup.json.secret) })).status, 200);
+  assert.equal((await call("totp-confirm", jar, { code: totpCode(setup.json.secret!) })).status, 200);
   assert.equal(await totpOn(tina), true);
 });
 
@@ -141,7 +151,7 @@ test("the app's passkey link is issued only after the same confirmation", async 
   assert.equal(await one("SELECT 1 FROM auth_tokens WHERE user_id=? AND kind='passkey-app'", ann), undefined);
   const issued = await call("passkey-app-link", jar, { confirm: { password: PASSWORD } });
   assert.equal(issued.status, 200);
-  assert.match(issued.json.url, /token=/);
+  assert.match(issued.json.url!, /token=/);
 });
 
 test("the required first second factor right after the sign-in needs no more; an old session confirms", async () => {
@@ -151,16 +161,16 @@ test("the required first second factor right after the sign-in needs no more; an
     // Just signed in with the password: the sign-in confirms it.
     const fresh = await localAccount("Fresh", true);
     const freshJar = await sessionFor(fresh, 60_000);
-    assert.equal((await call("two-factor", freshJar)).json.confirm.recentOk, true);
+    assert.equal((await call("two-factor", freshJar)).json.confirm?.recentOk, true);
     const options = await call("passkey-register-options", freshJar);
     assert.equal(options.status, 200);
-    assert.equal((await call("passkey-register", freshJar, { response: softKey().register(options.json.challenge) })).status, 200);
+    assert.equal((await call("passkey-register", freshJar, { response: softKey().register(options.json.challenge!) })).status, 200);
     assert.equal(await passkeys(fresh), 1);
     const app = await localAccount("FreshApp", true);
     const appJar = await sessionFor(app, 60_000);
     const setup = await call("totp-setup", appJar);
     assert.equal(setup.status, 200);
-    assert.equal((await call("totp-confirm", appJar, { code: totpCode(setup.json.secret) })).status, 200);
+    assert.equal((await call("totp-confirm", appJar, { code: totpCode(setup.json.secret!) })).status, 200);
     // A session from long ago (the requirement came later): the password.
     const old = await localAccount("Old", true);
     const oldJar = await sessionFor(old);
@@ -177,12 +187,12 @@ test("a credential ID already registered is refused, whoever owns it", async () 
   const shared = randomBytes(16);
   const bobJar = await sessionFor(bob);
   const o1 = await call("passkey-register-options", bobJar, { confirm: { password: PASSWORD } });
-  assert.equal((await call("passkey-register", bobJar, { response: softKey(shared).register(o1.json.challenge) })).status, 200);
+  assert.equal((await call("passkey-register", bobJar, { response: softKey(shared).register(o1.json.challenge!) })).status, 200);
   const before = await one<{ user_id: string; public_key: Uint8Array; counter: number }>("SELECT user_id,public_key,counter FROM passkeys WHERE id=?", b64(shared));
   // The same credential ID with another key, from another account.
   const malJar = await sessionFor(mal);
   const o2 = await call("passkey-register-options", malJar, { confirm: { password: PASSWORD } });
-  const taken = await call("passkey-register", malJar, { response: softKey(shared).register(o2.json.challenge) });
+  const taken = await call("passkey-register", malJar, { response: softKey(shared).register(o2.json.challenge!) });
   assert.equal(taken.status, 409);
   const after = await one<{ user_id: string; public_key: Uint8Array; counter: number }>("SELECT user_id,public_key,counter FROM passkeys WHERE id=?", b64(shared));
   assert.equal(after?.user_id, bob);
@@ -200,11 +210,11 @@ test("SCIM links no self-registered account whose address nobody proved", async 
     const { user: squatter, pending } = await auth.register({ name: "Squatter", email: "dummy-victim@example.test", password: PASSWORD }, "en");
     assert.equal(pending, false);
     const { token } = await createScimToken(setupAdmin, "IdP");
-    const scim = async (body: unknown) => {
+    const scim = async (body: z.JSONType) => {
       const r = await handleScim({ method: "POST", path: ["Users"], query: new URLSearchParams(), authorization: `Bearer ${token}`, body: JSON.stringify(body) });
-      return { status: r.status, body: r.body as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+      return { status: r.status, body: scimAnswer.parse(r.body ?? {}) };
     };
-    const person = (email: string, extra: Record<string, unknown> = {}) => ({
+    const person = (email: string, extra: Record<string, z.JSONType> = {}) => ({
       schemas: ["urn:ietf:params:scim:schemas:core:2.0:User"],
       userName: email,
       externalId: `ext-${email}`,
@@ -218,13 +228,13 @@ test("SCIM links no self-registered account whose address nobody proved", async 
     // … and a plain POST creates a new account instead of taking that one.
     const created = await scim(person("dummy-victim@example.test"));
     assert.equal(created.status, 201);
-    const owner = await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", created.body.id);
+    const owner = await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", created.body.id!);
     assert.notEqual(owner?.user_id, squatter.id);
     // An address confirmed by the link (or an administrator) still links.
     const proven = await localAccount("Proven");
     const provenEmail = (await one<{ email: string }>("SELECT email FROM users WHERE id=?", proven))!.email;
     const linked = await scim(person(provenEmail));
-    assert.equal((await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", linked.body.id))?.user_id, proven);
+    assert.equal((await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", linked.body.id!))?.user_id, proven);
   } finally {
     await saveInstanceSettings(before);
   }
@@ -264,7 +274,7 @@ test("data step admin-email-verified-206: administrators from before stay linkab
         "urn:ietf:params:scim:schemas:extension:flowplan:2.0:User": { linkExisting: true },
       }),
     });
-    return { status: r.status, body: r.body as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    return { status: r.status, body: scimAnswer.parse(r.body ?? {}) };
   };
   assert.equal((await link(oldAdmin.email)).status, 404, "before the step");
   const step = dataSteps().find((s) => s.name === ADMIN_EMAIL_VERIFIED_STEP)!;
@@ -272,7 +282,7 @@ test("data step admin-email-verified-206: administrators from before stay linkab
   await step.run();
   const linked = await link(oldAdmin.email);
   assert.equal(linked.status, 201);
-  assert.equal((await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", linked.body.id))?.user_id, oldAdmin.uid);
+  assert.equal((await one<{ user_id: string }>("SELECT user_id FROM scim_users WHERE id=?", linked.body.id!))?.user_id, oldAdmin.uid);
   assert.equal((await link(selfSigned.email)).status, 404);
   assert.equal((await one<{ email_verified: number }>("SELECT email_verified FROM users WHERE id=?", selfSigned.uid))?.email_verified, 0);
 });

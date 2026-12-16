@@ -11,6 +11,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-file-live-name-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -39,7 +41,7 @@ const owner = await user("Owner"),
 const wid = await createWorkspace(owner.id, "Live names");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const page = async (title: string) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind: "document" })).id;
 const uploads = join(dir, "uploads");
 mkdirSync(uploads, { recursive: true });
 async function file(pageId: string, name: string, mime = "application/pdf") {
@@ -141,7 +143,7 @@ test("a rename changes no document; exports show the current name, own labels wi
 test("shared pages and search show the current name", async () => {
   const { doc, pdf } = await fixture("Shared");
   await rename(pdf, "Invoice");
-  const token = ((await command(owner, { action: "share.create", pageId: doc, role: "viewer", name: "Read" })) as { token: string }).token;
+  const token = tokenResult(await command(owner, { action: "share.create", pageId: doc, role: "viewer", name: "Read" })).token;
   const shared = await sharedContent(token);
   assert.match(shared.html, /Invoice\.pdf/);
   assert.match(shared.html, /My own label/);
@@ -154,7 +156,7 @@ test("shared pages and search show the current name", async () => {
 });
 
 test("search keeps the stored name of a database's file (a record may hide it)", async () => {
-  const db = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Private records", kind: "database" })) as { id: string }).id;
+  const db = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title: "Private records", kind: "database" })).id;
   const recordFile = await file(db, "Salary 2026.pdf");
   const doc = await page("Mentions a record's file");
   const url = `/api/files/${recordFile}`;

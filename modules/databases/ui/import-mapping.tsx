@@ -133,9 +133,8 @@ export default function ImportMapping({
   const [match, setMatch] = useState<{ for: string; file: FileKeys; answer: MatchAnswer } | "error" | null>(null);
   const matchFor = key ? `${key.column}\u0000${key.field.id}` : "";
   // Asked again when the key column or its property changes (`matchFor`).
-  const askMatch = useEffectEvent((live: () => boolean) => {
+  const askMatch = useEffectEvent((asked: string, live: () => boolean) => {
     if (!key || !previewMatch) return;
-    const asked = matchFor;
     setMatch(null);
     previewMatch(applyMapping(mappings, named, fields, undefined), key.field.id)
       .then(({ keys, answer }) => {
@@ -147,7 +146,7 @@ export default function ImportMapping({
   });
   useSubscription(() => {
     let live = true;
-    askMatch(() => live);
+    askMatch(matchFor, () => live);
     return () => {
       live = false;
     };

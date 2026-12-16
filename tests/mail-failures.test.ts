@@ -18,12 +18,12 @@ let smtpDown = true;
 const sent: { to: string }[] = [];
 mail.setMailSender(async (m) => {
   if (smtpDown) throw new Error("connect ECONNREFUSED 127.0.0.1:25");
-  sent.push({ to: m.to as string });
+  sent.push({ to: m.to });
 });
 
 const adminId = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", adminId, `local:${adminId}`, "Ada Admin", "ada@example.test");
-const admin = { id: adminId, name: "Ada Admin", email: "ada@example.test", isAdmin: true, groups: [] } as unknown as Identity;
+const admin: Identity = { id: adminId, name: "Ada Admin", email: "ada@example.test", isAdmin: true, groups: [], disabled: 0, created_at: "" };
 
 // Queues one e-mail and runs it through all eight attempts while SMTP is down.
 async function giveUp(to: string) {

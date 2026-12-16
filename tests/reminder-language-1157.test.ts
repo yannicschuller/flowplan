@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-reminder-language-1157-"));
 const { id, run } = await import("../modules/platform/db");
@@ -27,7 +28,7 @@ async function account(name: string, locale: string) {
     token = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,?)", uid, uid, name, `${name}@example.test`, locale);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   const pushToken = `ExponentPushToken[${randomUUID().replaceAll("-", "").slice(0, 22)}]`;
   await registerMobileDevice(user, token, { installationId: randomUUID(), platform: "android", pushToken });
   return user;
@@ -37,8 +38,8 @@ const emma = await account("Emma", "en"),
 const wid = await createWorkspace(emma.id, "Hjem");
 await run("INSERT INTO members VALUES(?,?,?)", wid, dirk.id, "editor");
 const space = (await bootstrap(emma, wid)).spaces[0].id;
-const pageId = ((await command(emma, { action: "page.create", workspaceId: wid, spaceId: space, title: "Opgaver", kind: "document" })) as { id: string }).id;
-const untitled = ((await command(emma, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tom", kind: "document" })) as { id: string }).id;
+const pageId = createdResult(await command(emma, { action: "page.create", workspaceId: wid, spaceId: space, title: "Opgaver", kind: "document" })).id;
+const untitled = createdResult(await command(emma, { action: "page.create", workspaceId: wid, spaceId: space, title: "Tom", kind: "document" })).id;
 await run("UPDATE pages SET title='' WHERE id=?", untitled);
 
 async function pushes() {
