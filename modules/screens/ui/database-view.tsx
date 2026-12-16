@@ -340,6 +340,8 @@ const ItemQrDialog = dynamic(() => loadView(() => import("@/modules/documents/ui
 // "Titel mit KI vorschlagen" for a record (#805), below its title.
 const AiTitleSuggest = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("@/modules/databases/ui/qr-labels")), { ssr: false });
+// The database's PDF templates (#1206), loaded when opened.
+const PdfTemplateEditor = dynamic(() => loadView(() => import("@/modules/import-export/ui/pdf-template-editor").then((m) => ({ default: m.PdfTemplateEditor }))), { ssr: false });
 import { cellText, computedCells, createQueryCache, queryRows } from "@/modules/database-model/database";
 import { useAppliedSearch } from "@/modules/databases/ui/use-applied-search";
 import { RowTitle, TypedTitle } from "./record-title-editors";
@@ -911,6 +913,7 @@ function DatabaseViewBody({
   // selection), or the view's when none are given (#448).
   const [recordQr, setRecordQr] = useState<{ id: string; title: string } | null>(null);
   const [qrLabels, setQrLabels] = useState<{ rowIds: string[] | null } | null>(null);
+  const [pdfTemplates, setPdfTemplates] = useState(false);
   // "Vorlage anwenden" on an existing record (modules/databases/ui/apply-template.tsx);
   // a template opened for editing (its draft record and the template).
   const [applyTo, setApplyTo] = useState<string | null>(null);
@@ -4849,6 +4852,7 @@ function DatabaseViewBody({
             // the view's – in the order shown when every record is loaded
             // (also grouped), else filtered, sorted and searched on the server.
             selected={selection.size}
+            onPdfTemplates={editable && data.sourceVersion === undefined && data.role !== "viewer" ? () => setPdfTemplates(true) : undefined}
             onPdf={
               data.sourceVersion === undefined
                 ? () => {
@@ -4858,7 +4862,12 @@ function DatabaseViewBody({
                       : !data.rowsPaged && shownIds.length && shownIds.length <= PDF_MAX_RECORDS
                         ? { pageId: page.id, rowIds: shownIds }
                         : { pageId: page.id, viewId: view.id, query: appliedQuery };
-                    requestPrint({ kind: "book", download: true, run: (options) => downloadPdf(target, options, `${exportName(page.title)}.pdf`) });
+                    requestPrint({
+                      kind: "book",
+                      download: true,
+                      templates: { workspaceId: page.workspace_id, databaseId: page.id },
+                      run: (options, templateId) => downloadPdf(target, options, `${exportName(page.title)}.pdf`, templateId),
+                    });
                   }
                 : undefined
             }
@@ -9026,6 +9035,14 @@ function DatabaseViewBody({
           rowId={recordQr.id}
           title={recordQr.title}
           onClose={() => setRecordQr(null)}
+        />
+      )}
+      {pdfTemplates && (
+        <PdfTemplateEditor
+          workspaceId={page.workspace_id}
+          databaseId={page.id}
+          records={viewOrder().slice(0, 50).map((r) => ({ id: r.id, title: cellText(r.cells[fields[0]?.id || "title"]) }))}
+          onClose={() => setPdfTemplates(false)}
         />
       )}
       {qrLabels && (

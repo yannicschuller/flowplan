@@ -236,6 +236,7 @@ test("redirects.json records the facade-preserving cuts with only their re-point
       "modules/capture/capture-fields.ts",
       "modules/import-export/export-content.ts",
       "modules/import-export/markdown-export.ts",
+      "modules/import-export/pdf-template-render.ts",
       "modules/publishing/public-embeds.ts",
       "modules/publishing/ui/public-page.tsx",
     ],
