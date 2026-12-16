@@ -35,7 +35,6 @@ const column = (page: Page) =>
 // "+" bars – and nothing over the next block.
 test("table rows and columns: handles, menus, colours, dragging, + bars", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "pointing with a mouse");
-  test.setTimeout(150_000);
   const { editor } = await tablePage(page, "Tabellengriffe", TABLE);
   const cell = (text: string) => editor.locator("td, th", { hasText: text });
 
@@ -149,7 +148,6 @@ test("table rows and columns: handles, menus, colours, dragging, + bars", async 
 // A block of cells selected by dragging: clearly marked, with its own menu.
 test("a block of selected cells gets a colour from its corner button", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "dragging with a mouse");
-  test.setTimeout(120_000);
   const { editor } = await tablePage(page, "Zellen färben", TABLE);
   const a = (await editor.locator("td", { hasText: "Anna" }).boundingBox())!;
   const b = (await editor.locator("td", { hasText: "Di" }).boundingBox())!;
@@ -171,7 +169,6 @@ test("a block of selected cells gets a colour from its corner button", async ({ 
 // Touch: a tap into a cell shows its handles; the menu is a sheet.
 test("on a phone a tap into a cell shows the handles and the + bars", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "phone only");
-  test.setTimeout(120_000);
   const { editor } = await tablePage(page, "Tabelle Handy", TABLE);
   await editor.locator("td", { hasText: "Ben" }).tap();
   const rowHandle = page.getByRole("button", { name: "Zeile 3", exact: true });

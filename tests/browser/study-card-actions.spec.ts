@@ -76,7 +76,6 @@ async function deck(page: Page, name: string) {
 }
 
 test("card actions in the focus mode by key or menu, with undo and the card info", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";
@@ -153,7 +152,6 @@ test("card actions in the focus mode by key or menu, with undo and the card info
 });
 
 test("the card list: filter, a row action, a bulk action and undo; deck options", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, command } = await deck(page, `Kartenliste ${info.project.name} ${Date.now()}`);

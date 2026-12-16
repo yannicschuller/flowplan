@@ -69,7 +69,6 @@ const geometry = (page: Page) =>
 
 test("iPad: with the keyboard open the top bar stays in view while typing new blocks near the bottom", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "One run covers the tablet (its viewport is set here).");
-  test.setTimeout(180_000);
   await fakeIosKeyboard(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });

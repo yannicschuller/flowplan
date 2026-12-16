@@ -46,7 +46,6 @@ async function swipe(cdp: CDPSession, button: Locator, dx: number) {
 
 test("a swipe that starts on a menu button scrolls the toolbar, a tap opens the menu (#784)", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The toolbar scrolls sideways on a phone.");
-  test.setTimeout(120_000);
   const { command, doc, paragraph } = await openDocument(page);
   try {
     await paragraph.tap();
@@ -102,7 +101,6 @@ test("a swipe that starts on a menu button scrolls the toolbar, a tap opens the 
 
 fixedToolbarTest("a mouse and the keys open the toolbar menus as before (#784)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Mouse and keyboard.");
-  test.setTimeout(120_000);
   const { command, doc, paragraph } = await openDocument(page);
   try {
     await paragraph.click();

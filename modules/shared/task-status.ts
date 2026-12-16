@@ -25,12 +25,12 @@ export const STATUS_SYMBOL = { open: " ", progress: "/", done: "x", cancelled: "
 
 type Attrs = { checked?: unknown; status?: unknown; symbol?: unknown } | null | undefined;
 
-export const isStoredStatus = (value: unknown): value is StoredStatus =>
+export const isStoredStatus = <T>(value: T): value is T & StoredStatus =>
   STORED_STATUSES.some((entry) => entry === value);
 // The symbols kept as they are: letters and the marks of Obsidian's themes
 // and the Tasks plugin. Not digits ("- [1] Source" is a reference list) and
 // not brackets.
-export const isTaskSymbol = (value: unknown): value is string =>
+export const isTaskSymbol = <T>(value: T): value is T & string =>
   typeof value === "string" && /^[A-Za-z?!*"<+~']$/.test(value) && value !== "x" && value !== "X";
 
 // The state of a task item from its attributes.
@@ -132,7 +132,7 @@ export const continuedOn = (attrs: ContinuedAttrs): string | null =>
 // given to it there since. Done is stored as done.
 export const CONTINUED_SHOWN = ["open", "progress", "deferred", "cancelled"] as const;
 type ContinuedShown = (typeof CONTINUED_SHOWN)[number];
-export const isContinuedShown = (value: unknown): value is ContinuedShown =>
+export const isContinuedShown = <T>(value: T): value is T & ContinuedShown =>
   CONTINUED_SHOWN.some((entry) => entry === value);
 // What the task shows: its state, or the one a continued task keeps. A task
 // continued before #536 (no `journalWas`) shows as cancelled here and keeps

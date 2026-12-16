@@ -70,7 +70,6 @@ test("an image from the media library goes into a document without a copy", asyn
 });
 
 test("identical files are grouped and merged, the other one into the trash", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command, upload, newPage } = await setup(page);

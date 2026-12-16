@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // The view name and column widths in "Configure view" are saved on Enter
 // and when the panel closes while the field still has focus (like #131).
 test("view name and column width save on Enter and when the panel closes", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

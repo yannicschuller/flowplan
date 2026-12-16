@@ -99,7 +99,6 @@ async function scrollDown(page: Page) {
 }
 
 test("a long table keeps its count, calculations and sideways scrollbar at the bottom; more rows still load", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // 130 rows: 100 show, the rest load while scrolling (MoreRows).
@@ -188,7 +187,6 @@ test("a long table keeps its count, calculations and sideways scrollbar at the b
 
 test("printing: the footer stays after the last row", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "print once");
-  test.setTimeout(120_000);
   const id = await longTable(page, 40);
   await page.goto(`/#page=${id}`);
   const table = page.locator("table.configurable-table");

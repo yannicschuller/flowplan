@@ -15,7 +15,6 @@ keepInstanceAi();
 // Aufgaben" without any AI request.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-test.setTimeout(120_000);
 
 // Shift+Home reaches the start of the document on macOS. Select only this line.
 const selectToLineStart = process.platform === "darwin" ? "Shift+Meta+ArrowLeft" : "Shift+Home";

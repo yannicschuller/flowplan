@@ -5,6 +5,7 @@
 //
 // Safe for the browser: no server imports.
 
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 
@@ -25,7 +26,7 @@ export const TITLE_LIMITS = {
 // list marker or "Titel:" in front, no period at the end, at most `max`
 // characters (TITLE_LIMITS.title unless the workflow node "KI: Titel
 // erzeugen" asks for another length; cut at a word).
-export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): string {
+export function cleanTitle(raw: JsonValue | undefined, max: number = TITLE_LIMITS.title): string {
   const title = z.string().safeParse(raw);
   if (!title.success) return "";
   let text = title.data
@@ -54,10 +55,10 @@ export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): stri
 // model ignores that – as up to TITLE_LIMITS.count different, clean titles,
 // none equal to the current one, each at most `max` characters.
 export function parseTitles(answer: z.JSONType | undefined, current = "", max: number = TITLE_LIMITS.title): string[] {
-  let list: unknown[] = [];
+  let list: JsonValue[] = [];
   const text = z.string().safeParse(answer).data;
   const json = text === undefined ? answer : extractJsonSafe(text);
-  const titled = z.object({ titles: z.array(z.unknown()) }).safeParse(json).data;
+  const titled = z.object({ titles: z.array(z.custom<JsonValue>()) }).safeParse(json).data;
   if (Array.isArray(json)) list = json;
   else if (titled) list = titled.titles;
   else if (text !== undefined) list = text.replace(/^```[\w-]*\n?|```$/g, "").split("\n");

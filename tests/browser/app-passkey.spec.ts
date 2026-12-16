@@ -32,7 +32,6 @@ const STATE = "app-state-0123456789abcdef";
 const RETURN = `flowplan://passkey?state=${STATE}`;
 
 test("the app adds a passkey in the system's sign-in sheet", async ({ browser }, info) => {
-  test.setTimeout(180_000);
   const base = process.env.PASSKEY_BASE_URL;
   test.skip(!base || !process.env.FLOWPLAN_DATA_DIR, "Needs PASSKEY_BASE_URL (a server on http://localhost).");
   test.skip(info.project.name !== "desktop", "Virtual authenticator on desktop Chromium.");
@@ -137,7 +136,6 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
 // opens in the default browser without a callback – the passkey goes to the
 // iCloud Keychain – and the window asks the instance until it is there.
 test("the desktop app adds a passkey in the default browser", async ({ browser }, info) => {
-  test.setTimeout(180_000);
   const base = process.env.PASSKEY_BASE_URL;
   test.skip(!base || !process.env.FLOWPLAN_DATA_DIR, "Needs PASSKEY_BASE_URL (a server on http://localhost).");
   test.skip(info.project.name !== "desktop", "Virtual authenticator on desktop Chromium.");

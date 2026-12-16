@@ -65,7 +65,6 @@ async function shoot(page: Page, name: string, phone: boolean) {
 
 test("an administrator gives one person Opus while the instance runs on Haiku", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(180_000);
   const phone = info.project.name === "mobile";
   const mock = await startMock();
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

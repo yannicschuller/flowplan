@@ -6,7 +6,6 @@ import { test, expect } from "@playwright/test";
 // record. Invalid addresses: a URL property shows its text as before, a
 // formula nothing. The column starts narrow.
 test("addresses shown as icons by file type", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

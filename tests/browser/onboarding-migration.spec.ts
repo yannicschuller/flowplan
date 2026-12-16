@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect } from "@playwright/test";
 import { readdirSync, readFileSync, statSync, mkdirSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -29,7 +30,6 @@ function notionZip() {
 }
 
 test("moving from Notion: guide, import, terms, starters, sample space and the checklist", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "One run covers the flow; the phone layout is checked by onboarding.spec.ts.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -47,7 +47,7 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
     // administrator opens it for this one registration.
     test.skip(!process.env.TEST_ADMIN_EMAIL, "Sign-up is closed and TEST_ADMIN_EMAIL is not given.");
     const admin = await browser.newContext({ baseURL: origin });
-    const post = (path: string, data: unknown) => admin.request.post(path, { headers: { origin }, data });
+    const post = (path: string, data: JsonValue) => admin.request.post(path, { headers: { origin }, data });
     await post("/api/auth/password", { email: process.env.TEST_ADMIN_EMAIL, password: process.env.TEST_ADMIN_PASSWORD });
     expect((await post("/api/command", { action: "admin.settings", settings: { allowSignup: true } })).ok()).toBe(true);
     try {

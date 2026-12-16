@@ -57,7 +57,6 @@ async function holdUploads(page: Page) {
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DwnyHhPwMDAwMDAwAtAAX/2Hl5uAAAAABJRU5ErkJggg==", "base64");
 
 test("a dropped file: placeholder with progress where it goes, the file there when done", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { text } = await openDocument(page, `Hochladen ${info.project.name} ${Date.now()}`);
@@ -111,7 +110,6 @@ test("a dropped file: placeholder with progress where it goes, the file there wh
 });
 
 test("a pasted image: cancel removes the placeholder without an error, the next one arrives", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { text } = await openDocument(page, `Abbrechen ${info.project.name} ${Date.now()}`);

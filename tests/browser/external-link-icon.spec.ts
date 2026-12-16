@@ -31,7 +31,6 @@ test.afterEach(async ({ page }) => {
 test("the arrow after web links follows the setting; colour and underline stay; never printed", async ({ page }, info) => {
   const dir = process.env.FLOWPLAN_DATA_DIR;
   test.skip(!dir || dir === "./data", "Braucht einen eigenen Datenordner.");
-  test.setTimeout(120_000); // Three page loads, each with its editor.
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

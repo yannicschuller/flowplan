@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // Issue #131: a WIP limit is saved on Enter, and when the "Configure view"
 // panel closes while the field still has focus.
 test("board WIP limits save on Enter and when the panel closes", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

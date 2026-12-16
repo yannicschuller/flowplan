@@ -20,7 +20,7 @@ export const text = (delta: Delta | string) => ({ $text: Array.isArray(delta) ? 
 export const boxed = (value: JsonValue) => ({ $boxed: value });
 export const raw = (value: JsonValue) => ({ $raw: value });
 
-function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
+function setValue(map: Y.Map<unknown>, key: string, value: JsonValue | undefined) {
   const object = storedObject.safeParse(value).data;
   if (object && "$text" in object) {
     const t = new Y.Text();
@@ -31,7 +31,7 @@ function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
     const box = new Y.Map<unknown>();
     map.set(key, box);
     box.set("type", NATIVE);
-    setValue(box, "value", (value as { $boxed: unknown }).$boxed);
+    setValue(box, "value", (value as { $boxed: JsonValue }).$boxed);
   } else if (Array.isArray(value)) {
     const array = new Y.Array<unknown>();
     map.set(key, array);
@@ -42,7 +42,7 @@ function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
     for (const [k, v] of Object.entries(object)) setValue(child, k, v);
   } else map.set(key, value);
 }
-function pushValue(array: Y.Array<unknown>, value: unknown) {
+function pushValue(array: Y.Array<unknown>, value: JsonValue | undefined) {
   const object = storedObject.safeParse(value).data;
   if (object && "$raw" in object) array.push([object.$raw]);
   else if (object) {
@@ -65,7 +65,7 @@ export function docOf(id: string, root: BlockSpec) {
     block.set("sys:version", 1);
     block.set("sys:children", Y.Array.from((spec.children || []).map((c) => c.id)));
     // Flat data (affine:table): nested properties as dotted keys.
-    const flatten = (value: unknown, path: string) => {
+    const flatten = (value: JsonValue | undefined, path: string) => {
       const object = storedObject.safeParse(value).data;
       if (object && !("$text" in object)) for (const [k, v] of Object.entries(object)) flatten(v, path ? `${path}.${k}` : k);
       else setValue(block, `prop:${path}`, value);

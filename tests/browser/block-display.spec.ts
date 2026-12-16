@@ -47,7 +47,6 @@ const dismissWelcome = async (page: Page) => {
 };
 
 test("a PDF at full width: its pages with paging, compact and back", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const desktop = info.project.name === "desktop";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -111,7 +110,6 @@ test("a PDF at full width: its pages with paging, compact and back", async ({ pa
 });
 
 test("page links as cards: full width, one height, chosen with a right click", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const desktop = info.project.name === "desktop";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

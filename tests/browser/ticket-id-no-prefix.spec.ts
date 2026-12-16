@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // #313: an ID property without a prefix numbers records 1, 2, 3 …; a prefix
 // set later shows the same numbers as WEB-1 ….
 test("ticket numbers without a prefix, then with one", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

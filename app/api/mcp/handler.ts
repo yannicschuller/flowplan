@@ -1,6 +1,7 @@
 // MCP endpoint (Streamable HTTP, JSON answers, no sessions). Only personal
 // API tokens sign in here, never the browser session: a site the person
 // visits cannot use it, and every call carries the token's own rights.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { after } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
@@ -29,7 +30,7 @@ function limited(userId: string) {
   return recent.length > PER_MINUTE;
 }
 
-const reply = (status: number, body?: unknown, headers: Record<string, string> = {}) =>
+const reply = (status: number, body?: JsonValue, headers: Record<string, string> = {}) =>
   new Response(body === undefined ? null : JSON.stringify(body), {
     status,
     headers: {

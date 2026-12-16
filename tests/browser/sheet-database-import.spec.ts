@@ -52,7 +52,6 @@ type Data = { page: { title: string; parent_id: string | null; space_id: string;
 const pageData = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()) as Data;
 
 test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database that opens; the sheet asked for", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot } = await signIn(page);
@@ -108,7 +107,6 @@ test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database
 });
 
 test("Neue Seite, kind Datenbank: a CSV becomes a database at once; other kinds keep making file pages", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signIn(page);
@@ -146,7 +144,6 @@ test("Neue Seite, kind Datenbank: a CSV becomes a database at once; other kinds 
 });
 
 test("import with headers the database does not have: the mapping step, new properties with their values, a column skipped", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);

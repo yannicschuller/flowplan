@@ -32,7 +32,6 @@ test.beforeEach(() => {
 });
 
 test("tabs: own addresses, only their own data, old anchors and key figures lead to their tab", async ({ page }) => {
-  test.setTimeout(120_000);
   await signInAdmin(page);
   const views: string[] = [];
   page.on("request", (r) => {

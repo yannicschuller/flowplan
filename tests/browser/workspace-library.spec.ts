@@ -55,7 +55,6 @@ async function shot(page: Page, name: string, mobile: boolean, around?: { open: 
 }
 
 test("workspace as library: every space a shelf, My tasks and journal hidden; off again restores", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

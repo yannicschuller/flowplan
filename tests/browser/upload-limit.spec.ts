@@ -15,7 +15,6 @@ test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "The spa
 
 test("a file above the upload limit is refused at once, with the limit and where to raise it", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(90_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");

@@ -39,7 +39,6 @@ async function seed(page: Page, stamp: string) {
 test("users: Live, Heute aktiv and Aktiv (30 Tage), DAU / WAU / MAU, a green dot only when live", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(120_000);
   const context = await browser.newContext({ locale: "de-DE" });
   const errors: string[] = [];
   try {

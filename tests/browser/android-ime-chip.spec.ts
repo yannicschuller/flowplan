@@ -73,7 +73,6 @@ function gboard(page: Page, cdp: CDPSession) {
 
 test("Gboard after a page chip types the word once; Backspace stays in the line", async ({ page, context }, info) => {
   test.skip(info.project.name !== "mobile", "Android keyboards: the mobile project");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await context.addInitScript(() => {

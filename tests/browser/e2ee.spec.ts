@@ -45,7 +45,6 @@ async function setUpKeys(page: Page, passphrase: string) {
 
 test("two people edit an encrypted page live; the server stores ciphertext only", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers it.");
-  test.setTimeout(120000);
   const dir = dataDir();
   // The server creates its tables on the first request.
   await (await browser.newContext()).request.get(`${origin}/api/bootstrap`);

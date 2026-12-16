@@ -34,7 +34,6 @@ const tap = (cdp: CDPSession, p: Point) => gesture(cdp, [p], [p], 0);
 const scaleOf = (transform: string) => Number(/scale\(([\d.]+)\)/.exec(transform)?.[1] || 1);
 
 test("texts on an occlusion picture; on a phone two fingers zoom it, one finger pans it, swipes still rate", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

@@ -11,7 +11,6 @@ async function command<Input extends { action: string }>(page: Page, data: Input
 }
 
 test("'!' in the add bar sets a reminder; the bell shows it and turns it off", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name !== "desktop", "the bell sits in the row on larger screens; phones use the menu");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

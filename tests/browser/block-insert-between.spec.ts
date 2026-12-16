@@ -79,7 +79,6 @@ const outline = (page: Page) =>
   );
 
 test("“+” beside tables, images, formulas and columns; ↵ on a selected image (#261)", async ({ page }, info) => {
-  test.setTimeout(120_000);
   test.skip(info.project.name !== "desktop", "Mouse only: touch screens have no “+” (see below).");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

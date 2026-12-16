@@ -21,6 +21,7 @@
 // record whose document names a surface of another record (a copy made on
 // the server, a template) gets that ink as a copy to save under a new id
 // (`taken`), if this person may read the other record.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { and, count, desc, eq, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { audit, lockFor, transaction, nowText } from "@/modules/platform/db";
@@ -252,7 +253,7 @@ export type SavePageInkResult = {
   // The merged ink when someone saved in between.
   doc?: InkDoc;
 };
-type InkInput = { base?: unknown; doc?: unknown; recognized?: unknown; knows?: unknown };
+type InkInput = { base?: JsonValue; doc?: JsonValue; recognized?: JsonValue; knows?: JsonValue };
 const inkInput = z.custom<InkInput>((value) => z.util.isObject(value) || Array.isArray(value));
 const knownType = z.string();
 export async function savePageInk(user: Identity, pageId: string, surface: string, input: Parameters<typeof inkInput.safeParse>[0], now = Date.now(), row = ""): Promise<SavePageInkResult> {
@@ -390,7 +391,7 @@ export async function writePageInk(
 
 // Text the device recognised for the state `version` of a surface; dropped
 // when the ink has changed since (a newer recognition follows).
-const recognitionInput = z.custom<{ version?: unknown; recognized?: unknown }>((value) => z.util.isObject(value) || Array.isArray(value));
+const recognitionInput = z.custom<{ version?: JsonValue; recognized?: JsonValue }>((value) => z.util.isObject(value) || Array.isArray(value));
 export async function savePageRecognized(user: Identity, pageId: string, surface: string, input: Parameters<typeof recognitionInput.safeParse>[0], row = "") {
   const body = recognitionInput.safeParse(input).data ?? {};
   const version = Number(body.version);

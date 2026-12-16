@@ -55,7 +55,6 @@ test.beforeEach(() => {
 });
 
 test("server details: a row per process with its memory, the container once, the live line says what it counts", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const phone = info.project.name === "mobile";
   seed();
   try {

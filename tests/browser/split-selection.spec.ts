@@ -58,7 +58,6 @@ async function rightUntouched(page: Page) {
 test("split view: a selection in one frame stays out of the other (#988)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The split view needs a wide window.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { left, right } = await setup(page);
@@ -117,7 +116,6 @@ test("split view: a selection in one frame stays out of the other (#988)", async
 test("split view: dragging on a whiteboard chooses nothing in the document beside it (#988)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The split view needs a wide window.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { right, board } = await setup(page);

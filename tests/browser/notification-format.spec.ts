@@ -55,7 +55,6 @@ async function shots(page: Page, target: Locator, name: string, project: string)
 
 test("a rule's message with bold, a link, a mention and a formula shows formatted in the inbox", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -150,7 +149,6 @@ test("a rule's message with bold, a link, a mention and a formula shows formatte
 
 test("a workflow's message: placeholders as chips, the picker, and values that stay text", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing workflows is for tablets and computers.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

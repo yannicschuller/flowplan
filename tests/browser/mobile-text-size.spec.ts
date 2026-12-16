@@ -77,7 +77,6 @@ const fontSize = (page: Page, selector: string) => page.locator(selector).first(
 test("on a phone nothing to read is below 14 px and the drawer's rows are 16 px", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The phone's type scale.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const formulaId = await setup(page);
   const found: string[] = [];
 

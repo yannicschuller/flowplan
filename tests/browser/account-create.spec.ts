@@ -31,7 +31,6 @@ async function signedInAdmin(page: Page) {
 test("an administrator creates an account, hands over the link, and the person sets a password and lands in the workspace", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(120_000);
   const admin = await browser.newContext({ locale: "de-DE", permissions: ["clipboard-read", "clipboard-write"] });
   const person = await browser.newContext({ locale: "de-DE" });
   const errors: string[] = [];

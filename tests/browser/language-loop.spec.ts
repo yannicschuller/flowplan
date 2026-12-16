@@ -8,7 +8,6 @@ test.use({ locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB,en;q=0
 
 test("the profile language wins over an old cookie without reloading", async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

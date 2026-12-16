@@ -505,7 +505,7 @@ async function restoreActors(world: World) {
 
 // ---- Oracles ----
 
-const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
+const hashOf = (value: Record<string, SQLOutputValue | undefined>[]) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 const VOLATILE = /updated_at|viewed|accessed|last_|_at$|position/;
 const stable = (rows: Record<string, SQLOutputValue | undefined>[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !VOLATILE.test(k) || k === "deleted_at")));
 

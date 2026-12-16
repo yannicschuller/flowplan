@@ -71,7 +71,6 @@ const linkFor = (email: string) =>
 let server: ChildProcess | null = null;
 test.beforeAll(async () => {
   if (!process.env.FLOWPLAN_DATA_DIR || test.info().project.name !== "desktop") return;
-  test.setTimeout(120_000);
   server = spawn(process.execPath, ["scripts/e2e-server.mjs"], {
     env: {
       ...process.env,
@@ -92,7 +91,7 @@ test.beforeAll(async () => {
       return false;
     }
   };
-  await expect.poll(healthy, { timeout: 60_000, intervals: [500], message: "The server with e-mail did not start." }).toBe(true);
+  await expect.poll(healthy, { timeout: 30_000, intervals: [500], message: "The server with e-mail did not start." }).toBe(true);
 });
 test.afterAll(async () => {
   if (!server) return;
@@ -104,7 +103,6 @@ test.afterAll(async () => {
 test("an administrator marks unconfirmed accounts; confirming keeps one, the other is deleted on its day", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(180_000);
   const storageState = { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] };
   const adminContext = await browser.newContext({ locale: "de-DE", storageState });
   const personContext = await browser.newContext({ locale: "de-DE", storageState });

@@ -1,16 +1,34 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 // Loading while offline needs the production build (the dev server hydrates
 // only with its live-reload connection); `pnpm run check:offline` covers it.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const cached = (page: Page) =>
+  page.evaluate(async () =>
+    (await caches.has("flowplan-data-v1"))
+      ? (await (await caches.open("flowplan-data-v1")).keys()).map(
+          (r) => new URL(r.url).pathname,
+        )
+      : [],
+  );
+// Every readable page of the (shared, growing) test account and the app's
+// files are stored.
+const madeAvailable = async (page: Page) => {
+  await page
+    .getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" })
+    .click();
+  await expect(page.getByText(/offline verfügbar\./)).toBeVisible({
+    timeout: 45_000,
+  });
+};
+
 test("offline use is opt-in per device and its copies are removable", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(300_000);
   test.skip(
     testInfo.project.name !== "desktop",
     "One service-worker run covers the shared code path.",
   );
-  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async <Input extends { action: string }>(data: Input) => {
@@ -27,25 +45,11 @@ test("offline use is opt-in per device and its copies are removable", async ({
     spaceId: boot.spaces[0].id,
     title: `Reiseplan ${Date.now()}`,
   });
-  const cached = () =>
-    page.evaluate(async () =>
-      (await caches.has("flowplan-data-v1"))
-        ? (await (await caches.open("flowplan-data-v1")).keys()).map(
-            (r) => new URL(r.url).pathname,
-          )
-        : [],
-    );
   await page.goto("/#settings/devices");
   // Nothing private is stored before opting in.
-  expect(await cached()).toEqual([]);
-  await page
-    .getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" })
-    .click();
-  // Every readable page of the (shared, growing) test account is stored.
-  await expect(page.getByText(/offline verfügbar\./)).toBeVisible({
-    timeout: 120_000,
-  });
-  const stored = await cached();
+  expect(await cached(page)).toEqual([]);
+  await madeAvailable(page);
+  const stored = await cached(page);
   expect(stored).toContain("/");
   expect(stored).toContain("/api/bootstrap");
   expect(stored).toContain(`/api/pages/${doc.id}`);
@@ -69,20 +73,26 @@ test("offline use is opt-in per device and its copies are removable", async ({
   await expect(
     page.getByText("Offline-Kopien auf diesem Gerät wurden entfernt."),
   ).toBeVisible();
-  expect(await cached()).toEqual([]);
-  // Logging out removes the copies as well.
-  await page
-    .getByRole("button", { name: "Auf diesem Gerät offline verfügbar machen" })
-    .click();
-  // Every readable page of the (shared, growing) test account is stored.
-  await expect(page.getByText(/offline verfügbar\./)).toBeVisible({
-    timeout: 120_000,
-  });
+  expect(await cached(page)).toEqual([]);
+  // Removed copies can be made again on the same device.
+  await madeAvailable(page);
+  expect(await cached(page)).toContain(`/api/pages/${doc.id}`);
+  await command({ action: "page.delete", pageId: doc.id });
+});
+
+test("logging out removes the offline copies", async ({ page }, testInfo) => {
+  test.skip(
+    testInfo.project.name !== "desktop",
+    "One service-worker run covers the shared code path.",
+  );
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.goto("/#settings/devices");
+  await madeAvailable(page);
+  expect(await cached(page)).not.toEqual([]);
   // Signing out is in the workspace menu (#565).
   await page.locator(".sidebar .workspace-switch").click();
   await page.getByRole("menuitem", { name: "Abmelden" }).click();
   await page.waitForURL((url) => url.hash === "");
-  expect(await cached()).toEqual([]);
+  expect(await cached(page)).toEqual([]);
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  await command({ action: "page.delete", pageId: doc.id });
 });

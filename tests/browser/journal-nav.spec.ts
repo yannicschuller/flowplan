@@ -68,7 +68,6 @@ async function openNavigation(page: Page, info: TestInfo) {
 
 test("2,000 days: a short journal in the tree, day navigation, Journal: Heute", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { journalId, ids, todayId } = await setup(page, info, 2000);
@@ -147,7 +146,6 @@ test("2,000 days: a short journal in the tree, day navigation, Journal: Heute", 
 
 test("grouped by year and month: folders, keys and the open day", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { journalId, ids, command } = await setup(page, info, 500);

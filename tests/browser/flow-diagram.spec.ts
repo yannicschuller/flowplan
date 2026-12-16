@@ -25,7 +25,6 @@ async function shots(page: Page, name: string, target: ReturnType<Page["locator"
 }
 
 test("write a flow diagram as text: drawn live, problems by line, saved", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);
@@ -77,7 +76,6 @@ test("write a flow diagram as text: drawn live, problems by line, saved", async 
 
 test("a database chart as a flow diagram, in the app and published", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Same rendering on mobile.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);

@@ -298,7 +298,6 @@ async function measureScreens(page: Page, prefix = "") {
 
 test("touch targets are at least 44 × 44 px on a phone", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch targets are measured on a phone.");
-  test.setTimeout(180_000);
   const found = await measureScreens(page);
   expect(found, found.join("\n")).toEqual([]);
 });
@@ -323,7 +322,6 @@ for (const viewport of [
 ]) {
   fixedToolbarTest(`touch targets are at least 44 × 44 px on ${viewport.name}`, async ({ browser }, info) => {
     test.skip(info.project.name !== "mobile", "The test sets its own viewport; once is enough.");
-    test.setTimeout(240_000);
     const context = await touchContext(browser, viewport.width, viewport.height);
     const page = await context.newPage();
     const found = await measureScreens(page, `${viewport.width} px ${viewport.width > viewport.height ? "landscape" : "portrait"} `);
@@ -368,7 +366,6 @@ async function drawnSizes(page: Page) {
 
 fixedToolbarTest("on a touch screen of desktop width the controls keep their drawn sizes", async ({ browser }, info) => {
   test.skip(info.project.name !== "mobile", "The test sets its own viewports.");
-  test.setTimeout(180_000);
   const sizes: Record<string, string>[] = [];
   const separatelyChecked: number[] = [];
   // One database title for both: its digits are drawn at their own widths

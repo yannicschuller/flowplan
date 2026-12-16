@@ -138,7 +138,6 @@ function steady(frames: Frame[]) {
 for (const tabs of [true, false])
   test(`phone: a tap on a page near the top of the scrolled list does not move it (#1100, tabs ${tabs ? "on" : "off"})`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "The drawer and touch are the phone's; the desktop case is below.");
-    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const { tag, ids } = await setUp(page, tabs);
@@ -208,7 +207,6 @@ for (const tabs of [true, false])
 
 test("desktop: a click on a page near the top of the scrolled list does not move it (#1100)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The phone's taps are above.");
-  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 640 });
   const { ids } = await setUp(page, true);
   await page.goto("/#home");

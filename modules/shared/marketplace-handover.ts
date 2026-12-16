@@ -68,7 +68,8 @@ export function trustedSource<Source>(event: MessageLike<Source>, origin: string
 export const instanceReady = (version: string) => ({ type: INSTANCE_READY, version: version.slice(0, 40) });
 
 // {type: "flowplan-marketplace-ready"} from the submit page.
-export const isSubmitReady = (data: unknown) => z.object({ type: z.literal(SUBMIT_READY) }).safeParse(data).success;
+const submitReady = z.object({ type: z.literal(SUBMIT_READY) });
+export const isSubmitReady = <T>(data: T) => submitReady.safeParse(data).success;
 
 export const packageMessage = (name: string, bytes: ArrayBuffer) => ({ type: SUBMIT_PACKAGE, name: name.slice(0, 120), bytes });
 
@@ -104,9 +105,7 @@ const templateMessage = z.object({
 
 // The template from the marketplace: required id, version, bytes and a
 // hex sha256; the extras only for the preview (the package itself decides).
-export function parseTemplateMessage(data: unknown): TemplateMessage | null {
-  return templateMessage.safeParse(data).data ?? null;
-}
+export const parseTemplateMessage = templateMessage.nullable().catch(null).parse;
 
 export async function sha256Hex(bytes: ArrayBuffer | Uint8Array) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

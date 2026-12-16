@@ -7,7 +7,6 @@ import { animationsDone } from "./frame-signals";
 // sit next to the text, as on a page – the dialog is no containing block
 // for its fixed children.
 test("menus and outline stay at the text in a scrolled record", async ({ page }, info) => {
-  test.setTimeout(180_000);
   const phone = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

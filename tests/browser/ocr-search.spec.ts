@@ -5,7 +5,6 @@ test("quick search finds text in scanned images", async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One OCR run is enough.");
-  test.setTimeout(240000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

@@ -32,7 +32,7 @@ function fromForm(text: string) {
   };
 }
 const statusOf = (cause: unknown) => (cause instanceof z.ZodError || cause instanceof SyntaxError ? 400 : cause instanceof HttpError ? cause.status : serverError(cause));
-const tokenLike = (v: unknown) =>
+const tokenLike = (v: JsonValue | undefined) =>
   z
     .string()
     .regex(/^[\w-]{1,80}$/)

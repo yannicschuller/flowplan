@@ -21,7 +21,6 @@ keepInstanceAi();
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.ASK_PANEL_SCREENSHOTS || "";
-test.setTimeout(180_000);
 
 // An OpenAI-compatible provider that answers briefly (the panel only needs
 // a usable AI to be offered).

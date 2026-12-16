@@ -58,7 +58,6 @@ async function rendered(scope: Locator | Page) {
 }
 
 test("form and question descriptions take inline formatting", async ({ page, browser }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

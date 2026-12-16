@@ -23,7 +23,6 @@ async function fixture(page: Page, title: string, html: string) {
 
 test("a proxy's 404 during a server restart keeps the page and the typed text", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(120_000);
   const f = await fixture(page, `Neustart ${Date.now()}`, "<p>Vor dem Neustart</p>");
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });

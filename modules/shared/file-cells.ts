@@ -15,15 +15,12 @@ export const fileRefSchema = z
     (value) => !!fileIdOf(value) || /^https?:\/\/[^\s]+$/i.test(value),
     "Bitte eine hochgeladene Datei oder einen http(s)-Link verwenden.",
   );
-export function fileUrls(value: unknown): string[] {
-  const text = z.string().safeParse(value);
-  if (text.success) return text.data ? [text.data] : [];
-  if (Array.isArray(value))
-    return value.flatMap((v) => z.string().min(1).safeParse(v).data ?? []);
-  return [];
-}
+const fileCell = z
+  .union([z.string().transform((url) => (url ? [url] : [])), z.array(z.string().catch("")).transform((urls) => urls.filter(Boolean))])
+  .catch([]);
+export const fileUrls = fileCell.parse;
 // Rewrites every reference while keeping the stored shape.
-export function mapFileCell(value: unknown, map: (url: string) => string) {
+export function mapFileCell<T>(value: T, map: (url: string) => string) {
   const text = z.string().safeParse(value);
   if (text.success) return text.data ? map(text.data) : text.data;
   if (Array.isArray(value))

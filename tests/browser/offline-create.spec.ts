@@ -27,7 +27,6 @@ async function closeNavigation(page: Page, info: TestInfo) {
 }
 
 test("offline: pages, a database with records, a board, a notebook, a template page and a picture are made on the device and synced later (#370)", async ({ page, context }, info) => {
-  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
@@ -264,7 +263,6 @@ test("offline: pages, a database with records, a board, a notebook, a template p
 });
 
 test("offline: a page the server refuses keeps its content and its sub-pages until tried again (#370)", async ({ page, context }, info) => {
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });

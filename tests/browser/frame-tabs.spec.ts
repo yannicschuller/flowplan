@@ -56,7 +56,6 @@ async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
 test("tabs: open with ⌘-click, reorder, close, the other frame, reload, history per tab", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Tabs are for tablets and computers; phones are tested below.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { a, b, c, d } = await setup(page);

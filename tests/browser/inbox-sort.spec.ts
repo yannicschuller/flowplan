@@ -16,7 +16,6 @@ keepInstanceAi();
 // keyboard, phone with taps.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-test.setTimeout(180_000);
 
 const sqlite = () => {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

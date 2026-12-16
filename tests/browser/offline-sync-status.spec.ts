@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // the switch and stays in view when you scroll; what waits for the sync is
 // disabled and says so, and works once the copy is ready.
 test("offline settings: the sync status stays in view and what waits for it is disabled", async ({ page, context }) => {
-  test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

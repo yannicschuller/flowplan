@@ -3,7 +3,6 @@ import { test, expect } from "@playwright/test";
 // Issue #130: board and gallery cards show every visible property with a
 // value; empty properties take no slot, the view's date is shown once.
 test("board and gallery cards show every filled property", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -58,7 +57,6 @@ test("board and gallery cards show every filled property", async ({ page }, info
 // #299: a record's icon on a card sits on the title's first line with room
 // before the title – library icons (SVG) had neither, unlike emoji.
 test("a card's icon lines up with the title's first line and keeps a gap", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

@@ -68,7 +68,6 @@ async function penStroke(cdp: CDPSession, points: Point[]) {
 
 test("while drawing on a tablet, no touch scrolls the page; two fingers on the block do", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await openEditor(page, await setup(page));
@@ -182,7 +181,6 @@ test("while drawing on a tablet, no touch scrolls the page; two fingers on the b
 
 test("a drawing block inserted at the end of a long page shows its top on a tablet, also once the keyboard went", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const editor = await openEditor(page, await setup(page));

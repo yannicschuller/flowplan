@@ -10,7 +10,7 @@ export const LOCKED_EVENT = "flowplan:locked";
 export const UNLOCK_CHANNEL = "flowplan-unlock";
 export type LockedDetail = { url: string; pageId?: string };
 
-export function noteLocked(url: string, body?: unknown) {
+export function noteLocked(url: string, body?: z.core.$loose["in"]) {
   if (typeof window === "undefined") return;
   const pageId = z.object({ pageId: z.string() }).safeParse(body).data?.pageId;
   window.dispatchEvent(new CustomEvent<LockedDetail>(LOCKED_EVENT, { detail: { url, pageId } }));

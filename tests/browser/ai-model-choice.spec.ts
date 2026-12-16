@@ -19,7 +19,6 @@ keepInstanceAi();
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.MODEL_CHOICE_SCREENSHOTS || "";
 if (shots) test.use({ deviceScaleFactor: 2 });
-test.setTimeout(180_000);
 const HAIKU = "claude-haiku-4-5";
 const SONNET = "claude-sonnet-4-6";
 const OPUS = "claude-opus-4-5";
@@ -199,6 +198,10 @@ test("the default of a choice: a new one starts on the smallest model, the picke
   db.prepare("INSERT INTO group_members(group_id,user_id) VALUES(?,?)").run(group, boot.user.id);
   const stored = () => db.prepare("SELECT choice,default_model FROM ai_model_rules WHERE scope='group' AND target=?").get(group) as { choice: number; default_model: string | null } | undefined;
   const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Standardmodell ${Date.now()}`, kind: "document" });
+  // The tab stays open throughout: a changed rule reaches it with the
+  // workspace's timed refresh (LIVE_REFRESH_MS, a 60 s interval in
+  // modules/ui/ui/use-workspace-signals.ts), which the page clock moves past.
+  await page.clock.install();
   try {
     // A quota row for the group, so the limits table lists it.
     await command({ action: "admin.aiRule", scope: "group", target: group, model: SONNET });
@@ -214,12 +217,15 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect(defaults.locator("option")).toHaveText(["Standard: kleinstes Modell", "Standard: stärkstes Modell"]);
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: "smallest" });
 
-    // The member's picker: Haiku is the default and in use.
+    // The member's picker in the same tab: Haiku is the default and in use
+    // once the timed refresh brought the new rule.
     await page.goto(`/#page=${doc.id}`);
     await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 60_000 });
+    await page.clock.fastForward(60_000);
     await page.locator(".main-nav").getByRole("button", { name: "KI fragen" }).click();
     const panel = page.getByRole("complementary", { name: "KI fragen" });
     const pill = panel.getByRole("button", { name: "Modell: Haiku 4.5 – ändern" });
+    await expect(pill).toBeVisible();
     await pill.click();
     const picker = panel.getByRole("group", { name: "Modell wählen" });
     await expect(picker.getByRole("radio", { name: /Haiku 4\.5 · Standard\s*schnell & günstig/ })).toBeChecked();
@@ -232,8 +238,11 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: null });
     await page.goto(`/#page=${doc.id}`);
     await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 60_000 });
+    await page.clock.fastForward(60_000);
     await page.locator(".main-nav").getByRole("button", { name: "KI fragen" }).click();
-    await panel.getByRole("button", { name: "Modell: Opus 4.5 – ändern" }).click();
+    const opusPill = panel.getByRole("button", { name: "Modell: Opus 4.5 – ändern" });
+    await expect(opusPill).toBeVisible();
+    await opusPill.click();
     await expect(picker.getByRole("radio", { name: /Opus 4\.5 · Standard\s*am stärksten/ })).toBeChecked();
     expect(errors).toEqual([]);
   } finally {

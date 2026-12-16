@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Request } from "@playwright/test";
 
 // Issue #370 (report in the iPhone app): a document made offline opened with
 // "Not available offline" instead of the editor. The device's copy of the
@@ -9,7 +9,6 @@ import { test, expect } from "@playwright/test";
 //
 // Needs the production build (scripts/build-e2e.mjs): its real chunks.
 test("offline: a new document opens in the editor although the copy of the app's files is incomplete (#370)", async ({ page, context }, info) => {
-  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   test.skip(info.project.name !== "desktop", "One service-worker run covers the shared code path.");
@@ -40,10 +39,19 @@ test("offline: a new document opens in the editor although the copy of the app's
     for (const name of await caches.keys()) if (name.startsWith("flowplan-static-")) await caches.delete(name);
   });
   // A fresh start online, on the home screen: no document opened.
+  const scripts = new Set<Request>();
+  const loaded: string[] = [];
+  page.on("request", (r) => r.resourceType() === "script" && scripts.add(r));
+  page.on("requestfinished", (r) => scripts.delete(r) && loaded.push(new URL(r.url()).pathname));
+  page.on("requestfailed", (r) => scripts.delete(r));
   await page.goto("/?v=1");
   await expect(page.locator("aside.sidebar")).toBeVisible({ timeout: 30_000 });
-  // The views' code loads a few seconds after the start.
-  await page.waitForTimeout(10_000);
+  // The views' code loads a few seconds after the start: their chunks have
+  // come, and the code they import with them.
+  const views = ["editor", "database-view", "whiteboard", "notebook-view"].map((name) => new RegExp(`/assets/${name}-[\\w-]{8}\\.js$`));
+  await expect
+    .poll(() => views.every((view) => loaded.some((path) => view.test(path))) && scripts.size === 0, { timeout: 30_000 })
+    .toBe(true);
 
   await context.setOffline(true);
   await context.route("**/*", (route) => route.abort("internetdisconnected"));

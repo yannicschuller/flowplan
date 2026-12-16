@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 // Set up CalDAV in the calendar dialog; a CalDAV client sees and edits events.
 test("two-way calendar sync over CalDAV", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

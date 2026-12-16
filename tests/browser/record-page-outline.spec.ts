@@ -30,7 +30,6 @@ async function right(locator: Locator) {
 
 test("the open table of contents never covers a record page", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The list sits beside the text on wide screens only.");
-  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { db, row } = await setup(page);
   await page.goto(`/#page=${db.id}&row=${row.id}&full=1`);

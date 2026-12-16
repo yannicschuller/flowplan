@@ -6,7 +6,6 @@ import { test, expect } from "@playwright/test";
 // select property "Status" with the typed option, groups the board by it
 // and shows the option as a column; the records stay in "Ohne Gruppe".
 test("a board without a select property: add group creates a column", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

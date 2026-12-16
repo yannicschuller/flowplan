@@ -69,7 +69,6 @@ async function startStudy(page: Page, pageId: string) {
 }
 
 test("a drawing in a record's document is the card's answer in the focus mode", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";
@@ -111,7 +110,6 @@ test("a drawing in a record's document is the card's answer in the focus mode", 
 });
 
 test("the scratchpad over the card: write, clear, blank with the next card, Escape closes it first", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const mobile = info.project.name === "mobile";

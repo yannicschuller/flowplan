@@ -15,7 +15,6 @@ keepInstanceAi();
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.AI_TITLE_SCREENSHOTS || "";
-test.setTimeout(120_000);
 
 type Mock = { base: string; prompts: { system: string; user: string }[]; close: () => Promise<void> };
 async function startMock(): Promise<Mock> {

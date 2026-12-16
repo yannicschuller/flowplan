@@ -4,7 +4,6 @@ import { toggleReadingMode } from "./page-top-bar";
 // A document can be opened for reading: no editing until switched back,
 // remembered for this page on this device.
 test("documents switch between reading and editing", async ({ page }) => {
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -30,7 +29,6 @@ test("documents switch between reading and editing", async ({ page }) => {
 // Records read like pages (issue #25): reading mode by button and ⌘⌥E,
 // remembered per record, and as a full page across the whole width.
 test("records switch to reading and open across the full width", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
   test.skip(testInfo.project.name !== "desktop", "The width matters on a large screen.");
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });

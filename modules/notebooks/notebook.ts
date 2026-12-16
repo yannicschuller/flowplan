@@ -13,6 +13,7 @@
 //   notebooks.attachments: PDFs attached to the notebook page that stay
 //                 whole (#392): a list of file ids; they open in the side
 //                 panel beside the sheets.
+import { parsedJson } from "@/modules/shared/json-value";
 import type { NotebookAttachment, NotebookPayload } from "@/modules/document-model/notebook-types";
 export type { NotebookSheetData, NotebookAttachment, NotebookPayload } from "@/modules/document-model/notebook-types";
 import { z } from "zod";
@@ -192,7 +193,7 @@ export async function notebookCommand(user: Identity, page: Page, action: string
   };
   switch (action) {
     case "notebook.paper": {
-      const paper = { ...(await notebookPaper(page.id)), ...(await withImage(b.paper)) };
+      const paper = { ...(await notebookPaper(page.id)), ...(await withImage(parsedJson.optional().parse(b.paper))) };
       await orm.update(notebooksTable).set({ paper: JSON.stringify(paper) }).where(eq(notebooksTable.page_id, page.id));
       // "For all sheets": their own choices go.
       if (b.all === true)
@@ -208,7 +209,7 @@ export async function notebookCommand(user: Identity, page: Page, action: string
       const place = sheetPlace(b);
       if (place !== "start" && place !== "end") await known(place.after);
       const created: string[] = [];
-      const own = await withImage(b.paper);
+      const own = await withImage(parsedJson.optional().parse(b.paper));
       for (let i = 0; i < count; i++) created.push(await insertSheet(page.id, own));
       await writeOrder(page.id, placeSheets(await order(page.id), created, place));
       result.created = created;
@@ -240,7 +241,7 @@ export async function notebookCommand(user: Identity, page: Page, action: string
     }
     case "notebook.sheet.paper": {
       const ids = z.array(sheetId).min(1).max(MAX_SHEETS).parse(b.sheetIds);
-      const paper = b.paper === null ? {} : await withImage(b.paper);
+      const paper = b.paper === null ? {} : await withImage(parsedJson.optional().parse(b.paper));
       for (const sid of ids)
         await orm
           .update(notebookSheetsTable)
@@ -345,11 +346,11 @@ export async function copyNotebook(fromPage: string, toPage: string, files: Map<
   await writeAttachments(toPage, remapAttachments((await notebookAttachments(fromPage)).map((a) => a.id), files));
 }
 export const notebookArchiveSchema = z.object({
-  paper: z.unknown(),
+  paper: parsedJson,
   sheets: z
     .array(
       z.object({
-        paper: z.unknown().optional(),
+        paper: parsedJson.optional(),
         background: z.unknown().optional(),
         // The stored ink (modules/notebooks/ink/README.md), checked again on import.
         ink: z.string().max(6_500_000).optional(),

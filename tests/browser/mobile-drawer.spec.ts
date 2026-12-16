@@ -134,7 +134,6 @@ for (const inApp of [true, false]) {
 
     test("every destination of the drawer and the bar: the tab matches the drawer", async ({ page }, info) => {
       test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
-      test.setTimeout(150000);
       const { create, command } = await setUp(page, inApp);
       const doc = await create("document", "Drawer page");
       const db = await create("database", "Drawer database");

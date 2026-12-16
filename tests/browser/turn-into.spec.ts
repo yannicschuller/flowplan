@@ -4,7 +4,6 @@ import { fixedToolbarTest as test } from "./fixed-toolbar";
 // A line keeps its text when its type changes (heading → text → list → heading).
 test("turn a line into another block type from the text menu", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The right-click menu is a desktop action.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -11,7 +11,6 @@ import { CalDavMock } from "../caldav-server.test-utils";
 test("connecting a CalDAV calendar in the settings and syncing a view with it", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   // Demo accounts do not connect calendars: a real account with a session.
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

@@ -20,6 +20,7 @@
 // workspace, AI in databases and AI actions stay on the server.
 //
 // Browser only, no server imports.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 import { aiPageReadable, aiUsable } from "@/modules/shared/ai-usable";
@@ -109,7 +110,7 @@ export function deviceBridge(host: Host | undefined = browserHost()): DeviceAiBr
   return null;
 }
 
-function normalize(raw: unknown): DeviceAvailability {
+function normalize(raw: JsonValue | undefined): DeviceAvailability {
   const r = storedObject.safeParse(raw).data;
   if (!r) return { available: false, reason: "error" };
   const languages = Array.isArray(r.languages) ? r.languages.flatMap((l) => z.string().safeParse(l).data ?? []).slice(0, 100) : undefined;

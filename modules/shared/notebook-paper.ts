@@ -1,4 +1,5 @@
 import { isOneOf } from "@/modules/shared/is-one-of";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
 
@@ -75,7 +76,7 @@ export const SHEET_SIZES = {
   widescreen: { width: 540, height: 960 },
 } satisfies Record<Exclude<PaperSize, "custom">, { width: number; height: number }>;
 // An own size as stored: points within the limits, two decimals.
-export function cleanCustomSize(raw: unknown): PaperCustomSize | null {
+export function cleanCustomSize(raw: JsonValue | undefined): PaperCustomSize | null {
   const value = storedObject.safeParse(raw).data;
   if (!value) return null;
   const w = Number(value.width),
@@ -89,7 +90,7 @@ export const RULING = { college: 20.25, wide: 24.75 };
 export const GRID_STEP = 5 * MM;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function cleanPaperImage(raw: unknown): PaperImage | null {
+export function cleanPaperImage(raw: JsonValue | undefined): PaperImage | null {
   const value = storedObject.safeParse(raw).data;
   if (!value) return null;
   const fit: PaperFit = isOneOf(PAPER_FITS, value.fit) ? value.fit : "stretch";
@@ -110,7 +111,7 @@ export function cleanPaperImage(raw: unknown): PaperImage | null {
   }
   return out.file || out.template ? out : null;
 }
-export function cleanPaper(raw: unknown): PaperOverride {
+export function cleanPaper(raw: JsonValue | undefined): PaperOverride {
   const out: PaperOverride = {};
   const value = storedObject.safeParse(raw).data;
   if (!value) return out;
@@ -131,7 +132,7 @@ export function cleanPaper(raw: unknown): PaperOverride {
   }
   return out;
 }
-export const fullPaper = (raw: unknown): Paper => ({ ...DEFAULT_PAPER, ...cleanPaper(raw) });
+export const fullPaper = (raw: JsonValue | undefined): Paper => ({ ...DEFAULT_PAPER, ...cleanPaper(raw) });
 // The paper a sheet shows: its own choices over the notebook's.
 export const effectivePaper = (defaults: Paper, override: PaperOverride | null | undefined): Paper => {
   const paper = { ...defaults, ...cleanPaper(override) };

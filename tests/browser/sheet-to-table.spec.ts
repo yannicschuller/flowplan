@@ -72,7 +72,6 @@ async function cardMenu(page: Page, name: string) {
 }
 
 test("Convert to table: keep the file (table below the card), then replace it (table in its place); the file stays, a reload keeps both", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { origin, boot, command } = await signIn(page);
@@ -180,7 +179,6 @@ test("Convert to table: keep the file (table below the card), then replace it (t
 // keeps the text menu.
 test("a right click on a spreadsheet card opens its block menu", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "right click");
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { origin, boot, command } = await signIn(page);

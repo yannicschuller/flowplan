@@ -10,7 +10,6 @@ import { join } from "node:path";
 // removes members; the person's limits follow at once.
 test("directory groups: add and remove in a person's details, and the members dialog", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

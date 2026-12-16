@@ -10,7 +10,6 @@ const lineStart = process.platform === "darwin" ? "Meta+ArrowLeft" : "Home";
 test("Backspace and the arrow keys edit an inline formula in place", async ({ page }, testInfo) => {
   // Phones get the dialog (a sheet) instead of the popover.
   test.skip(testInfo.project.name === "mobile", "the popover is for wider windows");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -105,7 +104,6 @@ test("Backspace and the arrow keys edit an inline formula in place", async ({ pa
 // from it open it at its end, ArrowDown on its last line leaves it below.
 test("Backspace and the arrow keys edit a formula block in place", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === "mobile", "the popover is for wider windows");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

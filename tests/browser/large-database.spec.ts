@@ -2,7 +2,6 @@ import { test, expect } from "@playwright/test";
 
 test("large databases draw rows in steps and keep search over all records", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Same logic on mobile.");
-  test.setTimeout(120_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

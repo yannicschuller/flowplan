@@ -1,3 +1,4 @@
+import { parsedJson } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { sql } from "drizzle-orm";
 import { orm, prepared } from "@/modules/platform/orm";
@@ -133,7 +134,7 @@ export const instanceSettingsSchema = z.object({
   // "Standard-Formatierungsleiste" (#292, modules/shared/toolbar-layout.ts): the
   // formatting toolbar of everyone without a layout of their own (null =
   // the built-in one).
-  toolbarLayoutDefault: z.unknown().transform(storedToolbarLayout),
+  toolbarLayoutDefault: parsedJson.optional().catch(undefined).transform(storedToolbarLayout),
   // "Startinhalt für neue Konten" (#381, modules/workspaces/starter-content.ts): the space
   // whose pages every new personal workspace gets a copy of (null = the
   // built-in welcome page and examples), the administrator who chose it

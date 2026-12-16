@@ -11,7 +11,6 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
 test.use({ userAgent: IPHONE });
-test.setTimeout(120_000);
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });

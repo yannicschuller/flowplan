@@ -27,7 +27,7 @@ export type UndoPlan = {
 };
 
 const title = (page?: Pick<Page, "title">) => page?.title?.trim() || tr("Ohne Titel", "Untitled");
-const str = (value: unknown) => z.string().safeParse(value).data;
+const str = z.string().optional().catch(undefined).parse;
 
 // Where a page sits in the tree, as a page.move that puts it back there.
 // Tags and properties a move into another space mapped or copied go back
@@ -63,7 +63,7 @@ function topmost(pages: Page[], ids: string[]) {
 const rowsLabel = (n: number) => (n === 1 ? tr("1 Eintrag", "1 record") : tr(`${n} Einträge`, `${n} records`));
 const pagesLabel = (n: number) => (n === 1 ? tr("1 Seite", "1 page") : tr(`${n} Seiten`, `${n} pages`));
 
-export function undoFor(b: Command, before: UndoState, openPageId?: string | null, result?: unknown): UndoPlan | null {
+export function undoFor<Answer>(b: Command, before: UndoState, openPageId?: string | null, result?: Answer): UndoPlan | null {
   const pageId = str(b.pageId);
   const pages = before.boot.pages;
   const data = before.data && before.data.page.id === pageId ? before.data : null;
@@ -223,7 +223,7 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
         commands: (now) => {
           const after = now.data?.page.id === pageId ? now.data.rows?.find((r) => r.id === rowId) : undefined;
           const filled = row && after ? Object.keys(after.cells).filter((key) => isEmptyValue(row.cells[key]) && !isEmptyValue(after.cells[key])) : [];
-          const emptied = (value: unknown) => (Array.isArray(value) ? [] : z.string().safeParse(value).success ? "" : z.boolean().safeParse(value).success ? false : null);
+          const emptied = <T>(value: T) => (Array.isArray(value) ? [] : z.string().safeParse(value).success ? "" : z.boolean().safeParse(value).success ? false : null);
           return [
             { action: "row.snapshot.restore", pageId, rowId, snapshotId },
             ...(row && after && filled.length

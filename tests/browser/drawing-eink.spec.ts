@@ -87,7 +87,6 @@ const hover = (cdp: CDPSession, p: Point) => cdp.send("Input.dispatchMouseEvent"
 
 test("e-ink stylus reported as a touch: every stroke draws, the page holds still (#1022)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { block, at, cdp, scrollTop } = await drawingBlock(page);
@@ -131,7 +130,6 @@ test("e-ink stylus reported as a touch: every stroke draws, the page holds still
 
 test("e-ink stylus reported as a mouse: it draws, the side button does not, the page holds still (#1022)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { block, at, cdp, scrollTop } = await drawingBlock(page);
@@ -151,7 +149,6 @@ test("e-ink stylus reported as a mouse: it draws, the side button does not, the 
 
 test("e-ink stylus hovering as a pen, touching as a finger: it draws, also once pen-only drawing was on (#1022)", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The tablet is set up by this file; one run is enough.");
-  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { block, at, cdp, scrollTop } = await drawingBlock(page);

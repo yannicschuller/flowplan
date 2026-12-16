@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 test.use({ timezoneId: "America/New_York" });
 
 test("created time cells show the viewer's local time", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

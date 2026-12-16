@@ -48,7 +48,6 @@ async function dayWithCompleted(page: Page, stamp: string) {
 const completedTime = (page: Page, stamp: string) => page.locator(".journal-completed li", { hasText: `Erledigt ${stamp}` }).locator("time");
 
 test("the journal uses 24 hours without offering an ineffective 12-hour choice", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -80,7 +79,6 @@ test("the journal uses 24 hours without offering an ineffective 12-hour choice",
 });
 
 test("device clock changes leave journal times in 24-hour format", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

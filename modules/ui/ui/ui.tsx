@@ -811,7 +811,7 @@ export async function apiIfChanged<T = Record<string, JsonValue | undefined>>(ur
 }
 export async function api<T = Record<string, JsonValue | undefined>>(
   url: string,
-  body?: unknown,
+  body?: z.core.$loose["in"],
   headers: Record<string, string> = {},
   signal?: AbortSignal,
 ): Promise<T> {
@@ -849,7 +849,7 @@ function withRequestId(message: string, r: Response, data: { requestId?: unknown
   const id = r.headers.get("X-Request-Id") || (z.string().safeParse(data?.requestId).data ?? "");
   return /^[A-Za-z0-9]{4,32}$/.test(id) ? `${message} ${tr(`Fehler-ID: ${id}`, `Error ID: ${id}`)}` : message;
 }
-async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T> {
+async function readAnswer<T>(r: Response, url: string, body: z.core.$loose["in"] | undefined): Promise<T> {
   // The server may run a newer build than this page (#182, modules/platform/stale-copy.ts).
   noticeBuild(r.headers);
   let data;

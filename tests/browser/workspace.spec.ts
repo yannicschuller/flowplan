@@ -3317,7 +3317,6 @@ test("page covers upload, position, publish, reject stale drafts and revoke unus
   page,
   browser,
 }, testInfo) => {
-  test.setTimeout(120_000); // Two reloads and a guest tab, each loading the page view.
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();

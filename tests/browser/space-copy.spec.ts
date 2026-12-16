@@ -262,7 +262,6 @@ test("create and edit searchable space icons, persist color, and duplicate saved
       page.getByLabel("Dokumentinhalt", { exact: true }),
     ).toContainText("Pending copy content");
   } finally {
-    test.setTimeout(90_000);
     release();
     await Promise.allSettled([page.unrouteAll({ behavior: "wait" })]);
     await f.cleanup(ids);

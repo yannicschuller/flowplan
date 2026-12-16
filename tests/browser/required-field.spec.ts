@@ -25,7 +25,6 @@ async function open(page: Page, id: string) {
 }
 
 test("required property: settings, missing marks, no empty choice, refused clearing", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, command, read } = await setup(page, `Pflicht ${info.project.name} ${Date.now()}`);
@@ -101,7 +100,6 @@ test("required property: settings, missing marks, no empty choice, refused clear
 });
 
 test("board grouped by a required status: no empty column once every record has one", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { db, command, read } = await setup(page, `Pflicht-Board ${info.project.name} ${Date.now()}`);
   const status = { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] };
   const views = [{ id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" }];

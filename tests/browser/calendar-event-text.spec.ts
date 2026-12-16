@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // reorder), its style with a preview, and properties for the description –
 // saved in the view (view.eventText).
 test("choosing properties and style for calendar events", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

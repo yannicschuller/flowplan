@@ -119,7 +119,6 @@ const shots = process.env.KB181_SHOTS;
 for (const pan of [0, 186]) {
   test(`iOS: typing on in a new document keeps the caret above the keyboard (visible area moved ${pan} px)`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-    test.setTimeout(180_000);
     await fakeIosKeyboard(page);
     const editor = await openNewPage(page);
     await editor.tap();
@@ -227,7 +226,6 @@ for (const variant of [
 ]) {
   test(`${variant.name}: tapping the last line of an existing document keeps it above the keyboard (visible area moved ${variant.pan} px)`, async ({ page }, info) => {
     test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-    test.setTimeout(180_000);
     if (!variant.android) await fakeIosKeyboard(page, { safari: variant.safari });
     // An iPhone's home indicator room (env(safe-area-inset-bottom)); over
     // the keyboard the docked toolbar does not keep it.

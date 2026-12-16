@@ -13,7 +13,6 @@ keepInstanceAi();
 // plan's limits under Settings → Speicher & KI. The same file again: no changes.
 test("limits file: check, apply, the member sees the plan's limits", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

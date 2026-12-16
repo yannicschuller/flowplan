@@ -130,7 +130,6 @@ async function expectFitted(page: Page) {
 
 test("iOS: the new-page sheet fits between the status bar and the keyboard", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await fakeIosKeyboard(page);
   const dialog = await openDialog(page);
   const visibleBottom = HEIGHT - KEYBOARD;
@@ -183,7 +182,6 @@ test("iOS: the new-page sheet fits between the status bar and the keyboard", asy
 
 test("app: the new-page sheet fits above a keyboard that resizes the web view", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The keyboard of a touch phone.");
-  test.setTimeout(120_000);
   await openDialog(page);
   // Android (interactive-widget=resizes-content, the app's web view): the
   // layout viewport itself ends at the keyboard.

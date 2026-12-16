@@ -65,7 +65,6 @@ async function fullyShown(page: Page, popover: Locator, cell: Locator) {
 }
 
 test("#607: a table's date opens in a popover beside the cell, keys as in the other cells", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { tr, cell, due } = await setup(page, "Datumszelle");

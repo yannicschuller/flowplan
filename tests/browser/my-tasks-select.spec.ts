@@ -14,7 +14,6 @@ const group = (page: Page, name: string) => page.locator(`.my-tasks-group[data-g
 const row = (page: Page, name: string, text: string) => group(page, name).locator("li", { hasText: text });
 
 test("Shift-select three tasks, drag them to tomorrow, undo all at once", async ({ page }, info) => {
-  test.setTimeout(150_000);
   test.skip(info.project.name !== "desktop", "mouse selection and dragging");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

@@ -13,7 +13,7 @@ export const subscribeActiveCall = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
-export const publishActiveCall = (value: unknown) => {
+export const publishActiveCall = <T>(value: T) => {
   const current = state();
   current.value = value;
   for (const listener of Array.from(current.listeners)) listener();

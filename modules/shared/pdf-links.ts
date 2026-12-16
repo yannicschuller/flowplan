@@ -19,6 +19,7 @@
 // an absolute http(s)/mailto URL.
 // Pure functions over a minimal shape of pdf.js's objects: tested in node.
 
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 
 export const MAX_ANNOTATIONS_PER_PAGE = 1000;
@@ -47,7 +48,7 @@ type PageLike = { getAnnotations(params?: { intent?: string }): Promise<unknown[
 export type PdfDocLike = {
   numPages: number;
   getPage(number: number): Promise<PageLike>;
-  getDestination(id: string): Promise<unknown[] | null>;
+  getDestination(id: string): Promise<JsonValue[] | null>;
   getPageIndex(ref: { num: number; gen: number }): Promise<number>;
   getOutline(): Promise<unknown[] | null>;
 };
@@ -104,7 +105,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 // An annotation's rectangle (PDF user space) as fractions of the page as
 // shown (rotation and crop box applied by the viewport).
-export function linkBox(rect: unknown, viewport: Viewport): { x: number; y: number; w: number; h: number } | null {
+export function linkBox(rect: JsonValue | undefined, viewport: Viewport): { x: number; y: number; w: number; h: number } | null {
   if (!Array.isArray(rect) || rect.length !== 4) return null;
   const parsed = rectangle.safeParse(rect);
   if (!parsed.success) return null;
@@ -142,6 +143,7 @@ function viewportOf(doc: PdfDocLike, page: number, cache: Cache) {
 }
 
 const pdfText = z.string();
+const pdfName = z.object({ name: z.string() });
 const pageIndex = z.number().refine(Number.isInteger);
 const pageReference = z.custom<{ num: number; gen: number }>((ref) =>
   (z.util.isObject(ref) || Array.isArray(ref)) && "num" in ref && Number.isInteger(ref.num) && "gen" in ref && Number.isInteger(ref.gen),
@@ -149,7 +151,7 @@ const pageReference = z.custom<{ num: number; gen: number }>((ref) =>
 
 // A destination (named or explicit) as a page and, where it says, the
 // height on the page. Unknown, broken or out-of-range: null.
-export async function resolveDest(doc: PdfDocLike, dest: unknown, cache: Cache = new Map()): Promise<PdfPlace | null> {
+export async function resolveDest(doc: PdfDocLike, dest: JsonValue | undefined, cache: Cache = new Map()): Promise<PdfPlace | null> {
   const name = pdfText.safeParse(dest);
   let explicit = dest;
   if (name.success) {
@@ -169,12 +171,12 @@ export async function resolveDest(doc: PdfDocLike, dest: unknown, cache: Cache =
   if (index === null || !Number.isInteger(index) || index < 0 || index >= doc.numPages) return null;
   const page = index + 1;
   // /XYZ left top zoom, /FitH top, /FitBH top: the height to show.
-  const kind = explicit[1]?.name;
+  const kind = pdfName.safeParse(explicit[1]).data?.name;
   const top = coordinate.safeParse(kind === "XYZ" ? explicit[3] : kind === "FitH" || kind === "FitBH" ? explicit[2] : null);
   if (!top.success) return { page };
   const viewport = await viewportOf(doc, page, cache);
   if (!viewport) return { page };
-  const left = kind === "XYZ" && Number.isFinite(explicit[2]) ? explicit[2] : 0;
+  const left = (kind === "XYZ" && coordinate.safeParse(explicit[2]).data) || 0;
   const y = viewport.convertToViewportPoint(left, top.data)[1];
   if (!Number.isFinite(y)) return { page };
   const at = round(clamp(y, 0, viewport.height), 2);
@@ -182,12 +184,12 @@ export async function resolveDest(doc: PdfDocLike, dest: unknown, cache: Cache =
 }
 
 // Named actions of a link that go to a page.
-export function namedTarget(action: unknown, page: number, pages: number): PdfPlace | null {
+export function namedTarget(action: JsonValue | undefined, page: number, pages: number): PdfPlace | null {
   const to = action === "NextPage" ? page + 1 : action === "PrevPage" ? page - 1 : action === "FirstPage" ? 1 : action === "LastPage" ? pages : 0;
   return to >= 1 && to <= pages ? { page: to } : null;
 }
 
-type RawAnnotation = { subtype?: unknown; rect?: unknown; dest?: unknown; action?: unknown; unsafeUrl?: unknown; newWindow?: unknown; attachment?: unknown };
+type RawAnnotation = { subtype?: unknown; rect?: JsonValue; dest?: JsonValue; action?: unknown; unsafeUrl?: unknown; newWindow?: unknown; attachment?: unknown };
 
 const linkAnnotation = z.custom<RawAnnotation & { subtype: "Link" }>((raw) =>
   (z.util.isObject(raw) || Array.isArray(raw)) && "subtype" in raw && raw.subtype === "Link",
@@ -231,7 +233,7 @@ export async function pageLinks(doc: PdfDocLike, number: number): Promise<PdfLin
   return links;
 }
 
-type RawOutline = { title?: unknown; dest?: unknown; items?: unknown };
+type RawOutline = { title?: unknown; dest?: JsonValue; items?: unknown };
 const outlineEntry = z.custom<RawOutline>((item) => z.util.isObject(item) || Array.isArray(item));
 
 // The outline, depth first, as a flat list with levels (0 = top). Items

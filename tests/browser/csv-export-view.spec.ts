@@ -6,7 +6,6 @@ import type { JsonValue } from "../../modules/shared/json-value";
 // instead of internal ids. Importing the file again links the same person
 // and the same records.
 test("CSV of the current view has its columns and readable names, and imports back", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

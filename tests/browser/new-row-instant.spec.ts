@@ -51,7 +51,6 @@ async function holdCreate(page: Page, refuse = false) {
 }
 
 test("#608: the new record opens before the server answered, typing is kept", async ({ page }) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { titles } = await setup(page, "Sofort 608");
@@ -81,7 +80,6 @@ test("#608: the new record opens before the server answered, typing is kept", as
 });
 
 test("#608: a refused creation closes the record with the server's message", async ({ page }) => {
-  test.setTimeout(120_000);
   const { titles } = await setup(page, "Abgelehnt 608");
   const create = await holdCreate(page, true);
   await page.getByRole("button", { name: "Neue Zeile" }).click();

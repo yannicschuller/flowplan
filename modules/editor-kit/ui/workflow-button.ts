@@ -7,6 +7,7 @@
 // default, or all members who see this page); guests and share links see
 // nothing. In the editor, an unconfigured button offers the workflows of
 // the workspace that have a manual trigger.
+import type { z } from "zod";
 import { WorkflowButton } from "@/modules/document-model/workflow-button-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
@@ -31,7 +32,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   node.append(...children);
   return node;
 };
-async function request<T>(url: string, body?: unknown): Promise<T> {
+async function request<T>(url: string, body?: z.core.$loose["in"]): Promise<T> {
   const res = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   await checkEditorResponse(res);
   return await res.json();

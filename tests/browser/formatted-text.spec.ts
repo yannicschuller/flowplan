@@ -60,7 +60,6 @@ async function setup(page: Page, name: string) {
 }
 
 test("a table cell: bold, a line break and a link with the keyboard", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", async (d) => {

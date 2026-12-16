@@ -90,7 +90,6 @@ async function openSettings(page: Page, hash: string, anchor: string, counted = 
 test("cards: groups, always-on blocks, toggling, the warning, what goes along and the hint", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "One account flow; the cards' layout is covered by the gallery.");
-  test.setTimeout(150_000);
   const anna = account("Anna Karten");
   const { context, page } = await signedIn(browser, anna.token);
   try {
@@ -147,7 +146,6 @@ test("cards: groups, always-on blocks, toggling, the warning, what goes along an
 test("workspace: the owner switches a block off – the member can't create it, existing ones still open", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "One account flow.");
-  test.setTimeout(150_000);
   const owner = account("Olga Eigen");
   const o = await signedIn(browser, owner.token);
   const member = account("Max Mitglied");

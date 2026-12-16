@@ -62,7 +62,6 @@ async function shot(page: Page, name: string) {
 }
 
 test("presentations and text documents dropped into a document: cards, the slide viewer, the document page", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const phone = info.project.name === "mobile";

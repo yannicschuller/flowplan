@@ -15,7 +15,6 @@ async function command<Input extends { action: string }>(page: Page, data: Input
 }
 
 test("Aufgabe hinzufügen writes into today's journal day", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });

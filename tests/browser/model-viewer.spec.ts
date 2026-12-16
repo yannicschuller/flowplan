@@ -33,7 +33,6 @@ async function press(page: Page, mobile: boolean, x: number, y: number) {
 }
 
 test("3D files in a document open the 3D viewer: views, measuring, STEP", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

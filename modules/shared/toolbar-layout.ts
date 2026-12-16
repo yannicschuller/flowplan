@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 
 // "Formatierungsleiste anpassen" (#292, Settings → Appearance & language →
@@ -158,8 +159,8 @@ export type ToolbarLayout = { order: ToolbarEntry[]; hidden: ToolbarItem[] };
 export const isToolbarGroup = (entry: ToolbarEntry): entry is ToolbarGroup => Array.isArray(entry);
 const known = new Set<string>(TOOLBAR_ITEMS);
 const groupable = new Set<string>(GROUPABLE_ITEMS);
-export const isToolbarItem = (value: unknown): value is ToolbarItem => typeof value === "string" && known.has(value);
-export const isGroupableItem = (value: z.JSONType | undefined): value is GroupableItem => typeof value === "string" && groupable.has(value);
+export const isToolbarItem = (value: JsonValue | undefined): value is ToolbarItem => typeof value === "string" && known.has(value);
+export const isGroupableItem = (value: JsonValue | undefined): value is GroupableItem => typeof value === "string" && groupable.has(value);
 
 export const DEFAULT_TOOLBAR_ORDER: ToolbarEntry[] = [
   "undo",
@@ -287,12 +288,12 @@ export function entryIndexOf(order: readonly ToolbarEntry[], item: ToolbarItem):
 // that precedes it by default, or at the start – hidden only if the
 // default hides it. Anything that is not a layout is the default.
 // `fallback` is what applies otherwise (the instance's default).
-export function toolbarLayoutOf(value: unknown, fallback: ToolbarLayout = defaultToolbarLayout()): ToolbarLayout {
+export function toolbarLayoutOf(value: JsonValue | undefined, fallback: ToolbarLayout = defaultToolbarLayout()): ToolbarLayout {
   return parsedToolbarLayout(value) ?? fallback;
 }
-const storedToolbarLayout = z.object({ order: z.array(z.unknown()), hidden: z.array(z.unknown()).optional().catch(undefined) });
+const storedToolbarLayout = z.object({ order: z.array(z.custom<JsonValue>()), hidden: z.array(z.custom<JsonValue>()).optional().catch(undefined) });
 // The same, null for anything that is not a layout.
-export function parsedToolbarLayout(value: unknown): ToolbarLayout | null {
+export function parsedToolbarLayout(value: JsonValue | undefined): ToolbarLayout | null {
   let raw = value;
   const text = z.string().safeParse(raw);
   if (text.success) {

@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -64,17 +64,13 @@ async function recordComments(page: Page, dbId: string, rowId: string) {
   return { section: await heading.count(), text: (await entry.textContent()) || "" };
 }
 
-test("comments off for the instance or hidden by one person: no bar, button or record section; back with every old comment", async ({ browser }, info) => {
-  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(300_000);
+// An owner (in a context of their own) whose document and record each have
+// an old comment.
+async function commented(browser: Browser, info: TestInfo) {
   const mobile = info.project.name === "mobile";
   const owner = account("Kim Kommentar");
   const ownerContext = await signedIn(browser, owner.token, mobile);
   const page = await ownerContext.newPage();
-  const admin = account("Instanz Admin", ["flowplan-admins"]);
-  const adminContext = await signedIn(browser, admin.token, false);
-  const adminPage = await adminContext.newPage();
-  const setOff = (off: string[]) => send(adminPage, { action: "admin.settings", settings: { modulesOff: off } });
   try {
     // The first visit makes the account's workspace.
     await page.goto(`${origin}/`);
@@ -94,9 +90,21 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     sql.close();
     await send(page, { action: "comment.create", pageId: doc.id, body: "Alter Seitenkommentar" });
     await send(page, { action: "comment.create", pageId: db.id, rowId: row.id, body: "Alter Eintragskommentar" });
-    // A colleague in the same workspace.
-    const colleague = account("Lea Kollegin", [], boot.workspace.id);
+    return { mobile, ownerContext, page, boot, doc, db, row };
+  } catch (error) {
+    await ownerContext.close();
+    throw error;
+  }
+}
 
+test("comments off for the instance: no bar, button or record section; back with every old comment", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  const { mobile, ownerContext, page, doc, db, row } = await commented(browser, info);
+  const admin = account("Instanz Admin", ["flowplan-admins"]);
+  const adminContext = await signedIn(browser, admin.token, false);
+  const adminPage = await adminContext.newPage();
+  const setOff = (off: string[]) => send(adminPage, { action: "admin.settings", settings: { modulesOff: off } });
+  try {
     // On: everything shows.
     expect(await documentComments(page, doc.id)).toEqual({ bar: 1, button: 1 });
     expect((await recordComments(page, db.id, row.id)).section).toBe(1);
@@ -132,7 +140,19 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     const back = await recordComments(page, db.id, row.id);
     expect(back.section).toBe(1);
     expect(back.text).toContain("Alter Eintragskommentar");
+  } finally {
+    await Promise.allSettled([setOff([])]);
+    await adminContext.close();
+    await ownerContext.close();
+  }
+});
 
+test("comments hidden by one person: gone for them, not for a colleague; back with every old comment", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  const { mobile, ownerContext, page, boot, doc, db, row } = await commented(browser, info);
+  try {
+    // A colleague in the same workspace.
+    const colleague = account("Lea Kollegin", [], boot.workspace.id);
     // Hidden by the owner (Einstellungen → Funktionen): gone for them …
     await page.goto("about:blank");
     // What exists is counted first, for the question before hiding (#836).
@@ -164,8 +184,6 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     await expect(page.locator(".comments-panel")).toContainText("Alter Seitenkommentar");
     await expect(page.locator(".comments-panel")).toContainText("Von Lea");
   } finally {
-    await Promise.allSettled([setOff([])]);
-    await adminContext.close();
     await ownerContext.close();
   }
 });

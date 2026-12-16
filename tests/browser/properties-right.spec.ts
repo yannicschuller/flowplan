@@ -32,7 +32,6 @@ async function above(first: Locator, second: Locator) {
 
 test("properties right of the text: page, fold, dialog, narrow window, side panel, print, shared record", async ({ page, browser }, info) => {
   test.skip(info.project.name.includes("mobile") || info.project.name.includes("phone"), "wide screens only; phones keep the properties above");
-  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

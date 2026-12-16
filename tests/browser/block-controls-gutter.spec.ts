@@ -103,7 +103,6 @@ for (const theme of ["light", "dark"] as const) {
 
     test(`records show "+" and the handle inside their box (${theme})`, async ({ page }, info) => {
       test.skip(info.project.name !== "desktop", "Mouse only: touch screens have no “+”.");
-      test.setTimeout(180_000);
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       const { command, create } = await setup(page);
@@ -148,7 +147,6 @@ for (const theme of ["light", "dark"] as const) {
 
     test(`a guest editing a shared page or record sees "+" and the handle inside the editor box (${theme})`, async ({ page, browser }, info) => {
       test.skip(info.project.name !== "desktop", "Mouse only: touch screens have no “+”.");
-      test.setTimeout(120_000);
       const errors: string[] = [];
       const { command, create } = await setup(page);
       const { htmlState } = await import("../../modules/document-model/document-server");

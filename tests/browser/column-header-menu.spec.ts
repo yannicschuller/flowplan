@@ -44,7 +44,6 @@ const titles = (page: Page) => page.locator(".data-table tbody .row-title-text")
 
 test("right click on a column header: edit, sort, hide, fit; Shift+F10; double-click on the edge fits", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "right click and keys");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, view, command } = await setup(page, `Spaltenmenü ${Date.now()}`);
@@ -141,7 +140,6 @@ async function longPress(page: Page, x: number, y: number) {
 
 test("a long press on a column header opens its menu on touch screens", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "touch emulation runs in the mobile project");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, view, command } = await setup(page, `Spaltenmenü ${Date.now()}`);

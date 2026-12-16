@@ -43,8 +43,6 @@ const post = async <Input extends { action: string }>(page: Page, data: Input) =
 };
 
 test("a reader asks for access for someone, the owner approves in the inbox, the person has the page", async ({ browser }, testInfo) => {
-  // Three people in three browsers: more than the default minute on a busy runner.
-  test.setTimeout(120_000);
   const mobile = testInfo.project.name === "mobile";
   const d = database();
   const ada = account(d, "Ada"),

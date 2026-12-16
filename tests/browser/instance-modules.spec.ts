@@ -34,7 +34,6 @@ async function signedIn(browser: Browser, token: string) {
 test("workflows switched off for the instance: no workflow in new page, an existing one read-only with a notice", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "Instance settings are global.");
-  test.setTimeout(300_000);
   const admin = account("Instanz Admin", ["flowplan-admins"]);
   const context = await signedIn(browser, admin.token);
   const page = await context.newPage();

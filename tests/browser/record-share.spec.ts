@@ -20,7 +20,6 @@ async function setup(page: Page) {
 }
 
 test("share a record by link with a password, publish it and revoke both", async ({ page, browser }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await setup(page);

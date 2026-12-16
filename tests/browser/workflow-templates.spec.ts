@@ -72,99 +72,100 @@ async function open(page: Page, id: string) {
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 
-test("every template: created through its assistant, dry-run and activated", async ({ page }, info) => {
-  test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(400_000);
-  const mock = await startMock();
-  try {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    const { command, where } = await setup(page, mock);
-    const stamp = Date.now().toString(36);
-    const dbId = createdResult(await command({ action: "page.create", ...where, kind: "database", title: `Tickets ${stamp}`, databaseKind: "empty" })).id;
-    const db = (await (await page.request.get(`/api/pages/${dbId}`)).json()).database as { version: number; views: unknown[]; fields: { id: string }[] };
-    const titleId = db.fields[0].id;
-    await command({
-      action: "database.update",
-      pageId: dbId,
-      version: db.version,
-      views: db.views,
-      fields: [
-        { id: titleId, name: "Titel", type: "text" },
-        { id: "status", name: "Status", type: "select", options: ["Offen", "In Arbeit", "Erledigt"] },
-        { id: "category", name: "Kategorie", type: "select", options: ["Bug", "Frage", "Wunsch"] },
-        { id: "owner", name: "Zuständig", type: "person" },
-        { id: "due", name: "Fällig", type: "date" },
-        { id: "doneAt", name: "Erledigt am", type: "date" },
-        { id: "body", name: "Beschreibung", type: "text" },
-      ],
-    });
-    await command({ action: "form.update", pageId: dbId, enabled: true, internal: true });
-    // A real record for the record-triggered templates' dry runs.
-    const record = createdResult(await command({ action: "row.create", pageId: dbId, cells: { [titleId]: "Drucker kaputt", status: "Offen", due: "2030-01-10" } })).id;
-    const overview = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Compose-Übersicht ${stamp}` })).id;
-    const reports = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Berichte ${stamp}` })).id;
+type Ids = { dbId: string; record: string; overview: string; reports: string };
+const templates: [string, string, (dialog: ReturnType<Page["getByRole"]>, ids: Ids) => Promise<void>][] = [
+  [
+    "subpages-overview",
+    "Unterseiten auf der Übersicht verlinken",
+    async (d, ids) => {
+      await d.getByLabel("Übersichtsseite *").selectOption(ids.overview);
+    },
+  ],
+  [
+    "due-reminder",
+    "Erinnerung vor Fälligkeit",
+    async (d, ids) => {
+      await d.getByLabel("Datenbank *").selectOption(ids.dbId);
+      await d.getByLabel("Fälligkeitsdatum *").selectOption("due");
+      await d.getByLabel("Verantwortliche *").selectOption("owner");
+      await d.getByLabel("Status (optional)").selectOption("status");
+      await d.getByLabel("Wert für erledigt").selectOption("Erledigt");
+    },
+  ],
+  [
+    "form-triage",
+    "Formular → KI-Kategorie → Zuweisung",
+    async (d, ids) => {
+      await d.getByLabel("Datenbank mit Formular *").selectOption(ids.dbId);
+      await d.getByLabel("Kategorie *").selectOption("category");
+      await d.getByLabel("Zuständig (optional)").selectOption("owner");
+      await d.getByLabel("Zuständig für Bug").selectOption({ index: 1 });
+      await d.getByLabel("Teamleitung *").selectOption({ index: 1 });
+    },
+  ],
+  [
+    "weekly-report",
+    "Wochenbericht",
+    async (d, ids) => {
+      await d.getByLabel("Datenbank *").selectOption(ids.dbId);
+      await d.getByLabel("Datum der Erledigung *").selectOption("doneAt");
+      await d.getByLabel("Berichte ablegen unter *").selectOption(ids.reports);
+    },
+  ],
+  [
+    "mail-ticket",
+    "Eingehende Mail → Ticket",
+    async (d, ids) => {
+      await d.getByLabel("Erlaubter Absender (Adresse oder Domain)").fill("example.com");
+      await d.getByRole("button", { name: "Adresse anlegen" }).click();
+      await expect(d.getByLabel("E-Mail-Adresse *")).not.toHaveValue("", { timeout: 10_000 });
+      await d.getByLabel("Ticket-Datenbank *").selectOption(ids.dbId);
+      await d.getByLabel("Beschreibung (optional)").selectOption("body");
+    },
+  ],
+  [
+    "webhook-record",
+    "Webhook → Eintrag",
+    async (d, ids) => {
+      await d.getByLabel("Datenbank *").selectOption(ids.dbId);
+      await d.getByLabel("Beschreibung (optional)").selectOption("body");
+    },
+  ],
+];
 
-    const templates: [string, string, (dialog: ReturnType<Page["getByRole"]>) => Promise<void>][] = [
-      [
-        "subpages-overview",
-        "Unterseiten auf der Übersicht verlinken",
-        async (d) => {
-          await d.getByLabel("Übersichtsseite *").selectOption(overview);
-        },
-      ],
-      [
-        "due-reminder",
-        "Erinnerung vor Fälligkeit",
-        async (d) => {
-          await d.getByLabel("Datenbank *").selectOption(dbId);
-          await d.getByLabel("Fälligkeitsdatum *").selectOption("due");
-          await d.getByLabel("Verantwortliche *").selectOption("owner");
-          await d.getByLabel("Status (optional)").selectOption("status");
-          await d.getByLabel("Wert für erledigt").selectOption("Erledigt");
-        },
-      ],
-      [
-        "form-triage",
-        "Formular → KI-Kategorie → Zuweisung",
-        async (d) => {
-          await d.getByLabel("Datenbank mit Formular *").selectOption(dbId);
-          await d.getByLabel("Kategorie *").selectOption("category");
-          await d.getByLabel("Zuständig (optional)").selectOption("owner");
-          await d.getByLabel("Zuständig für Bug").selectOption({ index: 1 });
-          await d.getByLabel("Teamleitung *").selectOption({ index: 1 });
-        },
-      ],
-      [
-        "weekly-report",
-        "Wochenbericht",
-        async (d) => {
-          await d.getByLabel("Datenbank *").selectOption(dbId);
-          await d.getByLabel("Datum der Erledigung *").selectOption("doneAt");
-          await d.getByLabel("Berichte ablegen unter *").selectOption(reports);
-        },
-      ],
-      [
-        "mail-ticket",
-        "Eingehende Mail → Ticket",
-        async (d) => {
-          await d.getByLabel("Erlaubter Absender (Adresse oder Domain)").fill("example.com");
-          await d.getByRole("button", { name: "Adresse anlegen" }).click();
-          await expect(d.getByLabel("E-Mail-Adresse *")).not.toHaveValue("", { timeout: 10_000 });
-          await d.getByLabel("Ticket-Datenbank *").selectOption(dbId);
-          await d.getByLabel("Beschreibung (optional)").selectOption("body");
-        },
-      ],
-      [
-        "webhook-record",
-        "Webhook → Eintrag",
-        async (d) => {
-          await d.getByLabel("Datenbank *").selectOption(dbId);
-          await d.getByLabel("Beschreibung (optional)").selectOption("body");
-        },
-      ],
-    ];
-    for (const [id, name, fill] of templates) {
+for (const [id, name, fill] of templates)
+  test(`template ${id}: created through its assistant, dry-run and activated`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
+    const mock = await startMock();
+    try {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const { command, where } = await setup(page, mock);
+      const stamp = Date.now().toString(36);
+      const dbId = createdResult(await command({ action: "page.create", ...where, kind: "database", title: `Tickets ${stamp}`, databaseKind: "empty" })).id;
+      const db = (await (await page.request.get(`/api/pages/${dbId}`)).json()).database as { version: number; views: unknown[]; fields: { id: string }[] };
+      const titleId = db.fields[0].id;
+      await command({
+        action: "database.update",
+        pageId: dbId,
+        version: db.version,
+        views: db.views,
+        fields: [
+          { id: titleId, name: "Titel", type: "text" },
+          { id: "status", name: "Status", type: "select", options: ["Offen", "In Arbeit", "Erledigt"] },
+          { id: "category", name: "Kategorie", type: "select", options: ["Bug", "Frage", "Wunsch"] },
+          { id: "owner", name: "Zuständig", type: "person" },
+          { id: "due", name: "Fällig", type: "date" },
+          { id: "doneAt", name: "Erledigt am", type: "date" },
+          { id: "body", name: "Beschreibung", type: "text" },
+        ],
+      });
+      await command({ action: "form.update", pageId: dbId, enabled: true, internal: true });
+      // A real record for the record-triggered templates' dry runs.
+      const record = createdResult(await command({ action: "row.create", pageId: dbId, cells: { [titleId]: "Drucker kaputt", status: "Offen", due: "2030-01-10" } })).id;
+      const overview = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Compose-Übersicht ${stamp}` })).id;
+      const reports = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Berichte ${stamp}` })).id;
+      const ids = { dbId, record, overview, reports };
       const workflow = createdResult(await command({ action: "page.create", ...where, kind: "workflow", title: `${name} ${stamp}` })).id;
       await open(page, workflow);
       await expect(page.getByRole("heading", { name: "Wie soll der Workflow beginnen?" })).toBeVisible({ timeout: 20_000 });
@@ -173,7 +174,7 @@ test("every template: created through its assistant, dry-run and activated", asy
       const dialog = page.getByRole("dialog", { name });
       await expect(dialog).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Als Entwurf anlegen" })).toBeDisabled();
-      await fill(dialog);
+      await fill(dialog, ids);
       if (id === "form-triage") await shot(page, "templates-assistant");
       await dialog.getByRole("button", { name: "Als Entwurf anlegen" }).click();
       await expect(dialog).toBeHidden();
@@ -197,16 +198,14 @@ test("every template: created through its assistant, dry-run and activated", asy
       await expect(page.locator(".wf-head .status-badge")).toHaveText("Aktiv");
       const state = await (await page.request.get(`/api/workflows/${workflow}`)).json();
       expect(state.status, id).toBe("active");
+      expect(errors).toEqual([]);
+    } finally {
+      await mock.close();
     }
-    expect(errors).toEqual([]);
-  } finally {
-    await mock.close();
-  }
-});
+  });
 
 test("the AI builder drafts from a sentence for review and never activates", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const mock = await startMock();
   try {
     const { command, where } = await setup(page, mock);
@@ -256,7 +255,6 @@ test("the AI builder drafts from a sentence for review and never activates", asy
 
 test("the workflow button on a page starts a run", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const { command, where } = await setup(page, null);
   const stamp = Date.now().toString(36);
   const notes = createdResult(await command({ action: "page.create", ...where, kind: "document", title: `Notizen ${stamp}` })).id;
@@ -289,7 +287,6 @@ test("the workflow button on a page starts a run", async ({ page }, info) => {
 
 test("phones: the approval from the approvals tab, the runs and the switch", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The phone view.");
-  test.setTimeout(120_000);
   const { command, where } = await setup(page, null);
   const stamp = Date.now().toString(36);
   const workflow = createdResult(await command({ action: "page.create", ...where, kind: "workflow", title: `Freigabe ${stamp}` })).id;

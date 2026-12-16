@@ -62,7 +62,6 @@ async function geometry(task: Locator, record: Locator) {
 
 test("#1110: a record's row lines up with a task's in the widget and in My tasks", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);

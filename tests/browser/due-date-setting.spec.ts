@@ -4,7 +4,6 @@ import { test, expect } from "@playwright/test";
 // (by name), a chosen date property or none.
 test("due date setting under status rules and done", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "one viewport is enough for a form");
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

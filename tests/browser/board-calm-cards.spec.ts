@@ -46,7 +46,6 @@ async function setup(page: Page, title: string) {
 const opacity = (el: Element) => getComputedStyle(el).opacity;
 
 test("#1014: tinted columns, card lines, grey relations, neutral chips", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, read } = await setup(page, `Ruhige Karten ${info.project.name} ${Date.now()}`);

@@ -130,7 +130,6 @@ test("files are deleted into the trash, unused ones marked, and restored (#164)"
 // #796: a file's menu – right click, by touch a long press: open, its page,
 // "Als Datenbank" for a spreadsheet (as in its viewer), the trash.
 test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)", async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

@@ -42,7 +42,6 @@ const firstRow = (page: Page) =>
 
 test("dragging the titles' edge brings the properties closer and is saved", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "phones keep the stacked rows (next test)");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { db, stored } = await setup(page, `Listentitel ${Date.now()}`);
@@ -100,7 +99,6 @@ test("dragging the titles' edge brings the properties closer and is saved", asyn
 
 test("on a phone a saved title width keeps the stacked rows, without a handle", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "the phone layout");
-  test.setTimeout(120_000);
   const { db } = await setup(page, `Listentitel mobil ${Date.now()}`, 300);
   await page.goto(`/#page=${db.id}`);
   await expect(page.locator(".record-list-item")).toHaveCount(2, { timeout: 30_000 });

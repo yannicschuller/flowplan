@@ -318,7 +318,6 @@ test("timed calendars move and resize with mouse, touch and keyboard and persist
     ).toBe(false);
     expect(errors).toEqual([]);
   } finally {
-    test.setTimeout(Math.max(info.timeout, 90_000));
     await f.cleanup();
   }
 });
@@ -432,7 +431,6 @@ test("date and time editors reject DST gaps, select fold occurrences and save bo
       .poll(async () => (await f.row()).cells.start)
       .toBe("2026-10-25T01:45:00Z");
   } finally {
-    test.setTimeout(Math.max(info.timeout, 90_000));
     await f.cleanup();
   }
 });
@@ -527,7 +525,6 @@ test("calendar conflicts preserve drafts, remote edits cancel gestures and locke
     expect((await f.read()).database.views[0].calendar.mode).toBe("day");
   } finally {
     await page.mouse.up();
-    test.setTimeout(Math.max(info.timeout, 90_000));
     await f.cleanup();
   }
 });
@@ -599,7 +596,6 @@ test("public date forms never submit a stale valid value after an invalid time e
     ).toBe("2026-10-25T00:30:00Z");
   } finally {
     await context.close();
-    test.setTimeout(Math.max(info.timeout, 90_000));
     await f.cleanup();
   }
 });

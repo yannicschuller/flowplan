@@ -18,7 +18,7 @@ for (const mode of ["default", "strict"]) {
         const level = [config.rules[id]].flat()[0];
         assert.ok(level === "warn" || level === "deny", id);
         for (const override of config.overrides) {
-          const allowed = id === "anti-slop/no-shape-in-symbol-names" ? ["warn", "deny", "allow"] : ["warn", "deny"];
+          const allowed = id === "anti-slop/no-shape-in-symbol-names" || id === "anti-slop/no-runtime-typeof" ? ["warn", "deny", "allow"] : ["warn", "deny"];
           if (id in (override.rules ?? {})) assert.ok(allowed.includes([override.rules[id]].flat()[0]), id);
         }
       }

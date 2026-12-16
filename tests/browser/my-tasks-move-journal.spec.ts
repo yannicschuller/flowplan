@@ -11,7 +11,6 @@ async function command<Input extends { action: string }>(page: Page, data: Input
 }
 
 test("a task moves from the tasks document to today's journal day, and back with undo", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
