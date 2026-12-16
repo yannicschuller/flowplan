@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Bilder: Ein zugeschnittenes, gedrehtes oder gespiegeltes Bild erscheint auch in der Vollbildansicht so wie auf der Seite – vorher zeigte sie die Originaldatei, ein gedrehtes Foto also wieder quer. Zoom und Einpassen richten sich nach dem gedrehten Bild; Herunterladen liefert weiterhin das Original.",
+  "en": "Images: a cropped, turned or mirrored image also shows in the full-screen view as it does on the page; before, it showed the original file, so a turned photo was sideways again. Zoom and fit follow the turned picture; downloading still gets the original.",
+  "issues": [
+    1139
+  ]
+}

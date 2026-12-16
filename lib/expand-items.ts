@@ -3,7 +3,8 @@
 // Small and without React, so the editor, read-only documents (shared and
 // published pages too) and plain DOM node views use it; the viewer itself
 // is loaded on first use (components/expand-host.tsx).
-import { shouldExpandDiagram, shouldExpandImage, type ExpandItem } from "./expand-viewer";
+import { imageItem, imageViewOf, shouldExpandDiagram, shouldExpandImage, viewAttributesOf, type ExpandItem } from "./expand-viewer";
+import { viewSize } from "./image-view";
 import { tr } from "./locale-tag";
 
 export const EXPAND_EVENT = "flowplan:expand";
@@ -47,9 +48,12 @@ const shownBox = (img: HTMLImageElement) => (img.parentElement?.classList.contai
 
 export function expandableImage(img: HTMLImageElement) {
   const box = shownBox(img).getBoundingClientRect();
+  // The natural size of what is shown: a turned picture's sides change
+  // places, a cropped one is a part of the file (#1139).
+  const natural = viewSize(img.naturalWidth, img.naturalHeight, imageViewOf(img.getAttribute("src") || "", viewAttributesOf(img)).view);
   return shouldExpandImage({
-    naturalWidth: img.naturalWidth,
-    naturalHeight: img.naturalHeight,
+    naturalWidth: natural.width,
+    naturalHeight: natural.height,
     width: box.width,
     height: box.height,
     icon: img.classList.contains("emoji"),
@@ -84,7 +88,8 @@ export function itemOf(element: Element): ExpandItem | null {
   const img = element instanceof HTMLImageElement ? element : element.querySelector("img");
   if (!img || !isDocumentImage(img)) return null;
   const alt = img.getAttribute("alt") || "";
-  return { kind: "image", src: img.getAttribute("src") || "", alt, title: captionOf(img) || alt };
+  // With the view the page shows it in (#804, #1139).
+  return imageItem({ src: img.getAttribute("src") || "", alt, title: captionOf(img) || alt, attrs: viewAttributesOf(img) });
 }
 
 // The document's expandable items in order, and which elements they are.

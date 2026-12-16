@@ -8,7 +8,10 @@
 // middle clicks still open the file as before. Mounted once in the root
 // layout, like the PDF viewer's host (components/pdf-viewer.tsx).
 import { useCallback, useEffect, useState } from "react";
-import { ImageViewer } from "./image-viewer";
+import dynamic from "next/dynamic";
+// The viewer loads with the first image that opens: every page carries this
+// host (app/layout.tsx), the sign-in page included.
+const ImageViewer = dynamic(() => import("./image-viewer").then((m) => ({ default: m.ImageViewer })), { ssr: false });
 
 // Marks a link of a Files value that is an image the viewer can show.
 export const FILE_IMAGE_ATTRIBUTE = "data-file-image";
