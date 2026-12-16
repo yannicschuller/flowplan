@@ -19,6 +19,7 @@ import type { Field, View } from "./types";
 import { RETENTION_DAYS } from "./search-visits";
 import { drainTextLinks, markAllTextLinks } from "./text-links";
 import { packVersion, versionHtml } from "./version-payload";
+import { dropCells } from "./removed-field-values";
 
 type Cells = Record<string, unknown>;
 export type DataStep = { name: string; run: () => Promise<void> };
@@ -59,6 +60,31 @@ export const WHITEBOARD_CARDS_STEP = "whiteboard-cards-199";
 // alphabetical order (new sorts follow the options' order).
 export const SORT_BY_NAME_STEP = "sort-by-name-204";
 
+// The values of properties that no longer exist: removed before their
+// values left the records with them (lib/removed-field-values.ts), they
+// were cells of no property that no read rule hid. Dropped from records,
+// record templates, records in the trash and form drafts; database
+// versions keep theirs (owners restore them). No schema change.
+export const REMOVED_PROPERTY_VALUES_STEP = "removed-property-values";
+async function dropRemovedPropertyValues() {
+  // Two-way relations need not follow: a removed relation property has no
+  // other side any more.
+  await run("UPDATE relation_sync_control SET syncing=1 WHERE id=1");
+  for (const db of await all<{ page_id: string; fields: string }>("SELECT page_id,fields FROM databases")) {
+    let fields: Field[];
+    try {
+      fields = JSON.parse(db.fields);
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(fields)) continue;
+    const known = new Set(fields.map((f) => f?.id).filter((id): id is string => typeof id === "string"));
+    if (!known.size) continue;
+    await dropCells(db.page_id, (key) => !known.has(key));
+  }
+  await run("UPDATE relation_sync_control SET syncing=0 WHERE id=1");
+}
+
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
 export const dataSteps = (): DataStep[] => [
@@ -88,6 +114,7 @@ export const dataSteps = (): DataStep[] => [
   { name: INTRAWORD_UNDERSCORE_STEP, run: intrawordUnderscores },
   { name: WHITEBOARD_CARDS_STEP, run: markAllBoardCards },
   { name: SORT_BY_NAME_STEP, run: sortsByNameForExistingViews },
+  { name: REMOVED_PROPERTY_VALUES_STEP, run: dropRemovedPropertyValues },
 ];
 
 // #1051: editing a formatted text cell stored every underscore escaped, also

@@ -164,7 +164,7 @@ async function source(token: string, pageId?: string, rowId?: string) {
   const stored: Record<string, unknown> = row
     ? JSON.parse(String(row.cells))
     : {};
-  const cells = context.record ? recordCells(context.record) : stripCells(stored, publicHiddenFieldIds(fields));
+  const cells = context.record ? recordCells(context.record) : stripCells(stored, publicHiddenFieldIds(fields), fields);
   const version = createHash("sha256")
     .update(
       JSON.stringify([
