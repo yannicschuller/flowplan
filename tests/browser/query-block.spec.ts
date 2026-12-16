@@ -18,7 +18,7 @@ async function setup(page: Page) {
   await command({ action: "profile.onboarded" });
   const create = async (title: string) =>
     (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
-  return { workspaceId: boot.workspace.id as string, command, create };
+  return { workspaceId: boot.workspace.id as string, spaceId: boot.spaces[0].id as string, command, create };
 }
 
 test("a query block from the slash menu shows matching pages, live and after a reload", async ({ page }, info) => {
@@ -73,10 +73,19 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const { workspaceId, command, create } = await setup(page);
-  await command({ action: "task.target", workspaceId, databaseId: null });
+  const { workspaceId, spaceId, command, create } = await setup(page);
+  // The task in a page of its own: the block shows the first 10 tasks (by
+  // due date), and the specs before this one leave open tasks with dates in
+  // the own page "Aufgaben" – this one was cut off there (#1214).
   const text = `Spec808 Aufgabe ${info.project.name} ${Date.now()}`;
-  const added = await command({ action: "task.add", workspaceId, text, today: new Date().toISOString().slice(0, 10), locale: "de" });
+  const source = await command({
+    action: "page.import",
+    workspaceId,
+    spaceId,
+    title: `Aufgabenquelle ${Date.now()}`,
+    content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${text}</p></li></ul>`,
+    format: "html",
+  });
   const host = await create(`Aufgaben-Abfrage ${Date.now()}`);
   await page.goto(`/#page=${host}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -86,23 +95,20 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   const block = editor.locator(".query-block");
   const settings = block.locator(".query-settings");
   await expect(settings).toBeVisible({ timeout: 20_000 });
-  // Every open task below the task page.
+  // Every open task below its page.
   await settings.getByRole("combobox", { name: "Zugewiesen an" }).selectOption("any");
   await settings.getByRole("combobox", { name: "Wo", exact: true }).selectOption("page");
   const where = settings.getByRole("combobox", { name: "Seite", exact: true });
-  await expect(where.locator(`option[value="${added.pageId}"]`)).toHaveCount(1, { timeout: 20_000 });
-  await where.selectOption(added.pageId);
+  await expect(where.locator(`option[value="${source.id}"]`)).toHaveCount(1, { timeout: 20_000 });
+  await where.selectOption(source.id);
   await settings.getByRole("button", { name: "Fertig" }).click();
   const row = block.locator(".query-task", { hasText: text });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await row.getByRole("checkbox").check();
-  // Ticked off in its document: My tasks lists it as done.
+  // Ticked off in its document.
   await expect
-    .poll(async () => {
-      const tasks = (await (await page.request.get(`/api/tasks?workspace=${workspaceId}&done=1`)).json()).tasks as { text: string; checked: boolean }[];
-      return tasks.find((t) => t.text === text)?.checked;
-    }, { timeout: 20_000 })
-    .toBe(true);
+    .poll(async () => (await (await page.request.get(`/api/pages/${source.id}`)).json()).html as string, { timeout: 20_000 })
+    .toMatch(/data-checked="true"/);
   // Open tasks only: it leaves the block.
   await expect(row).toHaveCount(0, { timeout: 20_000 });
   expect(errors).toEqual([]);

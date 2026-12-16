@@ -44,6 +44,30 @@ async function tablePage(page: Page, html: string) {
 // The height of the wrapper's horizontal scrollbar (0 for overlay scrollbars).
 const scrollbarHeight = (wrapper: Locator) => wrapper.evaluate((w: HTMLElement) => w.offsetHeight - w.clientTop - w.clientHeight);
 const scrollLeft = (wrapper: Locator) => wrapper.evaluate((w: HTMLElement) => w.scrollLeft);
+// Waits until the wrapper's scrolling has come to rest (unchanged for a few
+// frames): a click on the track and a wheel scroll smoothly, and a
+// position set while that runs is taken over by the rest of the animation.
+const settled = (wrapper: Locator) =>
+  wrapper.evaluate(
+    (w: HTMLElement) =>
+      new Promise<void>((resolve) => {
+        let last = w.scrollLeft,
+          still = 0;
+        const tick = () => {
+          if (w.scrollLeft !== last) [last, still] = [w.scrollLeft, 0];
+          else if (++still >= 5) return resolve();
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+// Back to the start once the scrolling before has ended.
+const toStart = async (wrapper: Locator) => {
+  await settled(wrapper);
+  await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));
+  await settled(wrapper);
+  expect(await scrollLeft(wrapper)).toBe(0);
+};
 // Everything that is not the wrapper itself on its scrollbar (a press there
 // would not reach the scrollbar).
 const overScrollbar = (wrapper: Locator) =>
@@ -110,31 +134,28 @@ test("a wide table scrolls sideways: scrollbar thumb and track, shift+wheel, whe
   expect(Math.abs(h.x + h.width / 2 - (c.x + c.width / 2))).toBeLessThan(4);
 
   // A click on the track pages to the right.
-  await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));
+  await toStart(wrapper);
   const track = await onScrollbar(wrapper, (await wrapper.boundingBox())!.width - 60);
   await page.mouse.click(track.x, track.y);
   await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);
 
   // Shift + wheel (a mouse) and a sideways wheel (a trackpad) over the cells.
-  await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));
+  // The cell is measured once the track's paging has ended: measured while
+  // it still ran, the pointer landed left of the cell on the row's handle,
+  // outside the scroll area, and no sideways wheel scrolled the table (#1214).
+  await toStart(wrapper);
   const box = (await cell.boundingBox())!;
   await page.mouse.move(box.x + 40, box.y + box.height / 2);
   await page.keyboard.down("Shift");
   await page.mouse.wheel(0, 300);
   await page.keyboard.up("Shift");
   await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);
-  await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));
-  // Chromium latches a wheel gesture to its scroller for a moment: a wheel
-  // right after the shift+wheel above can still belong to that gesture and
-  // be dropped once scrollLeft was reset (CI, 2026-12-15: 0 for 10 s). A new
-  // gesture scrolls the table, so the wheel is sent again until it does.
-  await expect(async () => {
-    await page.mouse.wheel(300, 0);
-    expect(await scrollLeft(wrapper)).toBeGreaterThan(100);
-  }).toPass({ timeout: 10_000 });
+  await toStart(wrapper);
+  await page.mouse.wheel(300, 0);
+  await expect.poll(() => scrollLeft(wrapper)).toBeGreaterThan(100);
 
   // The caret into a cell off screen scrolls it into view (arrow keys, Tab).
-  await wrapper.evaluate((w: HTMLElement) => (w.scrollLeft = 0));
+  await toStart(wrapper);
   await editor.locator("td", { hasText: "Zelle 1-0 mit" }).click();
   for (let i = 0; i < 330; i++) await page.keyboard.press("ArrowRight");
   const caretInView = () =>

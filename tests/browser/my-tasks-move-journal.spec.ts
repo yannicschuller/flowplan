@@ -21,7 +21,7 @@ test("a task moves from the tasks document to today's journal day, and back with
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const stamp = `${info.project.name} ${Date.now()}`;
   const journalTitle = `Tagebuch ${stamp}`;
-  await command(page, { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: journalTitle, kind: "journal" });
+  const journal = await command(page, { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: journalTitle, kind: "journal" });
   const today = new Date().toISOString().slice(0, 10);
   const text = `Ins Journal ${stamp}`;
   await command(page, { action: "task.add", workspaceId, text, today, locale: "de" });
@@ -33,10 +33,15 @@ test("a task moves from the tasks document to today's journal day, and back with
   await row.locator(".my-task-page").click();
   const dialog = page.getByRole("dialog", { name: /In Seite verschieben/ });
   await expect(dialog).toBeVisible();
-  // "Heute (Journal)" – or "Heute (<Titel>)" with several journals – at the top of the tree.
-  const journals = (boot.pages as { kind: string }[]).filter((p) => p.kind === "journal").length + 1;
-  const label = journals > 1 ? `Heute (${journalTitle})` : "Heute (Journal)";
-  const option = dialog.getByRole("option", { name: label }).first();
+  // "Heute (Journal)" – or "Heute (<Titel>)" with several journals – at the
+  // top of the tree. Which of the two: as the server counts the journals one
+  // may write in. The bootstrap's pages hold the trash too: its journals
+  // (left there by move-list-items.spec.ts) were counted, and the spec
+  // looked for "Heute (<Titel>)" where "Heute (Journal)" was shown (#1214).
+  const { targets } = await command(page, { action: "task.moveTargets", workspaceId });
+  const label = (targets as { value: string; label: string }[]).find((o) => o.value === `journal:${journal.id}`)?.label;
+  expect(label).toMatch(new RegExp(`^Heute \\((Journal|${journalTitle})\\)$`));
+  const option = dialog.getByRole("option", { name: label, exact: true });
   await expect(option).toBeVisible();
   await expect(option).not.toHaveAttribute("aria-disabled", "true");
   await option.click();

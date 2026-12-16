@@ -98,7 +98,11 @@ export function healStep(kind: HealKind, page: string, server: { build: string |
 //   of another build ("Clear cache": the copy's files as well), asks
 //   registered workers to update and loads the address with FRESH_PARAM;
 //   the parameter goes again once the page works – unless sessionStorage is
-//   blocked, then it is the guard against a second reload. In the desktop
+//   blocked, then it is the guard against a second reload. It goes once
+//   Next.js has hydrated (its own history.replaceState is in place, at most
+//   10 s): Next.js writes the address it was loaded with into the history
+//   when it starts, which put a mark taken earlier back (#1214); through its
+//   replaceState its router takes the address without the mark too. In the desktop
 //   app the window's HTTP cache goes as well (FlowplanDesktop.clearCache,
 //   flowplan-desktop web-cache.js).
 // - The stored copy of the iPhone and iPad app (meta flowplan-offline-copy)
@@ -118,6 +122,8 @@ var BUILD=${JSON.stringify(build).replace(/</g, "\\u003c")},KEY=${JSON.stringify
 var de=/^de\\b/i.test(document.documentElement.lang||"");
 var say=function(d,e){return de?d:e};
 var loaded=false,busy=false,done=false,asked=0,retry=false,pending=false,loadedAt=0,hiddenAt=0;
+var nativeReplace=history.replaceState;
+var unmark=function(n){if(history.replaceState===nativeReplace&&n>0){setTimeout(function(){unmark(n-1)},100);return}try{var u=new URL(location.href);if(!u.searchParams.has(PARAM))return;u.searchParams.delete(PARAM);history.replaceState(null,"",u.pathname+u.search+u.hash)}catch(e){}};
 var isCopy=function(){return !!document.querySelector('meta[name="flowplan-offline-copy"]')};
 var inApp=function(){var a=window.FlowplanApp;return !!(a&&(a.platform==="ios"||a.platform==="android"))||/\\bFlowplanMobile\\//.test(navigator.userAgent||"")};
 var switchServer=function(){var a=window.FlowplanApp;try{if(a&&typeof a.openProfileSwitcher==="function"){a.openProfileSwitcher();return}if(a&&typeof a.openProfiles==="function"){a.openProfiles();return}}catch(e){}location.assign("flowplan://change-server")};
@@ -151,7 +157,7 @@ addEventListener("visibilitychange",function(){if(document.visibilityState==="hi
 addEventListener("online",function(){if(retry)fail("later")});
 addEventListener("pageshow",function(e){if(e.persisted&&!isCopy())fail("later")});
 addEventListener("load",function(){setTimeout(function(){loaded=true;loadedAt=Date.now();var copy=isCopy();if(!styled()||(!copy&&(!window.next||!sheetsLoaded()))){fail("boot");return}
-if(fresh()&&canStore()){try{var u=new URL(location.href);u.searchParams.delete(PARAM);history.replaceState(history.state,"",u.pathname+u.search+u.hash)}catch(e){}}
+if(fresh()&&canStore())unmark(100);
 if(!copy&&navigator.serviceWorker&&navigator.serviceWorker.controller)fail("later")},300)});
 })()`;
 }
