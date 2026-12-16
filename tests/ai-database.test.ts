@@ -94,6 +94,7 @@ test("prompt templates: the content reference in every UI language", async () =>
     assert.equal(contentReferenceFor(word), word);
   }
   assert.equal(contentReferenceFor("Contenido"), "Contenido");
+  assert.equal(contentReferenceFor("सामग्री"), "सामग्री");
   assert.equal(contentReferenceFor("Contenuto"), "Content");
 });
 

@@ -146,6 +146,8 @@ Lange Arbeiten wie Sicherungen, Wiederherstellungen und Schema-Änderungen heben
 
 Die Suche liefert auf PostgreSQL dieselben Treffer in derselben Reihenfolge wie auf SQLite: Teile von Wörtern („plan“ in „Projektplanung“), chinesischer und japanischer Text ohne Leerzeichen, Umlaute und Akzente, Titel vor Text, dieselben Ausschnitte. Technisch arbeitet sie mit Trigramm-Indizes aus `pg_trgm`.
 
+Übergangen werden nur die Akzente lateinischer, griechischer und kyrillischer Buchstaben: Die Vokalzeichen und das Virama von Hindi und anderen indischen Schriften gehören zum Wort, wie auf SQLite („काम“ findet nicht „कम“). Das Update auf diese Version passt den vorhandenen Suchindex einmal an. {since=0.15.0}
+
 > [!NOTE]
 > **Erster Start nach dem Update oder Wechsel:** Flowplan baut die beiden Suchindizes beim Öffnen der Datenbank. Auf großen Instanzen kann das einige Minuten dauern; so lange antwortet die Instanz noch nicht. Gib Healthchecks entsprechend Zeit (`start_period`, `startupProbe`). Danach füllt sich der Index im Hintergrund – die Suche funktioniert schon und findet mit der Zeit mehr.
 

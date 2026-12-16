@@ -354,8 +354,9 @@ function firstMatch<T>(text: string, rules: { re: RegExp }[], read: (index: numb
 
 // ---- Tokens ----
 
-const TAG = /(^|[\s(,;])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu;
-const PERSON = /(^|[\s(,;])@([\p{L}\p{N}_][\p{L}\p{N}_.\-]*)/gu;
+// (Combining marks inside a name: the vowel signs of Hindi, #1251.)
+const TAG = /(^|[\s(,;])#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_\-/]*)/gu;
+const PERSON = /(^|[\s(,;])@([\p{L}\p{N}_][\p{L}\p{M}\p{N}_.\-]*)/gu;
 const PRIORITY_WORDS: Record<string, number> = {
   dringend: 1, urgent: 1, urgente: 1, kritisch: 1, critical: 1, critique: 1, asap: 1,
   hoch: 2, high: 2, haute: 2, haut: 2, wichtig: 2, important: 2, élevée: 2, elevee: 2,

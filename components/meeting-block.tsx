@@ -503,7 +503,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const playConsent = () => {
     if (typeof speechSynthesis === "undefined") return;
     const utterance = new SpeechSynthesisUtterance(consentText);
-    utterance.lang = locale === "de" ? "de-DE" : locale === "pl" ? "pl-PL" : locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : locale === "fr" ? "fr-FR" : locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : locale === "ru" ? "ru-RU" : "en-US";
+    utterance.lang = locale === "de" ? "de-DE" : locale === "pl" ? "pl-PL" : locale === "pt" ? "pt-PT" : locale === "es" ? "es-ES" : locale === "hi" ? "hi-IN" : locale === "fr" ? "fr-FR" : locale === "zh" ? "zh-CN" : locale === "zh-Hant" ? "zh-TW" : locale === "ru" ? "ru-RU" : "en-US";
     speechSynthesis.cancel();
     speechSynthesis.speak(utterance);
   };

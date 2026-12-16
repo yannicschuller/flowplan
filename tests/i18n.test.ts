@@ -37,7 +37,7 @@ test("US English: chosen for US browsers, English texts with US dates and Sunday
   assert.equal(short("en-US"), "11/6/2026");
   assert.equal(short("en"), "06/11/2026");
   assert.equal(weekStart("en-US"), "sunday");
-  for (const locale of ["de", "en", "fr", "zh", "ru", "es"] as const) assert.equal(weekStart(locale), "monday", locale);
+  for (const locale of ["de", "en", "fr", "zh", "ru", "es", "hi"] as const) assert.equal(weekStart(locale), "monday", locale);
 });
 
 test("server messages have an English version, with values kept", async () => {
@@ -182,6 +182,29 @@ test("Spanish is offered: every Spanish browser gets it, es-ES dates, the Englis
   assert.equal(pickLocale("es", "de-DE"), "es");
   const { SERVER_CATALOGS } = await import("../lib/i18n-catalogs-server");
   assert.ok(SERVER_CATALOGS.includes("es"));
+});
+
+// Hindi: standard Hindi in Devanagari, polite "आप"; dates and numbers in
+// hi-IN (Indian digit grouping, decimal point).
+test("Hindi is offered: every Hindi browser gets it, hi-IN dates, the English docs", async () => {
+  const { LOCALES, LANGUAGES, docsLanguage, isLocale, decimalComma } = await import("../lib/i18n");
+  assert.ok(LOCALES.includes("hi") && isLocale("hi"));
+  assert.equal(LANGUAGES.hi.name, "हिन्दी");
+  assert.equal(LANGUAGES.hi.flag, "🇮🇳");
+  assert.equal(localeTag("hi"), "hi-IN");
+  assert.equal(textLocale("hi"), "hi");
+  assert.equal(docsLanguage("hi"), "en");
+  assert.ok(!decimalComma("hi"));
+  assert.equal((1234567.5).toLocaleString(localeTag("hi")), "12,34,567.5");
+  for (const header of ["hi", "hi-IN", "hi-in", "hi_IN", "hi-IN,hi;q=0.9,en;q=0.8", "en-US;q=0.5,hi;q=0.9"]) assert.equal(pickLocale(undefined, header), "hi", header);
+  assert.equal(pickLocale(undefined, "en-IN,en;q=0.9"), "en");
+  assert.equal(pickLocale("de", "hi-IN"), "de");
+  assert.equal(pickLocale("hi", "de-DE"), "hi");
+  const { SERVER_CATALOGS } = await import("../lib/i18n-catalogs-server");
+  assert.ok(SERVER_CATALOGS.includes("hi"));
+  // Export file names keep Devanagari vowel signs (marks, not letters).
+  const { exportName } = await import("../lib/export-name");
+  assert.equal(exportName("बैठक की योजना"), "बैठक की योजना");
 });
 
 test("catalogues keep the placeholders of their texts (missing translations are only reported)", async () => {

@@ -73,6 +73,25 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
        55420b259eb119bf5f2a0aadba10cf9d736c12d64ab93e78546d69ef5f43558b NotoSansTC-Bold.otf | sha256sum -c - \
   && grep -q "SIL Open Font License" LICENSE \
   && chmod 644 /out/noto-cjk/* && rm -rf /tmp/noto
+# Noto Sans Devanagari, Regular and Bold (#1251): the PDF files made on
+# the server set Hindi (and Marathi, Nepali, Sanskrit) with them instead of
+# empty boxes. Version 2.007 of notofonts/devanagari (SIL Open Font License
+# 1.1, the licence goes along): the unhinted OTFs as published in
+# notofonts/notofonts.github.io and the licence of the release tag, each at
+# a fixed commit and checked by its SHA-256. About 300 KB.
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS devanagarifonts
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+  && fonts=https://raw.githubusercontent.com/notofonts/notofonts.github.io/0e03236297f1d4827976821753e93efc2bce365a/fonts/NotoSansDevanagari/unhinted/otf \
+  && licence=https://raw.githubusercontent.com/notofonts/devanagari/e123d230c160ebe949d731cc19017cdb354180d1/OFL.txt \
+  && mkdir -p /out/noto-devanagari && cd /out/noto-devanagari \
+  && curl -fsSL --retry 3 -o NotoSansDevanagari-Regular.otf "$fonts/NotoSansDevanagari-Regular.otf" \
+  && curl -fsSL --retry 3 -o NotoSansDevanagari-Bold.otf "$fonts/NotoSansDevanagari-Bold.otf" \
+  && curl -fsSL --retry 3 -o LICENSE "$licence" \
+  && printf '%s  %s\n' \
+       5f7aa01bf11eee437e1ac0d94b4bc4fb118be4b0ed4f66a18b3a0f64603457c8 NotoSansDevanagari-Regular.otf \
+       34ba0eab33e55581b9a347bc08777f327d4c61d0bf5270a28707195876af88cd NotoSansDevanagari-Bold.otf \
+       a216f6f8d85c7228093e0ee5e258d9d377e6671f68acb4db1930b29583d0f331 LICENSE | sha256sum -c - \
+  && chmod 644 /out/noto-devanagari/*
 FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS standalone
 ARG TARGETARCH
 COPY --from=build /app/.next/standalone /out
@@ -190,6 +209,8 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --from=drawio /out/drawio ./vendor/drawio
 # The CJK fonts of the server's PDF files (stage "cjkfonts"), root-owned too.
 COPY --from=cjkfonts /out/noto-cjk ./vendor/fonts/noto-cjk
+# The Devanagari fonts of the server's PDF files (stage "devanagarifonts").
+COPY --from=devanagarifonts /out/noto-devanagari ./vendor/fonts/noto-devanagari
 # The curated release notes for "Neu in Flowplan" (#223; next.config.ts also
 # traces them into the standalone output).
 COPY --from=build --chown=node:node /app/release-notes ./release-notes

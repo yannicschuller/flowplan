@@ -182,7 +182,7 @@ export function noteTags(data: Record<string, FrontmatterValue>, body: string) {
     if (["tags", "tag"].includes(key.trim().toLowerCase()))
       for (const item of Array.isArray(value) ? value : [value]) if (typeof item === "string") item.split(/[,\s]+/).forEach(add);
   outsideCode(body, (text) => {
-    for (const match of text.matchAll(/(?:^|[\s(])#([\p{L}\p{N}_/-]+)/gu)) if (!colour(match[1])) add(match[1]);
+    for (const match of text.matchAll(/(?:^|[\s(])#([\p{L}\p{M}\p{N}_/-]+)/gu)) if (!colour(match[1])) add(match[1]);
     return text;
   });
   return [...tags];

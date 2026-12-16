@@ -36,7 +36,7 @@ export type MeetingTrack = "me" | "others" | "mixed";
 // language names of the prompt, the detection (detectMeetingLanguage), the
 // block's language menu, the workspace setting and every API enum come
 // from this one list. All of them are valid Whisper language codes too.
-export const MEETING_LANGUAGES = ["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "it", "nl", "cs", "tr", "ja"] as const;
+export const MEETING_LANGUAGES = ["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "it", "nl", "cs", "tr", "ja", "hi"] as const;
 export type MeetingLanguage = (typeof MEETING_LANGUAGES)[number];
 export const meetingLanguageSchema = z.enum(MEETING_LANGUAGES);
 export const isMeetingLanguage = (value: unknown): value is MeetingLanguage => typeof value === "string" && (MEETING_LANGUAGES as readonly string[]).includes(value);
@@ -55,6 +55,7 @@ export const MEETING_LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
   cs: "Čeština",
   tr: "Türkçe",
   ja: "日本語",
+  hi: "हिन्दी",
 };
 // A passage of the transcript as stored in the document (meetingSegment).
 export type MeetingSegment = {
@@ -296,6 +297,19 @@ export const MEETING_TEXT: Record<
     owner: "担当者",
     title: "新しい会議",
   },
+  hi: {
+    actions: "कार्य",
+    decisions: "निर्णय",
+    questions: "खुले प्रश्न",
+    summary: "सारांश",
+    open: "खुले बिंदु",
+    others: "अन्य",
+    speaker: "वक्ता",
+    tooShort: "सारांश के लिए कम से कम एक मिनट की रिकॉर्डिंग चाहिए।",
+    noSpeech: "रिकॉर्डिंग में कोई आवाज़ नहीं पहचानी गई।",
+    owner: "ज़िम्मेदार",
+    title: "नई मीटिंग",
+  },
 };
 export const meetingLanguage = (value: unknown): MeetingLanguage => (isMeetingLanguage(value) ? value : "de");
 
@@ -333,8 +347,9 @@ const MEETING_LETTERS: Partial<Record<LatinLanguage, RegExp>> = {
 // The language of a transcript among `among` (all meeting languages when
 // empty), or null when it is not clear (too short, mixed, or a language
 // that is not among them). Japanese and Chinese by their script (kana
-// only in Japanese), Russian by Cyrillic (not Ukrainian), the others by
-// their frequent words and letters.
+// only in Japanese), Russian by Cyrillic (not Ukrainian), Hindi by
+// Devanagari (not Marathi, with its ळ), the others by their frequent words
+// and letters.
 export function detectMeetingLanguage(text: string, among: readonly MeetingLanguage[] = []): MeetingLanguage | null {
   const candidates = new Set<MeetingLanguage>(among.length ? among : MEETING_LANGUAGES);
   const letters = (text.match(/\p{L}/gu) || []).length;
@@ -345,6 +360,9 @@ export function detectMeetingLanguage(text: string, among: readonly MeetingLangu
   if (han >= 10 && han / letters > 0.2) return candidates.has("zh") ? "zh" : null;
   const cyrillic = (text.match(/[Ѐ-ӿ]/g) || []).length;
   if (cyrillic >= 10 && cyrillic / letters > 0.5) return candidates.has("ru") && !/[іїєґ]/i.test(text) ? "ru" : null;
+  // Vowel signs are marks, not letters: only Devanagari letters count.
+  const devanagari = (text.match(/[\u0900-\u097f]/g) || []).filter((c) => /\p{L}/u.test(c)).length;
+  if (devanagari >= 10 && devanagari / letters > 0.5) return candidates.has("hi") && !text.includes("ळ") ? "hi" : null;
   const latin = LATIN_LANGUAGES.filter((l) => candidates.has(l));
   if (!latin.length) return null;
   const lower = text.toLowerCase();
@@ -699,6 +717,7 @@ const LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
   cs: "Czech",
   tr: "Turkish",
   ja: "Japanese",
+  hi: "Hindi",
 };
 export function meetingPrompt(input: {
   segments: MeetingSegment[];
