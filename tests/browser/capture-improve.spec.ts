@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
@@ -27,7 +28,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      mock.prompts.push(((body.messages || []) as { content: string }[]).map((m) => m.content).join("\n"));
+      mock.prompts.push(z.array(z.looseObject({ content: z.string() })).parse(body.messages || []).map((m) => m.content).join("\n"));
       res.writeHead(200, { "content-type": "text/event-stream" });
       for (const piece of ["# Einkauf für morgen\n\n", "Milch, Brot und Käse besorgen.\n", "Anna wegen des Termins anrufen."])
         res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`);
@@ -80,7 +81,7 @@ test("quick capture: improve text with AI – preview, use or keep the original,
     const rows = () => {
       const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
       try {
-        return (db.prepare("SELECT COUNT(*) AS n FROM rows WHERE page_id=?").get(inbox) as { n: number }).n;
+        return z.looseObject({ n: z.number() }).parse(db.prepare("SELECT COUNT(*) AS n FROM rows WHERE page_id=?").get(inbox)).n;
       } finally {
         db.close();
       }

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -55,7 +56,7 @@ test("quotas: the administrator sets the default, the person sees what is left",
     await day.fill("10000");
     await day.press("Enter");
     await expect
-      .poll(async () => ((await (await page.request.get("/api/ai/admin/quotas")).json()).rules as { scope: string; limits: Record<string, number> }[]).find((r) => r.scope === "default")?.limits.day)
+      .poll(async () => z.array(z.looseObject({ scope: z.string(), limits: z.record(z.string(), z.number()) })).parse((await (await page.request.get("/api/ai/admin/quotas")).json()).rules).find((r) => r.scope === "default")?.limits.day)
       .toBe(10_000);
 
     // 8,500 tokens used today: 1,500 of 10,000 left – past the 80 % note.
@@ -101,7 +102,7 @@ test("quotas: the continuation after the quota has a limit, the person sees what
     await most.fill("20000");
     await most.press("Enter");
     await expect
-      .poll(async () => ((await (await page.request.get("/api/ai/admin/quotas")).json()).rules as { scope: string; after?: string; afterLimits?: Record<string, number> }[]).find((r) => r.scope === "default")?.afterLimits?.month)
+      .poll(async () => z.array(z.looseObject({ scope: z.string(), after: z.string().optional(), afterLimits: z.record(z.string(), z.number()).optional() })).parse((await (await page.request.get("/api/ai/admin/quotas")).json()).rules).find((r) => r.scope === "default")?.afterLimits?.month)
       .toBe(20_000);
 
     // The quota is used up (1,500 of 1,000); 5,000 went on with the model.
@@ -110,7 +111,7 @@ test("quotas: the continuation after the quota has a limit, the person sees what
     d.prepare("INSERT INTO ai_quota_usage(day,user_id,model,kind,requests,tokens_in,tokens_out) VALUES(?,?,?,?,?,?,?)").run(day, userId, "quota-model", "person", 3, 6000, 500);
     d.prepare("INSERT INTO ai_quota_after_usage(day,user_id,model,requests,tokens_in,tokens_out) VALUES(?,?,?,?,?,?)").run(day, userId, "quota-model", 2, 4000, 1000);
     d.close();
-    const status = (await (await page.request.get("/api/ai/quota")).json()) as { blocked: boolean; after: { model: string; limit: number; used: number; left: number } };
+    const status = z.looseObject({ blocked: z.boolean(), after: z.looseObject({ model: z.string(), limit: z.number(), used: z.number(), left: z.number() }) }).parse(await (await page.request.get("/api/ai/quota")).json());
     expect(status.after).toMatchObject({ model: "quota-model", limit: 20_000, used: 5000, left: 15_000 });
     expect(status.blocked).toBe(false);
     await page.goto("/#settings/usage");

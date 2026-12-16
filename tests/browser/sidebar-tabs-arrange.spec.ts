@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
 
@@ -27,19 +28,19 @@ async function setUp(page: Page, modules: string[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  restore = await switchOn(page.request, boot.workspace.id as string, modules);
+  restore = await switchOn(page.request, z.string().parse(boot.workspace.id), modules);
   await page.addInitScript(() => {
     try {
       localStorage.removeItem("flowplan.sidebar-tab");
       localStorage.setItem("flowplan-app-promo", "1");
     } catch {}
   });
-  return boot as { workspace: { id: string }; user: { id: string }; spaces: { id: string }[] };
+  return z.looseObject({ workspace: z.looseObject({ id: z.string() }), user: z.looseObject({ id: z.string() }), spaces: z.array(z.looseObject({ id: z.string() })) }).parse(boot);
 }
 const tabNames = async (page: Page) =>
   page
     .locator("aside.sidebar [role=tablist] [role=tab]")
-    .evaluateAll((tabs) => tabs.map((t) => (t as HTMLElement).dataset.sidebarTab));
+    .evaluateAll((tabs) => tabs.map((t) => t.getAttribute("data-sidebar-tab") ?? undefined));
 const savedLayout = async (page: Page) => (await (await page.request.get("/api/bootstrap")).json()).sidebarTabLayout;
 
 test("sidebar tabs: menu to stacked and back, show and hide, reorder, kept, Alt + n in order", async ({ page }, info) => {
@@ -273,7 +274,7 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Kompakt ${Date.now()}` },
   });
   expect(created.ok(), await created.text()).toBe(true);
-  const pageId = (await created.json()).id as string;
+  const pageId = z.string().parse((await created.json()).id);
   await page.goto("/#home");
   await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
   const sidebar = page.locator("aside.sidebar");

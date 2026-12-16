@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -148,7 +149,7 @@ test("a new notification plays the sound once in the open app; with „Aus“ no
     await mention("jetzt leise");
     // The notification is there (the inbox has it) …
     await expect
-      .poll(async () => ((await (await listenerContext.request.get(`${origin}/api/notifications`)).json()) as { unread: number }).unread, { timeout: 10_000 })
+      .poll(async () => z.looseObject({ unread: z.number() }).parse(await (await listenerContext.request.get(`${origin}/api/notifications`)).json()).unread, { timeout: 10_000 })
       .toBe(1);
     await listener.waitForTimeout(4000);
     // … but no sound.

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
@@ -45,7 +46,7 @@ test("database confirmations show as info toasts, not as errors", async ({ page 
   await expect(confirmation(`2 Einträge nach „Ablage ${stamp}“ verschoben.`)).toBeVisible();
   await expect(page.locator(".toast-error")).toHaveCount(0);
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${target.id}`)).json()).rows as unknown[]).length)
+    .poll(async () => z.array(z.unknown()).parse((await (await page.request.get(`/api/pages/${target.id}`)).json()).rows).length)
     .toBe(2);
   expect(errors).toEqual([]);
 });

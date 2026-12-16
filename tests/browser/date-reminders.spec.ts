@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -143,8 +144,8 @@ test("a changed date reminder reaches the inbox", async ({ page }, testInfo) => 
   await expect
     .poll(
       async () =>
-        (await (await page.request.get("/api/bootstrap")).json())
-          .notifications as { body: string; row_id: string }[],
+        z.array(z.looseObject({ body: z.string(), row_id: z.string().nullable() })).parse((await (await page.request.get("/api/bootstrap")).json())
+          .notifications),
       { timeout: 40_000, intervals: [1000] },
     )
     .toContainEqual(

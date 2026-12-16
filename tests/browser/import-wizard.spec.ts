@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
 
@@ -52,7 +53,7 @@ async function noSidewaysScroll(page: Page) {
 }
 async function pagesWith(page: Page, tag: string) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  return (boot.pages as { id: string; title: string; kind: string; parent_id: string | null }[]).filter((p) => p.title.includes(tag));
+  return z.array(z.looseObject({ id: z.string(), title: z.string(), kind: z.string(), parent_id: z.string().nullable() })).parse(boot.pages).filter((p) => p.title.includes(tag));
 }
 
 test("quick path: a dropped Markdown ZIP is recognised and imported with the defaults", async ({ page }, info) => {

@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 // Shared by the specs of the setup wizards (sso-wizard, backup-target-wizard,
 // domain-wizard): an administrator's session written straight into the test
 // server's database (as instance-backup.spec.ts does – the demo account is
@@ -42,7 +44,7 @@ export async function adminContext(browser: Browser, label: string, device: Devi
   const command = async (data: Record<string, JsonValue | undefined>) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
-    return (await r.json()) as Record<string, JsonValue | undefined>;
+    return z.record(z.string(), parsedJson.optional()).parse(await r.json());
   };
   return { context, page, command };
 }

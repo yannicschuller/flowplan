@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { nextFrame } from "./frame-signals";
 
@@ -55,7 +56,7 @@ async function setup(page: Page, name: string) {
     ],
     views: first.database.views,
   });
-  const notes = async (title: string) => ((await read()).rows as { cells: Record<string, string> }[]).find((r) => r.cells.title === title)?.cells.notes;
+  const notes = async (title: string) => z.array(z.looseObject({ cells: z.record(z.string(), z.string()) })).parse((await read()).rows).find((r) => r.cells.title === title)?.cells.notes;
   return { db, command, read, notes };
 }
 

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -117,7 +118,7 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   await expect(focus).toBeHidden();
   await expect(today.locator(".study-count.new strong")).toHaveText("1");
   // A rating is the person's own state, not an edit: no record changed.
-  const rows = (await (await page.request.get(`/api/pages/${pageId}`)).json()).rows as { version: number }[];
+  const rows = z.array(z.looseObject({ version: z.number() })).parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).rows);
   expect(rows.every((r) => r.version === rows[0].version)).toBe(true);
   expect(errors).toEqual([]);
 });

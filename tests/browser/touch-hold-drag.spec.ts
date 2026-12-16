@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
@@ -32,7 +33,7 @@ async function fixture(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return createdResult(await response.json()).id;
   };
-  const parentOf = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id as string | null;
+  const parentOf = async (id: string) => z.string().nullable().parse((await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id);
   return { create, parentOf };
 }
 

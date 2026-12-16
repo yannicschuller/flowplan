@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -36,15 +37,15 @@ test("chat: the bell's menu below the bell, opaque, aligned, by keyboard", async
     await page.goto(`${origin}/#home`);
     await expect(page.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await page.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = z.string().parse(boot.workspace.id);
     const command = async (data: Record<string, JsonValue | undefined>) => {
       const answer = await page.request.post("/api/command", { headers: { origin }, data });
       expect(answer.ok(), await answer.text()).toBe(true);
       return await answer.json();
     };
     await command({ action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] });
-    const space = (boot.spaces as { id: string; deleted_at?: string | null; private?: number }[]).find((s) => !s.deleted_at && !s.private)!;
-    const channelId = (await command({ action: "chat.channel.create", spaceId: space.id, name: "glocke" })).id as string;
+    const space = z.array(z.looseObject({ id: z.string(), deleted_at: z.string().nullable().optional(), private: z.number().optional() })).parse(boot.spaces).find((s) => !s.deleted_at && !s.private)!;
+    const channelId = z.string().parse((await command({ action: "chat.channel.create", spaceId: space.id, name: "glocke" })).id);
     // Messages, so the day's divider line runs below the header.
     for (const text of ["Guten Morgen", "Wer ist heute dabei?", "Ich!"]) await command({ action: "chat.send", channelId, messageId: randomUUID(), text });
 

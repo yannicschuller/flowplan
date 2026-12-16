@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // Editing and deleting page and record comments (#450), as text comments:
@@ -30,7 +31,7 @@ async function upload(page: Page, pageId: string, name: string, rowId?: string) 
     },
   });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()) as { id: string };
+  return z.looseObject({ id: z.string() }).parse(await response.json());
 }
 async function openComments(page: Page) {
   if (test.info().project.name === "mobile") {

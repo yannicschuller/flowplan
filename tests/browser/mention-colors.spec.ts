@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -19,7 +20,7 @@ async function setup(page: Page, name: string) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const db = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", starterTemplate: "project" })).id;
   const read = await (await page.request.get(`/api/pages/${db}`)).json();
-  const status = read.database.fields.find((f: { id: string }) => f.id === "status") as { options: string[]; optionColors: Record<string, string> };
+  const status = z.looseObject({ options: z.array(z.string()), optionColors: z.record(z.string(), z.string()) }).parse(read.database.fields.find((f: { id: string }) => f.id === "status"));
   const row = createdResult(await command({ action: "row.create", pageId: db, cells: { title: "Aurelie", status: status.options[0] } }));
   const doc = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${name} Notizen`, kind: "document" })).id;
   const { htmlState } = await import("../../modules/document-model/document-server");

@@ -1,6 +1,7 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Several selected pages dragged onto a database in the sidebar (#926):
 // all of them go, after one confirmation that sums up what changes, and
@@ -9,7 +10,7 @@ test.beforeEach(() => test.skip(test.info().project.name !== "desktop", "Draggin
 
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -54,12 +55,12 @@ test("two selected pages dragged onto a database become two records", async ({ p
   await expect
     .poll(async () => {
       const data = await (await page.request.get(`/api/pages/${database}`)).json();
-      return (data.rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => String(Object.values(r.cells)[0] ?? "")).sort();
+      return z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).map((r) => String(Object.values(r.cells)[0] ?? "")).sort();
     })
     .toEqual(expect.arrayContaining([`Erste ${stamp}`, `Zweite ${stamp}`]));
   const after = await (await page.request.get("/api/bootstrap")).json();
   // The pages went to the trash.
-  const ids = (after.pages as { id: string; deleted_at: string | null }[]).filter((p) => !p.deleted_at).map((p) => p.id);
+  const ids = z.array(z.looseObject({ id: z.string(), deleted_at: z.string().nullable() })).parse(after.pages).filter((p) => !p.deleted_at).map((p) => p.id);
   expect(ids).not.toContain(first);
   expect(ids).not.toContain(second);
   expect(errors).toEqual([]);

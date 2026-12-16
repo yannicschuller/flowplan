@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { showSidebarTools } from "./sidebar-tools";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -13,7 +14,7 @@ import { animationsDone } from "./frame-signals";
 // default (Administration → Instanz) reaches accounts that never chose.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const command = <Input extends { action: string }>(page: Page, data: Input) => page.request.post("/api/command", { headers: { origin }, data });
-const modulesOf = async (page: Page) => (await (await page.request.get("/api/bootstrap")).json()).modules as { hidden: string[]; own: boolean };
+const modulesOf = async (page: Page) => z.looseObject({ hidden: z.array(z.string()), own: z.boolean() }).parse((await (await page.request.get("/api/bootstrap")).json()).modules);
 
 function database() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

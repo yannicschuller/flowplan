@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID, randomBytes, createHash, scryptSync } from "node:crypto";
@@ -64,7 +65,7 @@ async function signIn(context: BrowserContext, token: string) {
 }
 const linkFor = (email: string) =>
   withDb((db) => {
-    const mails = db.prepare("SELECT text FROM mail_queue WHERE recipient=? ORDER BY seq").all(email) as { text: string }[];
+    const mails = z.array(z.looseObject({ text: z.string() })).parse(db.prepare("SELECT text FROM mail_queue WHERE recipient=? ORDER BY seq").all(email));
     return /https?:\/\/\S+\/api\/auth\/verify\?token=[\w-]+/.exec(mails.at(-1)?.text || "")?.[0] || "";
   });
 
@@ -158,12 +159,12 @@ test("an administrator marks unconfirmed accounts; confirming keeps one, the oth
     await own.goto(linkFor(rita.email).replace(/^https?:\/\/[^/]+/, origin));
     await expect(own.locator(".workspace-switch").first()).toBeVisible({ timeout: 30_000 });
     await expect(own.locator(".unconfirmed-deletion-banner")).toHaveCount(0);
-    expect(withDb((db) => db.prepare("SELECT email_verified FROM local_accounts WHERE user_id=?").get(rita.uid) as { email_verified: number }).email_verified).toBe(1);
+    expect(withDb((db) => z.looseObject({ email_verified: z.number() }).parse(db.prepare("SELECT email_verified FROM local_accounts WHERE user_id=?").get(rita.uid))).email_verified).toBe(1);
 
     // The clock moves on: Sam's day has come, the job deletes the account.
     withDb((db) => db.prepare("UPDATE unconfirmed_deletions SET due_at=? WHERE user_id=?").run(Date.now() - 1000, sam.uid));
     await expect
-      .poll(() => withDb((db) => (db.prepare("SELECT subject FROM users WHERE id=?").get(sam.uid) as { subject?: string } | undefined)?.subject ?? "gone"), { timeout: 30_000 })
+      .poll(() => withDb((db) => z.looseObject({ subject: z.string().optional() }).optional().parse(db.prepare("SELECT subject FROM users WHERE id=?").get(sam.uid))?.subject ?? "gone"), { timeout: 30_000 })
       .toMatch(/^(deleted:|gone)/);
     // Rita stays and is no longer marked.
     await page.reload();
@@ -172,7 +173,7 @@ test("an administrator marks unconfirmed accounts; confirming keeps one, the oth
     await expect(page.locator(".user-row", { hasText: rita.name })).not.toContainText("Löschung am");
     await expect(page.locator(".user-row", { hasText: sam.name })).toHaveCount(0);
     // Every step in the activity log.
-    const actions = withDb((db) => (db.prepare("SELECT action FROM audit WHERE resource_id IN (?,?)").all(rita.uid, sam.uid) as { action: string }[]).map((a) => a.action));
+    const actions = withDb((db) => z.array(z.looseObject({ action: z.string() })).parse(db.prepare("SELECT action FROM audit WHERE resource_id IN (?,?)").all(rita.uid, sam.uid)).map((a) => a.action));
     expect(actions).toEqual(expect.arrayContaining(["admin.markUnconfirmed", "user.unconfirmedConfirmed", "user.unconfirmedDeleted"]));
     expect(errors).toEqual([]);
   } finally {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type BrowserContext, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
@@ -166,7 +167,7 @@ async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
   const panel = page.locator(".side-panel-call");
   await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
   const state = await (await page.request.get(`/api/calls/state?kind=page&id=${room.id}`)).json();
-  const callId = state.call.id as string;
+  const callId = z.string().parse(state.call.id);
   const link = await (await page.request.post("/api/calls/guest-link", { data: { call: callId, mode: "on" }, headers: { origin } })).json();
   expect(link.url).toContain("/meet/");
 

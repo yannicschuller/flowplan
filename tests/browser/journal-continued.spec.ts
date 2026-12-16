@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { animationsDone } from "./frame-signals";
 
@@ -98,7 +99,7 @@ test("a continued task keeps its state and a ➔ badge on the day before", async
 
   // Saved: the server has the same.
   await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${dayId}`)).json()).html as string)
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${dayId}`)).json()).html))
     .toMatch(/data-journal-continued="[\d-]+" data-journal-was="open" data-status="cancelled"[^>]*><label>.*?<p>Angebot schicken heute/);
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: journal.id });

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { openViewMenu, showsPhoneTools, viewTabs } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
@@ -21,7 +22,7 @@ async function fixture(page: Page) {
   };
   await command({ action: "profile.onboarded" });
   const { id } = createdResult(await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Ansichten ${Date.now()}`, kind: "database" }));
-  const viewNames = async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).database.views as { name: string }[]).map((v) => v.name);
+  const viewNames = async () => z.array(z.looseObject({ name: z.string() })).parse((await (await page.request.get(`/api/pages/${id}`)).json()).database.views).map((v) => v.name);
   return { boot, command, id: id, viewNames };
 }
 

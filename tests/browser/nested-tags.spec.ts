@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
@@ -18,7 +19,7 @@ async function setup(page: Page) {
   };
   await command({ action: "profile.onboarded" });
   const tags = async () =>
-    ((await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()) as { tags: { id: string; name: string; pagesWithin: number }[] }).tags;
+    z.looseObject({ tags: z.array(z.looseObject({ id: z.string(), name: z.string(), pagesWithin: z.number() })) }).parse(await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()).tags;
   return { boot, command, tags, home: namedBootstrapEntry(boot.spaces[0]) };
 }
 
@@ -64,6 +65,6 @@ test("a path tag: ancestors, short chip, children suggested, tree and counts in 
   await expect(page.getByRole("list", { name: "Seiten" }).getByText(title)).toBeVisible();
 
   // The search: #parent finds it.
-  const hits = (await (await page.request.get(`/api/search?workspace=${boot.workspace.id}&q=${encodeURIComponent(`#${root}`)}`)).json()) as { title: string }[];
+  const hits = z.array(z.looseObject({ title: z.string() })).parse(await (await page.request.get(`/api/search?workspace=${boot.workspace.id}&q=${encodeURIComponent(`#${root}`)}`)).json());
   expect(hits.map((h) => h.title)).toContain(title);
 });

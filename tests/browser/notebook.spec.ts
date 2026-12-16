@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { readFileSync } from "node:fs";
@@ -288,7 +289,7 @@ test("handwriting recognition: search finds it, Convert to text replaces the str
   expect(sent.strokes).toHaveLength(1);
   expect(sent.strokes[0].points[0]).toHaveLength(2);
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/search?workspace=${boot.workspace.id}&q=Zebrastreifen`)).json()) as { id: string }[]).map((r) => r.id), { timeout: 15_000 })
+    .poll(async () => z.array(z.looseObject({ id: z.string() })).parse(await (await page.request.get(`/api/search?workspace=${boot.workspace.id}&q=Zebrastreifen`)).json()).map((r) => r.id), { timeout: 15_000 })
     .toContain(id);
 
   // Lasso, then Convert to text: typed text in place of the strokes; undo brings them back.

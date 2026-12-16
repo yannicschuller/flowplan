@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 test("version history marks manual versions and shows word-level changes since a version", async ({
@@ -114,8 +115,8 @@ test("record versions show changes and compare two saved versions", async ({
   await expect.poll(html, { timeout: 15000 }).toContain("erste Fassung");
   // The first edit may also create an automatic version; count relatively.
   const saved = async () =>
-    (await (await page.request.get(`/api/pages/${p.id}/rows/${row.id}`)).json())
-      .snapshots.length as number;
+    z.number().parse((await (await page.request.get(`/api/pages/${p.id}/rows/${row.id}`)).json())
+      .snapshots.length);
   const save = async () => {
     const before = await saved();
     await entry.getByTitle("Datensatz-Versionen").click();
@@ -174,7 +175,7 @@ test("restoring a version asks first, by keyboard too, and keeps the current sta
     title: `Wiederherstellen ${testInfo.project.name} ${Date.now()}`,
   });
   const read = async () => await (await page.request.get(`/api/pages/${p.id}`)).json();
-  const html = async () => (await read()).html as string;
+  const html = async () => z.string().parse((await read()).html);
   await page.goto(`/#page=${p.id}`);
   const editor = page.locator(".tiptap");
   await expect(editor).toBeVisible();
@@ -194,7 +195,7 @@ test("restoring a version asks first, by keyboard too, and keeps the current sta
   await page.keyboard.press("End");
   await page.keyboard.type(" und noch mehr");
   await expect.poll(html, { timeout: 15000 }).toContain("und noch mehr");
-  const before = ((await read()).snapshots as unknown[]).length;
+  const before = z.array(z.unknown()).parse((await read()).snapshots).length;
 
   history = await openHistory();
   const restore = history
@@ -223,7 +224,7 @@ test("restoring a version asks first, by keyboard too, and keeps the current sta
   await expect.poll(html, { timeout: 15000 }).not.toContain("und noch mehr");
   expect(await html()).toContain("Erste Fassung");
   await expect(editor).not.toContainText("und noch mehr");
-  const after = (await read()).snapshots as { kind: string }[];
+  const after = z.array(z.looseObject({ kind: z.string() })).parse((await read()).snapshots);
   expect(after.length).toBe(before + 1);
   expect(after[0].kind).toBe("auto");
   expect(errors).toEqual([]);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { createdResult } from "../helpers/created-result";
@@ -21,7 +22,7 @@ async function setup(page: Page, title: string) {
   const create = async (name: string) =>
     createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${name} ${Date.now()}`, kind: "document" })).id;
   const id = await create(title);
-  const read = async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).html as string) || "";
+  const read = async () => z.string().nullish().parse((await (await page.request.get(`/api/pages/${id}`)).json()).html) || "";
   const write = async (html: string) => {
     const { htmlState } = await import("../../modules/document-model/document-server");
     const generation = (await (await page.request.get(`/api/pages/${id}`)).json()).generation;

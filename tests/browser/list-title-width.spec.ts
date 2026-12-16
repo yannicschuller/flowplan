@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // #932: in a list view the properties sat at the far right of the row, far
@@ -28,7 +29,7 @@ async function setup(page: Page, title: string, listTitleWidth?: number) {
   });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Kurz", note: "Erste Notiz" } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Etwas länger", note: "Zweite Notiz" } });
-  const stored = async () => (await read()).database.views[0].listTitleWidth as number | undefined;
+  const stored = async () => z.number().optional().parse((await read()).database.views[0].listTitleWidth);
   return { db, stored };
 }
 

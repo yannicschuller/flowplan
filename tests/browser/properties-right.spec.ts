@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // Issue #1070: the record layout's "Position der Eigenschaften" – "Rechts
@@ -144,7 +145,7 @@ test("properties right of the text: page, fold, dialog, narrow window, side pane
   // The shared record follows the layout on wide screens.
   await command({ action: "record.share.create", pageId: db.id, rowId: record.id, name: "Lektorat", role: "viewer" });
   const shares = await command({ action: "record.shares", pageId: db.id, rowId: record.id });
-  const token = shares.links[0].token as string;
+  const token = z.string().parse(shares.links[0].token);
   const visitor = await browser.newContext({ locale: "de-DE", viewport: { width: 1400, height: 900 } });
   const guest = await visitor.newPage();
   await guest.goto(`/share/${token}`);

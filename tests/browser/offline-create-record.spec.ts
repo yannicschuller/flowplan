@@ -1,6 +1,7 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Issue #370 (report in the iPhone app): offline, a new record of a database
 // took its properties, but its content stayed "Loading …" with "This record
@@ -50,7 +51,7 @@ async function newRecord(page: Page, entry: ReturnType<Page["getByRole"]>, name:
 }
 const rowOf = async (page: Page, dbId: string, name: string) => {
   const data = await (await page.request.get(`/api/pages/${dbId}`)).json();
-  return (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === name);
+  return z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).find((r) => r.cells.title === name);
 };
 
 test("offline: a new record opens with an empty document; its text and title reach the server once online (#370)", async ({ page, context }, info) => {
@@ -74,7 +75,7 @@ test("offline: a new record opens with an empty document; its text and title rea
   await expect(page.locator(".offline-pending")).toHaveCount(0, { timeout: 30_000 });
   await expect.poll(async () => (await rowOf(page, db.id, "Offline-Eintrag"))?.id, { timeout: 15_000 }).toBeTruthy();
   const row = (await rowOf(page, db.id, "Offline-Eintrag"))!;
-  const document = async () => (await (await page.request.get(`/api/pages/${db.id}/rows/${row.id}`)).json()) as { html: string; generation: string };
+  const document = async () => z.looseObject({ html: z.string(), generation: z.string() }).parse(await (await page.request.get(`/api/pages/${db.id}/rows/${row.id}`)).json());
   await expect.poll(async () => (await document()).html, { timeout: 15_000 }).toMatch(/^<p[^>]*>Unterwegs geschrieben\.<\/p>$/);
   // The document the device began: the editor goes on with it.
   expect((await document()).generation).toBe(row.id);
@@ -102,8 +103,12 @@ test("offline with a full device: a new record's document works in this window a
     const open = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function (this: IDBFactory, name: string, version?: number) {
       if (!String(name).startsWith("flowplan:")) return open.call(this, name, version);
-      const request = {} as IDBOpenDBRequest & { onerror: ((event: { target: { error: DOMException } }) => void) | null };
-      setTimeout(() => request.onerror?.({ target: { error: new DOMException("The device is full.", "QuotaExceededError") } }), 0);
+      const request = open.call(this, "quota-test:" + crypto.randomUUID(), 1);
+      request.addEventListener("upgradeneeded", (event) => {
+        event.stopImmediatePropagation();
+        request.transaction?.abort();
+      });
+      Object.defineProperty(request, "error", { get: () => new DOMException("The device is full.", "QuotaExceededError") });
       return request;
     };
     Cache.prototype.put = () => Promise.reject(new DOMException("The device is full.", "QuotaExceededError"));
@@ -123,7 +128,7 @@ test("offline with a full device: a new record's document works in this window a
   await expect.poll(async () => (await rowOf(page, db.id, "Ohne Platz"))?.id, { timeout: 30_000 }).toBeTruthy();
   const row = (await rowOf(page, db.id, "Ohne Platz"))!;
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${db.id}/rows/${row.id}`)).json()) as { html: string }).html, { timeout: 20_000 })
+    .poll(async () => z.looseObject({ html: z.string() }).parse(await (await page.request.get(`/api/pages/${db.id}/rows/${row.id}`)).json()).html, { timeout: 20_000 })
     .toMatch(/^<p[^>]*>Nur im Fenster\.<\/p>$/);
   await expect(entry.locator(".row-document-heading [role=status]")).toHaveText("Gespeichert", { timeout: 15_000 });
   await expect(entry.locator(".row-document[data-kept-open]")).toHaveCount(1);

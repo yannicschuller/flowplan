@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -154,7 +155,7 @@ test("a sub-page link is one piece: arrows, Shift+arrows, drag, Backspace, hover
 
   // Stored as the link it always was, marked as a chip.
   await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${host}`)).json()).html as string, { timeout: 30_000 })
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${host}`)).json()).html), { timeout: 30_000 })
     .toMatch(new RegExp(`href="/#page=${sub}" data-page-link`));
   // Backspace right after the link deletes it whole; "Ziel" stays.
   await expect(chip).toHaveCount(1, { timeout: 30_000 });

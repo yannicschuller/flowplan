@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // Issue #449: the record layout's "Position der Unterseiten" – "Über dem
@@ -94,7 +95,7 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   // The shared record (with its sub-pages) follows the layout.
   await command({ action: "record.share.create", pageId: db.id, rowId: record.id, name: "Kunde", role: "viewer", includeChildren: true });
   const shares = await command({ action: "record.shares", pageId: db.id, rowId: record.id });
-  const token = shares.links[0].token as string;
+  const token = z.string().parse(shares.links[0].token);
   const visitor = await browser.newContext({ locale: "de-DE", viewport: page.viewportSize()! });
   const guest = await visitor.newPage();
   await guest.goto(`/share/${token}`);

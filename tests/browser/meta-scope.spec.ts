@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { createdResult } from "../helpers/created-result";
@@ -22,7 +23,7 @@ async function setup(page: Page, label: string) {
   const home = namedBootstrapEntry(boot.spaces[0]);
   const other = await command({ action: "space.create", name: `Entwicklung ${stamp}` });
   const tags = async () =>
-    ((await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()) as { tags: { id: string; name: string; spaceId: string | null }[] }).tags;
+    z.looseObject({ tags: z.array(z.looseObject({ id: z.string(), name: z.string(), spaceId: z.string().nullable() })) }).parse(await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()).tags;
   return { boot, command, stamp, home, other: { id: createdResult(other).id, name: `Entwicklung ${stamp}` }, tags };
 }
 

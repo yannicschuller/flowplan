@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
@@ -30,7 +31,7 @@ test("images can be right-clicked and copied", async ({ page, context }, info) =
     headers: { origin },
     multipart: { pageId, file: { name: "bild.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") } },
   });
-  const src = (await upload.json()).url as string;
+  const src = z.string().parse((await upload.json()).url);
   await page.evaluate((src) => {
     const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
     if (!el?.editor) throw new Error("Missing ProseMirror editor");

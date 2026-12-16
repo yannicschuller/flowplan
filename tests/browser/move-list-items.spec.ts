@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // Moving tasks with ⌘⇧↑ / ⌘⇧↓ (on phones: "Nach oben" / "Nach unten" in
@@ -91,7 +92,7 @@ test("#467: a task with its subtasks moves from Backlog into Today Work", async 
     .toEqual(["Today Work", "[ ] Task 1", "Backlog", "[ ] Task 2", "  [x] Sub A", "  [ ] Sub B", "[ ] Task 3", "Ende"]);
   // Saved: the subtasks still below Task 2.
   await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${dayId}`)).json()).html as string)
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${dayId}`)).json()).html))
     .toMatch(/Backlog<\/h2><ul[^>]*><li[^>]*>.*Task 2.*Sub A.*Sub B.*Task 3/);
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: journalId });

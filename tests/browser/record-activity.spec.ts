@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 // The record's activity beside its comments (#1091, modules/databases/ui/record-activity.tsx):
 // "Aktivität" lists the property changes (old → new) and the creation,
 // grouped by day; "Alles" adds the comments; the choice stays on reload.
@@ -23,7 +25,7 @@ test("Aktivität: changes and comments of a record, by day", async ({ page }) =>
   const { command, boot } = await signIn(page);
   const stamp = `${Date.now()}`;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aktivität ${stamp}`, kind: "database" });
-  const read = async () => (await (await page.request.get(`/api/pages/${db.id}`)).json()) as { database: { version: number; fields: JsonValue[]; views: JsonValue[] }; rows: { id: string; version: number }[] };
+  const read = async () => z.looseObject({ database: z.looseObject({ version: z.number(), fields: z.array(parsedJson), views: z.array(parsedJson) }), rows: z.array(z.looseObject({ id: z.string(), version: z.number() })) }).parse(await (await page.request.get(`/api/pages/${db.id}`)).json());
   const { database } = await read();
   await command({
     action: "database.update",

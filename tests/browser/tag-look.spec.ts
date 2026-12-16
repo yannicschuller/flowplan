@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 
@@ -17,7 +18,7 @@ async function setup(page: Page) {
   };
   await command({ action: "profile.onboarded" });
   const tags = async () =>
-    ((await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()) as { tags: { id: string; name: string; color: string; icon?: string }[] }).tags;
+    z.looseObject({ tags: z.array(z.looseObject({ id: z.string(), name: z.string(), color: z.string(), icon: z.string().optional() })) }).parse(await (await page.request.get(`/api/tags?workspace=${boot.workspace.id}`)).json()).tags;
   return { boot, command, tags, home: namedBootstrapEntry(boot.spaces[0]) };
 }
 

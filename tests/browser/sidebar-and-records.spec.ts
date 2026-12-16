@@ -7,7 +7,7 @@ import { createdResult } from "../helpers/created-result";
 // database-drop.spec.ts): the drawer or the sidebar would stay as it was.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 

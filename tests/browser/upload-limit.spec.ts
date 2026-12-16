@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ test("a file above the upload limit is refused at once, with the limit and where
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");
-  const saved = (db.prepare("SELECT value FROM instance_settings WHERE key='maxUploadMb'").get() as { value: string } | undefined)?.value;
+  const saved = z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='maxUploadMb'").get())?.value;
   db.close();
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
@@ -42,7 +43,7 @@ test("a file above the upload limit is refused at once, with the limit and where
     await expect(refusal).toContainText("„Grenzen & Aufbewahrung“");
     expect(Date.now() - started).toBeLessThan(20_000);
     const after = await (await page.request.get("/api/bootstrap")).json();
-    expect((after.pages as { title: string }[]).some((p) => p.title === "Folien")).toBe(false);
+    expect(z.array(z.looseObject({ title: z.string() })).parse(after.pages).some((p) => p.title === "Folien")).toBe(false);
   } finally {
     await Promise.allSettled([settings(saved ? JSON.parse(saved) : 10)]);
   }

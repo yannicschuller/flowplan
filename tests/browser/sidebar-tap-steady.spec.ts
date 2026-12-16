@@ -147,7 +147,7 @@ async function tapAndCheck(page: Page, target: Locator, pressedClass: string, ti
     return {
       pressing: el.getAttribute("data-pressing"),
       opacity: s.opacity,
-      running: el.getAnimations().map((a) => (a as CSSTransition).transitionProperty ?? a.constructor.name),
+      running: el.getAnimations().map((a) => a instanceof CSSTransition ? a.transitionProperty : a.constructor.name),
     };
   });
   await touch(cdp, "touchEnd");

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -39,8 +40,8 @@ test("the demo button opens a throwaway workspace that is deleted on leaving", a
     await expect(page.locator(".demo-banner")).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".sidebar")).toContainText("Willkommen in der Demo");
     await expect(page.locator(".sidebar")).toContainText("Editor-Rundgang");
-    const uid = (db.prepare("SELECT id FROM users WHERE demo_until IS NOT NULL ORDER BY rowid DESC LIMIT 1").get() as { id: string }).id;
-    const ws = (db.prepare("SELECT workspace_id id FROM members WHERE user_id=?").get(uid) as { id: string }).id;
+    const uid = z.looseObject({ id: z.string() }).parse(db.prepare("SELECT id FROM users WHERE demo_until IS NOT NULL ORDER BY rowid DESC LIMIT 1").get()).id;
+    const ws = z.looseObject({ id: z.string() }).parse(db.prepare("SELECT workspace_id id FROM members WHERE user_id=?").get(uid)).id;
 
     // Sharing to the outside is not part of the demo.
     const blocked = await page.request.post("/api/command", {

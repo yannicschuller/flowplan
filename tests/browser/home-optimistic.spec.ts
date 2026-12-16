@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -108,7 +109,7 @@ test("a getting-started tick that could not be saved goes back, with an error", 
   await expect(box).not.toBeChecked();
   // The server refuses the tick.
   await page.route("**/api/command", async (route) => {
-    const body = route.request().postDataJSON() as { action?: string } | null;
+    const body = z.looseObject({ action: z.string().optional() }).nullable().parse(route.request().postDataJSON());
     if (body?.action === "gettingStarted.mark") return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Interner Fehler"}' });
     return route.continue();
   });

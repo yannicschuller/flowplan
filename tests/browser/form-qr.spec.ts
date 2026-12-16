@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { openView } from "./database-controls";
@@ -20,7 +21,7 @@ test("the form's QR code opens in a dialog with SVG and PNG downloads", async ({
   const title = `Einkaufsliste ${info.project.name} ${Date.now()}`;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
   await command({ action: "form.update", pageId: db.id, enabled: true, internal: false, anonymous: true });
-  const token = (await (await page.request.get(`/api/pages/${db.id}`)).json()).form.token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${db.id}`)).json()).form.token);
 
   await page.goto(`/#page=${db.id}`);
   await openView(page, "Formular");

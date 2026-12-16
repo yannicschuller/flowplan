@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
@@ -28,7 +29,7 @@ async function startMock(foreign: string): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const prompt = ((body.messages || []) as { role: string; content: string }[]).map((m) => m.content).join("\n");
+      const prompt = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []).map((m) => m.content).join("\n");
       mock.prompts.push(prompt);
       // Links the budget page by its handle – and tries an invented handle
       // and an address of its own.

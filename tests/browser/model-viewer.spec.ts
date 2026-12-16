@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { stepBox, stlCube } from "../helpers/model.fixture";
 
@@ -52,7 +53,7 @@ test("3D files in a document open the 3D viewer: views, measuring, STEP", async 
       multipart: { pageId: p.id, file: { name, mimeType: "application/octet-stream", buffer } },
     });
     expect(response.ok()).toBe(true);
-    return (await response.json()) as { url: string; mime: string };
+    return z.looseObject({ url: z.string(), mime: z.string() }).parse(await response.json());
   };
   const stl = await upload("Würfel.stl", stlCube(20));
   const step = await upload("Gehäuse.step", Buffer.from(stepBox(30, 20, 10)));

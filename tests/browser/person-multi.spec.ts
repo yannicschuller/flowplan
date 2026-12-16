@@ -1,10 +1,11 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { bootstrapId } from "../helpers/bootstrap-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Person properties with several people (#535): with "Mehrere Personen" the
 // cell takes members as chips with ✕, found by typing (Enter, Backspace,
@@ -23,9 +24,9 @@ async function setup(page: Page, title: string) {
   const store = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   // The same people for every test of the workspace (the demo's).
   const member = (name: string) => {
-    const known = store
+    const known = z.looseObject({ id: z.string() }).optional().parse(store
       .prepare("SELECT u.id FROM users u JOIN members m ON m.user_id=u.id WHERE m.workspace_id=? AND u.name=?")
-      .get(boot.workspace.id, name) as { id: string } | undefined;
+      .get(boot.workspace.id, name));
     if (known) return known.id;
     const uid = randomUUID();
     store.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, name, `${uid}@test.invalid`, Date.now());
@@ -58,7 +59,7 @@ async function setup(page: Page, title: string) {
   });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Startseite überarbeiten", status: "Offen" } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Logo", team: [ben], status: "Offen" } });
-  const cells = async () => ((await read(db.id)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === row.id)?.cells ?? {};
+  const cells = async () => z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse((await read(db.id)).rows).find((r) => r.id === row.id)?.cells ?? {};
   return { db, ben, cleo, me: bootstrapId(boot.user), cells, read };
 }
 
@@ -139,7 +140,7 @@ test("several people: chips with a search, both columns on the board, off keeps 
   await expect(asked).toHaveAccessibleName("„Mehrere Personen“ ausschalten? 1 Eintrag hat mehr als eine Person – er behält nur die erste.");
   await asked.getByRole("button", { name: "Ausschalten" }).click();
   await expect.poll(async () => (await cells()).team).toBe(cleo);
-  const logo = ((await read(db.id)).rows as { cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === "Logo")!;
+  const logo = z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await read(db.id)).rows).find((r) => r.cells.title === "Logo")!;
   expect(logo.cells.team).toBe(ben);
   await expect(settings).toBeHidden();
   // One person again: the plain list of members.

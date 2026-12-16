@@ -29,7 +29,7 @@ async function watchOpenings(page: Page, selector: string) {
           const animations = el.getAnimations().filter((a) => a instanceof CSSAnimation);
           const properties = new Set<string>();
           for (const a of animations)
-            for (const frame of (a.effect as KeyframeEffect).getKeyframes())
+            for (const frame of a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : [])
               for (const key of Object.keys(frame)) if (!["offset", "computedOffset", "easing", "composite"].includes(key)) properties.add(key);
           for (const a of animations) {
             a.pause();
@@ -207,7 +207,7 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
   });
   expect(style.animation).toBeLessThanOrEqual(0.00001);
   expect(style.transition).toBeLessThanOrEqual(0.00001);
-  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && (a.effect?.getComputedTiming().duration as number) > 1).length)).toBe(0);
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && Number(a.effect?.getComputedTiming().duration) > 1).length)).toBe(0);
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   // The side panel still opens (comments).
@@ -238,7 +238,7 @@ test("“Animationen: Aus” lets nothing animate; “Reduziert” only fades", 
       sheet.style.animation = "none";
       sheet.getBoundingClientRect();
       sheet.style.animation = "";
-      const animation = sheet.getAnimations().find((a) => (a as CSSAnimation).animationName === "sheet-in")!;
+      const animation = sheet.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName === "sheet-in")!;
       animation.pause();
       animation.currentTime = 0;
       const s = getComputedStyle(sheet);

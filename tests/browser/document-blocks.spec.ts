@@ -368,9 +368,10 @@ test("block selections track remote edits and a remote transaction cancels an ac
           node instanceof Y.XmlElement &&
           node.nodeName === "paragraph" &&
           node.toString().includes(text),
-      ) as import("yjs").XmlElement;
-    expect(paragraph).toBeTruthy();
-    const content = paragraph.toArray()[0] as import("yjs").XmlText;
+      );
+    if (!(paragraph instanceof Y.XmlElement)) throw new Error("Missing paragraph");
+    const content = paragraph.toArray()[0];
+    if (!(content instanceof Y.XmlText)) throw new Error("Missing paragraph text");
     if (prefix === null) {
       const root = doc.getXmlFragment("default");
       root.delete(root.toArray().indexOf(paragraph), 1);

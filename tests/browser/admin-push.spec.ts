@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -93,7 +95,10 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
     // the live strip and the other views (?view=…) stay real.
     !["overview", null].includes(new URL(route.request().url()).searchParams.get("view")) || route.request().method() !== "GET"
       ? route.fallback()
-      : patch(route, (b) => ((b.health as Record<string, JsonValue | undefined>).push = summary({ ok: false, ms: null, error: "timeout", httpStatus: null }))),
+      : patch(route, (body) => {
+          const health = z.record(z.string(), parsedJson.optional()).parse(body.health);
+          body.health = { ...health, push: summary({ ok: false, ms: null, error: "timeout", httpStatus: null }) };
+        }),
   );
   let checks = 0;
   const check = gate();

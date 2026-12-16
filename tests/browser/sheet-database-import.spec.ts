@@ -1,6 +1,7 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Spreadsheets as databases, part two (#779): "Datei hochladen …" in "Neue
 // Seite" with the kind "Datenbank" turns a .csv or .xlsx into a database
@@ -27,7 +28,10 @@ async function workbook(sheets: Record<string, string>) {
   Object.values(sheets).forEach((rows, i) => add(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet ${NS}><sheetData>${rows}</sheetData></worksheet>`));
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected binary ZIP data");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -48,8 +52,7 @@ const dismissWelcome = async (page: Page) => {
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 };
 const openedPage = (page: Page) => new URLSearchParams(new URL(page.url()).hash.slice(1)).get("page");
-type Data = { page: { title: string; parent_id: string | null; space_id: string; kind: string }; database: { fields: { id: string; name: string; type: string }[] }; rows: { cells: Record<string, JsonValue | undefined> }[] };
-const pageData = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()) as Data;
+const pageData = async (page: Page, id: string) => z.looseObject({ page: z.looseObject({ title: z.string(), parent_id: z.string().nullable(), space_id: z.string(), kind: z.string() }), database: z.looseObject({ fields: z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string() })) }), rows: z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })) }).parse(await (await page.request.get(`/api/pages/${id}`)).json());
 
 test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database that opens; the sheet asked for", async ({ page }, info) => {
   const errors: string[] = [];
@@ -138,7 +141,7 @@ test("Neue Seite, kind Datenbank: a CSV becomes a database at once; other kinds 
   const panel = page.getByRole("region", { name: "Dateien als Seiten hochladen" });
   await expect(panel.getByText("1 Seite angelegt")).toBeVisible({ timeout: 20_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const made = (boot.pages as { title: string; kind: string }[]).find((p) => p.title === `Liste ${stamp}`);
+  const made = z.array(z.looseObject({ title: z.string(), kind: z.string() })).parse(boot.pages).find((p) => p.title === `Liste ${stamp}`);
   expect(made?.kind).toBe("document");
   expect(errors).toEqual([]);
 });

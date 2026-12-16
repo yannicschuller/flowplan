@@ -1,6 +1,7 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Spreadsheets as databases (#779): a database's import takes an .xlsx and
 // asks which sheet; the spreadsheet viewer's "Als Datenbank" makes a new
@@ -25,7 +26,10 @@ async function workbook(sheets: Record<string, string>) {
   Object.values(sheets).forEach((rows, i) => add(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet ${NS}><sheetData>${rows}</sheetData></worksheet>`));
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected binary ZIP data");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -93,7 +97,7 @@ test("an .xlsx into a database: the sheet asked for, its rows as records", async
   await mapping.getByRole("button", { name: "Importieren" }).click();
   await expect(mapping).toBeHidden();
   const rows = async () =>
-    ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[])
+    z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await page.request.get(`/api/pages/${database}`)).json()).rows)
       .map((r) => [r.cells[title.id], r.cells.betrag, r.cells.datum])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   await expect.poll(rows).toEqual([
@@ -160,12 +164,12 @@ test("the viewer's Als Datenbank: the shown sheet as a new database next to the 
   const data = await (await page.request.get(`/api/pages/${created}`)).json();
   expect(data.page.title).toBe("umsatz – Februar");
   expect(data.page.parent_id).toBe(folder);
-  expect((data.database.fields as { name: string; type: string }[]).map((f) => [f.name, f.type])).toEqual([
+  expect(z.array(z.looseObject({ name: z.string(), type: z.string() })).parse(data.database.fields).map((f) => [f.name, f.type])).toEqual([
     ["Region", "text"],
     ["Umsatz", "number"],
     ["Datum", "date"],
   ]);
-  expect((data.rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => [r.cells.title, r.cells.f1, r.cells.f2]).sort()).toEqual([
+  expect(z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).map((r) => [r.cells.title, r.cells.f1, r.cells.f2]).sort()).toEqual([
     ["Ost", 77, "2026-11-20"],
     ["West", 154, "2026-11-21"],
   ]);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 
 // Markings stay editable after saving (#856 follow-up,
@@ -13,7 +14,6 @@ import { test, expect, type CDPSession, type Locator, type Page } from "@playwri
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.MARKUP_SCREENSHOTS || "";
 type Point = { x: number; y: number };
-type Marking = { type: string; color: string; width: number; at?: [number, number]; text?: string; size?: number; from?: [number, number]; to?: [number, number] };
 // The photo: 1200 × 900 pixels.
 const W = 1200,
   H = 900;
@@ -48,7 +48,7 @@ async function photoPage(page: Page) {
     multipart: { pageId, file: { name: "foto.png", mimeType: "image/png", buffer: Buffer.from(b64, "base64") } },
   });
   expect(upload.ok(), await upload.text()).toBe(true);
-  const src = (await upload.json()).url as string;
+  const src = z.string().parse((await upload.json()).url);
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${pageId}`)).json()).generation;
   const sync = await page.request.post("/api/command", {
@@ -82,7 +82,7 @@ async function openMarkup(page: Page, mobile: boolean) {
   return { image, dialog, canvas, box, fit, screen };
 }
 
-const markings = async (image: Locator) => JSON.parse((await image.getAttribute("data-annotations")) || "[]") as Marking[];
+const markings = async (image: Locator) => z.array(z.looseObject({ type: z.string(), color: z.string(), width: z.number(), at: z.tuple([z.number(), z.number()]).optional(), text: z.string().optional(), size: z.number().optional(), from: z.tuple([z.number(), z.number()]).optional(), to: z.tuple([z.number(), z.number()]).optional() })).parse(JSON.parse((await image.getAttribute("data-annotations")) || "[]"));
 const near = (got: number, want: number, tolerance: number, what: string) => expect(Math.abs(got - want), `${what}: ${got} ≈ ${want}`).toBeLessThan(tolerance);
 
 async function save(dialog: Locator) {

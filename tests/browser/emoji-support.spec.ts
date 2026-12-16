@@ -12,8 +12,11 @@ async function stubFont(page: Page, missing: string[]) {
   await page.addInitScript((missing: string[]) => {
     const proto = CanvasRenderingContext2D.prototype;
     const fillRect = proto.fillRect;
-    proto.measureText = function () {
-      return { width: 16 } as TextMetrics;
+    const measureText = proto.measureText;
+    proto.measureText = function (text) {
+      const metrics = measureText.call(this, text);
+      Object.defineProperty(metrics, "width", { value: 16 });
+      return metrics;
     };
     proto.fillText = function (text: string, x: number, y: number) {
       if (missing.includes(text)) {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type CDPSession } from "@playwright/test";
 import { ensureHandles } from "./tree-handles";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -79,7 +80,7 @@ test("Favoriten and Sammlungen start folded on phones, the spaces open; a choice
   await toggle(page, ".favorites-section").tap();
   await expect(sidebar(page).locator("#favorites-list .favorite-nav").first()).toBeVisible();
   await expect
-    .poll(async () => ((await (await page.request.get("/api/bootstrap")).json()).sidebar?.keys ?? []) as string[])
+    .poll(async () => z.array(z.string()).parse((await (await page.request.get("/api/bootstrap")).json()).sidebar?.keys ?? []))
     .toContain("go:favorites");
   await page.reload();
   await openDrawer(page);
@@ -113,7 +114,7 @@ async function noMarks(page: Page) {
 }
 // How often WorkspaceApp has rendered (the specs' build counts, #610).
 const renders = (page: Page) =>
-  page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1);
+  page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1);
 // Exactly one row carries a drop mark: the one given.
 async function onlyMarked(page: Page, id: string, placement: "before" | "after" | "inside") {
   await expect(page.locator(`.page-nav[data-page-id="${id}"].drop-${placement}`)).toHaveCount(1);

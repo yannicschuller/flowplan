@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -13,11 +15,11 @@ async function setup(page: Page) {
   const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()) as { id: string };
+    return z.looseObject({}).parse(await response.json());
   };
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const host = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Erfasst ${Date.now()}` });
+  const host = z.object({ id: z.string() }).parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Erfasst ${Date.now()}` }));
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${host.id}`)).json()).generation;
   await command({ action: "document.sync", pageId: host.id, generation, update: Buffer.from(htmlState("<p>Notizen</p>")).toString("base64") });
@@ -48,7 +50,7 @@ const lists = (page: Page) =>
 const capture = async (page: Page, pageId: string, text: string) => {
   const response = await page.request.post("/api/capture/save", { headers: { origin }, data: { targetId: pageId, text, task: true, today, timeZone: "UTC" } });
   expect(response.ok(), await response.text()).toBe(true);
-  return (await response.json()) as { kind: string; pageId: string; undo: Record<string, JsonValue | undefined> };
+  return z.looseObject({ kind: z.string(), pageId: z.string(), undo: z.record(z.string(), parsedJson.optional()) }).parse(await response.json());
 };
 
 test("quick capture twice into the same page: one task list with two items (#1111)", async ({ page }) => {
@@ -75,12 +77,12 @@ test("quick capture reads the reminder shorthand of a task, not of a note (#1116
   const preview = await (
     await page.request.post("/api/capture/preview", { headers: { origin }, data: { targetId: pageId, text: "Anrufen morgen 15 Uhr !30m", task: true, today, locale: "de" } })
   ).json();
-  const chip = (preview.chips as { kind: string; raw: string; at: string }[]).find((c) => c.kind === "reminder");
+  const chip = z.array(z.looseObject({ kind: z.string(), raw: z.string(), at: z.string().optional() })).parse(preview.chips).find((c) => c.kind === "reminder");
   expect(chip?.raw).toBe("!30m");
   expect(chip?.at).toMatch(/T14:30$/);
   expect(preview.title).toBe("Anrufen");
   const saved = await capture(page, pageId, "Anrufen morgen 15 Uhr !30m");
-  expect((saved as { reminder?: unknown }).reminder).toEqual(expect.any(String));
+  expect(z.looseObject({ reminder: z.unknown().optional() }).parse(saved).reminder).toEqual(expect.any(String));
   await expect.poll(() => lists(page), { timeout: 15_000 }).toEqual([["Anrufen"]]);
   const note = await page.request.post("/api/capture/save", { headers: { origin }, data: { targetId: pageId, text: "Gedanke morgen !30m", task: false, today, timeZone: "UTC" } });
   expect(note.ok()).toBe(true);

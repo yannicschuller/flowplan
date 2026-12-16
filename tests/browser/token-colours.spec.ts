@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { FORM_CHOICE, FORM_CHOICE_INPUT, FORM_QUESTION, PRIMARY } from "../../modules/forms/ui/survey-parts";
 import { SURVEY_ACCENTS } from "../../modules/forms/ui/survey-accents";
@@ -77,7 +78,7 @@ const tokenColour = (page: Page, name: string) =>
   }, name);
 const parse = (value: string) => {
   const n = value.match(/[\d.]+/g)!.map(Number);
-  return { rgb: n.slice(0, 3) as [number, number, number], alpha: n.length > 3 ? n[3] : 1 };
+  return { rgb: z.tuple([z.number(), z.number(), z.number()]).parse(n.slice(0, 3)), alpha: n.length > 3 ? n[3] : 1 };
 };
 // A translucent colour laid over an opaque one.
 const over = (top: string, bottom: string) => {

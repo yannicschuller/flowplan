@@ -1,4 +1,5 @@
-import type { z } from "zod";
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -81,7 +82,7 @@ const command = async <Input extends { action: string }>(page: Page, data: Input
   return response.json();
 };
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
-const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, JsonValue | undefined>;
+const adminSettings = async (page: Page) => z.record(z.string(), parsedJson.optional()).parse((await (await page.request.get(`${origin}/api/admin`)).json()).settings);
 const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
 const pick = (settings: Record<string, JsonValue | undefined>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
 const START = { modulesOff: [], modulesDefault: [], allowSignup: true, publicMinAgeDays: 0, publicDailyLimit: 0 };
@@ -254,7 +255,7 @@ for (const language of ["de", "en"] as const)
       await page.goto(`${origin}/`);
       await expect(page.locator(".sidebar").first()).toBeAttached({ timeout: LOAD });
       await command(page, { action: "profile.modules", hidden: ["ai"] });
-      const instanceBefore = (await bootOf(page)).modules as { off?: string[]; standard: string[] };
+      const instanceBefore = z.looseObject({ off: z.array(z.string()).optional(), standard: z.array(z.string()) }).parse((await bootOf(page)).modules);
       await open(page, encodeSetupConfig({ level: "default-hidden", off: ["flashcards", "views"], settings: { allowSignup: false }, answers: {}, source: "website" }));
       const dialog = page.getByRole("dialog", { name: say("Einrichtungslink", "Setup link") });
       await expect(dialog).toBeVisible({ timeout: LOAD });
@@ -273,8 +274,8 @@ for (const language of ["de", "en"] as const)
       await shot(page, info, `839-member-content-${language}`);
       await ask.getByRole("button", { name: say("Ausblenden", "Hide"), exact: true }).click();
       await expect(dialog).toBeHidden();
-      await expect.poll(async () => ((await bootOf(page)).modules as { hidden: string[] }).hidden).toEqual(["flashcards", "ai", "views", "calendar"]);
-      const after = (await bootOf(page)).modules as { off?: string[]; standard: string[]; own: boolean };
+      await expect.poll(async () => z.looseObject({ hidden: z.array(z.string()) }).parse((await bootOf(page)).modules).hidden).toEqual(["flashcards", "ai", "views", "calendar"]);
+      const after = z.looseObject({ off: z.array(z.string()).optional(), standard: z.array(z.string()), own: z.boolean() }).parse((await bootOf(page)).modules);
       expect([after.off, after.standard, after.own]).toEqual([instanceBefore.off, instanceBefore.standard, true]);
 
       // Opened again: nothing left to hide. A link for everyone: nothing to offer.
@@ -286,7 +287,7 @@ for (const language of ["de", "en"] as const)
       await expect(dialog.getByRole("button", { name: say("Für mich ausblenden", "Hide for me") })).toHaveCount(0);
       await shot(page, info, `839-member-instance-off-${language}`);
       await dialog.locator(".modal-actions").getByRole("button", { name: say("Schließen", "Close") }).click();
-      expect(((await bootOf(page)).modules as { hidden: string[] }).hidden).toEqual(["flashcards", "ai", "views", "calendar"]);
+      expect(z.looseObject({ hidden: z.array(z.string()) }).parse((await bootOf(page)).modules).hidden).toEqual(["flashcards", "ai", "views", "calendar"]);
       expect(errors).toEqual([]);
     } finally {
       await ctx.close();
@@ -301,7 +302,7 @@ test("signed out: the link waits for the sign-in and opens afterwards", async ({
   const db = database();
   const signup = (on: boolean) =>
     db.prepare("INSERT INTO instance_settings(key,value) VALUES('allowSignup',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(on));
-  const signupBefore = (db.prepare("SELECT value FROM instance_settings WHERE key='allowSignup'").get() as { value?: string } | undefined)?.value ?? "false";
+  const signupBefore = z.looseObject({ value: z.string().optional() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='allowSignup'").get())?.value ?? "false";
   // The instance is set up already (otherwise the account would be its first).
   db.prepare("INSERT OR IGNORE INTO users(id,subject,name,email) VALUES(?,?,?,?)").run("00000000-0000-4000-8000-0000000000aa", "seed:existing", "Bestehend", "existing@example.test");
   const setup = await browser.newContext();

@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 // Pages on the board (#549): "Neue Seite" makes a document below the board
 // and opens it beside it (the split view's right frame); what is typed
 // there shows on the card, enlarged to show the whole document; a
@@ -92,10 +94,10 @@ test("a new page from the board, edited beside it, live on its card", async ({ p
   const stored = await (await page.request.get(`/api/pages/${board.id}`)).json();
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(stored.whiteboard.state, "base64"));
-  const elements = [...doc.getMap<Y.Map<unknown>>("items").entries()].map(([id, map]): Record<string, JsonValue | undefined> & { id: string } => ({ ...(map.toJSON() as Record<string, JsonValue | undefined>), id }));
+  const elements = [...doc.getMap<Y.Map<unknown>>("items").entries()].map(([id, map]): Record<string, JsonValue | undefined> & { id: string } => ({ ...z.record(z.string(), parsedJson.optional()).parse(map.toJSON()), id }));
   const pageCard = elements.find((e) => e.type === "card" && e.pageId === pageId);
   expect(pageCard).toBeTruthy();
-  const connector = elements.find((e) => e.type === "connector") as { from?: { id?: string }; to?: { id?: string } } | undefined;
+  const connector = z.looseObject({ from: z.looseObject({ id: z.string().optional() }).optional(), to: z.looseObject({ id: z.string().optional() }).optional() }).optional().parse(elements.find((e) => e.type === "connector"));
   expect([connector?.from?.id, connector?.to?.id]).toContain(pageCard!.id);
   await page.reload();
   const again = page.getByLabel("Whiteboard", { exact: true });

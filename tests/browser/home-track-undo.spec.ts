@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -38,7 +39,7 @@ test("#1107: a timer started on the start page can be taken back", async ({ page
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command } = await signIn(page);
   const stamp = `${Date.now()}`;
-  const db = (await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Zeiten ${stamp}`, kind: "database" })).id as string;
+  const db = z.string().parse((await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Zeiten ${stamp}`, kind: "database" })).id);
   const first = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",
@@ -52,16 +53,16 @@ test("#1107: a timer started on the start page can be taken back", async ({ page
   });
   const offer = `Angebot ${stamp}`,
     invoice = `Rechnung ${stamp}`;
-  const offerId = (await command({ action: "row.create", pageId: db, cells: { title: offer } })).id as string;
-  const invoiceId = (await command({ action: "row.create", pageId: db, cells: { title: invoice } })).id as string;
+  const offerId = z.string().parse((await command({ action: "row.create", pageId: db, cells: { title: offer } })).id);
+  const invoiceId = z.string().parse((await command({ action: "row.create", pageId: db, cells: { title: invoice } })).id);
   await command({
     action: "home.save",
     scope: "workspace",
     layout: { ...boot.home.layout, widgets: [{ id: "focus", kind: "focus", size: "m", config: { minutes: 25 } }] },
   });
-  const running = async () => (await (await page.request.get("/api/time-entries/running")).json()).running as { rowId: string; start: number } | null;
+  const running = async () => z.looseObject({ rowId: z.string(), start: z.number() }).nullable().parse((await (await page.request.get("/api/time-entries/running")).json()).running);
   const entries = async (rowId: string) =>
-    (await (await page.request.get(`/api/time-entries?page=${db}&row=${rowId}&field=spent`)).json()).entries as { end: number | null }[];
+    z.array(z.looseObject({ end: z.number().nullable() })).parse((await (await page.request.get(`/api/time-entries?page=${db}&row=${rowId}&field=spent`)).json()).entries);
 
   // My timer runs on the offer.
   await command({ action: "time.start", pageId: db, rowId: offerId, fieldId: "spent" });

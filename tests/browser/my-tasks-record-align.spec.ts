@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -40,7 +41,7 @@ const localToday = (page: Page) =>
   });
 
 type Box = { x: number; y: number; width: number; height: number };
-const box = async (l: Locator) => (await l.boundingBox()) as Box;
+const box = async (l: Locator) => z.looseObject({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).parse(await l.boundingBox());
 const right = (b: Box) => b.x + b.width;
 const middle = (b: Box) => b.y + b.height / 2;
 // Title, source and date of a task's row and of a record's.
@@ -69,7 +70,7 @@ test("#1110: a record's row lines up with a task's in the widget and in My tasks
   const today = await localToday(page);
   const spaceId = boot.spaces[0].id;
   // A record that lists the person, with a status, due today.
-  const db = (await command({ action: "page.create", spaceId, kind: "database", title: `Aufgaben ${stamp}` })).id as string;
+  const db = z.string().parse((await command({ action: "page.create", spaceId, kind: "database", title: `Aufgaben ${stamp}` })).id);
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
@@ -42,7 +43,7 @@ async function setup(page: Page) {
 // the specs' build (modules/app-shell/ui/workspace-app.tsx) from hydration on.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -64,7 +65,7 @@ async function dropFiles(page: Page, selector: string, files: { name: string; ty
 
 const childTitles = async (page: Page, parentId: string | null, spaceId: string) => {
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  return (boot.pages as { title: string; parent_id: string | null; space_id: string; deleted_at?: string | null }[])
+  return z.array(z.looseObject({ title: z.string(), parent_id: z.string().nullable(), space_id: z.string(), deleted_at: z.string().nullable().optional() })).parse(boot.pages)
     .filter((p) => p.parent_id === parentId && p.space_id === spaceId && !p.deleted_at)
     .map((p) => p.title);
 };
@@ -115,7 +116,7 @@ test("dragging a page onto another in the tree still moves it", async ({ page })
   await source.dragTo(target);
   await expect.poll(async () => {
     const boot = await (await page.request.get("/api/bootstrap")).json();
-    return (boot.pages as { id: string; parent_id: string | null }[]).find((p) => p.id === moved)?.parent_id;
+    return z.array(z.looseObject({ id: z.string(), parent_id: z.string().nullable() })).parse(boot.pages).find((p) => p.id === moved)?.parent_id;
   }).toBe(host);
   // No upload panel: a page is no file.
   await expect(page.getByRole("region", { name: "Dateien als Seiten hochladen" })).toHaveCount(0);

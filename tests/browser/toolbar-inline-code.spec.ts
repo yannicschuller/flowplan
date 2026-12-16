@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect, type Page } from "@playwright/test";
 
@@ -64,7 +65,7 @@ fixedToolbarTest("inline code from the formatting toolbar", async ({ page }) => 
     await expect(button).toHaveClass(/active/);
     // Saved with the page.
     await expect
-      .poll(async () => (await (await page.request.get(`/api/pages/${host.id}`)).json()).html as string, { timeout: 20_000 })
+      .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${host.id}`)).json()).html), { timeout: 20_000 })
       .toContain("<code>npm install</code>");
 
     // Again: plain text once more.

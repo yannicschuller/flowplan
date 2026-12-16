@@ -34,7 +34,10 @@ async function workbook() {
   Object.values(sheets).forEach((rows, i) => add(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet ${NS}><sheetData>${rows}</sheetData></worksheet>`));
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected binary ZIP data");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const CSV = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("Stadt;Einwohner\nKöln;1084831\nBonn;336465\nAachen;261000\n")]);

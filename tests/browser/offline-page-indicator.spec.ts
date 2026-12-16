@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // Issue #332: offline on an open page, the top bar showed the offline icon
@@ -131,6 +132,6 @@ test("offline on an open page: one indicator, no connection toast (#332)", async
   await expect(offlineIcon).toHaveCount(0, { timeout: 15_000 });
   // The text written offline reaches the server.
   await expect
-    .poll(async () => ((await read()).html as string) || "", { timeout: 20_000 })
+    .poll(async () => z.string().nullish().parse((await read()).html) || "", { timeout: 20_000 })
     .toContain("Offline weitergeschrieben. Noch mehr.");
 });

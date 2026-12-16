@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -178,7 +179,7 @@ test("notebook text: the look of a box stays after leaving and coming back", asy
   const notebook = await create(`Heft ${Date.now()}`, "notebook");
   const other = await create(`Andere ${Date.now()}`, "document");
   // A plain box from an earlier visit.
-  const sheetId = (await (await page.request.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
+  const sheetId = z.string().parse((await (await page.request.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id);
   const plain = { id: "t1", type: "text", color: "#000000", size: 14, x: 60, y: 60, text: "Styled" };
   const saved = await page.request.post(`/api/pages/${notebook}/ink?surface=${sheetId}`, {
     headers: { origin },

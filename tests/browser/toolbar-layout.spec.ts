@@ -1,3 +1,4 @@
+import { isToolbarGroup, toolbarLayoutSchema } from "@/modules/shared/toolbar-layout";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 
@@ -20,7 +21,7 @@ async function setup(page: Page) {
   await command({ action: "document.sync", pageId: host.id, generation, update: Buffer.from(htmlState("<p>Ein Absatz für die Liste.</p>")).toString("base64") });
   return { command, host };
 }
-const layoutOf = async (page: Page) => (await (await page.request.get("/api/bootstrap")).json()).toolbarLayout as { order: string[]; hidden: string[] };
+const layoutOf = async (page: Page) => toolbarLayoutSchema.unwrap().parse((await (await page.request.get("/api/bootstrap")).json()).toolbarLayout);
 // The toolbar's direct children as names: "|" for a divider, else the
 // button's accessible name (or a menu's class).
 const toolbarNames = (page: Page) =>
@@ -206,7 +207,7 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
     await setting.getByRole("button", { name: "Zurücksetzen" }).click();
     await expect(status).toHaveText("Standard");
     await expect(setting.getByRole("button", { name: "Zurücksetzen" })).toBeDisabled();
-    await expect.poll(async () => (await layoutOf(page)).order.some((e) => e.startsWith("block:"))).toBe(false);
+    await expect.poll(async () => (await layoutOf(page)).order.some((entry) => !isToolbarGroup(entry) && entry.startsWith("block:"))).toBe(false);
   } finally {
     await command({ action: "profile.toolbarLayout", toolbarLayout: null });
   }

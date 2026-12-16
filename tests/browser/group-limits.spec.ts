@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -58,7 +59,7 @@ test("limits per group: set by an administrator, shown to a member", async ({ br
     await storage.fill("2000");
     await storage.press("Enter");
     await expect
-      .poll(() => (db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${group}`) as { limits: string } | undefined)?.limits)
+      .poll(() => z.looseObject({ limits: z.string() }).optional().parse(db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${group}`))?.limits)
       .toBe(JSON.stringify({ storageMb: 2000 }));
     // The add-on group: marked "Zusätzlich (Add-on)", then its 50 GB.
     await section.getByLabel("Verzeichnisgruppe nach Name").fill(addon);
@@ -74,7 +75,7 @@ test("limits per group: set by an administrator, shown to a member", async ({ br
       await route.continue();
     });
     await mode.selectOption("add");
-    const stored = () => JSON.parse((db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${addon}`) as { limits: string } | undefined)?.limits || "null");
+    const stored = () => JSON.parse(z.looseObject({ limits: z.string() }).optional().parse(db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${addon}`))?.limits || "null");
     await expect.poll(stored).toEqual({ storageMode: "add" });
     await expect(section).toContainText("Zusätzlich (Add-on): der Speicher der Gruppe kommt zur Grenze der Person dazu");
     const extra = section.getByLabel(`Verzeichnis · ${addon}: Speicher`, { exact: true });

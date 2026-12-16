@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
@@ -25,7 +26,7 @@ async function setup(page: Page, name: string) {
     databaseKind: "empty",
   }));
   const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
-  const titleId = (await read()).database.fields[0].id as string;
+  const titleId = z.string().parse((await read()).database.fields[0].id);
   const titles = async () => (await read()).rows.map((r: { cells: Record<string, JsonValue | undefined> }) => r.cells[titleId] ?? null);
   await page.goto(`/#page=${db.id}`);
   const skip = page.getByRole("dialog").getByRole("button", { name: "Überspringen" });
@@ -40,7 +41,7 @@ async function holdCreate(page: Page, refuse = false) {
   const released = new Promise<void>((resolve) => (release = resolve));
   let seen = 0;
   await page.route("**/api/command", async (route) => {
-    const body = route.request().postDataJSON() as { action?: string } | null;
+    const body = z.looseObject({ action: z.string().optional() }).nullable().parse(route.request().postDataJSON());
     if (body?.action !== "row.create") return route.continue();
     seen++;
     await released;

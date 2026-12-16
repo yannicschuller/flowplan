@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
@@ -65,14 +66,14 @@ async function smallTargets(page: Page, scope = "body", dense = false, required 
       const root = document.querySelector(scope);
       if (!root) return [{ name: `missing scope ${scope}`, width: 0, height: 0 }];
       const name = (el: Element) => {
-        const label = (el.getAttribute("aria-label") || (el as HTMLElement).innerText?.trim().slice(0, 30) || el.getAttribute("title") || "").replace(/\s+/g, " ");
+        const label = (el.getAttribute("aria-label") || (el instanceof HTMLElement && el.innerText.trim().slice(0, 30)) || el.getAttribute("title") || "").replace(/\s+/g, " ");
         const cls = !(el instanceof SVGElement) && el.className ? `.${el.className.trim().split(/\s+/).join(".")}` : "";
         return `${el.tagName.toLowerCase()}${cls} "${label}"`;
       };
       const visible = (el: HTMLElement) => {
         if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
         // A disabled control (Vorwärts without a page to go to) is no target.
-        if ((el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true") return false;
+        if (el.matches(":disabled") || el.getAttribute("aria-disabled") === "true") return false;
         const style = getComputedStyle(el);
         return style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > 0.05 && style.pointerEvents !== "none";
       };
@@ -97,7 +98,7 @@ async function smallTargets(page: Page, scope = "body", dense = false, required 
           cy = r.top + r.height / 2;
         // Only what is on the screen at all.
         if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) continue;
-        const labels = [...((el as HTMLInputElement).labels || [])];
+        const labels = ("labels" in el && el.labels instanceof NodeList ? Array.from(el.labels).filter((label) => label instanceof HTMLLabelElement) : []);
         const owns = (t: Element | null) => !!t && (t === el || el.contains(t) || labels.some((l) => l.contains(t)));
         const hit = (x: number, y: number) => x < 0 || y < 0 || x >= innerWidth || y >= innerHeight || owns(document.elementFromPoint(x, y));
         // Covered by something else at its middle: not a target now.
@@ -185,7 +186,7 @@ async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
   await command({ action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   // The welcome page has headings, a link and a task list.
-  const doc = (boot.pages as { id: string; kind: string; title: string }[]).find((p) => p.kind === "document" && /Willkommen|Welcome/.test(p.title))!;
+  const doc = z.array(z.looseObject({ id: z.string(), kind: z.string(), title: z.string() })).parse(boot.pages).find((p) => p.kind === "document" && /Willkommen|Welcome/.test(p.title))!;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title });
   const rowTitle = `Angebot für ${title}`;
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: rowTitle } });

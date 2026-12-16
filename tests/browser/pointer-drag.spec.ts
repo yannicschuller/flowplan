@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
@@ -60,9 +62,7 @@ async function fixture(page: Page) {
           })
         ).id,
       );
-    const read = async () => (await (await page.request.get(`/api/pages/${p.id}`)).json()) as {
-      rows: { id: string; cells: Record<string, JsonValue | undefined> }[];
-    };
+    const read = async () => z.looseObject({ rows: z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })) }).parse(await (await page.request.get(`/api/pages/${p.id}`)).json());
     return { id: createdResult(p).id, rows, read };
   };
   return { command, database };
@@ -90,7 +90,7 @@ async function settled(page: Page) {
     () =>
       !document
         .getAnimations()
-        .some((a) => ((a.effect as KeyframeEffect | null)?.pseudoElement || "").startsWith("::view-transition")),
+        .some((a) => ((a.effect instanceof KeyframeEffect ? a.effect.pseudoElement : null) || "").startsWith("::view-transition")),
   );
   await page.waitForTimeout(200);
 }

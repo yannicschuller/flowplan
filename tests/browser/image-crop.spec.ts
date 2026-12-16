@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 // sharp is loaded inside the tests (playwright.config.ts: CommonJS modules).
@@ -27,7 +28,8 @@ async function colourAt(element: Locator, u: number, v: number): Promise<Colour>
   const pixel = data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3);
   let best: Colour = "red",
     distance = Infinity;
-  for (const [name, c] of Object.entries(COLOURS) as [Colour, readonly number[]][]) {
+  for (const name of ["red", "green", "blue", "white"] as const) {
+    const c = COLOURS[name];
     const d = (pixel[0] - c[0]) ** 2 + (pixel[1] - c[1]) ** 2 + (pixel[2] - c[2]) ** 2;
     if (d < distance) [best, distance] = [name, d];
   }
@@ -61,7 +63,7 @@ async function setup(page: Page, title: string) {
       multipart: { pageId, ...(!!purpose && { purpose }), file: { name: "farben.png", mimeType: "image/png", buffer: await quadrants() } },
     });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()).url as string;
+    return z.string().parse((await response.json()).url);
   };
   return { pageId, upload };
 }
@@ -203,7 +205,7 @@ test("covers: crop and turn in the cover dialog, kept with the page (#804)", asy
   const { pageId, upload } = await setup(page, "Cover zuschneiden");
   const src = await upload("cover");
   await page.request.post("/api/command", { headers: { origin }, data: { action: "page.update", pageId, patch: { cover: src } } });
-  const read = async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.cover as string;
+  const read = async () => z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).page.cover);
   await page.goto(`/#page=${pageId}`);
   await expect(page.getByAltText("Seiten-Cover")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Cover ändern", exact: true }).click();

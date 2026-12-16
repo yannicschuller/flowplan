@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { LETTER, pagesFile } from "../helpers/pages.fixture";
 import { diagramPng } from "../helpers/png";
@@ -93,9 +94,9 @@ test("the Microsoft Word import turns a Pages file into a page", async ({ page }
   await wizard.getByRole("button", { name: "Öffnen" }).click({ timeout: 30_000 });
   await expect(page).toHaveURL(/#page=/, { timeout: 30_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const imported = boot.pages.find((p: { title: string }) => p.title === title) as { id: string };
+  const imported = z.looseObject({ id: z.string() }).parse(boot.pages.find((p: { title: string }) => p.title === title));
   expect(imported).toBeTruthy();
-  const html = (await (await page.request.get(`/api/pages/${imported.id}`)).json()).html as string;
+  const html = z.string().parse((await (await page.request.get(`/api/pages/${imported.id}`)).json()).html);
   expect(html).toMatch(/<h1[^>]*>Protokoll der Sitzung<\/h1>/);
   expect(html).toMatch(/<h2[^>]*>Beschlüsse<\/h2>/);
   expect(html).toMatch(/<ol[^>]*>.*Das Budget wird freigegeben\./s);

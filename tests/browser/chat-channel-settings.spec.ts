@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -53,7 +54,7 @@ test("channel settings: sections, rules enforced in the composer, linked page", 
       return await answer.json();
     };
     await command({ action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] });
-    const space = (boot.spaces as { id: string; deleted_at?: string | null; private?: number }[]).find((s) => !s.deleted_at && !s.private)!;
+    const space = z.array(z.looseObject({ id: z.string(), deleted_at: z.string().nullable().optional(), private: z.number().optional() })).parse(boot.spaces).find((s) => !s.deleted_at && !s.private)!;
     // Into the conversation: on wide screens from the sidebar's chat, on
     // phones by its address.
     const enter = async (page: typeof o.page, name: RegExp) => {

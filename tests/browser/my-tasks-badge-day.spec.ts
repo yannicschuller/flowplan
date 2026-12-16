@@ -1,3 +1,4 @@
+import { z } from "zod";
 // #1112: the sidebar's "Meine Aufgaben" count counts the person's day – the
 // browser's time zone, sent in the cookie `flowplan-zone` (modules/shared/person-day.ts)
 // – and says what it counts: the tooltip names "N heute fällig · M
@@ -52,7 +53,7 @@ test("the My tasks count follows the browser's day, names its parts and turns re
     format: "html",
   });
   await page.reload();
-  const counts = (await (await page.request.get("/api/bootstrap")).json()) as { dueTasks: number; overdueTasks: number; taskDay: string };
+  const counts = z.looseObject({ dueTasks: z.number(), overdueTasks: z.number(), taskDay: z.string() }).parse(await (await page.request.get("/api/bootstrap")).json());
   expect(counts.taskDay).toBe(today);
   expect(counts.overdueTasks).toBeGreaterThanOrEqual(1);
   expect(counts.dueTasks).toBeGreaterThan(counts.overdueTasks);

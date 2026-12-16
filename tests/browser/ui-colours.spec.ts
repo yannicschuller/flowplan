@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { FORM_QUESTION, FORM_QUESTION_LEGEND, FORM_REQUIRED } from "../../modules/forms/ui/survey-parts";
 import { sampleClasses } from "./colour-samples";
@@ -70,7 +71,7 @@ const tokenColour = (page: Page, name: string) =>
     probe.remove();
     return value;
   }, name);
-const rgb = (value: string) => value.match(/[\d.]+/g)!.slice(0, 3).map(Number) as [number, number, number];
+const rgb = (value: string) => z.tuple([z.number(), z.number(), z.number()]).parse(value.match(/[\d.]+/g)!.slice(0, 3).map(Number));
 const luminance = ([r, g, b]: number[]) => {
   const c = [r, g, b].map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];

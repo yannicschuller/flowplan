@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -31,7 +32,7 @@ async function freshJournal(page: Page, name: string, create?: "write") {
   await command({ action: "journal.settings", pageId: journalId, template: "<h3>Vorlage</h3><p></p>" });
   if (create) await command({ action: "journal.settings", pageId: journalId, options: { create } });
   const days = async () =>
-    ((await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; parent_id: string; journal_date?: string; deleted_at?: string }[]).filter(
+    z.array(z.looseObject({ id: z.string(), parent_id: z.string().nullable(), journal_date: z.string().nullish(), deleted_at: z.string().nullish() })).parse((await (await page.request.get("/api/bootstrap")).json()).pages).filter(
       (p) => p.parent_id === journalId && p.journal_date === localDay() && !p.deleted_at,
     );
   return { journalId, days };

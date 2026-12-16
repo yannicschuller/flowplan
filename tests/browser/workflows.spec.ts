@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
@@ -27,7 +28,7 @@ async function open(page: Page, id: string) {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
-const overviewHtml = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).html as string;
+const overviewHtml = async (page: Page, id: string) => z.string().parse((await (await page.request.get(`/api/pages/${id}`)).json()).html);
 
 test("the issue's example: built on the canvas, tested, activated, a new sub-page is linked", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");

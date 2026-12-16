@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
@@ -92,10 +93,10 @@ test("a drawing in a record's document is the card's answer in the focus mode", 
   await expect(strokes(block)).toHaveCount(1);
   // Saved as the record's ink, and the block is in the record's document.
   await expect
-    .poll(async () => Object.keys(((await (await page.request.get(`/api/pages/${pageId}/ink?row=${ids[0]}`)).json()).versions || {}) as object).length, { timeout: 20_000 })
+    .poll(async () => Object.keys(z.record(z.string(), z.number()).parse((await (await page.request.get(`/api/pages/${pageId}/ink?row=${ids[0]}`)).json()).versions || {})).length, { timeout: 20_000 })
     .toBe(1);
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${pageId}/rows/${ids[0]}`)).json()).html as string | undefined)?.includes("data-ink-block"), { timeout: 20_000 })
+    .poll(async () => z.string().optional().parse((await (await page.request.get(`/api/pages/${pageId}/rows/${ids[0]}`)).json()).html)?.includes("data-ink-block"), { timeout: 20_000 })
     .toBe(true);
 
   const focus = await startStudy(page, pageId);

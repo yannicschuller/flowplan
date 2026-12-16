@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { showSidebarTools } from "./sidebar-tools";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -6,7 +8,7 @@ import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import { TOTAL_BLOCKS, instanceChange, onCount, personChange, proposalOff, proposeFeatures } from "../../modules/feature-modules/feature-assistant";
-import { OPT_IN_MODULES } from "../../modules/instance/feature-modules";
+import { FEATURE_MODULES, OPT_IN_MODULES } from "../../modules/instance/feature-modules";
 import { keepInstanceAi } from "./instance-ai";
 import { tcpAddress } from "../helpers/tcp-address";
 import { animationsDone } from "./frame-signals";
@@ -90,8 +92,8 @@ const command = async <Input extends { action: string }>(page: Page, data: Input
   return response.json();
 };
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
-const modulesOf = async (page: Page) => (await bootOf(page)).modules as { hidden: string[]; own: boolean };
-const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, JsonValue | undefined>;
+const modulesOf = async (page: Page) => z.looseObject({ hidden: z.array(z.string()), own: z.boolean() }).parse((await bootOf(page)).modules);
+const adminSettings = async (page: Page) => z.record(z.string(), parsedJson.optional()).parse((await (await page.request.get(`${origin}/api/admin`)).json()).settings);
 const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
 const pick = (settings: Record<string, JsonValue | undefined>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
 
@@ -390,7 +392,7 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await intro.getByRole("button", { name: "Übernehmen" }).click();
     await expect(intro.getByRole("heading", { name: "Woher kommst du?" })).toBeVisible();
     const saved = await adminSettings(page);
-    expect(saved.modulesDefault).toEqual((instanceChange({ chosenOff: off, target: "default", modulesOff: before.modulesOff as never, modulesDefault: [] }) as { modulesDefault: string[] }).modulesDefault);
+    expect(saved.modulesDefault).toEqual(z.looseObject({ modulesDefault: z.array(z.string()) }).parse(instanceChange({ chosenOff: off, target: "default", modulesOff: z.array(z.enum(FEATURE_MODULES)).parse(before.modulesOff), modulesDefault: [] })).modulesDefault);
     expect(saved.modulesOff).toEqual(before.modulesOff);
     expect(saved.publicDailyLimit).toBe(10);
     expect(saved.publicMinAgeDays).toBe(0);
@@ -466,7 +468,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const messages = (body.messages || []) as { role: string; content: string }[];
+      const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []);
       mock.prompts.push({ system: messages.find((m) => m.role === "system")?.content || "", user: messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n") });
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: mock.answer() } }] })}\n\n`);

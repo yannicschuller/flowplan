@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -144,14 +145,14 @@ test("an account with a password confirms with it; the last admin is refused", a
     const intro = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
     await intro.getByRole("button", { name: "Überspringen" }).click();
     await expect(intro).toBeHidden();
-    const uid = (db.prepare("SELECT user_id FROM local_accounts WHERE email=?").get(email) as { user_id: string }).user_id;
+    const uid = z.looseObject({ user_id: z.string() }).parse(db.prepare("SELECT user_id FROM local_accounts WHERE email=?").get(email)).user_id;
     const open = async () => {
       await page.goto(`${origin}/#settings/account`);
       await page.getByRole("button", { name: "Konto löschen …" }).click();
       return page.getByRole("dialog", { name: "Dein Konto löschen?" });
     };
     // As the only admin: refused with a reason, nothing to confirm.
-    const others = db.prepare("SELECT user_id FROM local_accounts WHERE is_admin=1 AND user_id<>?").all(uid) as { user_id: string }[];
+    const others = z.array(z.looseObject({ user_id: z.string() })).parse(db.prepare("SELECT user_id FROM local_accounts WHERE is_admin=1 AND user_id<>?").all(uid));
     db.prepare("UPDATE local_accounts SET is_admin=CASE WHEN user_id=? THEN 1 ELSE 0 END").run(uid);
     let dialog = await open();
     await expect(dialog.getByRole("alert")).toContainText("letzte Admin-Konto");

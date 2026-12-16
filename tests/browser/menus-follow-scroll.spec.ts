@@ -96,14 +96,14 @@ function scrollAndMeasure(
   block?: number,
 ): Promise<Step> {
   return page.evaluate(
-    ([by, menu, block]) =>
+    ({ by, menu, block }) =>
       new Promise<Step>((resolve) => {
         const main = document.querySelector<HTMLElement>(".main-scroll")!;
-        main.scrollBy(0, by as number);
+        main.scrollBy(0, by);
         requestAnimationFrame(() => {
           const m = main.getBoundingClientRect();
           const el = document
-            .querySelector<HTMLElement>(menu as string)!
+            .querySelector<HTMLElement>(menu)!
             .getBoundingClientRect();
           const text = block
             ? [...document.querySelectorAll<HTMLElement>(".ProseMirror p")]
@@ -121,7 +121,7 @@ function scrollAndMeasure(
           });
         });
       }),
-    [by, menu, block ?? 0] as const,
+    { by, menu, block: block ?? 0 },
   );
 }
 

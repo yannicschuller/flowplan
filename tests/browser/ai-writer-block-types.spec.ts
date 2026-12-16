@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { tcpAddress } from "../helpers/tcp-address";
@@ -28,7 +29,7 @@ async function startMock(answer: string): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      mock.prompts.push(((body.messages || []) as { content: string }[]).map((m) => m.content).join("\n"));
+      mock.prompts.push(z.array(z.looseObject({ content: z.string() })).parse(body.messages || []).map((m) => m.content).join("\n"));
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\n`);
       res.end("data: [DONE]\n\n");

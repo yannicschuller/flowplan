@@ -1,5 +1,6 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 test.use({ screenshot: "off" });
 
@@ -42,7 +43,7 @@ async function makePublicDateForm(page: Page, name: string) {
     anonymous: true,
     config: { requiredFields: ["title"], questionStyles: { note: "long" } },
   });
-  return { origin, pageId, token: (await read()).form.token as string, read, command };
+  return { origin, pageId, token: z.string().parse((await read()).form.token), read, command };
 }
 
 async function holdScripts(context: BrowserContext, page: Page) {
@@ -122,7 +123,7 @@ test("a public form blocks editing until hydration and saves all answers after i
     expect((await submission).ok()).toBe(true);
     await expect(form.getByRole("heading", { name: /^(thank you|vielen dank)!?$/i })).toBeVisible();
 
-    const rows = (await fixture.read()).rows as Array<{ cells: Record<string, JsonValue | undefined> }>;
+    const rows = z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await fixture.read()).rows);
     expect(rows.map((row) => row.cells)).toContainEqual({
       title: "Entered after hydration",
       due: "2026-09-07",
@@ -169,7 +170,7 @@ test("an early public date-form submit saves every entered field instead of relo
     await submit.click();
     expect((await post).ok()).toBe(true);
 
-    const rows = (await fixture.read()).rows as Array<{ cells: Record<string, JsonValue | undefined> }>;
+    const rows = z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await fixture.read()).rows);
     expect(rows.map((row) => row.cells)).toContainEqual({
       title: "Early date answer",
       due: "2026-09-07",

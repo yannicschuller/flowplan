@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // Issue #231 (wave 2): the record's own Share menu – a link with password,
@@ -74,7 +75,7 @@ test("share a record by link with a password, publish it and revoke both", async
   await dialog.getByRole("button", { name: "Fertig" }).click();
   await expect(dialog).toHaveCount(0);
   const shares = await command({ action: "record.shares", pageId: db.id, rowId: record.id });
-  const token = shares.links[0].token as string;
+  const token = z.string().parse(shares.links[0].token);
 
   // An anonymous visitor: the password first, then only this record.
   const visitor = await browser.newContext({ locale: "de-DE", viewport: page.viewportSize() || undefined, colorScheme: info.project.name === "mobile" ? "dark" : "light" });

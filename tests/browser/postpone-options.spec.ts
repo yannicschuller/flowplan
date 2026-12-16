@@ -1,3 +1,4 @@
+import { z } from "zod";
 // "Verschieben nach …" with the person's own postpone options (#1031,
 // modules/shared/postpone-options.ts, modules/tasks/ui/move-to-menu.tsx,
 // modules/settings/ui/user/postpone-settings.tsx): switched in Settings →
@@ -49,8 +50,8 @@ test("Postpone options: chosen in the settings, offered in My tasks, a picked da
     format: "html",
   });
   const dueOnServer = async () =>
-    ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { text: string; due: string | null }[]).find((t) => t.text.startsWith(text))?.due;
-  const stored = async () => (await (await page.request.get("/api/bootstrap")).json()).postponeOptions as { kind: string; on: boolean; day?: number }[];
+    z.array(z.looseObject({ text: z.string(), due: z.string().nullable() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks).find((t) => t.text.startsWith(text))?.due;
+  const stored = async () => z.array(z.looseObject({ kind: z.string(), on: z.boolean(), day: z.number().optional() })).parse((await (await page.request.get("/api/bootstrap")).json()).postponeOptions);
 
   // The settings: "Wochenende" on (on Sunday), "Nächste Woche" off.
   await command({ action: "profile.postponeOptions", postponeOptions: [{ kind: "weekend", on: false, day: 7, time: "10:00" }] });

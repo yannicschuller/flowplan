@@ -1,11 +1,10 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { bootstrapId } from "../helpers/bootstrap-result";
-import { createdResult } from "../helpers/created-result";
 
 // Instance move end to end with two instances (two data folders, two
 // ports): a workspace with a page and an upload moves from the source to
@@ -42,8 +41,7 @@ const call = async (origin: string, cookie: string, path: string, body?: z.JSONT
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const [decoded] = await Promise.allSettled([response.json()]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { status: response.status, data: (decoded.status === "fulfilled" ? decoded.value : null) as any };
+  return { status: response.status, data: z.record(z.string(), z.json()).parse(decoded.status === "fulfilled" ? decoded.value : {}) };
 };
 async function until<T>(fn: () => Promise<T>, ok: (value: T) => boolean, ms = 30_000) {
   let value!: T;
@@ -60,16 +58,16 @@ test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on 
   const cookie = adminSession(sourceDir, "Quelle Admin");
   // Opening the app creates the person's workspace.
   await fetch(`${source}/`, { headers: { cookie } });
-  const boot = (await call(source, cookie, "/api/bootstrap")).data;
+  const boot = z.object({ workspace: z.object({ id: z.string() }), spaces: z.array(z.object({ id: z.string() })) }).parse((await call(source, cookie, "/api/bootstrap")).data);
   const title = `Umzug ${randomUUID().slice(0, 8)}`;
-  const page = createdResult((await call(source, cookie, "/api/command", { action: "page.create", workspaceId: bootstrapId(boot.workspace), spaceId: bootstrapId(boot.spaces[0]), title })).data);
+  const page = z.object({ id: z.string() }).parse((await call(source, cookie, "/api/command", { action: "page.create", workspaceId: bootstrapId(boot.workspace), spaceId: bootstrapId(boot.spaces[0]), title })).data);
   const content = randomBytes(256 * 1024);
   const form = new FormData();
   form.set("pageId", page.id);
   form.set("file", new Blob([content], { type: "application/octet-stream" }), "anhang.bin");
   const upload = await fetch(`${source}/api/upload`, { method: "POST", headers: { cookie, origin: source }, body: form });
   expect(upload.status).toBe(200);
-  const file = (await upload.json()) as { id: string };
+  const file = z.looseObject({ id: z.string() }).parse(await upload.json());
   // Only administrators, and only with the move token.
   const nobody = await fetch(`${source}/api/admin/instance-move`);
   expect(nobody.status).toBe(401);
@@ -78,21 +76,21 @@ test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on 
   if (!existsSync(join(sourceDir, "web-push-keys.json"))) writeFileSync(join(sourceDir, "web-push-keys.json"), JSON.stringify({ publicKey: "e2e-public", privateKey: "e2e-private" }));
   const prepared = await call(source, cookie, "/api/admin/instance-move", { action: "prepare" });
   expect(prepared.status).toBe(200);
-  const token = prepared.data.token as string;
+  const token = z.string().parse(prepared.data.token);
   expect(token).toMatch(/^fpmove_/);
   // The token is shown once: the status never contains it.
   expect(JSON.stringify((await call(source, cookie, "/api/admin/instance-move")).data)).not.toContain(token);
   // Target: a fresh instance with its first admin.
   const targetCookie = adminSession(targetDir, "Ziel Admin");
-  expect(((await call(target, targetCookie, "/api/admin/instance-move")).data.target as { content: { fresh: boolean } }).content.fresh).toBe(true);
+  expect(z.looseObject({ content: z.looseObject({ fresh: z.boolean() }) }).parse((await call(target, targetCookie, "/api/admin/instance-move")).data.target).content.fresh).toBe(true);
   const started = await call(target, targetCookie, "/api/admin/instance-move", { action: "start", url: source, token });
   expect(started.status, JSON.stringify(started.data)).toBe(200);
-  const status = () => call(target, targetCookie, "/api/admin/instance-move").then((r) => r.data.target as { job: unknown; incoming: { firstCopyAt: number | null; finalAt: number | null; error: string | null } });
+  const status = () => call(target, targetCookie, "/api/admin/instance-move").then((r) => z.looseObject({ job: z.unknown(), incoming: z.looseObject({ firstCopyAt: z.number().nullable(), finalAt: z.number().nullable(), error: z.string().nullable() }) }).parse(r.data.target));
   const first = await until(status, (s) => !s.job && (!!s.incoming.firstCopyAt || !!s.incoming.error));
   expect(first.incoming.error).toBeNull();
   const preflight = await call(target, targetCookie, "/api/admin/instance-move", { action: "preflight" });
   expect(preflight.status).toBe(200);
-  const items = preflight.data.items as { id: string; level: string }[];
+  const items = z.array(z.looseObject({ id: z.string(), level: z.string() })).parse(preflight.data.items);
   expect(items.find((i) => i.id === "encryption")).toBeTruthy();
   expect(items.find((i) => i.id === "url")?.level).toBe("warn");
   expect(JSON.stringify(preflight.data)).not.toContain(token);
@@ -105,7 +103,7 @@ test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on 
   expect(refused.status).toBe(423);
   expect(refused.data.error).toContain("schreibgeschützt");
   expect((await call(source, cookie, `/api/pages/${page.id}`)).status).toBe(200);
-  expect(((await call(source, cookie, "/api/maintenance")).data.move as { readOnly: boolean }).readOnly).toBe(true);
+  expect(z.looseObject({ readOnly: z.boolean() }).parse((await call(source, cookie, "/api/maintenance")).data.move).readOnly).toBe(true);
   const final = await until(status, (s) => !s.job && (!!s.incoming.finalAt || !!s.incoming.error));
   expect(final.incoming.error).toBeNull();
   const applied = await call(target, targetCookie, "/api/admin/instance-move", { action: "apply" });
@@ -113,7 +111,7 @@ test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on 
   expect(applied.data.notified).toBe(true);
   expect(existsSync(join(targetDir, "restore-pending", "MOVE"))).toBe(true);
   // The source points to its new address; the token is used up.
-  expect(((await call(source, cookie, "/api/maintenance")).data.move as { movedTo: string }).movedTo).toBe(new URL(target).origin);
+  expect(z.looseObject({ movedTo: z.string() }).parse((await call(source, cookie, "/api/maintenance")).data.move).movedTo).toBe(new URL(target).origin);
   expect((await fetch(`${source}/api/move/env`, { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
   const home = await (await fetch(`${source}/`, { headers: { cookie, "accept-language": "de" } })).text();
   // The banner's first class is its hook (the rest are Tailwind utilities).
@@ -124,18 +122,18 @@ test("phase 1: prepare on the source, pull, pre-flight, final sync and apply on 
 
 test("phase 2: after the restart the target holds the moved instance", async () => {
   test.skip(phase !== "verify");
-  const state = JSON.parse(readFileSync(stateFile, "utf8")) as { cookie: string; page: string; title: string; file: string; sha: string };
+  const state = z.looseObject({ cookie: z.string(), page: z.string(), title: z.string(), file: z.string(), sha: z.string() }).parse(JSON.parse(readFileSync(stateFile, "utf8")));
   expect(existsSync(join(targetDir, "restore-pending"))).toBe(false);
   expect(readdirSync(targetDir).some((n) => n.startsWith("pre-move-"))).toBe(true);
   // The source's sessions came along: the same sign-in works on the target.
   const page = await call(target, state.cookie, `/api/pages/${state.page}`);
   expect(page.status).toBe(200);
-  expect((page.data as { page?: { title: string }; title?: string }).page?.title ?? (page.data as { title?: string }).title).toBe(state.title);
+  expect(z.looseObject({ page: z.looseObject({ title: z.string() }).optional(), title: z.string().optional() }).parse(page.data).page?.title ?? z.looseObject({ title: z.string().optional() }).parse(page.data).title).toBe(state.title);
   const file = await fetch(`${target}/api/files/${state.file}`, { headers: { cookie: state.cookie } });
   expect(file.status).toBe(200);
   expect(createHash("sha256").update(Buffer.from(await file.arrayBuffer())).digest("hex")).toBe(state.sha);
   // The target is neither read-only nor holding the token.
-  const move = (await call(target, state.cookie, "/api/maintenance")).data.move as { readOnly: boolean };
+  const move = z.looseObject({ readOnly: z.boolean() }).parse((await call(target, state.cookie, "/api/maintenance")).data.move);
   expect(move.readOnly).toBe(false);
   expect((await call(target, state.cookie, "/api/command", { action: "page.update", pageId: state.page, patch: { title: `${state.title} (neu)` } })).status).toBe(200);
   // The web push keys moved too.

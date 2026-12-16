@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -105,9 +106,9 @@ test("admins see operations metrics and quotas block uploads beyond the limit", 
       .poll(
         () =>
           (
-            db
+            z.looseObject({ quota_mb: z.number().nullable() }).parse(db
               .prepare("SELECT quota_mb FROM workspaces WHERE id=?")
-              .get(boot.workspace.id) as { quota_mb: number | null }
+              .get(boot.workspace.id))
           ).quota_mb,
       )
       .toBe(1);
@@ -142,9 +143,9 @@ test("admins see operations metrics and quotas block uploads beyond the limit", 
       .poll(
         () =>
           (
-            db
+            z.looseObject({ quota_mb: z.number().nullable() }).parse(db
               .prepare("SELECT quota_mb FROM workspaces WHERE id=?")
-              .get(boot.workspace.id) as { quota_mb: number | null }
+              .get(boot.workspace.id))
           ).quota_mb,
       )
       .toBeNull();

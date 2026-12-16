@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -16,7 +17,7 @@ async function sortedDatabase(page: Page, name: string) {
   await page.request.post("/api/auth/demo", { headers: { origin: origin() } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const pageId = (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "empty" })).id as string;
+  const pageId = z.string().parse((await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "empty" })).id);
   const db = await read(page, pageId);
   const fields = [
     { id: "title", name: "Name", type: "text" },

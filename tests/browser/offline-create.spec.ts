@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -198,7 +199,7 @@ test("offline: pages, a database with records, a board, a notebook, a template p
   await expect(dialog).toHaveCount(0);
   await closeNavigation(page, info);
   // Nothing reached the server yet (the test's own requests are not offline).
-  const serverPages = async () => ((await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; title: string; kind: string }[]);
+  const serverPages = async () => z.array(z.looseObject({ id: z.string(), title: z.string(), kind: z.string() })).parse((await (await page.request.get("/api/bootstrap")).json()).pages);
   expect((await serverPages()).some((p) => [doc, db, board, notebook, fromTemplate].includes(p.id))).toBe(false);
 
   // The connection is back while the page the server had is open: its
@@ -233,14 +234,14 @@ test("offline: pages, a database with records, a board, a notebook, a template p
     await expect
       .poll(async () => Buffer.from(String((await (await page.request.get(`/api/pages/${board}`)).json()).whiteboard?.state || ""), "base64").toString("utf8"), { timeout: 30_000 })
       .toContain("Offline notiert");
-    const sheetId = (await (await page.request.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id as string;
+    const sheetId = z.string().parse((await (await page.request.get(`/api/pages/${notebook}`)).json()).notebook.sheets[0].id);
     await expect
       .poll(async () => ((await (await page.request.get(`/api/pages/${notebook}/ink?surface=${encodeURIComponent(sheetId)}`)).json()).doc?.pages?.[sheetId]?.length ?? 0), { timeout: 30_000 })
       .toBe(1);
   }
   // The database with its two records, the template page with its text.
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as unknown[]).length, { timeout: 30_000 })
+    .poll(async () => z.array(z.unknown()).parse((await (await page.request.get(`/api/pages/${db}`)).json()).rows).length, { timeout: 30_000 })
     .toBe(2);
   expect(String((await (await page.request.get(`/api/pages/${fromTemplate}`)).json()).html)).toContain("Besprechung");
   // The marks are gone; nothing waits on the device.
@@ -306,7 +307,7 @@ test("offline: a page the server refuses keeps its content and its sub-pages unt
   await expect(page.locator(".topbar-note")).toContainText("Nicht synchronisiert");
   await expect(editor).toContainText("Bleibt auf dem Gerät.");
   await page.screenshot({ path: `test-results/dr370-offline-failed-${info.project.name}.png` });
-  const serverIds = async () => ((await (await page.request.get("/api/bootstrap")).json()).pages as { id: string }[]).map((p) => p.id);
+  const serverIds = async () => z.array(z.looseObject({ id: z.string() })).parse((await (await page.request.get("/api/bootstrap")).json()).pages).map((p) => p.id);
   expect((await serverIds()).filter((id) => id === child || id === grandchild)).toEqual([]);
   await page.evaluate((id) => (location.hash = `page=${id}`), grandchild);
   await expect(notice).toBeVisible();

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // #1087: a text property with running numbers becomes the ticket number –
@@ -52,7 +53,7 @@ test("converting a text property to the ticket number keeps its numbers", async 
   await expect(cell(rowIds[1], `${unique}-42`)).toBeVisible();
   await expect(cell(rowIds[2], `${unique}-43`)).toBeVisible();
   await expect(cell(rowIds[3], `${unique}-44`)).toBeVisible();
-  const fields = (await read()).database.fields as { id: string; name: string; type: string }[];
+  const fields = z.array(z.looseObject({ id: z.string(), name: z.string(), type: z.string() })).parse((await read()).database.fields);
   expect(fields.some((f) => f.name === "Nr (alt)" && f.type === "text")).toBe(true);
   await expect(cell(rowIds[2], "17")).toBeVisible();
 

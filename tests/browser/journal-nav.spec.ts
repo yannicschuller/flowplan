@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -59,7 +60,7 @@ async function setup(page: Page, info: TestInfo, days: number, html = (date: str
   db.exec("COMMIT");
   db.close();
   const { dayId: todayId } = await command({ action: "journal.roll", workspaceId: boot.workspace.id, pageId: journalId, date: localDay() });
-  return { boot, command, journalId, title, ids, todayId: todayId as string };
+  return { boot, command, journalId, title, ids, todayId: z.string().parse(todayId) };
 }
 const mobile = (info: TestInfo) => info.project.name === "mobile";
 async function openNavigation(page: Page, info: TestInfo) {

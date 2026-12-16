@@ -1,8 +1,9 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 import { newRecordButton } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Issue #104: a new record, its title typed and right away the next fields
 // changed – on a slow connection a later change carried the record's version
@@ -141,7 +142,7 @@ function reloadedAfter(page: Page, pageId: string, marker: string) {
 
 async function rowsOf(page: Page, pageId: string) {
   const data = await (await page.request.get(`/api/pages/${pageId}`)).json();
-  return data.rows as { cells: Record<string, JsonValue | undefined> }[];
+  return z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows);
 }
 const saved = (page: Page, pageId: string) =>
   expect.poll(async () => (await rowsOf(page, pageId)).map((r) => [r.cells.title, r.cells.status, r.cells.priority]), {

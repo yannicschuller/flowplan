@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { animationsDone } from "./frame-signals";
@@ -34,7 +35,7 @@ async function shoot(page: Page, name: string, project: string) {
   }
   await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
 }
-const html = async (page: Page, id: string) => ((await (await page.request.get(`/api/pages/${id}`)).json()) as { html: string }).html;
+const html = async (page: Page, id: string) => z.looseObject({ html: z.string() }).parse(await (await page.request.get(`/api/pages/${id}`)).json()).html;
 
 test("right-click → in the middle: edit, close, saved; open full; Escape returns the focus", async ({ page }, info) => {
   const mobile = info.project.name === "mobile";

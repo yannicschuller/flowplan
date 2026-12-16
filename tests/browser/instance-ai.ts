@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, type APIRequest, type APIRequestContext } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -15,7 +17,7 @@ export function keepInstanceAi() {
     saved = await withAdmin(playwright.request, baseURL!, async (request) => {
       const response = await request.get("/api/ai/admin");
       if (!response.ok()) throw new Error(`KI-Einstellungen nicht lesbar: ${await response.text()}`);
-      return (await response.json()).settings as Record<string, JsonValue | undefined>;
+      return z.record(z.string(), parsedJson.optional()).parse((await response.json()).settings);
     });
   });
   test.afterEach(async ({ playwright, baseURL }) => {

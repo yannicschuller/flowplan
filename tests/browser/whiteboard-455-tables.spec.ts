@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import * as Y from "yjs";
@@ -50,7 +51,7 @@ async function setup(page: Page, title: string, items: Record<string, JsonValue 
   const embeds: string[] = [];
   // Previews as the server would find them, with their pictures stored.
   await page.route(new RegExp(`/api/whiteboards/${board.id}/links$`), (route) => {
-    const url = (route.request().postDataJSON() as { url: string }).url;
+    const url = z.looseObject({ url: z.string() }).parse(route.request().postDataJSON()).url;
     embeds.push(url);
     if (/youtu/.test(url))
       return route.fulfill({ json: { kind: "player", src: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", provider: "YouTube", image: STILL } });
@@ -264,7 +265,7 @@ test("link cards of older versions: no picture of another site is loaded; an edi
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const items = ydoc.getMap<Y.Map<unknown>>("items");
   expect(items.get("old-card")!.get("preview")).toMatchObject({ image: COVER, icon: ICON });
-  expect((items.get("old-table")!.get("links") as Record<string, { image?: string }>)["https://youtu.be/dQw4w9WgXcQ"].image).toBe(STILL);
+  expect(z.record(z.string(), z.looseObject({ image: z.string().optional() })).parse(items.get("old-table")!.get("links"))["https://youtu.be/dQw4w9WgXcQ"].image).toBe(STILL);
   expect(foreign).toEqual([]);
   expect(errors).toEqual([]);
 });

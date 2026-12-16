@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -70,7 +71,7 @@ test("an invite link lets a new person sign up and join until it is revoked", as
     if (await intro.isVisible()) await intro.getByRole("button", { name: "Überspringen" }).click();
     const joined = await (await n.page.request.get("/api/bootstrap")).json();
     expect(joined.workspaces.map((w: { id: string }) => w.id)).toContain(wid);
-    const joiner = db.prepare("SELECT id FROM users WHERE email=?").get(email) as { id: string };
+    const joiner = z.looseObject({ id: z.string() }).parse(db.prepare("SELECT id FROM users WHERE email=?").get(email));
     expect(db.prepare("SELECT role FROM members WHERE workspace_id=? AND user_id=?").get(wid, joiner.id)).toEqual({ role: "viewer" });
     // The address bar no longer carries the link.
     await expect.poll(() => new URL(n.page.url()).searchParams.get("join")).toBeNull();
@@ -86,7 +87,7 @@ test("an invite link lets a new person sign up and join until it is revoked", as
     await late.page.goto(link);
     await expect(late.page.locator("[data-join-error]")).toContainText("Dieser Einladungslink wurde zurückgezogen.", { timeout: 30_000 });
     await expect(late.page.getByRole("button", { name: "Konto erstellen" })).toHaveCount(0);
-    expect((db.prepare("SELECT uses FROM invite_links WHERE workspace_id=?").get(wid) as { uses: number }).uses).toBe(1);
+    expect(z.looseObject({ uses: z.number() }).parse(db.prepare("SELECT uses FROM invite_links WHERE workspace_id=?").get(wid)).uses).toBe(1);
     expect([...o.errors, ...n.errors, ...late.errors]).toEqual([]);
   } finally {
     await o.context.close();

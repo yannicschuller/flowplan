@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
@@ -115,7 +116,7 @@ test("a Numbers file in a document: the card, the viewer with its sheets, Conver
   const database = await (await page.request.get(`/api/pages/${source}`)).json();
   expect(database.page.title).toBe("Haushalt 2026 – Budget");
   expect(database.page.parent_id).toBe(doc);
-  expect((database.database.fields as { name: string; type: string }[]).map((f) => [f.name, f.type])).toEqual([
+  expect(z.array(z.looseObject({ name: z.string(), type: z.string() })).parse(database.database.fields).map((f) => [f.name, f.type])).toEqual([
     ["Posten", "text"],
     ["Betrag", "number"],
     ["Datum", "date"],

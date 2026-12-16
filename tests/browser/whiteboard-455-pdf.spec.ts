@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { boardInsert } from "./whiteboard-ui";
@@ -62,7 +63,7 @@ test("PDF pages are chosen on import and drawn sharp, with their annotations", a
   await expect(pick.getByLabel("Seiten", { exact: true })).toHaveValue("2-3");
   const uploaded = page.waitForResponse((r) => r.url().endsWith("/api/upload") && r.request().method() === "POST");
   await pick.getByRole("button", { name: "2 Seiten hinzufügen" }).click();
-  const fileSrc = ((await (await uploaded).json()) as { url: string }).url;
+  const fileSrc = z.looseObject({ url: z.string() }).parse(await (await uploaded).json()).url;
   await expect(pick).toBeHidden();
 
   // One element with the page buttons within those pages.
@@ -175,7 +176,7 @@ test("comment pins have formatted comments, page mentions, links, a colour and a
 
   // The stored board has the page by id only, the plain text "@…".
   await expect
-    .poll(async () => page.evaluate(async (id) => (await (await fetch(`/api/pages/${id}`)).json()).html as string, board.id), { timeout: 15_000 })
+    .poll(async () => z.string().parse(await page.evaluate(async (id) => (await (await fetch(`/api/pages/${id}`)).json()).html, board.id)), { timeout: 15_000 })
     .toContain("Bitte dringend lesen: @…");
 
   // A colour for the pin.

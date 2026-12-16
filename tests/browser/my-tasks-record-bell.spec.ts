@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { chooseSource } from "./my-tasks-filters";
@@ -28,7 +29,7 @@ async function setUp(page: Page) {
   const { command, boot } = await signIn(page);
   const stamp = `${Date.now()}`;
   const today = await localToday(page);
-  const db = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Glocken ${stamp}` })).id as string;
+  const db = z.string().parse((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Glocken ${stamp}` })).id);
   const schema = (await (await page.request.get(`/api/pages/${db}`)).json()).database;
   await command({
     action: "database.update",
@@ -45,7 +46,7 @@ async function setUp(page: Page) {
   const quiet = `Ohne Erinnerung ${stamp}`,
     ringing = `Mit Erinnerung ${stamp}`;
   await command({ action: "row.create", pageId: db, cells: { title: quiet, status: "Offen", who: boot.user.id, due: today } });
-  const ringingId = (await command({ action: "row.create", pageId: db, cells: { title: ringing, status: "Offen", who: boot.user.id, due: today } })).id as string;
+  const ringingId = z.string().parse((await command({ action: "row.create", pageId: db, cells: { title: ringing, status: "Offen", who: boot.user.id, due: today } })).id);
   await command({
     action: "pageReminder.set",
     pageId: db,

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -26,7 +27,7 @@ test("settings file: export, check, apply", async ({ browser }, info) => {
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   // The name goes back afterwards.
-  const savedName = db.prepare("SELECT value FROM instance_settings WHERE key='name'").get() as { value: string } | undefined;
+  const savedName = z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='name'").get());
   const name = `Spec ${Date.now()}`;
   try {
     await page.goto(`${origin}/#settings/instance/general/settings-file`);
@@ -63,7 +64,7 @@ test("settings file: export, check, apply", async ({ browser }, info) => {
     await expect(result).toContainText("1 Änderungen:");
     await expect(result).toContainText(`instance.name:`);
     await expect(result).toContainText(`„${name}“`);
-    expect((db.prepare("SELECT value FROM instance_settings WHERE key='name'").get() as { value: string } | undefined)?.value).not.toBe(JSON.stringify(name));
+    expect(z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='name'").get())?.value).not.toBe(JSON.stringify(name));
     await page.screenshot({ path: `test-results/admin-verification/${info.project.name}-settings-file-check.png`, fullPage: true });
 
     // Asked in the app's own dialog (modules/ui/ui/confirm-dialog.tsx).
@@ -71,7 +72,7 @@ test("settings file: export, check, apply", async ({ browser }, info) => {
     const ask = page.getByRole("alertdialog", { name: /1 Änderungen jetzt übernehmen\?/ });
     await ask.getByRole("button", { name: "Übernehmen" }).click();
     await expect(section).toContainText("1 Änderungen übernommen.");
-    await expect.poll(() => (db.prepare("SELECT value FROM instance_settings WHERE key='name'").get() as { value: string } | undefined)?.value).toBe(JSON.stringify(name));
+    await expect.poll(() => z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='name'").get())?.value).toBe(JSON.stringify(name));
 
     // The same file again: no changes.
     await section.getByRole("button", { name: "Prüfen" }).click();

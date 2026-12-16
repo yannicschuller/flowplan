@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -43,7 +44,7 @@ test("direct message row: whole avatar and presence dot, name shortened", async 
       return res.json();
     };
     await command({ action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] });
-    const { id: channelId } = (await command({ action: "chat.dm.open", workspaceId: wid, userIds: [other.uid] })) as { id: string };
+    const { id: channelId } = z.looseObject({ id: z.string() }).parse(await command({ action: "chat.dm.open", workspaceId: wid, userIds: [other.uid] }));
     await command({ action: "chat.send", channelId, messageId: randomUUID(), text: "Hallo" });
 
     await page.reload();

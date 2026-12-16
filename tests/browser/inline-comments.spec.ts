@@ -1,3 +1,5 @@
+import type { Editor } from "@tiptap/core";
+import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
@@ -150,8 +152,8 @@ async function fixture(page: Page, browser: Browser) {
 }
 async function select(page: Page, from = 7, to = 12) {
   await page.locator(".tiptap.document-editor").evaluate(
-    (el, range) => {
-      const editor = (el as HTMLElement & { editor: any }).editor;
+    (el: HTMLElement & { editor: Editor }, range) => {
+      const editor = el.editor;
       editor.commands.focus();
       editor.commands.setTextSelection(range);
     },
@@ -253,7 +255,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
     );
     const html = await page
       .locator(".tiptap")
-      .evaluate((el) => (el as HTMLElement & { editor: any }).editor.getHTML());
+      .evaluate((el: HTMLElement & { editor: Editor }) => el.editor.getHTML());
     expect(html).not.toContain("inline-comment");
     expect(html).not.toContain("Reader reply");
     await page.reload();
@@ -443,8 +445,8 @@ test("row threads survive generation changes and lost acknowledgements do not du
     await f.open(page);
     await expect.poll(() => f.threads()).toEqual([]);
     // Block comments use node decorations and node selection, including images.
-    await page.locator(".tiptap").evaluate((el) => {
-      const e = (el as HTMLElement & { editor: any }).editor;
+    await page.locator(".tiptap").evaluate((el: HTMLElement & { editor: Editor }) => {
+      const e = el.editor;
       e.commands.insertContentAt(e.state.doc.content.size, {
         type: "image",
         // A width: the SVG has none of its own and would collapse to 0 × 0.
@@ -457,15 +459,19 @@ test("row threads survive generation changes and lost acknowledgements do not du
     await expect(page.locator('.tiptap img[alt="Commented image"]')).toHaveCount(1);
     await expect
       .poll(() =>
-        page.locator(".tiptap").evaluate((el) => {
-          const e = (el as HTMLElement & { editor: any }).editor;
-          if (e.state.selection.node?.type.name !== "image")
-            e.state.doc.descendants((node: any, pos: number) => {
+        page.locator(".tiptap").evaluate((el: HTMLElement & { editor: Editor }) => {
+          const e = el.editor;
+          const selectedNode = () => {
+            const selection = e.state.selection;
+            return selection.toJSON().type === "node" ? selection.$from.nodeAfter?.type.name : null;
+          };
+          if (selectedNode() !== "image")
+            e.state.doc.descendants((node, pos) => {
               if (node.type.name === "image") e.commands.setNodeSelection(pos);
             });
           e.commands.focus();
           return new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => done(e.state.selection.node?.type.name ?? null))),
+            requestAnimationFrame(() => requestAnimationFrame(() => done(selectedNode()))),
           );
         }),
       )
@@ -495,10 +501,8 @@ test("row threads survive generation changes and lost acknowledgements do not du
         page
           .locator(".tiptap")
           .evaluate(
-            (el) =>
-              (
-                el as HTMLElement & { editor: any }
-              ).editor.state.selection.toJSON().type,
+            (el: HTMLElement & { editor: Editor }) =>
+              el.editor.state.selection.toJSON().type,
           ),
       )
       .toBe("node");
@@ -770,8 +774,8 @@ fixedToolbarTest("formatted comments support keyboard mentions, links, lists and
     await input.press("ArrowRight");
     await input.press("End");
     await expect
-      .poll(() => input.evaluate((element) =>
-        (element as HTMLElement & { editor: any }).editor.state.selection.empty,
+      .poll(() => input.evaluate((element: HTMLElement & { editor: Editor }) =>
+        element.editor.state.selection.empty,
       ))
       .toBe(true);
     await input.press("ControlOrMeta+b");
@@ -820,9 +824,9 @@ fixedToolbarTest("formatted comments support keyboard mentions, links, lists and
       [stored] = await f.threads(false, page, thread.id);
     expect(stored.messages[0].content.type).toBe("doc");
     expect(stored.messages[0].body).toContain(`@${readerName}`);
-    const notification = f.db
+    const notification = z.looseObject({ body: z.string() }).parse(f.db
       .prepare("SELECT body FROM notifications WHERE user_id=? AND thread_id=?")
-      .get(f.uid, thread.id) as { body: string };
+      .get(f.uid, thread.id));
     expect(notification.body).toContain("erwähnt");
     await page.reload();
     await openThread(page);
@@ -1051,10 +1055,10 @@ test("one text comment button and panel; comments stay with blocks moved up and 
     // Move the paragraph below the list and back (⌘⇧↓ / ⌘⇧↑).
     for (const key of ["ArrowDown", "ArrowUp", "ArrowDown"]) {
       // The caret in the commented paragraph, wherever it is now.
-      const at = await page.locator(".tiptap").evaluate((el) => {
-        const { state } = (el as HTMLElement & { editor: any }).editor;
+      const at = await page.locator(".tiptap").evaluate((el: HTMLElement & { editor: Editor }) => {
+        const { state } = el.editor;
         let pos = -1;
-        state.doc.descendants((node: any, p: number) => {
+        state.doc.descendants((node, p) => {
           if (pos < 0 && node.type.name === "paragraph" && node.textContent.startsWith("Alpha")) pos = p + 3;
         });
         return pos;

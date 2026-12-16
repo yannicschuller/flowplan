@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 test("guests with edit links change relations and files and move calendar entries", async ({
@@ -142,7 +143,7 @@ test("guests with edit links change relations and files and move calendar entrie
     );
     expect(
       await (
-        await guest.request.get((await file.getAttribute("href")) as string)
+        await guest.request.get(z.string().parse(await file.getAttribute("href")))
       ).text(),
     ).toBe("Protokoll");
     await guest.screenshot({

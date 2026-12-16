@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,7 @@ async function demo(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   await page.request.post("/api/command", { headers: { origin }, data: { action: "notification.read" } });
-  return boot as { user: { id: string } };
+  return z.looseObject({ user: z.looseObject({ id: z.string() }) }).parse(boot);
 }
 // A notification's own tools: on hover with a mouse, in its ⋯ menu by touch.
 async function tool(page: Page, item: Locator, name: string | RegExp, mobile: boolean) {

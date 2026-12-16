@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 // My tasks → the menu of a task (#882, modules/tasks/ui/my-task-menu.tsx): a right
 // click on a row or card, Shift+F10 on a focused row, a long press on
 // phones. A task in a document gets the editor's five states, "Verschieben
@@ -10,7 +12,6 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
 import { chooseSource } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.TEST_SHOTS || "";
@@ -62,9 +63,9 @@ test("A document task: states, keyboard, delete and undo", async ({ page }, info
     format: "html",
   });
   const pageId = createdResult(created).id;
-  const html = async () => (await (await page.request.get(`/api/pages/${pageId}`)).json()).html as string;
+  const html = async () => z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).html);
   const serverTask = async (text: string) =>
-    ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}&done=1`)).json()).tasks as { text: string; status?: string }[]).find((t) =>
+    z.array(z.looseObject({ text: z.string(), status: z.string().optional() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}&done=1`)).json()).tasks).find((t) =>
       t.text.startsWith(text),
     );
 
@@ -153,7 +154,7 @@ test("A record: its status, moving on the board, the trash and undo", async ({ p
   const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: today } })).id;
   const cells = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    return (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((x) => x.id === rowId)?.cells ?? null;
+    return z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).find((x) => x.id === rowId)?.cells ?? null;
   };
 
   await page.goto("/#tasks");
@@ -252,7 +253,7 @@ test("Phones: a long press opens the menu below the row, with fingers' targets",
     content: taskPage(boot.user, [[text, await localToday(page)]]),
     format: "html",
   });
-  const html = async () => (await (await page.request.get(`/api/pages/${created.id}`)).json()).html as string;
+  const html = async () => z.string().parse((await (await page.request.get(`/api/pages/${created.id}`)).json()).html);
   await page.goto("/#tasks");
   await chooseSource(page, "Dokumente");
   const target = row(page, text).locator(".my-task-text");

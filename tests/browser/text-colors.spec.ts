@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect } from "@playwright/test";
 
@@ -24,8 +25,8 @@ fixedToolbarTest("text gets colours, highlight colours and super/subscript", asy
     title: `Farben ${testInfo.project.name} ${Date.now()}`,
   });
   const html = async () =>
-    (await (await page.request.get(`/api/pages/${p.id}`)).json())
-      .html as string;
+    z.string().parse((await (await page.request.get(`/api/pages/${p.id}`)).json())
+      .html);
   await page.goto(`/#page=${p.id}`);
   const content = page.getByLabel("Dokumentinhalt", { exact: true });
   await content.click();

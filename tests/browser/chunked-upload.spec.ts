@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { ZipFile } from "yazl";
@@ -83,7 +84,7 @@ test("a page attachment above the threshold goes up in parts and arrives whole",
   // Above the person's limit: refused at the start, nothing sent.
   const refused = await page.request.post("/api/uploads", { headers: { origin }, data: { purpose: "upload", name: "riesig.bin", size: 20 * 1024 * MB, fields: { pageId: (await page.evaluate(() => location.hash)).replace("#page=", "") } } });
   expect(refused.status()).toBe(413);
-  expect(((await refused.json()) as { error: string }).error).toMatch(/Du kannst Dateien bis \d+ MB hochladen/);
+  expect(z.looseObject({ error: z.string() }).parse(await refused.json()).error).toMatch(/Du kannst Dateien bis \d+ MB hochladen/);
   expect(errors).toEqual([]);
 });
 

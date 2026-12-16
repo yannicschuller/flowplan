@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -27,7 +28,7 @@ test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const saved = (db.prepare("SELECT value FROM instance_settings WHERE key='maxUploadMb'").get() as { value: string } | undefined)?.value;
+  const saved = z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='maxUploadMb'").get())?.value;
   try {
     await command({ action: "admin.settings", settings: { maxUploadMb: 10240 } });
     const workspace = createdResult(await command({ action: "workspace.create", name: `Große Dateien ${Date.now()}` }));
@@ -46,10 +47,10 @@ test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser
     const key = `large-${randomUUID()}`;
     const response = await upload(key);
     expect(response.status(), await response.text()).toBe(200);
-    const file = (await response.json()) as { id: string; url: string; mime: string };
+    const file = z.looseObject({ id: z.string(), url: z.string(), mime: z.string() }).parse(await response.json());
     // Not an MP4 by its content: stored as a plain download.
     expect(file.mime).toBe("application/octet-stream");
-    const row = db.prepare("SELECT size FROM files WHERE id=?").get(file.id) as { size: number };
+    const row = z.looseObject({ size: z.number() }).parse(db.prepare("SELECT size FROM files WHERE id=?").get(file.id));
     expect(Number(row.size)).toBe(size);
 
     const whole = await request.get(`${origin}${file.url}`, { timeout: 60_000 });
@@ -63,15 +64,15 @@ test("a 50 MB upload streams to disk and comes back unchanged", async ({ browser
     const retry = await upload(key);
     expect(retry.status()).toBe(200);
     expect(retry.headers()["idempotent-replayed"]).toBe("true");
-    expect(((await retry.json()) as { id: string }).id).toBe(file.id);
-    expect((db.prepare("SELECT COUNT(*) n FROM files WHERE page_id=?").get(page.id) as { n: number }).n).toBe(1);
+    expect(z.looseObject({ id: z.string() }).parse(await retry.json()).id).toBe(file.id);
+    expect(z.looseObject({ n: z.number() }).parse(db.prepare("SELECT COUNT(*) n FROM files WHERE page_id=?").get(page.id)).n).toBe(1);
 
     // Above the limit: 413, nothing stored, no temporary file left.
     await command({ action: "admin.settings", settings: { maxUploadMb: 20 } });
     const refused = await upload(`large-${randomUUID()}`);
     expect(refused.status()).toBe(413);
-    expect(((await refused.json()) as { error: string }).error).toMatch(/20 MB/);
-    expect((db.prepare("SELECT COUNT(*) n FROM files WHERE page_id=?").get(page.id) as { n: number }).n).toBe(1);
+    expect(z.looseObject({ error: z.string() }).parse(await refused.json()).error).toMatch(/20 MB/);
+    expect(z.looseObject({ n: z.number() }).parse(db.prepare("SELECT COUNT(*) n FROM files WHERE page_id=?").get(page.id)).n).toBe(1);
   } finally {
     await Promise.allSettled([command({ action: "admin.settings", settings: { maxUploadMb: saved ? JSON.parse(saved) : 10 } })]);
     await context.close();

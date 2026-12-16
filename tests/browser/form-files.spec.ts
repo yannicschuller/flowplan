@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { formProof } from "./form-proof";
 
@@ -92,7 +93,7 @@ test("public forms accept file uploads, enforce limits and ignore injected file 
 
   const rows = (await read()).rows;
   expect(rows).toHaveLength(1);
-  const urls = rows[0].cells.cv as string[];
+  const urls = z.array(z.string()).parse(rows[0].cells.cv);
   expect(urls).toHaveLength(1);
   const file = await page.request.get(urls[0]);
   expect(file.ok()).toBe(true);

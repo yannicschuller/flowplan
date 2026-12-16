@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // #746: the meeting settings change at once and go back to what the server
@@ -8,7 +9,7 @@ test("meeting settings roll back a change that could not be saved", async ({ pag
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const settings = async () =>
-    (await (await page.request.get(`/api/meetings/settings?workspaceId=${boot.workspace.id}`)).json()) as { retention: string; consentRequired: boolean };
+    z.looseObject({ retention: z.string(), consentRequired: z.boolean() }).parse(await (await page.request.get(`/api/meetings/settings?workspaceId=${boot.workspace.id}`)).json());
   const before = await settings();
   await page.goto("/#settings/meetings");
   const consent = page.getByRole("switch", { name: "Einwilligung erforderlich" });

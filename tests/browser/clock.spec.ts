@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -41,9 +42,9 @@ async function dayWithCompleted(page: Page, stamp: string) {
   await expect(item).toHaveAttribute("data-checked", "true");
   const zone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/journals/${dayId}/completed?zone=${zone}&mine=0`)).json()) as { items: { title: string }[] }).items.map((i) => i.title), { timeout: 15_000 })
+    .poll(async () => z.looseObject({ items: z.array(z.looseObject({ title: z.string() })) }).parse(await (await page.request.get(`/api/journals/${dayId}/completed?zone=${zone}&mine=0`)).json()).items.map((i) => i.title), { timeout: 15_000 })
     .toContain(`Erledigt ${stamp}`);
-  return dayId as string;
+  return z.string().parse(dayId);
 }
 const completedTime = (page: Page, stamp: string) => page.locator(".journal-completed li", { hasText: `Erledigt ${stamp}` }).locator("time");
 
@@ -91,7 +92,7 @@ test("device clock changes leave journal times in 24-hour format", async ({ page
   await page.addInitScript(() => {
     let hours24: boolean | null = false;
     addEventListener("flowplan:clock", (event) => {
-      const detail = (event as CustomEvent).detail;
+      const detail = event instanceof CustomEvent ? event.detail : null;
       hours24 = detail === true || detail === false ? detail : null;
     }, true);
     Object.defineProperty(window, "FlowplanApp", {

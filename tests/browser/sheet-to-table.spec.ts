@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { ZipFile } from "yazl";
 import { nextFrame } from "./frame-signals";
@@ -26,7 +27,10 @@ async function workbook(sheets: Record<string, string>) {
   Object.values(sheets).forEach((rows, i) => add(`xl/worksheets/sheet${i + 1}.xml`, `<worksheet ${NS}><sheetData>${rows}</sheetData></worksheet>`));
   z.end();
   const chunks: Buffer[] = [];
-  for await (const chunk of z.outputStream) chunks.push(chunk as Buffer);
+  for await (const chunk of z.outputStream) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("Expected binary ZIP data");
+    chunks.push(chunk);
+  }
   return Buffer.concat(chunks);
 }
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -135,7 +139,7 @@ test("Convert to table: keep the file (table below the card), then replace it (t
   const database = await (await page.request.get(`/api/pages/${source}`)).json();
   expect(database.page.title).toBe("umsatz – Februar");
   expect(database.page.parent_id).toBe(doc);
-  expect((database.database.fields as { name: string; type: string }[]).map((f) => [f.name, f.type])).toEqual([
+  expect(z.array(z.looseObject({ name: z.string(), type: z.string() })).parse(database.database.fields).map((f) => [f.name, f.type])).toEqual([
     ["Region", "text"],
     ["Umsatz", "number"],
   ]);
@@ -165,7 +169,7 @@ test("Convert to table: keep the file (table below the card), then replace it (t
   await expect.poll(async () => (await read()).html, { timeout: 15_000 }).not.toContain("data-sheet-file");
   // The file is still the page's: in the media library, and downloadable.
   const media = await (await page.request.get(`/api/media?${new URLSearchParams({ workspace: boot.workspace.id, page: doc })}`)).json();
-  expect((media.items as { name: string }[]).map((f) => f.name)).toContain("umsatz.xlsx");
+  expect(z.array(z.looseObject({ name: z.string() })).parse(media.items).map((f) => f.name)).toContain("umsatz.xlsx");
   expect((await page.request.get(url)).ok()).toBe(true);
   await page.reload();
   await expect(editor.locator(".linked-database")).toHaveCount(2, { timeout: 20_000 });

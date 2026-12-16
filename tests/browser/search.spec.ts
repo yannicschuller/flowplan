@@ -127,7 +127,7 @@ test("opening the quick search and typing do not render the workspace", async ({
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#home");
   await expect(page.locator(".app-shell")).toBeVisible();
-  const renders = () => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1);
+  const renders = () => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1);
   // The server's markup shows the shell first; the count starts once the
   // workspace has hydrated.
   await expect.poll(renders).toBeGreaterThan(0);

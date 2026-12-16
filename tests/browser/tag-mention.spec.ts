@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { bootstrapId } from "../helpers/bootstrap-result";
@@ -85,7 +86,7 @@ test("“#” suggests tags, Enter puts in a chip that opens the tag; a new name
   await expect(editor.locator("span.tag-mention")).toHaveCount(3);
   await expect(editor.locator("span.tag-mention").nth(2)).toHaveText(`#${s}Neu`);
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/tags?workspace=${workspaceId}`)).json()) as { tags: { name: string }[] }).tags.some((t) => t.name === `${s}Neu`))
+    .poll(async () => z.looseObject({ tags: z.array(z.looseObject({ name: z.string() })) }).parse(await (await page.request.get(`/api/tags?workspace=${workspaceId}`)).json()).tags.some((t) => t.name === `${s}Neu`))
     .toBe(true);
 
   // Escape keeps the text; "#" and Enter is a line break; "# " a heading.

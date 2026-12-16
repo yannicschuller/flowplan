@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { stlCube } from "../helpers/model.fixture";
@@ -29,7 +30,7 @@ async function setup(page: Page, files: { name: string; buffer: Buffer; mime?: s
       multipart: { pageId: p.id, file: { name: file.name, mimeType: file.mime || "application/octet-stream", buffer: file.buffer } },
     });
     expect(uploaded.ok()).toBe(true);
-    urls[file.name] = ((await uploaded.json()) as { url: string }).url;
+    urls[file.name] = z.looseObject({ url: z.string() }).parse(await uploaded.json()).url;
   }
   await page.goto(`/#page=${p.id}`);
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible({ timeout: 20_000 });

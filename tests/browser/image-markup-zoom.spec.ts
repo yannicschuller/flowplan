@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { animationsDone } from "./frame-signals";
 
@@ -83,7 +84,7 @@ async function worksheetPage(page: Page) {
     multipart: { pageId, file: { name: "arbeitsblatt.png", mimeType: "image/png", buffer: Buffer.from(b64, "base64") } },
   });
   expect(upload.ok(), await upload.text()).toBe(true);
-  const src = (await upload.json()).url as string;
+  const src = z.string().parse((await upload.json()).url);
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${pageId}`)).json()).generation;
   const sync = await page.request.post("/api/command", {
@@ -199,7 +200,7 @@ test("pinch to zoom while marking up an image: the pen lands on the right spot, 
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(image).toHaveAttribute("data-original", src);
-  const annotations = JSON.parse((await image.getAttribute("data-annotations"))!) as { type: string; points: [number, number][] }[];
+  const annotations = z.array(z.looseObject({ type: z.string(), points: z.array(z.tuple([z.number(), z.number()])) })).parse(JSON.parse((await image.getAttribute("data-annotations"))!));
   expect(annotations.map((s) => s.type)).toEqual(["pen", "pen"]);
   // Within a pixel of the screen, in image pixels: 1 / fit unzoomed, half that zoomed.
   const close = (got: [number, number], want: Point, tolerance: number) => {

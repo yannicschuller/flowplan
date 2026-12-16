@@ -1,6 +1,7 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // "In Datenbank umwandeln" (#118): a table of a document becomes a database
 // below it, shown in the table's place; undo brings the table back.
@@ -79,7 +80,7 @@ test("a table turns into a database below the document; undo brings the table ba
 
   // The database: a sub-page of the document with typed properties.
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${f.boot.workspace.id}`)).json();
-  const created = (boot.pages as { id: string; parent_id: string; kind: string; title: string; space_id: string }[]).filter(
+  const created = z.array(z.looseObject({ id: z.string(), parent_id: z.string().nullable(), kind: z.string(), title: z.string(), space_id: z.string() })).parse(boot.pages).filter(
     (p) => p.parent_id === f.host.id && p.kind === "database",
   );
   expect(created).toHaveLength(1);
@@ -95,14 +96,14 @@ test("a table turns into a database below the document; undo brings the table ba
     ["Stunden 2", "text"],
   ]);
   expect(data.database.views.map((v: { type: string }) => v.type)).toEqual(["table"]);
-  const rows = (data.rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => r.cells);
+  const rows = z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).map((r) => r.cells);
   expect(rows).toEqual([
     { title: "Lesen", f1: 1.5, f2: "2026-11-04", f3: true, f4: "https://spec.example.test", f5: "eins" },
     { title: "Schreiben", f1: 2, f2: "2026-12-01", f3: false, f4: "https://two.example.test" },
   ]);
   // The document stores the embed (the server opens it by its block id).
   await expect
-    .poll(async () => (await f.read(f.host.id)).html as string, { timeout: 10000 })
+    .poll(async () => z.string().parse((await f.read(f.host.id)).html), { timeout: 10000 })
     .toContain(`data-linked-source="${created[0].id}"`);
 
   // Undo: the table is back, the database stays.

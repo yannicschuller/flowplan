@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { viewTabs } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
@@ -21,10 +22,7 @@ async function database(page: Page, name: string) {
   return createdResult(await response.json()).id;
 }
 const statusOf = async (page: Page, pageId: string) =>
-  (await (await page.request.get(`/api/pages/${pageId}`)).json()).database.fields.find((f: { id: string }) => f.id === "status") as {
-    options: string[];
-    optionColors?: Record<string, string>;
-  };
+  z.looseObject({ options: z.array(z.string()), optionColors: z.record(z.string(), z.string()).optional() }).parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).database.fields.find((f: { id: string }) => f.id === "status"));
 
 test("option colours: settings, table, board, new options, automatic colours, chip menu", async ({ page }, info) => {
   const errors: string[] = [];

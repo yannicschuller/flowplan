@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // View tabs: rename, duplicate, reorder and delete by right-click; reorder
@@ -15,7 +16,7 @@ test("view tabs can be renamed, duplicated, reordered and deleted", async ({ pag
     data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Ansichten ${Date.now()}`, kind: "database" },
   });
   const id = (await created.json()).id;
-  const viewNames = async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).database.views as { name: string }[]).map((v) => v.name);
+  const viewNames = async () => z.array(z.looseObject({ name: z.string() })).parse((await (await page.request.get(`/api/pages/${id}`)).json()).database.views).map((v) => v.name);
   // Only the first two views matter here; the rest stay where they are.
   const start = await viewNames();
   const first = start[0];
@@ -67,13 +68,13 @@ test("view tabs can be renamed, duplicated, reordered and deleted", async ({ pag
   const second = start[1];
   await tab(second).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Als Standardansicht festlegen" }).click();
-  await expect.poll(async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).database.views as { name: string; default?: boolean }[]).filter((v) => v.default).map((v) => v.name)).toEqual([second]);
+  await expect.poll(async () => z.array(z.looseObject({ name: z.string(), default: z.boolean().optional() })).parse((await (await page.request.get(`/api/pages/${id}`)).json()).database.views).filter((v) => v.default).map((v) => v.name)).toEqual([second]);
   await page.reload();
   await expect(tab(second)).toHaveAttribute("aria-current", "true");
   await expect(async () => {
     await tab(second).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Nicht mehr Standardansicht" }).click({ timeout: 2000 });
   }).toPass({ timeout: 20_000 });
-  await expect.poll(async () => ((await (await page.request.get(`/api/pages/${id}`)).json()).database.views as { default?: boolean }[]).some((v) => v.default)).toBe(false);
+  await expect.poll(async () => z.array(z.looseObject({ default: z.boolean().optional() })).parse((await (await page.request.get(`/api/pages/${id}`)).json()).database.views).some((v) => v.default)).toBe(false);
   expect(errors).toEqual([]);
 });

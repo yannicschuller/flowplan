@@ -101,5 +101,5 @@ test("record while writing, upload, play back in step, jump to a stroke", async 
   // Measured again: the player's bar above the sheets moved them down.
   const now = (await sheet(page, 0).boundingBox())!;
   await page.mouse.click(now.x + 235, now.y + 160);
-  await expect.poll(() => page.evaluate(() => (document.querySelector(".notebook-audio-player audio") as HTMLAudioElement).currentTime)).toBeGreaterThan(0.4);
+  await expect.poll(() => page.evaluate(() => document.querySelector<HTMLAudioElement>(".notebook-audio-player audio")?.currentTime)).toBeGreaterThan(0.4);
 });

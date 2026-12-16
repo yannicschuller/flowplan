@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -24,7 +25,7 @@ async function setup(page: Page) {
   const tag = Date.now();
   const inbox = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Eingang ${tag}`, kind: "database" })).id;
   await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: inbox });
-  const rows = async () => ((await (await page.request.get(`/api/pages/${inbox}`)).json()).rows || []) as { id: string }[];
+  const rows = async () => z.array(z.looseObject({ id: z.string() })).parse((await (await page.request.get(`/api/pages/${inbox}`)).json()).rows || []);
   return { command, boot, inbox, rows, tag };
 }
 

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -7,7 +8,7 @@ async function setup(page: Page) {
   const response = await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   expect(response.ok(), await response.text()).toBe(true);
 }
-const levelOf = async (page: Page) => (await (await page.request.get("/api/bootstrap")).json()).settingsLevel as { level: string; own: boolean };
+const levelOf = async (page: Page) => z.looseObject({ level: z.string(), own: z.boolean() }).parse((await (await page.request.get("/api/bootstrap")).json()).settingsLevel);
 
 // #294: settings levels. A new account starts at Normal; switching the
 // level at the top of Settings shows and hides settings and sections; the

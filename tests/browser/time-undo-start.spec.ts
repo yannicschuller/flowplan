@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -34,11 +35,11 @@ test("#1030: undo a started timer", async ({ page }, info) => {
   const invoice = createdResult(await command({ action: "row.create", pageId: db.id, cells: { title: "Rechnung" } })).id;
   const running = async () => (await (await page.request.get("/api/time-entries/running")).json()).running;
   const entries = async (rowId: string) =>
-    (await (await page.request.get(`/api/time-entries?page=${db.id}&row=${rowId}&field=spent`)).json()).entries as { end: number | null }[];
+    z.array(z.looseObject({ end: z.number().nullable() })).parse((await (await page.request.get(`/api/time-entries?page=${db.id}&row=${rowId}&field=spent`)).json()).entries);
 
   // My timer runs on "Angebot".
   await command({ action: "time.start", pageId: db.id, rowId: offer, fieldId: "spent" });
-  const since = (await running()).start as number;
+  const since = z.number().parse((await running()).start);
 
   await page.goto(`/#page=${db.id}`);
   const table = page.locator(".data-table");

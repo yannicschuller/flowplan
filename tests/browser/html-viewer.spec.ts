@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // The HTML viewer (#398): an uploaded HTML file becomes a card in the
@@ -71,7 +72,7 @@ test("an HTML file opens in a sandboxed preview: content shown, script not run",
     // On the phone the same card, from the API.
     const response = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId: p.id, file: { name: "bericht.html", mimeType: "text/html", buffer } } });
     expect(response.ok()).toBe(true);
-    const uploaded = (await response.json()) as { url: string; mime: string };
+    const uploaded = z.looseObject({ url: z.string(), mime: z.string() }).parse(await response.json());
     // Stored as a plain download, never as a page.
     expect(uploaded.mime).toBe("application/octet-stream");
     const data = await (await page.request.get(`/api/pages/${p.id}`)).json();

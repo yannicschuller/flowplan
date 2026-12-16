@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
@@ -29,7 +31,7 @@ async function setup(page: Page, title: string, items: Record<string, JsonValue 
     Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
     const before = Y.encodeStateVector(ydoc);
     for (const props of items) {
-      const id = (props.id as string) || randomUUID();
+      const id = z.string().nullish().parse(props.id) || randomUUID();
       const map = new Y.Map<unknown>();
       for (const [k, v] of Object.entries(props)) if (k !== "id") map.set(k, v);
       ydoc.getMap("items").set(id, map);
@@ -50,7 +52,7 @@ async function stored(page: Page, boardId: string): Promise<Item[]> {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const out: Item[] = [];
-  ydoc.getMap<Y.Map<unknown>>("items").forEach((value, id) => out.push({ ...(value.toJSON() as Record<string, JsonValue | undefined>), id }));
+  ydoc.getMap<Y.Map<unknown>>("items").forEach((value, id) => out.push({ ...z.record(z.string(), parsedJson.optional()).parse(value.toJSON()), id }));
   return out;
 }
 // Opens the board with world (0, 0) at the canvas's left edge, TOP px

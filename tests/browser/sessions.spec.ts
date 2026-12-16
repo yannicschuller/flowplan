@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // The welcome dialog of a fresh instance covers the page.
@@ -63,14 +64,14 @@ test("session lifetimes in Administration → Sign-in & SSO → Sessions", async
   const apps = group.getByLabel("Apps: Ende ohne Nutzung");
   await offer.selectOption("true");
   await apps.selectOption("365");
-  await expect.poll(async () => ((await (await page.request.get("/api/admin")).json()) as { settings: { sessionRemember: boolean | null; appDays: number | null } }).settings).toMatchObject({ sessionRemember: true, appDays: 365 });
+  await expect.poll(async () => z.looseObject({ settings: z.looseObject({ sessionRemember: z.boolean().nullable(), appDays: z.number().nullable() }) }).parse(await (await page.request.get("/api/admin")).json()).settings).toMatchObject({ sessionRemember: true, appDays: 365 });
   await group.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/admin-sessions.png" });
   // The sign-in page now offers "Stay signed in" (the same flag as its form).
-  expect(((await (await page.request.get("/api/sessions")).json()) as { rememberAvailable: boolean }).rememberAvailable).toBe(true);
+  expect(z.looseObject({ rememberAvailable: z.boolean() }).parse(await (await page.request.get("/api/sessions")).json()).rememberAvailable).toBe(true);
   // Back to the defaults (the environment).
   await offer.selectOption("");
   await apps.selectOption("");
-  await expect.poll(async () => ((await (await page.request.get("/api/admin")).json()) as { settings: { sessionRemember: boolean | null } }).settings.sessionRemember).toBe(null);
+  await expect.poll(async () => z.looseObject({ settings: z.looseObject({ sessionRemember: z.boolean().nullable() }) }).parse(await (await page.request.get("/api/admin")).json()).settings.sessionRemember).toBe(null);
   expect(errors).toEqual([]);
 });

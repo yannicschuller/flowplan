@@ -102,7 +102,7 @@ const videoState = (c: Locator) =>
     inline: v.playsInline,
     autoplay: v.autoplay,
     time: v.currentTime,
-    audio: (v as HTMLVideoElement & { webkitAudioDecodedByteCount?: number }).webkitAudioDecodedByteCount ?? 0,
+    audio: "webkitAudioDecodedByteCount" in v ? Number(v.webkitAudioDecodedByteCount) : 0,
   }));
 async function shot(page: Page, name: string) {
   const dir = process.env.FEATURE837_SHOTS;

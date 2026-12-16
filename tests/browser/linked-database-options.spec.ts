@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -120,7 +121,7 @@ test("Kompakt hides header and toolbar for editors (a handle stays) and for read
   await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toHaveCount(0);
-  await expect.poll(async () => (await f.read(f.host.id)).html as string, { timeout: 15_000 }).toContain('data-linked-compact="true"');
+  await expect.poll(async () => z.string().parse((await f.read(f.host.id)).html), { timeout: 15_000 }).toContain('data-linked-compact="true"');
   // The reader: the table alone, no handle.
   await other.reload();
   await expect(theirs.locator("tbody tr")).toHaveCount(3, { timeout: LOAD });

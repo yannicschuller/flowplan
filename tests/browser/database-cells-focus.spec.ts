@@ -1,7 +1,8 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { Field, View } from "../../modules/shared/types";
 import { createdResult } from "../helpers/created-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Database fixes of #710–#719: the title cannot be hidden, a table cell's
 // editor takes the focus and closes cleanly, the file upload in a cell is a
@@ -38,7 +39,7 @@ async function setup(page: Page, name: string, fields: Field[], views?: View[], 
     fields,
     views: views ?? [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] }],
   });
-  const rows = async () => (await read()).rows as { id: string; cells: Record<string, JsonValue | undefined> }[];
+  const rows = async () => z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse((await read()).rows);
   return { boot, db, command, read, rows };
 }
 
@@ -108,7 +109,7 @@ test("the file upload of a table cell works with the keyboard (#712)", async ({ 
   await expect(upload).toBeFocused();
   await page.keyboard.press("Enter");
   await (await chooser).setFiles({ name: "vertrag.txt", mimeType: "text/plain", buffer: Buffer.from("Hallo") });
-  await expect.poll(async () => ((await rows())[0].cells.files as unknown[] | undefined)?.length ?? 0, { timeout: 15_000 }).toBe(1);
+  await expect.poll(async () => z.array(z.unknown()).optional().parse((await rows())[0].cells.files)?.length ?? 0, { timeout: 15_000 }).toBe(1);
 });
 
 test("the title property cannot be hidden (#710)", async ({ page }, info) => {

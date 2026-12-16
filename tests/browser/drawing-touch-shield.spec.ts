@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Editor } from "@tiptap/core";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
@@ -362,11 +363,12 @@ test("a new drawing block starts drawing without a caret in the text; afterwards
     const root: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
     if (!root?.editor) throw new Error("Missing ProseMirror editor");
     const { view } = root.editor;
-    let found: [number, number] | null = null;
+    const ranges: [number, number][] = [];
     view.state.doc.descendants((node, pos) => {
-      if (node.type.name === "drawBlock") found = [pos, pos + node.nodeSize];
+      if (node.type.name === "drawBlock") ranges.push([pos, pos + node.nodeSize]);
     });
-    if (found) view.dispatch(view.state.tr.delete(...(found as [number, number])));
+    const found = ranges.at(-1);
+    if (found) view.dispatch(view.state.tr.delete(...found));
   });
   await expect(block).toHaveCount(0);
   await expect(shield).toHaveCount(0);
@@ -562,7 +564,7 @@ async function sandwich(page: Page, press: "tap" | "click") {
   // Saved (on a phone the toolbar has no room for its save state).
   const blockId = await page.locator("[data-ink-block]").first().getAttribute("data-ink-block");
   await expect
-    .poll(async () => Number(((await (await page.request.get(`/api/pages/${id}/ink`)).json()) as { versions: Record<string, number> }).versions[blockId!] || 0), { timeout: 15_000 })
+    .poll(async () => Number(z.looseObject({ versions: z.record(z.string(), z.number()) }).parse(await (await page.request.get(`/api/pages/${id}/ink`)).json()).versions[blockId!] || 0), { timeout: 15_000 })
     .toBeGreaterThanOrEqual(1);
   await page.keyboard.press("Escape");
   await expect(block).not.toHaveClass(/is-active/);

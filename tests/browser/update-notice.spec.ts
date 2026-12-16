@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -82,7 +83,7 @@ test("instance administrators see a newer release, its security notes and can pu
       await page.emulateMedia({ colorScheme: "light" });
     }
     // The request carried nothing about the instance.
-    const requests = readFileSync(`${data}.release-requests.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { url: string; headers: Record<string, string> });
+    const requests = readFileSync(`${data}.release-requests.jsonl`, "utf8").trim().split("\n").map((l) => z.looseObject({ url: z.string(), headers: z.record(z.string(), z.string()) }).parse(JSON.parse(l)));
     expect(requests.length).toBe(1);
     expect(requests[0].url).toBe("/repos/yannicschuller/flowplan/releases/latest");
     expect(requests[0].headers["user-agent"]).toBe("Flowplan");

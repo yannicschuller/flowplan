@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -27,7 +28,7 @@ async function setup(page: Page) {
       multipart: { pageId, file: { name, mimeType: "image/png", buffer: png } },
     });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()) as { id: string; url: string };
+    return z.looseObject({ id: z.string(), url: z.string() }).parse(await response.json());
   };
   const newPage = async (title: string) =>
     createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title }));

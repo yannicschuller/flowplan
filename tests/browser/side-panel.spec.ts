@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { samplePdf } from "../helpers/pdf";
@@ -74,7 +75,7 @@ async function setup(page: Page) {
       headers: { origin },
       multipart: { pageId, file: { name, mimeType: "application/pdf", buffer: samplePdf(lines) } },
     });
-    return (await uploaded.json()) as { id: string; url: string };
+    return z.looseObject({ id: z.string(), url: z.string() }).parse(await uploaded.json());
   };
   return { boot, command, create, upload };
 }

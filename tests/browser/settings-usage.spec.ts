@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -45,11 +46,11 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
   };
   const adminPage = await admin.newPage();
   await adminPage.request.post(`${origin}/api/auth/demo`, { headers: { origin } });
-  const before = (await (await adminPage.request.get(`${origin}/api/bootstrap`)).json()) as { user: { isAdmin?: boolean } };
+  const before = z.looseObject({ user: z.looseObject({ isAdmin: z.boolean().optional() }) }).parse(await (await adminPage.request.get(`${origin}/api/bootstrap`)).json());
   expect(before.user.isAdmin).toBe(true);
   const moreUrl = "https://billing.example.test/plans";
-  const stored = db.prepare("SELECT value FROM instance_settings WHERE key='moreLimitsUrl'").get() as { value: string } | undefined;
-  const previousMore = stored ? (JSON.parse(stored.value) as string) : "";
+  const stored = z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key='moreLimitsUrl'").get());
+  const previousMore = stored ? z.string().parse(JSON.parse(stored.value)) : "";
   await command(adminPage, { action: "admin.settings", settings: { moreLimitsUrl: moreUrl } });
   await command(adminPage, { action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: "http://127.0.0.1:9/v1", model: "usage-model", embeddingModel: "" } } });
   await command(adminPage, { action: "admin.aiQuotas", settings: { unit: "tokens", timeZone: "UTC", weekStart: "monday", warnAt: 80, workflowsCountInstance: true }, rules: [{ scope: "default", limits: { month: 1000 } }] });
@@ -82,7 +83,7 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await page.goto(`${origin}/#home`);
     await expect(page.locator(".sidebar, .workspace-switch").first()).toBeAttached({ timeout: 20_000 });
     await command(page, { action: "ai.settings", enabled: true });
-    const ws = (db.prepare("SELECT workspace_id FROM members WHERE user_id=? AND role='owner'").get(uid) as { workspace_id: string }).workspace_id;
+    const ws = z.looseObject({ workspace_id: z.string() }).parse(db.prepare("SELECT workspace_id FROM members WHERE user_id=? AND role='owner'").get(uid)).workspace_id;
     const pageId = randomUUID();
     db.prepare("INSERT INTO pages(id,workspace_id,title) VALUES(?,?,'Dateien')").run(pageId, ws);
     db.prepare("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,'video.mp4','video/mp4',?,?)").run(randomUUID(), pageId, Math.round(8.5 * 1024 * 1024), uid);

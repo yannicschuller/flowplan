@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -75,7 +76,7 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await setUpKeys(alice.page, "alice ihr langer satz");
   await create.getByRole("button", { name: "Bereich erstellen" }).click();
   await expect(create).toBeHidden();
-  const space = db.prepare("SELECT id,encrypted,visibility FROM spaces WHERE workspace_id=? AND name='Tresor'").get(workspace) as { id: string; encrypted: number; visibility: string };
+  const space = z.looseObject({ id: z.string(), encrypted: z.number(), visibility: z.string() }).parse(db.prepare("SELECT id,encrypted,visibility FROM spaces WHERE workspace_id=? AND name='Tresor'").get(workspace));
   expect(space.encrypted).toBe(1);
   expect(space.visibility).toBe("private");
   const created = await alice.page.request.post(`${origin}/api/command`, {
@@ -140,7 +141,7 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await alice.page.locator(".e2ee-toolbar input[type=file]").setInputFiles(join(process.cwd(), "tests/fixtures/scan.png"));
   await expect(alice.page.locator(".e2ee-file img")).toHaveAttribute("src", /^blob:/, { timeout: 15000 });
   await expect(bob.page.locator(".e2ee-file img")).toHaveAttribute("src", /^blob:/, { timeout: 15000 });
-  const stored = db.prepare("SELECT name,mime FROM files WHERE page_id=?").get(pageId) as { name: string; mime: string };
+  const stored = z.looseObject({ name: z.string(), mime: z.string() }).parse(db.prepare("SELECT name,mime FROM files WHERE page_id=?").get(pageId));
   expect(stored).toEqual({ name: "encrypted.bin", mime: "application/octet-stream" });
 
   // The server hands out no plaintext: page data is empty, exports refuse.
@@ -167,7 +168,7 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   expect(fakeUpload.status()).toBe(400);
 
   // Nothing readable in the database files.
-  const updates = db.prepare("SELECT count(*) n FROM e2ee_updates WHERE page_id=?").get(pageId) as { n: number };
+  const updates = z.looseObject({ n: z.number() }).parse(db.prepare("SELECT count(*) n FROM e2ee_updates WHERE page_id=?").get(pageId));
   expect(updates.n).toBeGreaterThan(0);
   db.exec("PRAGMA wal_checkpoint(PASSIVE)");
   for (const name of readdirSync(dir).filter((n) => n.startsWith("flowplan.sqlite")))
@@ -190,7 +191,7 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await newPage.getByRole("button", { name: "Seite erstellen" }).click();
   await expect(alice.page.locator(".page-title")).toHaveValue(secretTitle, { timeout: 15000 });
   await expect(alice.page.locator(".sidebar").getByText(secretTitle)).toBeVisible();
-  const titled = db.prepare("SELECT p.title,p.title_cipher FROM pages p JOIN spaces s ON s.id=p.space_id WHERE s.name='Notizen'").get() as { title: string; title_cipher: string };
+  const titled = z.looseObject({ title: z.string(), title_cipher: z.string() }).parse(db.prepare("SELECT p.title,p.title_cipher FROM pages p JOIN spaces s ON s.id=p.space_id WHERE s.name='Notizen'").get());
   expect(titled.title).toBe("Verschlüsselte Seite");
   expect(titled.title_cipher).toMatch(/^\{"v":1,"d":"/);
   expect(titled.title_cipher.includes(MARKER)).toBe(false);

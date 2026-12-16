@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // Issue #130: board and gallery cards show every visible property with a
@@ -79,7 +80,7 @@ test("a card's icon lines up with the title's first line and keeps a gap", async
   });
   const title = "Reorder report blocks and sections, and move blocks between sections";
   const row = await command({ action: "row.create", pageId: db.id, cells: { title, status: "Offen" } });
-  const rows = (await (await page.request.get(`/api/pages/${db.id}`)).json()).rows as { id: string; version: number }[];
+  const rows = z.array(z.looseObject({ id: z.string(), version: z.number() })).parse((await (await page.request.get(`/api/pages/${db.id}`)).json()).rows);
   const version = rows.find((r) => r.id === (row.id ?? row.row?.id))!.version;
   await command({ action: "row.appearance", pageId: db.id, rowId: row.id ?? row.row?.id, version, icon: "icon:Rocket:#337ea9" });
   await page.goto(`/#page=${db.id}`);

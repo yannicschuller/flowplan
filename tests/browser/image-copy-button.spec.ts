@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
@@ -30,7 +31,7 @@ async function imagePage(page: import("@playwright/test").Page) {
   const png = Buffer.from(b64, "base64");
   const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name: "foto.png", mimeType: "image/png", buffer: png } } });
   expect(upload.ok(), await upload.text()).toBe(true);
-  return { pageId, src: (await upload.json()).url as string };
+  return { pageId, src: z.string().parse((await upload.json()).url) };
 }
 
 fixedToolbarTest("the toolbar copies the selected image as PNG", async ({ page, baseURL }) => {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
@@ -25,7 +26,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const messages = (body.messages || []) as { role: string; content: string }[];
+      const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []);
       mock.prompts.push({ system: messages.find((m) => m.role === "system")?.content || "", user: messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n") });
       const answer = '{"titles":["„Rechnung Stadtwerke Musterstadt Dezember 2026.“","Stromrechnung November 2026","Stadtwerke Musterstadt Rechnung 4711"]}';
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -57,7 +58,7 @@ async function setup(page: Page, mock: Mock, title: string) {
   await command({ action: "document.sync", pageId: created.id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
   return { pageId: createdResult(created).id };
 }
-const titleOf = async (page: Page, pageId: string) => (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.title as string;
+const titleOf = async (page: Page, pageId: string) => z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).page.title);
 // Requests to the title endpoint, to show that the chip alone sends nothing.
 function watchTitles(page: Page) {
   const sent: string[] = [];

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
@@ -45,7 +46,7 @@ test("cancelling a member's removal shows their role again", async ({ page }, in
     expect(db.prepare("SELECT role FROM members WHERE workspace_id=? AND user_id=?").get(boot.workspace.id, uid)).toEqual({ role: "editor" });
     // A real change still goes through.
     await role.selectOption("viewer");
-    await expect.poll(() => (db.prepare("SELECT role FROM members WHERE workspace_id=? AND user_id=?").get(boot.workspace.id, uid) as { role: string }).role).toBe("viewer");
+    await expect.poll(() => z.looseObject({ role: z.string() }).parse(db.prepare("SELECT role FROM members WHERE workspace_id=? AND user_id=?").get(boot.workspace.id, uid)).role).toBe("viewer");
     await expect(shown).toHaveText("Ansehen");
     expect(errors).toEqual([]);
   } finally {

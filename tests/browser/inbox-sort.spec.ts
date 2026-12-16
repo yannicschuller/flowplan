@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { DatabaseSync } from "node:sqlite";
@@ -22,10 +23,10 @@ const sqlite = () => {
   db.exec("PRAGMA busy_timeout=5000;");
   return db;
 };
-const read = <T>(query: string, ...args: string[]) => {
+const read = <T extends z.ZodType>(schema: T, query: string, ...args: string[]) => {
   const db = sqlite();
   try {
-    return db.prepare(query).get(...args) as T | undefined;
+    return schema.optional().parse(db.prepare(query).get(...args));
   } finally {
     db.close();
   }
@@ -76,10 +77,10 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
     const projects = createdResult(await command({ action: "page.create", workspaceId, spaceId, title: `Projekte ${tag}`, kind: "document" })).id;
     await command({ action: "capture.target", workspaceId, pageId: inbox });
     await command({ action: "inbox.rules", workspaceId, rules: [{ id: "r1", field: "title", contains: "rechnung", target: `page:${finance}` }] });
-    const bill = (await command({ action: "capture.record", pageId: inbox, title: "Stromrechnung März", text: "Bis Freitag zahlen" })).rowId as string;
-    const idea = (await command({ action: "capture.record", pageId: inbox, title: "Idee Startseite", text: "Neues Bild oben" })).rowId as string;
-    const old = (await command({ action: "capture.record", pageId: inbox, title: "Alter Zettel" })).rowId as string;
-    const where = (rowId: string) => read<{ page_id: string }>("SELECT page_id FROM rows WHERE id=?", rowId)?.page_id ?? null;
+    const bill = z.string().parse((await command({ action: "capture.record", pageId: inbox, title: "Stromrechnung März", text: "Bis Freitag zahlen" })).rowId);
+    const idea = z.string().parse((await command({ action: "capture.record", pageId: inbox, title: "Idee Startseite", text: "Neues Bild oben" })).rowId);
+    const old = z.string().parse((await command({ action: "capture.record", pageId: inbox, title: "Alter Zettel" })).rowId);
+    const where = (rowId: string) => read(z.object({ page_id: z.string() }), "SELECT page_id FROM rows WHERE id=?", rowId)?.page_id ?? null;
 
     await page.goto(`/#page=${inbox}`);
     const sort = page.getByRole("button", { name: "Eingang sortieren" });
@@ -114,7 +115,7 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
     await dialog.getByRole("button", { name: "Einsortieren" }).click();
     // Under this run's project: the title alone also finds the page of a
     // retry or of the other project (desktop/mobile) in the same database.
-    await expect.poll(() => read<{ n: number }>("SELECT count(*) AS n FROM pages WHERE parent_id=? AND title=? AND deleted_at IS NULL", projects, "Idee Startseite")?.n).toBe(1);
+    await expect.poll(() => read(z.object({ n: z.number() }), "SELECT count(*) AS n FROM pages WHERE parent_id=? AND title=? AND deleted_at IS NULL", projects, "Idee Startseite")?.n).toBe(1);
     expect(where(idea)).toBeNull();
 
     // Skip: the round ends, the skipped item comes back on request.

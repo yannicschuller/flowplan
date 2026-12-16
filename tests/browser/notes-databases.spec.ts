@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // Databases as note collections (issues #26, #27, #28): the kind on
@@ -47,7 +48,7 @@ test("databases for notes: kind on creation, capture, share and Markdown import"
   await capture.getByRole("button", { name: "Erfassen" }).click();
   await expect(capture).toHaveCount(0);
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: { title: string } }[]).map((r) => r.cells.title))
+    .poll(async () => z.array(z.looseObject({ cells: z.looseObject({ title: z.string() }) })).parse((await (await page.request.get(`/api/pages/${database}`)).json()).rows).map((r) => r.cells.title))
     .toContain(`Idee ${stamp}`);
   const targets = await (await page.request.get(`/api/capture?workspace=${schema.page.workspace_id}`)).json();
   expect(targets.default).toBe(database);
@@ -105,7 +106,7 @@ test("a page moves into a database; records and databases export from their menu
   await page.goto(`/#page=${guide}`);
   await page.locator(".ProseMirror").first().click();
   await page.keyboard.type("Schritt eins.");
-  await expect.poll(async () => (await (await page.request.get(`/api/pages/${guide}`)).json()).html as string, { timeout: 15000 }).toContain("Schritt eins");
+  await expect.poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${guide}`)).json()).html), { timeout: 15000 }).toContain("Schritt eins");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "In Datenbank verschieben …" }).click();
   const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });

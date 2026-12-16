@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { bootstrapId } from "../helpers/bootstrap-result";
 
@@ -94,7 +95,7 @@ test("a search unfolds the groups with hits; clearing it restores the stored fol
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId = z.string().parse(boot.workspace.id);
   await command(page, { action: "task.target", workspaceId, databaseId: null });
   const word = `Suchfalte${Date.now()}${info.project.name.replace(/[^a-z]/gi, "")}`;
   const today = new Date().toISOString().slice(0, 10);

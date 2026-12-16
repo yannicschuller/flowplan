@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ test("a published page asks before a link leaves for another site", async ({ pag
   );
   d.close();
   await command({ action: "page.publish", pageId: created.id, enabled: true, includeChildren: true });
-  const token = (await (await page.request.get(`/api/pages/${created.id}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${created.id}`)).json()).page.public_token);
 
   const visitorContext = await browser.newContext({ locale: "de-DE" });
   const visitor = await visitorContext.newPage();

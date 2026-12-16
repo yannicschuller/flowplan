@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { bootstrapId } from "../helpers/bootstrap-result";
@@ -58,7 +59,7 @@ test("a query block from the slash menu shows matching pages, live and after a r
   await expect(results).toContainText(`${mark} Beta`, { timeout: 30_000 });
   // The settings are saved in the document.
   await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${host}`)).json()).html as string, { timeout: 20_000 })
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${host}`)).json()).html), { timeout: 20_000 })
     .toContain("data-query-block");
   await page.reload();
   const again = page.getByLabel("Dokumentinhalt", { exact: true }).locator(".query-block");
@@ -102,7 +103,7 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   // Ticked off in its document: My tasks lists it as done.
   await expect
     .poll(async () => {
-      const tasks = (await (await page.request.get(`/api/tasks?workspace=${workspaceId}&done=1`)).json()).tasks as { text: string; checked: boolean }[];
+      const tasks = z.array(z.looseObject({ text: z.string(), checked: z.boolean() })).parse((await (await page.request.get(`/api/tasks?workspace=${workspaceId}&done=1`)).json()).tasks);
       return tasks.find((t) => t.text === text)?.checked;
     }, { timeout: 20_000 })
     .toBe(true);

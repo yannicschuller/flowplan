@@ -1,3 +1,5 @@
+import type { Editor } from "@tiptap/core";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -12,7 +14,6 @@ import { bootstrapId } from "../helpers/bootstrap-result";
 // signal). An embed of a page the reader may not read shows "Kein Zugriff".
 // On phones too.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-type Tiptap = { commands: { insertContent: (html: string) => boolean; focus: (at: string) => boolean } };
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -30,12 +31,13 @@ async function setup(page: Page) {
 // Content added at the end of the document open in `page`.
 async function append(page: Page, html: string) {
   await page.evaluate((content) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: Tiptap };
+    const dom: (HTMLElement & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.focus("end");
     dom.editor.commands.insertContent(content);
   }, html);
 }
-const storedHtml = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).html as string;
+const storedHtml = async (page: Page, id: string) => z.string().parse((await (await page.request.get(`/api/pages/${id}`)).json()).html);
 
 test("an embed from the slash menu shows a section; ![[Title]] embeds a page that follows its source live", async ({ page }, info) => {
   const errors: string[] = [];
@@ -83,7 +85,7 @@ test("an embed from the slash menu shows a section; ![[Title]] embeds a page tha
   await expect(body.locator("[contenteditable='true']")).toHaveCount(0);
 
   // "![[Title]]" alone on a line: the whole page.
-  await page.evaluate(() => (document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: Tiptap }).editor.commands.focus("end"));
+  await page.locator(".page-layout .ProseMirror").evaluate((dom: HTMLElement & { editor: Editor }) => dom.editor.commands.focus("end"));
   // The editor takes the focus in the next frame.
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".ProseMirror"))).toBe(true);
   await page.waitForTimeout(200);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // #778: Settings → Besprechungen → "Sprachen der Besprechungen" – a
@@ -8,7 +9,7 @@ test("the workspace's meeting languages are chosen, saved and kept", async ({ pa
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const stored = async () => ((await (await page.request.get(`/api/meetings/settings?workspaceId=${boot.workspace.id}`)).json()) as { languages: string[] }).languages;
+  const stored = async () => z.looseObject({ languages: z.array(z.string()) }).parse(await (await page.request.get(`/api/meetings/settings?workspaceId=${boot.workspace.id}`)).json()).languages;
   // Start from none chosen (today's behaviour).
   await page.request.post("/api/meetings/settings", { headers: { origin }, data: { workspaceId: boot.workspace.id, settings: { languages: [] } } });
 
@@ -25,7 +26,7 @@ test("the workspace's meeting languages are chosen, saved and kept", async ({ pa
   await spanish.check();
   await expect.poll(stored).toEqual(["es"]);
   // Exactly one: the speech recognition is told it as well (where it is set up).
-  const { transcription } = (await (await page.request.get(`/api/meetings/settings?workspaceId=${boot.workspace.id}`)).json()) as { transcription: boolean };
+  const { transcription } = z.looseObject({ transcription: z.boolean() }).parse(await (await page.request.get(`/api/meetings/settings?workspaceId=${boot.workspace.id}`)).json());
   await expect(group.getByText(/Spracherkennung/)).toHaveCount(transcription ? 1 : 0);
   await french.check();
   await english.check();

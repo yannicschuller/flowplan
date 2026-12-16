@@ -13,14 +13,19 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 test("a placeholder picked with the mouse while scroll methods return a Promise", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
   await context.addInitScript(() => {
-    for (const name of ["scrollIntoView", "scrollTo", "scrollBy"] as const) {
-      const own = Element.prototype[name] as (...args: unknown[]) => void;
-      Object.assign(Element.prototype, {
-        [name]: function (this: Element, ...args: unknown[]) {
-          own.apply(this, args);
-          return Promise.resolve();
-        },
-      });
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (options) {
+      scrollIntoView.call(this, options);
+      return Promise.resolve();
+    };
+    for (const name of ["scrollTo", "scrollBy"] as const) {
+      const scroll = Element.prototype[name];
+      Element.prototype[name] = function (...args: [options?: ScrollToOptions] | [x: number, y: number]) {
+        const invoke = scroll.bind(this);
+        if (args.length === 2) invoke(args[0], args[1]);
+        else invoke(args[0]);
+        return Promise.resolve();
+      };
     }
   });
   const errors: string[] = [];
@@ -37,7 +42,10 @@ test("a placeholder picked with the mouse while scroll methods return a Promise"
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
   const workflow = createdResult(await command({ action: "page.create", ...where, title: "Platzhalter 182", kind: "workflow" })).id;
   await page.goto(`/#page=${workflow}`);
-  expect(await page.evaluate(() => (document.body.scrollIntoView({ block: "nearest" }) as unknown) instanceof Promise)).toBe(true);
+  expect(await page.evaluate(() => {
+    const result: unknown = document.body.scrollIntoView({ block: "nearest" });
+    return result instanceof Promise;
+  })).toBe(true);
   const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
   if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 

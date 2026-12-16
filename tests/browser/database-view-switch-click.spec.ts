@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // Switching database views cross-fades (#338, modules/screens/ui/database-view.tsx,
@@ -35,7 +36,7 @@ async function fixture(page: Page) {
     ],
   });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Einkaufen", done: false } });
-  const done = async () => ((await (await page.request.get(`/api/pages/${db.id}`)).json()).rows.find((r: { id: string }) => r.id === row.id).cells.done as boolean) ?? false;
+  const done = async () => z.boolean().nullish().parse((await (await page.request.get(`/api/pages/${db.id}`)).json()).rows.find((r: { id: string }) => r.id === row.id).cells.done) ?? false;
   return { db, row, done, command };
 }
 
@@ -66,7 +67,7 @@ for (const motion of ["full", "reduced"] as const)
           () => {
             w.pressedAt = performance.now();
             // Whether the cross-fade still runs when the press arrives.
-            w.fadingAtPress = document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"));
+            w.fadingAtPress = document.getAnimations().some((a) => (a.effect instanceof KeyframeEffect ? a.effect.pseudoElement : null)?.startsWith("::view-transition"));
           },
           true,
         );
@@ -76,7 +77,7 @@ for (const motion of ["full", "reduced"] as const)
         (id) => {
           const box = document.querySelector(`tr[data-row-id="${id}"] > td:nth-child(3)`)?.getBoundingClientRect();
           // Whether the cross-fade runs: its animations are on the ::view-transition pseudo-elements.
-          const fading = document.getAnimations().some((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"));
+          const fading = document.getAnimations().some((a) => (a.effect instanceof KeyframeEffect ? a.effect.pseudoElement : null)?.startsWith("::view-transition"));
           return box && box.width > 0 ? { x: box.x + box.width / 2, y: box.y + box.height / 2, at: performance.now(), fading } : null;
         },
         row.id,

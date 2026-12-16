@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
 
@@ -98,7 +99,7 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
   expect(await source()).toContain("Erste Fassung");
   expect(await source()).not.toMatch(/onload|<script|tracker\.example/);
   await expect.poll(async () => (await f.read()).html, { timeout: 20_000 }).toContain("erste");
-  const stored = (await f.read()).html as string;
+  const stored = z.string().parse((await f.read()).html);
   expect(stored).toContain("data-drawio-svg=");
   expect(stored).not.toMatch(/pwned|tracker\.example/);
 
@@ -132,7 +133,7 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
   await expect(block).toHaveCount(0);
   await expect.poll(async () => (await f.read()).html, { timeout: 20_000 }).not.toContain("data-drawio");
   expect(tracked).toEqual([]);
-  expect(await page.evaluate(() => (window as { pwned?: number }).pwned)).toBeUndefined();
+  expect(await page.evaluate(() => "pwned" in window ? window.pwned : undefined)).toBeUndefined();
   expect(errors).toEqual([]);
 });
 
@@ -271,9 +272,9 @@ test("the Diagramm-Seite template creates a full-width page with a diagram and o
   await expect(blocks).toHaveAttribute("data-drawio-state", "ready");
   const shown = /page=([^&]+)/.exec(page.url())![1];
   const read = async () => (await page.request.get(`/api/pages/${shown}`)).json();
-  await expect.poll(async () => ((await read()).html as string).match(/data-drawio=/g)?.length, { timeout: 20_000 }).toBe(1);
+  await expect.poll(async () => z.string().parse((await read()).html).match(/data-drawio=/g)?.length, { timeout: 20_000 }).toBe(1);
   // Saved shortly after (at most once a second while alone, #515).
-  await expect.poll(async () => (await read()).html as string, { timeout: 10_000 }).toContain("erste");
+  await expect.poll(async () => z.string().parse((await read()).html), { timeout: 10_000 }).toContain("erste");
   expect((await read()).page.full_width).toBe(1);
   expect((await read()).page.title).toBe(title);
   // Opening the page again does not open draw.io again.

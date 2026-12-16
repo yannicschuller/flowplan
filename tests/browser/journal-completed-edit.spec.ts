@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -41,7 +42,7 @@ test("a done task reworded in the editor stays under â€œAn diesem Tag erledigtâ€
   await item.locator("> label input").click();
   await expect(item).toHaveAttribute("data-checked", "true");
   const completed = async () =>
-    ((await (await page.request.get(`/api/journals/${dayId}/completed?zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}&mine=0`)).json()) as { items: { title: string }[] }).items.map(
+    z.looseObject({ items: z.array(z.looseObject({ title: z.string() })) }).parse(await (await page.request.get(`/api/journals/${dayId}/completed?zone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}&mine=0`)).json()).items.map(
       (i) => i.title,
     );
   await expect.poll(completed, { timeout: 15_000 }).toContain(`Angebot ${stamp}`);

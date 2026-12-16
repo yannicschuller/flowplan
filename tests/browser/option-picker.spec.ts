@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -37,8 +39,8 @@ async function setup(page: Page, title: string, initial: Record<string, JsonValu
   });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Birnen", ...initial } });
   const data = async () => read(db.id);
-  const cells = async () => ((await data()).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === row.id)?.cells ?? {};
-  const options = async (field: string) => ((await data()).database.fields as { id: string; options?: string[] }[]).find((f) => f.id === field)?.options;
+  const cells = async () => z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse((await data()).rows).find((r) => r.id === row.id)?.cells ?? {};
+  const options = async (field: string) => z.array(z.looseObject({ id: z.string(), options: z.array(z.string()).optional() })).parse((await data()).database.fields).find((f) => f.id === field)?.options;
   return { origin, boot, db, row, command, cells, options };
 }
 
@@ -74,7 +76,7 @@ test("select cells: type to filter, Enter picks, a new option is created and set
   // Typing filters; without an exact match it offers to create.
   await page.keyboard.type("ARB");
   await expect(list.getByRole("option")).toHaveText(["In Arbeit", "„ARB“ anlegen"]);
-  await expect(search).toHaveAttribute("aria-activedescendant", await list.getByRole("option").first().getAttribute("id") as string);
+  await expect(search).toHaveAttribute("aria-activedescendant", z.string().parse(await list.getByRole("option").first().getAttribute("id")));
   await page.keyboard.press("Enter");
   await expect(search).toBeHidden();
   await expect.poll(async () => (await cells()).status).toBe("In Arbeit");

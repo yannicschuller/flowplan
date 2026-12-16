@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // Toggle blocks open and close in edit mode (#137): the arrow (mouse, touch,
@@ -62,7 +63,7 @@ test("toggles collapse and expand in edit mode, keep their content and their tit
   await page.keyboard.type(" Infos");
   await expect(title).toHaveText("Mehr Infos");
   expect(await isOpen()).toBe(true);
-  await expect.poll(async () => (await f.read()).html as string, { timeout: 15_000 }).toContain("<summary>Mehr Infos</summary>");
+  await expect.poll(async () => z.string().parse((await f.read()).html), { timeout: 15_000 }).toContain("<summary>Mehr Infos</summary>");
 
   if (info.project.name === "desktop") {
     // Keyboard: ⌘⌥↵ inside closes, the caret goes to the title; the same
@@ -104,7 +105,7 @@ test("toggles collapse and expand in edit mode, keep their content and their tit
   // Closed or open is not stored: the stored HTML stays a plain open toggle
   // with all its content.
   await expect
-    .poll(async () => (await f.read()).html as string, { timeout: 15_000 })
+    .poll(async () => z.string().parse((await f.read()).html), { timeout: 15_000 })
     .toMatch(/<details[^>]* open="true"[^>]*><summary>Mehr Infos<\/summary><div><p[^>]*>(Neu: )?Geheim<\/p><p[^>]*>Zweite Zeile<\/p><\/div><\/details>/);
   // Reading mode: the whole title line opens and closes, nothing is edited.
   if (info.project.name === "desktop") {

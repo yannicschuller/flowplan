@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
@@ -39,7 +40,7 @@ async function setup(page: Page, name: string, title: Record<string, JsonValue |
     fields: [{ ...data.database.fields[0], ...title }, ...data.database.fields.slice(1)],
     views: data.database.views,
   });
-  const titleId = data.database.fields[0].id as string;
+  const titleId = z.string().parse(data.database.fields[0].id);
   const titles = async () => (await read()).rows.map((r: { cells: Record<string, JsonValue | undefined> }) => r.cells[titleId] ?? null);
   await page.goto(`/#page=${db.id}`);
   await expect(page.getByRole("button", { name: "Neue Zeile" })).toBeVisible({ timeout: 30_000 });

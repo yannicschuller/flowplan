@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dxfPlan, fakeDwg } from "../helpers/drawing.fixture";
@@ -52,7 +53,7 @@ test("DXF and DWG drawings open the drawing viewer: layers, fit, measuring, pape
       multipart: { pageId: p.id, file: { name, mimeType: "application/octet-stream", buffer } },
     });
     expect(response.ok()).toBe(true);
-    return (await response.json()) as { url: string; mime: string };
+    return z.looseObject({ url: z.string(), mime: z.string() }).parse(await response.json());
   };
   const dxf = await upload("Grundriss.dxf", Buffer.from(dxfPlan()));
   const dwg = await upload("Altbau.dwg", fakeDwg("AC1032"));

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -50,7 +51,7 @@ async function deck(page: Page, title: string, space?: "private") {
 test("a published deck: browse, practise in the browser only, delete the progress", async ({ page, browser }, info) => {
   const { command, pageId } = await deck(page, `Spanisch ${info.project.name} ${Date.now()}`);
   await command({ action: "page.publish", pageId, enabled: true });
-  const token = (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token);
 
   // A signed-in member is offered the deck in Flowplan.
   await page.goto(`/share/${token}`);
@@ -173,7 +174,7 @@ test("\"In K-Note lernen\" starts the session of the view with the person's own 
   const title = `Lernlink ${info.project.name} ${Date.now()}`;
   const { command, pageId } = await deck(page, title);
   await command({ action: "page.publish", pageId, enabled: true });
-  const token = (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`/share/${token}`);
@@ -207,7 +208,7 @@ test("\"In K-Note lernen\" starts the session of the view with the person's own 
 test("\"In K-Note lernen\" needs read access: no link and no session for a member outside the deck's space", async ({ page, browser }, info) => {
   const { command, pageId, boot } = await deck(page, `Privat ${info.project.name} ${Date.now()}`, "private");
   await command({ action: "page.publish", pageId, enabled: true });
-  const token = (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token);
   await page.goto(`/share/${token}`);
   const href = (await page.getByRole("link", { name: "In K-Note lernen" }).getAttribute("href"))!;
   // Another member of the workspace, outside the private space.
@@ -241,7 +242,7 @@ test("\"In K-Note lernen\" needs read access: no link and no session for a membe
 test("without JavaScript a card turns with <details>", async ({ page, browser }, info) => {
   const { command, pageId } = await deck(page, `Ohne Skript ${info.project.name} ${Date.now()}`);
   await command({ action: "page.publish", pageId, enabled: true });
-  const token = (await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).page.public_token);
   const context = await contextFor(browser, info, { javaScriptEnabled: false });
   try {
     const visitor = await context.newPage();

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // Callouts in the five kinds of GitHub alerts (issue #24): inserted with "/",
@@ -34,7 +35,7 @@ test("callouts come as note, tip, important, warning and caution", async ({ page
   await page.screenshot({ path: "test-results/callouts.png" });
   // Stored with the kind.
   await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${id}`)).json()).html as string, { timeout: 15_000 })
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${id}`)).json()).html), { timeout: 15_000 })
     .toContain('data-callout="tip"');
   expect(errors).toEqual([]);
 });

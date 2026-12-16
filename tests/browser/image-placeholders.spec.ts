@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,7 +30,7 @@ async function setup(page: Page) {
       multipart: { pageId, file: { name: "landschaft.jpg", mimeType: "image/jpeg", buffer: landscape } },
     });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()) as { id: string; url: string; placeholder?: { w: number; h: number; hash?: string } };
+    return z.looseObject({ id: z.string(), url: z.string(), placeholder: z.looseObject({ w: z.number(), h: z.number(), hash: z.string().optional() }).optional() }).parse(await response.json());
   };
   return { boot, command, upload };
 }
@@ -70,7 +71,7 @@ test("a document image holds its size with the blurred placeholder, then fades i
   await page.keyboard.press("End");
   const uploaded = page.waitForResponse((r) => r.url().endsWith("/api/upload"));
   await page.locator(".editor-wrapper input[type=file]").first().setInputFiles({ name: "Landschaft", mimeType: "image/jpeg", buffer: landscape });
-  const file = (await (await uploaded).json()) as { id: string; url: string; placeholder?: { w: number; h: number; hash?: string } };
+  const file = z.looseObject({ id: z.string(), url: z.string(), placeholder: z.looseObject({ w: z.number(), h: z.number(), hash: z.string().optional() }).optional() }).parse(await (await uploaded).json());
   // The upload answers with size and hash.
   expect(file.placeholder?.w).toBe(900);
   expect(file.placeholder?.h).toBe(600);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { join } from "node:path";
 import { boardDraw, boardInsert, boardModeration, boardView } from "./whiteboard-ui";
 import { test, expect, type Page } from "@playwright/test";
@@ -25,7 +26,7 @@ async function setup(page: Page, title: string) {
 }
 const items = async (page: Page, id: string) => {
   const data = await (await page.request.get(`/api/pages/${id}`)).json();
-  return data.html as string;
+  return z.string().parse(data.html);
 };
 
 test("whiteboards hold notes, shapes and connectors that persist", async ({

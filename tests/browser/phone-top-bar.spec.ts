@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { openPageMenu } from "./page-top-bar";
 
@@ -44,7 +45,7 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await star.click();
   await expect(star).toHaveAttribute("aria-checked", "true");
   await expect
-    .poll(async () => (await (await page.request.get("/api/bootstrap")).json()).favorites as string[])
+    .poll(async () => z.array(z.string()).parse((await (await page.request.get("/api/bootstrap")).json()).favorites))
     .toContain(pageId);
   const bell = menu.getByRole("menuitemcheckbox", { name: "Folgen", exact: true });
   await expect(bell).toHaveAttribute("aria-checked", "true");

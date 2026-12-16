@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // A collection with more than 500 matches (#270): the first 500 show, "Mehr
@@ -16,7 +17,7 @@ test("Mehr laden reaches every match of a large collection", async ({ page }, te
   };
   const tag = `Massen${testInfo.project.name}${Date.now()}`;
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Belege ${tag}`, kind: "database" });
-  const titleField = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.fields[0].id as string;
+  const titleField = z.string().parse((await (await page.request.get(`/api/pages/${db.id}`)).json()).database.fields[0].id);
   const COUNT = 523;
   let next = 0;
   await Promise.all(

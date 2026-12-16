@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { formProof } from "./form-proof";
 import { openView } from "./database-controls";
@@ -25,7 +26,7 @@ test("anonymous forms: proof-of-work in the background, honeypot, minimum time a
   const initial = await read();
   await command({ action: "database.update", pageId: db.id, version: initial.database.version, fields: [{ id: "title", name: "Name", type: "text" }, { id: "idea", name: "Idee", type: "text" }], views: initial.database.views });
   await command({ action: "form.update", pageId: db.id, enabled: true, internal: false, anonymous: true });
-  const token = (await read()).form.token as string;
+  const token = z.string().parse((await read()).form.token);
 
   // A visitor fills in the form; the challenge is fetched and solved while
   // they type, the answer carries the solution.
@@ -49,7 +50,7 @@ test("anonymous forms: proof-of-work in the background, honeypot, minimum time a
   await form.getByRole("textbox", { name: "Idee", exact: true }).fill("Dunkler Modus für Formulare");
   const sent = form.waitForRequest((r) => r.url().endsWith(`/api/forms/${token}`) && r.method() === "POST");
   await form.getByRole("button", { name: "Antwort senden", exact: true }).click();
-  const body = (await sent).postDataJSON() as { proof?: { challenge: string; nonce: string }; honeypot?: string };
+  const body = z.looseObject({ proof: z.looseObject({ challenge: z.string(), nonce: z.string() }).optional(), honeypot: z.string().optional() }).parse((await sent).postDataJSON());
   expect(body.proof?.challenge).toBeTruthy();
   expect(body.proof?.nonce).toMatch(/^[0-9a-z]+$/);
   expect(body.honeypot).toBe("");

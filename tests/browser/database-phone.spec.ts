@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
@@ -53,7 +55,7 @@ async function fixture(page: Page) {
       ids.push((await command({ action: "row.create", pageId: p.id, cells: { title, status, due: "2026-12-10", notes: "lang" } })).id);
     return { id: createdResult(p).id, rows: ids };
   };
-  const cells = async (db: string, row: string) => ((await read(db)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === row)?.cells;
+  const cells = async (db: string, row: string) => z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse((await read(db)).rows).find((r) => r.id === row)?.cells;
   return { command, database, read, cells };
 }
 
@@ -248,7 +250,7 @@ test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, i
   await menu.getByRole("button", { name: "Eintrag löschen" }).tap();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".phone-card")).toHaveCount(2);
-  await expect.poll(async () => ((await read(db.id)).rows as { id: string }[]).some((r) => r.id === db.rows[1])).toBe(false);
+  await expect.poll(async () => z.array(z.looseObject({ id: z.string() })).parse((await read(db.id)).rows).some((r) => r.id === db.rows[1])).toBe(false);
 });
 
 test("a swipe to the right completes a card; undo takes it back", async ({ page }, info) => {
@@ -293,7 +295,7 @@ test("quick add: save and next, with the view's filter", async ({ page }, info) 
   await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator(".phone-card")).toHaveCount(4);
-  const rows = (await read(db.id)).rows as { cells: Record<string, JsonValue | undefined> }[];
+  const rows = z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await read(db.id)).rows);
   expect(rows.filter((r) => ["Brot kaufen", "Milch holen"].includes(String(r.cells.title))).map((r) => r.cells.status)).toEqual(["Offen", "Offen"]);
 });
 

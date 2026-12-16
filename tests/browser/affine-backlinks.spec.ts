@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // #167: the AFFiNE import preview offers "Dokumente mit genau einem Verweis
@@ -50,7 +51,7 @@ test("the AFFiNE preview counts documents with one link to them; switched off th
   await wizard.getByRole("button", { name: "Öffnen" }).click({ timeout: 30000 });
   await expect(page).toHaveURL(/#page=/, { timeout: 30000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const byTitle = (title: string) => boot.pages.find((p: { title: string }) => p.title === title) as { id: string; parent_id: string | null };
+  const byTitle = (title: string) => z.looseObject({ id: z.string(), parent_id: z.string().nullable() }).parse(boot.pages.find((p: { title: string }) => p.title === title));
   // Off: all four next to each other (four documents at the top, no wrapper).
   const parents = new Set(Object.values(names).map((title) => byTitle(title).parent_id));
   expect(parents.size).toBe(1);

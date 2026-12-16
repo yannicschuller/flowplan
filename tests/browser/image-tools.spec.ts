@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -27,7 +28,7 @@ async function imagePage(page: Page, color: string) {
   const png = await picture(color);
   const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name: "foto.png", mimeType: "image/png", buffer: png } } });
   expect(upload.ok(), await upload.text()).toBe(true);
-  const src = (await upload.json()).url as string;
+  const src = z.string().parse((await upload.json()).url);
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${pageId}`)).json()).generation;
   const sync = await page.request.post("/api/command", {

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -36,7 +37,7 @@ test("directory groups: add and remove in a person's details, and the members di
   await context.addCookies([{ name: "flowplan_session", value: adminSession.token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  const scimId = () => (db.prepare("SELECT id FROM scim_groups WHERE display_name=?").get(group) as { id: string } | undefined)?.id;
+  const scimId = () => z.looseObject({ id: z.string() }).optional().parse(db.prepare("SELECT id FROM scim_groups WHERE display_name=?").get(group))?.id;
   try {
     await page.goto(`${origin}/#settings/instance/users`);
     await page.getByRole("searchbox", { name: "Benutzer suchen" }).fill(name);

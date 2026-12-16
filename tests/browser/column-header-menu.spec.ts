@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // #796: a table column's header has a menu – right click, Shift+F10 / the
@@ -34,7 +35,7 @@ async function setup(page: Page, title: string) {
   });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Beta", short: "ab", long: LONG } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Alpha", short: "x", long: "kurz" } });
-  const view = async () => (await read()).database.views[0] as { sorts: { field: string; direction: string }[]; hiddenFields?: string[]; columnWidths?: Record<string, number> };
+  const view = async () => z.looseObject({ sorts: z.array(z.looseObject({ field: z.string(), direction: z.string() })), hiddenFields: z.array(z.string()).optional(), columnWidths: z.record(z.string(), z.number()).optional() }).parse((await read()).database.views[0]);
   return { db, view, command };
 }
 

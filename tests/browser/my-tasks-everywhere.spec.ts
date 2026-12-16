@@ -1,3 +1,4 @@
+import { z } from "zod";
 // My tasks → "Alle Arbeitsbereiche" and the board (#564,
 // modules/tasks/ui/my-tasks.tsx, modules/tasks/ui/my-tasks-board.tsx).
 import { test, expect, type Page } from "@playwright/test";
@@ -95,7 +96,7 @@ test("Board: a card dragged or moved with “Verschieben nach …” gets the co
   const text = `Fassade planen ${stamp}`;
   await command({ action: "page.import", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Fassade ${stamp}`, content: taskPage(boot, text, "2020-01-01"), format: "html" });
   const dueOnServer = async () =>
-    ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { text: string; due: string | null }[]).find((t) => t.text.startsWith(text))?.due;
+    z.array(z.looseObject({ text: z.string(), due: z.string().nullable() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks).find((t) => t.text.startsWith(text))?.due;
 
   await page.goto("/#tasks");
   await page.locator(".my-tasks-layout label", { hasText: "Board" }).click();

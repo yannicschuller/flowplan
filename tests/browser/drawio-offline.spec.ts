@@ -1,4 +1,5 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // The draw.io Flowplan ships (#454): the real draw.io from /drawio/<version>/
@@ -113,10 +114,10 @@ fixedToolbarTest("the shipped draw.io edits a diagram on Flowplan's origin, also
   // The warm-up holds about what draw.io needs to start, not the whole copy.
   expect((await kept()).length).toBeLessThan(30);
   // The app's own files, as the offline copy stores them (modules/offline/ui/offline.ts storeApp).
-  await page.evaluate(async () => {
-    const assets = (await (await fetch("/api/offline/assets")).json()) as { files: { path: string }[] };
-    for (const file of assets.files) await Promise.allSettled([fetch(file.path)]);
-  });
+  const assets = z.object({ files: z.array(z.object({ path: z.string() })) }).parse(await page.evaluate(async () => (await fetch("/api/offline/assets")).json()));
+  await page.evaluate(async (files) => {
+    for (const file of files) await Promise.allSettled([fetch(file.path)]);
+  }, assets.files);
 
   // Without a connection (aborting cuts the service worker's own requests
   // as well, and routing switches the HTTP cache off).

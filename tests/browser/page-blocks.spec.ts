@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { createdResult } from "../helpers/created-result";
@@ -69,9 +70,9 @@ test("table of contents, sub-pages, recently updated and a status badge from the
 
   // Saved: the stored document holds the blocks and the badge, not the lists.
   await expect
-    .poll(async () => (await (await page.request.get(`/api/pages/${host}`)).json()).html as string, { timeout: 15_000 })
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${host}`)).json()).html), { timeout: 15_000 })
     .toMatch(/data-toc-block="3"[\s\S]*data-sub-pages=[\s\S]*data-recent-pages=[\s\S]*data-status-badge="green"[^>]*>Fertig</);
-  const html = (await (await page.request.get(`/api/pages/${host}`)).json()).html as string;
+  const html = z.string().parse((await (await page.request.get(`/api/pages/${host}`)).json()).html);
   expect(html).not.toContain("Kind A");
 
   // A new sub-page shows up live.
@@ -94,7 +95,7 @@ test("the sub-page list shows only each page's own icon, not the link chip's pag
   };
   const stamp = `${info.project.name} ${Date.now()}`;
   const create = async (title: string, parentId?: string, icon?: string) => {
-    const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document", ...(!!parentId && { parentId }) })).id as string;
+    const id = z.string().parse((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document", ...(!!parentId && { parentId }) })).id);
     if (icon) await command({ action: "page.update", pageId: id, patch: { icon } });
     return id;
   };

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
@@ -143,7 +144,7 @@ test("import from BookStack: token, shelves and books, preview, import", async (
 
     // The first imported page – the shelf – opens.
     await expect(page.getByText("Unser Wissen.")).toBeVisible({ timeout: 30_000 });
-    const pages = (await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; title: string; parent_id: string | null }[];
+    const pages = z.array(z.looseObject({ id: z.string(), title: z.string(), parent_id: z.string().nullable() })).parse((await (await page.request.get("/api/bootstrap")).json()).pages);
     const titled = (title: string) => pages.find((p) => p.title === title)!;
     expect(titled(`Betrieb ${tag}`).parent_id).toBe(titled(`Handbuch ${tag}`).id);
     expect(titled(`Kapitel ${tag}`).parent_id).toBe(titled(`Betrieb ${tag}`).id);

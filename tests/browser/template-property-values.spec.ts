@@ -133,7 +133,7 @@ test("many properties scroll inside the section; a template without properties s
     // the keyboard). With the keyboard closed, the section scrolls.
     if (await page.evaluate(() => document.documentElement.classList.contains("keyboard-docked")))
       expect(await dialog.evaluate((el) => el.scrollHeight > el.clientHeight + 10)).toBe(true);
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     await expect(page.locator("html.keyboard-docked")).toHaveCount(0);
     expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight + 10)).toBe(true);
     // The rows keep their height: the list scrolls, nothing overlaps.

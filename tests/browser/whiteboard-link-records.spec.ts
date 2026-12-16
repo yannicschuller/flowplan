@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import * as Y from "yjs";
 import { boardInsert } from "./whiteboard-ui";
@@ -28,8 +29,8 @@ test("a record found by search becomes a card; mentions show their icon", async 
   await command({ action: "page.update", pageId: plan, patch: { icon: "🚀" } });
   const db = await create(`Orte ${tag}`, "database");
   const created = await command({ action: "row.create", pageId: db, cells: { title: `Heizraum ${tag}` } });
-  const rowId = (created.id ?? created.row?.id) as string;
-  const rows = (await (await page.request.get(`/api/pages/${db}`)).json()).rows as { id: string; version: number }[];
+  const rowId = z.string().parse(created.id ?? created.row?.id);
+  const rows = z.array(z.looseObject({ id: z.string(), version: z.number() })).parse((await (await page.request.get(`/api/pages/${db}`)).json()).rows);
   await command({ action: "row.appearance", pageId: db, rowId, version: rows.find((r) => r.id === rowId)!.version, icon: "🔥" });
   const board = await create(`Board ${tag}`, "whiteboard");
   // A note with a mention of the page and of the record.

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect, type Page } from "@playwright/test";
 import { diagramPng } from "../helpers/png";
@@ -53,7 +54,7 @@ async function occlusionRecord(page: Page, title: string, masks?: JsonValue) {
     generation,
     update: Buffer.from(htmlState(`<p>Karte der Regionen</p><img src="${url}" alt="Karte mit fünf Regionen"${attr}>`)).toString("base64"),
   });
-  const total = async () => (await command({ action: "study.queue", pageId, zone: "Europe/Berlin", limit: 0 })).total as number;
+  const total = async () => z.number().parse((await command({ action: "study.queue", pageId, zone: "Europe/Berlin", limit: 0 })).total);
   return { pageId, rowId: createdResult(row).id, command, total };
 }
 async function openEditor(page: Page, pageId: string, rowId: string) {

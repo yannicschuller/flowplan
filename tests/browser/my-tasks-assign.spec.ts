@@ -1,3 +1,4 @@
+import { z } from "zod";
 // My tasks → "Zuweisen …" (#1089, modules/tasks/ui/my-task-assign-dialog.tsx): the
 // menu of a task opens the people picker with the members who may see it;
 // giving the task to someone else replaces its person, the row leaves the
@@ -53,7 +54,7 @@ test("Zuweisen …: the task goes to someone else, undo brings it back", async (
     content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${await localToday(page)}"><p>${text} <span data-mention="${me.id}" class="mention">@${me.name}</span></p></li></ul>`,
     format: "html",
   });
-  const html = async () => (await (await page.request.get(`/api/pages/${created.id}`)).json()).html as string;
+  const html = async () => z.string().parse((await (await page.request.get(`/api/pages/${created.id}`)).json()).html);
 
   await page.goto("/#tasks");
   await chooseSource(page, "Dokumente");

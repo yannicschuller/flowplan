@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import * as Y from "yjs";
 import { createdResult } from "../helpers/created-result";
@@ -78,7 +79,7 @@ test("@ in a sticky note links a page, which lists the board", async ({ page }, 
   await expect(sticky).toContainText("lesen");
   // Stored with the board's summary (what the backlinks read).
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${board}`)).json()).html as string).includes(`#page=${target}`), { timeout: 15000 })
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${board}`)).json()).html).includes(`#page=${target}`), { timeout: 15000 })
     .toBe(true);
   if (shots) {
     await page.keyboard.press("Escape");

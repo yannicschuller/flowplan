@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -52,7 +54,7 @@ test("CSV export and import round-trip formula-like text and tags with commas", 
 
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "Dienste.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   const rows = async () =>
-    ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => ({
+    z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await page.request.get(`/api/pages/${database}`)).json()).rows).map((r) => ({
       [title]: r.cells[title],
       schicht: r.cells.schicht ?? [],
     }));
@@ -62,7 +64,7 @@ test("CSV export and import round-trip formula-like text and tags with commas", 
   const sorted = (list: Record<string, JsonValue | undefined>[]) => list.map((r) => JSON.stringify(r)).sort();
   expect(sorted(await rows())).toEqual(sorted([...values, ...values]));
   // No tags split off the one with a comma.
-  const tags = ((await (await page.request.get("/api/bootstrap")).json()).taxonomy.tags as { name: string }[]).map((t) => t.name);
+  const tags = z.array(z.looseObject({ name: z.string() })).parse((await (await page.request.get("/api/bootstrap")).json()).taxonomy.tags).map((t) => t.name);
   expect(tags).toContain(both);
   expect(tags).not.toContain(`Wochenende ${stamp}`);
   await page.screenshot({ path: `test-results/csv-round-trip-${info.project.name}.png` });

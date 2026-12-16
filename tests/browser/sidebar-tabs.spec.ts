@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { switchOn } from "./workspace-modules";
 
@@ -23,7 +24,7 @@ test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, sett
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const wid = boot.workspace.id as string;
+  const wid = z.string().parse(boot.workspace.id);
   restore = await switchOn(page.request, wid, ["chat"]);
   await page.goto("/#home");
   await page.evaluate(() => localStorage.removeItem("flowplan.sidebar-tab"));
@@ -80,7 +81,7 @@ test("sidebar tabs: switching, keys, remembered, chat opens its tab, badge, sett
 
   // A conversation opened from elsewhere (its address) shows the Chat tab.
   const list = await (await page.request.get(`/api/chat/channels?workspace=${wid}`)).json();
-  const general = (list.channels as { id: string; general?: boolean }[]).find((c) => c.general) ?? list.channels[0];
+  const general = z.array(z.looseObject({ id: z.string(), general: z.boolean().optional() })).parse(list.channels).find((c) => c.general) ?? list.channels[0];
   await page.goto(`/#chat/${general.id}`);
   await expect(tab(/^Chat/)).toHaveAttribute("aria-selected", "true");
 

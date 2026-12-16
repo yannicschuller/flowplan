@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
@@ -42,7 +44,7 @@ async function stored(page: Page, boardId: string, id: string): Promise<Item | u
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   const value = ydoc.getMap<Y.Map<unknown>>("items").get(id);
-  return value ? { ...(value.toJSON() as Record<string, JsonValue | undefined>), id } : undefined;
+  return value ? { ...z.record(z.string(), parsedJson.optional()).parse(value.toJSON()), id } : undefined;
 }
 // Opens the board with world (0, 0) at the canvas's top left corner.
 async function open(page: Page, boardId: string) {
@@ -156,6 +158,6 @@ test("drawing a connector end shows the element it will attach to and the anchor
   await expect(indicator).toHaveCount(1);
   await page.mouse.up();
   await expect(indicator).toHaveCount(0);
-  await expect.poll(async () => ((await stored(page, board.id, line))?.to as { id?: string } | undefined)?.id).toBe(circle);
+  await expect.poll(async () => z.looseObject({ id: z.string().optional() }).optional().parse((await stored(page, board.id, line))?.to)?.id).toBe(circle);
   expect(errors).toEqual([]);
 });

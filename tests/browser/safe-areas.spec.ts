@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // Phones in the app: the page draws under the status bar, the notch and the
@@ -19,7 +20,7 @@ const insets = (page: Page, css: string) =>
 // database-drop.spec.ts): the drawer or the sidebar would stay as it was.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -81,7 +82,7 @@ test("dialogs stay clear of the status bar and home indicator; related pages fit
   expect(await title.evaluate((t) => t.scrollWidth > t.clientWidth)).toBe(true); // ends in "…"
   // The empty date field says what it is for – in the date's editor, a
   // bottom sheet opened on the value (#519).
-  const fields = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.fields as { type: string; name: string }[];
+  const fields = z.array(z.looseObject({ type: z.string(), name: z.string() })).parse((await (await page.request.get(`/api/pages/${db.id}`)).json()).database.fields);
   const dateName = fields.find((f) => f.type === "date")!.name;
   const unfold = entry.getByRole("button", { name: /^Eigenschaften ausklappen/ });
   if (await unfold.isVisible()) await unfold.click();

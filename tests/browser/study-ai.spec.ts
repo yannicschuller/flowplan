@@ -1,10 +1,11 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
 import { createdResult } from "../helpers/created-result";
 import { tcpAddress } from "../helpers/tcp-address";
 import { animationsDone } from "./frame-signals";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 keepInstanceAi();
 
@@ -25,7 +26,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const user = ((body.messages || []) as { role: string; content: string }[]).filter((m) => m.role !== "system").map((m) => m.content).join("\n");
+      const user = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []).filter((m) => m.role !== "system").map((m) => m.content).join("\n");
       mock.prompts.push(user);
       const again = user.includes("Mitochondrien") && mock.prompts.filter((p) => p.includes("Mitochondrien")).length > 1;
       const cards = user.includes("Mitochondrien")
@@ -70,7 +71,7 @@ async function shot(page: Page, name: string, project: string) {
   }
   await page.emulateMedia({ colorScheme: "light" });
 }
-const cardsOf = async (page: Page, deck: string) => (await (await page.request.get(`/api/pages/${deck}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[];
+const cardsOf = async (page: Page, deck: string) => z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await page.request.get(`/api/pages/${deck}`)).json()).rows);
 
 test("cards from a selection: suggest, review, add", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "the text menu shows on a mouse selection");
@@ -123,7 +124,7 @@ test("cards from a selection: suggest, review, add", async ({ page }, info) => {
     const rows = await cardsOf(page, deck);
     expect(rows.map((r) => r.cells.title).sort()).toEqual(["Baustoff der Proteine?", "Der {{c1::Zellkern}} enthält die DNA.", "Was erzeugen die Mitochondrien?", "Wo wird ATP erzeugt?"]);
     expect(rows.find((r) => r.cells.title === "Was erzeugen die Mitochondrien?")?.cells.back).toBe("ATP (Adenosintriphosphat)");
-    expect(rows.every((r) => (r.cells.tags as string[]).includes("Kapitel 3"))).toBe(true);
+    expect(rows.every((r) => z.array(z.string()).parse(r.cells.tags).includes("Kapitel 3"))).toBe(true);
     expect(errors).toEqual([]);
   } finally {
     await page.request.post("/api/command", { headers: { origin }, data: { action: "admin.ai", settings: { enabled: false } } });
@@ -212,7 +213,7 @@ test("from a page of a PDF into a deck with document sides", async ({ page }, in
     await dialog.getByRole("button", { name: "3 Karten hinzufügen" }).click();
     await expect(dialog.getByRole("status")).toContainText(`3 Karten zu „${title}“ hinzugefügt.`, { timeout: 30_000 });
     const queue = await command({ action: "study.queue", pageId: deck, zone: "Europe/Berlin" });
-    const cards = queue.cards as { sub: string; front: { html?: string }; back: { html?: string } }[];
+    const cards = z.array(z.looseObject({ sub: z.string(), front: z.looseObject({ html: z.string().optional() }), back: z.looseObject({ html: z.string().optional() }) })).parse(queue.cards);
     const basic = cards.find((c) => c.front.html?.includes("Was erzeugen die Mitochondrien?"));
     expect(basic?.back.html).toContain("ATP");
     expect(cards.some((c) => c.sub === "c1")).toBe(true);

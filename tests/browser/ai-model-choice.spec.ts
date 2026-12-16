@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -126,7 +127,7 @@ test("a group with 'Bis Opus – frei wählbar': its member picks the model in t
     // Keyboard: the radios are reachable and Escape closes the details.
     await group1.getByRole("radio", { name: /Haiku 4\.5/ }).check();
     await expect(panel.getByRole("button", { name: "Modell: Haiku 4.5 – ändern" })).toBeVisible({ timeout: 15_000 });
-    await expect.poll(() => (JSON.parse((db.prepare("SELECT config FROM ai_user_settings WHERE user_id=?").get(boot.user.id) as { config: string }).config) as { instanceModel?: string }).instanceModel).toBe(HAIKU);
+    await expect.poll(() => z.looseObject({ instanceModel: z.string().optional() }).parse(JSON.parse(z.looseObject({ config: z.string() }).parse(db.prepare("SELECT config FROM ai_user_settings WHERE user_id=?").get(boot.user.id)).config)).instanceModel).toBe(HAIKU);
     await page.keyboard.press("Escape");
     await expect(group1).toBeHidden();
 
@@ -143,7 +144,7 @@ test("a group with 'Bis Opus – frei wählbar': its member picks the model in t
     await expect(select).toHaveValue(HAIKU, { timeout: 30_000 });
     await shoot(page, `${phone ? "phone" : "desktop"}-settings-default-model`);
     await select.selectOption(OPUS);
-    await expect.poll(() => (JSON.parse((db.prepare("SELECT config FROM ai_user_settings WHERE user_id=?").get(boot.user.id) as { config: string }).config) as { instanceModel?: string }).instanceModel).toBe("");
+    await expect.poll(() => z.looseObject({ instanceModel: z.string().optional() }).parse(JSON.parse(z.looseObject({ config: z.string() }).parse(db.prepare("SELECT config FROM ai_user_settings WHERE user_id=?").get(boot.user.id)).config)).instanceModel).toBe("");
     // A choice outside the set is refused by the server.
     const forged = await page.request.post("/api/command", { headers: { origin }, data: { action: "ai.settings", instanceModel: "gpt-9" } });
     expect(forged.status()).toBe(400);
@@ -196,7 +197,7 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     groupName = `Lite ${Date.now()}`;
   db.prepare("INSERT INTO groups(id,workspace_id,name) VALUES(?,?,?)").run(group, boot.workspace.id, groupName);
   db.prepare("INSERT INTO group_members(group_id,user_id) VALUES(?,?)").run(group, boot.user.id);
-  const stored = () => db.prepare("SELECT choice,default_model FROM ai_model_rules WHERE scope='group' AND target=?").get(group) as { choice: number; default_model: string | null } | undefined;
+  const stored = () => z.looseObject({ choice: z.number(), default_model: z.string().nullable() }).optional().parse(db.prepare("SELECT choice,default_model FROM ai_model_rules WHERE scope='group' AND target=?").get(group));
   const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Standardmodell ${Date.now()}`, kind: "document" });
   // The tab stays open throughout: a changed rule reaches it with the
   // workspace's timed refresh (LIVE_REFRESH_MS, a 60 s interval in

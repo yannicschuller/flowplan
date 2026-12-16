@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -27,13 +28,13 @@ async function signInAdmin(page: Page) {
 test("a stuck replica: warning, rebuild on the next start, restart now", async ({ page }, testInfo) => {
   const origin = await signInAdmin(page);
   const now = Date.now();
-  const incident = { since: now - 3 * 3600_000, checkedAt: now, oldestAt: now - 26 * 3600_000, files: 1000, truncated: true, repair: "off", backup: null as null | { at: number; name: string; error: string | null } };
-  const state = { active: true, since: now - 5 * 3600_000, autoheal: false, marker: null as null | string, incident, lastCheck: { at: now, error: null } };
+  const incident = { since: now - 3 * 3600_000, checkedAt: now, oldestAt: now - 26 * 3600_000, files: 1000, truncated: true, repair: "off", backup: z.looseObject({ at: z.number(), name: z.string(), error: z.string().nullable() }).nullable().parse(null) };
+  const state = { active: true, since: now - 5 * 3600_000, autoheal: false, marker: z.string().nullable().parse(null), incident, lastCheck: { at: now, error: null } };
   const posted: string[] = [];
   await page.route(/\/api\/admin\/monitoring(\?|$)/, async (route) => {
     const request = route.request();
     if (request.method() === "POST") {
-      const action = (request.postDataJSON() as { action: string }).action;
+      const action = z.looseObject({ action: z.string() }).parse(request.postDataJSON()).action;
       posted.push(action);
       if (action === "litestream.rebuild") {
         state.marker = "remote";

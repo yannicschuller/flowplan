@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // An image in a Files property (#928, modules/databases/ui/file-image-viewer.tsx):
@@ -47,7 +48,7 @@ test("an image of a Files property opens in the viewer, which Escape and a click
     multipart: { pageId: p.id, file: { name: "foto.png", mimeType: "image/png", buffer: png } },
   });
   expect(uploaded.ok(), await uploaded.text()).toBe(true);
-  const file = (await uploaded.json()) as { url: string };
+  const file = z.looseObject({ url: z.string() }).parse(await uploaded.json());
   const row = await command({ action: "row.create", pageId: p.id, cells: { title: "Angebot", media: [file.url] } });
 
   await page.goto(`/#page=${p.id}&row=${row.id}`);

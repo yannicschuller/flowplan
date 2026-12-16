@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -35,7 +36,7 @@ test("records are linked from the text, copied as link and list their backlinks"
   await expect(inserted).toHaveAttribute("href", `/#page=${notes}&row=${heating}`);
   // Stored on the server before going on.
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${doc}`)).json()).html as string).includes(`row=${heating}`), { timeout: 15000 })
+    .poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${doc}`)).json()).html).includes(`row=${heating}`), { timeout: 15000 })
     .toBe(true);
 
   // The record lists the page under "Linked from".

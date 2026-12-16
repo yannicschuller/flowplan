@@ -44,16 +44,20 @@ test("leaving a page does not redraw its text in place", async ({ page }, info) 
   await editor.evaluate((dom) => {
     const seen = { attached: 0, detached: 0 };
     Object.assign(window, { __inserted: seen });
-    for (const method of ["insertBefore", "appendChild"] as const) {
-      const original = dom[method] as (...args: unknown[]) => Node;
-      Object.assign(dom, {
-        [method]: function (this: Node, ...args: unknown[]) {
-          if (this.isConnected) seen.attached++;
-          else seen.detached++;
-          return original.apply(this, args);
-        },
-      });
-    }
+    const count = () => {
+      if (dom.isConnected) seen.attached++;
+      else seen.detached++;
+    };
+    const insertBefore = dom.insertBefore.bind(dom);
+    dom.insertBefore = (node, child) => {
+      count();
+      return insertBefore(node, child);
+    };
+    const appendChild = dom.appendChild.bind(dom);
+    dom.appendChild = (node) => {
+      count();
+      return appendChild(node);
+    };
   });
   // On a phone the sidebar is a drawer: the page opens by its address there.
   if (info.project.name === "desktop") await page.locator(".sidebar").getByText(`Wechsel B ${stamp}`, { exact: true }).click();

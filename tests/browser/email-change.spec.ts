@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { randomUUID, randomBytes, createHash, scryptSync } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -66,7 +67,7 @@ test("the dialog asks for the new address and the password, then shows the chang
   await page.route("**/api/auth/email-change-cancel", withMail);
   let asked = 0;
   await page.route("**/api/auth/email-change", async (route) => {
-    const body = route.request().postDataJSON() as { email?: string; confirm?: { password?: string } };
+    const body = z.looseObject({ email: z.string().optional(), confirm: z.looseObject({ password: z.string().optional() }).optional() }).parse(route.request().postDataJSON());
     expect(body.email).toBe(next);
     // A wrong password goes to the server, which refuses it.
     if (body.confirm?.password !== PASSWORD) return route.fallback();

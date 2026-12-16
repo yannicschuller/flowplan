@@ -408,7 +408,7 @@ test("without the View Transitions API the new view fades in", async ({ page }, 
   test.skip(info.project.name !== "desktop", "Opened from the tree beside the page (on phones the drawer holds transitions).");
   // A browser without the API (iOS before 18).
   await page.addInitScript(() => {
-    delete (Document.prototype as { startViewTransition?: unknown }).startViewTransition;
+    Reflect.deleteProperty(Document.prototype, "startViewTransition");
   });
   const { newPage } = await signIn(page);
   const stamp = Date.now();

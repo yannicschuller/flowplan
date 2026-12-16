@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 
 // #810: a task made recurring from its date picker, ticked off – the next
@@ -59,7 +60,7 @@ test("make a task recurring, tick it off: the next one follows", async ({ page }
   await expect(tasks.nth(0)).not.toHaveAttribute("data-repeat", /.*/);
   // In My tasks once the document is saved.
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { pageId: string; text: string; due: string; repeat?: string }[]).filter((t) => t.pageId === id && t.text === "Müll rausbringen").map((t) => [t.due, t.repeat ?? null]), { timeout: 15_000 })
+    .poll(async () => z.array(z.looseObject({ pageId: z.string(), text: z.string(), due: z.string().nullable(), repeat: z.string().nullish() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks).filter((t) => t.pageId === id && t.text === "Müll rausbringen").map((t) => [t.due, t.repeat ?? null]), { timeout: 15_000 })
     .toEqual([[localDay(7), "weekly/1"]]);
 
   // One undo takes the tick and the next task back.
@@ -88,7 +89,7 @@ test("set a page reminder and find it under 'Meine Erinnerungen'", async ({ page
   await page.screenshot({ path: `test-results/task-repeat/${info.project.name}-reminder.png` });
   await dialog.getByRole("button", { name: "Erinnern", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const stored = (await command({ action: "pageReminder.list", pageId: id })).reminders as { at: string; note: string }[];
+  const stored = z.array(z.looseObject({ at: z.string(), note: z.string() })).parse((await command({ action: "pageReminder.list", pageId: id })).reminders);
   expect(stored).toHaveLength(1);
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);

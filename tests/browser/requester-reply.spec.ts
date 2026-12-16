@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { DatabaseSync } from "node:sqlite";
@@ -36,9 +37,9 @@ test("reply to requester: the choice above the comment box, marks of sent replie
   // account may not create inbound addresses).
   const sqlite = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   try {
-    const fields = JSON.parse((sqlite.prepare("SELECT fields FROM databases WHERE page_id=?").get(db.id) as { fields: string }).fields);
+    const fields = JSON.parse(z.looseObject({ fields: z.string() }).parse(sqlite.prepare("SELECT fields FROM databases WHERE page_id=?").get(db.id)).fields);
     sqlite.prepare("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?").run(JSON.stringify([...fields, { id: "req", name: "Anfragende Person", type: "email" }]), db.id);
-    const cells = JSON.parse((sqlite.prepare("SELECT cells FROM rows WHERE id=?").get(row.id) as { cells: string }).cells);
+    const cells = JSON.parse(z.looseObject({ cells: z.string() }).parse(sqlite.prepare("SELECT cells FROM rows WHERE id=?").get(row.id)).cells);
     sqlite.prepare("UPDATE rows SET cells=?,version=version+1 WHERE id=?").run(JSON.stringify({ ...cells, req: "kim@customer.example" }), row.id);
     sqlite
       .prepare("INSERT INTO inbound_addresses(id,workspace_id,page_id,label,token,secret,senders,created_by,created_at,replies,requester_field) VALUES(?,?,?,?,?,'',?,?,?,1,'req')")

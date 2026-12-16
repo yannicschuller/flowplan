@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { nextFrame } from "./frame-signals";
@@ -21,7 +22,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // database-drop.spec.ts): the drawer or the sidebar would stay as it was.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -47,7 +48,7 @@ async function fixture(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return createdResult(await response.json()).id;
   };
-  const parentOf = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id as string | null;
+  const parentOf = async (id: string) => z.string().nullable().parse((await (await page.request.get(`/api/pages/${id}`)).json()).page.parent_id);
   return { create, parentOf };
 }
 

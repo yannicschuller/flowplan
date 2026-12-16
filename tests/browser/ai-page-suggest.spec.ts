@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
@@ -27,7 +28,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const messages = (body.messages || []) as { role: string; content: string }[];
+      const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []);
       const system = messages.find((m) => m.role === "system")?.content || "";
       const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n");
       mock.prompts.push({ system, user });

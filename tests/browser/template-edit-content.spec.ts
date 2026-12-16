@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { createdResult } from "../helpers/created-result";
@@ -44,7 +45,7 @@ test("the content of a saved page template is edited in a draft, replaced from a
     await command({ action: "document.sync", pageId: created.id, generation, update: Buffer.from(htmlState(html)).toString("base64") });
     return createdResult(created).id;
   };
-  const htmlOf = async (id: string) => ((await (await page.request.get(`/api/pages/${id}`)).json()).html as string) || "";
+  const htmlOf = async (id: string) => z.string().nullish().parse((await (await page.request.get(`/api/pages/${id}`)).json()).html) || "";
   const fromTemplate = async (templateId: string, title: string) =>
     createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, templateId })).id;
 

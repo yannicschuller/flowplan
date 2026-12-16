@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -28,7 +29,7 @@ async function create(page: Page, kind: string, icon?: string) {
 // The page's row in the sidebar (the demo account has other pages with 🚀).
 const sidebarRow = (page: Page, title: string) =>
   page.locator(".page-nav-title").filter({ has: page.locator(".page-nav-label", { hasText: title }) });
-const iconOf = async (page: Page, id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page.icon as string;
+const iconOf = async (page: Page, id: string) => z.string().parse((await (await page.request.get(`/api/pages/${id}`)).json()).page.icon);
 
 test("a document's emoji is chosen, removed with “Symbol entfernen” and stays gone after a reload", async ({ page }, info) => {
   const errors: string[] = [];

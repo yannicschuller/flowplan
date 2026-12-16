@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -18,7 +19,7 @@ async function setup(page: Page, kind: "whiteboard" | "notebook") {
   };
   await command({ action: "profile.onboarded" });
   const id = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Geteilt ${Date.now()}`, kind })).id;
-  const token = (await command({ action: "share.create", pageId: id, role: "editor", name: "Kunde" })).token as string;
+  const token = z.string().parse((await command({ action: "share.create", pageId: id, role: "editor", name: "Kunde" })).token);
   return { id, token, command };
 }
 async function pen(cdp: CDPSession, points: Point[]) {

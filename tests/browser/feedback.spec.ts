@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Browser, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -147,9 +148,9 @@ test("a form of the instance: prefilled for members, a message for others, hidde
       ],
       views: d.views,
     });
-    const formView = (d.views as { id: string; type: string }[]).find((v) => v.type === "form")!;
+    const formView = z.array(z.looseObject({ id: z.string(), type: z.string() })).parse(d.views).find((v) => v.type === "form")!;
     await command(admin.page, { action: "form.update", pageId, enabled: true, internal: true, anonymous: false });
-    const token = (await read()).form.token as string;
+    const token = z.string().parse((await read()).form.token);
     addMember(boot.workspace.id, member.id);
 
     // Administration → Wartung & Hinweise: the form is offered and chosen.

@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 // My tasks → the list moves its rows like the board its cards (#864,
 // modules/tasks/ui/my-tasks.tsx, modules/tasks/ui/move-to-menu.tsx, modules/tasks/board-due.ts):
 // dragged to another due group with the mouse, "Verschieben nach …" from
@@ -5,7 +7,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSource } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
@@ -77,7 +78,7 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
     format: "html",
   });
   const dueOnServer = async () =>
-    ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { text: string; due: string | null }[]).find((t) => t.text.startsWith(moved))?.due;
+    z.array(z.looseObject({ text: z.string(), due: z.string().nullable() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks).find((t) => t.text.startsWith(moved))?.due;
 
   await page.goto("/#tasks");
   // Only tasks from documents: the demo's records fill every group.
@@ -193,8 +194,8 @@ test("List: a record moves with its due date property; overdue and completed tak
   await command({ action: "row.create", pageId: db, cells: { title: other, status: "Offen", who: boot.user.id, due: shift(today, 3) } });
   const dueOnServer = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    const r = (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((x) => x.id === rowId);
-    return (r?.cells.due as string) || null;
+    const r = z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).find((x) => x.id === rowId);
+    return z.string().nullish().parse(r?.cells.due) || null;
   };
 
   await page.goto("/#tasks");

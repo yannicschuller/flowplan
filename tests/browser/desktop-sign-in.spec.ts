@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createHash, randomBytes } from "node:crypto";
 import { ensureAccount, openPasswordForm } from "./sign-in-form";
@@ -142,7 +142,7 @@ test("the Mac desktop app signs in with the Keychain through the browser, Touch 
         authenticatorAttachment: "platform",
         response: { authenticatorData: bytes("a"), clientDataJSON: bytes("{}"), signature: bytes("s"), userHandle: null },
         getClientExtensionResults: () => ({}),
-      } as Credential;
+      };
     };
   });
   const page = await app.newPage();
@@ -194,7 +194,7 @@ test("the Mac desktop app signs in with the Keychain through the browser, Touch 
         authenticatorAttachment: "platform",
         response: { authenticatorData: bytes("a"), clientDataJSON: bytes("{}"), signature: bytes("s"), userHandle: null },
         getClientExtensionResults: () => ({}),
-      }) as Credential;
+      });
   });
   const win = await windows.newPage();
   await win.goto(origin + "/");
@@ -278,7 +278,7 @@ test("the mobile app signs in with password and two-factor code through the brow
   // An authenticator app for the account.
   const started = await setup.request.post(`${origin}/api/auth/totp-setup`, { headers: { origin }, data: {} });
   expect(started.ok(), await started.text()).toBe(true);
-  const { secret } = (await started.json()) as { secret: string };
+  const { secret } = z.looseObject({ secret: z.string() }).parse(await started.json());
   const confirmed = await setup.request.post(`${origin}/api/auth/totp-confirm`, {
     headers: { origin },
     data: { code: totpCode(secret, Date.now()) },

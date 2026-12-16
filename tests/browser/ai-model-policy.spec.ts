@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -125,7 +126,7 @@ test("an administrator gives one person Opus while the instance runs on Haiku", 
     const day = section.getByRole("spinbutton", { name: `${name}: Tag` });
     await day.fill("50000");
     await day.press("Enter");
-    await expect.poll(() => (db.prepare("SELECT limits FROM ai_quota_rules WHERE scope='user' AND target=?").get(uid) as { limits: string } | undefined)?.limits).toBe(JSON.stringify({ day: 50000 }));
+    await expect.poll(() => z.looseObject({ limits: z.string() }).optional().parse(db.prepare("SELECT limits FROM ai_quota_rules WHERE scope='user' AND target=?").get(uid))?.limits).toBe(JSON.stringify({ day: 50000 }));
     await expect(section).toContainText("0 von 50.000 · 50.000 übrig");
     await shoot(page, "opus", phone);
 

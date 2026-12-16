@@ -1,3 +1,4 @@
+import { z } from "zod";
 // Links to issues and pull requests (#654): the state icon at the link and
 // the hover card. The provider is mocked at Flowplan's own preview route
 // (POST /api/issue-sync/preview) – the server's side towards GitHub, GitLab
@@ -15,7 +16,7 @@ const PRIVATE = "https://github.com/acme/secret/issues/5";
 function previews(asked: string[][]) {
   return async (page: Page) =>
     await page.route("**/api/issue-sync/preview", async (route) => {
-      const { urls } = route.request().postDataJSON() as { urls: string[] };
+      const { urls } = z.looseObject({ urls: z.array(z.string()) }).parse(route.request().postDataJSON());
       asked.push(urls);
       const answer: Record<string, JsonValue | undefined> = {};
       for (const url of urls) {

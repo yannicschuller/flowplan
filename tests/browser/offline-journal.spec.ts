@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { holdToShowHandles } from "./tree-handles";
@@ -45,7 +46,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
   ).id;
   const today = localDay();
   const days = async () =>
-    ((await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; parent_id: string; journal_date?: string; deleted_at?: string }[]).filter(
+    z.array(z.looseObject({ id: z.string(), parent_id: z.string().nullable(), journal_date: z.string().nullish(), deleted_at: z.string().nullish() })).parse((await (await page.request.get("/api/bootstrap")).json()).pages).filter(
       (p) => p.parent_id === journalId && p.journal_date === today && !p.deleted_at,
     );
 
@@ -127,7 +128,7 @@ test("offline: today's journal entry opens and is created later, records wait, n
   await expect(editor).toContainText("Offline im Journal geschrieben. Noch mehr.");
   // The record reached the server too.
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as unknown[]).length, { timeout: 20_000 })
+    .poll(async () => z.array(z.unknown()).parse((await (await page.request.get(`/api/pages/${database}`)).json()).rows).length, { timeout: 20_000 })
     .toBe(1);
   // Nothing left waiting on the device.
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("flowplan:journal-offline:")))).toEqual([]);

@@ -21,7 +21,12 @@ test("the sign-in page and a settings section load their own parts", async ({ pa
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.getByRole("button", { name: "言語: 日本語 – JA" })).toBeVisible({ timeout: 30_000 });
   // The development server serves the whole catalogue as "base".
-  const lazy = await page.evaluate(() => Object.keys((globalThis as { flowplanCatalogParts?: { lazy: object } }).flowplanCatalogParts?.lazy ?? {}).length);
+  const lazy = await page.evaluate(() => {
+    const scope: object = globalThis;
+    if (!("flowplanCatalogParts" in scope)) return 0;
+    const parts = scope.flowplanCatalogParts;
+    return parts instanceof Object && "lazy" in parts && parts.lazy instanceof Object ? Object.keys(parts.lazy).length : 0;
+  });
   test.skip(lazy === 0, "Needs the production build (pnpm run test:browser --build).");
   const login = catalogue(requests);
   expect(login).toContain("/i18n/ja/base.js");

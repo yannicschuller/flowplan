@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { adminContext, devices, origin, shot, shots } from "./setup-wizards";
 
@@ -74,7 +75,7 @@ async function oidcWay(page: Page, prefix: string, save: boolean) {
   await dialog.getByRole("button", { name: "Fertig" }).click();
   await expect(dialog).toBeHidden();
   const admin = await (await page.request.get("/api/admin")).json();
-  const mapping = (admin.ssoMappings as { id: string; workspace_id: string; sso_group: string; role: string }[]).find((m) => m.sso_group === group);
+  const mapping = z.array(z.looseObject({ id: z.string(), workspace_id: z.string(), sso_group: z.string(), role: z.string() })).parse(admin.ssoMappings).find((m) => m.sso_group === group);
   expect(mapping?.role).toBe("editor");
   await expect(page.getByRole("region", { name: "SSO-Gruppen zentral zuordnen" })).toContainText(group);
   expect(sent.filter((s) => s.includes(SECRET))).toEqual([]);
@@ -123,7 +124,7 @@ test("SCIM: a token shown once, the provider's first request seen", async ({ bro
     await dialog.getByRole("button", { name: "Fertig" }).click();
     await expect(dialog).toBeHidden();
     const directory = await (await page.request.get("/api/admin/directory")).json();
-    const created = (directory.scim.tokens as { id: string; name: string }[]).find((t) => t.name === name);
+    const created = z.array(z.looseObject({ id: z.string(), name: z.string() })).parse(directory.scim.tokens).find((t) => t.name === name);
     expect(created).toBeTruthy();
     await page.request.post("/api/admin/directory", { headers: { origin }, data: { action: "scim.token.revoke", id: created!.id } });
   } finally {

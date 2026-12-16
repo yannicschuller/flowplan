@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
@@ -11,7 +12,6 @@ import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 // closes the menu, not the record. The meeting comes from the test server;
 // only its transcription service is answered by the test (none configured).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-type Tiptap = { commands: { insertContent: (html: string) => boolean } };
 
 async function openRecord(page: Page, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -29,7 +29,7 @@ async function openRecord(page: Page, html: string) {
   const dialog = page.locator(".modal.record-dialog");
   const editor = dialog.locator(".ProseMirror");
   await expect(editor).toBeVisible();
-  await editor.evaluate((el, content) => (el as HTMLElement & { editor: Tiptap }).editor.commands.insertContent(content), html);
+  await editor.evaluate((el: HTMLElement & { editor: Editor }, content) => el.editor.commands.insertContent(content), html);
   await page.waitForTimeout(300); // the dialog's opening animation
   return { dialog, boot };
 }

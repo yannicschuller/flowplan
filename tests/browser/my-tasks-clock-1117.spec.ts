@@ -40,7 +40,7 @@ test.describe("a browser set to English (Denmark)", () => {
       addEventListener(
         "flowplan:clock",
         (event) => {
-          const detail = (event as CustomEvent).detail;
+          const detail = event instanceof CustomEvent ? event.detail : null;
           hours24 = detail === true || detail === false ? detail : null;
         },
         true,

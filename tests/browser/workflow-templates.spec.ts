@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
@@ -31,7 +32,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const messages = (body.messages || []) as { role: string; content: string }[];
+      const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []);
       const system = messages.find((m) => m.role === "system")?.content || "";
       const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n");
       // The builder gets a graph; every AI node one JSON answer that fits all
@@ -143,7 +144,7 @@ for (const [id, name, fill] of templates)
       const { command, where } = await setup(page, mock);
       const stamp = Date.now().toString(36);
       const dbId = createdResult(await command({ action: "page.create", ...where, kind: "database", title: `Tickets ${stamp}`, databaseKind: "empty" })).id;
-      const db = (await (await page.request.get(`/api/pages/${dbId}`)).json()).database as { version: number; views: unknown[]; fields: { id: string }[] };
+      const db = z.looseObject({ version: z.number(), views: z.array(z.unknown()), fields: z.array(z.looseObject({ id: z.string() })) }).parse((await (await page.request.get(`/api/pages/${dbId}`)).json()).database);
       const titleId = db.fields[0].id;
       await command({
         action: "database.update",
@@ -280,9 +281,9 @@ test("the workflow button on a page starts a run", async ({ page }, info) => {
   await expect(block.getByRole("status")).toContainText("Gestartet.", { timeout: 10_000 });
   await expect(block.getByRole("button", { name: "Läufe ansehen" })).toBeVisible();
   await shot(page, "page-button-started");
-  await expect.poll(async () => (await (await page.request.get(`/api/pages/${notes}`)).json()).html as string, { timeout: 30_000 }).toContain("Vom Knopf: Server neu gestartet");
+  await expect.poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${notes}`)).json()).html), { timeout: 30_000 }).toContain("Vom Knopf: Server neu gestartet");
   // The stored block: only the workflow and the label.
-  await expect.poll(async () => (await (await page.request.get(`/api/pages/${host}`)).json()).html as string, { timeout: 15_000 }).toContain(`data-workflow-button="${workflow}"`);
+  await expect.poll(async () => z.string().parse((await (await page.request.get(`/api/pages/${host}`)).json()).html), { timeout: 15_000 }).toContain(`data-workflow-button="${workflow}"`);
 });
 
 test("phones: the approval from the approvals tab, the runs and the switch", async ({ page }, info) => {

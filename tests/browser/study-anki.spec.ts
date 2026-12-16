@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
 import { animationsDone } from "./frame-signals";
 
 // Flashcards phase 3b (docs/specs/flashcards.md §8.1, §8.2): an Anki package
@@ -126,7 +127,8 @@ test("sub-decks as databases of their own, nested below the top-level deck", asy
   await wizard.getByRole("button", { name: "3 Notizen in 2 Stapel importieren" }).click();
   await expect(wizard.locator(".study-anki-done")).toContainText("3 Notizen in 2 Stapeln importiert", { timeout: 60_000 });
   // The pages: the top-level deck a plain page, Spanisch below it, Lektion 1 below Spanisch.
-  const tree = (await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; title: string; kind: string; parent_id: string | null }[];
+  const pages = z.array(z.object({ id: z.string(), title: z.string(), kind: z.string(), parent_id: z.string().nullable() }));
+  const tree = pages.parse((await (await page.request.get("/api/bootstrap")).json()).pages);
   const topPage = tree.find((p) => p.title === top);
   expect(topPage?.kind).toBe("document");
   const spanish = tree.filter((p) => p.title === "Spanisch" && p.parent_id === topPage?.id);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 
@@ -81,7 +82,7 @@ test("the template gallery has a My templates category for saved templates", asy
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const saved = async () => (await (await page.request.get(`/api/templates?workspace=${boot.workspace.id}`)).json()) as unknown[];
+  const saved = async () => z.array(z.unknown()).parse(await (await page.request.get(`/api/templates?workspace=${boot.workspace.id}`)).json());
   await page.goto("/#home");
   const dialog = page.getByRole("dialog", { name: "Vorlagen" });
   const pills = dialog.getByRole("navigation", { name: "Kategorien" }).getByRole("button");
@@ -141,7 +142,7 @@ test("a page from a template keeps the name typed for it", async ({ page }, info
   await command({ action: "template.save", pageId: source.id, name: saved, private: true });
   const titleOf = async (url: string) => {
     const id = /#page=([0-9a-f-]{36})/.exec(url)![1];
-    return (await (await page.request.get(`/api/pages/${id}`)).json()).page.title as string;
+    return z.string().parse((await (await page.request.get(`/api/pages/${id}`)).json()).page.title);
   };
   await page.goto("/#home");
   const create = page.getByRole("dialog", { name: "Neue Seite" });

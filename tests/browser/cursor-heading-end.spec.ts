@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { nextFrame } from "./frame-signals";
@@ -13,7 +14,7 @@ import { join } from "node:path";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 const editorText = (p: Page) =>
-  p.locator(".tiptap").evaluate((el) => (el as HTMLElement & { editor: { getText(): string } }).editor.getText());
+  p.locator(".tiptap").evaluate((el: HTMLElement & { editor: Editor }) => el.editor.getText());
 
 // How far the caret in the heading stands right of the heading's last
 // letter shown (null: no caret there), in CSS pixels.
@@ -24,7 +25,7 @@ const caretAhead = (p: Page) =>
     let last: Text | null = null;
     const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode())
-      if (n.textContent && !n.parentElement?.closest(".collaborator-cursor, .heading-link")) last = n as Text;
+      if (n instanceof Text && n.textContent && !n.parentElement?.closest(".collaborator-cursor, .heading-link")) last = n;
     if (!last) return null;
     const range = document.createRange();
     range.setStart(last, last.length - 1);
@@ -78,8 +79,8 @@ test("the caret of someone typing at the end of a heading stands right after the
       await expect.poll(() => editorText(p)).toContain("Flachs");
     }
     // The other one writes at the end of the heading.
-    await other.locator(".tiptap").evaluate((el) => {
-      const editor = (el as HTMLElement & { editor: any }).editor;
+    await other.locator(".tiptap").evaluate((el: HTMLElement & { editor: Editor }) => {
+      const { editor } = el;
       editor.commands.focus();
       editor.commands.setTextSelection(1 + "Flachs".length);
     });

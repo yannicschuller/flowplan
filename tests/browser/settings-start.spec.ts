@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -249,7 +250,7 @@ function database() {
   const d = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   d.exec("PRAGMA busy_timeout=5000;");
   const setMetrics = (enabled: boolean) => d.prepare("INSERT INTO instance_settings(key,value) VALUES('metrics',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify({ enabled }));
-  const ai = d.prepare("SELECT config FROM ai_instance WHERE id=1").get() as { config: string } | undefined;
+  const ai = z.looseObject({ config: z.string() }).optional().parse(d.prepare("SELECT config FROM ai_instance WHERE id=1").get());
   const setAi = (on: boolean) => {
     d.prepare("DELETE FROM ai_instance WHERE id=1").run();
     if (on) d.prepare("INSERT INTO ai_instance(id,config) VALUES(1,?)").run(JSON.stringify({ enabled: true, provider: { kind: "ollama", baseUrl: "http://127.0.0.1:9", model: "test-model", embeddingModel: "" } }));

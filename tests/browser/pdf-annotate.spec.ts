@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -71,7 +72,7 @@ async function pdfPage(page: Page, title: string) {
     generation: data.generation,
     update: htmlUpdate(`<p>Bitte unterschreiben:</p><div data-pdf="${url}" data-title="Vertrag.pdf" class="pdf-block"><a href="${url}">Vertrag.pdf</a></div>`),
   });
-  return { id: createdResult(p).id, url: url as string };
+  return { id: createdResult(p).id, url: z.string().parse(url) };
 }
 async function openViewer(page: Page, pageId: string) {
   await page.goto(`/#page=${pageId}`);

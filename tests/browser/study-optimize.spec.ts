@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { syntheticReviews } from "../helpers/fsrs-synthetic";
 import { createdResult } from "../helpers/created-result";
@@ -67,7 +68,7 @@ test("FSRS parameters are optimised from the own log, applied, shown and reset",
   await expect(dialog).toBeHidden();
 
   // A year and a half of ratings (sent like ratings made offline).
-  const rows = (await (await page.request.get(`/api/pages/${pageId}`)).json()).rows as { id: string; cells: { title: string } }[];
+  const rows = z.array(z.looseObject({ id: z.string(), cells: z.looseObject({ title: z.string() }) })).parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).rows);
   const ids = [...rows].sort((a, b) => Number(a.cells.title.split(" ")[1]) - Number(b.cells.title.split(" ")[1])).map((r) => r.id);
   const reviews = syntheticReviews(pageId, ids);
   expect(reviews.length).toBeGreaterThanOrEqual(1000);

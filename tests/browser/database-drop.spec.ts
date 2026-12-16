@@ -1,7 +1,8 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Pages and files into a database (#905): a file page dragged from the
 // sidebar onto a database view opens "In Datenbank verschieben" with that
@@ -26,7 +27,7 @@ async function setup(page: Page) {
 // Drag events reach no handler before the workspace has hydrated.
 async function hydrated(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => (window as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .poll(() => page.evaluate(() => window.__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
     .toBeGreaterThan(0);
 }
 
@@ -58,7 +59,7 @@ test.describe("desktop", () => {
     const upload = await (
       await page.request.post("/api/upload", { headers: { origin }, multipart: { purpose: "page", spaceId: space.id, file: { name: `Strand ${stamp}.png`, mimeType: "image/png", buffer: png } } })
     ).json();
-    const filePage = upload.page.id as string;
+    const filePage = z.string().parse(upload.page.id);
     await page.goto(`/#page=${db}`);
     const source = page.locator(`.page-nav[data-page-id="${filePage}"]`);
     await expect(source).toBeVisible({ timeout: 20_000 });
@@ -79,8 +80,8 @@ test.describe("desktop", () => {
     await dialog.getByRole("button", { name: "Verschieben" }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    const files = (data.database.fields as { id: string; type: string }[]).find((f) => f.type === "files")!;
-    const row = (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.cells.title === `Strand ${stamp}`)!;
+    const files = z.array(z.looseObject({ id: z.string(), type: z.string() })).parse(data.database.fields).find((f) => f.type === "files")!;
+    const row = z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).find((r) => r.cells.title === `Strand ${stamp}`)!;
     expect(row.cells[files.id]).toEqual([upload.url]);
     // The record shows the picture in its Files property; the page is gone from the tree.
     await expect(page.locator(`img[src^="${upload.url}"]`).first()).toBeVisible({ timeout: 20_000 });
@@ -114,7 +115,7 @@ test.describe("desktop", () => {
     await expect(page.locator(".database [data-row-id]", { hasText: "Hafen" }).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".database [data-row-id]", { hasText: "Leuchtturm" }).first()).toBeVisible();
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    expect((data.rows as unknown[]).length).toBe(2);
+    expect(z.array(z.unknown()).parse(data.rows).length).toBe(2);
   });
 });
 
@@ -146,14 +147,14 @@ test("the Import button picks files, one record each, on desktop and phones", as
   const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
   await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
   await expect
-    .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[]).map((r) => r.cells.title).sort())
+    .poll(async () => z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await page.request.get(`/api/pages/${db}`)).json()).rows).map((r) => r.cells.title).sort())
     .toEqual([`Quittung ${stamp}`, `Vertrag ${stamp}`]);
   // Each record's document shows its file too (#949): the picture as an
   // image, the PDF as its card – the same file as in the Files property.
   const data = await (await page.request.get(`/api/pages/${db}`)).json();
-  const filesField = (data.database.fields as { id: string; type: string }[]).find((f) => f.type === "files")!;
-  for (const row of data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]) {
-    const [url] = row.cells[filesField.id] as string[];
+  const filesField = z.array(z.looseObject({ id: z.string(), type: z.string() })).parse(data.database.fields).find((f) => f.type === "files")!;
+  for (const row of z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows)) {
+    const [url] = z.array(z.string()).parse(row.cells[filesField.id]);
     const html = String((await (await page.request.get(`/api/pages/${db}/rows/${row.id}`)).json()).html);
     expect(html).toMatch(new RegExp(row.cells.title === `Quittung ${stamp}` ? `<img[^>]+src="${url}"` : `data-pdf="${url}"`));
   }
@@ -180,7 +181,7 @@ test("phones: no drop onto the view, the page menu moves the page", async ({ pag
   await dialog.getByRole("button", { name: "Verschieben" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  expect((boot.pages as { id: string; parent_id: string | null }[]).find((p) => p.id === board)?.parent_id).toBe(db);
+  expect(z.array(z.looseObject({ id: z.string(), parent_id: z.string().nullable() })).parse(boot.pages).find((p) => p.id === board)?.parent_id).toBe(db);
   // The demo account is shared by the specs: a whiteboard left behind makes
   // hiding whiteboards ask first (features.counts, feature-modules.spec.ts).
   await command({ action: "page.delete", pageId: board });

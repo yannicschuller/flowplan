@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -55,7 +56,7 @@ test("a past day without an entry is created from the day picker, a future one i
   db.prepare(
     "INSERT INTO pages(id,workspace_id,space_id,parent_id,title,kind,created_by,position,icon,journal_date) VALUES(?,?,?,?,?,'document',?,?,'day',?)",
   ).run(randomUUID(), boot.workspace.id, boot.spaces[0].id, journalId, dayTitle(yesterday), boot.user.id, -Number(yesterday.replaceAll("-", "")), yesterday);
-  const yesterdayId = (db.prepare("SELECT id FROM pages WHERE parent_id=? AND journal_date=?").get(journalId, yesterday) as { id: string }).id;
+  const yesterdayId = z.looseObject({ id: z.string() }).parse(db.prepare("SELECT id FROM pages WHERE parent_id=? AND journal_date=?").get(journalId, yesterday)).id;
   db.prepare("INSERT INTO documents(page_id,html) VALUES(?,?)").run(
     yesterdayId,
     '<p>Gestern</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Noch offen</p></li></ul>',

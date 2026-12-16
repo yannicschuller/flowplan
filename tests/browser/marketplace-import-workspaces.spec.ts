@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ test("the marketplace import lists only writable workspaces", async ({ page }, i
   await command({ action: "workspace.create", name: `Nur lesen ${stamp}` });
   await command({ action: "workspace.create", name: `Schreiben ${stamp}` });
   const after = await (await page.request.get(`/api/bootstrap?workspace=${boot.workspace.id}`)).json();
-  const byName = (name: string) => after.workspaces.find((w: { name: string }) => w.name === name) as { id: string };
+  const byName = (name: string) => z.looseObject({ id: z.string() }).parse(after.workspaces.find((w: { name: string }) => w.name === name));
   const readOnly = byName(`Nur lesen ${stamp}`);
   expect(byName(`Schreiben ${stamp}`)).toBeTruthy();
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));

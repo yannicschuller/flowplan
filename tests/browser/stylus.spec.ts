@@ -214,7 +214,8 @@ test("a shaky pen stroke with sharp turns has no gaps; a cancel keeps the stroke
     svg.addEventListener(
       "pointerdown",
       (e) => {
-        const down = e as PointerEvent;
+        if (!(e instanceof PointerEvent)) return;
+        const down = e;
         const cancelPen = () =>
           svg.dispatchEvent(new PointerEvent("pointercancel", { pointerId: down.pointerId, pointerType: "pen", bubbles: true, clientX: down.clientX, clientY: down.clientY }));
         Object.assign(window, { cancelPen });

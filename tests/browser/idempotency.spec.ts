@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { openPageMenu, phoneTopBar } from "./page-top-bar";
 import { createdResult } from "../helpers/created-result";
@@ -17,7 +18,7 @@ async function setup(request: APIRequestContext, title: string) {
   return createdResult(await created.json());
 }
 const comments = async (request: APIRequestContext, pageId: string) =>
-  ((await (await request.get(`/api/pages/${pageId}`)).json()).comments as { body: string }[]) || [];
+  z.array(z.looseObject({ body: z.string() })).nullish().parse((await (await request.get(`/api/pages/${pageId}`)).json()).comments) || [];
 
 test("the same comment sent twice at once with one key: one comment, the same answer twice", async ({ request }, testInfo) => {
   const page = await setup(request, `Idempotenz ${testInfo.project.name} ${Date.now()}`);

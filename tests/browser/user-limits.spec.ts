@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -48,7 +49,7 @@ test("limits per person, shown to the person, and a fixed language", async ({ br
     await sheet.locator("summary", { hasText: "Weitere" }).click();
     await sheet.getByLabel(`Eigene Arbeitsbereiche für ${name}`).fill("3");
     await sheet.getByRole("button", { name: "Grenzen speichern" }).click();
-    await expect.poll(() => (db.prepare("SELECT limits FROM users WHERE id=?").get(person.uid) as { limits: string }).limits).toBe(JSON.stringify({ storageMb: 200, workspaces: 3 }));
+    await expect.poll(() => z.looseObject({ limits: z.string() }).parse(db.prepare("SELECT limits FROM users WHERE id=?").get(person.uid)).limits).toBe(JSON.stringify({ storageMb: 200, workspaces: 3 }));
     await expect(sheet.locator(".ux-usage")).toContainText("/ 200 MB");
     await expect(row.locator(".ux-storage")).toContainText("/ 200 MB");
     await admin.page.screenshot({ path: `test-results/admin-verification/${info.project.name}-user-limits.png`, fullPage: true });
@@ -67,7 +68,7 @@ test("limits per person, shown to the person, and a fixed language", async ({ br
     await me.page.goto(`${origin}/#settings/appearance`);
     await me.page.getByRole("combobox", { name: "Sprache" }).selectOption("en");
     await expect(me.page.getByRole("heading", { name: "Appearance & language" })).toBeVisible({ timeout: 20_000 });
-    expect((db.prepare("SELECT language FROM users WHERE id=?").get(person.uid) as { language: string }).language).toBe("en");
+    expect(z.looseObject({ language: z.string() }).parse(db.prepare("SELECT language FROM users WHERE id=?").get(person.uid)).language).toBe("en");
     // Another device with a German browser switches to English as well.
     const other = await open(person.token);
     await other.page.goto(`${origin}/#settings`);

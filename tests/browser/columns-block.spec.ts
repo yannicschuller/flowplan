@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { samplePdf } from "../helpers/pdf";
 import { createdResult } from "../helpers/created-result";
@@ -23,7 +24,7 @@ async function setup(page: Page, title: string) {
       headers: { origin },
       multipart: { pageId: created.id, file: { name, mimeType: "application/pdf", buffer: samplePdf([text]) } },
     });
-    return (await response.json()).url as string;
+    return z.string().parse((await response.json()).url);
   };
   const read = async () => (await page.request.get(`/api/pages/${created.id}`)).json();
   return { id: createdResult(created).id, command, upload, read };
@@ -96,7 +97,7 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
     await page.mouse.move(gap.x + gap.width / 2 - 90, y, { steps: 8 });
     await page.mouse.up();
     await expect.poll(async () => (await box(page, ".editor-columns .editor-column", 0)).width).toBeLessThan(before.width - 60);
-    await expect.poll(async () => (await read()).html as string, { timeout: 15_000 }).toMatch(/data-width="3\d"[^]*data-width="6\d"/);
+    await expect.poll(async () => z.string().parse((await read()).html), { timeout: 15_000 }).toMatch(/data-width="3\d"[^]*data-width="6\d"/);
     // The other column has the room; no style attribute in the document.
     expect((await read()).html).not.toContain("style=");
   } else {
@@ -105,7 +106,7 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
     expect(b.y).toBeGreaterThan(a.y + a.height);
     await expect(handle).toBeHidden();
   }
-  await expect.poll(async () => (await read()).html as string, { timeout: 15_000 }).toMatch(/data-columns[^]*Angebot\.pdf[^]*Rechnung\.pdf/);
+  await expect.poll(async () => z.string().parse((await read()).html), { timeout: 15_000 }).toMatch(/data-columns[^]*Angebot\.pdf[^]*Rechnung\.pdf/);
   // After a reload: the same, still side by side (desktop) or stacked (phone).
   await page.reload();
   const again = page.getByLabel("Dokumentinhalt", { exact: true });
@@ -122,7 +123,7 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/columns-pdf-desktop.png` });
     // A double click on the gap gives equal widths again.
     await again.locator(".editor-columns-resize").dblclick();
-    await expect.poll(async () => (await read()).html as string, { timeout: 15_000 }).not.toContain("data-width");
+    await expect.poll(async () => z.string().parse((await read()).html), { timeout: 15_000 }).not.toContain("data-width");
     const [c, d] = [await box(page, ".editor-columns .editor-column", 0), await box(page, ".editor-columns .editor-column", 1)];
     expect(Math.abs(c.width - d.width)).toBeLessThan(2);
     // The preview in a column opens the viewer.
@@ -187,7 +188,7 @@ test("a PDF dropped at the edge of another PDF goes beside it", async ({ page },
   await expect(editor.locator(".editor-columns .editor-column").nth(1)).toContainText("Rechnung.pdf");
   const [c, d] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
   expect(Math.abs(c.y - d.y)).toBeLessThan(4);
-  await expect.poll(async () => (await read()).html as string, { timeout: 15_000 }).toMatch(/data-columns[^]*Angebot\.pdf[^]*<\/div><div data-column[^]*Rechnung\.pdf/);
+  await expect.poll(async () => z.string().parse((await read()).html), { timeout: 15_000 }).toMatch(/data-columns[^]*Angebot\.pdf[^]*<\/div><div data-column[^]*Rechnung\.pdf/);
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: id });
 });

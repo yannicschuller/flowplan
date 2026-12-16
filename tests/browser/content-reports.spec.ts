@@ -1,9 +1,10 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // "Inhalt melden" (modules/publishing/content-reports.ts) end to end: a visitor without an
 // account reports a published page from the link in its footer and gets
@@ -58,7 +59,7 @@ test("report a published page, the administrator ends the publication, the owner
   const title = `Gemeldete Seite ${device} ${Date.now()}`;
   const created = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title });
   await command({ action: "page.publish", pageId: created.id, enabled: true });
-  const token = (await (await page.request.get(`/api/pages/${created.id}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${created.id}`)).json()).page.public_token);
 
   // A visitor without an account: the link in the footer, the form.
   const visitorContext = await browser.newContext({ viewport: page.viewportSize()!, isMobile: device === "mobile", hasTouch: device === "mobile", deviceScaleFactor: 2, locale: "de-DE" });
@@ -124,8 +125,8 @@ test("report a published page, the administrator ends the publication, the owner
   expect(gone?.status()).toBe(404);
   // The owner got the statement of reasons; the report is closed without the notifier's data.
   const d = database();
-  const notice = d.prepare("SELECT subtype,params FROM notifications WHERE user_id=? AND kind='security' AND subtype='content_restricted' AND params LIKE ?").get(boot.user.id, `%${reference}%`) as { subtype: string; params: string } | undefined;
-  const report = d.prepare("SELECT status,decision,note,notifier_name,notifier_email FROM content_reports WHERE reference=?").get(reference) as Record<string, JsonValue | undefined>;
+  const notice = z.looseObject({ subtype: z.string(), params: z.string() }).optional().parse(d.prepare("SELECT subtype,params FROM notifications WHERE user_id=? AND kind='security' AND subtype='content_restricted' AND params LIKE ?").get(boot.user.id, `%${reference}%`));
+  const report = z.record(z.string(), parsedJson.optional()).parse(d.prepare("SELECT status,decision,note,notifier_name,notifier_email FROM content_reports WHERE reference=?").get(reference));
   d.close();
   expect(notice?.subtype).toBe("content_restricted");
   expect(JSON.parse(notice!.params)).toMatchObject({ reason: "copyright", page: title, ref: reference, note: "Bilder ohne Nutzungsrecht.", action: "publication" });

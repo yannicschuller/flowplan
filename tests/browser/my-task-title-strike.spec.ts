@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { bootstrapId } from "../helpers/bootstrap-result";
 
@@ -62,7 +63,7 @@ test("editing a title: no line-through on the field or the selection, one line h
   await expect(page.locator(".my-tasks-group li", { hasText: `${text} neu` })).toBeVisible();
 
   // The saved line in its document: the new text, without a strike mark.
-  const html = async () => ((await (await page.request.get(`/api/pages/${added.pageId}`)).json()).html as string) || "";
+  const html = async () => z.string().nullish().parse((await (await page.request.get(`/api/pages/${added.pageId}`)).json()).html) || "";
   await expect.poll(html, { timeout: 15_000 }).toContain(`${text} neu`);
   const saved = await html();
   const line = saved.slice(saved.lastIndexOf("<li", saved.indexOf(`${text} neu`)), saved.indexOf("</li>", saved.indexOf(`${text} neu`)));

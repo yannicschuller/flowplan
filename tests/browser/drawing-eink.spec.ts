@@ -55,7 +55,7 @@ async function drawingBlock(page: Page) {
   await expect(editor.locator("p", { hasText: "Zeile 44" })).toHaveCount(1);
   const scroller = page.locator(".main-scroll");
   await scroller.evaluate((el) => (el.scrollTop = 40));
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await block.getByRole("button", { name: "Zeichnen" }).tap();
   await expect(block).toHaveClass(/is-active/);
   const box = (await block.locator(".ink-block-surface").boundingBox())!;

@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { boardInsert } from "./whiteboard-ui";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
@@ -7,7 +9,6 @@ import { createServer, type Server } from "node:http";
 import { join } from "node:path";
 import * as Y from "yjs";
 import { tcpAddress } from "../helpers/tcp-address";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 keepInstanceAi();
 
@@ -53,7 +54,7 @@ async function startMock(): Promise<Mock> {
         return;
       }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const messages = (body.messages || []) as { role: string; content: string }[];
+      const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []);
       const system = messages.find((m) => m.role === "system")?.content || "";
       const prompt = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n");
       mock.requests.push(system.slice(0, 60));
@@ -261,7 +262,7 @@ test("AI on the whiteboard: themes, summary page, mind map, cancel, notes → re
     await expect(wb.locator(".wb-sticky")).toHaveCount(4);
     await expect(demoBoard.locator(".wb-row-card")).toHaveCount(2, { timeout: 15_000 });
     await expect(demoBoard.locator(".wb-row-card", { hasText: "Tests sind langsam" })).toBeVisible({ timeout: 15_000 });
-    const rows = (await (await ada.page.request.get(`/api/pages/${db.id}`)).json()).rows as { cells: Record<string, JsonValue | undefined> }[];
+    const rows = z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await ada.page.request.get(`/api/pages/${db.id}`)).json()).rows);
     const made = rows.filter((r) => ["Tests sind langsam", "Builds dauern zu lange"].includes(String(r.cells.title)));
     expect(made).toHaveLength(2);
     for (const row of made) expect(row.cells).toMatchObject({ priority: "Hoch", assignee: ada.uid });

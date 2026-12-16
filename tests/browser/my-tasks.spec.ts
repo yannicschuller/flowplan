@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { chooseSource, withTaskFilters } from "./my-tasks-filters";
@@ -262,5 +263,5 @@ test("the due date pill opens the calendar wherever it is clicked (#863, #1137);
   await expect(menu.getByRole("menuitem", { name: "Datum wählen …" })).toBeVisible();
   await menu.getByRole("menuitem", { name: "Datum entfernen" }).click();
   await expect(page.locator(".my-tasks-group", { hasText: "Ohne Datum" }).locator("li", { hasText: dated })).toBeVisible();
-  await expect.poll(async () => ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { text: string; due: string | null }[]).find((t) => t.text.startsWith(dated))?.due).toBeNull();
+  await expect.poll(async () => z.array(z.looseObject({ text: z.string(), due: z.string().nullable() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks).find((t) => t.text.startsWith(dated))?.due).toBeNull();
 });

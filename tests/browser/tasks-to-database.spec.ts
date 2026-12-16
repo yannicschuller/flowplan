@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 import type { JsonValue } from "../../modules/shared/json-value";
@@ -63,7 +65,7 @@ test("a document's tasks move into a task database as linked records; undo bring
   const toast = page.locator(".toast").filter({ hasText: `3 Aufgaben nach „${f.title}“ verschoben` });
   await expect(toast).toBeVisible();
   const data = await f.read(f.database.id);
-  const rows = (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).map((r): Record<string, JsonValue | undefined> & { id: string } => ({ ...r.cells, id: r.id }));
+  const rows = z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).map((r): Record<string, JsonValue | undefined> & { id: string } => ({ ...r.cells, id: r.id }));
   expect(rows.map((r) => [r.title, r.status, r.date ?? null, r.assignee ?? null])).toEqual([
     ["Angebot schreiben", "Nicht begonnen", "2026-12-24", f.me.id],
     ["Rechnung prüfen", "Erledigt", null, null],
@@ -83,7 +85,7 @@ test("a document's tasks move into a task database as linked records; undo bring
   await expect(editor.locator('li[data-checked="true"]')).toContainText("Rechnung prüfen");
   await expect(editor.locator('li[data-checked="true"]')).toHaveCount(1);
   await expect(links).toHaveCount(0);
-  await expect.poll(async () => ((await f.read(f.database.id)).rows as unknown[]).length, { timeout: 10000 }).toBe(0);
-  await expect.poll(async () => (await f.read(f.host.id)).html as string, { timeout: 10000 }).toContain('data-due="2026-12-24"');
+  await expect.poll(async () => z.array(z.unknown()).parse((await f.read(f.database.id)).rows).length, { timeout: 10000 }).toBe(0);
+  await expect.poll(async () => z.string().parse((await f.read(f.host.id)).html), { timeout: 10000 }).toContain('data-due="2026-12-24"');
   expect(errors).toEqual([]);
 });

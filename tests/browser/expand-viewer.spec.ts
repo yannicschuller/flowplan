@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -41,7 +42,7 @@ async function documentWithPictures(page: Page) {
   const upload = async (name: string, buffer: Buffer) => {
     const response = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name, mimeType: "image/png", buffer } } });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()).url as string;
+    return z.string().parse((await response.json()).url);
   };
   const wide = await upload("breit.png", await picture(2400, 900, "#4dabf7"));
   const small = await upload("klein.png", await picture(120, 80, "#e03131"));

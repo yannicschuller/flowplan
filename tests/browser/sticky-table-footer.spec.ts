@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { nextFrame } from "./frame-signals";
@@ -33,7 +34,7 @@ async function longTable(page: Page, rows: number) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Lange Tabelle ${Date.now()}`, kind: "database" })).id as string;
+  const id = z.string().parse((await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Lange Tabelle ${Date.now()}`, kind: "database" })).id);
   created.push(id);
   const version = (await (await page.request.get(`/api/pages/${id}`)).json()).database.version;
   const letters = ["a", "b", "c", "d", "e", "f", "g", "h"];

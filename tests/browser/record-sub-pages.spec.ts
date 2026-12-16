@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { animationsDone } from "./frame-signals";
 
@@ -131,7 +132,7 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
 
   // Deleting the record takes its sub-pages to the trash; restoring brings them back.
   await command({ action: "row.delete", pageId: db.id, rowId: record.id });
-  let pages = (await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; deleted_at: string | null }[];
+  let pages = z.array(z.looseObject({ id: z.string(), deleted_at: z.string().nullable() })).parse((await (await page.request.get("/api/bootstrap")).json()).pages);
   expect(pages.find((p) => p.id === created)?.deleted_at).toBeTruthy();
   expect(pages.find((p) => p.id === loose.id)?.deleted_at).toBeTruthy();
   await page.goto("/#trash");
@@ -152,7 +153,7 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   await share.getByRole("button", { name: "Link erstellen" }).click();
   await expect(share.locator(".sh-link").filter({ hasText: "Kunde" })).toContainText("mit Unterseiten");
   const shares = await command({ action: "record.shares", pageId: db.id, rowId: record.id });
-  const token = shares.links[0].token as string;
+  const token = z.string().parse(shares.links[0].token);
   const visitor = await browser.newContext({ locale: "de-DE", viewport: page.viewportSize()! });
   const guest = await visitor.newPage();
   await guest.goto(`/share/${token}`);

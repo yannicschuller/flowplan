@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -22,7 +22,7 @@ const database = () => {
 function setting(key: string, value: z.JSONType) {
   const db = database();
   try {
-    const before = db.prepare("SELECT value FROM instance_settings WHERE key=?").get(key) as { value: string } | undefined;
+    const before = z.looseObject({ value: z.string() }).optional().parse(db.prepare("SELECT value FROM instance_settings WHERE key=?").get(key));
     db.prepare("INSERT INTO instance_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, JSON.stringify(value));
     return () => {
       const again = database();

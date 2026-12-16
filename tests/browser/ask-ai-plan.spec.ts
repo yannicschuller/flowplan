@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
@@ -26,7 +27,7 @@ async function startMock(): Promise<Mock> {
     req.on("end", () => {
       if (!req.url?.endsWith("/chat/completions")) { res.writeHead(404).end(); return; }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-      const messages = (body.messages || []) as { role: string; content: string }[];
+      const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse(body.messages || []);
       const system = messages.find((m) => m.role === "system")?.content || "";
       const prompt = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n");
       mock.systems.push(system.slice(0, 40));
@@ -82,7 +83,7 @@ async function setup(page: Page, mock: Mock, tag: string) {
   const meeting = await create("Meeting Oktober", "<p>Protokoll.</p>");
   const archive = await create("Archiv", "<p>Altes.</p>");
   const notes = await create("Notizblock", "<p>Lose Gedanken.</p>");
-  const read = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()) as { page: { title: string; parent_id: string | null } };
+  const read = async (id: string) => z.looseObject({ page: z.looseObject({ title: z.string(), parent_id: z.string().nullable() }) }).parse(await (await page.request.get(`/api/pages/${id}`)).json());
   return { overview, meeting, archive, notes, read, spaceId };
 }
 

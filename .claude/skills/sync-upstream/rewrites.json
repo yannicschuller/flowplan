@@ -86360,6 +86360,2102 @@
         "tests/monitoring-views.test.ts"
       ],
       "note": "Check the route selects a known tab by its name before dispatching the dashboard view."
+    },
+    {
+      "from": "tests/browser/study-anki.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-anki.spec.ts"
+      ],
+      "note": "Wait for screenshot animations, use the default test timeout for both scenarios, and validate bootstrap page IDs, titles, kinds and parent IDs before checking imported deck nesting."
+    },
+    {
+      "from": "tests/browser/account-delete.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/account-delete.spec.ts"
+      ],
+      "note": "The fork updates account-delete.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/admin-operations.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/admin-operations.spec.ts"
+      ],
+      "note": "The fork updates admin-operations.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/admin-push.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/admin-push.spec.ts"
+      ],
+      "note": "The fork updates admin-push.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/affine-backlinks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/affine-backlinks.spec.ts"
+      ],
+      "note": "The fork updates affine-backlinks.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-model-choice.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-model-choice.spec.ts"
+      ],
+      "note": "The fork updates ai-model-choice.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-model-policy.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-model-policy.spec.ts"
+      ],
+      "note": "The fork updates ai-model-policy.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-page-links.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-page-links.spec.ts"
+      ],
+      "note": "The fork updates ai-page-links.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-page-list-links.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-page-list-links.spec.ts"
+      ],
+      "note": "The fork updates ai-page-list-links.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-page-suggest.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-page-suggest.spec.ts"
+      ],
+      "note": "The fork updates ai-page-suggest.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-quota.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-quota.spec.ts"
+      ],
+      "note": "The fork updates ai-quota.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-title-suggest.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-title-suggest.spec.ts"
+      ],
+      "note": "The fork updates ai-title-suggest.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/ai-writer-actions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-writer-actions.spec.ts"
+      ],
+      "note": "The fork updates ai-writer-actions.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ai-writer-block-types.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-writer-block-types.spec.ts"
+      ],
+      "note": "The fork updates ai-writer-block-types.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ask-ai-plan.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ask-ai-plan.spec.ts"
+      ],
+      "note": "The fork updates ask-ai-plan.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/auth-screens.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/auth-screens.spec.ts"
+      ],
+      "note": "The fork updates auth-screens.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/block-display.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-display.spec.ts"
+      ],
+      "note": "The fork updates block-display.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/board-card-properties.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/board-card-properties.spec.ts"
+      ],
+      "note": "The fork updates board-card-properties.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/callouts.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/callouts.spec.ts"
+      ],
+      "note": "The fork updates callouts.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/calls-features.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calls-features.spec.ts"
+      ],
+      "note": "The fork updates calls-features.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/calls-media.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calls-media.spec.ts"
+      ],
+      "note": "The fork updates calls-media.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/calls.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calls.spec.ts"
+      ],
+      "note": "The fork updates calls.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/capture-improve.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/capture-improve.spec.ts"
+      ],
+      "note": "The fork updates capture-improve.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/center-page.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/center-page.spec.ts"
+      ],
+      "note": "The fork updates center-page.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/chat-channel-settings.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-channel-settings.spec.ts"
+      ],
+      "note": "The fork updates chat-channel-settings.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/chat-dm-avatar.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-dm-avatar.spec.ts"
+      ],
+      "note": "The fork updates chat-dm-avatar.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/chat-notify-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-notify-menu.spec.ts"
+      ],
+      "note": "The fork updates chat-notify-menu.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/chat-presence-active.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-presence-active.spec.ts"
+      ],
+      "note": "The fork updates chat-presence-active.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/chunked-upload.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chunked-upload.spec.ts"
+      ],
+      "note": "The fork updates chunked-upload.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/clock.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/clock.spec.ts"
+      ],
+      "note": "The fork updates clock.spec to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/collection-load-more.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/collection-load-more.spec.ts"
+      ],
+      "note": "The fork updates collection-load-more.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/column-header-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/column-header-menu.spec.ts"
+      ],
+      "note": "The fork updates column-header-menu.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/columns-block.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/columns-block.spec.ts"
+      ],
+      "note": "The fork updates columns-block.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/comment-edit.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/comment-edit.spec.ts"
+      ],
+      "note": "The fork updates comment-edit.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/confirm-dialog.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/confirm-dialog.spec.ts"
+      ],
+      "note": "The fork updates confirm-dialog.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/content-reports.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/content-reports.spec.ts"
+      ],
+      "note": "The fork updates content-reports.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/csv-export-view.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/csv-export-view.spec.ts"
+      ],
+      "note": "The fork updates csv-export-view.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/csv-round-trip.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/csv-round-trip.spec.ts"
+      ],
+      "note": "The fork updates csv-round-trip.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/cursor-heading-end.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/cursor-heading-end.spec.ts"
+      ],
+      "note": "The fork updates cursor-heading-end.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/database-cells-focus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-cells-focus.spec.ts"
+      ],
+      "note": "The fork updates database-cells-focus.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/database-confirmations.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-confirmations.spec.ts"
+      ],
+      "note": "The fork updates database-confirmations.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/database-drop.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-drop.spec.ts"
+      ],
+      "note": "The fork updates database-drop.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/database-phone-view-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-phone-view-menu.spec.ts"
+      ],
+      "note": "The fork updates database-phone-view-menu.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/database-phone.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-phone.spec.ts"
+      ],
+      "note": "The fork updates database-phone.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/database-view-switch-click.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-view-switch-click.spec.ts"
+      ],
+      "note": "The fork updates database-view-switch-click.spec to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/database-windows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/database-windows.spec.ts"
+      ],
+      "note": "The fork updates database-windows.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/date-reminders.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/date-reminders.spec.ts"
+      ],
+      "note": "The fork updates date-reminders.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/demo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/demo.spec.ts"
+      ],
+      "note": "The fork updates demo.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/desktop-sign-in.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/desktop-sign-in.spec.ts"
+      ],
+      "note": "The fork updates desktop-sign-in.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/directory-groups.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/directory-groups.spec.ts"
+      ],
+      "note": "The fork updates directory-groups.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/document-blocks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/document-blocks.spec.ts"
+      ],
+      "note": "The fork updates document-blocks.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/drawing-eink.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawing-eink.spec.ts"
+      ],
+      "note": "The fork updates drawing-eink.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/drawing-touch-shield.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawing-touch-shield.spec.ts"
+      ],
+      "note": "The fork updates drawing-touch-shield.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/drawing-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawing-viewer.spec.ts"
+      ],
+      "note": "The fork updates drawing-viewer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/drawio-offline.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawio-offline.spec.ts"
+      ],
+      "note": "The fork updates drawio-offline.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/drawio.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/drawio.spec.ts"
+      ],
+      "note": "The fork updates drawio.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/e2ee.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/e2ee.spec.ts"
+      ],
+      "note": "The fork updates e2ee.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/email-change.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/email-change.spec.ts"
+      ],
+      "note": "The fork updates email-change.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/emoji-support.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/emoji-support.spec.ts"
+      ],
+      "note": "The fork updates emoji-support.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/expand-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/expand-viewer.spec.ts"
+      ],
+      "note": "The fork updates expand-viewer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/feature-assistant.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/feature-assistant.spec.ts"
+      ],
+      "note": "The fork updates feature-assistant.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/feature-media.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/feature-media.spec.ts"
+      ],
+      "note": "The fork updates feature-media.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/feature-modules.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/feature-modules.spec.ts"
+      ],
+      "note": "The fork updates feature-modules.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/feedback.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/feedback.spec.ts"
+      ],
+      "note": "The fork updates feedback.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/file-pages.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/file-pages.spec.ts"
+      ],
+      "note": "The fork updates file-pages.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/files-image-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/files-image-viewer.spec.ts"
+      ],
+      "note": "The fork updates files-image-viewer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/form-files.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/form-files.spec.ts"
+      ],
+      "note": "The fork updates form-files.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/form-proof.ts",
+      "names": [],
+      "to": [
+        "tests/browser/form-proof.ts"
+      ],
+      "note": "The fork updates form-proof to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/form-qr.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/form-qr.spec.ts"
+      ],
+      "note": "The fork updates form-qr.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/form-spam.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/form-spam.spec.ts"
+      ],
+      "note": "The fork updates form-spam.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/formatted-text.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/formatted-text.spec.ts"
+      ],
+      "note": "The fork updates formatted-text.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/group-limits.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/group-limits.spec.ts"
+      ],
+      "note": "The fork updates group-limits.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/hit-areas.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/hit-areas.spec.ts"
+      ],
+      "note": "The fork updates hit-areas.spec to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/home-optimistic.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-optimistic.spec.ts"
+      ],
+      "note": "The fork updates home-optimistic.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/home-track-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-track-undo.spec.ts"
+      ],
+      "note": "The fork updates home-track-undo.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/html-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/html-viewer.spec.ts"
+      ],
+      "note": "The fork updates html-viewer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/idempotency.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/idempotency.spec.ts"
+      ],
+      "note": "The fork updates idempotency.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-annotate.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-annotate.spec.ts"
+      ],
+      "note": "The fork updates image-annotate.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-copy-button.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-copy-button.spec.ts"
+      ],
+      "note": "The fork updates image-copy-button.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-copy.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-copy.spec.ts"
+      ],
+      "note": "The fork updates image-copy.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-crop.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-crop.spec.ts"
+      ],
+      "note": "The fork updates image-crop.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-markup-edit.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-markup-edit.spec.ts"
+      ],
+      "note": "The fork updates image-markup-edit.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/image-markup-zoom.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-markup-zoom.spec.ts"
+      ],
+      "note": "The fork updates image-markup-zoom.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-placeholders.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-placeholders.spec.ts"
+      ],
+      "note": "The fork updates image-placeholders.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-selection-touch.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-selection-touch.spec.ts"
+      ],
+      "note": "The fork updates image-selection-touch.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/image-tools.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/image-tools.spec.ts"
+      ],
+      "note": "The fork updates image-tools.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/import-bookstack.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/import-bookstack.spec.ts"
+      ],
+      "note": "The fork updates import-bookstack.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/import-wizard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/import-wizard.spec.ts"
+      ],
+      "note": "The fork updates import-wizard.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/inbox-sort.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/inbox-sort.spec.ts"
+      ],
+      "note": "The fork updates inbox-sort.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/inbox.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/inbox.spec.ts"
+      ],
+      "note": "The fork updates inbox.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/inline-comments.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/inline-comments.spec.ts"
+      ],
+      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/instance-ai.ts",
+      "names": [],
+      "to": [
+        "tests/browser/instance-ai.ts"
+      ],
+      "note": "The fork updates instance-ai to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/instance-move.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/instance-move.spec.ts"
+      ],
+      "note": "The fork updates instance-move.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/invite-links.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/invite-links.spec.ts"
+      ],
+      "note": "The fork updates invite-links.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/issue-link-preview.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/issue-link-preview.spec.ts"
+      ],
+      "note": "The fork updates issue-link-preview.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/journal-completed-edit.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-completed-edit.spec.ts"
+      ],
+      "note": "The fork updates journal-completed-edit.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/journal-continued.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-continued.spec.ts"
+      ],
+      "note": "The fork updates journal-continued.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/journal-days.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-days.spec.ts"
+      ],
+      "note": "The fork updates journal-days.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/journal-nav.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-nav.spec.ts"
+      ],
+      "note": "The fork updates journal-nav.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/journal-past-day.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-past-day.spec.ts"
+      ],
+      "note": "The fork updates journal-past-day.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/journal-today-online.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/journal-today-online.spec.ts"
+      ],
+      "note": "The fork updates journal-today-online.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/large-upload.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/large-upload.spec.ts"
+      ],
+      "note": "The fork updates large-upload.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/limits-file.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/limits-file.spec.ts"
+      ],
+      "note": "The fork updates limits-file.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/linked-database-options.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/linked-database-options.spec.ts"
+      ],
+      "note": "The fork updates linked-database-options.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/list-title-width.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/list-title-width.spec.ts"
+      ],
+      "note": "The fork updates list-title-width.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/litestream-replica.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/litestream-replica.spec.ts"
+      ],
+      "note": "The fork updates litestream-replica.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/marketplace-import-workspaces.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/marketplace-import-workspaces.spec.ts"
+      ],
+      "note": "The fork updates marketplace-import-workspaces.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/media-reuse.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/media-reuse.spec.ts"
+      ],
+      "note": "The fork updates media-reuse.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/meeting-block-ui.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/meeting-block-ui.spec.ts"
+      ],
+      "note": "The fork updates meeting-block-ui.spec to check declared types at their source."
+    },
+    {
+      "from": "tests/browser/meeting-languages.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/meeting-languages.spec.ts"
+      ],
+      "note": "The fork updates meeting-languages.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/meetings-settings-rollback.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/meetings-settings-rollback.spec.ts"
+      ],
+      "note": "The fork updates meetings-settings-rollback.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/member-role-cancel.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/member-role-cancel.spec.ts"
+      ],
+      "note": "The fork updates member-role-cancel.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/mention-colors.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/mention-colors.spec.ts"
+      ],
+      "note": "The fork updates mention-colors.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/menus-follow-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/menus-follow-scroll.spec.ts"
+      ],
+      "note": "The fork updates menus-follow-scroll.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/meta-scope.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/meta-scope.spec.ts"
+      ],
+      "note": "The fork updates meta-scope.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/model-viewer-cube.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/model-viewer-cube.spec.ts"
+      ],
+      "note": "The fork updates model-viewer-cube.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/model-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/model-viewer.spec.ts"
+      ],
+      "note": "The fork updates model-viewer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/motion.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/motion.spec.ts"
+      ],
+      "note": "The fork updates motion.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/move-list-items.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/move-list-items.spec.ts"
+      ],
+      "note": "The fork updates move-list-items.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-task-title-strike.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-task-title-strike.spec.ts"
+      ],
+      "note": "The fork updates my-task-title-strike.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-assign.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-assign.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-assign.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-badge-day.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-badge-day.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-badge-day.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-clock-1117.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-clock-1117.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-clock-1117.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/my-tasks-everywhere.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-everywhere.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-everywhere.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-fold-edit.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-fold-edit.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-fold-edit.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-list-move.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-list-move.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-list-move.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-menu.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-menu.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-menu.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-record-align.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-record-align.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-record-align.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/my-tasks-record-bell.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-record-bell.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-record-bell.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-repeat.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-repeat.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-repeat.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-search.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-search.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-search.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-target.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-target.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-target.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks-undo.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-undo.spec.ts"
+      ],
+      "note": "The fork updates my-tasks-undo.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/my-tasks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks.spec.ts"
+      ],
+      "note": "The fork updates my-tasks.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/nested-tags.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/nested-tags.spec.ts"
+      ],
+      "note": "The fork updates nested-tags.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/new-row-instant.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/new-row-instant.spec.ts"
+      ],
+      "note": "The fork updates new-row-instant.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/notebook-audio.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notebook-audio.spec.ts"
+      ],
+      "note": "The fork updates notebook-audio.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/notebook-text-boxes.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notebook-text-boxes.spec.ts"
+      ],
+      "note": "The fork updates notebook-text-boxes.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/notebook.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notebook.spec.ts"
+      ],
+      "note": "The fork updates notebook.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/notes-databases.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notes-databases.spec.ts"
+      ],
+      "note": "The fork updates notes-databases.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/notification-sound.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/notification-sound.spec.ts"
+      ],
+      "note": "The fork updates notification-sound.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/offline-create-record.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-create-record.spec.ts"
+      ],
+      "note": "The fork updates offline-create-record.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/offline-create.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-create.spec.ts"
+      ],
+      "note": "The fork updates offline-create.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/offline-journal.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-journal.spec.ts"
+      ],
+      "note": "The fork updates offline-journal.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/offline-page-indicator.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-page-indicator.spec.ts"
+      ],
+      "note": "The fork updates offline-page-indicator.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/option-colors.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/option-colors.spec.ts"
+      ],
+      "note": "The fork updates option-colors.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/option-order.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/option-order.spec.ts"
+      ],
+      "note": "The fork updates option-order.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/option-picker.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/option-picker.spec.ts"
+      ],
+      "note": "The fork updates option-picker.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/overlay-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/overlay-scroll.spec.ts"
+      ],
+      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/page-archive.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-archive.spec.ts"
+      ],
+      "note": "The fork updates page-archive.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/page-blocks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-blocks.spec.ts"
+      ],
+      "note": "The fork updates page-blocks.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/page-chip-atomic.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-chip-atomic.spec.ts"
+      ],
+      "note": "The fork updates page-chip-atomic.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/page-embed.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-embed.spec.ts"
+      ],
+      "note": "The fork updates page-embed.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/page-graph.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-graph.spec.ts"
+      ],
+      "note": "The fork updates page-graph.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/page-icon-remove.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-icon-remove.spec.ts"
+      ],
+      "note": "The fork updates page-icon-remove.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/page-switch.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-switch.spec.ts"
+      ],
+      "note": "The fork updates page-switch.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/page-tree-drag-render.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-tree-drag-render.spec.ts"
+      ],
+      "note": "The fork updates page-tree-drag-render.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/pages-files.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pages-files.spec.ts"
+      ],
+      "note": "The fork updates pages-files.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/pages-to-records.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pages-to-records.spec.ts"
+      ],
+      "note": "The fork updates pages-to-records.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/pdf-annotate.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pdf-annotate.spec.ts"
+      ],
+      "note": "The fork updates pdf-annotate.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/person-multi.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/person-multi.spec.ts"
+      ],
+      "note": "The fork updates person-multi.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/phone-top-bar.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/phone-top-bar.spec.ts"
+      ],
+      "note": "The fork updates phone-top-bar.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/pointer-drag.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pointer-drag.spec.ts"
+      ],
+      "note": "The fork updates pointer-drag.spec to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/postpone-options.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/postpone-options.spec.ts"
+      ],
+      "note": "The fork updates postpone-options.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/properties-right.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/properties-right.spec.ts"
+      ],
+      "note": "The fork updates properties-right.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/public-guest-edits.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/public-guest-edits.spec.ts"
+      ],
+      "note": "The fork updates public-guest-edits.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/public-link-question.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/public-link-question.spec.ts"
+      ],
+      "note": "The fork updates public-link-question.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/public-study.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/public-study.spec.ts"
+      ],
+      "note": "The fork updates public-study.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/query-block.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/query-block.spec.ts"
+      ],
+      "note": "The fork updates query-block.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/quick-capture-task-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/quick-capture-task-list.spec.ts"
+      ],
+      "note": "The fork updates quick-capture-task-list.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/quick-capture.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/quick-capture.spec.ts"
+      ],
+      "note": "The fork updates quick-capture.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-activity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-activity.spec.ts"
+      ],
+      "note": "The fork updates record-activity.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-dialog-menus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-dialog-menus.spec.ts"
+      ],
+      "note": "The fork updates record-dialog-menus.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/record-input-keeps-typing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-input-keeps-typing.spec.ts"
+      ],
+      "note": "The fork updates record-input-keeps-typing.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-links.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-links.spec.ts"
+      ],
+      "note": "The fork updates record-links.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-quick-edits.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-quick-edits.spec.ts"
+      ],
+      "note": "The fork updates record-quick-edits.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-share.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-share.spec.ts"
+      ],
+      "note": "The fork updates record-share.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-sub-pages-top.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-sub-pages-top.spec.ts"
+      ],
+      "note": "The fork updates record-sub-pages-top.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-sub-pages.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-sub-pages.spec.ts"
+      ],
+      "note": "The fork updates record-sub-pages.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/record-title-typed.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/record-title-typed.spec.ts"
+      ],
+      "note": "The fork updates record-title-typed.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/relation-records.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/relation-records.spec.ts"
+      ],
+      "note": "The fork updates relation-records.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/requester-reply.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/requester-reply.spec.ts"
+      ],
+      "note": "The fork updates requester-reply.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/restarts.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/restarts.spec.ts"
+      ],
+      "note": "The fork updates restarts.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/row-transfer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/row-transfer.spec.ts"
+      ],
+      "note": "The fork updates row-transfer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/safe-areas.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/safe-areas.spec.ts"
+      ],
+      "note": "The fork updates safe-areas.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/search.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/search.spec.ts"
+      ],
+      "note": "The fork updates search.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/select-option-rename.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/select-option-rename.spec.ts"
+      ],
+      "note": "The fork updates select-option-rename.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sessions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sessions.spec.ts"
+      ],
+      "note": "The fork updates sessions.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/settings-file.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-file.spec.ts"
+      ],
+      "note": "The fork updates settings-file.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/settings-level.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-level.spec.ts"
+      ],
+      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/settings-start.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-start.spec.ts"
+      ],
+      "note": "The fork updates settings-start.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/settings-usage.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/settings-usage.spec.ts"
+      ],
+      "note": "The fork updates settings-usage.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/setup-link.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/setup-link.spec.ts"
+      ],
+      "note": "The fork updates setup-link.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/setup-wizards.ts",
+      "names": [],
+      "to": [
+        "tests/browser/setup-wizards.ts"
+      ],
+      "note": "The fork updates setup-wizards to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/share-canvas.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/share-canvas.spec.ts"
+      ],
+      "note": "The fork updates share-canvas.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sheet-database-import.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sheet-database-import.spec.ts"
+      ],
+      "note": "The fork updates sheet-database-import.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/sheet-database.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sheet-database.spec.ts"
+      ],
+      "note": "The fork updates sheet-database.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sheet-numbers.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sheet-numbers.spec.ts"
+      ],
+      "note": "The fork updates sheet-numbers.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sheet-to-table.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sheet-to-table.spec.ts"
+      ],
+      "note": "The fork updates sheet-to-table.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sheet-viewer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sheet-viewer.spec.ts"
+      ],
+      "note": "The fork updates sheet-viewer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/side-panel.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/side-panel.spec.ts"
+      ],
+      "note": "The fork updates side-panel.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sidebar-and-records.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-and-records.spec.ts"
+      ],
+      "note": "The fork updates sidebar-and-records.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/sidebar-phone.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-phone.spec.ts"
+      ],
+      "note": "The fork updates sidebar-phone.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs-arrange.spec.ts"
+      ],
+      "note": "The fork updates sidebar-tabs-arrange.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sidebar-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tabs.spec.ts"
+      ],
+      "note": "The fork updates sidebar-tabs.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sidebar-tap-steady.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-tap-steady.spec.ts"
+      ],
+      "note": "The fork updates sidebar-tap-steady.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/sso-wizard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sso-wizard.spec.ts"
+      ],
+      "note": "The fork updates sso-wizard.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/start-capture.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/start-capture.spec.ts"
+      ],
+      "note": "The fork updates start-capture.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/sticky-table-footer.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sticky-table-footer.spec.ts"
+      ],
+      "note": "The fork updates sticky-table-footer.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/study-ai.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-ai.spec.ts"
+      ],
+      "note": "The fork updates study-ai.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/study-card-actions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-card-actions.spec.ts"
+      ],
+      "note": "The fork updates study-card-actions.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/study-handwriting.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-handwriting.spec.ts"
+      ],
+      "note": "The fork updates study-handwriting.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/study-occlusion.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-occlusion.spec.ts"
+      ],
+      "note": "The fork updates study-occlusion.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/study-optimize.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study-optimize.spec.ts"
+      ],
+      "note": "The fork updates study-optimize.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/study.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/study.spec.ts"
+      ],
+      "note": "The fork updates study.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/stylus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/stylus.spec.ts"
+      ],
+      "note": "The fork updates stylus.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/table-to-database.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/table-to-database.spec.ts"
+      ],
+      "note": "The fork updates table-to-database.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/tag-look.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/tag-look.spec.ts"
+      ],
+      "note": "The fork updates tag-look.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/tag-mention.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/tag-mention.spec.ts"
+      ],
+      "note": "The fork updates tag-mention.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/task-repeat.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/task-repeat.spec.ts"
+      ],
+      "note": "The fork updates task-repeat.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/tasks-to-database.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/tasks-to-database.spec.ts"
+      ],
+      "note": "The fork updates tasks-to-database.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/template-edit-content.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/template-edit-content.spec.ts"
+      ],
+      "note": "The fork updates template-edit-content.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/template-gallery.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/template-gallery.spec.ts"
+      ],
+      "note": "The fork updates template-gallery.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/template-property-values.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/template-property-values.spec.ts"
+      ],
+      "note": "The fork updates template-property-values.spec to narrow DOM elements and event targets."
+    },
+    {
+      "from": "tests/browser/text-colors.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/text-colors.spec.ts"
+      ],
+      "note": "The fork updates text-colors.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ticket-takeover.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ticket-takeover.spec.ts"
+      ],
+      "note": "The fork updates ticket-takeover.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/time-undo-start.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/time-undo-start.spec.ts"
+      ],
+      "note": "The fork updates time-undo-start.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/today-favorite.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/today-favorite.spec.ts"
+      ],
+      "note": "The fork updates today-favorite.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/toggle-blocks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toggle-blocks.spec.ts"
+      ],
+      "note": "The fork updates toggle-blocks.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/token-colours.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/token-colours.spec.ts"
+      ],
+      "note": "The fork updates token-colours.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/toolbar-inline-code.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toolbar-inline-code.spec.ts"
+      ],
+      "note": "The fork updates toolbar-inline-code.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/toolbar-layout.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toolbar-layout.spec.ts"
+      ],
+      "note": "The fork updates toolbar-layout.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/touch-fluidity.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/touch-fluidity.spec.ts"
+      ],
+      "note": "The fork updates touch-fluidity.spec to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "tests/browser/touch-hold-drag.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/touch-hold-drag.spec.ts"
+      ],
+      "note": "The fork updates touch-hold-drag.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/ui-colours.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ui-colours.spec.ts"
+      ],
+      "note": "The fork updates ui-colours.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/unconfirmed-deletion.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/unconfirmed-deletion.spec.ts"
+      ],
+      "note": "The fork updates unconfirmed-deletion.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/update-notice.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/update-notice.spec.ts"
+      ],
+      "note": "The fork updates update-notice.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/upload-limit.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/upload-limit.spec.ts"
+      ],
+      "note": "The fork updates upload-limit.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/user-limits.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/user-limits.spec.ts"
+      ],
+      "note": "The fork updates user-limits.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/version-history.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/version-history.spec.ts"
+      ],
+      "note": "The fork updates version-history.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/view-tabs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/view-tabs.spec.ts"
+      ],
+      "note": "The fork updates view-tabs.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/viewer-dialogs.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/viewer-dialogs.spec.ts"
+      ],
+      "note": "The fork updates viewer-dialogs.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-455-draw.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-455-draw.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-455-draw.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-455-pdf.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-455-pdf.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-455-pdf.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-455-tables.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-455-tables.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-455-tables.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-ai.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-ai.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-ai.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-connect.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-connect.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-connect.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-link-records.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-link-records.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-link-records.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-mentions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-mentions.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-mentions.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard-page-cards.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-page-cards.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-page-cards.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/whiteboard-snapping.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard-snapping.spec.ts"
+      ],
+      "note": "The fork updates whiteboard-snapping.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/whiteboard.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/whiteboard.spec.ts"
+      ],
+      "note": "The fork updates whiteboard.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/workflow-picker-scroll.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workflow-picker-scroll.spec.ts"
+      ],
+      "note": "The fork updates workflow-picker-scroll.spec to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/workflow-templates.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workflow-templates.spec.ts"
+      ],
+      "note": "The fork updates workflow-templates.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/workflows.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workflows.spec.ts"
+      ],
+      "note": "The fork updates workflows.spec to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "tests/browser/workspace-lifecycle.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workspace-lifecycle.spec.ts"
+      ],
+      "note": "The fork updates workspace-lifecycle.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/workspace.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/workspace.spec.ts"
+      ],
+      "note": "The fork updates workspace.spec to validate values before consuming them."
+    },
+    {
+      "from": "tests/browser/admin-push.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/admin-push.spec.ts"
+      ],
+      "note": "Keep all health tiles while changing only the mocked relay status in the response."
+    },
+    {
+      "from": "tests/browser/date-reminders.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/date-reminders.spec.ts"
+      ],
+      "note": "Accept null row IDs on unrelated inbox notifications when locating the changed reminder."
+    },
+    {
+      "from": "tests/browser/quick-capture-task-list.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/quick-capture-task-list.spec.ts"
+      ],
+      "note": "Allow task-date chips to omit their time, and read a created ID only for commands that create entities."
+    },
+    {
+      "from": "tests/browser/offline-create-record.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-create-record.spec.ts"
+      ],
+      "note": "Simulate quota refusal on a genuine IndexedDB open request and stop the upgrade event before aborting, so application migration handlers never observe an aborted upgrade."
+    },
+    {
+      "from": "tests/browser/toolbar-layout.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toolbar-layout.spec.ts"
+      ],
+      "note": "Parse saved toolbar entries with the shared layout schema so grouped buttons survive, and only compare block names when checking reset."
     }
   ]
 }

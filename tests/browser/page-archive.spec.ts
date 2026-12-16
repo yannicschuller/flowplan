@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -19,7 +20,7 @@ async function setup(page: Page, tag: string) {
     createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, ...(!!parentId && { parentId }) })).id;
   const stored = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).page;
   const search = async (q: string) =>
-    ((await (await page.request.get(`/api/search?${new URLSearchParams({ workspace: boot.workspace.id, q })}`)).json()) as { id: string }[]).map((r) => r.id);
+    z.array(z.looseObject({ id: z.string() })).parse(await (await page.request.get(`/api/search?${new URLSearchParams({ workspace: boot.workspace.id, q })}`)).json()).map((r) => r.id);
   return { boot, command, create, stored, search, tag };
 }
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);

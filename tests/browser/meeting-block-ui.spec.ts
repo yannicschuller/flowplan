@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { namedBootstrapEntries } from "../helpers/bootstrap-result";
@@ -68,7 +69,8 @@ async function openMeeting(page: Page, options: Options = {}) {
       .join("") +
     `</div></div></div><p></p>`;
   await page.evaluate((content) => {
-    const dom = document.querySelector(".page-layout .ProseMirror") as HTMLElement & { editor: { commands: { insertContent: (html: string) => boolean } } };
+    const dom: (HTMLElement & { editor?: Editor }) | null = document.querySelector(".page-layout .ProseMirror");
+    if (!dom?.editor) throw new Error("Missing ProseMirror editor");
     dom.editor.commands.insertContent(content);
   }, html);
   const block = page.locator(".meeting-block").first();

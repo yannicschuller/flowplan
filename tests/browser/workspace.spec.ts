@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Editor } from "@tiptap/core";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
@@ -3507,7 +3508,7 @@ test("gallery covers use document or file properties with independent size and f
       },
     });
     expect(r.ok()).toBe(true);
-    return (await r.json()).url as string;
+    return z.string().parse((await r.json()).url);
   };
   const a = await upload("Document.png"),
     b = await upload("Property.png"),

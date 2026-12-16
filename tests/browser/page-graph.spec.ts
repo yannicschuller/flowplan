@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 test("the graph shows linked pages; unlinked mentions become links", async ({ page }, info) => {
@@ -67,7 +68,7 @@ test("records have unlinked mentions, a dot in the graph and link texts that fol
   const source = (await page_(`Besuche ${stamp}`, "document")).id;
   const title = `Kundin ${stamp}`;
   const record = (await command({ action: "row.create", pageId: database, cells: { title } })).id;
-  const html = async () => (await (await page.request.get(`/api/pages/${source}`)).json()).html as string;
+  const html = async () => z.string().parse((await (await page.request.get(`/api/pages/${source}`)).json()).html);
   await page.goto(`/#page=${source}`);
   await page.locator(".ProseMirror").first().click();
   await page.keyboard.type(`Besuch bei ${title} am Montag.`);
@@ -90,7 +91,7 @@ test("records have unlinked mentions, a dot in the graph and link texts that fol
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`row=${record}`));
 
-  const rows = (await (await page.request.get(`/api/pages/${database}`)).json()).rows as { id: string; version: number }[];
+  const rows = z.array(z.looseObject({ id: z.string(), version: z.number() })).parse((await (await page.request.get(`/api/pages/${database}`)).json()).rows);
   await command({ action: "row.update", pageId: database, rowId: record, version: rows.find((r) => r.id === record)!.version, cells: { title: `Kundin ${stamp} GmbH` } });
   expect(await html()).toContain(`>Kundin ${stamp} GmbH</a>`);
   expect(errors).toEqual([]);

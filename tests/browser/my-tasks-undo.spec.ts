@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 // My tasks → ⌘Z / Ctrl+Z brings back what was ticked off too soon (#1026,
 // modules/tasks/ui/my-tasks.tsx): the toast after ticking off offers
 // "Rückgängig"; the keys take back the last tick-off, pressed again the one
@@ -6,7 +8,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseSource } from "./my-tasks-filters";
 import { createdResult } from "../helpers/created-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function signIn(page: Page) {
@@ -63,10 +64,10 @@ test("Ctrl+Z brings back a record and a document task ticked off too soon", asyn
   const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title: recordTitle, status: "In Arbeit", who: boot.user.id, due: today } })).id;
   const status = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    return (data.rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((x) => x.id === rowId)?.cells.status ?? null;
+    return z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse(data.rows).find((x) => x.id === rowId)?.cells.status ?? null;
   };
   const taskChecked = async () =>
-    ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}&done=1`)).json()).tasks as { pageId: string; checked: boolean }[]).find((t) => t.pageId === doc.id)?.checked;
+    z.array(z.looseObject({ pageId: z.string(), checked: z.boolean() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}&done=1`)).json()).tasks).find((t) => t.pageId === doc.id)?.checked;
 
   await page.goto("/#tasks");
   await chooseSource(page, "Alle");

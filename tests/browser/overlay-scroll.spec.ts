@@ -42,8 +42,11 @@ function scrollAndMeasure(page: Page, by: number, overlay: string, anchor: strin
       new Promise<Gap>((resolve) => {
         const main = document.querySelector<HTMLElement>(".main-scroll")!;
         const before = main.scrollTop;
-        const find = (selector: string) =>
-          selector === "caret" ? (getSelection()!.anchorNode as Node).parentElement!.closest("p")! : document.querySelector(selector)!;
+        const find = (selector: string) => {
+          const element = selector === "caret" ? getSelection()?.anchorNode?.parentElement?.closest("p") : document.querySelector(selector);
+          if (!element) throw new Error(`Missing anchor ${selector}`);
+          return element;
+        };
         main.scrollBy(0, by);
         requestAnimationFrame(() => {
           const a = find(anchor).getBoundingClientRect(),

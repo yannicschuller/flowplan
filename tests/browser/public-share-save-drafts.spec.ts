@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 test.use({ screenshot: "off", locale: "en-GB", extraHTTPHeaders: { "Accept-Language": "en-GB" } });
@@ -29,7 +30,7 @@ async function createShare(owner: APIRequestContext, origin: string, kind: "docu
   }
   const createLink = async (name: string) => {
     const { token } = await command({ action: "share.create", pageId, role: "editor", name });
-    return token as string;
+    return z.string().parse(token);
   };
   return { title, token: await createLink("Draft test"), createLink };
 }
@@ -69,7 +70,7 @@ async function saveAndReload(guest: Page, expected: Record<string, string>) {
     const w: SaveWindow = window;
     if (!w.pendingSave) throw new Error("Missing pending save snapshot");
     return {
-      navigation: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type,
+      navigation: performance.getEntriesByType("navigation").find((entry) => entry instanceof PerformanceNavigationTiming)?.type,
       pending: w.pendingSave,
     };
   });

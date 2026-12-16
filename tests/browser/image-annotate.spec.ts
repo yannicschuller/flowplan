@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Editor } from "@tiptap/core";
 import { test, expect } from "@playwright/test";
 
@@ -34,7 +35,7 @@ test("mark up an image with the pen and remove the markings again", async ({ pag
     multipart: { pageId, file: { name: "foto.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") } },
   });
   expect(upload.ok(), await upload.text()).toBe(true);
-  const original = (await upload.json()).url as string;
+  const original = z.string().parse((await upload.json()).url);
   await page.evaluate((src) => {
     const el: (Element & { editor?: Editor }) | null = document.querySelector(".ProseMirror");
     if (!el?.editor) throw new Error("Missing ProseMirror editor");

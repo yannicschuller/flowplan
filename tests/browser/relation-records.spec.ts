@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import type { JsonValue } from "../../modules/shared/json-value";
@@ -61,7 +63,7 @@ async function setup(page: Page, tag: string) {
     multipart: { pageId: customers, file: { name: "logo.png", mimeType: "image/png", buffer: png } },
   });
   expect(upload.ok(), await upload.text()).toBe(true);
-  const logoUrl = (await upload.json()).url as string;
+  const logoUrl = z.string().parse((await upload.json()).url);
   expect(logoUrl).toMatch(/^\/api\/files\//);
   await command({ action: "row.appearance", pageId: customers, rowId: logo, version: 1, icon: logoUrl });
   const task = await row(tasks, { title: "Anruf", customer: [acme, logo, plain] });
@@ -116,7 +118,7 @@ test("relation cells show record icons and open related records on top of the ta
   await revenue.fill("42");
   await revenue.press("Enter");
   await expect
-    .poll(async () => ((await read(customers)).rows as { id: string; cells: Record<string, JsonValue | undefined> }[]).find((r) => r.id === acme)?.cells.revenue)
+    .poll(async () => z.array(z.looseObject({ id: z.string(), cells: z.record(z.string(), parsedJson.optional()) })).parse((await read(customers)).rows).find((r) => r.id === acme)?.cells.revenue)
     .toBe(42);
   // Closing returns to the tasks, as they were.
   await entry.getByRole("button", { name: "Schließen", exact: true }).first().click();

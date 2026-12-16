@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
@@ -155,7 +156,7 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { pageId, command } = await deck(page, `Kartenliste ${info.project.name} ${Date.now()}`);
-  const rows = (await (await page.request.get(`/api/pages/${pageId}`)).json()).rows as { id: string; cells: { title: string } }[];
+  const rows = z.array(z.looseObject({ id: z.string(), cells: z.looseObject({ title: z.string() }) })).parse((await (await page.request.get(`/api/pages/${pageId}`)).json()).rows);
   const gato = rows.find((r) => r.cells.title === "gato")!.id;
   await command({
     action: "study.card",

@@ -1,6 +1,7 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { expect, test, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // Quick capture save failures (#751): a refused capture must surface through
 // the workspace error path, while keeping the capture sheet open with the
@@ -40,7 +41,7 @@ test("quick capture: a refused save shows an error alert and keeps the sheet ope
   await expect(sheet.getByRole("button", { name: "Erfassen", exact: true })).toBeEnabled({ timeout: 30_000 });
 
   await page.route("**/api/command", async (route) => {
-    const body = route.request().postDataJSON() as Record<string, JsonValue | undefined>;
+    const body = z.record(z.string(), parsedJson.optional()).parse(route.request().postDataJSON());
     if (body?.action === "capture.record") {
       return route.fulfill({
         status: 403,

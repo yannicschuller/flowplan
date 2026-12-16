@@ -1,3 +1,4 @@
+import { z } from "zod";
 // My tasks → search (#865, modules/tasks/ui/my-tasks.tsx, modules/tasks/task-search.ts): the
 // search field narrows the list and the board ("/" goes to it, Esc empties
 // it, phones open it from a button), and "Aufgabe hinzufügen …" shows the
@@ -43,7 +44,7 @@ async function setup(page: Page, info: { project: { name: string } }) {
   const doors = `Türen prüfen ${n}`;
   await command({ action: "row.create", pageId: db, cells: { title: doors, status: "Offen", who: boot.user.id } });
   const tasks = async () =>
-    ((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks as { text: string }[]).filter((t) => t.text.includes(n)).map((t) => t.text);
+    z.array(z.looseObject({ text: z.string() })).parse((await (await page.request.get(`/api/tasks?workspace=${boot.workspace.id}`)).json()).tasks).filter((t) => t.text.includes(n)).map((t) => t.text);
   return { n, tiles, cafe, doors, tasks };
 }
 const rows = (page: Page) => page.locator(".my-tasks-group li");

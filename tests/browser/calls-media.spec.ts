@@ -101,7 +101,7 @@ async function colleague(browser: Browser, page: Page, workspaceId: string, data
 // What the own tile shows: the camera as it comes, or drawn (an effect).
 const ownTrack = (p: Page) =>
   p.locator(".call-tile.me video").evaluate((el: HTMLVideoElement) => {
-    const track = (el.srcObject as MediaStream | null)?.getVideoTracks()[0];
+    const track = (el.srcObject instanceof MediaStream ? el.srcObject : null)?.getVideoTracks()[0];
     return { drawn: !!track && typeof CanvasCaptureMediaStreamTrack !== "undefined" && track instanceof CanvasCaptureMediaStreamTrack, live: track?.readyState === "live", width: el.videoWidth };
   });
 // The colour of the own picture near its top left corner.
@@ -211,7 +211,7 @@ test("without the model the oval stands in, with a notice; without the canvas's 
   page.on("pageerror", (e) => errors.push(e.message));
   // Safari on iPhone: no CanvasRenderingContext2D.filter. And the model's runtime unreachable.
   await page.addInitScript(() => {
-    delete (CanvasRenderingContext2D.prototype as { filter?: string }).filter;
+    Reflect.deleteProperty(CanvasRenderingContext2D.prototype, "filter");
   });
   await page.route("**/calls-media/vision_wasm_internal.*", (route) => route.fulfill({ status: 404, body: "" }));
   const { board } = await setup(page);
@@ -257,7 +257,7 @@ test("screens are shared with their sound, two at once, and each side hears the 
     await expect(otherPanel.locator(".call-stage figcaption")).toContainText("teilt den Bildschirm mit Ton", { timeout: 30_000 });
     // Her side plays the screen's sound (no microphone is on).
     await expect
-      .poll(() => other.locator(".call-audio audio").evaluateAll((els: HTMLAudioElement[]) => els.map((el) => (el.srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
+      .poll(() => other.locator(".call-audio audio").evaluateAll((els: HTMLAudioElement[]) => els.map((el) => (el.srcObject instanceof MediaStream ? el.srcObject : null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
       .toEqual(["live"]);
 
     // She shares too, without sound: two screens at once, on both sides.

@@ -97,7 +97,7 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await expect(otherPanel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
     await expect(panel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
     await expect
-      .poll(() => other.locator(".call-audio audio").evaluateAll((els: HTMLAudioElement[]) => els.map((el) => (el.srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
+      .poll(() => other.locator(".call-audio audio").evaluateAll((els: HTMLAudioElement[]) => els.map((el) => (el.srcObject instanceof MediaStream ? el.srcObject : null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
       .toEqual(["live"]);
     // Her camera shows as video on the first side.
     await expect(panel.locator(".call-tile.has-video video")).toHaveCount(1, { timeout: 30_000 });

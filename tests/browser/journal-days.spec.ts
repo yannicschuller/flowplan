@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
@@ -74,7 +75,7 @@ test("today is a draft until the first keystroke creates exactly one page", asyn
   await expect.poll(async () => (await days()).length, { timeout: 15_000 }).toBe(1);
   const [day] = await days();
   await expect.poll(async () => (await read(day.id)).html, { timeout: 15_000 }).toContain("Sonne am Morgen");
-  const html = (await read(day.id)).html as string;
+  const html = z.string().parse((await read(day.id)).html);
   expect(html.match(/Dankbar für/g)).toHaveLength(1);
   expect(html.match(/Angebot schicken/g)).toHaveLength(1);
   // The carried task moved now.

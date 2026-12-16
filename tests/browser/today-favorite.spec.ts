@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { openPageMenu, phoneTopBar } from "./page-top-bar";
 import { createdResult } from "../helpers/created-result";
@@ -23,11 +24,7 @@ async function setup(page: Page) {
   const title = `Tagebuch ${Date.now()}`;
   const journalId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "journal" })).id;
   const docId = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Notizen", kind: "document" })).id;
-  const bootstrap = async () => (await (await page.request.get("/api/bootstrap")).json()) as {
-    favorites: string[];
-    todayFavorites: string[];
-    pages: { id: string; parent_id: string; journal_date?: string; deleted_at?: string }[];
-  };
+  const bootstrap = async () => z.looseObject({ favorites: z.array(z.string()), todayFavorites: z.array(z.string()), pages: z.array(z.looseObject({ id: z.string(), parent_id: z.string().nullable(), journal_date: z.string().nullish(), deleted_at: z.string().nullish() })) }).parse(await (await page.request.get("/api/bootstrap")).json());
   const todayId = async () => (await bootstrap()).pages.find((p) => p.parent_id === journalId && p.journal_date === localDay() && !p.deleted_at)?.id;
   return { command, journalId, docId, title, bootstrap, todayId };
 }

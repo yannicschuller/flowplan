@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -40,7 +41,7 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     await annaPage.goto(`${origin}/#home`);
     await expect(annaPage.locator(".workspace-switch").first()).toBeAttached({ timeout: 60_000 });
     const boot = await (await annaPage.request.get("/api/bootstrap")).json();
-    const wid = boot.workspace.id as string;
+    const wid = z.string().parse(boot.workspace.id);
     // Bea: a member of Anna's workspace only (it is the one she opens).
     db.prepare("INSERT INTO members VALUES(?,?,?)").run(wid, bea.uid, "editor");
     const command = async (request: typeof annaPage.request, data: Record<string, JsonValue | undefined>) => {
@@ -54,14 +55,14 @@ test("writing in a document on the Pages tab counts as active in the chat", asyn
     const beaState = async () => {
       const res = await annaPage.request.get(`/api/chat/presence?workspace=${wid}`);
       expect(res.ok()).toBe(true);
-      return ((await res.json()) as { people: Record<string, { state: string }> }).people[bea.uid]?.state ?? "offline";
+      return z.looseObject({ people: z.record(z.string(), z.looseObject({ state: z.string() })) }).parse(await res.json()).people[bea.uid]?.state ?? "offline";
     };
 
     // Bea opens a document; the sidebar shows its Pages tab.
     const beaPage = await beaContext.newPage();
     beaPage.on("pageerror", (e) => errors.push(e.message));
     await command(beaPage.request, { action: "profile.sidebarTabs", sidebarTabs: true });
-    const doc = (await command(beaPage.request, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Entwurf", kind: "document" })) as { id: string };
+    const doc = z.looseObject({ id: z.string() }).parse(await command(beaPage.request, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Entwurf", kind: "document" }));
     await beaPage.clock.install();
     let hold = true;
     const reports: string[] = [];

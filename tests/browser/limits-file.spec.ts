@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -42,8 +43,8 @@ test("limits file: check, apply, the member sees the plan's limits", async ({ br
   db.prepare("INSERT INTO scim_group_members(group_id,user_id) VALUES(?,?)").run(scimGroup, member.uid);
   // What the file changes beyond its groups goes back afterwards.
   const keys = ["defaultUserStorageMb", "maxUploadMb", "moreLimitsUrl", "aiQuota", "limitsFile"];
-  const savedSettings = db.prepare(`SELECT key,value FROM instance_settings WHERE key IN (${keys.map(() => "?").join(",")})`).all(...keys) as { key: string; value: string }[];
-  const savedRules = db.prepare("SELECT * FROM ai_quota_rules").all() as Record<string, string | number | null>[];
+  const savedSettings = z.array(z.looseObject({ key: z.string(), value: z.string() })).parse(db.prepare(`SELECT key,value FROM instance_settings WHERE key IN (${keys.map(() => "?").join(",")})`).all(...keys));
+  const savedRules = db.prepare("SELECT * FROM ai_quota_rules").all();
   const adminSession = session(["flowplan-admins"], `Admin ${stamp}`);
   const admin = await open(adminSession.token);
   const me = await open(member.token);
@@ -97,7 +98,7 @@ test("limits file: check, apply, the member sees the plan's limits", async ({ br
     await admin.page.getByRole("alertdialog", { name: /Änderungen jetzt übernehmen\?/ }).getByRole("button", { name: "Übernehmen" }).click();
     await expect(section).toContainText("Änderungen übernommen.");
     await expect
-      .poll(() => (db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${plus}`) as { limits: string } | undefined)?.limits)
+      .poll(() => z.looseObject({ limits: z.string() }).optional().parse(db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${plus}`))?.limits)
       .toBe(JSON.stringify({ storageMb: 25600, uploadMb: 1024 }));
 
     // The same file again: nothing to do.

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
 
 // Records move to another database by right-click or by dragging them
@@ -19,7 +20,7 @@ test("move records between databases by menu and by drag and drop", async ({ pag
   const target = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Ziel ${stamp}`, kind: "database" });
   await command({ action: "row.create", pageId: source.id, cells: { title: "Per Menü" } });
   const dragged = await command({ action: "row.create", pageId: source.id, cells: { title: "Per Ziehen" } });
-  const rowsOf = async (id: string) => ((await (await page.request.get(`/api/pages/${id}`)).json()).rows as { id: string; cells: { title: string } }[]).map((r) => r.cells.title);
+  const rowsOf = async (id: string) => z.array(z.looseObject({ id: z.string(), cells: z.looseObject({ title: z.string() }) })).parse((await (await page.request.get(`/api/pages/${id}`)).json()).rows).map((r) => r.cells.title);
 
   await page.goto(`/#page=${source.id}`);
   await page.locator("tr", { hasText: "Per Menü" }).click({ button: "right" });

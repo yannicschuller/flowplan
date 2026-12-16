@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -398,9 +399,9 @@ test("leaving a workspace transfers private areas and removes the leaving member
   const removeSeededAccount = () => {
     db.exec("BEGIN IMMEDIATE");
     try {
-      for (const w of db
+      for (const w of z.array(z.looseObject({ id: z.string() })).parse(db
         .prepare("SELECT id FROM workspaces WHERE created_by=?")
-        .all(uid) as { id: string }[]) {
+        .all(uid))) {
         run("DELETE FROM templates WHERE workspace_id=?", w.id);
         run("DELETE FROM invites WHERE workspace_id=?", w.id);
         run("DELETE FROM workspaces WHERE id=?", w.id);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { animationsDone } from "./frame-signals";
 
@@ -74,7 +75,7 @@ test("images look selected only when tapped or clicked, in a record and on a pag
       multipart: { pageId, ...(!!rowId && { rowId }), file: { name, mimeType: "image/png", buffer: Buffer.from(data, "base64") } },
     });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()).url as string;
+    return z.string().parse((await response.json()).url);
   };
   const { htmlState } = await import("../../modules/document-model/document-server");
   const content = (one: string, two: string) =>

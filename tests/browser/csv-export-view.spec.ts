@@ -1,5 +1,6 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect } from "@playwright/test";
-import type { JsonValue } from "../../modules/shared/json-value";
 
 // "Export → CSV (current view)" writes what the view shows: its visible
 // properties in view order, people by name and related records by title
@@ -75,8 +76,7 @@ test("CSV of the current view has its columns and readable names, and imports ba
 
   // The same file imported again: the person and the records are linked.
   await page.locator('input[type=file][accept*=".csv"]').setInputFiles({ name: "Überweisungen.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-  type Row = { cells: Record<string, JsonValue | undefined> };
-  const rows = async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as Row[]);
+  const rows = async () => z.array(z.looseObject({ cells: z.record(z.string(), parsedJson.optional()) })).parse((await (await page.request.get(`/api/pages/${db}`)).json()).rows);
   await expect.poll(async () => (await rows()).length).toBe(4);
   const copy = (await rows()).filter((r) => r.cells.title === "A. Muster");
   expect(copy).toHaveLength(2);

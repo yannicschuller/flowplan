@@ -1,3 +1,4 @@
+import { z } from "zod";
 // My tasks → "Wiederholen …" (#978, modules/tasks/ui/my-task-repeat-dialog.tsx):
 // a task's menu sets, changes and removes its repeat rule (written into its
 // document as data-repeat), a record's menu its record rule (row.repeat on
@@ -45,7 +46,7 @@ test("A document task: set, change and remove its repeat; the add bar's chip", a
     content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${text} ${mention(boot.user)}</p></li></ul>`,
     format: "html",
   });
-  const html = async () => (await (await page.request.get(`/api/pages/${created.id}`)).json()).html as string;
+  const html = async () => z.string().parse((await (await page.request.get(`/api/pages/${created.id}`)).json()).html);
 
   await page.goto("/#tasks");
   await chooseSource(page, "Dokumente");
@@ -139,7 +140,7 @@ test("A record: its rule through its menu, shown with 🔁", async ({ page }, in
   const rowId = createdResult(await command({ action: "row.create", pageId: db, cells: { title, status: "Offen", who: boot.user.id, due: "2030-01-31" } })).id;
   const stored = async () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
-    return (data.rows as { id: string; repeat?: string }[]).find((x) => x.id === rowId)?.repeat || "";
+    return z.array(z.looseObject({ id: z.string(), repeat: z.string().nullish() })).parse(data.rows).find((x) => x.id === rowId)?.repeat || "";
   };
 
   await page.goto("/#tasks");
@@ -183,7 +184,7 @@ test("Phones: 'Wiederholen …' from the long press opens a bottom sheet", async
     content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2030-03-14"><p>${text} ${mention(boot.user)}</p></li></ul>`,
     format: "html",
   });
-  const html = async () => (await (await page.request.get(`/api/pages/${created.id}`)).json()).html as string;
+  const html = async () => z.string().parse((await (await page.request.get(`/api/pages/${created.id}`)).json()).html);
   await page.goto("/#tasks");
   await chooseSource(page, "Dokumente");
   const target = row(page, text).locator(".my-task-text");

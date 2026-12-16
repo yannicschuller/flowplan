@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { stlCube } from "../helpers/model.fixture";
 
@@ -22,7 +23,7 @@ async function openCube(page: Page, project: string) {
     multipart: { pageId: p.id, file: { name: "Würfel.stl", mimeType: "application/octet-stream", buffer: stlCube(20) } },
   });
   expect(response.ok()).toBe(true);
-  const { url } = (await response.json()) as { url: string };
+  const { url } = z.looseObject({ url: z.string() }).parse(await response.json());
   const data = await (await page.request.get(`/api/pages/${p.id}`)).json();
   const { htmlState } = await import("../../modules/document-model/document-server");
   await command({
@@ -149,7 +150,10 @@ test("the view cube turns the camera, the View menu and keys do the same, Maße 
   await expect(viewer.locator(".viewer3d-dimension[data-axis='depth']")).toBeVisible();
   await expect(viewer.locator(".viewer3d-dimension[data-axis='height']")).toBeVisible();
   // Placed on the stage, apart from each other, clear of the cube.
-  const placed = await labels.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  const placed = await labels.evaluateAll((els) => els.map((el) => {
+    const { x, y, left, top, right, bottom, width, height } = el.getBoundingClientRect();
+    return { x, y, left, top, right, bottom, width, height };
+  }));
   for (const r of placed) {
     expect(r.x).toBeGreaterThanOrEqual(stage.x);
     expect(r.x + r.width).toBeLessThanOrEqual(stage.x + stage.width);

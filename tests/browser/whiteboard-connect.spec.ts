@@ -1,3 +1,5 @@
+import { parsedJson } from "../../modules/shared/json-value";
+import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
@@ -41,7 +43,7 @@ async function storedItems(page: Page, boardId: string): Promise<Item[]> {
   const data = await (await page.request.get(`/api/pages/${boardId}`)).json();
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
-  return [...ydoc.getMap<Y.Map<unknown>>("items").entries()].map(([id, value]) => ({ ...(value.toJSON() as Record<string, JsonValue | undefined>), id }));
+  return [...ydoc.getMap<Y.Map<unknown>>("items").entries()].map(([id, value]) => ({ ...z.record(z.string(), parsedJson.optional()).parse(value.toJSON()), id }));
 }
 // Opens the board with world (0, 0) at the canvas's left edge, TOP px
 // below its top: clear of the page's title card, collapsed (#994).
@@ -142,7 +144,7 @@ test("arrow handles: a click adds a connected shape, a drag connects to a shape 
   await expect.poll(async () => (await storedItems(page, board.id)).some((i) => i.lib === "bpmn:gateway-x")).toBe(true);
   items = await storedItems(page, board.id);
   const gateway = items.find((i) => i.lib === "bpmn:gateway-x")!;
-  const toGateway = items.find((i) => i.type === "connector" && (i.to as { id?: string }).id === gateway.id)!;
+  const toGateway = items.find((i) => i.type === "connector" && z.looseObject({ id: z.string().optional() }).parse(i.to).id === gateway.id)!;
   expect(toGateway).toMatchObject({ from: { id: a, anchor: { side: "left" } }, to: { anchor: { side: "top" } } });
   expect(errors).toEqual([]);
 });
