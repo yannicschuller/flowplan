@@ -35134,6 +35134,43 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     display: grid;
   }
 }
+/* Below a page (#1201): "Verwandte Seiten · 3" and "Verlinkt von · 4" fold
+   with the same chevron, in the look of "Nicht verlinkte Erwähnungen"
+   between them (.unlinked-toggle). */
+.backlinks .related-pages-toggle {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.backlinks .related-pages-toggle:hover {
+  color: var(--text);
+}
+.backlinks .related-pages-label {
+  font-weight: inherit;
+}
+.backlinks .related-pages-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.linked-from h3 {
+  display: flex;
+  align-items: center;
+  margin: 15px 0 4px;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.linked-from.collapsed h3 {
+  margin-bottom: 0;
+}
+.linked-from-list[hidden] {
+  display: none;
+}
+@media print {
+  .linked-from-list[hidden] {
+    display: block;
+  }
+}
 .related-pages ul {
   display: grid;
   /* One column as wide as the list: an implicit column would grow to the

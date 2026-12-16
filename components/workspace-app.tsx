@@ -405,6 +405,7 @@ import { setTextMenuPrefLocal } from "@/lib/text-menu-pref-client";
 import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/lib/discovery-panels-prefs";
+import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
@@ -956,6 +957,10 @@ export default function WorkspaceApp({
   // is never loaded – later ones in the effect.
   primeDiscoveryPanels(boot.discoveryPanels);
   useEffect(() => setDiscoveryPanelsFromServer(boot.discoveryPanels), [boot.discoveryPanels]);
+  // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201,
+  // lib/discovery-folds.ts): folded from the first render.
+  primeDiscoveryFolds(boot.discoveryFolds);
+  useEffect(() => setDiscoveryFoldsFromServer(boot.discoveryFolds), [boot.discoveryFolds]);
   // "`>` erzeugt" (#230, lib/quote-shortcut-pref.ts): the editor's "> " rule.
   useEffect(() => setQuoteShortcutLocal(boot.quoteShortcut), [boot.quoteShortcut]);
   // Google embeds (#1095, lib/embed-consent.ts): allowed, and "always load".

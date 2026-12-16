@@ -496,6 +496,13 @@ label.hit-check {
   li:first-child > .related-page::after {
     top: -6px;
   }
+  /* Under a fold toggle (#1201) the first page's area still reaches up
+     beside the narrow toggle; the toggle lies above it, so its own box
+     stays its own. */
+  .related-pages.foldable h3 {
+    position: relative;
+    z-index: 1;
+  }
   .record-property-handle::after {
     content: "";
     position: absolute;
