@@ -20,7 +20,7 @@ type Base = {
   lineTypeScale?: number;
 };
 export type Vertex = Pt & { bulge?: number };
-export type TextAnchor = { h: 0 | 1 | 2; v: "baseline" | "bottom" | "middle" | "top" };
+export type TextAnchor = { h: number; v: "baseline" | "bottom" | "middle" | "top" };
 export type DrawingEntity = Base &
   (
     | { type: "line"; a: Pt; b: Pt }
@@ -219,7 +219,7 @@ export function textAnchor(h: number | undefined, v: number | undefined): TextAn
 // MTEXT's attachment point 1–9 (top left … bottom right).
 export function mtextAnchor(point: number | undefined): TextAnchor {
   const p = Math.min(9, Math.max(1, Number(point) || 1)) - 1;
-  return { h: (p % 3) as 0 | 1 | 2, v: p < 3 ? "top" : p < 6 ? "middle" : "bottom" };
+  return { h: p % 3, v: p < 3 ? "top" : p < 6 ? "middle" : "bottom" };
 }
 // TEXT is placed by its first point unless it is aligned otherwise.
 export const textUsesAlignmentPoint = (h: number | undefined, v: number | undefined) => (Number(h) || 0) !== 0 || (Number(v) || 0) !== 0;

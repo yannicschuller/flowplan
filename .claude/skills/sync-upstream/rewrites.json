@@ -84635,6 +84635,25 @@
         "modules/timetracking/ui/record-time.tsx"
       ],
       "note": "The fork updates record-time to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/viewers/drawing-model.ts",
+      "names": [
+        "TextAnchor",
+        "mtextAnchor"
+      ],
+      "to": [
+        "modules/viewers/drawing-model.ts"
+      ],
+      "note": "The fork updates drawing-model to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/viewers/html-scripts-trust.ts",
+      "names": [],
+      "to": [
+        "modules/viewers/html-scripts-trust.ts"
+      ],
+      "note": "The fork updates html-scripts-trust to use inferred types and checked values at the assertion sites."
     }
   ]
 }
