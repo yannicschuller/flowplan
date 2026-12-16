@@ -16,7 +16,7 @@
 // comes through the link (only pages the link shares, modules/publishing/publication.ts).
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { documentError, documentFailed } from "./document-action";
-import { useCallback, useEffectEvent, useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffectEvent, useRef, useState, type ComponentType } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { createRoot } from "react-dom/client";
 import { ArrowSquareOut, ArrowsClockwise, GearSix, LockSimple } from "@phosphor-icons/react";
@@ -122,6 +122,7 @@ export default function PageEmbedView({
   startOpen = false,
   pages,
   onChange,
+  onSection,
   depth = 1,
   chain,
   shareToken,
@@ -138,6 +139,9 @@ export default function PageEmbedView({
   startOpen?: boolean;
   pages?: () => readonly EmbedPage[];
   onChange?: (attrs: Partial<PageEmbedAttrs>) => void;
+  // Each result of an embed without a block id: the section found by its
+  // heading's text ("" for none), to keep (a renamed heading stays embedded).
+  onSection?: (blockId: string) => void;
   // How deep this embed is (1: in the page itself).
   depth?: number;
   // The pages it is shown inside (the host first).
@@ -154,30 +158,34 @@ export default function PageEmbedView({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const request = useRef(0);
+  // The result, or undefined once a newer request runs or this one failed.
   const load = useCallback(async (id: string, block: string, section: string, token?: string) => {
     const mine = ++request.current;
     setLoading(true);
     const work = async () => {
       try {
         const next = await fetchEmbed(id, block, section, token);
-        if (mine !== request.current) return;
+        if (mine !== request.current) return undefined;
         setResult(next);
         setError("");
+        return next;
       } catch (e) {
         if (mine === request.current) setError(documentError(e));
+        return undefined;
       }
     };
-    await work().finally(() => {
+    return await work().finally(() => {
       if (mine === request.current) setLoading(false);
     });
   }, []);
+  const keepSection = (next: PageEmbedResult | undefined) => {
+    if (next && !blockId) onSection?.((next.state === "ok" && next.section?.id) || "");
+  };
   const reload = () => {
-    if (!blocked) load(pageId, blockId, heading, shareToken).catch(documentFailed);
+    if (!blocked) load(pageId, blockId, heading, shareToken).then(keepSection).catch(documentFailed);
   };
   const reloadFromSignal = useEffectEvent(reload);
-  const loadShown = useCallback(async () => {
-    if (!blocked) await load(pageId, blockId, heading, shareToken);
-  }, [load, blocked, pageId, blockId, heading, shareToken]);
+  const loadShown = useCallback(async () => (blocked ? undefined : await load(pageId, blockId, heading, shareToken)), [load, blocked, pageId, blockId, heading, shareToken]);
   useAbortableTask(loadShown, {
     onStart: () => {
       request.current++;
@@ -185,14 +193,9 @@ export default function PageEmbedView({
       setError("");
       setLoading(false);
     },
+    onSuccess: keepSection,
     onError: documentFailed,
   });
-  // The section found by its heading's text: its block id is kept from now
-  // on (a renamed heading stays embedded).
-  const found = result?.section?.id || "";
-  useEffect(() => {
-    if (editable && onChange && found && !blockId && result?.state === "ok") onChange({ blockId: found });
-  }, [editable, onChange, found, blockId, result?.state]);
   // The source changed: the workspace's live signal, or saved in this window.
   useSubscription(() => {
     if (blocked || shareToken) return () => {};

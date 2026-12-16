@@ -8,7 +8,8 @@
 // the document of that title, when there is one.
 import type { EmbedPage } from "@/modules/documents/ui/embed-page";
 export type { EmbedPage } from "@/modules/documents/ui/embed-page";
-import { useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { InputRule } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
@@ -17,7 +18,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { PageEmbed } from "@/modules/document-model/page-embed-node";
 import { findEmbedPage, parseEmbedSyntax, type PageEmbedAttrs } from "@/modules/document-model/page-embed";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { useEditorEditable, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
+import { onEditableChange, useEditorEditable, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
 
 const PageEmbedView = dynamic(() => loadView(() => import("./page-embed-view")), { ssr: false, loading: () => <div className="page-embed-loading min-h-fixed-56" aria-busy="true" /> });
 // The document the embed is drawn with, loaded with the embed's content.
@@ -48,6 +49,27 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     if (next.pageId === at.attrs.pageId && next.sectionId === at.attrs.sectionId && next.heading === at.attrs.heading) return;
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, next));
   };
+  // The section found for a block without one; while the editor is read-only
+  // it waits for the editor to turn editable (for the same page).
+  const unsaved = useRef<{ pageId: string; blockId: string } | null>(null);
+  const keepSection = (blockId: string) => {
+    const pos = getPos();
+    const at = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+    unsaved.current = null;
+    if (pos === undefined || at?.type.name !== "pageEmbed" || at.attrs.sectionId || !blockId) return;
+    if (!editor.isEditable) {
+      unsaved.current = { pageId: String(at.attrs.pageId || ""), blockId };
+      return;
+    }
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, sectionId: blockId }));
+  };
+  const keepUnsaved = useEffectEvent((editable: boolean) => {
+    const waiting = unsaved.current;
+    const pos = getPos();
+    if (!editable || !waiting || pos === undefined || String(editor.state.doc.nodeAt(pos)?.attrs.pageId || "") !== waiting.pageId) return;
+    keepSection(waiting.blockId);
+  });
+  useSubscription(() => onEditableChange(editor, keepUnsaved), [editor]);
   return (
     <NodeViewWrapper className="page-embed" contentEditable={false}>
       <PageEmbedView
@@ -59,6 +81,7 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
         startOpen={startOpen}
         pages={options.pages}
         onChange={save}
+        onSection={keepSection}
         renderDocument={ReadOnlyDocumentView}
       />
     </NodeViewWrapper>

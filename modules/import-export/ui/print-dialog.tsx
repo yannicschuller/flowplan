@@ -9,11 +9,12 @@
 // requestPrint() opens it from anywhere. With `download` it is the dialog
 // of "PDF herunterladen" (#1205): the same options and presets, for the PDF
 // file the server makes (modules/import-export/ui/export-download.ts downloadPdf).
-import { useEffectEvent, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Buildings, DownloadSimple, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
 import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { reportActionError } from "./action-error";
@@ -263,6 +264,7 @@ export function PrintDialogHost<Result>({
   workspaceId: string;
   // May change the workspace's presets.
   owner: boolean;
+  // The same function on every render: a new one lists the PDF templates again.
   command: Command<Result>;
 }) {
   const request = useSyncExternalStore(subscribe, () => pending, () => null);
@@ -328,24 +330,22 @@ function PrintDialog<Result>({
   const scope = request.download ? request.templates : undefined;
   const databaseId = scope?.databaseId,
     templateWorkspaceId = scope?.workspaceId;
-  const listTemplates = useEffectEvent(async () =>
-    pdfTemplateList.parse(await command({ action: "pdfTemplate.list", ...(databaseId ? { databaseId } : { workspaceId: templateWorkspaceId }) })).templates,
+  const loadTemplates = useCallback(
+    async () =>
+      databaseId || templateWorkspaceId
+        ? pdfTemplateList.parse(await command({ action: "pdfTemplate.list", ...(databaseId ? { databaseId } : { workspaceId: templateWorkspaceId }) })).templates
+        : null,
+    [command, databaseId, templateWorkspaceId],
   );
-  useSubscription(() => {
-    if (!databaseId && !templateWorkspaceId) return () => {};
-    let alive = true;
-    listTemplates()
-      .then((list) => {
-        if (!alive) return;
-        setTemplates(list);
-        const preferred = list.find((entry) => entry.isDefault && entry.databaseId);
-        if (preferred) setTemplate(preferred.id);
-      })
-      .catch((cause) => console.warn("PDF templates could not be listed", cause));
-    return () => {
-      alive = false;
-    };
-  }, [databaseId, templateWorkspaceId]);
+  useAbortableTask(loadTemplates, {
+    onSuccess: (list) => {
+      if (!list) return;
+      setTemplates(list);
+      const preferred = list.find((entry) => entry.isDefault && entry.databaseId);
+      if (preferred) setTemplate(preferred.id);
+    },
+    onError: (cause) => console.warn("PDF templates could not be listed", cause),
+  });
   const all = [
     ...mine.presets.map((preset) => ({ scope: "user" as const, preset })),
     ...shared.presets.map((preset) => ({ scope: "workspace" as const, preset })),
