@@ -188,7 +188,7 @@ test("no AM/PM and no 12-hour text, in any language, choice, device or browser",
         for (const tag of tags) {
           Object.assign(globalThis, { window: { ...(!!languages && { navigator: { languages } }), ...(device !== undefined && { FlowplanApp: { hours24: device } }) } });
           clock.setClockPrefLocal(choice);
-          const where = `${choice} ${device} ${languages} ${tag}`;
+          const where = `${choice} ${device} ${String(languages)} ${tag}`;
           for (const at of [morning, morningish]) {
             assert.match(clock.formatTimeOfDay(at, tag), /^\d\d:\d\d$/, where);
             // The options alone, as the chips of My tasks use them.

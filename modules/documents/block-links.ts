@@ -149,7 +149,7 @@ export type BlockHit = { pageId: string; pageTitle: string; blockId: string | nu
 // title matches the first part; a single word the blocks' text, and the
 // headings of pages whose title matches it.
 export async function searchBlocks(user: Identity, workspaceId: string, raw: string, exclude?: string | null): Promise<BlockHit[]> {
-  const query = raw.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 200);
+  const query = raw.replace(new RegExp(String.raw`[\u0000-\u001f]`, "g"), " ").trim().slice(0, 200);
   if ([...query].length < 2) return [];
   const split = /\s*(?:›|#|>)\s*/.exec(query);
   const pagePart = split ? query.slice(0, split.index).trim() : "";

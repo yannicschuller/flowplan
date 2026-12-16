@@ -6,7 +6,7 @@ import { needsServer } from "@/modules/offline/offline-actions";
 import { useState, useCallback, useMemo, useRef } from "react";
 import { z } from "zod";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
-import { commandOverlay } from "@/modules/app-shell/optimistic-commands";
+import { commandOverlay, type Command } from "@/modules/app-shell/optimistic-commands";
 import type { UndoPlan } from "@/modules/app-shell/undo";
 import { appCache } from "@/modules/shared/swr-cache";
 import type { Bootstrap } from "@/modules/shared/types";
@@ -255,7 +255,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
   // `refresh: false`: the caller reloads once itself when it is done – the
   // batches of a large import (modules/databases/import-batches.ts).
   const mutate = useCallback(
-    async (b: Record<string, unknown>, options?: { refresh?: boolean }) => {
+    async (b: Command, options?: { refresh?: boolean }) => {
       const rows = () =>
         applyQueue(
           dataRef.current?.rows || [],
@@ -323,7 +323,7 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
     [refresh, offlineQueue, localWaiting],
   );
   const act = useCallback(
-    async (b: Record<string, unknown>, retry?: () => void) => {
+    async (b: Command, retry?: () => void) => {
       try {
         return await mutate(b);
       } catch (e) {

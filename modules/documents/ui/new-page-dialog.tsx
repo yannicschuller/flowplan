@@ -364,7 +364,7 @@ export function NewPageDialog({
 
 export type TemplateValues = {
   fields: TemplatePropertyField[];
-  values: Record<string, unknown>;
+  values: Record<string, JsonValue | undefined>;
   members: MemberProfile[];
   onChange: (key: string, value: JsonValue | undefined) => void;
 };

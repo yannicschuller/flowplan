@@ -884,7 +884,7 @@ test("each configured split sends a change to the actual declaration, including 
       const hunks = [{ oldStart: 1, newStart: 1, oldCount: 1, newCount: 1, text: "@@ -1 +1 @@" }];
       const [hit] = analyzeFile({ file: from, forkFile: from, status: "M", baseDecls: decls, tipDecls: decls, hunks, fork, redirects, rewrites });
       const destinations = hit.to?.split(", ") ?? (hit.category === "auto" ? [from] : []);
-      assert.ok(destinations.includes(implementation), `${key} classified as ${hit.category} at ${destinations}, expected ${implementation}`);
+      assert.ok(destinations.includes(implementation), `${key} classified as ${hit.category} at ${destinations.join(",")}, expected ${implementation}`);
     }
   }
 });

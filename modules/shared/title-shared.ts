@@ -31,7 +31,7 @@ export function cleanTitle(raw: JsonValue | undefined, max: number = TITLE_LIMIT
   if (!title.success) return "";
   let text = title.data
     // Control and direction characters.
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, " ")
+    .replace(/[\p{Cc}​-‏‪-‮⁦-⁩﻿]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   text = text

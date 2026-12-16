@@ -187,7 +187,7 @@ async function tapAndCheck(page: Page, target: Locator, pressedClass: string, ti
     const pressed = frame.rows.filter((r) => r.pressing.length);
     if (pressed.length > 1) violations.push(`${frame.t} ms: pressed ${pressed.map((r) => r.key).join(", ")}`);
     for (const row of pressed)
-      if (!row.pressing.every((p) => p.startsWith(pressedClass))) violations.push(`${frame.t} ms: ${row.key} pressed as ${row.pressing}`);
+      if (!row.pressing.every((p) => p.startsWith(pressedClass))) violations.push(`${frame.t} ms: ${row.key} pressed as ${row.pressing.join(",")}`);
   }
   expect(violations).toEqual([]);
   // And it did react.

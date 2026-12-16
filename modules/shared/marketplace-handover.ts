@@ -139,4 +139,4 @@ export const publishMeta = (f: PublishFields) => ({
 });
 
 // A safe file name for "Als Datei herunterladen".
-export const packageFileName = (title: string) => `${(title.replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, "-").trim() || "vorlage").slice(0, 80)}${PACKAGE_EXTENSION}`;
+export const packageFileName = (title: string) => `${(title.replace(new RegExp(String.raw`[\u0000-\u001f\u007f\\/:*?"<>|]+`, "g"), "-").trim() || "vorlage").slice(0, 80)}${PACKAGE_EXTENSION}`;

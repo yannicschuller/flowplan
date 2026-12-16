@@ -126,7 +126,10 @@ async function placeCopies(placements: CopyPlacement[]) {
       if (isCopy.has(row.id)) continue;
       siblings.push(row.id);
       const copy = copies.get(row.id);
-      if (copy) siblings.push(copy), copies.delete(row.id);
+      if (copy) {
+        siblings.push(copy);
+        copies.delete(row.id);
+      }
     }
     siblings.push(...copies.values());
     // Only the positions that change are written.

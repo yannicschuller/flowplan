@@ -106,7 +106,7 @@ export type PortableMeta = {
 export const inScope = (item: { spaceId?: string | null }, spaceId: string | null | undefined) => !item.spaceId || item.spaceId === spaceId;
 export const contextOf = <T extends { spaceId?: string | null }>(items: readonly T[], spaceId: string | null | undefined): T[] => items.filter((item) => inScope(item, spaceId));
 
-export const cleanName = (name: string, max: number) => name.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+export const cleanName = (name: string, max: number) => name.replace(new RegExp(String.raw`[\u0000-\u001f]`, "g"), " ").replace(/\s+/g, " ").trim().slice(0, max);
 // ---- Types only databases have (#853) ----
 // A page's "+ Eigenschaft" offers the page property types above; formulas,
 // relations and rollups belong to databases. The type search shows a hint
@@ -336,7 +336,7 @@ export const SUMMARY_TAGS = 3,
   SUMMARY_TAGS_NARROW = 2;
 
 // The properties the bar lists: automatic ones and those with a value.
-export const visibleProperties = (defs: PagePropertyDef[], values: Record<string, unknown>) =>
+export const visibleProperties = (defs: PagePropertyDef[], values: PageMeta["values"]) =>
   defs.filter((def) => isComputedProperty(def.type) || !isEmptyValue(values[def.id]));
 
 // Whether the bar is collapsed: the person's choice (true/false) wins,

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Field, Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-widgets-1147-"));
 // A domain profile may only name one of the app's hosts.
@@ -45,15 +46,15 @@ const inboxData = z.looseObject({ items: z.array(z.looseObject({ id: z.string(),
 const statusData = z.looseObject({ state: z.string(), url: z.string() });
 const deadlineData = z.looseObject({});
 const widgetResult = z.looseObject({ ok: z.boolean(), status: z.number().optional(), error: z.string().optional(), theme: z.looseObject({}) });
-async function widgets(user: Identity, list: { kind: string; config?: Record<string, unknown> }[], host: string | null = null) {
+async function widgets(user: Identity, list: { kind: string; config?: Record<string, JsonValue | undefined> }[], host: string | null = null) {
   return z.array(widgetResult).parse((await withContentLocale("en", async () => await W.widgetsData(user, { today: TODAY, zone: "UTC", widgets: list }, Date.now(), host))).widgets);
 }
-const one_ = async <S extends z.ZodType>(user: Identity, kind: string, schema: S, config: Record<string, unknown> = {}) => {
+const one_ = async <S extends z.ZodType>(user: Identity, kind: string, schema: S, config: Record<string, JsonValue | undefined> = {}) => {
   const [result] = await widgets(user, [{ kind, config }]);
   assert.equal(result.ok, true, `${kind}: ${result.error}`);
   return schema.parse(result.data);
 };
-const act = async (user: Identity, input: Record<string, unknown>) => await withContentLocale("en", async () => await widgetAction(user, input));
+const act = async (user: Identity, input: Record<string, JsonValue | undefined>) => await withContentLocale("en", async () => await widgetAction(user, input));
 const colours = (accent: string) => {
   const light = derivePalette(accent, "light"),
     dark = derivePalette(accent, "dark");

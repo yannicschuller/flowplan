@@ -15,7 +15,7 @@ import {
   titleAffix,
   type EventTextConfig,
 } from "@/modules/database-model/calendar-event-text";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 
 // "Termine in Kalender-Apps" in the settings of a calendar or timeline view
 // (#844): which properties go into the title of the events (and how) and
@@ -35,7 +35,7 @@ export function CalendarEventSettings({
   value: EventTextConfig | undefined;
   disabled: boolean;
   // A record of the view for the preview: its title and (computed) cells.
-  sample: { title: string; cells: Record<string, unknown> } | null;
+  sample: { title: string; cells: Row["cells"] } | null;
   labels: CellLabelContext;
   onChange: (next: EventTextConfig | undefined) => void;
 }) {

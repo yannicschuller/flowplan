@@ -9,6 +9,7 @@
 // of the page has run for it (as tests/browser/table-footer-scroll.spec.ts
 // does): the menu's offset to its text stays the same (±1 px).
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 // Screenshots of the menus after scrolling, for the pull request.
@@ -16,7 +17,7 @@ const RESULTS = process.env.MENU_SCROLL_SHOTS || "test-results";
 
 async function longDocument(page: Page, title: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
       data,

@@ -61,8 +61,14 @@ export function ContextMenu({ x, y, label, items, onClose }: { x: number; y: num
             onKeyDown={(e) => {
               const all = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") || [])];
               const i = all.indexOf(e.currentTarget);
-              if (e.key === "ArrowDown") (e.preventDefault(), all[(i + 1) % all.length]?.focus());
-              if (e.key === "ArrowUp") (e.preventDefault(), all[(i - 1 + all.length) % all.length]?.focus());
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                all[(i + 1) % all.length]?.focus();
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                all[(i - 1 + all.length) % all.length]?.focus();
+              }
             }}
           >
             {item.icon}

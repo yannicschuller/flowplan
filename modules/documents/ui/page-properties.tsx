@@ -73,7 +73,7 @@ import { pageLocationHash } from "@/modules/ui/page-location";
 import { useLinkedDatabasesOf } from "@/modules/databases/ui/linked-database-registry";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 
-type Act = (b: Record<string, unknown>) => Promise<CommandAnswer>;
+type Act = (b: z.core.$loose["in"]) => Promise<CommandAnswer>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
 
 export const TYPE_ICONS = {

@@ -144,9 +144,13 @@ function literals(src) {
     while (i < src.length && src[i] !== "\n") {
       const c = src[i];
       if (c === "\\") i += 2;
-      else if (c === "[") (cls = true), i++;
-      else if (c === "]") (cls = false), i++;
-      else if (c === "/" && !cls) {
+      else if (c === "[") {
+        cls = true;
+        i++;
+      } else if (c === "]") {
+        cls = false;
+        i++;
+      } else if (c === "/" && !cls) {
         i++;
         while (/[a-z]/.test(src[i] || "")) i++;
         return;

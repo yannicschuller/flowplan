@@ -183,7 +183,8 @@ export function followScroll(el: HTMLElement | null | undefined, snapshot: Scrol
   if (current && sameTracks(current.tracks, tracks) && current.animations.every((a) => a.playState !== "idle")) {
     tracks.forEach((t, i) => {
       const [from, to] = followKeyframes(t, i ? "none" : current.base);
-      current.animations[i].effect instanceof KeyframeEffect && current.animations[i].effect.setKeyframes([{ translate: from }, { translate: to }]);
+      const effect = current.animations[i].effect;
+      if (effect instanceof KeyframeEffect) effect.setKeyframes([{ translate: from }, { translate: to }]);
     });
     current.tracks = tracks;
     return;

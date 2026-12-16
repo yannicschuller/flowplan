@@ -36,7 +36,7 @@ export function useSettingsLevel(): SettingsLevel {
 // (profile.settingsLevel, all devices); back to the previous one when that
 // fails. `mutate` is the app's command function (modules/app-shell/ui/workspace-app.tsx
 // hands it to Settings and the introduction).
-export async function setOwnSettingsLevel(mutate: (body: Record<string, unknown>) => Promise<CommandAnswer>, level: SettingsLevel) {
+export async function setOwnSettingsLevel(mutate: (body: z.core.$loose["in"]) => Promise<CommandAnswer>, level: SettingsLevel) {
   const before = current;
   setSettingsLevelLocal(level);
   pending++;

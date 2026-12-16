@@ -47,6 +47,7 @@ import type { WorkspaceTaxonomy } from "@/modules/document-model/page-properties
 import type { Page, Role, MemberProfile } from "@/modules/shared/types";
 import type { AiStatus } from "@/modules/shared/features";
 import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirection, type SplitLimits } from "@/modules/app-shell/split-layout";
+import type { z } from "zod";
 
 const DocumentEditor = dynamic(() => loadView(() => import("@/modules/screens/ui/editor")), { ssr: false, loading: () => <PageSkeleton compact /> });
 const DatabaseView = dynamic(() => loadView(() => import("@/modules/screens/ui/database-view")), { ssr: false, loading: () => <ViewSkeleton /> });
@@ -321,14 +322,14 @@ export function SplitPane({
       if (reloadRef.current === reload) reloadRef.current = null;
     };
   }, [reload, reloadRef]);
-  const mutate = async (body: Record<string, unknown>) => {
+  const mutate = async (body: z.core.$loose["in"]) => {
     const result = await api("/api/command", body);
     await reload();
     pane.current.changed();
     return result;
   };
   // For the page's head (title, tags, properties): a refusal shows as a toast.
-  const act = async (body: Record<string, unknown>) => {
+  const act = async (body: z.core.$loose["in"]) => {
     try {
       return await mutate(body);
     } catch (error) {

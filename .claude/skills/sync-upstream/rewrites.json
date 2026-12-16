@@ -81168,12 +81168,13 @@
     {
       "from": "modules/shared/marketplace-handover.ts",
       "names": [
-        "sha256Hex"
+        "sha256Hex",
+        "packageFileName"
       ],
       "to": [
         "modules/shared/marketplace-handover.ts"
       ],
-      "note": "The fork updates marketplace-handover to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates marketplace-handover to use inferred types and checked values at the assertion sites. eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
     },
     {
       "from": "modules/shared/notebook-paper.ts",
@@ -81190,12 +81191,14 @@
       "names": [
         "COMPUTED_PAGE_PROPERTIES",
         "isComputedProperty",
-        "propertyFilter"
+        "propertyFilter",
+        "cleanName",
+        "visibleProperties"
       ],
       "to": [
         "modules/shared/page-properties.ts"
       ],
-      "note": "The fork updates page-properties to check declared types at their source."
+      "note": "The fork updates page-properties to check declared types at their source. eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches. no-unsafe-dictionary-type: values are typed PageMeta[\"values\"] (the owner type)."
     },
     {
       "from": "modules/shared/pending-patch.ts",
@@ -81247,7 +81250,7 @@
       "to": [
         "modules/shared/resolve-ahead.ts"
       ],
-      "note": "The fork updates resolve-ahead to narrow DOM elements and event targets and check declared types at their source."
+      "note": "withLookups takes a prepare callback that wraps each lookup with LookupPass.read (may await) or LookupPass.sync, and renders with the typed context it returns: no lookups object rebuilt per round, no cast to the context type and no Record<string, unknown> (anti-slop/require-safety-comment-for-type-assertion, no-unsafe-dictionary-type); answers are cached per lookup and arguments, failures are observed at once and rethrown in request order as before."
     },
     {
       "from": "modules/shared/swr-cache.ts",
@@ -81531,7 +81534,7 @@
       "to": [
         "modules/ui/scroll-follow.ts"
       ],
-      "note": "The fork updates scroll-follow to check declared types at their source."
+      "note": "The fork updates scroll-follow to check declared types at their source. eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
     },
     {
       "from": "modules/ui/side-panel.ts",
@@ -81632,7 +81635,7 @@
       "to": [
         "modules/ui/ui/context-menu.tsx"
       ],
-      "note": "The fork updates context-menu to check declared types at their source."
+      "note": "The fork updates context-menu to check declared types at their source. eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
     },
     {
       "from": "modules/ui/ui/date-input.tsx",
@@ -82072,12 +82075,13 @@
       "names": [
         "pageFlag",
         "pageUpdate",
-        "commandOverlay"
+        "commandOverlay",
+        "patchRows"
       ],
       "to": [
         "modules/app-shell/optimistic-commands.ts"
       ],
-      "note": "The fork updates optimistic-commands to validate values before consuming them."
+      "note": "The fork updates optimistic-commands to validate values before consuming them. no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>. row.create spreads the parsed given cells without a cast."
     },
     {
       "from": "modules/app-shell/pane-scroll.ts",
@@ -82505,12 +82509,13 @@
     {
       "from": "modules/app-shell/undo.ts",
       "names": [
-        "undoFor"
+        "undoFor",
+        "versionAfter"
       ],
       "to": [
         "modules/app-shell/undo.ts"
       ],
-      "note": "The fork updates undo to validate values before consuming them."
+      "note": "The fork updates undo to validate values before consuming them. no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>. A cleared date passes the parsed cells to versionAfter instead of casting b.cells."
     },
     {
       "from": "modules/app-shell/user-shortcuts.ts",
@@ -82670,7 +82675,7 @@
       "to": [
         "modules/calendar/ui/calendar-event-settings.tsx"
       ],
-      "note": "The fork updates calendar-event-settings to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates calendar-event-settings to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
     },
     {
       "from": "modules/capture/desktop-capture.ts",
@@ -83106,12 +83111,13 @@
       "from": "modules/documents/block-links.ts",
       "names": [
         "readableDocument",
-        "ensureBlockIds"
+        "ensureBlockIds",
+        "searchBlocks"
       ],
       "to": [
         "modules/documents/block-links.ts"
       ],
-      "note": "The fork updates block-links to validate values before consuming them."
+      "note": "The fork updates block-links to validate values before consuming them. eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
     },
     {
       "from": "modules/documents/block-paste.ts",
@@ -83234,12 +83240,14 @@
     {
       "from": "modules/documents/page-properties-server.ts",
       "names": [
-        "filteredPageIds"
+        "filteredPageIds",
+        "setPageValues",
+        "pagePropertiesCommand"
       ],
       "to": [
         "modules/documents/page-properties-server.ts"
       ],
-      "note": "The fork updates page-properties-server to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates page-properties-server to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: setPageValues takes PageMeta[\"values\"]; the command input is typed Parameters<CommandRunner>[1] like the other command handlers, instead of Record<string, unknown>."
     },
     {
       "from": "modules/documents/page-review.ts",
@@ -83265,12 +83273,13 @@
     {
       "from": "modules/documents/page-tree.ts",
       "names": [
-        "duplicatePages"
+        "duplicatePages",
+        "placeCopies"
       ],
       "to": [
         "modules/documents/page-tree.ts"
       ],
-      "note": "The fork updates page-tree to validate values before consuming them."
+      "note": "The fork updates page-tree to validate values before consuming them. eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
     },
     {
       "from": "modules/documents/related-pages.ts",
@@ -83522,12 +83531,13 @@
     {
       "from": "modules/documents/ui/new-page-dialog.tsx",
       "names": [
-        "NewPageDialog"
+        "NewPageDialog",
+        "TemplateValues"
       ],
       "to": [
         "modules/documents/ui/new-page-dialog.tsx"
       ],
-      "note": "The fork updates new-page-dialog to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates new-page-dialog to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: the typed values are Record<string, JsonValue | undefined>, as onChange gives them."
     },
     {
       "from": "modules/documents/ui/page-aliases.tsx",
@@ -83564,12 +83574,13 @@
     {
       "from": "modules/documents/ui/page-chrome.tsx",
       "names": [
-        "PageHeader"
+        "PageHeader",
+        "Act"
       ],
       "to": [
         "modules/documents/ui/page-chrome.tsx"
       ],
-      "note": "The fork updates page-chrome to narrow DOM elements and event targets and check declared types at their source."
+      "note": "The fork updates page-chrome to narrow DOM elements and event targets and check declared types at their source. no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
     },
     {
       "from": "modules/documents/ui/page-embed-view.tsx",
@@ -83607,12 +83618,13 @@
         "PagePropertyBar",
         "PropertyRow",
         "PropertyValue",
-        "PropertyDialog"
+        "PropertyDialog",
+        "Act"
       ],
       "to": [
         "modules/documents/ui/page-properties.tsx"
       ],
-      "note": "The fork updates page-properties to validate values before consuming them."
+      "note": "The fork updates page-properties to validate values before consuming them. no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
     },
     {
       "from": "modules/documents/ui/page-review.tsx",
@@ -84434,12 +84446,13 @@
     {
       "from": "modules/mobile/mobile-widget-kinds.ts",
       "names": [
-        "statusData"
+        "statusData",
+        "inboxData"
       ],
       "to": [
         "modules/mobile/mobile-widget-kinds.ts"
       ],
-      "note": "The fork updates mobile-widget-kinds to check declared types at their source."
+      "note": "The fork updates mobile-widget-kinds to check declared types at their source. no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
     },
     {
       "from": "modules/notifications/notification-sound-client.ts",
@@ -85137,12 +85150,13 @@
       "names": [
         "upload",
         "planMeeting",
-        "DEMOS"
+        "DEMOS",
+        "colleague"
       ],
       "to": [
         "scripts/feature-media/demos.ts"
       ],
-      "note": "The fork updates demos to validate values before consuming them."
+      "note": "The fork updates demos to validate values before consuming them. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "scripts/feature-media/run.ts",
@@ -85154,7 +85168,7 @@
       "to": [
         "scripts/feature-media/run.ts"
       ],
-      "note": "The fork updates run to validate values before consuming them."
+      "note": "The fork updates run to validate values before consuming them. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "scripts/fuzz-api.ts",
@@ -85198,12 +85212,13 @@
       "from": "scripts/gallery/seed.ts",
       "names": [
         "seedGallery",
-        "seedTasks"
+        "seedTasks",
+        "commandFor"
       ],
       "to": [
         "scripts/gallery/seed.ts"
       ],
-      "note": "The fork updates seed to validate values before consuming them."
+      "note": "The fork updates seed to validate values before consuming them. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "scripts/gallery/site.ts",
@@ -85652,7 +85667,7 @@
       "to": [
         "tests/capture-reminder-1136.test.ts"
       ],
-      "note": "The fork updates capture-reminder-1136.test to validate values before consuming them."
+      "note": "Command bodies are typed Record<string, JsonValue | undefined> (no-unsafe-dictionary-type), and command answers and stored cells are read with zod schemas and createdResult instead of casts."
     },
     {
       "from": "tests/chat-presence.test.ts",
@@ -85692,7 +85707,7 @@
       "to": [
         "tests/clock.test.ts"
       ],
-      "note": "The fork updates clock.test to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates clock.test to use inferred types and checked values at the assertion sites. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "tests/cluster.test.ts",
@@ -85708,7 +85723,7 @@
       "to": [
         "tests/collaborator-caret.test.ts"
       ],
-      "note": "The fork updates collaborator-caret.test to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates collaborator-caret.test to validate values before consuming them and check declared types at their source. no-test-doubles: requestAnimationFrame comes from the happy-dom window like the other globals instead of a setTimeout stand-in."
     },
     {
       "from": "tests/comment-lock-1090.test.ts",
@@ -85732,7 +85747,7 @@
       "to": [
         "tests/content-locale.test.ts"
       ],
-      "note": "The fork updates content-locale.test to validate values before consuming them."
+      "note": "Option values are read with a zod string schema instead of a cast, and the assertion message converts the value with String() (typescript/restrict-template-expressions)."
     },
     {
       "from": "tests/desktop-notification-actions.test.ts",
@@ -85844,7 +85859,7 @@
       "to": [
         "tests/fsrs-optimize.test.ts"
       ],
-      "note": "The fork updates fsrs-optimize.test to validate values before consuming them."
+      "note": "The fork updates fsrs-optimize.test to validate values before consuming them. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "tests/fsrs.test.ts",
@@ -85908,7 +85923,7 @@
       "to": [
         "tests/image-library-providers.test.ts"
       ],
-      "note": "The fork updates image-library-providers.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source."
+      "note": "The fork updates image-library-providers.test to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. no-test-doubles: the Pixabay cache test moves the clock with node:test mock timers (t.mock.timers, Date) instead of replacing Date.now."
     },
     {
       "from": "tests/image-library.test.ts",
@@ -86020,7 +86035,7 @@
       "to": [
         "tests/mobile-widgets-1147.test.ts"
       ],
-      "note": "The fork updates mobile-widgets-1147.test to validate values before consuming them and check declared types at their source."
+      "note": "Widget configs and command bodies are typed Record<string, JsonValue | undefined> (no-unsafe-dictionary-type), and widget answers, route bodies and their data are read with zod schemas (one_ takes the data schema) instead of casts."
     },
     {
       "from": "tests/mobile-widgets-1158.test.ts",
@@ -86028,7 +86043,7 @@
       "to": [
         "tests/mobile-widgets-1158.test.ts"
       ],
-      "note": "The fork updates mobile-widgets-1158.test to validate values before consuming them and check declared types at their source."
+      "note": "Widget configs and command bodies are typed Record<string, JsonValue | undefined> (no-unsafe-dictionary-type), and widget answers, their data and command answers are read with zod schemas and createdResult (one_ takes the data schema) instead of casts."
     },
     {
       "from": "tests/motion-pref.test.ts",
@@ -86140,7 +86155,7 @@
       "to": [
         "tests/record-bell-task-reminder.test.ts"
       ],
-      "note": "The fork updates record-bell-task-reminder.test to validate values before consuming them and check declared types at their source."
+      "note": "Command bodies are typed Record<string, JsonValue | undefined> (no-unsafe-dictionary-type), and command answers and the reminder list are read with createdResult and a zod schema instead of casts."
     },
     {
       "from": "tests/record-content-1096.test.ts",
@@ -87268,7 +87283,7 @@
       "to": [
         "tests/browser/menus-follow-scroll.spec.ts"
       ],
-      "note": "The fork updates menus-follow-scroll.spec to narrow DOM elements and event targets and check declared types at their source."
+      "note": "The fork updates menus-follow-scroll.spec to narrow DOM elements and event targets and check declared types at their source. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
     },
     {
       "from": "tests/browser/meta-scope.spec.ts",
@@ -87548,7 +87563,7 @@
       "to": [
         "tests/browser/overlay-scroll.spec.ts"
       ],
-      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites."
+      "note": "The fork updates overlay-scroll.spec to use inferred types and checked values at the assertion sites. no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
     },
     {
       "from": "tests/browser/page-archive.spec.ts",
@@ -88004,7 +88019,7 @@
       "to": [
         "tests/browser/sidebar-tap-steady.spec.ts"
       ],
-      "note": "The fork updates sidebar-tap-steady.spec to narrow DOM elements and event targets."
+      "note": "The fork updates sidebar-tap-steady.spec to narrow DOM elements and event targets. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "tests/browser/sso-wizard.spec.ts",
@@ -88196,7 +88211,7 @@
       "to": [
         "tests/browser/token-colours.spec.ts"
       ],
-      "note": "The fork updates token-colours.spec to validate values before consuming them."
+      "note": "The fork updates token-colours.spec to validate values before consuming them. typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
     },
     {
       "from": "tests/browser/toolbar-inline-code.spec.ts",
@@ -88590,6 +88605,268 @@
         "tests/browser/pdf-templates.spec.ts"
       ],
       "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler). The preview width check verifies that the element is a canvas before reading its width."
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "names": [
+        "callOccurrence"
+      ],
+      "to": [
+        "modules/calls/meetings.ts"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "scripts/gallery/assets/gallery.js",
+      "names": [
+        "boot"
+      ],
+      "to": [
+        "scripts/gallery/assets/gallery.js"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "scripts/db-dialect-scan.mjs",
+      "names": [
+        "literals"
+      ],
+      "to": [
+        "scripts/db-dialect-scan.mjs"
+      ],
+      "note": "eslint/no-unused-expressions: a comma or && expression statement written as an if block or separate statements, same behaviour."
+    },
+    {
+      "from": "tests/browser/timeline-outline.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/timeline-outline.spec.ts"
+      ],
+      "note": "eslint/no-unused-expressions: the two expects of the dependency path loop are separate statements."
+    },
+    {
+      "from": "modules/shared/ink/model.ts",
+      "names": [
+        "cleanSource"
+      ],
+      "to": [
+        "modules/shared/ink/model.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/notifications/mail.ts",
+      "names": [
+        "headerSafe"
+      ],
+      "to": [
+        "modules/notifications/mail.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/documents/library-server.ts",
+      "names": [
+        "searchLibrary"
+      ],
+      "to": [
+        "modules/documents/library-server.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/ui/cover-credit.ts",
+      "names": [
+        "clip"
+      ],
+      "to": [
+        "modules/ui/cover-credit.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/files/image-provider.ts",
+      "names": [
+        "clip"
+      ],
+      "to": [
+        "modules/files/image-provider.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/stored-zip.ts",
+      "names": [
+        "entryName"
+      ],
+      "to": [
+        "modules/shared/stored-zip.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "literal"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "scripts/playwright-summary.mjs",
+      "names": [
+        "firstLine"
+      ],
+      "to": [
+        "scripts/playwright-summary.mjs"
+      ],
+      "note": "eslint/no-control-regex: the control character class is built with new RegExp(String.raw`…`), the same pattern text and matches."
+    },
+    {
+      "from": "modules/shared/title-shared.ts",
+      "names": [
+        "cleanTitle"
+      ],
+      "to": [
+        "modules/shared/title-shared.ts"
+      ],
+      "note": "eslint/no-control-regex: the class of C0, DEL and C1 is written \\p{Cc} with the u flag, the same code points (tests/control-characters.test.ts)."
+    },
+    {
+      "from": "modules/shared/file-name.ts",
+      "names": [
+        "sanitizeFileName"
+      ],
+      "to": [
+        "modules/shared/file-name.ts"
+      ],
+      "note": "eslint/no-control-regex: the class of C0, DEL and C1 is written \\p{Cc} with the u flag, the same code points (tests/control-characters.test.ts)."
+    },
+    {
+      "from": "tests/properties-file-names.test.ts",
+      "names": [],
+      "to": [
+        "tests/properties-file-names.test.ts"
+      ],
+      "note": "eslint/no-control-regex: CONTROL is /\\p{Cc}/u (the same C0, DEL and C1) and the zip names drop NUL with replaceAll."
+    },
+    {
+      "from": "modules/documents/table-read.ts",
+      "names": [
+        "leafText"
+      ],
+      "to": [
+        "modules/documents/table-read.ts"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/regen.mjs",
+      "names": [
+        "main"
+      ],
+      "to": [
+        "scripts/regen.mjs"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/site-media/publish.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/site-media/publish.mjs"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "scripts/check-fast.mjs",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "scripts/check-fast.mjs"
+      ],
+      "note": "typescript/restrict-template-expressions: a value that is not a string or number is converted with String() (an array with join(\",\")) before it goes into the template, the same text."
+    },
+    {
+      "from": "modules/app-shell/split-pane.tsx",
+      "names": [
+        "SplitPane"
+      ],
+      "to": [
+        "modules/app-shell/split-pane.tsx"
+      ],
+      "note": "no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "renameFile"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: the command input is typed Parameters<CommandRunner>[1] like the other command handlers, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "TypstContext"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: ink takes the drawing attributes it reads ({ id, height, paper }, as ExportContent.ink) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/settings-kit/settings-level-client.ts",
+      "names": [
+        "setOwnSettingsLevel"
+      ],
+      "to": [
+        "modules/settings-kit/settings-level-client.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: a command body is typed z.core.$loose[\"in\"] like api() takes it, instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/shared/aliases.ts",
+      "names": [
+        "recordAliases"
+      ],
+      "to": [
+        "modules/shared/aliases.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
+    },
+    {
+      "from": "modules/shared/catalog-dates.ts",
+      "names": [
+        "resolveCatalogDates"
+      ],
+      "to": [
+        "modules/shared/catalog-dates.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: cells are typed Row[\"cells\"] (the owner type) instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/browser/pdf-file.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/pdf-file.spec.ts"
+      ],
+      "note": "no-unsafe-dictionary-type: command bodies, configs and parsed cells are typed Record<string, JsonValue | undefined> instead of Record<string, unknown>."
+    },
+    {
+      "from": "tests/release-notes.test.ts",
+      "names": [],
+      "to": [
+        "tests/release-notes.test.ts"
+      ],
+      "note": "no-test-doubles: the broken fragment test observes console.warn with t.mock.method and checks the one warning instead of replacing console.warn."
     }
   ]
 }

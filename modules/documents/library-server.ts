@@ -147,7 +147,7 @@ const byRank = <T,>(list: { hit: T; rank: number; order: number }[]) =>
 // with its ranking and the same permission checks. Each group holds at most
 // LIBRARY_GROUP_LIMIT hits; `total` counts them all.
 export async function searchLibrary(user: Identity, workspaceId: string, rawQuery: string, options: { timeZone?: string } = {}) {
-  const query = rawQuery.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 200);
+  const query = rawQuery.replace(new RegExp(String.raw`[\u0000-\u001f]`, "g"), " ").trim().slice(0, 200);
   const empty = { query, shelves: [], books: [], chapters: [], pages: [], total: { shelves: 0, books: 0, chapters: 0, pages: 0 } };
   if (!query) return empty;
   const { spaces, pages } = await libraryPages(user, workspaceId);

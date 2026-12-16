@@ -3410,7 +3410,7 @@ const studyDecksPurge = async (command, ids, admin) => {
       });
       STUDY.decks.splice(STUDY.decks.indexOf(pageId), 1);
     } catch (e) {
-      errors.push(`${pageId}: ${e?.message || e}`);
+      errors.push(`${String(pageId)}: ${e?.message || e}`);
     }
   }
   if (errors.length) throw new Error(`study decks not purged: ${errors.join(" | ")}`);
@@ -3423,7 +3423,7 @@ const studyScreen = async (page, ctx) => {
   await settle(page);
 };
 const studyDeckStats = async (page, ctx) => {
-  await go(page, ctx, `#page=${STUDY.decks[0]}`);
+  await go(page, ctx, `#page=${String(STUDY.decks[0])}`);
   await page.getByRole("button", { name: ja("Statistics"), exact: true }).click();
   await visible(page.locator(".study-stats-model"));
   await settle(page);
@@ -3497,7 +3497,7 @@ const studyFocusPurge = async (command, ids, admin) => {
       });
       FOCUS.decks.splice(FOCUS.decks.indexOf(pageId), 1);
     } catch (e) {
-      errors.push(`${pageId}: ${e?.message || e}`);
+      errors.push(`${String(pageId)}: ${e?.message || e}`);
     }
   }
   if (errors.length) throw new Error(`study focus decks not purged: ${errors.join(" | ")}`);
@@ -3595,13 +3595,13 @@ const studyViewPurge = async (command, ids, admin) => {
       });
       STUDY_VIEW.decks.splice(STUDY_VIEW.decks.indexOf(pageId), 1);
     } catch (e) {
-      errors.push(`${pageId}: ${e?.message || e}`);
+      errors.push(`${String(pageId)}: ${e?.message || e}`);
     }
   }
   if (errors.length) throw new Error(`study decks not purged: ${errors.join(" | ")}`);
 };
 const studyView = async (page, ctx, deck = 0) => {
-  await go(page, ctx, `#page=${STUDY_VIEW.decks[deck]}`);
+  await go(page, ctx, `#page=${String(STUDY_VIEW.decks[deck])}`);
   await visible(page.getByRole("button", { name: ja("Start studying") }));
   await visible(page.locator(".study-deck"));
   await settle(page);
@@ -4062,9 +4062,9 @@ const myTasksSeed = async (command, ids, { api }) => {
 // Everything of myTasksSeed again, each step on its own (meetingsSteps).
 const myTasksPurge = (command) =>
   meetingsSteps([
-    ...MY_TASKS.reminders.map((id) => [`reminder ${id}`, () => command({ action: "pageReminder.delete", id })]),
-    ...MY_TASKS.views.map((id) => [`view ${id}`, () => command({ action: "recordView.delete", viewId: id })]),
-    ...MY_TASKS.pages.map((id) => [`page ${id}`, () => command({ action: "page.delete", pageId: id })]),
+    ...MY_TASKS.reminders.map((id) => [`reminder ${String(id)}`, () => command({ action: "pageReminder.delete", id })]),
+    ...MY_TASKS.views.map((id) => [`view ${String(id)}`, () => command({ action: "recordView.delete", viewId: id })]),
+    ...MY_TASKS.pages.map((id) => [`page ${String(id)}`, () => command({ action: "page.delete", pageId: id })]),
     ["workspace", async () => MY_TASKS.workspace && (await command({ action: "workspace.delete", workspaceId: MY_TASKS.workspace, confirmName: "Büro" }))],
     ["folded", () => command({ action: "tasks.folded", folded: [] })],
   ]);
@@ -4232,7 +4232,7 @@ const studyToolsPurge = async (command, ids, admin) => {
       });
       TOOLS.decks.splice(TOOLS.decks.indexOf(pageId), 1);
     } catch (e) {
-      errors.push(`${pageId}: ${e?.message || e}`);
+      errors.push(`${String(pageId)}: ${e?.message || e}`);
     }
   }
   if (errors.length) throw new Error(`study tool decks not purged: ${errors.join(" | ")}`);
@@ -6987,7 +6987,7 @@ export const STATES = [
   {
     name: "study-view-unset",
     open: async (p, c) => {
-      await go(p, c, `#page=${STUDY_VIEW.decks[2]}`);
+      await go(p, c, `#page=${String(STUDY_VIEW.decks[2])}`);
       await visible(p.getByRole("dialog", { name: ja("Set up cards") }));
       await settle(p);
     },
@@ -6996,7 +6996,7 @@ export const STATES = [
     name: "phone-study-view-unset",
     phone: true,
     open: async (p, c) => {
-      await go(p, c, `#page=${STUDY_VIEW.decks[2]}`);
+      await go(p, c, `#page=${String(STUDY_VIEW.decks[2])}`);
       await visible(p.getByRole("dialog", { name: ja("Set up cards") }));
       await settle(p);
     },

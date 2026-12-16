@@ -10,7 +10,7 @@ export function sanitizeFileName(name: string, fallback = "datei") {
     .toWellFormed()
     .normalize("NFC")
     // Path separators and control characters (C0, DEL and C1).
-    .replace(/[\u0000-\u001f\u007f-\u009f/\\]/g, "")
+    .replace(/[\p{Cc}/\\]/gu, "")
     // Not hidden, not "." or "..".
     .replace(/^[\s.]+/, "");
   if (clean.length > 200) clean = clean.slice(0, /[\ud800-\udbff]/.test(clean[199]) ? 199 : 200);

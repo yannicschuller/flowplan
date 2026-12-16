@@ -12,6 +12,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import type { JsonValue } from "../modules/shared/json-value";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-record-bell-"));
 const { run, id } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
@@ -32,7 +33,7 @@ const anna = await person("Anna");
 const wid = await createWorkspace(anna.id, "Team");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const SET_AT = Date.parse("2027-03-01T00:00:00Z");
-const act = async (input: Record<string, unknown>) => createdResult(await command(anna, input));
+const act = async (input: Record<string, JsonValue | undefined>) => createdResult(await command(anna, input));
 const reminder = z.object({ id: z.string(), pageId: z.string(), rowId: z.string().nullable(), workspaceId: z.string(), at: z.string(), timeZone: z.string(), note: z.string(), title: z.string(), icon: z.string(), paused: z.boolean().optional(), task: z.boolean().optional() });
 const list = async () => z.object({ reminders: z.array(reminder) }).parse(await command(anna, { action: "pageReminder.list", workspaceId: wid })).reminders;
 

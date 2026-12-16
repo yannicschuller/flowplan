@@ -200,7 +200,7 @@ async function colleague(ctx: DemoContext, who: keyof typeof COLLEAGUES): Promis
     token,
     command: async (data) => {
       const response = await api.post("/api/command", { data });
-      if (!response.ok()) throw new Error(`${person.name} ${data.action}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
+      if (!response.ok()) throw new Error(`${person.name} ${String(data.action)}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
       return response.json();
     },
   };

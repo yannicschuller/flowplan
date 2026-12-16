@@ -691,7 +691,10 @@ export function callOccurrence(time: MeetingTime, now: number): number | null {
     distance = Infinity;
   for (const start of occurrenceStarts(time, now - CALL_SEARCH_MS, now + CALL_SEARCH_MS, 200)) {
     const d = start > now ? start - now : now < start + length ? 0 : now - (start + length);
-    if (d < distance) (best = start), (distance = d);
+    if (d < distance) {
+      best = start;
+      distance = d;
+    }
   }
   return best;
 }

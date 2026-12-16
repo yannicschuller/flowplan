@@ -49,7 +49,7 @@ const steps = [
 ];
 const failed = [];
 for (const [name, [command, ...args]] of steps) {
-  console.log(`\n▶ ${name}`);
+  console.log(`\n▶ ${String(name)}`);
   const result = spawnSync(command, args, { cwd: root, stdio: "inherit" });
   if (result.status !== 0) failed.push(name);
 }

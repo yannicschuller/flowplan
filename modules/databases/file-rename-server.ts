@@ -35,6 +35,7 @@ import { rewriteDocument } from "@/modules/document-model/document-rewrite";
 import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { renamedFileName, type FileNameProblem } from "@/modules/files/file-rename";
 import type { Identity, Page } from "@/modules/shared/types";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 
 // The server's words for modules/files/file-rename.ts's problems (English in
 // modules/i18n/i18n-errors.ts).
@@ -110,7 +111,7 @@ export async function fileNameState(user: Identity, fileId: string) {
 
 // `after`: the command's work for after its commit (modules/api/api.ts) – open
 // editors get the change once it is stored; without it, right away.
-export async function renameFile(user: Identity, input: Record<string, unknown>, after?: (() => void)[]) {
+export async function renameFile(user: Identity, input: Parameters<CommandRunner>[1], after?: (() => void)[]) {
   const fileId = z.string().uuid().parse(input.fileId);
   const typed = z.string().max(1000).parse(input.name);
   const { file, page, blocked } = await renameBlocked(user, fileId);

@@ -75,7 +75,7 @@ try {
   bundle = await bundleTests(tests);
 } catch (error) {
   // esbuild has printed its errors.
-  console.error(`test: the bundle could not be built (${error instanceof Error ? error.message.split("\n")[0] : error}). \`pnpm run test:tsx\` runs the sources without it.`);
+  console.error(`test: the bundle could not be built (${error instanceof Error ? error.message.split("\n")[0] : String(error)}). \`pnpm run test:tsx\` runs the sources without it.`);
   process.exit(1);
 }
 console.log(`test: bundled ${bundle.bundled.length} files in ${bundle.seconds.toFixed(1)} s${bundle.unbundled.length ? `, ${bundle.unbundled.length} run through tsx` : ""}`);

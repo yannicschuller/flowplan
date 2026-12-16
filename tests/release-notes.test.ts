@@ -75,7 +75,7 @@ test("every fragment of the next release is valid for the server and for the rel
   }
 });
 
-test("fragments: broken ones are refused by both checks; collected into the version's notes", () => {
+test("fragments: broken ones are refused by both checks; collected into the version's notes", (t) => {
   const good = { section: "fixes", de: "Repariert", en: "Fixed", issues: [3] };
   assert.equal(notesLib.releaseNoteFragmentSchema.safeParse(good).success, true);
   assert.deepEqual(script.checkFragment(good), []);
@@ -110,13 +110,11 @@ test("fragments: broken ones are refused by both checks; collected into the vers
 
   writeFileSync(join(unreleased, "broken.json"), JSON.stringify({ section: "fixes", en: "No German" }));
   assert.throws(() => script.readFragments(unreleased), /broken\.json is not valid:\n- fragment\.de is missing/);
-  const warn = console.warn;
-  console.warn = () => {};
-  try {
-    assert.equal(fresh("1.0.0")[0].fixes?.length, 1, "the server leaves a broken fragment out");
-  } finally {
-    console.warn = warn;
-  }
+  const warned = t.mock.method(console, "warn");
+  assert.equal(fresh("1.0.0")[0].fixes?.length, 1, "the server leaves a broken fragment out");
+  assert.equal(warned.mock.callCount(), 1);
+  assert.match(String(warned.mock.calls[0].arguments[0]), /^release-notes\/unreleased\/broken\.json is not valid and is left out: /);
+  warned.mock.restore();
   writeFileSync(join(unreleased, "Bad Name.json"), JSON.stringify({ section: "fixes", ...item("Fine text") }));
   assert.throws(() => script.readFragments(unreleased), /Bad Name\.json: the name is not a short slug/);
 });

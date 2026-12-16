@@ -188,7 +188,7 @@ async function seedTasks(
 export function commandFor(api: APIRequestContext, origin: string) {
   return async (data: Record<string, JsonValue | undefined>) => {
     const response = await api.post("/api/command", { headers: { origin }, data });
-    if (!response.ok()) throw new Error(`${data.action}: ${response.status()} ${(await response.text()).slice(0, 200)}`);
+    if (!response.ok()) throw new Error(`${String(data.action)}: ${response.status()} ${(await response.text()).slice(0, 200)}`);
     return response.json();
   };
 }
