@@ -29,7 +29,7 @@ type FullscreenDocument<E> = {
 
 export function leaveFullscreen<E>(doc: FullscreenDocument<E>) {
   const exit = doc.exitFullscreen;
-  if (!doc.fullscreenElement || typeof exit !== "function") return;
+  if (!doc.fullscreenElement || !exit) return;
   settle(() => exit.call(doc));
 }
 
@@ -66,5 +66,5 @@ export async function requestFullscreen(el: Element | null | undefined): Promise
 export function exitAnyFullscreen<E>(doc: FullscreenDocument<E>) {
   if (doc.fullscreenElement) return leaveFullscreen(doc);
   const exit = doc.webkitExitFullscreen;
-  if (doc.webkitFullscreenElement && typeof exit === "function") settle(() => exit.call(doc));
+  if (doc.webkitFullscreenElement && exit) settle(() => exit.call(doc));
 }

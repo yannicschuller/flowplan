@@ -372,7 +372,7 @@ async function main() {
       const { scene, variant } = job;
       const t0 = Date.now();
       const file = `${scene.id}--${variant.id}.png`;
-      const result: Result = { pageErrors: [], path: typeof scene.path === "string" ? scene.path : "" };
+      const result: Result = { pageErrors: [], path: scene.path instanceof Function ? "" : (scene.path ?? "") };
       // Every step of a job is bounded – starting the context, the steps, the
       // screenshot, closing – so one that never returns (a stuck browser, a
       // request without an answer) shows as a red card and the run goes on

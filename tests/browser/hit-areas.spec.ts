@@ -66,7 +66,7 @@ async function smallTargets(page: Page, scope = "body", dense = false, required 
       if (!root) return [{ name: `missing scope ${scope}`, width: 0, height: 0 }];
       const name = (el: Element) => {
         const label = (el.getAttribute("aria-label") || (el as HTMLElement).innerText?.trim().slice(0, 30) || el.getAttribute("title") || "").replace(/\s+/g, " ");
-        const cls = typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/).join(".")}` : "";
+        const cls = !(el instanceof SVGElement) && el.className ? `.${el.className.trim().split(/\s+/).join(".")}` : "";
         return `${el.tagName.toLowerCase()}${cls} "${label}"`;
       };
       const visible = (el: HTMLElement) => {

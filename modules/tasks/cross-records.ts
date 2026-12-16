@@ -1,6 +1,7 @@
 // Records from all databases of a workspace in one list: "everything open
 // that is assigned to me, in every project". Filters can be saved as named
 // views per person (shown in "My tasks").
+import type { JsonValue } from "@/modules/shared/json-value";
 import { optionColor, type OptionColor } from "@/modules/database-model/option-colors";
 import { z } from "zod";
 import type { CommandRunner } from "@/modules/platform/command-runner";
@@ -233,7 +234,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: P
     const writer = (rowRole: string | null | undefined) =>
       (rowRole === "editor" || rowRole === "owner") && !page.locked && user.apiScope !== "read";
     // #978: a record's rule, when its property is one the reader sees.
-    const repeatOf = (r: { repeat?: unknown; role?: string | null }) => {
+    const repeatOf = (r: { repeat?: JsonValue; role?: string | null }) => {
       const stored = parseRepeat(r.repeat);
       const seen = !stored || shown(fields.find((f) => f.id === stored.field));
       const rule = stored && seen ? recordRepeatAsTask(stored) : null;

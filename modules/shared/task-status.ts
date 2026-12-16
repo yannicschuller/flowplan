@@ -14,6 +14,7 @@
 //
 // Other Obsidian symbols ("[?]", "[!]", "[<]" …) are kept in `symbol`: the
 // task counts as open and is written back with its own symbol.
+import { z } from "zod";
 export const TASK_STATUSES = ["open", "progress", "done", "cancelled", "deferred"] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 // The values `status` may hold (open and done are `checked` alone).
@@ -24,12 +25,12 @@ export const STATUS_SYMBOL = { open: " ", progress: "/", done: "x", cancelled: "
 
 type Attrs = { checked?: unknown; status?: unknown; symbol?: unknown } | null | undefined;
 
-export const isStoredStatus = (value: unknown): value is StoredStatus =>
+export const isStoredStatus = <T>(value: T): value is T & StoredStatus =>
   STORED_STATUSES.some((entry) => entry === value);
 // The symbols kept as they are: letters and the marks of Obsidian's themes
 // and the Tasks plugin. Not digits ("- [1] Source" is a reference list) and
 // not brackets.
-export const isTaskSymbol = (value: unknown): value is string =>
+export const isTaskSymbol = <T>(value: T): value is T & string =>
   typeof value === "string" && /^[A-Za-z?!*"<+~']$/.test(value) && value !== "x" && value !== "X";
 
 // The state of a task item from its attributes.
@@ -119,19 +120,19 @@ type ContinuedAttrs =
   | null
   | undefined;
 export const isContinuedTask = (attrs: ContinuedAttrs) =>
-  typeof attrs?.journalContinued === "string" && !!attrs.journalContinued && taskStatusOf(attrs) === "cancelled";
+  !!z.string().safeParse(attrs?.journalContinued).data && taskStatusOf(attrs) === "cancelled";
 
 // The day a task was continued on (#469), whatever was done with it on its
 // own day since (#536): the marker stays until it is removed on purpose.
 export const continuedOn = (attrs: ContinuedAttrs): string | null =>
-  typeof attrs?.journalContinued === "string" && /^\d{4}-\d{2}-\d{2}$/.test(attrs.journalContinued) ? attrs.journalContinued : null;
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(attrs?.journalContinued).data ?? null;
 // The state a continued task shows on its day (#536, `journalWas`): stored
 // closed as cancelled for everything that counts, it keeps the look it had
 // when it was continued – open or in progress (or deferred) – or the one
 // given to it there since. Done is stored as done.
 export const CONTINUED_SHOWN = ["open", "progress", "deferred", "cancelled"] as const;
 type ContinuedShown = (typeof CONTINUED_SHOWN)[number];
-export const isContinuedShown = (value: unknown): value is ContinuedShown =>
+export const isContinuedShown = <T>(value: T): value is T & ContinuedShown =>
   CONTINUED_SHOWN.some((entry) => entry === value);
 // What the task shows: its state, or the one a continued task keeps. A task
 // continued before #536 (no `journalWas`) shows as cancelled here and keeps

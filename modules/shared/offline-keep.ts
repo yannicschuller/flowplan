@@ -18,7 +18,8 @@
 //   Encrypted spaces stay online-only, so nothing in them is kept.
 // - Pages are always stored (they are small and the app needs them all);
 //   the budget and the order only concern record contents and files.
-import type { z } from "zod";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { ROW_EXACT, fileOfKey, pageOfKey } from "./offline-keys";
 
 export const MB = 1024 * 1024;
@@ -54,7 +55,8 @@ export function defaultBudget(platform: OfflinePlatform, desktopLimit?: z.JSONTy
 // choices here, the platform's default otherwise (in the desktop app the
 // limit it named, when it did).
 export function offlineBudget(chosen: z.JSONType | undefined, platform: OfflinePlatform, desktopLimit?: z.JSONType): number {
-  return typeof chosen === "number" && budgetChoices(platform).includes(chosen) ? chosen : defaultBudget(platform, desktopLimit);
+  const budget = z.number().safeParse(chosen).data;
+  return budget !== undefined && budgetChoices(platform).includes(budget) ? budget : defaultBudget(platform, desktopLimit);
 }
 // The choices to show: the platform's, with the budget in force among them
 // when it is none of them (a desktop app's own limit, e.g. 1000 MB).
@@ -71,10 +73,10 @@ export const MAX_DESKTOP_PAGES = 200;
 const PAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export type DesktopOfflineWish = { limit: number | null; pages: string[] };
 export function desktopOfflineWish(answer: z.JSONType | undefined): DesktopOfflineWish | null {
-  const value = answer as { version?: z.JSONType; limit?: z.JSONType; pages?: z.JSONType } | null;
-  if (!value || typeof value !== "object" || value.version !== 1) return null;
+  const value = storedObject.safeParse(answer).data;
+  if (!value || value.version !== 1) return null;
   const pages = Array.isArray(value.pages)
-    ? [...new Set(value.pages.filter((id): id is string => typeof id === "string" && PAGE_ID.test(id)).map((id) => id.toLowerCase()))].slice(0, MAX_DESKTOP_PAGES)
+    ? [...new Set(value.pages.flatMap((id) => z.string().regex(PAGE_ID).safeParse(id).data?.toLowerCase() ?? []))].slice(0, MAX_DESKTOP_PAGES)
     : [];
   return { limit: validDesktopLimit(value.limit) ? Math.round(value.limit) : null, pages };
 }
@@ -301,11 +303,13 @@ export const rowPage = (key: string) => ROW_EXACT.exec(key)?.[1]?.toLowerCase() 
 // event "flowplan:offline-keep" with JSON text { kind: "page", id, on } –
 // text, so it crosses the app's isolated world. null for anything else.
 export const DESKTOP_OFFLINE_KEEP = "flowplan:offline-keep";
+const keepRequest = z.object({ kind: z.literal("page"), id: z.string().regex(PAGE_ID), on: z.boolean() });
 export function desktopKeepRequest(detail: z.JSONType | undefined): { item: KeepItem; on: boolean } | null {
-  if (typeof detail !== "string" || detail.length > 200) return null;
+  const text = z.string().max(200).safeParse(detail).data;
+  if (text === undefined) return null;
   try {
-    const value = JSON.parse(detail) as { kind?: z.JSONType; id?: z.JSONType; on?: z.JSONType } | null;
-    if (!value || value.kind !== "page" || typeof value.id !== "string" || !PAGE_ID.test(value.id) || typeof value.on !== "boolean") return null;
+    const value = keepRequest.safeParse(JSON.parse(text)).data;
+    if (!value) return null;
     return { item: { kind: "page", id: value.id.toLowerCase() }, on: value.on };
   } catch {
     return null;

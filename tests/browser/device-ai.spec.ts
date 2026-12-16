@@ -200,6 +200,6 @@ test("the settings line where the device can", async ({ page }, info) => {
   }
 });
 
-function assert(value: unknown): asserts value {
+function assert<T>(value: T): asserts value {
   expect(value).toBeTruthy();
 }

@@ -233,7 +233,12 @@ function withValues(values: Row["cells"], cells: Row["cells"], over = false) {
   for (const [key, value] of Object.entries(values)) {
     const other = cells[key];
     if (!Array.isArray(value) || !Array.isArray(other) || over) continue;
-    out[key] = [...value, ...other.filter((v) => !value.some((w) => typeof w === "string" && typeof v === "string" && foldName(w) === foldName(v)))].slice(0, 100);
+    const names = value.flatMap((w) => z.string().safeParse(w).data ?? []).map(foldName);
+    const added = other.filter((v) => {
+      const name = z.string().safeParse(v);
+      return !name.success || !names.includes(foldName(name.data));
+    });
+    out[key] = [...value, ...added].slice(0, 100);
   }
   return out;
 }

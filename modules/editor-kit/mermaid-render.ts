@@ -12,7 +12,7 @@ export const pageDiagramTheme = (): DiagramTheme =>
 // Calls `onChange` when the page switches between light and dark
 // (modules/appearance/theme.ts sets data-theme on <html>); returns the stop function.
 export function watchDiagramTheme(onChange: (theme: DiagramTheme) => void) {
-  if (typeof MutationObserver !== "function") return () => {};
+  if (typeof globalThis.MutationObserver !== "function") return () => {};
   let current = pageDiagramTheme();
   const observer = new MutationObserver(() => {
     const next = pageDiagramTheme();

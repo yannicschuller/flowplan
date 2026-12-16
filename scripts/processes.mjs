@@ -208,7 +208,7 @@ export function supervise(entry, n, env = process.env) {
   };
 
   function onMessage(index, worker, message) {
-    if (!message || typeof message !== "object" || typeof message.fp !== "string") return;
+    if (!message) return;
     if (message.fp === "bus") {
       for (const other of others(index)) send(other, message);
       return;
@@ -286,7 +286,7 @@ export function supervise(entry, n, env = process.env) {
       if (stopping) return;
       if (index === 1 && !othersStarted) {
         console.error(`Processes: process 1 ended before it was ready (${e.lastExit}); stopping.`);
-        exitCode = typeof code === "number" && code !== 0 ? code : 1;
+        exitCode = code !== null && code !== 0 ? code : 1;
         stop(null).catch((error) => {
           throw error;
         });

@@ -2,6 +2,7 @@ import { defineRule } from "@oxlint/plugins"
 import type { ESTree, Scope, SourceCode, Variable } from "@oxlint/plugins"
 
 import { allowlistSchema, reportAllowed } from "../shared/allowlist.ts"
+import { z } from "zod"
 
 const starters = new Map([
   ["setupServer", "listen"],
@@ -27,7 +28,7 @@ function memberName(node: ESTree.MemberExpression) {
     return node.property.type === "Identifier" ? node.property.name : null
   }
 
-  return node.property.type === "Literal" && typeof node.property.value === "string" ? node.property.value : null
+  return node.property.type === "Literal" ? (z.string().safeParse(node.property.value).data ?? null) : null
 }
 
 function namespaceFactory(source: SourceCode, callee: ESTree.MemberExpression) {
@@ -328,7 +329,7 @@ function calledMethod(callee: ESTree.MemberExpression) {
     return callee.property.type === "Identifier" ? callee.property.name : null
   }
 
-  return callee.property.type === "Literal" && typeof callee.property.value === "string" ? callee.property.value : null
+  return callee.property.type === "Literal" ? (z.string().safeParse(callee.property.value).data ?? null) : null
 }
 
 const serverNamed = /server/iu
@@ -366,7 +367,7 @@ function definitionName(key: ESTree.Node) {
     return `#${key.name}`
   }
 
-  return key.type === "Literal" && typeof key.value === "string" ? key.value : null
+  return key.type === "Literal" ? (z.string().safeParse(key.value).data ?? null) : null
 }
 
 function receiverName(node: ESTree.MemberExpression) {

@@ -75,7 +75,7 @@ export async function commentTarget(user: Identity, pageId: string, rowId?: stri
   return page;
 }
 // What someone typed after "@" in a comment.
-export const mentionQuery = (query: unknown) => z.string().max(100).parse(query).trim();
+export const mentionQuery = z.string().max(100).transform((query) => query.trim()).parse;
 // Text comments: a page's own threads exist only on a document.
 async function scope(user: Identity, pageId: string, rowId?: string) {
   const page = await commentTarget(user, pageId, rowId);
@@ -344,12 +344,10 @@ async function addMessage(
 // Validate positions against the merged document under that same lock.
 // A stale move, deleted thread or collaborator's edit cannot block the
 // document save or move an intact passage. Quotes come only from storage.
-export async function syncCommentMoves(user: Identity, pageId: string, rowId: string | undefined, input: unknown) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return false;
-  const ids = Object.keys(input);
-  if (!ids.length || ids.length > 500) return false;
-  const moves = z.record(z.uuid(), cursorSchema).safeParse(input);
-  if (!moves.success) return false;
+const movedThreads = z.custom<object>((input) => z.util.isObject(input) && Object.keys(input).length > 0 && Object.keys(input).length <= 500);
+export const commentMovesInput = movedThreads.pipe(z.record(z.uuid(), cursorSchema));
+export async function syncCommentMoves(user: Identity, pageId: string, rowId: string | undefined, moves: z.infer<typeof commentMovesInput>) {
+  const ids = Object.keys(moves);
   const page = await scope(user, pageId, rowId);
   if ((await pageRole(user, page)) === "viewer") return false;
   const threads = await orm.select({ id: inlineThreadsTable.id, anchor: inlineThreadsTable.anchor })
@@ -361,7 +359,7 @@ export async function syncCommentMoves(user: Identity, pageId: string, rowId: st
       if (stored.generation !== generation) return [];
       const before = commentRange(binding, stored, generation);
       if (before && sameCommentQuote(binding.content, before.from, before.to, stored.quote)) return [];
-      const anchor = { ...stored, positions: moves.data[thread.id] };
+      const anchor = { ...stored, positions: moves[thread.id] };
       const range = commentRange(binding, anchor, generation);
       if (!range || !sameCommentQuote(binding.content, range.from, range.to, stored.quote)) return [];
       return [{ thread, anchor }];

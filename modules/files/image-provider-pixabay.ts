@@ -26,7 +26,8 @@ const PER_PAGE = 24;
 
 // A picture's address the API hands out, when it is one we take.
 export function pixabayPicture(raw: z.JSONType | undefined) {
-  const url = typeof raw === "string" && raw.length <= 1000 ? httpsUrl(raw) : null;
+  const text = z.string().max(1000).safeParse(raw);
+  const url = text.success ? httpsUrl(text.data) : null;
   if (!url || url.search || url.hash) return null;
   if (url.hostname === API_HOST && /^\/get\/[A-Za-z0-9_-]{1,300}\.(jpe?g|png)$/i.test(url.pathname)) return url.href;
   if (url.hostname === CDN_HOST && /^\/photo\/\d{4}\/\d{2}\/\d{2}\/\d{2}\/\d{2}\/[A-Za-z0-9][A-Za-z0-9_-]{0,200}\.(jpe?g|png)$/i.test(url.pathname)) return url.href;

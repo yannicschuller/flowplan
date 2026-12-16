@@ -6,7 +6,7 @@
 // toolbar icon), errors as well (#913).
 // Chromium runs this as a service worker (api.js via importScripts), Firefox
 // as an event page (api.js listed before it in the manifest).
-if (typeof importScripts === "function" && typeof FlowplanApi === "undefined") importScripts("api.js");
+if (typeof globalThis.importScripts === "function" && typeof FlowplanApi === "undefined") importScripts("api.js");
 /* global FlowplanApi */
 const { ext, msg, collect, save: saveBackgroundClip, choice, savedText, toast } = FlowplanApi;
 

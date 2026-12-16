@@ -2,6 +2,7 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { highlightedLines, startLine } from "../document-model/code-block-options";
+import { z } from "zod";
 
 // Line numbers and highlighted lines of code blocks in the editor (#93), as
 // decorations next to Shiki's (modules/documents/code-highlight-plugin.ts): nothing of it
@@ -49,7 +50,7 @@ function marker(line: number, numbered: boolean, highlighted: boolean) {
 }
 
 export function lineDecorations(node: PMNode, pos: number, numbersByDefault: boolean): Decoration[] {
-  const numbered = typeof node.attrs.lineNumbers === "boolean" ? node.attrs.lineNumbers : numbersByDefault;
+  const numbered = z.boolean().safeParse(node.attrs.lineNumbers).data ?? numbersByDefault;
   const marked = highlightedLines(node.attrs.highlightLines);
   if (!numbered && !marked.size) return [];
   const text = node.textContent;

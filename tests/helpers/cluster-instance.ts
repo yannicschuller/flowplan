@@ -10,6 +10,7 @@
 //   {"op":"term"}                         → {"term":n|null}
 //   {"op":"stop"}                         → graceful stop, then exit
 // Leadership changes come as {"leader":bool}.
+import type { JsonValue } from "../../modules/shared/json-value";
 import { createInterface } from "node:readline";
 
 process.env.FLOWPLAN_CLUSTER = "1";
@@ -36,7 +37,7 @@ type Reply = {
   error?: string;
 };
 
-const say = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
+const say = (message: JsonValue) => process.stdout.write(`${JSON.stringify(message)}\n`);
 onLeadership((leader) => say({ leader }));
 await startBus();
 startLeaderElection();

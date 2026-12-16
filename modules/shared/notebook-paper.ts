@@ -1,5 +1,7 @@
 import { isOneOf } from "@/modules/shared/is-one-of";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 
 // Paper of notebook sheets (modules/notebooks/notebook.ts): templates, sizes, colours and
 // the lines and dots they consist of. Free of React and the DOM: the sheet
@@ -74,10 +76,11 @@ export const SHEET_SIZES = {
   widescreen: { width: 540, height: 960 },
 } satisfies Record<Exclude<PaperSize, "custom">, { width: number; height: number }>;
 // An own size as stored: points within the limits, two decimals.
-export function cleanCustomSize(raw: unknown): PaperCustomSize | null {
-  if (!raw || typeof raw !== "object") return null;
-  const w = Number((raw as Record<string, JsonValue | undefined>).width),
-    h = Number((raw as Record<string, JsonValue | undefined>).height);
+export function cleanCustomSize(raw: JsonValue | undefined): PaperCustomSize | null {
+  const value = storedObject.safeParse(raw).data;
+  if (!value) return null;
+  const w = Number(value.width),
+    h = Number(value.height);
   if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
   const clampSize = (n: number) => Math.round(Math.min(CUSTOM_SIZE_LIMITS.max, Math.max(CUSTOM_SIZE_LIMITS.min, n)) * 100) / 100;
   return { width: clampSize(w), height: clampSize(h) };
@@ -87,28 +90,31 @@ export const RULING = { college: 20.25, wide: 24.75 };
 export const GRID_STEP = 5 * MM;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function cleanPaperImage(raw: unknown): PaperImage | null {
-  if (!raw || typeof raw !== "object") return null;
-  const value = raw as Record<string, JsonValue | undefined>;
+export function cleanPaperImage(raw: JsonValue | undefined): PaperImage | null {
+  const value = storedObject.safeParse(raw).data;
+  if (!value) return null;
   const fit: PaperFit = isOneOf(PAPER_FITS, value.fit) ? value.fit : "stretch";
   const out: PaperImage = { fit };
-  if (typeof value.template === "string" && UUID.test(value.template)) out.template = value.template.toLowerCase();
-  if (typeof value.file === "string" && UUID.test(value.file)) {
+  const template = z.string().regex(UUID).safeParse(value.template).data;
+  if (template) out.template = template.toLowerCase();
+  const file = z.string().regex(UUID).safeParse(value.file).data;
+  if (file) {
     const w = Number(value.width),
       h = Number(value.height);
     if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return null;
-    out.file = value.file.toLowerCase();
+    out.file = file.toLowerCase();
     out.kind = value.kind === "pdf" ? "pdf" : "image";
     out.width = Math.round(Math.min(14400, w) * 100) / 100;
     out.height = Math.round(Math.min(14400, h) * 100) / 100;
-    if (typeof value.name === "string" && value.name.trim()) out.name = value.name.trim().slice(0, 200);
+    const name = z.string().safeParse(value.name).data?.trim();
+    if (name) out.name = name.slice(0, 200);
   }
   return out.file || out.template ? out : null;
 }
-export function cleanPaper(raw: unknown): PaperOverride {
+export function cleanPaper(raw: JsonValue | undefined): PaperOverride {
   const out: PaperOverride = {};
-  if (!raw || typeof raw !== "object") return out;
-  const value = raw as Record<string, JsonValue | undefined>;
+  const value = storedObject.safeParse(raw).data;
+  if (!value) return out;
   if (value.image === null) out.image = null;
   else if (value.image !== undefined) {
     const image = cleanPaperImage(value.image);
@@ -126,7 +132,7 @@ export function cleanPaper(raw: unknown): PaperOverride {
   }
   return out;
 }
-export const fullPaper = (raw: unknown): Paper => ({ ...DEFAULT_PAPER, ...cleanPaper(raw) });
+export const fullPaper = (raw: JsonValue | undefined): Paper => ({ ...DEFAULT_PAPER, ...cleanPaper(raw) });
 // The paper a sheet shows: its own choices over the notebook's.
 export const effectivePaper = (defaults: Paper, override: PaperOverride | null | undefined): Paper => {
   const paper = { ...defaults, ...cleanPaper(override) };

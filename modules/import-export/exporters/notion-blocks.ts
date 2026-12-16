@@ -1,4 +1,5 @@
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 // Flowplan documents as Notion blocks, for the export to Notion
 // (modules/import-export/exporters/notion-export.ts). The input is the
 // editor's ProseMirror JSON (htmlJson of modules/document-model/document-server.ts),
@@ -80,11 +81,12 @@ const HIGHLIGHT_HEX = {
   "#ffcaca": "red",
 } satisfies Record<string, NotionColor>;
 const hexColor = (palette: Record<string, NotionColor>, hex: string) => (Object.hasOwn(palette, hex) ? palette[hex] : undefined);
-const isNotionColor = (value: unknown): value is NotionColor => typeof value === "string" && (NOTION_COLORS as readonly string[]).includes(value);
+const isNotionColor = (value: JsonValue | undefined): value is NotionColor => typeof value === "string" && (NOTION_COLORS as readonly string[]).includes(value);
 // A colour as Flowplan stores it (a name or a hex value) as Notion's name.
-export function notionColor(value: unknown, background = false): string | undefined {
-  if (typeof value !== "string" || !value) return undefined;
-  const key = value.trim().toLowerCase();
+export function notionColor(value: JsonValue | undefined, background = false): string | undefined {
+  const text = z.string().min(1).safeParse(value);
+  if (!text.success) return undefined;
+  const key = text.data.trim().toLowerCase();
   const name = isNotionColor(key) ? key : key === "teal" ? "green" : hexColor(background ? HIGHLIGHT_HEX : TEXT_HEX, key) || hexColor(background ? TEXT_HEX : HIGHLIGHT_HEX, key);
   return name ? (background ? `${name}_background` : name) : undefined;
 }
@@ -124,8 +126,8 @@ const LANGUAGE_ALIASES = {
   vb: "visual basic",
 };
 const isLanguageAlias = (key: string): key is keyof typeof LANGUAGE_ALIASES => Object.hasOwn(LANGUAGE_ALIASES, key);
-export function notionLanguage(value: unknown) {
-  const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+export function notionLanguage(value: JsonValue | undefined) {
+  const key = (z.string().safeParse(value).data ?? "").trim().toLowerCase();
   const name = isLanguageAlias(key) ? LANGUAGE_ALIASES[key] : key;
   return CODE_LANGUAGES.has(name) ? name : "plain text";
 }
@@ -180,8 +182,9 @@ export function richText(nodes: PmNode[] | undefined, ctx: BlockContext): RichTe
           else if (mark.type === "code") annotations.code = true;
           else if (mark.type === "textColor") annotations.color = notionColor(mark.attrs?.color) || annotations.color;
           else if (mark.type === "highlight") annotations.color = notionColor(mark.attrs?.color, true) || "yellow_background";
-          else if (mark.type === "link" && typeof mark.attrs?.href === "string") {
-            const target = linkOf(mark.attrs.href, ctx);
+          else if (mark.type === "link") {
+            const href = z.string().safeParse(mark.attrs?.href);
+            const target = href.success ? linkOf(href.data, ctx) : null;
             if (target && "url" in target) link = target;
             else if (target) page = target.page;
           }
@@ -275,7 +278,7 @@ function fileBlock(src: string, caption: string, kind: "image" | "video" | "audi
   }
   return block(kind, caption ? { ...file, caption: [{ type: "text", text: { content: caption.slice(0, MAX_TEXT) } }] } : file);
 }
-const mediaKind = (kind: unknown, src: string): "image" | "video" | "audio" | "pdf" | "file" => {
+const mediaKind = (kind: JsonValue | undefined, src: string): "image" | "video" | "audio" | "pdf" | "file" => {
   if (kind === "video" || kind === "audio" || kind === "image") return kind;
   return /\.pdf(?:$|[?#])/i.test(src) || kind === "pdf" ? "pdf" : "file";
 };
@@ -333,7 +336,8 @@ function nodeBlocks(node: PmNode, ctx: BlockContext): NotionBlock[] {
     case "callout": {
       const { text, children } = textAndChildren(node, ctx);
       const kind = String(attrs.type || "note");
-      const icon = typeof attrs.icon === "string" && EMOJI.test(attrs.icon) ? attrs.icon : isCalloutKind(kind) ? CALLOUT_EMOJI[kind] : CALLOUT_EMOJI.note;
+      const emoji = z.string().regex(EMOJI).safeParse(attrs.icon);
+      const icon = emoji.success ? emoji.data : isCalloutKind(kind) ? CALLOUT_EMOJI[kind] : CALLOUT_EMOJI.note;
       const color = notionColor(attrs.color, true) || "gray_background";
       return [block("callout", { rich_text: text, icon: { type: "emoji", emoji: icon }, color }, children)];
     }
@@ -347,7 +351,7 @@ function nodeBlocks(node: PmNode, ctx: BlockContext): NotionBlock[] {
     case "codeBlock":
     case "mermaidBlock": {
       const code = node.type === "mermaidBlock" ? String(attrs.source || "") : plainText(node);
-      const caption = typeof attrs.caption === "string" ? attrs.caption : "";
+      const caption = z.string().safeParse(attrs.caption).data ?? "";
       const data = {
         rich_text: pieces(code).map((content) => ({ type: "text", text: { content } })),
         language: node.type === "mermaidBlock" ? "mermaid" : notionLanguage(attrs.language),
@@ -363,7 +367,7 @@ function nodeBlocks(node: PmNode, ctx: BlockContext): NotionBlock[] {
       return table ? [table] : [];
     }
     case "image": {
-      const one = fileBlock(String(attrs.src || ""), typeof attrs.caption === "string" ? attrs.caption : String(attrs.title || ""), "image", ctx);
+      const one = fileBlock(String(attrs.src || ""), z.string().safeParse(attrs.caption).data ?? String(attrs.title || ""), "image", ctx);
       return one ? [one] : [];
     }
     case "media": {
@@ -423,7 +427,8 @@ export function documentBlocks(doc: PmNode, ctx: BlockContext): NotionBlock[] {
 export function documentFiles(doc: PmNode): string[] {
   const found = new Set<string>();
   const walk = (node: PmNode) => {
-    if ((node.type === "image" || node.type === "media") && typeof node.attrs?.src === "string") found.add(node.attrs.src);
+    const src = z.string().safeParse(node.attrs?.src);
+    if ((node.type === "image" || node.type === "media") && src.success) found.add(src.data);
     node.content?.forEach(walk);
   };
   walk(doc);

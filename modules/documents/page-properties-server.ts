@@ -13,6 +13,7 @@ import { pageTaggedEvent } from "@/modules/platform/workflow-page-hooks";
 // encrypted spaces carry neither tags nor values (the server would read
 // them): the commands are refused there (modules/auth/e2ee-server.ts).
 import { z } from "zod";
+import { anyNumber, storedObject } from "@/modules/shared/stored-object";
 import { HttpError } from "@/modules/platform/http-error";
 import { all, audit, id, one, run, nowText, lockFor } from "@/modules/platform/db";
 import { db, uniqueViolation } from "@/modules/platform/db-driver";
@@ -609,14 +610,15 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
   throw new HttpError(400, "Unbekannte Aktion.");
 }
 // A value of one type as the next type would take it (text ↔ select …).
-export function convertValue(from: PagePropertyDef, to: PagePropertyDef, value: unknown): PageMeta["values"][string] {
+export function convertValue<T>(from: PagePropertyDef, to: PagePropertyDef, value: T): PageMeta["values"][string] {
   if (from.type === to.type) return value;
   if (to.type === "multiselect") return Array.isArray(value) ? value : [String(value)];
   if (Array.isArray(value)) return to.type === "select" ? value[0] : value.join(", ");
-  if (to.type === "checkbox") return typeof value === "boolean" ? value : null;
-  if (to.type === "number") return typeof value === "number" ? value : String(value);
+  if (to.type === "checkbox") return z.boolean().safeParse(value).data ?? null;
+  const number = anyNumber.safeParse(value);
+  if (to.type === "number") return number.success ? number.data : String(value);
   if (from.type === "person" || from.type === "checkbox") return null;
-  return typeof value === "number" ? String(value) : value;
+  return number.success ? String(number.data) : value;
 }
 
 // ---- Search ----
@@ -861,7 +863,7 @@ export async function metaFrontmatter(pageId: string, people: (id: string) => st
     const key = ["tags", "tag", "aliases", "alias", "flowplan"].includes(foldName(def.name)) || def.name in out ? `${def.name} (${def.id})` : def.name;
     if (def.type === "multiselect" && Array.isArray(value)) out[key] = value.map(String);
     else if (def.type === "checkbox") out[key] = !!value;
-    else if (def.type === "number" && typeof value === "number") out[key] = value;
+    else if (def.type === "number" && anyNumber.safeParse(value).success) out[key] = Number(value);
     else if (def.type === "person") {
       const name = people(String(value));
       if (name) out[key] = name;
@@ -898,6 +900,7 @@ export const NOT_PROPERTIES = new Set([
 // guessed from the value, or taken from `hints`: what an import decided for
 // the whole vault, modules/import-export/frontmatter-types.ts, #598). `consumed` lists the
 // keys taken.
+const tagItem = z.union([z.string(), anyNumber]);
 export async function frontmatterMeta(
   data: Record<string, JsonValue | undefined>,
   workspaceId: string,
@@ -912,7 +915,7 @@ export async function frontmatterMeta(
     const folded = foldName(key);
     if (folded === "tags" || folded === "tag") {
       for (const item of Array.isArray(raw) ? raw : [raw])
-        if (typeof item === "string" || typeof item === "number")
+        if (tagItem.safeParse(item).success)
           for (const name of String(item).split(Array.isArray(raw) ? /,/ : /[,\s]+/)) {
             const tag = cleanTagName(name);
             if (tag && !meta.tags!.some((t) => foldName(t.name) === foldName(tag))) meta.tags!.push({ name: tag });
@@ -920,7 +923,7 @@ export async function frontmatterMeta(
       consumed.push(key);
       continue;
     }
-    if (NOT_PROPERTIES.has(folded) || raw === null || (typeof raw === "object" && !Array.isArray(raw))) continue;
+    if (NOT_PROPERTIES.has(folded) || raw === null || storedObject.safeParse(raw).success) continue;
     // "Name (id)" as the export writes a name that clashes.
     const name = key.replace(/ \([0-9a-f-]{36}\)$/i, "");
     const def = defs.find((d) => foldName(d.name) === foldName(name));
@@ -933,14 +936,15 @@ export async function frontmatterMeta(
       continue;
     }
     let value: unknown = raw;
-    if (type === "person") value = typeof raw === "string" ? (people(raw) ?? null) : null;
+    const text = z.string().safeParse(raw);
+    if (type === "person") value = text.success ? (people(text.data) ?? null) : null;
     // A scalar on a property the vault uses as a list is one item, as
     // Obsidian shows it.
     else if (type === "multiselect") value = (Array.isArray(raw) ? raw : hint ? [raw] : String(raw).split(",")).map((v) => String(v).trim()).filter(Boolean);
     else if (type === "select" && Array.isArray(raw)) value = raw[0] == null ? null : String(raw[0]);
-    else if (type === "checkbox") value = typeof raw === "boolean" ? raw : /^(true|yes|ja|x|1)$/i.test(String(raw));
+    else if (type === "checkbox") value = z.boolean().safeParse(raw).data ?? /^(true|yes|ja|x|1)$/i.test(String(raw));
     else if (Array.isArray(raw)) value = raw.map(String).join(", ");
-    else if (type !== "number" && typeof raw !== "string") value = String(raw);
+    else if (type !== "number" && !text.success) value = String(raw);
     if (value === null) continue;
     // The options of the whole vault: the definition is complete with the
     // first page that creates it.

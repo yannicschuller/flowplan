@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 
 // In builds that enable Chinese, browsers in Taiwan, Hong Kong and Macau
 // stay on Simplified Chinese until the Traditional catalogue is ready
@@ -15,7 +15,7 @@ export const ZH_HANT_AUTO_SHARE = 0.95;
 export function zhHantCatalogComplete(catalog: Record<string, z.JSONType>): boolean {
   const values = Object.values(catalog);
   if (!values.length) return false;
-  const done = values.filter((value) => typeof value === "string" && value.trim() !== "").length;
+  const done = values.filter((value) => !!z.string().safeParse(value).data?.trim()).length;
   return done / values.length >= ZH_HANT_AUTO_SHARE;
 }
 

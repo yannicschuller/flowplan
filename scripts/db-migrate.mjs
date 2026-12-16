@@ -97,13 +97,13 @@ async function postgres(url) {
 function toPg(value, type, where) {
   if (value === null || value === undefined) return null;
   if (type === "bigint") {
-    if (typeof value === "bigint") return value.toString();
-    if (typeof value === "number" && Number.isInteger(value)) return String(value);
-    if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return value.trim();
+    if (Number.isInteger(value)) return String(value);
+    const digits = value instanceof Uint8Array ? "" : String(value).trim();
+    if (/^-?\d+$/.test(digits)) return digits;
     throw new Error(`${where}: ${JSON.stringify(String(value)).slice(0, 80)} is not an integer (SQLite keeps any value in any column)`);
   }
   if (type === "double precision") {
-    const n = typeof value === "string" ? Number(value) : Number(value);
+    const n = Number(value);
     if (Number.isNaN(n)) throw new Error(`${where}: ${JSON.stringify(String(value)).slice(0, 80)} is not a number`);
     return n;
   }
@@ -114,7 +114,7 @@ function toPg(value, type, where) {
 }
 function canonical(value, type) {
   if (value === null || value === undefined) return null;
-  if (type === "bigint") return BigInt(typeof value === "number" ? Math.trunc(value) : value).toString();
+  if (type === "bigint") return BigInt(Number.isFinite(value) ? Math.trunc(value) : value).toString();
   if (type === "double precision") return String(Number(value));
   if (type === "bytea") return Buffer.from(value instanceof Uint8Array ? value : Buffer.from(String(value))).toString("hex");
   return value instanceof Uint8Array ? Buffer.from(value).toString("utf8") : String(value);
@@ -162,7 +162,7 @@ async function* pgBatches(p, t) {
   const query = pageQuery(t, quoteIdent, (i) => `$${i}`);
   let after = null;
   for (let offset = 0; ; ) {
-    const { rows } = await p.client.query(query(after, offset), (after ?? []).map((v) => (typeof v === "bigint" ? v.toString() : v)));
+    const { rows } = await p.client.query(query(after, offset), after ?? []);
     if (!rows.length) return;
     yield rows;
     if (rows.length < batchSize) return;

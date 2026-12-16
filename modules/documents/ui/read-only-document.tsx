@@ -1,4 +1,5 @@
 "use client";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { mountConsentEmbeds } from "@/modules/editor-kit/ui/consent-embed";
 import { useRef } from "react";
@@ -229,7 +230,7 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
             if (!unmounted) element.textContent = t("Handschrift", "Handwriting");
             continue;
           }
-          const state: { doc: unknown } = await r.json();
+          const state: { doc: JsonValue } = await r.json();
           const [{ inkSvg }, { parseInk }, paper, { drawBlockPaper }] = await Promise.all([
             import("@/modules/notebooks/ink/svg"),
             import("@/modules/shared/ink/model"),

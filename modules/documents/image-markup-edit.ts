@@ -7,6 +7,7 @@
 import { imageToScreen } from "./image-markup-view";
 import type { FrameView } from "@/modules/shared/pinch-zoom";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 export type Point = [number, number];
 export type Shape =
@@ -25,7 +26,7 @@ export type Measure = (text: string, size: number) => number;
 export const estimateWidth: Measure = (text, size) => text.length * size * 0.58;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const pt = (x: number, y: number): Point => [round2(x), round2(y)];
-const isPoint = (p: unknown): p is Point => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+const isPoint = (p: JsonValue | undefined): p is Point => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
 
 // The font of text markings, as drawn and as typed.
 export const TEXT_FONT = (size: number) => `600 ${size}px system-ui, sans-serif`;
@@ -40,7 +41,7 @@ export const textSize = (mark: Extract<Shape, { type: "text" }>, unit: number) =
   mark.size && mark.size > 0 ? mark.size : Math.round(14 * unit * (1 + mark.width / 2));
 
 // A stored marking that can be drawn and edited (anything else is dropped).
-export function validShape(value: unknown): value is Shape {
+export function validShape(value: JsonValue | undefined): value is Shape {
   if (!value || typeof value !== "object") return false;
   const s = value as Record<string, JsonValue | undefined>;
   if (typeof s.color !== "string" || !Number.isFinite(s.width)) return false;
@@ -52,10 +53,11 @@ export function validShape(value: unknown): value is Shape {
 
 // Parses stored markings; anything unexpected is dropped.
 export const MAX_SHAPES = 500;
-export function parseShapes(value: unknown): Shape[] {
-  if (typeof value !== "string" || !value) return [];
+export function parseShapes(value: JsonValue | undefined): Shape[] {
+  const text = z.string().safeParse(value).data;
+  if (!text) return [];
   try {
-    const list = JSON.parse(value);
+    const list = JSON.parse(text);
     return Array.isArray(list) ? list.filter(validShape).slice(0, MAX_SHAPES) : [];
   } catch {
     return [];

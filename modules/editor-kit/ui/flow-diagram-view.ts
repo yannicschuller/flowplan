@@ -57,8 +57,8 @@ export const FlowDiagramView = FlowDiagram.extend({
       const save = () => {
         clearTimeout(timer);
         timer = setTimeout(() => {
-          const pos = typeof getPos === "function" ? getPos() : undefined;
-          if (typeof pos !== "number" || !editor.isEditable) return;
+          const pos = getPos();
+          if (pos === undefined || !editor.isEditable) return;
           const at = editor.state.doc.nodeAt(pos);
           if (at?.type.name !== "flowDiagram" || (at.attrs.source === source && at.attrs.unit === unit)) return;
           saved.source = source;

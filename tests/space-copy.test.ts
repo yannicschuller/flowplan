@@ -104,7 +104,7 @@ async function schema(
   actor: Identity,
   pid: string,
   fields: Field[],
-  relation?: unknown,
+  relation?: { fieldId: string; enabled: boolean; name: string; targetVersion: number },
 ) {
   const db = await database(pid);
   await act(actor, {

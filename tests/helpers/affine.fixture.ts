@@ -11,41 +11,44 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as Y from "yjs";
 import type { JsonValue } from "../../modules/shared/json-value";
+import { storedObject } from "../../modules/shared/stored-object";
 
 const NATIVE = "$blocksuite:internal:native$";
 export type Delta = { insert: string; attributes?: Record<string, JsonValue | undefined> }[];
 // Markers for values that are not plain Y.Maps.
-export const text = (delta: Delta | string) => ({ $text: typeof delta === "string" ? [{ insert: delta }] : delta });
+export const text = (delta: Delta | string) => ({ $text: Array.isArray(delta) ? delta : [{ insert: delta }] });
 export const boxed = (value: JsonValue) => ({ $boxed: value });
 export const raw = (value: JsonValue) => ({ $raw: value });
 
-function setValue(map: Y.Map<unknown>, key: string, value: unknown) {
-  if (value && typeof value === "object" && "$text" in value) {
+function setValue(map: Y.Map<unknown>, key: string, value: JsonValue | undefined) {
+  const object = storedObject.safeParse(value).data;
+  if (object && "$text" in object) {
     const t = new Y.Text();
     map.set(key, t);
     t.applyDelta((value as { $text: Delta }).$text);
-  } else if (value && typeof value === "object" && "$raw" in value) map.set(key, (value as { $raw: unknown }).$raw);
-  else if (value && typeof value === "object" && "$boxed" in value) {
+  } else if (object && "$raw" in object) map.set(key, object.$raw);
+  else if (object && "$boxed" in object) {
     const box = new Y.Map<unknown>();
     map.set(key, box);
     box.set("type", NATIVE);
-    setValue(box, "value", (value as { $boxed: unknown }).$boxed);
+    setValue(box, "value", (value as { $boxed: JsonValue }).$boxed);
   } else if (Array.isArray(value)) {
     const array = new Y.Array<unknown>();
     map.set(key, array);
     for (const item of value) pushValue(array, item);
-  } else if (value && typeof value === "object") {
+  } else if (object) {
     const child = new Y.Map<unknown>();
     map.set(key, child);
-    for (const [k, v] of Object.entries(value)) setValue(child, k, v);
+    for (const [k, v] of Object.entries(object)) setValue(child, k, v);
   } else map.set(key, value);
 }
-function pushValue(array: Y.Array<unknown>, value: unknown) {
-  if (value && typeof value === "object" && "$raw" in value) array.push([(value as { $raw: unknown }).$raw]);
-  else if (value && typeof value === "object" && !Array.isArray(value)) {
+function pushValue(array: Y.Array<unknown>, value: JsonValue | undefined) {
+  const object = storedObject.safeParse(value).data;
+  if (object && "$raw" in object) array.push([object.$raw]);
+  else if (object) {
     const child = new Y.Map<unknown>();
     array.push([child]);
-    for (const [k, v] of Object.entries(value)) setValue(child, k, v);
+    for (const [k, v] of Object.entries(object)) setValue(child, k, v);
   } else array.push([value]);
 }
 
@@ -62,9 +65,9 @@ export function docOf(id: string, root: BlockSpec) {
     block.set("sys:version", 1);
     block.set("sys:children", Y.Array.from((spec.children || []).map((c) => c.id)));
     // Flat data (affine:table): nested properties as dotted keys.
-    const flatten = (value: unknown, path: string) => {
-      if (value && typeof value === "object" && !Array.isArray(value) && !("$text" in value))
-        for (const [k, v] of Object.entries(value)) flatten(v, path ? `${path}.${k}` : k);
+    const flatten = (value: JsonValue | undefined, path: string) => {
+      const object = storedObject.safeParse(value).data;
+      if (object && !("$text" in object)) for (const [k, v] of Object.entries(object)) flatten(v, path ? `${path}.${k}` : k);
       else setValue(block, `prop:${path}`, value);
     };
     for (const [key, value] of Object.entries(spec.props || {}))

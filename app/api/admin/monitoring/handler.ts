@@ -116,7 +116,7 @@ export const POST = withRequestLocale(async (req: Request) => {
     const raw = await req.json().catch(() => ({}));
     // Recommendations: hide, remind in 30 days, bring back, thresholds and
     // rules switched off (modules/admin-console/recommendations-data.ts).
-    if (typeof raw?.action === "string" && raw.action.startsWith("recommendation")) {
+    if (z.object({ action: z.string().startsWith("recommendation") }).safeParse(raw).success) {
       const input = recommendationAction.parse(raw);
       await applyRecommendationAction(input);
       if (input.action === "recommendations.settings") await audit(user.id, "admin.recommendations", "instance", JSON.stringify({ off: input.off?.length ?? null }));

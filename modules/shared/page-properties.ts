@@ -8,7 +8,7 @@
 // the commands. Pages of end-to-end encrypted spaces have neither: the
 // server would read them.
 
-import type { z } from "zod";
+import { z } from "zod";
 import { foldName } from "@/modules/shared/fold-name";
 import { tagIdsWithinName } from "./tag-paths";
 
@@ -142,8 +142,9 @@ export const cleanTagName = (name: string) => cleanName(name.replace(/^#+/, ""),
 // A colour another tool named (AFFiNE "var(--affine-tag-red)", "#e5484d"
 // or "red") as the nearest of ours; unknown ones become gray.
 export function tagColorFrom(raw: z.JSONType | undefined): PageTagColor {
-  if (typeof raw !== "string") return "gray";
-  const text = raw.toLowerCase();
+  const name = z.string().safeParse(raw);
+  if (!name.success) return "gray";
+  const text = name.data.toLowerCase();
   for (const color of PAGE_TAG_COLORS) if (text.includes(color)) return color;
   if (text.includes("violet") || text.includes("magenta")) return "purple";
   if (text.includes("cyan") || text.includes("turquoise")) return "teal";
@@ -172,14 +173,14 @@ export function tagColorFrom(raw: z.JSONType | undefined): PageTagColor {
 }
 
 // The text of a value for search, frontmatter and lists; people by name.
-export function propertyText(def: Pick<PagePropertyDef, "type">, value: unknown, people?: (id: string) => string | undefined): string {
+export function propertyText<T>(def: Pick<PagePropertyDef, "type">, value: T, people?: (id: string) => string | undefined): string {
   if (value === null || value === undefined || value === "") return "";
   if (def.type === "checkbox") return value ? "true" : "false";
   if (Array.isArray(value)) return value.map((v) => propertyText({ type: "text" }, v)).filter(Boolean).join(", ");
   if ((def.type === "person" || def.type === "created_by" || def.type === "updated_by") && people) return people(String(value)) ?? "";
   return String(value);
 }
-export const isEmptyValue = (value: unknown) =>
+export const isEmptyValue = <T>(value: T) =>
   value === null || value === undefined || value === "" || value === false || (Array.isArray(value) && !value.length);
 
 // ---- Search tokens ----
@@ -338,7 +339,7 @@ export const visibleProperties = (defs: PagePropertyDef[], values: Record<string
 // Whether the bar is collapsed: the person's choice (true/false) wins,
 // otherwise (null) collapsed when more than COLLAPSE_AFTER properties show.
 export function isBarCollapsed(choice: boolean | null | undefined, visibleCount: number): boolean {
-  return typeof choice === "boolean" ? choice : visibleCount > COLLAPSE_AFTER;
+  return choice ?? visibleCount > COLLAPSE_AFTER;
 }
 
 // The tags of the collapsed line: the first `max`, and how many more.

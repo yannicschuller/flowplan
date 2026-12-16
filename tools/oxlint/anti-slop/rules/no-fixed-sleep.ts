@@ -3,6 +3,7 @@ import type { Context, ESTree, Scope, SourceCode, Visitor } from "@oxlint/plugin
 
 import { allowlistSchema, reportAllowed } from "../shared/allowlist.ts"
 import { canonicalPath } from "../shared/canonical-path.ts"
+import { z } from "zod"
 
 const testCallees = new Set(["test", "it", "beforeEach", "afterEach", "beforeAll", "afterAll"])
 
@@ -273,7 +274,7 @@ function fakeTimerScope(node: ESTree.Node) {
 }
 
 function stringValues(node: ESTree.ArrayExpression) {
-  return node.elements.flatMap((element) => (element?.type === "Literal" && typeof element.value === "string" ? [element.value] : []))
+  return node.elements.flatMap((element) => (element?.type === "Literal" ? (z.string().safeParse(element.value).data ?? []) : []))
 }
 
 function optionName(property: ESTree.ObjectProperty | ESTree.ObjectMethodProperty) {

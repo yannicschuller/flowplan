@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path"
 import type { Context, ESTree, Variable } from "@oxlint/plugins"
 
 import { canonicalPath } from "./canonical-path.ts"
+import { z } from "zod"
 
 export type RemovableEffect = "unmountOnly" | "latestRef" | "asyncWork" | "navigation" | "notifyParent" | "resetOnChange" | "derivedState"
 
@@ -24,7 +25,7 @@ const timerSetters = new Set(["setTimeout", "setInterval", "setImmediate"])
 
 export function staticKeyName(key: ESTree.Node, computed: boolean) {
   if (!computed && key.type === "Identifier") return key.name
-  if (key.type === "Literal" && typeof key.value === "string") return key.value
+  if (key.type === "Literal") return z.string().safeParse(key.value).data
   if (key.type === "TemplateLiteral" && key.expressions.length === 0) return key.quasis[0]?.value.cooked ?? undefined
   return undefined
 }
@@ -50,9 +51,11 @@ export function createEffectTracker(context: Context) {
   const aliases: Violation[] = []
   const stateSetters = new Set<string>()
 
-  function moduleOf(source: unknown): Module | undefined {
-    if (source === "react") return "react"
-    if (typeof source !== "string") return undefined
+  function moduleOf(value: string | number | bigint | boolean | RegExp | null | undefined): Module | undefined {
+    if (value === "react") return "react"
+    const parsed = z.string().safeParse(value)
+    if (!parsed.success) return undefined
+    const source = parsed.data
     if (source === "@internal-agents/ui/hooks/effects" || source === `@/${effectsModule}` || source === `@/${effectsModule}.ts`) return "effects"
     if (!source.startsWith(".")) return undefined
     return effectsPath.test(resolve(dirname(context.physicalFilename), source).replaceAll("\\", "/")) ? "effects" : undefined
@@ -295,12 +298,13 @@ function isNoCleanup(node: ESTree.Node | null | undefined) {
   return isNoop(value) || isEmptyValue(value) || (value.type === "UnaryExpression" && value.operator === "void")
 }
 
+const astNode = z.object({ type: z.string() })
 function childNodes(node: ESTree.Node) {
   const children: ESTree.Node[] = []
   for (const [key, value] of Object.entries(node)) {
     if (key === "parent") continue
     for (const item of Array.isArray(value) ? value : [value]) {
-      if (item !== null && typeof item === "object" && typeof item.type === "string") children.push(item)
+      if (astNode.safeParse(item).success) children.push(item)
     }
   }
   return children

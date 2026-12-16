@@ -52,7 +52,7 @@ async function pair(html: string, withPlugin: boolean) {
     [a, b],
     [b, a],
   ])
-    from.doc.on("update", (update: Uint8Array, origin: unknown) => {
+    from.doc.on("update", (update: Uint8Array, origin: Y.Transaction["origin"]) => {
       if (origin !== "remote") Y.applyUpdate(to.doc, update, "remote");
     });
   return { a: a.editor, b: b.editor };

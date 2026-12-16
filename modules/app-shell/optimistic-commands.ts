@@ -3,7 +3,8 @@
 // of the open page, used as layers by modules/app-shell/ui/workspace-app.tsx (see
 // modules/tasks/optimistic.ts). Only commands whose result is known in advance get
 // one; everything else waits for the server as before.
-import { util } from "zod";
+import { util, z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { cellText } from "@/modules/shared/cell-text";
 import { withDefaults } from "@/modules/database-model/field-defaults";
 import { databaseGroups, groupCellValue, groupingField, subgroupingField } from "@/modules/database-model/database-groups";
@@ -32,7 +33,8 @@ export type CommandOverlay<D extends PageLike = PageLike> = {
   page?: (data: D) => D;
 };
 
-const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+const str = z.string().optional().catch(undefined).parse;
+const commentContent = z.custom<NonNullable<Comment["content"]>>((value) => storedObject.safeParse(value).success);
 // The server's CURRENT_TIMESTAMP format (UTC, without "T").
 export const sqlNow = (now = new Date()) => now.toISOString().replace("T", " ").slice(0, 19);
 
@@ -238,11 +240,13 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       };
     }
     case "page.update": {
-      if (!pageId || !b.patch || typeof b.patch !== "object") return null;
+      const given = storedObject.safeParse(b.patch).data;
+      if (!pageId || !given) return null;
       const patch = Object.fromEntries(
-        Object.entries(b.patch as Record<string, unknown>).map(([k, v]) => [k, typeof v === "boolean" ? Number(v) : v]),
+        Object.entries(given).map(([k, v]) => [k, v === true || v === false ? Number(v) : v]),
       ) as Partial<Page>;
-      if (typeof patch.title === "string" && !patch.title.trim()) return null;
+      const title = str(patch.title);
+      if (title !== undefined && !title.trim()) return null;
       return {
         boot: (boot) => ({ ...boot, pages: boot.pages.map((p) => (p.id === pageId ? { ...p, ...patch } : p)) }),
         page: onPage((data) => ({ ...data, page: { ...data.page, ...patch } })),
@@ -410,8 +414,8 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     }
     case "row.update": {
       const rowId = str(b.rowId);
-      if (!pageId || !rowId || !b.cells || typeof b.cells !== "object") return null;
-      const cells = b.cells as Record<string, unknown>;
+      const cells = storedObject.safeParse(b.cells).data;
+      if (!pageId || !rowId || !cells) return null;
       return { page: onPage((data) => ({ ...data, rows: patchRows(data.rows, new Set([rowId]), cells) })) };
     }
     case "row.delete": {
@@ -426,14 +430,11 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     // place, its number).
     case "row.create": {
       const rowId = str(b.rowId);
-      const given = b.cells ?? {};
-      if (!pageId || !rowId || typeof given !== "object" || Array.isArray(given)) return null;
+      const given = storedObject.safeParse(b.cells ?? {}).data;
+      if (!pageId || !rowId || !given) return null;
       // The values of the view's filters (#828) under the given ones; the
       // server may still leave one out.
-      const filterCells =
-        b.filterCells && typeof b.filterCells === "object" && !Array.isArray(b.filterCells)
-          ? (b.filterCells as Record<string, unknown>)
-          : {};
+      const filterCells = storedObject.safeParse(b.filterCells).data ?? {};
       const at = sqlNow(now);
       return {
         page: onPage((data) =>
@@ -470,14 +471,14 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       );
       if (!pageId || !ids.size) return null;
       if (b.operation === "delete") return { page: onPage((data) => ({ ...data, rows: data.rows?.filter((r) => !ids.has(r.id)) })) };
-      if (b.operation === "update" && b.cells && typeof b.cells === "object") {
-        const cells = b.cells as Record<string, unknown>;
+      const cells = storedObject.safeParse(b.cells).data;
+      if (b.operation === "update" && cells) {
         return { page: onPage((data) => ({ ...data, rows: patchRows(data.rows, ids, cells) })) };
       }
       return null;
     }
     case "row.move":
-      if (!pageId || typeof b.viewId !== "string" || typeof b.rowId !== "string") return null;
+      if (!pageId || str(b.viewId) === undefined || str(b.rowId) === undefined) return null;
       return { page: onPage((data) => moveRowInView(data, b)) };
     case "database.update": {
       if (!pageId || !Array.isArray(b.fields) || !Array.isArray(b.views)) return null;
@@ -492,8 +493,8 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     case "database.recordLayout": {
       // The record page's layout and property order (#305) at once; the
       // server's answer (unknown properties dropped) replaces it.
-      const layout = b.layout;
-      if (!pageId || !layout || typeof layout !== "object" || Array.isArray(layout)) return null;
+      const layout = storedObject.safeParse(b.layout).data;
+      if (!pageId || !layout) return null;
       return {
         page: onPage((data) =>
           data.database
@@ -505,7 +506,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     case "comment.create": {
       const body = str(b.body)?.trim() ?? "";
       // A formatted comment (#450) shows with its files at once as well.
-      const content = b.content && typeof b.content === "object" ? (b.content as Comment["content"]) : null;
+      const content = commentContent.safeParse(b.content).data ?? null;
       if (!pageId || (!body && !content?.attrs?.attachments?.length)) return null;
       const comment: Comment = {
         id: `pending-${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -538,7 +539,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       // server's answer (checked files and mentions) replaces it.
       const id = str(b.commentId),
         body = str(b.body)?.trim() ?? "";
-      const content = b.content && typeof b.content === "object" ? (b.content as Comment["content"]) : null;
+      const content = commentContent.safeParse(b.content).data ?? null;
       if (!pageId || !id || (!body && !content?.attrs?.attachments?.length)) return null;
       return {
         page: onPage((data) => ({

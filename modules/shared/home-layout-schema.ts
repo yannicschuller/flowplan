@@ -11,6 +11,7 @@
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { z } from "zod";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { storedObject } from "@/modules/shared/stored-object";
 import { homeWidgetKinds, type HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 import { DUE_RANGES } from "@/modules/shared/due-range";
 
@@ -243,18 +244,19 @@ export function defaultLayout(): HomeLayout {
 // Any stored or received value as a valid layout. Version 0 (before the
 // version field) was a plain list of widgets; a newer version than this
 // code knows falls back to the default instead of losing data on save.
-export function parseLayout(raw: unknown): HomeLayout {
+export function parseLayout(raw: JsonValue | undefined): HomeLayout {
   let value = raw;
-  if (typeof value === "string") {
+  const text = z.string().safeParse(value);
+  if (text.success) {
     try {
-      value = JSON.parse(value);
+      value = JSON.parse(text.data);
     } catch {
       return defaultLayout();
     }
   }
   if (Array.isArray(value)) value = { version: LAYOUT_VERSION, widgets: value };
-  if (!value || typeof value !== "object") return defaultLayout();
-  const input = value as { version?: unknown; widgets?: unknown; appearance?: unknown };
+  const input = storedObject.safeParse(value).data;
+  if (!input) return defaultLayout();
   if (input.version !== undefined && input.version !== LAYOUT_VERSION) return defaultLayout();
   const widgets: HomeWidget[] = [];
   const ids = new Set<string>();
@@ -275,30 +277,31 @@ export function parseLayout(raw: unknown): HomeLayout {
     appearance: appearance.success ? appearance.data : repairAppearance(input.appearance),
   };
 }
-function parseWidget(item: z.JSONType | undefined): HomeWidget | null {
+function parseWidget(item: JsonValue | undefined): HomeWidget | null {
   const parsed = widgetSchema.safeParse(item);
   if (parsed.success) return parsed.data as HomeWidget;
-  if (!item || typeof item !== "object") return null;
-  const w = item as { id?: unknown; kind?: unknown; size?: unknown; config?: unknown };
+  const w = storedObject.safeParse(item).data;
+  if (!w) return null;
   if (!isOneOf(homeWidgetKinds, w.kind)) return null;
-  const kind = w.kind;
+  const kind: HomeWidgetKind = w.kind;
   const id = widgetId.safeParse(w.id).success ? (w.id as string) : `${kind}-${Math.random().toString(36).slice(2, 8)}`;
   const size = isOneOf(widgetSizes, w.size) ? w.size : defaultSizes[kind];
   // Keep the settings that are still valid, one by one.
   const schema: z.ZodObject<Record<string, z.ZodType>> = widgetConfigs[kind];
-  const source = w.config && typeof w.config === "object" ? (w.config as Record<string, JsonValue | undefined>) : {};
+  const source = storedObject.safeParse(w.config).data ?? {};
   const kept: Record<string, JsonValue | undefined> = {};
   for (const [key, field] of Object.entries(schema.shape))
     if (key in source && field.safeParse(source[key]).success) kept[key] = source[key];
   const config = schema.safeParse(kept);
   return config.success ? ({ id, kind, size, config: config.data } as HomeWidget) : null;
 }
-function repairAppearance(raw: unknown): HomeAppearance {
+function repairAppearance(raw: JsonValue | undefined): HomeAppearance {
   const out = appearanceDefaults();
-  if (!raw || typeof raw !== "object") return out;
+  const stored = storedObject.safeParse(raw).data;
+  if (!stored) return out;
   const appearanceFields = appearanceSchema.shape;
   for (const key of Object.keys(appearanceFields) as (keyof HomeAppearance)[]) {
-    const parsed = appearanceFields[key].safeParse((raw as Record<string, JsonValue | undefined>)[key]);
+    const parsed = appearanceFields[key].safeParse(stored[key]);
     if (parsed.success) (out as Record<keyof HomeAppearance, HomeAppearance[keyof HomeAppearance]>)[key] = parsed.data;
   }
   return out;

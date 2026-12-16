@@ -206,7 +206,7 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
     await setting.getByRole("button", { name: "Zurücksetzen" }).click();
     await expect(status).toHaveText("Standard");
     await expect(setting.getByRole("button", { name: "Zurücksetzen" })).toBeDisabled();
-    await expect.poll(async () => (await layoutOf(page)).order.some((e) => typeof e === "string" && e.startsWith("block:"))).toBe(false);
+    await expect.poll(async () => (await layoutOf(page)).order.some((e) => e.startsWith("block:"))).toBe(false);
   } finally {
     await command({ action: "profile.toolbarLayout", toolbarLayout: null });
   }

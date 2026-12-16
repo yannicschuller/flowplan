@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../modules/shared/json-value";
 import { test, expect, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
@@ -36,7 +37,7 @@ async function startMock(tag: string): Promise<Mock> {
     attachments: [{ id: 5000, name: "plan.txt", extension: "txt", uploaded_to: 1001, external: false, order: 0, content: Buffer.from("Plan").toString("base64") }],
   };
   const isListed = (kind: string): kind is keyof typeof items => Object.hasOwn(items, kind);
-  const send = (res: ServerResponse, status: number, body: unknown) => {
+  const send = (res: ServerResponse, status: number, body: JsonValue) => {
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify(body).replaceAll("BASE", mock.base));
   };

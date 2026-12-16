@@ -8,6 +8,7 @@ import { formulaReferences } from "@/modules/shared/formula";
 import type { Field, Role } from "@/modules/shared/types";
 import type { AccessRule } from "@/modules/shared/field-access-rules";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
 
 export type FieldViewer = {
   role: Role | null;
@@ -27,7 +28,7 @@ export function ruleAllows(rule: AccessRule | undefined, viewer: FieldViewer) {
   if (viewer.role === "owner") return true;
   if (rule === "editors") return viewer.role === "editor";
   if (rule === "owners") return false;
-  return typeof rule === "object" && rule.groups.some((g) => viewer.groups.has(g));
+  return Array.isArray(rule.groups) && rule.groups.some((g) => viewer.groups.has(g));
 }
 // Whether a property carries a read or write rule at all.
 export const readRestricted = (f: Pick<Field, "access">) => !open(f.access?.read);
@@ -105,8 +106,9 @@ export function canWriteField(viewer: FieldViewer, field: Field, readable: Set<s
 
 export function stripCells<T>(cells: T, hidden: Set<string>): T {
   if (!hidden.size || !cells) return cells;
-  if (typeof cells === "string") {
-    const parsed = JSON.parse(cells) as Record<string, JsonValue | undefined>;
+  const text = z.string().safeParse(cells);
+  if (text.success) {
+    const parsed = JSON.parse(text.data) as Record<string, JsonValue | undefined>;
     for (const key of hidden) delete parsed[key];
     return JSON.stringify(parsed) as T;
   }

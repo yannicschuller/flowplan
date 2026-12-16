@@ -1,3 +1,4 @@
+import type { JsonValue } from "@/modules/shared/json-value";
 import { z } from "zod";
 import { Temporal, hasOffset, isTimed, validDateValue, validZone } from "@/modules/shared/date-values";
 import { tr } from "@/modules/i18n/locale-tag";
@@ -38,9 +39,10 @@ const units = {
 } as const;
 export const OCCURRENCE_SEPARATOR = "::";
 export function parseRecurrence(raw: z.JSONType | undefined): Recurrence | null {
-  if (!raw || typeof raw !== "string") return null;
+  const text = z.string().safeParse(raw).data;
+  if (!text) return null;
   try {
-    const parsed = recurrenceSchema.safeParse(JSON.parse(raw));
+    const parsed = recurrenceSchema.safeParse(JSON.parse(text));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -178,10 +180,11 @@ export const repeatSchema = z.object({
   timeZone: z.string().max(100).refine(validZone, "Ungültige Zeitzone.").optional(),
 });
 export type RepeatRule = z.infer<typeof repeatSchema>;
-export function parseRepeat(raw: unknown): RepeatRule | null {
-  if (!raw || typeof raw !== "string") return null;
+export function parseRepeat(raw: JsonValue | undefined): RepeatRule | null {
+  const text = z.string().safeParse(raw).data;
+  if (!text) return null;
   try {
-    const parsed = repeatSchema.safeParse(JSON.parse(raw));
+    const parsed = repeatSchema.safeParse(JSON.parse(text));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

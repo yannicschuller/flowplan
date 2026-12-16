@@ -20,6 +20,7 @@
 // postpone-settings.tsx, profile, all devices), "Beim Öffnen auf dem Handy"
 // (modules/shared/start-screen.ts, profile, all devices). "Funktionen" (#378) has its
 // own section since 0.13.0 (#836, modules/settings/ui/user/feature-modules.tsx).
+import { parsedJson } from "@/modules/shared/json-value";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useInFlowplanApp } from "@/modules/ui/native-app";
 import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";
@@ -79,7 +80,7 @@ import { pendingPatch, type PendingPatch } from "@/modules/shared/pending-patch"
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
 
 const savedLook = z.object({ personalLook: personalLookSchema.nullish() });
-const toolbarState = z.object({ toolbarLayout: z.unknown().optional(), standard: z.unknown().optional(), custom: z.boolean().optional() }).nullish();
+const toolbarState = z.object({ toolbarLayout: parsedJson.optional(), standard: parsedJson.optional(), custom: z.boolean().optional() }).nullish();
 
 export default function AppearanceSection() {
   const t = useT();

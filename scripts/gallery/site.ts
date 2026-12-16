@@ -117,7 +117,7 @@ type Previous = { manifest: Manifest; read: (path: string) => Promise<Buffer> };
 
 const SAFE_PATH = /^(?:shots|thumbs|before)\/[a-z0-9-]+(?:\.thumb)?\.(?:webp|png)$/;
 
-async function loadPrevious(source: string): Promise<Previous | string> {
+async function loadPrevious(source: string): Promise<Previous | { note: string }> {
   const remote = /^https?:\/\//.test(source);
   const base = remote ? source.replace(/\/?$/, "/") : resolve(source);
   const read = async (path: string) => {
@@ -133,17 +133,17 @@ async function loadPrevious(source: string): Promise<Previous | string> {
     let text: string;
     if (remote) {
       const response = await fetch(new URL("manifest.json", base), { signal: AbortSignal.timeout(30_000), cache: "no-store" });
-      if (response.status === 404) return "No previous run was published yet – the first run has nothing to compare with.";
-      if (!response.ok) return `The previous run's manifest could not be loaded (HTTP ${response.status}).`;
+      if (response.status === 404) return { note: "No previous run was published yet – the first run has nothing to compare with." };
+      if (!response.ok) return { note: `The previous run's manifest could not be loaded (HTTP ${response.status}).` };
       text = await response.text();
     } else text = readFileSync(join(base, "manifest.json"), "utf8");
     const manifest = JSON.parse(text) as Manifest;
     if (manifest?.format !== 1 || !Array.isArray(manifest.shots))
-      return "The previous run's manifest has another format – nothing to compare with this time.";
+      return { note: "The previous run's manifest has another format – nothing to compare with this time." };
     return { manifest, read };
   } catch (error) {
     const cause = (error as { cause?: { code?: string } }).cause?.code;
-    return `The previous run's manifest could not be loaded (${String((error as Error).message || error).slice(0, 160)}${cause ? `: ${cause}` : ""}).`;
+    return { note: `The previous run's manifest could not be loaded (${String((error as Error).message || error).slice(0, 160)}${cause ? `: ${cause}` : ""}).` };
   }
 }
 
@@ -156,7 +156,7 @@ export async function compareWithPrevious(out: string, shots: ManifestShot[], so
   const sharp = await loadSharp();
   if (!sharp) return { ...empty, note: "No comparison: sharp is not installed." };
   const loaded = await loadPrevious(source);
-  if (typeof loaded === "string") return { ...empty, note: loaded };
+  if ("note" in loaded) return { ...empty, note: loaded.note };
   const { manifest: prev, read } = loaded;
   mkdirSync(join(out, "before"), { recursive: true });
 

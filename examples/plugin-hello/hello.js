@@ -47,8 +47,8 @@
   }
 
   function renderCounter() {
-    var count = data && typeof data.count === "number" ? data.count : 0;
-    var step = typeof settings.step === "number" && settings.step > 0 ? settings.step : 1;
+    var count = data && Number.isFinite(data.count) ? data.count : 0;
+    var step = Number.isFinite(settings.step) && settings.step > 0 ? settings.step : 1;
     var row = el("div", undefined, "row");
     row.appendChild(el("span", String(count), "count"));
     var plus = el("button", "+" + step);

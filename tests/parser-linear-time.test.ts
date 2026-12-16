@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-linear-"));
 const { writeZip } = await import("../modules/import-export/archive");
 const { officeText } = await import("../modules/files/office-text");
@@ -33,7 +34,7 @@ test("Office text extraction is linear on unclosed tags (#470)", async () => {
   assert.equal(await within("docx", () => officeText(docx, "docx")), "Ende");
   const odt = await zip({ "content.xml": "<office:body>" + "<text:s ".repeat(N) + "<".repeat(N) + "Text" });
   // Malformed markup stays as text (cut at the index's limit); what counts is the time.
-  assert.equal(typeof (await within("odt", () => officeText(odt, "odt"))), "string");
+  z.string().parse(await within("odt", () => officeText(odt, "odt")));
   // A long run of white space without a line break.
   const spaces = await zip({ "word/document.xml": `<w:t>a${"&#13;".repeat(N)}b</w:t>` });
   assert.equal(await within("white space", () => officeText(spaces, "docx")), `a${"\r".repeat(N)}b`);

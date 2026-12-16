@@ -5,19 +5,24 @@
 // and the media library. Afterwards FILE_RENAMED_EVENT tells everything on
 // this page that shows the file; other tabs and collaborators get the new
 // name through the live signal (the server names the pages).
+import type { JsonValue } from "@/modules/shared/json-value";
 import { FILE_NAME_MAX, fileNameProblem, fileNameProblemText, splitFileName } from "@/modules/files/file-rename";
 import { fileIdOf } from "@/modules/shared/file-cells";
 import { promptText } from "@/modules/ui/ui/confirm-dialog";
 import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { api, reportError } from "@/modules/ui/ui/ui";
+import { z } from "zod";
 
 export const FILE_RENAMED_EVENT = "flowplan:file-renamed";
 export type FileRenamed = { id: string; url: string; name: string };
 
 // The file id of an address of an uploaded file (/api/files/<id>), or
 // undefined for anything else (external links, share addresses).
-export const renamableFileId = (url: unknown) => (typeof url === "string" ? fileIdOf(url) : undefined);
+export const renamableFileId = (url: JsonValue | undefined) => {
+  const text = z.string().safeParse(url);
+  return text.success ? fileIdOf(text.data) : undefined;
+};
 
 // Asks for the new name and renames; the stored name, or null (cancelled,
 // unchanged or refused – a refusal is shown as an error).

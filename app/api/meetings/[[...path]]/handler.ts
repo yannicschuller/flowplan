@@ -54,6 +54,7 @@ import { MEETING_COPY_CODE, audioMime, type MeetingTrack } from "@/modules/meeti
 import { linkMeetingEvent } from "@/modules/meetings/meeting-reminders";
 import { MEETING_COPY } from "@/modules/meetings/meeting-store";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { storedObject } from "@/modules/shared/stored-object";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function error(cause: unknown) {
@@ -75,7 +76,7 @@ async function json(req: Request, limit = 100_000): Promise<Record<string, JsonV
     if (e instanceof HttpError) throw e;
     return {};
   });
-  return body && typeof body === "object" ? (body as Record<string, JsonValue | undefined>) : {};
+  return storedObject.safeParse(body).data ?? {};
 }
 
 export const GET = withRequestLocale(async (req: Request, { params }: { params: Promise<{ path?: string[] }> }) => {
@@ -107,7 +108,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
 
 const formText = (form: FormData, name: string) => {
   const value = form.get(name);
-  return typeof value === "string" ? value : undefined;
+  return value === null || value instanceof File ? undefined : value;
 };
 async function uploadInput(req: Request): Promise<MeetingUpload> {
   const max = transcribeMaxBytes() * 2 + 2 * 1024 * 1024;
@@ -182,7 +183,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
     if (path.length === 2 && action === "finish") return Response.json(await finishMeetingSession(user, meetingId, await json(req)), noStore);
     if (path.length === 2 && action === "retry") {
       const { language } = await json(req);
-      return Response.json(await retryMeeting(user, meetingId, typeof language === "string" ? language : undefined), noStore);
+      return Response.json(await retryMeeting(user, meetingId, z.string().safeParse(language).data), noStore);
     }
     if (path.length === 2 && action === "retranscribe") return Response.json(await retranscribeMeeting(user, meetingId, await json(req)), noStore);
     if (path.length === 2 && action === "summarize") return Response.json(await regenerateSummary(user, meetingId, await json(req)), noStore);

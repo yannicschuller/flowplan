@@ -36,6 +36,8 @@ import { join } from "node:path";
 import type { Identity } from "../../modules/shared/types";
 import { inRequestScope } from "./next-request";
 import type { JsonValue } from "../../modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "../../modules/shared/stored-object";
 
 // ---- Randomness ----
 
@@ -83,7 +85,7 @@ export function blockNetwork() {
     return new Error(`fuzz: network blocked (${what})`);
   };
   globalThis.fetch = (async (input: string | URL | Request) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = input instanceof URL ? input.href : input instanceof Request ? input.url : input;
     throw refuse(`fetch ${url.slice(0, 80)}`);
   }) as typeof fetch;
   const lookup = dns.lookup;
@@ -503,7 +505,7 @@ async function restoreActors(world: World) {
 
 // ---- Oracles ----
 
-const hashOf = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
+const hashOf = (value: Record<string, SQLOutputValue | undefined>[]) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16);
 const VOLATILE = /updated_at|viewed|accessed|last_|_at$|position/;
 const stable = (rows: Record<string, SQLOutputValue | undefined>[]) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !VOLATILE.test(k) || k === "deleted_at")));
 
@@ -557,7 +559,7 @@ export async function inconsistencies(): Promise<string[]> {
   const notObject = (text: string) => {
     try {
       const value = JSON.parse(text);
-      return !value || typeof value !== "object" || Array.isArray(value);
+      return !storedObject.safeParse(value).success;
     } catch {
       return true;
     }
@@ -726,12 +728,14 @@ function hintedValue(gen: Gen, world: World, field: string, hint: Hint | undefin
   }
 }
 function learnHint(hints: Record<string, Hint>, path: readonly PropertyKey[], issue: { code?: string; expected?: string; values?: unknown[]; format?: string }) {
-  if (!path.length || typeof path[0] !== "string") return false;
-  let hint = (hints[path[0]] ??= {});
+  const first = z.string().safeParse(path[0]);
+  if (!first.success) return false;
+  let hint = (hints[first.data] ??= {});
   for (const key of path.slice(1)) {
-    hint.type ??= typeof key === "number" ? "array" : "object";
+    const index = z.number().safeParse(key).success;
+    hint.type ??= index ? "array" : "object";
     hint.keys ??= {};
-    hint = hint.keys[typeof key === "number" ? "0" : String(key)] ??= {};
+    hint = hint.keys[index ? "0" : String(key)] ??= {};
   }
   const before = JSON.stringify(hint);
   if (issue.code === "invalid_type" && issue.expected) hint.type = issue.expected;

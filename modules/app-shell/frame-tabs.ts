@@ -9,7 +9,8 @@
 // the main frame closes, the first frame in reading order becomes the main
 // one. modules/app-shell/ui/frame-tabs.tsx keeps the layout per device and draws the
 // tab bars; this file is the pure model, without the DOM (tests/frame-tabs.test.ts).
-import type { z } from "zod";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 import { stepOf } from "@/modules/settings-kit/navigation-place";
 import { parsePageLocation } from "@/modules/ui/page-location";
 import {
@@ -489,7 +490,7 @@ export function nextGroupColor(frame: Frame): GroupColor {
   return order.find((c) => !used.has(c)) ?? order[(frame.groups?.length ?? 0) % order.length];
 }
 export const groupName = (name: z.JSONType | undefined, fallback: string) => {
-  const clean = typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_GROUP_NAME) : "";
+  const clean = z.string().safeParse(name).data?.replace(/\s+/g, " ").trim().slice(0, MAX_GROUP_NAME) ?? "";
   return clean || fallback;
 };
 export const isGroupColor = (value: z.JSONType | undefined): value is GroupColor => GROUP_COLORS.some((entry) => entry === value);
@@ -661,8 +662,9 @@ export function legacyTree(n: number, legacy: LegacySplit = {}): SplitTree {
 // a frame without tabs as well (its room goes to its neighbours). Null
 // when nothing remains.
 export function restore(value: z.JSONType | undefined, valid: (place: string) => boolean, legacy?: LegacySplit): Layout | null {
-  if (!value || typeof value !== "object") return null;
-  const stored = value as Partial<StoredLayout>;
+  const layout = storedObject.safeParse(value).data;
+  if (!layout) return null;
+  const stored: Partial<StoredLayout> = layout;
   if (stored.v !== 1 || !Array.isArray(stored.frames)) return null;
   const all: (Frame | null)[] = [];
   for (const raw of stored.frames.slice(0, MAX_FRAMES)) {
@@ -670,7 +672,7 @@ export function restore(value: z.JSONType | undefined, valid: (place: string) =>
     if (!raw || !Array.isArray(raw.tabs)) continue;
     // The frame's groups, checked; a tab's index into them becomes the id.
     const groups: TabGroup[] = (Array.isArray(raw.groups) ? raw.groups.slice(0, MAX_TABS) : []).map((g: z.JSONType | undefined) => {
-      const stored = (g && typeof g === "object" ? g : {}) as Partial<StoredGroup>;
+      const stored: Partial<StoredGroup> = storedObject.safeParse(g).data ?? {};
       return {
         id: newGroupId(),
         name: groupName(stored.name, "…"),
@@ -686,7 +688,8 @@ export function restore(value: z.JSONType | undefined, valid: (place: string) =>
       const stack: string[] = [];
       let index = -1;
       for (const [k, entry] of t.stack.slice(-MAX_STACK).entries()) {
-        const place = typeof entry === "string" ? stepOf(entry) : null;
+        const text = z.string().safeParse(entry).data;
+        const place = text === undefined ? null : stepOf(text);
         // The entries before the current one keep its place in the list:
         // a dropped current place leaves the one before it current.
         const position = k + Math.max(0, t.stack.length - MAX_STACK);

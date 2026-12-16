@@ -15,9 +15,10 @@
 // https://embed.diagrams.net. Shared by server and browser, without
 // dependencies (the proxy reads it for frame-src).
 
-import type { z } from "zod";
+import { z } from "zod";
 import { isOneOf } from "@/modules/shared/is-one-of";
 import type { DrawioConfig } from "@/modules/shared/drawio-types";
+import { storedObject } from "@/modules/shared/stored-object";
 export type { DrawioConfig } from "@/modules/shared/drawio-types";
 export const DEFAULT_DRAWIO_URL = "https://embed.diagrams.net";
 // Where the shipped copy is served; the version keeps the browser's and the
@@ -128,15 +129,19 @@ export type DrawioMessage =
   | { event: "export"; data: string; xml: string }
   | { event: "exit"; modified: boolean };
 export function parseDrawioMessage(data: z.JSONType | undefined): DrawioMessage | null {
-  if (typeof data !== "string" || data.length > 2 * (MAX_DRAWIO_XML + MAX_DRAWIO_SVG) + 10_000) return null;
+  const raw = z
+    .string()
+    .max(2 * (MAX_DRAWIO_XML + MAX_DRAWIO_SVG) + 10_000)
+    .safeParse(data);
+  if (!raw.success) return null;
   let message: { event?: z.JSONType; xml?: z.JSONType; data?: z.JSONType; exit?: z.JSONType; modified?: z.JSONType };
   try {
-    message = JSON.parse(data);
+    message = JSON.parse(raw.data);
   } catch {
     return null;
   }
-  if (!message || typeof message !== "object") return null;
-  const text = (value: z.JSONType | undefined) => (typeof value === "string" ? value : "");
+  if (!storedObject.safeParse(message).success) return null;
+  const text = (value: z.JSONType | undefined) => z.string().safeParse(value).data ?? "";
   switch (message.event) {
     case "init":
     case "load":

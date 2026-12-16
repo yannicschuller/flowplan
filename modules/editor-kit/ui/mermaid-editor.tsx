@@ -107,9 +107,9 @@ export function DiagramEditorDialog({
     if (target.getPos) {
       const pos = nodeTargetPosition(editor.state, target, opened);
       const current =
-        typeof pos === "number" ? editor.state.doc.nodeAt(pos) : null;
+        pos !== null && pos !== undefined ? editor.state.doc.nodeAt(pos) : null;
       if (
-        typeof pos !== "number" ||
+        pos === null || pos === undefined ||
         current?.type.name !== "mermaidBlock" ||
         current.attrs.source !== target.source
       ) {

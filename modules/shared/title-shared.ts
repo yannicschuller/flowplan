@@ -5,7 +5,9 @@
 //
 // Safe for the browser: no server imports.
 
-import type { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 
 export const TITLE_LIMITS = {
   // Characters of a title.
@@ -24,9 +26,10 @@ export const TITLE_LIMITS = {
 // list marker or "Titel:" in front, no period at the end, at most `max`
 // characters (TITLE_LIMITS.title unless the workflow node "KI: Titel
 // erzeugen" asks for another length; cut at a word).
-export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): string {
-  if (typeof raw !== "string") return "";
-  let text = raw
+export function cleanTitle(raw: JsonValue | undefined, max: number = TITLE_LIMITS.title): string {
+  const title = z.string().safeParse(raw);
+  if (!title.success) return "";
+  let text = title.data
     // Control and direction characters.
     .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, " ")
     .replace(/\s+/g, " ")
@@ -52,15 +55,18 @@ export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): stri
 // model ignores that – as up to TITLE_LIMITS.count different, clean titles,
 // none equal to the current one, each at most `max` characters.
 export function parseTitles(answer: z.JSONType | undefined, current = "", max: number = TITLE_LIMITS.title): string[] {
-  let list: unknown[] = [];
-  const json = typeof answer === "string" ? extractJsonSafe(answer) : answer;
+  let list: JsonValue[] = [];
+  const text = z.string().safeParse(answer).data;
+  const json = text === undefined ? answer : extractJsonSafe(text);
+  const titled = z.object({ titles: z.array(z.custom<JsonValue>()) }).safeParse(json).data;
   if (Array.isArray(json)) list = json;
-  else if (json && typeof json === "object" && Array.isArray((json as { titles?: unknown }).titles)) list = (json as { titles: unknown[] }).titles;
-  else if (typeof answer === "string") list = answer.replace(/^```[\w-]*\n?|```$/g, "").split("\n");
+  else if (titled) list = titled.titles;
+  else if (text !== undefined) list = text.replace(/^```[\w-]*\n?|```$/g, "").split("\n");
   const seen = new Set([current.trim().toLocaleLowerCase()]);
   const titles: string[] = [];
   for (const item of list) {
-    const title = cleanTitle(typeof item === "object" && item ? (item as { title?: unknown }).title : item, max);
+    const entry = storedObject.safeParse(item);
+    const title = cleanTitle(entry.success ? entry.data.title : item, max);
     const key = title.toLocaleLowerCase();
     if (!title || seen.has(key)) continue;
     seen.add(key);

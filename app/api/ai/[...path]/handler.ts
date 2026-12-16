@@ -6,6 +6,7 @@
 // only with the permission "KI und Transkription" (#199,
 // modules/ai/token-access.ts); settings and everything that changes content
 // stay with the browser.
+import type { JsonValue } from "@/modules/shared/json-value";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -95,7 +96,8 @@ function built(result: Awaited<ReturnType<typeof instanceProviderConfig>>) {
 // body names one, else the saved one.
 async function modelsConfig(req: Request, user: Identity, scope: "instance" | "user") {
   const b = await body(req, 10_000);
-  if (b && typeof b === "object" && "provider" in b) return await draftProviderConfig(user, scope, b);
+  const draft = z.looseObject({ provider: z.unknown() }).safeParse(b);
+  if (draft.success) return await draftProviderConfig(user, scope, draft.data);
   return built(scope === "instance" ? await instanceProviderConfig() : await userProviderConfig(user));
 }
 
@@ -346,7 +348,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
         const progress = pullModel(config, model, req.signal)[Symbol.asyncIterator]();
         const first = await progress.next();
         const encoder = new TextEncoder();
-        const line = (data: unknown) => encoder.encode(JSON.stringify(data) + "\n");
+        const line = (data: JsonValue | undefined) => encoder.encode(JSON.stringify(data) + "\n");
         const stream = new ReadableStream<Uint8Array>({
           start(c) {
             if (first.done) {

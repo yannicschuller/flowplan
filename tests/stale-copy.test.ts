@@ -567,7 +567,7 @@ function worker({ network, stored }: { network: (path: string) => Response | Err
   }) => void;
   let fetchListener: FetchListener | null = null;
   const keyOf = (r: string | Pick<Request, "url">) => {
-    const url = new URL(typeof r === "string" ? r : r.url, SW_ORIGIN);
+    const url = new URL(r instanceof Object ? r.url : r, SW_ORIGIN);
     return url.pathname + url.search;
   };
   const caches = {

@@ -212,7 +212,7 @@ export default function ExpandViewer({
     if (!element) return;
     const measure = () => setBox({ width: element.clientWidth, height: element.clientHeight });
     measure();
-    if (typeof ResizeObserver !== "function") return;
+    if (typeof globalThis.ResizeObserver !== "function") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();

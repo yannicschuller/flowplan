@@ -48,8 +48,9 @@ export function regionalHours24(pageTag: string | undefined, browserTags: readon
   if (!pageTag) return null;
   const language = pageTag.split(/[-_]/)[0].toLowerCase();
   for (const tag of browserTags) {
-    if (typeof tag !== "string") continue;
-    const parts = tag.split(/[-_]/);
+    const text = z.string().safeParse(tag);
+    if (!text.success) continue;
+    const parts = text.data.split(/[-_]/);
     if (parts.length < 2 || parts[0].toLowerCase() !== language) continue;
     const hours = languageHours(parts.join("-"));
     if (hours !== null) return hours === 24;

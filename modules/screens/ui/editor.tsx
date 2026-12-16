@@ -2208,7 +2208,7 @@ function TiptapSession({
       console.warn("Document initialization failed");
     };
     whenStoreOpens(persistence, start, startupFailed);
-    const update = (change: Uint8Array, origin: unknown) => {
+    const update = (change: Uint8Array, origin: Y.Transaction["origin"]) => {
       if (origin === "remote" || origin === persistence || !editable) return;
       if (touched.current) changedByUser.current = true;
       // Kept even before loading finished: the first save sends everything.

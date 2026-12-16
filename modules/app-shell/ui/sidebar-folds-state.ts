@@ -15,13 +15,16 @@ import {
   newerSidebar,
   type StoredSidebar,
 } from "@/modules/ui/sidebar-folds";
+import { z } from "zod";
+import { anyNumber } from "@/modules/shared/stored-object";
 
 const SAVE_DELAY = 800;
+const storedSidebar = z.object({ keys: z.array(z.string()), updatedAt: anyNumber });
 const cacheKey = (workspaceId: string) => `flowplan-sidebar:${workspaceId}`;
 function readCache(workspaceId: string): StoredSidebar {
   try {
     const value = JSON.parse(localStorage.getItem(cacheKey(workspaceId)) || "null");
-    return value && Array.isArray(value.keys) && typeof value.updatedAt === "number" ? value : null;
+    return storedSidebar.safeParse(value).data ?? null;
   } catch {
     return null;
   }

@@ -16,10 +16,12 @@
 // SEQUENCE_TIMEOUT_MS; like any combination without Ctrl, ⌘ or Alt, a
 // sequence of bare keys never counts while typing.
 import { SHORTCUT_ACTIONS, type ShortcutAction, DIGIT_ACTIONS, type DigitAction, type AnyShortcut, type KeymapOverrides } from "@/modules/shared/shortcut-actions";
-import type { JsonValue } from "@/modules/shared/json-value";
 export { SHORTCUT_ACTIONS, type ShortcutAction, DIGIT_ACTIONS, type DigitAction, type AnyShortcut, type KeymapOverrides } from "@/modules/shared/shortcut-actions";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { appleOS, currentOS } from "@/modules/shared/device-os";
 import { tr } from "@/modules/i18n/locale-tag";
+import { z } from "zod";
+import { storedObject } from "@/modules/shared/stored-object";
 
 export const ALL_SHORTCUTS: readonly AnyShortcut[] = [...SHORTCUT_ACTIONS, ...DIGIT_ACTIONS];
 export const isDigitAction = (action: string): action is DigitAction => (DIGIT_ACTIONS as readonly string[]).includes(action);
@@ -193,7 +195,7 @@ export function normalizeKey(raw: string): string | null {
 const isPunctuation = (key: string) => PUNCTUATION.test(key);
 
 export function parseCombo(text: string): Combo | null {
-  if (typeof text !== "string" || !text.trim() || text.length > 40) return null;
+  if (!text.trim() || text.length > 40) return null;
   // "Mod++" would be ambiguous: the plus key is written "Plus".
   const parts = text.trim().split("+").map((p) => p.trim());
   if (parts.some((p) => !p)) return null;
@@ -237,7 +239,7 @@ export const SEQUENCE_TIMEOUT_MS = 1200;
 // ("G T"). Spaces around "+" belong to a step ("Mod + K"). Null when it is
 // no combination.
 export function comboSteps(text: string): string[] | null {
-  if (typeof text !== "string" || !text.trim() || text.length > 40) return null;
+  if (!text.trim() || text.length > 40) return null;
   const steps = text.trim().replace(/\s*\+\s*/g, "+").split(/\s+/);
   if (steps.length > 2) return null;
   const out: string[] = [];
@@ -257,7 +259,7 @@ export function normalizeCombo(text: string): string | null {
 // A digit chord ("Mod+Shift") in its written form, or null: modifiers only,
 // at least one of Mod, Ctrl, Meta or Alt.
 export function normalizeChord(text: string): string | null {
-  if (typeof text !== "string" || !text.trim() || text.length > 40) return null;
+  if (!text.trim() || text.length > 40) return null;
   const c = parseCombo(`${text.trim().replace(/\s*\+\s*/g, "+")}+1`);
   if (!c || c.key !== "1" || !(c.mod || c.ctrl || c.meta || c.alt)) return null;
   return comboText({ ...c, key: "" }).replace(/\+$/, "");
@@ -413,13 +415,17 @@ export function resolveKeymap(overrides?: KeymapOverrides | null): Keymap {
 
 // Overrides in their written form: unknown actions and invalid combinations
 // dropped, duplicates removed, entries equal to the default left out.
-export function cleanOverrides(input: unknown): KeymapOverrides {
+export function cleanOverrides(input: JsonValue | undefined): KeymapOverrides {
   const out: KeymapOverrides = {};
-  if (!input || typeof input !== "object" || Array.isArray(input)) return out;
+  const stored = storedObject.safeParse(input).data;
+  if (!stored) return out;
   for (const action of ALL_SHORTCUTS) {
-    const value = (input as Record<string, JsonValue | undefined>)[action];
+    const value = stored[action];
     if (!Array.isArray(value)) continue;
-    const combos = [...new Set(value.flatMap((c) => (typeof c === "string" ? normalizeFor(action, c) ?? [] : [])))].slice(0, MAX_COMBOS);
+    const combos = [...new Set(value.flatMap((c) => {
+      const combo = z.string().safeParse(c).data;
+      return combo === undefined ? [] : normalizeFor(action, combo) ?? [];
+    }))].slice(0, MAX_COMBOS);
     if (combos.join("|") === DEFAULT_KEYMAP[action].join("|")) continue;
     out[action] = combos;
   }

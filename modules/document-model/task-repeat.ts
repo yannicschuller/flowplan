@@ -19,7 +19,7 @@
 // `d` are ISO weekdays (1 = Monday) of a weekly rule, `m` the day of the
 // month of a monthly or yearly rule (31: the last day, shorter months are
 // clamped – 31 Jan → 28 Feb → 31 Mar).
-import type { z } from "zod";
+import { z } from "zod";
 export const TASK_REPEAT_FREQS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type TaskRepeatFreq = (typeof TASK_REPEAT_FREQS)[number];
 export type TaskRepeat = { freq: TaskRepeatFreq; interval: number; weekdays?: number[]; day?: number; done?: boolean };
@@ -47,8 +47,9 @@ export function formatTaskRepeat(rule: TaskRepeat): string {
   return parts.join("/");
 }
 export function parseTaskRepeat(raw: z.JSONType | undefined): TaskRepeat | null {
-  if (typeof raw !== "string" || raw.length > 60) return null;
-  const [freq, interval, ...rest] = raw.split("/");
+  const text = z.string().max(60).safeParse(raw);
+  if (!text.success) return null;
+  const [freq, interval, ...rest] = text.data.split("/");
   if (!isFreq(freq) || !/^\d{1,2}$/.test(interval || "")) return null;
   const rule: Partial<TaskRepeat> = { freq, interval: Number(interval) };
   for (const part of rest) {
@@ -60,8 +61,9 @@ export function parseTaskRepeat(raw: z.JSONType | undefined): TaskRepeat | null 
   return normalizeTaskRepeat(rule);
 }
 // The stored text of a rule given in any form (text or object), or null.
-export function taskRepeatValue(value: unknown): string | null {
-  const rule = typeof value === "string" ? parseTaskRepeat(value) : normalizeTaskRepeat(value as Partial<TaskRepeat> | null);
+export function taskRepeatValue<T>(value: T): string | null {
+  const text = z.string().safeParse(value);
+  const rule = text.success ? parseTaskRepeat(text.data) : normalizeTaskRepeat(value as Partial<TaskRepeat> | null);
   return rule ? formatTaskRepeat(rule) : null;
 }
 
@@ -109,7 +111,8 @@ export function nextRepeatDay(date: string, rule: TaskRepeat): string {
 // from its due date (fixed schedule), or from today with `done`. A task
 // without a due date counts from today.
 export function nextTaskDue(rule: TaskRepeat, due: string | null | undefined, today: string): string {
-  const base = !rule.done && typeof due === "string" && DAY.test(due) ? due : today;
+  const day = z.string().regex(DAY).safeParse(due).data;
+  const base = !rule.done && day ? day : today;
   return nextRepeatDay(base, rule);
 }
 // The first due date of a new recurring task without one: today when it is

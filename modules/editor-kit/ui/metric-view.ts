@@ -7,6 +7,7 @@ import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { tr } from "@/modules/i18n/locale-tag";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
+import { z } from "zod";
 
 export type MetricConfig = {
   source?: string;
@@ -17,10 +18,18 @@ export type MetricConfig = {
 };
 type Source = { id: string; title: string; views: { id: string; name: string }[]; numbers: { id: string; name: string }[] };
 
+const metricText = z.string().optional().catch(undefined);
+const storedMetric = z.looseObject({
+  source: metricText,
+  view: metricText,
+  aggregate: z.enum(["count", "sum", "average", "min", "max"]).optional().catch(undefined),
+  field: metricText,
+  label: metricText,
+});
 export function parseMetric(value: string | null | undefined): MetricConfig {
   try {
     const data = JSON.parse(value || "{}");
-    return data && typeof data === "object" ? data : {};
+    return storedMetric.safeParse(data).data ?? {};
   } catch {
     return {};
   }
@@ -258,8 +267,8 @@ export const MetricView = MetricBlock.extend<{ pageId: string }>({
           editable: editor.isEditable,
           pageId,
           onChange: (config) => {
-            const pos = typeof getPos === "function" ? getPos() : undefined;
-            if (typeof pos !== "number" || !editor.isEditable) return;
+            const pos = getPos();
+            if (pos === undefined || !editor.isEditable) return;
             const at = editor.state.doc.nodeAt(pos);
             if (at?.type.name !== "metricBlock") return;
             saved = JSON.stringify(config);

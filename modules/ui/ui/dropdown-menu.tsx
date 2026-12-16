@@ -69,7 +69,7 @@ const NO_COLLISION_AVOIDANCE = { side: "none", align: "none" } as const;
 function useMergedRef<T>(forwardedRef: Ref<T> | undefined, localRef: Ref<T>, triggerRef?: Ref<T>): RefCallback<T> {
   return useCallback((node: T | null) => {
     for (const ref of [forwardedRef, localRef, triggerRef]) {
-      if (typeof ref === "function") ref(node);
+      if (ref instanceof Function) ref(node);
       else if (ref) ref.current = node;
     }
   }, [forwardedRef, localRef, triggerRef]);

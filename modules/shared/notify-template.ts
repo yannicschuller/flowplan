@@ -115,7 +115,7 @@ export function runsTemplate(runs: InlineRun[], raws: string[]): string {
 // stays exactly as written. `template: false`: a database rule's message,
 // which has no placeholders.
 export function cleanNotifyMessage(value: string, options: Clean & { template?: boolean } = {}): string {
-  if (typeof value !== "string" || !value) return "";
+  if (!value) return "";
   if (options.template === false) {
     const runs = tidy(parseInline(value, NOTIFY_TEXT), options);
     if (!hasNotifyMarkup(runs) && runs.map((r) => r.text).join("") === value.replace(/\r\n?/g, "\n")) return value;

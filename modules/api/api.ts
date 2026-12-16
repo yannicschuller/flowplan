@@ -5131,7 +5131,8 @@ async function runCommand(
     // revision. A second request can be cancelled by an immediate reload.
     if (b.movedComments && (action === "document.sync" || action === "row.document.sync")) {
       const pageId = pid(), rowId = action === "row.document.sync" ? uuid.parse(b.rowId) : undefined;
-      if (await syncCommentMoves(user, pageId, rowId, b.movedComments))
+      const moves = commentMovesInput.safeParse(b.movedComments).data;
+      if (moves && (await syncCommentMoves(user, pageId, rowId, moves)))
         afterCommit.push(() => threadsChanged(pageId, rowId ?? null));
     }
     // A change of one record answers with the record's version after it –
@@ -5408,7 +5409,7 @@ async function createWorkspaceInner(user: string, name: string) {
   await createPage(wid, sid, user, "Willkommen");
   return wid;
 }
-import { inlineCommentCommand, messageInput, syncCommentMoves } from "@/modules/comments/inline-comments";
+import { commentMovesInput, inlineCommentCommand, messageInput, syncCommentMoves } from "@/modules/comments/inline-comments";
 import { commentAttachments, commentMentions, MAX_COMMENT_TEXT, richCommentSchema } from "@/modules/document-model/comment-content";
 import { attachmentNote, trashDroppedAttachments } from "@/modules/document-model/comment-extras";
 import { gettingStartedAfterCommand } from "@/modules/onboarding/getting-started-events";
