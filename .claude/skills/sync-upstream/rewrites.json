@@ -81136,7 +81136,7 @@
       "to": [
         "modules/import-export/ui/pdf-template-editor.tsx"
       ],
-      "note": "Fork effect rules (anti-slop/effect-hooks-only, react/set-state-in-effect): the first load is a useSubscription; the preview is a useEffectEvent (preview) started from a useSubscription keyed by the draft's source and logo, the sample, the workspace and the database (t is no longer a dependency) with a PreviewRequest built there (rowId only when a record is chosen, no conditional empty spread). A refused preview's body is read with the zod schema previewFailure instead of a cast; a page that cannot be drawn is logged. save() and remove() are called with .catch(reportError) and the canvas ref is a block (anti-slop/no-void)."
+      "note": "Fork effect rules (anti-slop/effect-hooks-only, no-removable-effect, react/set-state-in-effect): the first load and the preview run through useAbortableTask (modules/ui/ui/use-abortable-task.ts). The preview task (700 ms delay) is keyed by the draft source and logo, the sample, the workspace and the database (t is no longer a dependency), builds a PreviewRequest (rowId only when a record is chosen, no conditional empty spread) and passes its AbortSignal to fetch, so a newer draft aborts the older preview; the results land in onSuccess and onError. A refused preview body is read with the zod schema previewFailure instead of a cast; a page that cannot be drawn is logged. save() and remove() are called with .catch(reportError) and the canvas ref is a block (anti-slop/no-void)."
     },
     {
       "from": "modules/import-export/ui/export-download.ts",

@@ -6,9 +6,9 @@
 // messages come with their line and column; a click puts the cursor there.
 // Opened from the database's export menu and from Settings → Workspace →
 // Print / PDF; only people who may change templates there get it.
-import { useCallback, useEffectEvent, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { z } from "zod";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import {
   FloppyDisk,
   Plus,
@@ -146,39 +146,49 @@ export function PdfTemplateEditor({
     },
     [workspaceId, databaseId, t],
   );
-  useSubscription(() => {
-    load().catch(reportError);
-    return () => {};
-  }, [load]);
+  const firstLoad = useCallback(() => load(), [load]);
+  useAbortableTask(firstLoad, { onError: reportError });
 
-  // The preview: shortly after the last change.
+  // The preview: shortly after the last change; a newer draft aborts it.
   const draftSource = draft?.source,
     draftLogo = draft?.logo;
-  const preview = useEffectEvent(async (request: PreviewRequest, alive: () => boolean) => {
-    setPreviewing(true);
-    try {
+  const previewTask = useCallback(
+    async (signal: AbortSignal) => {
+      if (draftSource === undefined) return null;
+      const request: PreviewRequest = { workspaceId, databaseId, source: draftSource, logo: draftLogo ?? "" };
+      if (sample) request.rowId = sample;
       const response = await fetch("/api/pdf-templates/preview", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
+        signal,
       });
-      if (!alive()) return;
-      if (!response.ok) {
-        const body = previewFailure.safeParse(await response.json().catch(() => ({}))).data ?? {};
-        setDiagnostics(body.diagnostics || []);
+      if (!response.ok) return { failure: previewFailure.safeParse(await response.json().catch(() => ({}))).data ?? {} };
+      return { doc: await loadPdfFile(await response.blob()) };
+    },
+    [draftSource, draftLogo, sample, workspaceId, databaseId],
+  );
+  useAbortableTask(previewTask, {
+    delay: 700,
+    onStart: () => setPreviewing(true),
+    onSuccess: (result) => {
+      setPreviewing(false);
+      if (!result) return;
+      const { failure, doc } = result;
+      if (failure) {
+        setDiagnostics(failure.diagnostics || []);
         setPreviewError(
-          body.diagnostics?.length
+          failure.diagnostics?.length
             ? ""
-            : serverMessage(body.error) ||
+            : serverMessage(failure.error) ||
                 t("Die Vorschau ist fehlgeschlagen.", "The preview failed."),
         );
         return;
       }
+      if (!doc) return;
       setDiagnostics([]);
       setPreviewError("");
-      const doc = await loadPdfFile(await response.blob());
-      if (!alive()) return;
       const count = Math.min(PREVIEW_PAGES, doc.numPages);
       setPages(count);
       // The canvases appear with the next render.
@@ -189,28 +199,12 @@ export function PdfTemplateEditor({
             renderPage(doc, n, canvas, PREVIEW_WIDTH).catch((cause) => console.warn("PDF template preview: a page could not be drawn", cause));
         }
       });
-    } catch (error) {
-      if (alive())
-        setPreviewError(
-          error instanceof Error ? error.message : String(error),
-        );
-    } finally {
-      if (alive()) setPreviewing(false);
-    }
+    },
+    onError: (error) => {
+      setPreviewing(false);
+      setPreviewError(error.message);
+    },
   });
-  useSubscription(() => {
-    if (draftSource === undefined) return () => {};
-    let alive = true;
-    const request: PreviewRequest = { workspaceId, databaseId, source: draftSource, logo: draftLogo ?? "" };
-    if (sample) request.rowId = sample;
-    const timer = setTimeout(() => {
-      preview(request, () => alive).catch(reportError);
-    }, 700);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [draftSource, draftLogo, sample, workspaceId, databaseId]);
 
   const editable =
     !draft?.id ||
