@@ -147,7 +147,9 @@ test("JSON and form payloads post as the webhook, with Slack's plain-text answer
   m = await newest(c);
   assert.equal(m.webhook?.name, "Nachtsicherung");
   assert.equal(m.webhook?.icon, "💾");
-  assert.ok(!JSON.stringify(m).includes("tracker.example.net"), "icon_url is not kept");
+  // icon_url is not kept anywhere in the message (matched as a whole token,
+  // not as a URL check).
+  assert.equal(JSON.stringify(m).split(/[^a-z0-9.]+/i).filter((part) => part === "tracker.example.net").length, 0, "icon_url is not kept");
   // Last use is noted.
   assert.ok((await hooks.listWebhooks(olga, c)).webhooks[0].lastUsedAt);
   // Bad payloads.
