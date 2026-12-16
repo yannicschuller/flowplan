@@ -89396,6 +89396,62 @@
         "tests/import-update-by-key.test.ts"
       ],
       "note": "Lint: command answers are parsed with loose zod schemas, cells typed Row[\"cells\"], the created page id read with createdResult, no casts; same assertions."
+    },
+    {
+      "from": "tests/capture-reminder-clock-1134.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-reminder-clock-1134.test.ts"
+      ],
+      "note": "Lint: the fixture is a typed Identity, the page id is read with createdResult, label takes { hours24 } and a Locale instead of a record and a cast; same assertions."
+    },
+    {
+      "from": "tests/reminder-language-1157.test.ts",
+      "names": [],
+      "to": [
+        "tests/reminder-language-1157.test.ts"
+      ],
+      "note": "Lint: the fixture is a typed Identity and the page ids are read with createdResult instead of casts; same assertions."
+    },
+    {
+      "from": "tests/date-reminder-language-1157.test.ts",
+      "names": [],
+      "to": [
+        "tests/date-reminder-language-1157.test.ts"
+      ],
+      "note": "Lint: the fixture is a typed Identity, created ids are read with createdResult, and the notification is read as notificationLine input (SELECT *) instead of `as never`; same assertions."
+    },
+    {
+      "from": "tests/file-live-name-1143.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-live-name-1143.test.ts"
+      ],
+      "note": "Lint: created ids and the share token are read with createdResult and tokenResult instead of casts; same assertions."
+    },
+    {
+      "from": "tests/mail-failures.test.ts",
+      "names": [],
+      "to": [
+        "tests/mail-failures.test.ts"
+      ],
+      "note": "Lint: the admin fixture is a complete typed Identity and the sent address needs no cast; same assertions."
+    },
+    {
+      "from": "tests/service-desk.test.ts",
+      "names": [],
+      "to": [
+        "tests/service-desk.test.ts"
+      ],
+      "note": "Lint: the page id is read with createdResult and the question field id parsed with zod instead of casts; same assertions."
+    },
+    {
+      "from": "tests/settings-sections.test.ts",
+      "names": [],
+      "to": [
+        "tests/settings-sections.test.ts"
+      ],
+      "note": "Lint: the section check uses some() instead of a widened cast, the fake app function takes a string and pushes in a block, and the unknown section comes from JSON into a typed declaration instead of `as never`; same assertions."
     }
   ]
 }

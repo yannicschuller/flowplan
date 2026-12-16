@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Field, Identity } from "../modules/shared/types";
+import { z } from "zod";
 import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-desk-"));
@@ -126,7 +127,7 @@ test("a customer may send 20 replies an hour; team replies and older ones do not
 
 test("a survey's ticket shows only the questions it asked, not a property added after the survey was saved", async () => {
   const { newQuestion } = await import("../modules/database-model/survey");
-  const survey = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Feedback" })).id as string;
+  const survey = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Feedback" })).id;
   const q = newQuestion("short", "en");
   const saved = await act({
     action: "survey.save",
@@ -136,7 +137,7 @@ test("a survey's ticket shows only the questions it asked, not a property added 
     questions: { [q.question.id]: { title: "Your name" } },
     form: {},
   });
-  const asked = saved.fields[q.question.field] as string;
+  const asked = z.string().parse(saved.fields[q.question.field]);
   const config = (await formSettings(survey))!.config;
   await act({ action: "form.update", pageId: survey, enabled: true, internal: false, anonymous: true, config: { ...config, portal: true, portalFields: [] } });
   // The team adds a property afterwards: the survey never asks it.

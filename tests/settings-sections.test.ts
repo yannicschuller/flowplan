@@ -14,7 +14,7 @@ import {
   searchSettings,
   settingsHash,
 } from "../modules/settings-kit/settings-sections";
-import { DESKTOP_SETTINGS_SECTIONS, desktopSettingsOpener, openDesktopSettings } from "../modules/ui/desktop-settings";
+import { DESKTOP_SETTINGS_SECTIONS, desktopSettingsOpener, openDesktopSettings, type DesktopSettingsSection } from "../modules/ui/desktop-settings";
 
 test("section ids are unique per area and belong to a group of that area", () => {
   for (const area of ["settings", "admin"] as const) {
@@ -164,7 +164,7 @@ test("desktop app settings: found only inside the app, each opens a section the 
     ["capture", "data", "offline", "rail", "start", "tray", "updates"],
   );
   for (const e of desktop) {
-    if (e.desktop) assert.ok((DESKTOP_SETTINGS_SECTIONS as readonly string[]).includes(e.desktop), e.desktop);
+    if (e.desktop) assert.ok(DESKTOP_SETTINGS_SECTIONS.some((section) => section === e.desktop), e.desktop);
     // Without the app's function the address shows the card.
     assert.equal(e.anchor, "desktop-app");
   }
@@ -174,11 +174,18 @@ test("desktop app settings: only through the app's own function (#1191)", () => 
   assert.equal(desktopSettingsOpener(undefined), null);
   assert.equal(desktopSettingsOpener({}), null);
   assert.equal(desktopSettingsOpener({ FlowplanDesktop: { openAppSettings: "no" } }), null);
-  const calls: unknown[] = [];
-  const host = { FlowplanDesktop: { openAppSettings: (section?: unknown) => void calls.push(section) } };
+  const calls: (string | undefined)[] = [];
+  const host = {
+    FlowplanDesktop: {
+      openAppSettings: (section?: string) => {
+        calls.push(section);
+      },
+    },
+  };
   assert.equal(openDesktopSettings("rail", host), true);
   assert.equal(openDesktopSettings(undefined, host), true);
-  assert.equal(openDesktopSettings("nope" as never, host), true, "an unknown section opens the settings as they are");
+  const stale: DesktopSettingsSection = JSON.parse('"nope"');
+  assert.equal(openDesktopSettings(stale, host), true, "an unknown section opens the settings as they are");
   assert.deepEqual(calls, ["rail", undefined, undefined]);
   assert.equal(openDesktopSettings("rail", {}), false, "outside the app");
   const throwing = { FlowplanDesktop: { openAppSettings: () => { throw new Error("x"); } } };

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-date-reminder-language-1157-"));
 const { id, one, run } = await import("../modules/platform/db");
@@ -30,7 +31,7 @@ async function account(name: string, locale: string, clock: "12" | "24" | "auto"
     token = id();
   await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,?)", uid, uid, name, `${name}@example.test`, locale);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", token, uid, "[]", Date.now() + 3600000);
-  const user = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const user: Identity = { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
   await setUserClock(user, clock);
   await registerMobileDevice(user, token, { installationId: randomUUID(), platform: "android", pushToken: `ExponentPushToken[${randomUUID().replaceAll("-", "").slice(0, 22)}]` });
   return user;
@@ -40,7 +41,7 @@ const emma = await account("Emma", "en", "12"),
 const wid = await createWorkspace(emma.id, "Hjem");
 await run("INSERT INTO members VALUES(?,?,?)", wid, dirk.id, "editor");
 const space = (await bootstrap(emma, wid)).spaces[0].id;
-const pageId = ((await command(emma, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aftaler", kind: "database" })) as { id: string }).id;
+const pageId = createdResult(await command(emma, { action: "page.create", workspaceId: wid, spaceId: space, title: "Aftaler", kind: "database" })).id;
 const version = (await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", pageId))!.version;
 await command(emma, {
   action: "database.update",
@@ -52,7 +53,7 @@ await command(emma, {
   ],
   views: [{ id: "t", name: "Tabel", type: "table", filters: [], sorts: [] }],
 });
-const row = async (title: string, due: string) => ((await command(emma, { action: "row.create", pageId, cells: { title, due } })) as { id: string }).id;
+const row = async (title: string, due: string) => createdResult(await command(emma, { action: "row.create", pageId, cells: { title, due } })).id;
 
 async function pushes() {
   const sent: { body: string }[] = [];
@@ -98,12 +99,12 @@ test("the desktop app's feed and the inbox word it for their reader", async () =
   assert.equal(gb.notifications[0].text, "Reminder: “Tandlæge” – Dato: 15 Jan 2030, 08:00 (UTC+01:00)");
   await setUserClock(emma, "12");
   // The inbox line: the page's language and clock.
-  const n = (await one<{ id: string; body: string; kind: string; subtype: string; params: string }>("SELECT id,body,kind,subtype,params FROM notifications WHERE user_id=? AND subtype='date_reminder'", emma.id))!;
-  const en = (de: string, english: string) => (void de, english);
-  const line = notificationLine(n as never, en, [], (s) => s, (value, zone) => formatDateValueFor(value, zone, "en-US", 12));
+  const n = (await one<Parameters<typeof notificationLine>[0]>("SELECT * FROM notifications WHERE user_id=? AND subtype='date_reminder'", emma.id))!;
+  const en = (_de: string, english: string) => english;
+  const line = notificationLine(n, en, [], (s) => s, (value, zone) => formatDateValueFor(value, zone, "en-US", 12));
   assert.equal(line.detail, "Dato: Jan 15, 2030, 8:00 AM (UTC+01:00)");
   const de = (german: string) => german;
-  assert.equal(notificationLine(n as never, de, [], (s) => s, (value, zone) => formatDateValueFor(value, zone, "de-DE", 24)).detail, "Dato: 15. Jan. 2030, 08:00 (UTC+01:00)");
+  assert.equal(notificationLine(n, de, [], (s) => s, (value, zone) => formatDateValueFor(value, zone, "de-DE", 24)).detail, "Dato: 15. Jan. 2030, 08:00 (UTC+01:00)");
 });
 
 test("a date without a time, and a notification stored before keeps its text", async () => {
