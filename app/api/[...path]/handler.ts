@@ -1,4 +1,5 @@
 import { currentRequestId, serverError } from "@/lib/request-context";
+import { RepositoryTaken } from "@/lib/issue-sync";
 import { requireModule } from "@/lib/instance-modules";
 import { e2eBuild } from "@/lib/e2e-build";
 import { e2eFailure, failForE2e } from "@/lib/e2e-failure";
@@ -246,6 +247,8 @@ function error(e: unknown) {
           ? e.message
           : "Die Anfrage konnte nicht verarbeitet werden.",
       ...(requestId ? { requestId } : {}),
+      // The database a repository is already synced with, for a person who may open it (#1184).
+      ...(e instanceof RepositoryTaken ? e.extra : {}),
     },
     { status },
   );

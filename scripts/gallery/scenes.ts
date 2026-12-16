@@ -50,6 +50,44 @@ async function studyDeck(ctx: SceneContext, title: string, settings: Record<stri
   await ctx.command({ action: "study.settings", pageId: db, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, ...settings } });
   return db;
 }
+// The issue sync example (#1184): one connection to acme/web (no request
+// leaves the server until a sync runs) and one database mapped to it. A
+// repository feeds one database only, so every variant reuses the first.
+async function issueSyncExample(ctx: SceneContext): Promise<string> {
+  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string }[] }[] };
+  const overview = async () => (await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json()) as Overview;
+  const find = async () => (await overview()).connections?.find((c) => c.provider === "github" && c.repo === "acme/web");
+  let connection = await find();
+  if (!connection) {
+    await ctx.command({ action: "issueSync.connect", workspaceId: ctx.ids.workspaceId, provider: "github", repo: "acme/web", token: "gallery-example-token" }).catch(() => {});
+    connection = await find();
+  }
+  if (!connection) throw new Error("issue sync: no connection");
+  if (connection.databases[0]) return connection.databases[0].pageId;
+  const db = await ctx.fixture({ kind: "database", title: "Bug tracker" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Title", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["Open", "In progress", "In review", "Done", "Closed"] },
+      { id: "notes", name: "Notes", type: "text" },
+    ],
+    views: database.views,
+  });
+  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, comments: { pull: true, push: false } };
+  try {
+    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repo: "acme/web", config });
+  } catch {
+    // Another variant mapped the repository first: use its database.
+    const other = (await find())?.databases[0]?.pageId;
+    if (other) return other;
+    throw new Error("issue sync: mapping failed");
+  }
+  return db;
+}
 // An image occlusion deck (phase 6): one record whose document has a
 // diagram with five masks – two of them grouped, three labelled.
 async function occlusionDeck(ctx: SceneContext, title: string) {
@@ -2050,6 +2088,22 @@ const databaseScenes: Scene[] = [
       await button(page, "More tools").first().click();
       await page.getByRole("menuitem", { name: "Calendar sync" }).click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // A database's issue sync (#1184), opened by its address
+  // ("&issueSync=1"): connected to a GitHub repository, a status whose
+  // open/closed is suggested, and five issue fields without a property
+  // ("Eigenschaft anlegen", "Alle fehlenden anlegen (5)").
+  {
+    id: "database-issue-sync",
+    group: "Databases",
+    title: "Issue sync settings",
+    covers: ["components/issue-sync-database.tsx", "lib/issue-sync-mapping.ts"],
+    steps: async (page, ctx) => {
+      const db = await issueSyncExample(ctx);
+      await ctx.open(`#page=${db}&issueSync=1`);
+      await page.getByRole("dialog").last().waitFor();
+      await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
     },
   },
   // "Kalender verbinden" as steps (components/calendar-wizard.tsx), from the

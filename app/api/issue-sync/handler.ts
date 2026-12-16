@@ -5,7 +5,7 @@ import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { withIdempotency } from "@/lib/idempotency";
-import { issueLinkOf, issueSyncDatabase, issueSyncOverview, runIssueSync, testIssueConnection } from "@/lib/issue-sync";
+import { createIssueSyncFields, issueLinkOf, issueSyncDatabase, issueSyncLabels, issueSyncOverview, runIssueSync, testIssueConnection } from "@/lib/issue-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +40,10 @@ export const GET = withRequestLocale(async (req: Request) => {
 });
 
 // { op: "test", workspaceId, provider, baseUrl, repo, token?, id? } checks
-// a connection with one API call; { op: "run", pageId } syncs a database now.
+// a connection with one API call; { op: "run", pageId } syncs a database now;
+// { op: "labels", pageId, connectionId, repo? } lists the repository's labels
+// and { op: "createFields", pageId, connectionId?, repo?, fields, names?,
+// states? } creates properties for unmapped issue fields (#1184).
 export const POST = withRequestLocale(
   withIdempotency(async (req: Request) => {
     try {
@@ -48,8 +51,10 @@ export const POST = withRequestLocale(
       const user = await requireUser();
       if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
       const text = await readTextLimited(req, 20_000);
-      const body = z.object({ op: z.enum(["test", "run"]) }).passthrough().parse(JSON.parse(text || "{}"));
+      const body = z.object({ op: z.enum(["test", "run", "labels", "createFields"]) }).passthrough().parse(JSON.parse(text || "{}"));
       if (body.op === "test") return NextResponse.json(await testIssueConnection(user, body));
+      if (body.op === "labels") return NextResponse.json(await issueSyncLabels(user, body));
+      if (body.op === "createFields") return NextResponse.json(await createIssueSyncFields(user, body));
       return NextResponse.json(await runIssueSync(user, z.uuid().parse(body.pageId)));
     } catch (e) {
       return failure(e);
