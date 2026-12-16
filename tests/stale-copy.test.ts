@@ -88,6 +88,9 @@ type PageOptions = {
   app?: { platform: string; version: string; openProfileSwitcher?: () => void; openProfiles?: () => void } | null;
   agent?: string;
 };
+type Timer = { (): void; ms: number };
+// What the page's history keeps: the router's tree, or nothing.
+type HistoryState = { tree: number } | null;
 type PageEvent = { target?: Partial<Element>; error?: Error; reason?: { name: string }; persisted?: boolean };
 
 function page({
@@ -113,7 +116,8 @@ function page({
   const desktopCleared: number[] = [];
   const listeners = new Map<string, ((event: PageEvent) => void)[]>();
   // Flush short timers automatically. Advance to the boot deadline explicitly.
-  const timers = new Map<() => void, number>();
+  // Oldest first, so a test can run one at a time (timers.shift()?.()).
+  const timers: Timer[] = [];
   const stored = new Map<string, string>();
   if (lastHeal !== null) stored.set(HEAL_KEY, String(lastHeal));
   const posted: unknown[] = [];
@@ -135,10 +139,14 @@ function page({
   const window = {
     addEventListener: (type: string, listener: (event: PageEvent) => void) => listeners.set(type, [...(listeners.get(type) || []), listener]),
     setTimeout: (callback: () => void, ms = 0) => {
-      timers.set(callback, ms);
-      return callback;
+      const timer = Object.assign(() => callback(), { ms });
+      timers.push(timer);
+      return timer;
     },
-    clearTimeout: (callback: () => void) => timers.delete(callback),
+    clearTimeout: (timer: Timer) => {
+      const at = timers.indexOf(timer);
+      if (at >= 0) timers.splice(at, 1);
+    },
     MutationObserver: class {
       constructor(private notify: () => void) {}
       observe(target: Element, options: MutationObserverInit) {
@@ -158,7 +166,12 @@ function page({
       replace: (to: string) => replaced.push(to),
       assign: (to: string) => assigned.push(to),
     },
-    history: { state: { tree: 1 }, replaceState: (_: { tree: number }, __: string, to: string) => (state.url = new URL(to, ORIGIN).href) },
+    history: {
+      state: { tree: 1 },
+      replaceState: (_: HistoryState, __: string, to: string) => {
+        state.url = new URL(to, ORIGIN).href;
+      },
+    },
     sessionStorage: {
       getItem: (key: string) => {
         if (!storage) throw new Error("blocked");
@@ -220,12 +233,17 @@ function page({
   const flush = async (through = 4999) => {
     for (let round = 0; round < 5; round++) {
       await tick();
-      // Let fetch settle before firing timeouts scheduled by these callbacks.
-      const pending = [...timers];
-      for (const [callback, ms] of pending) {
-        if (ms > through) continue;
-        timers.delete(callback);
-        callback();
+      // Short timers run until none is left, those they schedule too.
+      let next = timers.find((timer) => timer.ms < 5000 && timer.ms <= through);
+      while (next) {
+        timers.splice(timers.indexOf(next), 1);
+        next();
+        next = timers.find((timer) => timer.ms < 5000 && timer.ms <= through);
+      }
+      // Let fetch settle before firing longer timeouts scheduled by these callbacks.
+      for (const timer of timers.filter((timer) => timer.ms <= through)) {
+        timers.splice(timers.indexOf(timer), 1);
+        timer();
       }
     }
     await tick();
@@ -344,7 +362,7 @@ test("a working page asks nobody and drops the reload's mark from its address", 
 // replaceState in place), so it does not come back.
 test("the reload's mark goes after Next.js has written its first address", async () => {
   const p = page({ url: `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x` });
-  const history = p.window.history as { replaceState: (data: unknown, unused: string, to: string) => void };
+  const history = p.window.history;
   const native = history.replaceState;
   p.fire("load");
   // A few checks before Next.js has hydrated: the mark stays for now.
@@ -355,7 +373,7 @@ test("the reload's mark goes after Next.js has written its first address", async
   assert.equal(p.state.url, `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x`);
   // Next.js starts: the address it was loaded with, then its own replaceState.
   native(null, "", `${ORIGIN}/?w=1&${FRESH_PARAM}=123#page=x`);
-  const calls: unknown[] = [];
+  const calls: HistoryState[] = [];
   history.replaceState = (data, unused, to) => (calls.push(data), native(data, unused, to));
   await p.flush();
   assert.equal(p.state.url, `${ORIGIN}/?w=1#page=x`);

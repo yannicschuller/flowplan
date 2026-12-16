@@ -89354,6 +89354,24 @@
         "tests/text-diff.test.ts"
       ],
       "note": "Strict lint: the comparison result is checked with instanceof Object instead of typeof === \"object\"."
+    },
+    {
+      "from": "modules/platform/stale-copy.ts",
+      "names": [
+        "selfHealScript"
+      ],
+      "to": [
+        "modules/platform/stale-copy.ts"
+      ],
+      "note": "Upstream #1214 (a4c83ac4): the reload's mark leaves the address once Next.js has hydrated. Ported as unmark(): on a Next.js page (window.next, no data-flowplan-runtime) it waits up to 10 s for Next.js's own history.replaceState and strips the mark through it with a null state, as upstream. A Start page (data-flowplan-runtime=\"tanstack\", the fork's runtime) keeps the fork's rule: the mark goes right when data-flowplan-ready is set, through the native replaceState with the current history.state."
+    },
+    {
+      "from": "tests/stale-copy.test.ts",
+      "names": [],
+      "to": [
+        "tests/stale-copy.test.ts"
+      ],
+      "note": "Upstream #1214 test runs unchanged except its `as` cast on p.window.history: the stand-in history's replaceState takes a typed HistoryState ({ tree } or null), so the test reads p.window.history directly and records HistoryState calls (strict lint: require-safety-comment-for-type-assertion, no-unknown-parameters). The stand-in timers are an oldest-first array of callable timers with their ms (upstream's test calls timers.shift()?.()); flush runs short timers (under 5 s and within `through`) until none is left, those they schedule too, as upstream did, then fires longer ones up to `through` from a snapshot so fetch settles first."
     }
   ]
 }
