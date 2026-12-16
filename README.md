@@ -604,6 +604,7 @@ Flowplan speaks German and English natively; every other language is a JSON cata
 | 🇩🇪 Deutsch (in the code) | `de` | 19,709 / 19,709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
 | 🇬🇧 English (in the code) | `en` | 19,709 / 19,709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
 | 🇺🇸 English (US) (in the code) | `en-US` | 19,709 / 19,709 | ![100 %](https://img.shields.io/badge/100%25-2ea44f?style=flat-square) |
+| 🇪🇸 Español | `es` | 19,708 / 19,709 | [![Español](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=es)](https://translate.flowplan.org/c/flowplan-web/es) |
 | 🇫🇷 Français | `fr` | 19,660 / 19,709 | [![Français](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=fr)](https://translate.flowplan.org/c/flowplan-web/fr) |
 | 🇵🇱 Polski | `pl` | 19,660 / 19,709 | [![Polski](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pl)](https://translate.flowplan.org/c/flowplan-web/pl) |
 | 🇵🇹 Português | `pt` | 19,660 / 19,709 | [![Português](https://translate.flowplan.org/api/badge?component=flowplan-web&lang=pt)](https://translate.flowplan.org/c/flowplan-web/pt) |
