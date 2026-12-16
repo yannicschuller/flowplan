@@ -144,6 +144,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-15: My tasks' assign chip and the record bell (#1131, #1132) and renaming files (#1138) on every signed-in page put the workflow page at 1202.1 KB, 0.1 KB over its budget (measured 1177.8 on 2026-12-12) – no library slipped in: measured workflow 1202.1 KB.
 // 2026-12-15: the shared date picker (#1137: components/calendar-grid.tsx, date-picker.tsx, lib/date-grid.ts, about 3 KB on every signed-in page) – no library slipped in; the workflow page was already within 1 KB of its budget on main (1199.3 at 505479f9): measured workflow 1202.2 KB.
 // 2026-12-15: renaming uploaded files (#1138: lib/file-rename.ts, the rename prompt and inline field) and the shared date picker (#1137) together on main – no library slipped in: measured document 1477.5, settings section 1064.5 KB.
+// 2026-12-16: Spanish (#1244: the language list), chat webhooks (#1234: the channel settings' Webhooks section and the webhook message look), the desktop notification test (#1241) and the sharing overview (#1232: its settings entry; the overview itself loads when it opens) – no library slipped in, the growth is spread over these features: measured document 1486.0, database 1163.3, workflow 1214.8, home 954.6, settings 989.2, settings section 1072.2, instance 988.6, monitoring 1006.8, push status 997.7 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -166,7 +167,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 const PAGES = [
   { path: "/login", measuredKb: 267.9 },
   { path: "/register", measuredKb: 267.9 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1477.5 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1486.0 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -192,7 +193,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1140.1 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1163.3 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -202,21 +203,21 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1202.2, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1214.8, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, measuredKb: 939.5, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 973.6, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1064.5, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 954.6, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 989.2, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 973.0, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 988.6, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 991.2, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1006.8, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 982.1, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 997.7, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 // Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
