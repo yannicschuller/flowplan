@@ -753,6 +753,20 @@ test("calendar and meeting now: events of the chosen views, the meeting note on 
   assert.equal(again.existing, true);
   // A viewer cannot create one.
   await assert.rejects(act(V, { action: "meeting.note", pageId: cal, rowId: meeting.now.rowId, date: meeting.now.date, start: meeting.now.start }), (e: { status: number }) => e.status === 404);
+
+  // #1156: while the person's timer runs on the entry, the timer takes its
+  // place – no second Live Activity / ongoing notification for it. Someone
+  // else's timer and a stopped one change nothing; "next" stays.
+  const timer = id();
+  await run(`INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end") VALUES(?,?,?,?,?,?,NULL)`, id(), cal, meeting.now.rowId, "spent", E.id, MID - 60_000);
+  assert.equal((await one_(O, "meeting", { sources }, MID)).now.title, "Standup");
+  await run(`INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end") VALUES(?,?,?,?,?,?,NULL)`, timer, cal, meeting.now.rowId, "spent", O.id, MID - 60_000);
+  const timing = await one_(O, "meeting", { sources }, MID);
+  assert.equal(timing.now, null);
+  assert.equal(timing.next.title, "Review");
+  await run(`UPDATE time_entries SET "end"=? WHERE id=?`, MID, timer);
+  assert.equal((await one_(O, "meeting", { sources }, MID)).now.title, "Standup");
+  await run("DELETE FROM time_entries WHERE row_id=?", meeting.now.rowId);
 });
 
 test("meetingLike: timed entries within one day of the person's time zone (#1124)", () => {
