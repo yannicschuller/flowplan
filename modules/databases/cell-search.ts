@@ -245,7 +245,8 @@ async function sync(pageId: string): Promise<FieldKeys | null> {
   const stored = page?.kind === "database" ? await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId) : null;
   // Never the cells of an encrypted database (modules/auth/e2ee-server.ts).
   if (!page || !stored || (await isEncryptedPage(page))) {
-    if (await readState(pageId)) await removeCellSearch([pageId]);
+    // Also when its state no longer parses: the entries go either way.
+    await removeCellSearch([pageId]);
     return null;
   }
   const fields = storedFieldsSchema.parse(JSON.parse(stored.fields || "[]"));
@@ -377,7 +378,8 @@ export async function searchCells(
     try {
       names = z.array(z.string()).parse(JSON.parse(hit.fields));
     } catch {
-      continue;
+      // A damaged entry: the search over the records answers instead.
+      return null;
     }
     const texts = hit.text.split(SEP);
     if (names.some((id, i) => counts(id) && texts[i]?.includes(q))) ids.add(hit.row_id);
