@@ -12,6 +12,14 @@ The Docker image ships the draw.io web app, the diagram editor of Flowplan's dra
 
 draw.io bundles further open-source components under their own licences, whose notices ship with it unchanged, among them: mxGraph (Apache-2.0), MathJax (Apache-2.0), DOMPurify (Apache-2.0 or MPL-2.0), pako (MIT and Zlib), JSZip (MIT or GPL-3.0), Rough.js (MIT), Mermaid (MIT), Eclipse Layout Kernel (EPL-2.0), jQuery (MIT) and libavoid-js (LGPL-2.1, `js/libavoid-js/LICENSE`, loaded as its own file so that it can be replaced). The icon and stencil libraries (`img/`, `shapes/`, `stencils/`) come with draw.io's own terms (`LICENSE` in each folder), which restrict their use in Atlassian products only; diagrams made with them are not restricted.
 
+## Noto Sans CJK (PDF files)
+
+The Docker image ships four fonts of Noto Sans CJK for the PDF files the server makes (#1207, `lib/workers/typst-child.mjs`): NotoSansSC-Regular, NotoSansSC-Bold, NotoSansTC-Regular and NotoSansTC-Bold, the region-specific subset OTFs of the release `Sans2.004`. They are not part of this repository: the Dockerfile (stage `cjkfonts`) downloads `18_NotoSansSC.zip` and `19_NotoSansTC.zip` from <https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004>, checks the archives and the four fonts by their SHA-256 and puts them, unchanged, with their licence into `vendor/fonts/noto-cjk`.
+
+- Project: Noto CJK, <https://github.com/notofonts/noto-cjk>
+- Copyright 2014-2021 Adobe (http://www.adobe.com/). Noto is a trademark of Google Inc.
+- Licence: SIL Open Font License, Version 1.1 – the full text is in [`licenses/noto-cjk-LICENSE.txt`](licenses/noto-cjk-LICENSE.txt) and in the shipped copy (`vendor/fonts/noto-cjk/LICENSE`).
+
 ## SheetJS Community Edition
 
 The server reads Apple Numbers files (`.numbers`, #790) with SheetJS CE (the npm package `xlsx`), only in `lib/sheet-numbers.ts`. Current versions are not on the npm registry (its `xlsx` 0.18.5 is outdated), so `package.json` installs version 0.20.3 from SheetJS's own CDN (`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`), pinned by its integrity hash in `package-lock.json`. It ships unchanged in the server's `node_modules` and never reaches the browser.

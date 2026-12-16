@@ -7976,6 +7976,56 @@ export class FlowplanClient {
     return this.request("POST", `/api/export/pdf-file`, { json: body }, options);
   }
 
+  /** Make a PDF and store it as a file — The PDF of POST /api/export/pdf-file – the same selection (`pageId`, `spaceId`, `children`, `rowId`, `rowIds`, `viewId`, `query`), print options (`print`) and PDF templates (`templateId`), with what you may read – stored in Flowplan instead of downloaded. `saveTo.pageId` with `saveTo.rowId`: into a Files property of that record (`saveTo.fieldId`, else the only Files property you may change; `replace: true` replaces its files instead of adding); `saveTo.pageId` alone: as a file block at the end of that document. Written as you, through the same checks as the app (row and property rights, locks, upload quota and your storage); encrypted spaces are refused. `fileName` names the file (`.pdf` is added); default: the title. Write tokens only. Send an `Idempotency-Key`: a retry stores nothing twice. The limits of the PDF export apply (413, 429 while two of your exports run, 503 when the server is busy). (POST /api/pdf-files) */
+  async savePdfFile(body: {
+    pageId?: string;
+    spaceId?: string;
+    children?: boolean;
+    rowId?: string;
+    rowIds?: string[];
+    viewId?: string;
+    query?: string;
+    /** Print options, as `print` of GET /api/export/pdf-file */
+    print?: Record<string, unknown>;
+    /** A PDF template instead of the standard layout */
+    templateId?: string;
+    saveTo: {
+      /** The database of the record, or a document */
+      pageId: string;
+      rowId?: string;
+      /** A Files property of the database */
+      fieldId?: string;
+      replace?: boolean;
+    };
+    fileName?: string;
+  }, options?: RequestOptions): Promise<{
+    file: {
+      id: string;
+      /** `/api/files/{id}` */
+      url: string;
+      name: string;
+      size: number;
+      pages: number;
+    };
+    pageId: string;
+    rowId: string | null;
+    fieldId: string | null;
+  }> {
+    return this.json<{
+    file: {
+      id: string;
+      /** `/api/files/{id}` */
+      url: string;
+      name: string;
+      size: number;
+      pages: number;
+    };
+    pageId: string;
+    rowId: string | null;
+    fieldId: string | null;
+  }>("POST", `/api/pdf-files`, { json: body, idempotent: true }, options);
+  }
+
   /** Preview a PDF template — Compiles a draft Typst source (`source`) with sample data made from the database's properties (or the workspace's), or with a real page (`pageId`) or record (`rowId`) read with your rights. Only for people who may change templates there (owners for the workspace, editors of the database). 20 seconds, 30 previews per minute. A source that does not compile answers 422 with `diagnostics`: line and column in the template, the message. (POST /api/pdf-templates/preview) */
   async pdfTemplatePreview(body: {
     workspaceId?: string;

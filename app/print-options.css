@@ -279,14 +279,19 @@
 .pdf-template-check input {
   width: auto;
 }
-.pdf-template-source {
+/* Code as in the other code fields: monospace at 13px (also on phones,
+   where modal fields get 16px), lines kept whole with a horizontal scroll. */
+.pdf-template-editor textarea.pdf-template-source {
   min-height: 320px;
   width: 100%;
   resize: vertical;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
   tab-size: 2;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
 }
 .pdf-template-errors {
   margin: 0;
@@ -320,8 +325,20 @@
   background: #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
 }
+/* The switch between source and preview: only where they stack. */
+.pdf-template-panes {
+  display: none;
+}
 @media (max-width: 900px) {
   .pdf-template-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .pdf-template-panes {
+    display: inline-flex;
+    margin-bottom: 12px;
+  }
+  .pdf-template-layout[data-pane="source"] > .pdf-template-preview,
+  .pdf-template-layout[data-pane="preview"] > .pdf-template-form {
+    display: none;
   }
 }
