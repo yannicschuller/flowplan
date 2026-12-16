@@ -61,6 +61,7 @@ export function envLimits(env: Record<string, string | undefined> = process.env)
     foreachMax: limit(LIMITS.foreachMax),
     aiTokensPerDay: limit(LIMITS.aiTokensPerDay),
     mailsPerDay: limit(LIMITS.mailsPerDay),
+    pdfsPerHour: limit(LIMITS.pdfsPerHour),
     runDays: limit(LIMITS.runDays),
     maxWaitDays: limit(LIMITS.maxWaitDays),
     activePerWorkspace: limit(LIMITS.activePerWorkspace),

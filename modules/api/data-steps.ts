@@ -37,6 +37,8 @@ import "@/modules/workflows/nodes/index";
 import "./space-content-steps";
 // The journal steps register from the import-export module (modules/import-export/nodes/journal.ts).
 import "@/modules/import-export/nodes/journal";
+// The PDF export of the step "PDF erzeugen" (modules/workflows/pdf-port.ts).
+import "@/modules/import-export/workflow-pdf";
 // The chat part of the workspace archive export registers from the chat module (modules/import-export/archive-chat.ts).
 import "@/modules/chat/chat-archive";
 // The chat's conversations as the context of a call, what calls ask of the chat and where their recordings go (modules/chat/chat-registrations.ts).

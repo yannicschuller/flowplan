@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createdResult } from "../helpers/created-result";
 
 // "PDF erzeugen" (#1207) in the workflow editor: added from the palette
 // behind a record trigger, the settings of the chosen source and target
@@ -9,24 +10,23 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function open(page: Page, id: string) {
   await page.goto(`/#page=${id}`);
-  const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-  await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
+  const welcome = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
+  if (await welcome.waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
 }
 
 test("the PDF node: added from the palette, its settings follow source and target, saved with the draft", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const where = { workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id };
-  const db = (await command({ action: "page.create", ...where, title: "Rechnungen PDF", kind: "database" })).id as string;
+  const db = createdResult(await command({ action: "page.create", ...where, title: "Rechnungen PDF", kind: "database" })).id;
   const state = await (await page.request.get(`/api/pages/${db}`)).json();
   await command({
     action: "database.update",
@@ -35,7 +35,7 @@ test("the PDF node: added from the palette, its settings follow source and targe
     fields: [...state.database.fields, { id: "belege", name: "Belege", type: "files" }],
     views: state.database.views,
   });
-  const workflow = (await command({ action: "page.create", ...where, title: "Rechnung als PDF", kind: "workflow" })).id as string;
+  const workflow = createdResult(await command({ action: "page.create", ...where, title: "Rechnung als PDF", kind: "workflow" })).id;
   const start = { id: "n_start001", type: "trigger.record.created", typeVersion: 1, label: "Neu", note: "", position: { x: 0, y: 0 }, disabled: false, config: { database: db, includeForm: true } };
   await command({ action: "workflow.draft", pageId: workflow, graph: { nodes: [start], edges: [] } });
   await open(page, workflow);

@@ -10,6 +10,7 @@ import { and, eq, notExists, sql } from "drizzle-orm";
 import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { inboundAddressesTable } from "@/modules/platform/db-schema/inbound-addresses";
+import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { membersTable } from "@/modules/platform/db-schema/members";
 import { rowTemplatesTable } from "@/modules/platform/db-schema/row-templates";
 import { workspaceGuestsTable } from "@/modules/platform/db-schema/workspace-guests";
@@ -29,6 +30,7 @@ import { resolveAi } from "@/modules/ai/resolve";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
 import { titlePatternProblems } from "./title-pattern";
 import { replyConfig } from "@/modules/databases/requester-records";
+import { workflowPdfPort } from "./pdf-port";
 
 const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -184,8 +186,7 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
         issues.push({ level: "error", code: "no_pdf_source", nodeId: n.id });
       if (source === "view" && !String(c.view || "")) issues.push({ level: "error", code: "no_pdf_view", nodeId: n.id });
       else if (source === "view" && db && UUID.test(db)) {
-        const views = JSON.parse((await one<{ views: string }>("SELECT views FROM databases WHERE page_id=?", db))?.views || "[]") as { id: string }[];
-        if (!views.some((v) => v.id === c.view)) issues.push({ level: "error", code: "unknown_view", nodeId: n.id });
+        if (!(await hasView(db, c.view))) issues.push({ level: "error", code: "unknown_view", nodeId: n.id });
       }
       if (save === "record" && source !== "record") issues.push({ level: "error", code: "pdf_save_record", nodeId: n.id });
       if (save === "record" && target && UUID.test(target)) {
@@ -194,15 +195,15 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
         if (c.field ? !files.some((f) => f.id === c.field) : files.length !== 1) issues.push({ level: "error", code: c.field ? "unknown_field" : "no_files_field", nodeId: n.id, params: { field: String(c.field || "") } });
       }
       if (save === "page") {
-        if (String(c.targetPage || "").trim()) await checkPage(n.id, c.targetPage, true);
+        if (isConfigText(c.targetPage) && c.targetPage.trim()) await checkPage(n.id, c.targetPage, true);
         else if (source !== "page") issues.push({ level: "error", code: "no_target_page", nodeId: n.id });
-        else await checkPage(n.id, c.page, true);
+        else await checkPage(n.id, String(c.page || ""), true);
       }
       const templateId = String(c.template || "");
       if (templateId) {
-        const template = UUID.test(templateId) ? await one<{ workspace_id: string; database_id: string | null }>("SELECT workspace_id,database_id FROM pdf_templates WHERE id=?", templateId) : undefined;
+        const template = UUID.test(templateId) ? await workflowPdfPort().template(templateId) : null;
         // A database's template fits only its own database's records.
-        const fits = !!template && template.workspace_id === ctx.workspaceId && (!template.database_id || (source !== "page" && (!target || template.database_id === target)));
+        const fits = !!template && template.workspaceId === ctx.workspaceId && (!template.databaseId || (source !== "page" && (!target || template.databaseId === target)));
         if (!fits) issues.push({ level: "error", code: "unknown_template", nodeId: n.id });
         if (source === "page" && c.children) issues.push({ level: "error", code: "pdf_template_children", nodeId: n.id });
       }
@@ -226,6 +227,13 @@ async function isMember(workspaceId: string, userId: string, noGuest = false): P
   const guest = notExists(orm.select({ one: sql`1` }).from(g).where(and(eq(g.workspace_id, m.workspace_id), eq(g.user_id, m.user_id))));
   const where = and(eq(m.workspace_id, workspaceId), eq(m.user_id, userId), noGuest ? guest : undefined);
   return (await orm.select({ one: sql`1` }).from(m).where(where).limit(1)).length > 0;
+}
+// Whether the database `pageId` has a view with the id `viewId`.
+const storedViews = z.array(z.looseObject({ id: z.unknown() }));
+async function hasView(pageId: string, viewId: Config[string]): Promise<boolean> {
+  const d = databasesTable;
+  const [db] = await orm.select({ views: d.views }).from(d).where(eq(d.page_id, pageId)).limit(1);
+  return storedViews.parse(JSON.parse(db?.views || "[]")).some((v) => v.id === viewId);
 }
 // Whether the record template `templateId` belongs to the database `pageId`.
 async function hasTemplate(templateId: string, pageId: string): Promise<boolean> {

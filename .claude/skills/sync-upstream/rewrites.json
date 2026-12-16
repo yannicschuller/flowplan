@@ -89949,6 +89949,131 @@
         "tests/browser/sidebar-touch-highlight.spec.ts"
       ],
       "note": "Lint: command bodies are JSON values, the swipe paces its touch moves by animation frames (nextFrame) instead of 16 ms sleeps, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions."
+    },
+    {
+      "from": "app/api/file-names/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/file-names/handler.ts",
+      "names": [
+        "(module scope)",
+        "GET"
+      ],
+      "to": [
+        "app/api/file-names/handler.ts"
+      ],
+      "note": "Use Fetch Response and Response.json for these API replies."
+    },
+    {
+      "from": "app/api/pdf-files/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "The Node host dispatches each API request dynamically without Next route options."
+    },
+    {
+      "from": "app/api/pdf-files/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/pdf-files/handler.ts"
+      ],
+      "note": "Reads its body with jsonBody(req, MAX_BODY, body), which parses it with the schema."
+    },
+    {
+      "from": "modules/import-export/pdf-files.ts",
+      "names": [
+        "pdfSelectionFields"
+      ],
+      "to": [
+        "modules/import-export/pdf-files.ts"
+      ],
+      "note": "The print options are parsedJson instead of z.unknown(), so printOptionsOf gets a JsonValue (anti-slop/no-unknown-parameters)."
+    },
+    {
+      "from": "modules/import-export/pdf-files.ts",
+      "names": [
+        "command",
+        "storePdf"
+      ],
+      "to": [
+        "modules/import-export/pdf-files.ts",
+        "modules/platform/command-runner.ts"
+      ],
+      "note": "Commands run through registeredCommandRunner() (modules/platform/command-runner.ts) instead of importing modules/api/api.ts (an upward edge); the Files property links of the row are read with the zod schema fileLinks instead of a cast and typeof filter."
+    },
+    {
+      "from": "modules/workflows/nodes/pdf.ts",
+      "names": [
+        "(module scope)",
+        "pdfFiles",
+        "Config",
+        "stepError",
+        "targetOf",
+        "printOptions",
+        "pdfCreate"
+      ],
+      "to": [
+        "modules/workflows/nodes/pdf.ts",
+        "modules/workflows/pdf-port.ts",
+        "modules/import-export/workflow-pdf.ts"
+      ],
+      "note": "workflows may not import import-export (it imports workflows back): the print presets, the template check, the target check, the file name and making plus storing the PDF come through workflowPdfPort() (modules/workflows/pdf-port.ts), which modules/import-export/workflow-pdf.ts registers. The settings are parsed with the zod schema pdfConfig instead of a cast, and the export refusals become step errors in asStep(work) instead of stepError(error: unknown)."
+    },
+    {
+      "from": "modules/workflows/actions.ts",
+      "names": [
+        "workflowResources"
+      ],
+      "to": [
+        "modules/workflows/actions.ts",
+        "modules/import-export/workflow-pdf.ts"
+      ],
+      "note": "The PDF templates and print presets of the workspace come from workflowPdfPort().resources (modules/workflows/pdf-port.ts; the query on pdf_templates is in modules/import-export/workflow-pdf.ts, its owner)."
+    },
+    {
+      "from": "modules/workflows/validate.ts",
+      "names": [
+        "validateGraph"
+      ],
+      "to": [
+        "modules/workflows/validate.ts",
+        "modules/import-export/workflow-pdf.ts"
+      ],
+      "note": "PDF erzeugen: the template comes from workflowPdfPort().template (pdf_templates belongs to import-export), the view check is the helper hasView (query builder, views read with zod), and the target pages are narrowed with isConfigText."
+    },
+    {
+      "from": "tests/workflows-pdf-node.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-pdf-node.test.ts"
+      ],
+      "note": "Use createdResult to verify a string id on page.create, row.create and space.create results; the Files property links (docsOf), the saved template, the dry run and the API answer are read with zod schemas instead of casts. no-unsafe-dictionary-type: the API request body is typed as JsonValue (modules/shared/json-value.ts) instead of unknown. no-fixed-sleep: waits for the clock to reach the next millisecond (nextMillisecond) instead of 5 ms pauses, so a template change counts as later than the activation."
+    },
+    {
+      "from": "tests/browser/workflow-pdf.spec.ts",
+      "names": [
+        "open"
+      ],
+      "to": [
+        "tests/browser/workflow-pdf.spec.ts"
+      ],
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Branch on the optional three-second welcome wait so Escape runs only when the dialog appears and keyboard failures still fail the test. Drops its test.setTimeout (anti-slop/no-flake-masking), as the other workflow editor specs did."
     }
   ]
 }

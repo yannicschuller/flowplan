@@ -21,6 +21,8 @@ import "@/modules/workflows/nodes/index";
 import "../space-content-steps";
 // The journal steps register from the import-export module (modules/import-export/nodes/journal.ts).
 import "@/modules/import-export/nodes/journal";
+// The PDF export of the step "PDF erzeugen" (modules/workflows/pdf-port.ts).
+import "@/modules/import-export/workflow-pdf";
 // The command runner the task actions of the database rules write
 // through (modules/workflows/command-runner.ts) when a job's record
 // write runs a rule inline in this thread; worker threads never load
