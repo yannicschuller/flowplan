@@ -59,7 +59,7 @@ export type TypstContext = {
 // variation selector): no font of the PDF has them, so they are left out
 // rather than shown as empty boxes. Older symbols (© ™ ★ ☑ ↩) stay; the
 // fonts have most of them.
-const PICTOGRAPHS = /[\u{1F000}-\u{1FAFF}\u200D\uFE0F]/gu;
+const PICTOGRAPHS = /[\u{1F000}-\u{1FAFF}]|\u200D|\uFE0F/gu;
 export const plainText = (text: string) => text.replace(PICTOGRAPHS, "");
 // A Typst string literal (`literal`: as it is, for texts of Flowplan's own).
 const literal = (text: string) => `"${text.replace(/\r\n?/g, "\n").replace(new RegExp(String.raw`[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]`, "g"), "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t")}"`;

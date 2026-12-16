@@ -88963,6 +88963,16 @@
         "tests/browser/table-freeze-pages.spec.ts"
       ],
       "note": "Strict lint (upstream 6646aa83): the command payload is Record<string, JsonValue | undefined>, the stored database and the page id are parsed with zod, body zoom is set without a cast, and the two raised test timeouts are dropped (anti-slop/no-flake-masking)."
+    },
+    {
+      "from": "modules/import-export/export-typst.ts",
+      "names": [
+        "PICTOGRAPHS"
+      ],
+      "to": [
+        "modules/import-export/export-typst.ts"
+      ],
+      "note": "eslint/no-misleading-character-class: the joiner (U+200D) and the emoji variation selector (U+FE0F) are alternatives outside the character class, the same code points (tests/typst-plain-text.test.ts)."
     }
   ]
 }
