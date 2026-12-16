@@ -29,6 +29,7 @@ Ein Rechtsklick auf die Überschrift einer Spalte in der Tabelle (auf Touchscree
 
 - **Eigenschaft bearbeiten** – wie ein Klick auf die Überschrift.
 - **Aufsteigend sortieren**, **Absteigend sortieren** – die Spalte wird die erste Sortierung der Ansicht, weitere bleiben dahinter.
+- **Spalte fixieren** / **Fixierung lösen** {since=0.15.0} – hält sie links fest ([Tabelle](/views#tabelle)).
 - **Spalte ausblenden** – wie unter **Ansicht konfigurieren**; die Titelspalte bleibt immer.
 - **Breite an Inhalt anpassen** – so breit wie die Überschrift und die gerade angezeigten Zellen (zwischen 80 und 800 px). Ein Doppelklick auf den Rand der Spalte tut dasselbe. **Alle Spalten anpassen** macht es für alle sichtbaren Spalten.
 

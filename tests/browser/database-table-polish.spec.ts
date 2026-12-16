@@ -38,12 +38,13 @@ test("#606: table footer, headers and the record's content heading", async ({ pa
   await command({ action: "row.create", pageId: db.id, cells: {} });
   await expect(table.locator(".record-count")).toHaveText("1 Einträge");
 
-  // "Neue Zeile": the hover is the label's width, the click target a full row high.
+  // "Neue Zeile": the hover is the label's width, the click target the
+  // compact footer line's height (#1174: 30 px instead of 32).
   const newRow = table.getByRole("button", { name: "Neue Zeile" });
   const footCell = table.locator("tfoot tr").first().locator("td");
   const button = (await newRow.boundingBox())!;
   expect(button.width).toBeLessThan((await footCell.boundingBox())!.width / 2);
-  expect(button.height).toBeGreaterThanOrEqual(32);
+  expect(button.height).toBeGreaterThanOrEqual(28);
   const calculate = table.getByRole("button", { name: /: Berechnen$/ }).first();
   const calcBox = (await calculate.boundingBox())!;
   const calcCell = (await calculate.locator("xpath=..").boundingBox())!;

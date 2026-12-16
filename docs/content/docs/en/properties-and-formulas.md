@@ -29,8 +29,9 @@ Right-click the header of a column in a table (on touch screens hold it briefly 
 
 - **Edit property** – like a click on the header.
 - **Sort ascending**, **Sort descending** – the column becomes the view's first sort, other sorts stay after it.
+- **Freeze column** / **Unfreeze column** {since=0.15.0} – keeps it at the left ([Table](/views#table)).
 - **Hide column** – as under **Configure view**; the title column always stays.
-- **Fit width to content** – as wide as the header and the cells shown right now (between 80 and 800 px). Double-clicking the column's edge does the same. **Fit all columns** does it for every visible column.
+- **Fit width to content** – as wide as the header and the cells shown right now (between 80 and 800 px). So does double-clicking its edge. **Fit all columns** fits every visible one.
 
 What you may not change is left out: sorting, hiding and widths only for whoever may change the view; **Edit property** not in linked databases, whose properties are edited in the source database.
 
