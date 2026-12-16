@@ -56,11 +56,12 @@ export async function redeemDesktopCode(code: Parameters<typeof desktopCode.safe
   // Single use, whatever the outcome.
   await orm.delete(c).where(eq(c.id, hash(parsedCode.data)));
   if (row.expires < Date.now()) return null;
-  const { challenge, groups, authenticatedAt } = JSON.parse(row.challenge) as { challenge: string; groups: string[]; authenticatedAt?: number | null };
+  const { challenge, groups, authenticatedAt } = z.object({ challenge: z.string(), groups: z.array(z.string()), authenticatedAt: z.number().nullish() }).parse(JSON.parse(row.challenge));
   const expected = Buffer.from(challenge);
   const actual = Buffer.from(createHash("sha256").update(parsedVerifier.data).digest("base64url"));
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-  return { userId: row.user_id as string, groups, authenticatedAt: authenticatedAt ?? null };
+  if (!row.user_id) return null;
+  return { userId: row.user_id, groups, authenticatedAt: authenticatedAt ?? null };
 }
 
 const escape = (value: string) =>

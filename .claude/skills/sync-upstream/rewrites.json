@@ -82571,6 +82571,102 @@
         "modules/appearance/workspace-theme.ts"
       ],
       "note": "The fork updates workspace-theme to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/auth/api-tokens.ts",
+      "names": [
+        "listApiTokens"
+      ],
+      "to": [
+        "modules/auth/api-tokens.ts"
+      ],
+      "note": "The fork updates api-tokens to validate values before consuming them."
+    },
+    {
+      "from": "modules/auth/auth.ts",
+      "names": [
+        "identityFromToken",
+        "createSession"
+      ],
+      "to": [
+        "modules/auth/auth.ts"
+      ],
+      "note": "The fork updates auth to validate values before consuming them."
+    },
+    {
+      "from": "modules/auth/desktop-sign-in.ts",
+      "names": [
+        "redeemDesktopCode"
+      ],
+      "to": [
+        "modules/auth/desktop-sign-in.ts"
+      ],
+      "note": "The fork updates desktop-sign-in to validate values before consuming them."
+    },
+    {
+      "from": "modules/auth/e2ee.ts",
+      "names": [
+        "buffer"
+      ],
+      "to": [
+        "modules/auth/e2ee.ts"
+      ],
+      "note": "The fork updates e2ee to narrow DOM elements and event targets and check declared types at their source."
+    },
+    {
+      "from": "modules/auth/email-change.ts",
+      "names": [
+        "pendingEmailChange",
+        "confirmEmailChange"
+      ],
+      "to": [
+        "modules/auth/email-change.ts"
+      ],
+      "note": "The fork updates email-change to check declared types at their source."
+    },
+    {
+      "from": "modules/auth/local-auth.ts",
+      "names": [
+        "credential",
+        "registrationCredential",
+        "authenticationCredential",
+        "finishPasskeyRegistration",
+        "verifyAssertion"
+      ],
+      "to": [
+        "modules/auth/local-auth.ts"
+      ],
+      "note": "The fork updates local-auth to validate values before consuming them."
+    },
+    {
+      "from": "modules/auth/ui/login.tsx",
+      "names": [
+        "Login"
+      ],
+      "to": [
+        "modules/auth/ui/login.tsx"
+      ],
+      "note": "The fork updates login to validate values before consuming them."
+    },
+    {
+      "from": "modules/auth/ui/login.tsx",
+      "names": [
+        "Login"
+      ],
+      "to": [
+        "modules/auth/ui/login.tsx"
+      ],
+      "note": "Distinguish a 401 from the desktop passkey window using the actual status property, including when a non-Error value is thrown."
+    },
+    {
+      "from": "modules/auth/local-auth.ts",
+      "names": [
+        "authenticationCredential"
+      ],
+      "to": [
+        "modules/auth/local-auth.ts"
+      ],
+      "note": "Accept null user handles in authenticators’ JSON and pass the optional handle to SimpleWebAuthn."
     }
   ]
 }

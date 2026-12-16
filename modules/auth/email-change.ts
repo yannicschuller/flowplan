@@ -70,8 +70,8 @@ export async function pendingEmailChange(userId: string, now = Date.now()): Prom
     .select({ email: at.email, expires: at.expires })
     .from(at)
     .where(and(eq(at.user_id, userId), eq(at.kind, "email-change"), gte(at.expires, now)))
-    .limit(1)) as { email: string; expires: number }[];
-  return row ? { email: row.email, expires: Number(row.expires) } : null;
+    .limit(1));
+  return row?.email ? { email: row.email, expires: Number(row.expires) } : null;
 }
 // What the profile shows: whether the address can be changed here, and how.
 export async function emailChangeStatus(userId: string) {
@@ -230,8 +230,8 @@ export async function confirmEmailChange(token: Parameters<typeof linkToken.safe
     .select({ user_id: at.user_id, email: at.email, expires: at.expires })
     .from(at)
     .where(and(eq(at.id, hash(link.data)), eq(at.kind, "email-change")))
-    .limit(1)) as { user_id: string; email: string; expires: number }[];
-  if (!row || Number(row.expires) < now) throw expired;
+    .limit(1));
+  if (!row?.email || Number(row.expires) < now) throw expired;
   // Once: of two requests at the same moment, only the one that deletes it.
   if (!(await changes(orm.delete(at).where(and(eq(at.id, hash(link.data)), eq(at.kind, "email-change")))))) throw expired;
   await applyEmailChange(row.user_id, row.email, row.user_id, locale);

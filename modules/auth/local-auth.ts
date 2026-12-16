@@ -19,7 +19,6 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
   type AuthenticationResponseJSON,
-  type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { and, asc, count as countRows, eq, gte, inArray, isNull, like, lt, ne, or, sql, type AnyColumn } from "drizzle-orm";
 import { id, lockFor, one, run } from "@/modules/platform/db";
@@ -759,14 +758,28 @@ export async function passkeyRegistrationOptions(user: User, locale: Locale) {
   });
   return { options, token: await storeChallenge(options.challenge, "register", user.id) };
 }
+const credential = z.object({
+  id: z.string(), rawId: z.string(), type: z.literal("public-key"),
+  authenticatorAttachment: z.enum(["platform", "cross-platform"]).optional(),
+  clientExtensionResults: z.object({ appid: z.boolean().optional(), credProps: z.object({ rk: z.boolean().optional() }).optional(), hmacCreateSecret: z.boolean().optional() }).passthrough(),
+});
+const registrationCredential = credential.extend({ response: z.object({
+  clientDataJSON: z.string(), attestationObject: z.string(), authenticatorData: z.string().optional(),
+  transports: z.array(z.string()).optional(), publicKeyAlgorithm: z.number().optional(), publicKey: z.string().optional(),
+}) });
+const authenticationCredential = credential.extend({ response: z.object({
+  clientDataJSON: z.string(), authenticatorData: z.string(), signature: z.string(), userHandle: z.string().nullish().transform((handle) => handle ?? undefined),
+}) });
 const registrationInput = z.object({ response: z.unknown(), name: z.string().trim().max(60).optional() });
 export async function finishPasskeyRegistration(user: Pick<User, "id">, token: string | undefined, input: Parameters<typeof registrationInput.parse>[0], locale: Locale) {
   const t = tr(locale);
   const { response, name } = registrationInput.parse(input);
   const challenge = await takeChallenge(token, "register");
   if (!challenge || challenge.user_id !== user.id) throw new HttpError(400, t("Die Anfrage ist abgelaufen. Bitte erneut versuchen.", "The request has expired. Please try again."));
+  const checked = registrationCredential.safeParse(response);
+  if (!checked.success) throw new HttpError(400, t("Der Passkey konnte nicht geprüft werden.", "The passkey could not be verified."));
   const { verified, registrationInfo } = await verifyRegistrationResponse({
-    response: response as RegistrationResponseJSON,
+    response: checked.data,
     expectedChallenge: challenge.challenge,
     expectedOrigin: rp().origin,
     expectedRPID: rp().id,
@@ -906,8 +919,10 @@ async function verifyAssertion(challenge: string, response: Pick<AuthenticationR
     .where(eq(p.id, response.id))
     .limit(1);
   if (!passkey) return null;
+  const checked = authenticationCredential.safeParse(response);
+  if (!checked.success) return null;
   const result = await verifyAuthenticationResponse({
-    response: response as AuthenticationResponseJSON,
+    response: checked.data,
     expectedChallenge: challenge,
     expectedOrigin: rp().origin,
     expectedRPID: rp().id,

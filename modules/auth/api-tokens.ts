@@ -89,7 +89,7 @@ export async function listApiTokens(user: Identity) {
     .from(t)
     .where(eq(t.user_id, user.id))
     .orderBy(desc(t.created_at));
-  return rows as (Omit<(typeof rows)[number], "scope"> & { scope: ApiScope })[];
+  return rows.map((row) => ({ ...row, scope: z.enum(["read", "write", "clipper"]).parse(row.scope) }));
 }
 
 export async function revokeApiToken(user: Identity, tokenId: Parameters<typeof tokenIdInput.parse>[0]) {

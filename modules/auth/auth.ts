@@ -98,7 +98,7 @@ export async function identityFromToken(token: string, requestHeaders?: Headers)
     await orm.delete(sessionsTable).where(eq(sessionsTable.token, hash(token)));
     return null;
   }
-  const groups = JSON.parse(s.groups_json) as string[];
+  const groups = z.array(z.string()).parse(JSON.parse(s.groups_json));
   await touchSession({ token: hash(token), expires: s.expires, created_at: s.created_at_s, remember: s.remember, sso: s.sso, app: s.app, last_seen: s.last_seen, demo_until: s.demo_until }, now);
   // Active people per hour (modules/platform/metrics.ts): counted in memory, never stored.
   if (!s.demo_until) noteActive(s.id, now);
@@ -280,7 +280,7 @@ export async function createSession(
       .orderBy(desc(sql`coalesce(${st.created_at}, 0)`))
       .limit(1);
     const admin = groups.includes(adminGroup());
-    if (previous && admin !== (JSON.parse(previous.groups_json) as string[]).includes(adminGroup()))
+    if (previous && admin !== (z.array(z.string()).parse(JSON.parse(previous.groups_json))).includes(adminGroup()))
       securityEvent(admin ? "admin.granted" : "admin.revoked", { actorId: userId, headers: requestHeaders, detail: `${options.proxyUser ? "proxy" : options.sso ? "SSO" : "directory"} group at sign-in` });
   }
   await orm.insert(sessionsTable).values({

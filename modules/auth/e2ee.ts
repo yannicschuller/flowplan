@@ -29,7 +29,7 @@ const subtle = () => {
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
 const utf8 = (text: string) => encoder.encode(text);
-const buffer = (bytes: Uint8Array) => bytes as Uint8Array<ArrayBuffer>;
+const buffer = (bytes: Uint8Array) => bytes.buffer instanceof ArrayBuffer ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : new Uint8Array(bytes);
 
 export function randomBytes(length: number): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(length);

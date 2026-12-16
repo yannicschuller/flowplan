@@ -4,11 +4,11 @@
 // account sets the instance up) and asking for a password reset link.
 //
 // Configured providers come first, followed by the password form when available.
+import { z } from "zod/mini";
 import { AuthNotice, authMessage, authRefusal } from "./auth-action";
 import { useHydrated } from "@tanstack/react-router";
 import { useBrand } from "@/modules/ui/ui/brand-logo";
 import { formReturnPath, loginReturnPath } from "@/modules/ui/page-location";
-import { z } from "zod/mini";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { lazy, Suspense, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
@@ -370,8 +370,7 @@ export default function Login({
         // or failing – the browser is offered; for a passkey the instance
         // does not know (one from the app, the Keychain's is in the browser)
         // right in the error.
-        if (passkeyInApp && e == null) setPasskeyFallback("failed");
-        else if (passkeyInApp) setPasskeyFallback((e as { status?: number }).status === 401 ? "unknown" : "failed");
+        if (passkeyInApp) setPasskeyFallback(e instanceof Object && "status" in e && e.status === 401 ? "unknown" : "failed");
         throw e;
       }
     });
