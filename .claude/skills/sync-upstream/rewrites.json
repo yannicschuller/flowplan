@@ -82704,6 +82704,36 @@
         "modules/capture/requester-mail.ts"
       ],
       "note": "The fork updates requester-mail to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "modules/chat/chat-access.ts",
+      "names": [
+        "asUser",
+        "chatAccess",
+        "mayReadChannel"
+      ],
+      "to": [
+        "modules/chat/chat-access.ts"
+      ],
+      "note": "The fork updates chat-access to check declared types at their source."
+    },
+    {
+      "from": "modules/chat/chat-messages.ts",
+      "names": [],
+      "to": [
+        "modules/chat/chat-messages.ts"
+      ],
+      "note": "The fork updates chat-messages to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "modules/chat/sidebar-tabs.ts",
+      "names": [
+        "isSidebarTab"
+      ],
+      "to": [
+        "modules/chat/sidebar-tabs.ts"
+      ],
+      "note": "The fork updates sidebar-tabs to check declared types at their source."
     }
   ]
 }

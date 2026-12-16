@@ -154,7 +154,7 @@ export function mentionTotal(list: readonly { mentions: number; notify?: string 
   return list.reduce((sum, c) => sum + (c.notify === "muted" ? 0 : Math.max(0, c.mentions || 0)), 0);
 }
 
-export const isSidebarTab = (value: JsonValue | undefined): value is SidebarTab => typeof value === "string" && (SIDEBAR_TABS as readonly string[]).includes(value);
+export const isSidebarTab = (value: JsonValue | undefined): value is SidebarTab => typeof value === "string" && SIDEBAR_TABS.some((entry) => entry === value);
 // The tab in effect: the chosen one while it is shown, else Pages.
 export const currentSidebarTab = (chosen: string | null, shown: readonly SidebarTab[]): SidebarTab =>
   isSidebarTab(chosen) && shown.includes(chosen) ? chosen : "pages";

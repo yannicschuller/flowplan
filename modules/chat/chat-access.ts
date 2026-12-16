@@ -157,7 +157,7 @@ export const uuid = z.uuid();
 // Only emoji (a reaction, a channel's icon, a status, an imported reaction).
 export const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator}|\p{Emoji_Modifier}|‍|️)+$/u;
 export const userIds = (max: number) => z.array(uuid).max(max);
-export const asUser = (userId: string) => ({ id: userId }) as Identity;
+export const asUser = (userId: string) => ({ id: userId });
 // raw (every SELECT * of this file): whole rows read as ChatChannel, ChatMessageRow, Page or
 // Space reach API responses, exports and other modules; columns the generated schema lacks stay
 export const channelRow = async (channelId: string) => await one<ChatChannel>("SELECT * FROM chat_channels WHERE id=?", channelId);
@@ -206,7 +206,7 @@ const NONE: ChatAccess = { read: false, post: false, top: false, reply: false, a
 export const isMember = async (channelId: string, userId: string) =>
   (await orm.select({ x: q`1` }).from(chatMembersTable).where(and(eq(chatMembersTable.channel_id, channelId), eq(chatMembersTable.user_id, userId))).limit(1)).length > 0;
 
-export async function chatAccess(user: Identity, channel: ChatChannel): Promise<ChatAccess> {
+export async function chatAccess(user: Pick<Identity, "id" | "apiScope">, channel: ChatChannel): Promise<ChatAccess> {
   if (!(await chatRole(user, channel.workspace_id))) return NONE;
   const writes = user.apiScope !== "read";
   if (channel.kind === "direct") {
@@ -242,7 +242,7 @@ export async function chatAccess(user: Identity, channel: ChatChannel): Promise<
 }
 const isPromoted = async (channelId: string, userId: string) =>
   (await orm.select({ x: q`1` }).from(chatAdminsTable).where(and(eq(chatAdminsTable.channel_id, channelId), eq(chatAdminsTable.user_id, userId))).limit(1)).length > 0;
-export async function mayReadChannel(user: Identity, channel: ChatChannel) {
+export async function mayReadChannel(user: Pick<Identity, "id" | "apiScope">, channel: ChatChannel) {
   return (await chatAccess(user, channel)).read;
 }
 // A conversation the person may read (404 otherwise: nobody learns that a

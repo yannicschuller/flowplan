@@ -168,7 +168,7 @@ async function attachableFiles(user: Identity, channel: ChatChannel, fileIds: st
       attachable.push(fileId);
       continue;
     }
-    let file: { id: string; page_id: string };
+    let file: { id: string; page_id: string | null };
     try {
       file = await readableFile(user, fileId);
     } catch {
