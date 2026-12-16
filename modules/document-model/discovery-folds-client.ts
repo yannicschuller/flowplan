@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { z } from "zod";
 import { discoveryFoldsOf, NOTHING_FOLDED, sameFolds, type DiscoveryFold, type DiscoveryFolds } from "@/modules/shared/discovery-folds";
 
 // "Verwandte Seiten" and "Verlinkt von" folded below pages (#1201,
@@ -22,21 +23,21 @@ export function discoveryFolds(): DiscoveryFolds {
 // The first bootstrap, while rendering (no listener is told), so a folded
 // panel shows folded from the start.
 let primed = false;
-export function primeDiscoveryFolds(value: unknown) {
+export function primeDiscoveryFolds(value: z.JSONType | undefined) {
   if (primed || value === undefined) return;
   primed = true;
   current = discoveryFoldsOf(value);
 }
-export function setDiscoveryFoldsFromServer(value: unknown) {
+export function setDiscoveryFoldsFromServer(value: z.JSONType | undefined) {
   if (pending || value === undefined) return;
   primed = true;
   setCurrent(discoveryFoldsOf(value));
 }
 
-type Mutate = (body: Record<string, unknown>) => Promise<unknown>;
+type DiscoveryFoldCommand = { action: "profile.discoveryFold"; panel: DiscoveryFold; collapsed: boolean };
 // At once here, then in the account (profile.discoveryFold, all pages and
 // devices). Without a connection the choice holds in this tab.
-export async function saveDiscoveryFold(mutate: Mutate, panel: DiscoveryFold, collapsed: boolean) {
+export async function saveDiscoveryFold<Answer>(mutate: (body: DiscoveryFoldCommand) => Promise<Answer>, panel: DiscoveryFold, collapsed: boolean) {
   setCurrent({ ...current, [panel]: collapsed });
   pending++;
   try {

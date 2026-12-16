@@ -9,7 +9,7 @@ export const ISSUE_FIELDS = ["title", "body", "status", "labels", "assignee", "m
 export type IssueField = (typeof ISSUE_FIELDS)[number];
 
 // The property types the sync reads and writes per issue field.
-export const ISSUE_FIELD_TYPES: Record<IssueField, readonly FieldType[]> = {
+export const ISSUE_FIELD_TYPES = {
   title: ["text", "url", "email", "phone"],
   body: ["text"],
   status: ["select"],
@@ -18,9 +18,9 @@ export const ISSUE_FIELD_TYPES: Record<IssueField, readonly FieldType[]> = {
   milestone: ["date"],
   number: ["number", "text"],
   url: ["url", "text"],
-};
+} satisfies Record<IssueField, readonly FieldType[]>;
 // The type of a property created for a field without one.
-export const CREATE_TYPE: Record<IssueField, FieldType> = {
+export const CREATE_TYPE = {
   title: "text",
   body: "text",
   status: "select",
@@ -29,7 +29,7 @@ export const CREATE_TYPE: Record<IssueField, FieldType> = {
   milestone: "date",
   number: "number",
   url: "url",
-};
+} satisfies Record<IssueField, FieldType>;
 
 export type StatusEntry = { value: string; state: "open" | "closed"; label: string };
 

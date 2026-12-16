@@ -3691,7 +3691,7 @@ export function migratePdfTemplates(d: DatabaseSync) {
 // e-mail to the same address went out). Acknowledged ones no longer count
 // as given up; they are removed 30 days after the acknowledgement.
 export function migrateMailFailureAck(d: DatabaseSync) {
-  const columns = (d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).map((c) => c.name);
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(mail_queue)");
   if (!columns.includes("failed_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN failed_at INTEGER");
   if (!columns.includes("acked_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_at INTEGER");
   if (!columns.includes("acked_by")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_by TEXT");
@@ -3733,7 +3733,7 @@ export function migrateFileCreditLicense(d: DatabaseSync) {
 // files.former_names (#1143): the names a file had before it was renamed,
 // as a JSON list (oldest first); NULL for a file never renamed.
 export function migrateFileFormerNames(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "former_names"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(files)").includes("former_names"))
     d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
@@ -3853,7 +3853,7 @@ export function migrateRowOrder(d: DatabaseSync) {
 // "Verwandte Seiten" and "Verlinkt von" the person keeps folded below pages
 // ({ related, backlinks } as JSON; NULL: never chosen, both open).
 export function migrateDiscoveryFolds(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "discovery_folds"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("discovery_folds"))
     d.exec("ALTER TABLE users ADD COLUMN discovery_folds TEXT");
 }
 // Schema 193 – the panels below pages and records (#1015,

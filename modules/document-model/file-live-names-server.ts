@@ -52,7 +52,7 @@ export async function withLiveFileNames(html: string, options: LiveNameOptions):
   if (!html || !html.includes("/api/files/")) return html;
   const names = await renamedFiles(fileIdsIn(html), options.workspaceId);
   if (options.readable)
-    for (const id of [...names.keys()]) {
+    for (const id of names.keys()) {
       let allowed = false;
       try {
         allowed = await options.readable(id);

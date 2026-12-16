@@ -14,7 +14,9 @@
 // and the server (modules/document-model/file-live-names-server.ts: shared and published
 // pages, exports, search).
 import { Transform } from "@tiptap/pm/transform";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Attrs, Node as PMNode } from "@tiptap/pm/model";
+import { z } from "zod";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 export type FileNames = { name: string; former: string[] };
 
@@ -24,7 +26,11 @@ export const FORMER_NAMES_MAX = 20;
 // The id of an uploaded file's address (/api/files/<id>, also with the view
 // of a picture after "?"), or undefined.
 const FILE_URL = /^\/api\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:[?#].*)?$/i;
-export const liveFileId = (url: unknown) => (typeof url === "string" ? FILE_URL.exec(url)?.[1]?.toLowerCase() : undefined);
+const storedText = z.string();
+export function liveFileId(url: JsonValue | undefined): string | undefined {
+  const text = storedText.safeParse(url).data;
+  return text === undefined ? undefined : FILE_URL.exec(text)?.[1]?.toLowerCase();
+}
 
 // The ids of the uploaded files a stored document refers to.
 export function fileIdsIn(html: string): string[] {
@@ -34,11 +40,13 @@ export function fileIdsIn(html: string): string[] {
 }
 
 // files.former_names (JSON, oldest first) as a list.
-export function formerNames(raw: unknown): string[] {
-  if (typeof raw !== "string" || !raw) return [];
+const storedNameList = z.array(z.json());
+const formerName = z.string().min(1);
+export function formerNames(raw: string | null | undefined): string[] {
+  if (!raw) return [];
   try {
-    const list = JSON.parse(raw);
-    return Array.isArray(list) ? list.filter((name): name is string => typeof name === "string" && !!name) : [];
+    const list = storedNameList.safeParse(JSON.parse(raw)).data ?? [];
+    return list.flatMap((name) => formerName.safeParse(name).data ?? []);
   } catch {
     return [];
   }
@@ -46,7 +54,7 @@ export function formerNames(raw: unknown): string[] {
 
 // files.former_names after renaming from `previous` to `next`: the earlier
 // names without the new one, the newest last, at most FORMER_NAMES_MAX.
-export function addFormerName(raw: unknown, previous: string, next: string): string | null {
+export function addFormerName(raw: string | null | undefined, previous: string, next: string): string | null {
   const names = [...formerNames(raw).filter((name) => name !== previous && name !== next), ...(previous && previous !== next ? [previous] : [])];
   return names.length ? JSON.stringify(names.slice(-FORMER_NAMES_MAX)) : null;
 }
@@ -62,11 +70,12 @@ export function shownFileName(label: string, names: FileNames | null | undefined
 // a name it had; null when nothing changes. `names` answers only for files
 // the reader may see.
 export function liveFileBlocks(doc: PMNode, names: (fileId: string) => FileNames | null | undefined): PMNode | null {
-  const attrs: { pos: number; attrs: Record<string, unknown> }[] = [];
+  const attrs: { pos: number; attrs: Attrs }[] = [];
   const texts: { from: number; to: number; node: PMNode; name: string }[] = [];
-  const shown = (url: unknown, label: unknown) => {
+  const shown = (url: JsonValue | undefined, stored: JsonValue | undefined) => {
     const id = liveFileId(url);
-    if (!id || typeof label !== "string") return null;
+    const label = storedText.safeParse(stored).data;
+    if (!id || label === undefined) return null;
     const name = shownFileName(label, names(id));
     return name !== label ? name : null;
   };

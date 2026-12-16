@@ -62,7 +62,7 @@ export const mailFailureActionSchema = z.object({
   id: z.string().min(1).max(100).optional(),
 });
 
-export async function mailFailureAction(admin: Identity, input: unknown, now = Date.now()) {
+export async function mailFailureAction(admin: Identity, input: Parameters<typeof mailFailureActionSchema.parse>[0], now = Date.now()) {
   const b = mailFailureActionSchema.parse(input);
   const which = b.id ? { sql: `id=? AND ${givenUp()}`, args: [b.id] } : { sql: `${givenUp()} AND acked_at IS NULL`, args: [] };
   let changed = 0;
@@ -80,6 +80,6 @@ export async function mailFailureAction(admin: Identity, input: unknown, now = D
   }
   if (b.id && !changed && b.action !== "mail.resolve") throw new HttpError(404, "Diese E-Mail ist nicht mehr in der Liste.");
   if (changed) await audit(admin.id, `admin.${b.action}`, b.id || "instance", b.id ? "" : `${changed}`);
-  if (b.action === "mail.retry" && changed) void dispatchMail();
+  if (b.action === "mail.retry" && changed) dispatchMail().catch((cause: unknown) => console.error("E-Mail-Versand fehlgeschlagen", cause));
   return { changed: Number(changed) };
 }

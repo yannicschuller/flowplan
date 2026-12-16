@@ -89446,6 +89446,229 @@
         "tests/date-reminder-language-1157.test.ts"
       ],
       "note": "The fork always shows 24 hours (modules/shared/clock-pref.ts, clockHours and withClock): the English reminder texts expect 08:00 where upstream expects 8:00 am / 8:00 AM, and the first test's name says so."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "error"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts"
+      ],
+      "note": "Lint: the RepositoryTaken extra is spread with a guarded && instead of a conditional empty object."
+    },
+    {
+      "from": "modules/document-model/discovery-folds-client.ts",
+      "names": [
+        "primeDiscoveryFolds",
+        "setDiscoveryFoldsFromServer",
+        "Mutate",
+        "saveDiscoveryFold"
+      ],
+      "to": [
+        "modules/document-model/discovery-folds-client.ts"
+      ],
+      "note": "Lint: the bootstrap value is typed as JSON and the save takes a mutate typed with the profile.discoveryFold command and a generic answer."
+    },
+    {
+      "from": "modules/document-model/discovery-folds-server.ts",
+      "names": [
+        "setUserDiscoveryFold"
+      ],
+      "to": [
+        "modules/document-model/discovery-folds-server.ts"
+      ],
+      "note": "Lint: the command body is typed as the input schema accepts it."
+    },
+    {
+      "from": "modules/document-model/file-live-names-server.ts",
+      "names": [
+        "withLiveFileNames"
+      ],
+      "to": [
+        "modules/document-model/file-live-names-server.ts"
+      ],
+      "note": "Lint: the readable check loops over the map keys without copying them."
+    },
+    {
+      "from": "modules/documents/ui/page-chrome.tsx",
+      "names": [
+        "PageDiscovery",
+        "LinkedFrom"
+      ],
+      "to": [
+        "modules/documents/ui/page-chrome.tsx"
+      ],
+      "note": "Lint: an unused translator is gone and the fold save reports a failure through documentFailed instead of void."
+    },
+    {
+      "from": "modules/files/file-live-names.ts",
+      "names": [
+        "liveFileId",
+        "formerNames",
+        "addFormerName",
+        "liveFileBlocks"
+      ],
+      "to": [
+        "modules/files/file-live-names.ts"
+      ],
+      "note": "Lint: the stored address, label and former names are read with zod from JSON values instead of typeof checks; node attrs use the ProseMirror Attrs type."
+    },
+    {
+      "from": "modules/files/ui/file-live-names.ts",
+      "names": [
+        "ask",
+        "schedule",
+        "watch",
+        "useLiveFileName",
+        "shownFor",
+        "imageNames",
+        "LiveFileNames"
+      ],
+      "to": [
+        "modules/files/ui/file-live-names.ts"
+      ],
+      "note": "Lint: the file-names answer and the rename event detail are parsed with zod, the view is an EditorView, and the background ask logs a failure instead of void."
+    },
+    {
+      "from": "modules/import-export/archive.ts",
+      "names": [
+        "snapshotFor"
+      ],
+      "to": [
+        "modules/import-export/archive.ts"
+      ],
+      "note": "Lint: former_names is spread with a guarded && instead of a conditional empty object."
+    },
+    {
+      "from": "modules/issues/issue-connections.ts",
+      "names": [
+        "defaultNames",
+        "checkConfig"
+      ],
+      "to": [
+        "modules/issues/issue-connections.ts"
+      ],
+      "note": "Lint: the default names use satisfies and the type check reads the field types as a FieldType list."
+    },
+    {
+      "from": "modules/issues/issue-sync-mapping.ts",
+      "names": [
+        "ISSUE_FIELD_TYPES",
+        "CREATE_TYPE"
+      ],
+      "to": [
+        "modules/issues/issue-sync-mapping.ts"
+      ],
+      "note": "Lint: the tables use satisfies instead of an annotated record type."
+    },
+    {
+      "from": "modules/issues/ui/issue-sync-database.tsx",
+      "names": [
+        "IssueSyncDialog",
+        "PageIssueDialog",
+        "takenDatabase"
+      ],
+      "to": [
+        "modules/issues/ui/issue-sync-database.tsx"
+      ],
+      "note": "Lint: the address check and its hashchange listener are one subscription, the taken database is parsed with zod, and the weights are font-[550] and font-normal."
+    },
+    {
+      "from": "modules/mcp/mcp-protocol.ts",
+      "names": [
+        "NAMED",
+        "CACHE_HINTS",
+        "Params",
+        "object",
+        "statelessVersion",
+        "checkStatelessRequest"
+      ],
+      "to": [
+        "modules/mcp/mcp-protocol.ts"
+      ],
+      "note": "Lint: NAMED and CACHE_HINTS are Maps and the _meta fields are read with zod (storedObject) instead of typeof checks and a cast."
+    },
+    {
+      "from": "modules/mcp/mcp.ts",
+      "names": [
+        "ReplyBody",
+        "statelessResult",
+        "mcpExchange",
+        "handleMcpMessage"
+      ],
+      "to": [
+        "modules/mcp/mcp.ts"
+      ],
+      "note": "Lint: the result keeps the dispatch type, _meta is read with storedObject, the cache hint comes from the Map, and handleMcpMessage takes the envelope input."
+    },
+    {
+      "from": "modules/notifications/mail-failures.ts",
+      "names": [
+        "mailFailureAction"
+      ],
+      "to": [
+        "modules/notifications/mail-failures.ts"
+      ],
+      "note": "Lint: the input is typed as the schema accepts it and the retry dispatch logs a failure instead of void."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrateMailFailureAck",
+        "migrateFileFormerNames",
+        "migrateDiscoveryFolds"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Lint: PRAGMA table_info names are read with pragmaColumnNames instead of a cast."
+    },
+    {
+      "from": "modules/shared/date-values-for.ts",
+      "names": [
+        "formatDateValueFor"
+      ],
+      "to": [
+        "modules/shared/date-values-for.ts"
+      ],
+      "note": "Lint: the value is typed as a record cell."
+    },
+    {
+      "from": "modules/shared/discovery-folds.ts",
+      "names": [
+        "DiscoveryFolds",
+        "NOTHING_FOLDED",
+        "discoveryFoldsOf"
+      ],
+      "to": [
+        "modules/shared/discovery-folds.ts"
+      ],
+      "note": "Lint: the stored value is a JSON value read with zod (storedObject) as discovery-panels does, instead of typeof checks and a cast."
+    },
+    {
+      "from": "modules/ui/clock-date.ts",
+      "names": [
+        "SHAPE",
+        "DATE_VALUE_PATTERN",
+        "formatDateValueIntl"
+      ],
+      "to": [
+        "modules/ui/clock-date.ts"
+      ],
+      "note": "Lint: SHAPE is renamed DATE_VALUE_PATTERN."
+    },
+    {
+      "from": "modules/ui/desktop-settings.ts",
+      "names": [
+        "Host",
+        "hostWindow",
+        "desktopSettingsOpener"
+      ],
+      "to": [
+        "modules/ui/desktop-settings.ts"
+      ],
+      "note": "Lint: the window is read through a typed declaration and the opener is checked with instanceof Function instead of casts and typeof."
     }
   ]
 }

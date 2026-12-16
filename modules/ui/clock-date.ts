@@ -8,7 +8,7 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 // The inbox and the home widget load this; the Temporal polyfill of
 // modules/shared/date-values.ts would put about 30 KB into every page's shared code
 // (the sign-in page's too).
-const SHAPE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+const DATE_VALUE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
 function validZone(zone: string) {
   try {
@@ -36,7 +36,7 @@ export function formatDateValueHere(value: string, zone: string): string {
 
 export function formatDateValueIntl(value: string, zone: string, tag: string, clock: ClockHours): string {
   const hours = clock ?? languageHours(tag);
-  const m = SHAPE.exec(value);
+  const m = DATE_VALUE_PATTERN.exec(value);
   if (!m || !validZone(zone)) return value;
   const [, y, mo, d, hh, mm, off] = m;
   if (hh === undefined) {

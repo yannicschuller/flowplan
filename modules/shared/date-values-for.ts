@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { languageHours, withClock, type ClockHours } from "./clock-pref";
 import { instantOf, isTimed, localValue, validDateValue, validZone } from "./date-values";
+import type { Row } from "./record-types";
 
 // Its own module, server side: modules/shared/date-values.ts is in the browser's shared
 // code, and importing modules/shared/clock-pref.ts from it put the Temporal polyfill
@@ -10,7 +11,7 @@ import { instantOf, isTimed, localValue, validDateValue, validZone } from "./dat
 // (UTC+01:00)" in English with 12 hours, "16. Dez. 2026, 08:00
 // (UTC+01:00)" in German – for texts written when they are sent or shown
 // (a date property's reminder), on the server as in the browser.
-export function formatDateValueFor(value: unknown, zone: string, tag: string, hours: ClockHours) {
+export function formatDateValueFor(value: Row["cells"][string], zone: string, tag: string, hours: ClockHours) {
   if (!validDateValue(value) || !validZone(zone)) return String(value ?? "");
   const local = localValue(value, zone);
   const date = Temporal.PlainDate.from(local.slice(0, 10)).toLocaleString(tag, { day: "numeric", month: "short", year: "numeric" });
