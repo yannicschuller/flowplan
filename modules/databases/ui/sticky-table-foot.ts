@@ -173,6 +173,16 @@ export function useStickyTableFoot() {
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
+    // Rows added or removed (the next window of a large database, a filter):
+    // measured at once, in the microtask after React's commit. Left to the
+    // next frame (ResizeObserver, then requestAnimationFrame) that frame
+    // painted the range of the shorter table: the footer, after the last
+    // row, sat a whole window of rows below the pane.
+    const rowsChanged = (records: MutationRecord[]) => {
+      if (!records.some((r) => r.target === el || r.target.parentNode === el)) return;
+      if (frame) cancelAnimationFrame(frame);
+      update();
+    };
     // The stand-in scrollbar and the table follow each other sideways.
     const fromBar = (e: Event) => {
       const proxy = e.target;
@@ -195,6 +205,10 @@ export function useStickyTableFoot() {
     const sizes = new ResizeObserver(schedule);
     sizes.observe(el);
     sizes.observe(scroll);
+    // The table's sections and their rows (a whole subtree would also report
+    // every edit inside a cell).
+    const rows = new MutationObserver(rowsChanged);
+    rows.observe(el, { childList: true, subtree: true });
     schedule();
     return () => {
       proxy?.removeEventListener("scroll", fromBar);
@@ -203,6 +217,7 @@ export function useStickyTableFoot() {
       document.removeEventListener("transitionend", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
       sizes.disconnect();
+      rows.disconnect();
       if (frame) cancelAnimationFrame(frame);
       animate(null, 0, false);
       follow(null);
