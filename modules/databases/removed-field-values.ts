@@ -103,10 +103,22 @@ const readingOf = (f: { type?: z.JSONType | Field["type"]; access?: z.JSONType |
 // or record that does not parse is skipped, not the version.
 const versionData = z.looseObject({
   database: z.looseObject({ fields: z.array(z.unknown()).optional() }).optional(),
-  rows: z.array(z.unknown()).optional(),
+  // Read apart: a version whose records do not parse still settles the
+  // properties it defines, with no values.
+  rows: z.unknown().optional(),
 });
 const versionField = z.looseObject({ id: z.string(), type: z.json().optional(), access: z.json().optional(), relationPage: z.json().optional() });
 const versionRow = z.looseObject({ id: z.string(), cells: heldCells });
+
+// A version as text; empty when its stored bytes do not unpack (the next
+// version is read instead).
+function storedVersionText(version: Parameters<typeof versionHtml>[0]) {
+  try {
+    return versionHtml(version);
+  } catch {
+    return "";
+  }
+}
 
 // "Rückgängig" after removing properties (modules/app-shell/undo.ts): the properties of
 // `after` that `before` does not have get their values back from the
@@ -123,7 +135,7 @@ export async function restoreRemovedValues(pageId: string, before: Field[], afte
     pageId,
   )) {
     if (!pending.size) break;
-    const data = parsedJson(versionHtml(version), versionData);
+    const data = parsedJson(storedVersionText(version), versionData);
     if (!data) continue;
     const fields = (data.database?.fields ?? []).flatMap((o) => versionField.safeParse(o).data ?? []);
     const found = [...pending.values()].filter((f) => {
@@ -133,7 +145,7 @@ export async function restoreRemovedValues(pageId: string, before: Field[], afte
     if (!found.length) continue;
     for (const f of found) pending.delete(f.id);
     const values = new Map<string, Cells>();
-    for (const row of data.rows ?? []) {
+    for (const row of z.array(z.unknown()).safeParse(data.rows).data ?? []) {
       const r = versionRow.safeParse(row).data;
       if (!r) continue;
       const text = z.string().safeParse(r.cells);
