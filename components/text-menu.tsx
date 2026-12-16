@@ -286,8 +286,11 @@ export function TextMenu({
     // Only for presses that began in the text: a click elsewhere (a dialog
     // button that hands the focus back, a block handle) selects no text.
     let pressedInEditor = false;
+    // Only the main button: a right click opens the context menu. On Linux and
+    // macOS its contextmenu event comes on mousedown, so the mouseup after it
+    // would otherwise replace that menu with the selection's.
     const onMouseDown = (event: MouseEvent) => {
-      pressedInEditor = inEditor(event);
+      pressedInEditor = event.button === 0 && inEditor(event);
     };
     // Not for clicks in the menu itself (it closes after an action).
     const onMouseUp = (event: MouseEvent) => {

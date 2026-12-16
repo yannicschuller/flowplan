@@ -1,0 +1,1 @@
+{ "section": "fixes", "de": "Rechtsklick auf markierten Text öffnet unter Linux und macOS wieder das Kontextmenü statt der Auswahl-Leiste.", "en": "Right-clicking selected text on Linux and macOS opens the context menu again instead of the selection bar.", "issues": [] }
