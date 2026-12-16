@@ -3918,7 +3918,7 @@
     },
     "tests/browser/pdf-templates.spec.ts": {
       "upstream": "3e4c754db8ca9ea99585aef819bd76c0f6d30ba6",
-      "fork": "cf7b3676b1ac4c71b9b0f03c5d4ea7db8875f47a"
+      "fork": "6adc5a5a2042023f4f06f40bdc9f03be5894c688"
     },
     "tests/browser/pdf-viewer.spec.ts": {
       "upstream": "eb13e615cba0120ace65861f7084304b22b21f2d",
@@ -7166,7 +7166,7 @@
     },
     "tests/pdf-templates.test.ts": {
       "upstream": "a67b1cf04f7c0d7437f79b2de33661c14804e48b",
-      "fork": "8752c14898da006d3b798f5c8cd66bb5613886fd"
+      "fork": "fdd2ca27d99a7a489fad2ac86c323c20da0fcb86"
     },
     "tests/person-multi.test.ts": {
       "upstream": "7920a11e2ea41eaba9aef652c0c561eda92f0cd4",

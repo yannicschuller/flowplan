@@ -88521,12 +88521,14 @@
         "limitError",
         "sampleValue",
         "sampleData",
-        "previewTemplate"
+        "previewTemplate",
+        "templateData",
+        "templateSourceHere"
       ],
       "to": [
         "modules/import-export/pdf-template-render.ts"
       ],
-      "note": "Fork lint: a failed read of the workspace logo is logged (console.warn) instead of an empty catch; limitError's parameter is named cause; sampleValue and sampleData keep their inferred results (anti-slop/no-known-value-widening): the sample fields and the data use satisfies Field[] / TemplateData instead of `as Field[]` and a return annotation, a select's first option is field.options?.[0] without a cast; previewTemplate's unused job parameter is _job (upstream does not use it either)."
+      "note": "Fork lint: a failed read of the workspace logo is logged (console.warn) instead of an empty catch; limitError's parameter is named cause; sampleValue and sampleData keep their inferred results (anti-slop/no-known-value-widening): the sample fields and the data use satisfies Field[] / TemplateData instead of `as Field[]` and a return annotation, a select's first option is field.options?.[0] without a cast; previewTemplate's unused job parameter is _job (upstream does not use it either). templateData validates resolved relation and file values with Zod, and templateSourceHere types its input from templateData."
     },
     {
       "from": "modules/import-export/ui/pdf-template-editor.tsx",
@@ -88574,7 +88576,7 @@
       "to": [
         "tests/pdf-templates.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\")), the language of upstream's expected texts. Fork lint: the rejected previews are caught as .catch((cause) => cause) instead of (e: unknown) => e (anti-slop/no-unknown-parameters); the assertions are upstream's. The identity fixture uses its declared return type, Zod checks command results for created IDs and template saves and lists, and the status helper checks the numeric status on rejected errors."
     },
     {
       "from": "tests/browser/pdf-templates.spec.ts",
@@ -88582,7 +88584,7 @@
       "to": [
         "tests/browser/pdf-templates.spec.ts"
       ],
-      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler)."
+      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler). The preview width check verifies that the element is a canvas before reading its width."
     }
   ]
 }

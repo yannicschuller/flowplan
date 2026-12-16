@@ -37,7 +37,7 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await source.fill(`#import "/flowplan.typ": *\n#show: flowplan-style\n#for r in data.records [\n  #pagebreak(weak: true)\n  = #r.title\n  #properties(r)\n]`);
   await expect(editor.getByRole("alert")).toHaveCount(0, { timeout: 30_000 });
   // The pages drawn (pdf.js) before the screenshot.
-  await expect.poll(async () => await editor.locator(".pdf-template-page").first().evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => await editor.locator(".pdf-template-page").first().evaluate((c) => c instanceof HTMLCanvasElement ? c.width : 0), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `test-results/pdf-templates-editor-${info.project.name}.png` });
   await editor.getByRole("button", { name: "Speichern" }).click();

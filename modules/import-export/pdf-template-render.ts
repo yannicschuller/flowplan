@@ -14,6 +14,7 @@
 // plugins. Data the person may not read is never in it – not even as null:
 // hidden properties, private records and related records of databases the
 // person cannot open are left out by modules/import-export/export-content.ts.
+import { z } from "zod";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { audit, one } from "@/modules/platform/db";
@@ -98,6 +99,8 @@ export function templateLibrary() {
   ].join("\n");
 }
 
+const relationValues = z.array(z.object({ id: z.string(), title: z.string(), database: z.string() }));
+const fileValues = z.array(z.object({ name: z.string(), url: z.string() }));
 const recordUrl = (base: string, databaseId: string, rowId: string) => `${base}/#page=${databaseId}&row=${rowId}`;
 
 // The data contract and the content files of a collected export. `image`
@@ -118,9 +121,9 @@ export function templateData(
     const files: TemplateRecord["files"] = {};
     for (const cell of entry.cells || []) {
       if (cell.type === "relation" && Array.isArray(cell.value))
-        relations[cell.id] = (cell.value as { id: string; title: string; database: string }[]).map((r) => ({ id: r.id, title: r.title, url: recordUrl(base, r.database, r.id) }));
+        relations[cell.id] = relationValues.parse(cell.value).map((r) => ({ id: r.id, title: r.title, url: recordUrl(base, r.database, r.id) }));
       if (cell.type === "files" && Array.isArray(cell.value))
-        files[cell.id] = (cell.value as { name: string; url: string }[]).map((f) => ({ name: f.name, image: fileId(f.url) ? image(f.url) : null }));
+        files[cell.id] = fileValues.parse(cell.value).map((f) => ({ name: f.name, image: fileId(f.url) ? image(f.url) : null }));
     }
     return {
       id: entry.rowId!,
@@ -243,11 +246,11 @@ async function templateSourceHere(user: Identity, selection: NativePdfSelection 
   const content = await collectExportContent(user, { ...selection, maxPages: PDF_MAX_PAGES, format: "PDF", meta: true });
   if (!content.pages.length) throw new HttpError(404, "Keine Einträge zum Exportieren.");
   const records = content.pages.some((entry) => entry.rowId);
-  const input = {
+  const input: Parameters<typeof templateData>[1] = {
     author: user.name,
     workspace: (await one<{ name: string }>("SELECT name FROM workspaces WHERE id=?", template.workspaceId))?.name || "",
-    kind: (records ? (selection.rowId ? "record" : "records") : "page") as TemplateData["kind"],
-    logo: null as string | null,
+    kind: records ? (selection.rowId ? "record" : "records") : "page",
+    logo: null,
     view: selection.view ? { id: selection.view.id } : null,
   };
   const logo = await logoFile(user, template.workspaceId, template.logo);

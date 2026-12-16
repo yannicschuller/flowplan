@@ -8,6 +8,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-pdf-templates-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -42,7 +43,7 @@ function pngImage(width: number, height: number) {
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("Autor"),
   editor = await person("Redakteurin"),
@@ -50,9 +51,10 @@ const owner = await person("Autor"),
 const wid = await createWorkspace(owner.id, "Vorlagen-Werkstatt");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
-const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Kunden" })) as { id: string }).id;
-const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Vorstand", private: true })) as { id: string }).id;
-const createPage = async (title: string, kind: string, spaceId = space) => ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+const created = z.object({ id: z.string() });
+const space = created.parse(await command(owner, { action: "space.create", workspaceId: wid, name: "Kunden" })).id;
+const privateSpace = created.parse(await command(owner, { action: "space.create", workspaceId: wid, name: "Vorstand", private: true })).id;
+const createPage = async (title: string, kind: string, spaceId = space) => created.parse(await command(owner, { action: "page.create", workspaceId: wid, spaceId, title, kind })).id;
 async function file(pageId: string, name: string, bytes: Buffer) {
   const fid = id();
   mkdirSync(join(process.env.FLOWPLAN_DATA_DIR!, "uploads"), { recursive: true });
@@ -70,9 +72,9 @@ const setFields = async (pageId: string, fields: unknown[]) => {
   await command(owner, { action: "database.update", pageId, version: d.version, fields: [...d.fields.filter((f) => f.id === "title"), ...fields], views: d.views });
 };
 await setFields(orders, [{ id: "amount", name: "Betrag", type: "number" }]);
-const order1 = ((await command(owner, { action: "row.create", pageId: orders, cells: { title: "Auftrag 1", amount: 100 } })) as { id: string }).id;
-const order2 = ((await command(owner, { action: "row.create", pageId: orders, cells: { title: "Auftrag 2", amount: 250 } })) as { id: string }).id;
-const deal = ((await command(owner, { action: "row.create", pageId: deals, cells: { title: "Übernahme Falke" } })) as { id: string }).id;
+const order1 = created.parse(await command(owner, { action: "row.create", pageId: orders, cells: { title: "Auftrag 1", amount: 100 } })).id;
+const order2 = created.parse(await command(owner, { action: "row.create", pageId: orders, cells: { title: "Auftrag 2", amount: 250 } })).id;
+const deal = created.parse(await command(owner, { action: "row.create", pageId: deals, cells: { title: "Übernahme Falke" } })).id;
 await setFields(customers, [
   { id: "status", name: "Status", type: "select", options: ["Aktiv", "Ruhend"] },
   { id: "hours", name: "Stunden", type: "number" },
@@ -83,21 +85,25 @@ await setFields(customers, [
   { id: "who", name: "Betreuung", type: "person" },
   { id: "salary", name: "Marge", type: "text", access: { read: "owners", write: "owners" } },
 ]);
-const acme = ((await command(owner, { action: "row.create", pageId: customers, cells: { title: "ACME GmbH", status: "Aktiv", hours: 21, orders: [order1, order2], deal: [deal], who: editor.id, salary: "GEHEIM-MARGE" } })) as { id: string }).id;
+const acme = created.parse(await command(owner, { action: "row.create", pageId: customers, cells: { title: "ACME GmbH", status: "Aktiv", hours: 21, orders: [order1, order2], deal: [deal], who: editor.id, salary: "GEHEIM-MARGE" } })).id;
 await replaceRowDocument(acme, "<p>Langjähriger <strong>Kunde</strong>.</p>", owner.id);
-const beta = ((await command(owner, { action: "row.create", pageId: customers, cells: { title: "Beta AG", status: "Ruhend", hours: 3 } })) as { id: string }).id;
-const hidden = ((await command(owner, { action: "row.create", pageId: customers, cells: { title: "Privat KG", hours: 1 } })) as { id: string }).id;
+const beta = created.parse(await command(owner, { action: "row.create", pageId: customers, cells: { title: "Beta AG", status: "Ruhend", hours: 3 } })).id;
+const hidden = created.parse(await command(owner, { action: "row.create", pageId: customers, cells: { title: "Privat KG", hours: 1 } })).id;
 await command(owner, { action: "row.access", pageId: customers, rowId: hidden, access: "private", grants: [] });
 const logoPublic = await file(customers, "logo.png", pngImage(30, 10));
 const logoSecret = await file(deals, "geheim.png", pngImage(8, 8));
 
-const save = (who: Identity, template: Record<string, unknown>) => command(who, { action: "pdfTemplate.save", template }) as Promise<{ id: string; version: number; isDefault: boolean; canEdit: boolean }>;
+const templateSummary = z.object({ id: z.string(), isDefault: z.boolean(), canEdit: z.boolean() });
+const savedTemplate = templateSummary.extend({ version: z.number() });
+const templateList = z.object({ templates: z.array(templateSummary.extend({ source: z.string() })) });
+const save = async (who: Identity, template: Record<string, unknown>) => savedTemplate.parse(await command(who, { action: "pdfTemplate.save", template }));
+const errorStatus = z.object({ status: z.number() });
 const status = async (work: Promise<unknown>) => {
   try {
     await work;
     return 200;
   } catch (error) {
-    return (error as { status?: number }).status ?? 500;
+    return errorStatus.safeParse(error).data?.status ?? 500;
   }
 };
 const dataOf = (source: { files: [string, Uint8Array][] }) => JSON.parse(Buffer.from(source.files.find(([path]) => path === "/data.json")![1]).toString("utf8"));
@@ -110,7 +116,7 @@ test("who may change templates: owners the workspace's, editors a database's; re
   assert.equal(await status(save(viewer, { databaseId: customers, name: "Nein", source: "x" })), 403);
   const first = await save(editor, { databaseId: customers, name: "Kundenblatt", source: RECORDS, isDefault: true });
   const second = await save(editor, { databaseId: customers, name: "Liste", source: RECORDS, isDefault: true });
-  const list = (await command(viewer, { action: "pdfTemplate.list", databaseId: customers })) as { templates: { id: string; isDefault: boolean; canEdit: boolean; source: string }[] };
+  const list = templateList.parse(await command(viewer, { action: "pdfTemplate.list", databaseId: customers }));
   assert.deepEqual(list.templates.map((t) => t.id).sort(), [workspaceTemplate.id, first.id, second.id].sort());
   assert.deepEqual(list.templates.filter((t) => t.isDefault).map((t) => t.id), [second.id], "one default per database");
   assert.ok(list.templates.every((t) => !t.canEdit && t.source === ""), "readers cannot edit; sources only with full");
