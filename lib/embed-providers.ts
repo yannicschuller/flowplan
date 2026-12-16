@@ -37,6 +37,12 @@ const googleDoc = (kind: "document" | "spreadsheets" | "presentation", name: str
   player: new RegExp(`^https://docs\\.google\\.com/${kind}/d/${GOOGLE_ID}/${view}$`),
   open: (src) => src.replace(/\/(preview|embed)$/, "/edit"),
 });
+// Google Maps and My Maps (#1220) on google.com only.
+const GOOGLE_COM = new Set(["www.google.com", "google.com"]);
+// The embed's `pb`: "!" fields of letters, digits, . _ ~ - and %XX escapes,
+// 20 to 3000 characters.
+const MAPS_PB = /^(?:(?=.{20,3000}$)![0-9](?:[A-Za-z0-9!._~-]|%[0-9A-Fa-f]{2})*)$/;
+const MAPS_MID = /^(?:[A-Za-z0-9_-]{10,100})$/;
 export const embedProviders: EmbedProvider[] = [
   {
     name: "YouTube",
@@ -161,6 +167,47 @@ export const embedProviders: EmbedProvider[] = [
     player: new RegExp(`^https://docs\\.google\\.com/forms/d/e/${GOOGLE_ID}/viewform\\?embedded=true$`),
     open: (src) => src.replace(/\?embedded=true$/, ""),
   },
+  {
+    // Google Maps (#1220): the address of "Share → Embed a map"; its one
+    // parameter `pb` describes the map. Kept as Google encodes it, with
+    // ( ) * ' percent-encoded so the stored URL has only this charset.
+    name: "Google Maps",
+    host: "www.google.com",
+    consent: true,
+    group: "google",
+    parse: (url) => {
+      if (!GOOGLE_COM.has(url.hostname) || url.pathname !== "/maps/embed") return null;
+      const pb = url.search
+        .slice(1)
+        .split("&")
+        .filter((part) => part.startsWith("pb="));
+      if (pb.length !== 1) return null;
+      const value = pb[0].slice(3).replace(/[()*']/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+      return MAPS_PB.test(value) ? `https://www.google.com/maps/embed?pb=${value}` : null;
+    },
+    player: new RegExp(`^https://www\\.google\\.com/maps/embed\\?pb=${MAPS_PB.source.slice(1, -1)}$`),
+    // The map's centre (`!2d<longitude>!3d<latitude>`) as a search, or Maps.
+    open: (src) => {
+      const at = /!2d(-?\d{1,3}(?:\.\d{1,15})?)!3d(-?\d{1,2}(?:\.\d{1,15})?)/.exec(src);
+      return at ? `https://www.google.com/maps/search/?api=1&query=${at[2]}%2C${at[1]}` : "https://www.google.com/maps";
+    },
+  },
+  {
+    // Google My Maps (#1220): an own map by its id `mid`; the viewer's and
+    // editor's links become the embed.
+    name: "Google My Maps",
+    host: "www.google.com",
+    consent: true,
+    group: "google",
+    parse: (url) => {
+      if (!GOOGLE_COM.has(url.hostname) || !/^\/maps\/d(?:\/u\/\d{1,2})?\/(?:embed|viewer|edit)$/.test(url.pathname)) return null;
+      const mid = url.searchParams.getAll("mid");
+      const map = mid.length === 1 ? id(mid[0], MAPS_MID) : null;
+      return map ? `https://www.google.com/maps/d/embed?mid=${map}` : null;
+    },
+    player: new RegExp(`^https://www\\.google\\.com/maps/d/embed\\?mid=${MAPS_MID.source.slice(1, -1)}$`),
+    open: (src) => src.replace("/maps/d/embed?", "/maps/d/viewer?"),
+  },
 ];
 // Every host a stored player may come from (the HTML cleaning's iframe
 // list, lib/document-server.ts).
@@ -185,8 +232,10 @@ export function embedPolicy(): EmbedPolicy {
 }
 export function embedFromUrl(raw: string, policy: EmbedPolicy = browserPolicy) {
   let url: URL;
+  // A pasted <iframe> (Google Maps' "Copy HTML", #1220): its address.
+  const frame = /^<iframe\b[^>]*?\ssrc=(?:"([^"<>]*)"|'([^'<>]*)')/i.exec(raw.trim());
   try {
-    url = new URL(raw.trim());
+    url = new URL(frame ? (frame[1] ?? frame[2]).replace(/&amp;/g, "&") : raw.trim());
   } catch {
     return null;
   }

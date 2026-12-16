@@ -88,7 +88,7 @@ Meldet sich jemand mit einem Gerät an, das 90 Tage nicht dabei war, kommt auße
 Bei OIDC prüft Flowplan Discovery, Issuer, Audience, Signatur, PKCE, State und Nonce. Sitzungen sind zufällige Tokens, gehasht in SQLite gespeichert; Cookies sind `HttpOnly`, `SameSite=Lax` und bei HTTPS `Secure`. Gruppen oder Rollen werden nie aus Browserdaten übernommen.
 
 - Ein unter **Einstellungen → Instanz → Benutzer** deaktiviertes Konto verliert sofort alle Sitzungen; offene Live-Verbindungen werden spätestens nach 15 Sekunden geschlossen, ebenso wenn Leserechte entzogen werden.
-- Jede Seite trägt eine **Content-Security-Policy**: Skripte laufen nur mit einer pro Anfrage neuen Nonce, Frames nur von den unterstützten Playern (YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive und Docs, solange [Google-Einbettungen](/media-and-files#google-einbettungen) erlaubt sind). HSTS setzt der Reverse Proxy (bei Traefik/Coolify in der Regel aktiv).
+- Jede Seite trägt eine **Content-Security-Policy**: Skripte laufen nur mit einer pro Anfrage neuen Nonce, Frames nur von den unterstützten Playern (YouTube, Vimeo, Loom, Spotify, Figma, CodePen; Google Drive, Docs und Maps, solange [Google-Einbettungen](/media-and-files#google-einbettungen) erlaubt sind). HSTS setzt der Reverse Proxy (bei Traefik/Coolify in der Regel aktiv).
 - Sitzungen lassen sich unter **Einstellungen → Instanz → Benutzer** gezielt widerrufen.
 - Einladungen an eine E-Mail-Adresse werden erst nach einer Anmeldung mit `email_verified=true` zugeordnet.
 

@@ -757,7 +757,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "profile.googleEmbedsAuto",
     summary: "Load Google embeds without their card",
-    description: "For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides and Forms load right away (true) or first show a card with \"Load from Google\" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all.",
+    description: "For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides, Forms, Google Maps and My Maps load right away (true) or first show a card with \"Load from Google\" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all.",
     input: z.object({ action: z.literal("profile.googleEmbedsAuto"), googleEmbedsAuto: googleEmbedsAutoSchema }),
     result: z.object({ googleEmbedsAuto: googleEmbedsAutoSchema }),
   },

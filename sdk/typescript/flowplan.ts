@@ -2482,7 +2482,7 @@ export type CommandProfileQuoteShortcutResult = {
   quoteShortcut: "toggle" | "quote";
 };
 
-/** Load Google embeds without their card. For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides and Forms load right away (true) or first show a card with "Load from Google" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all. */
+/** Load Google embeds without their card. For the caller, on all devices: whether embedded Google Drive files, Docs, Sheets, Slides, Forms, Google Maps and My Maps load right away (true) or first show a card with "Load from Google" (false, the default). Loading contacts Google. Published pages, exports and print never load them on their own. The bootstrap's `googleEmbedsAuto` carries the choice, `instance.googleEmbeds` whether the administrators allow Google embeds at all. */
 export type CommandProfileGoogleEmbedsAuto = {
   action: "profile.googleEmbedsAuto";
   googleEmbedsAuto: boolean;

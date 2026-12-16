@@ -1,4 +1,4 @@
-// Google Drive and Docs embeds (#1095, lib/embed-providers.ts): pasted
+// Google Drive, Docs and Maps embeds (#1095, #1220, lib/embed-providers.ts): pasted
 // addresses become Google's preview players, only of the exact shape; they
 // load only after a click (lib/embed-consent.ts) or with the person's
 // "always load" (lib/google-embeds-pref.ts), never on published pages; the
@@ -110,13 +110,94 @@ test("the Content Security Policy frames Google only while allowed", () => {
   assert.match(on, / https:\/\/drive\.google\.com( |$)/);
   assert.match(on, / https:\/\/docs\.google\.com( |$)/);
   assert.equal(on.match(/docs\.google\.com/g)?.length, 1, "each origin once");
+  assert.match(on, / https:\/\/www\.google\.com( |$)/, "Google Maps (#1220)");
+  assert.equal(on.match(/www\.google\.com/g)?.length, 1, "Maps and My Maps share one origin");
   assert.match(on, /www\.youtube-nocookie\.com/);
   assert.match(frames(contentSecurityPolicy("n", false)), /docs\.google\.com/, "on by default");
   const off = frames(contentSecurityPolicy("n", false, [], true, [], { google: false }));
   assert.doesNotMatch(off, /google/);
   assert.match(off, /player\.vimeo\.com/);
   assert.deepEqual(embedFrameOrigins({ google: false }).filter((o) => o.includes("google")), []);
-  assert.ok(embedHosts.includes("docs.google.com") && new Set(embedHosts).size === embedHosts.length);
+  const hosts = new Set(embedHosts);
+  assert.ok(hosts.has("docs.google.com") && hosts.size === embedHosts.length);
+  assert.ok(hosts.has("www.google.com"));
+});
+
+// Google Maps and My Maps (#1220): "Share → Embed a map" and My Maps' links.
+const PB = "!1m18!1m12!1m3!1d2427.9!2d13.3755!3d52.5163!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47a851c655f20989%3A0x26bbfb4e84674c63!2sBrandenburger%20Tor!5e0!3m2!1sde!2sde!4v1700000000000!5m2!1sde!2sde";
+const MAP = `https://www.google.com/maps/embed?pb=${PB}`;
+const MID = "1AbCdEfGhIjKlMnOpQrStUvWx";
+const MY_MAP = `https://www.google.com/maps/d/embed?mid=${MID}`;
+
+test("Google Maps: the embed address and My Maps' links become one strict player each", () => {
+  const cases: [string, string, string][] = [
+    [MAP, MAP, "Google Maps"],
+    [`https://google.com/maps/embed?pb=${PB}`, MAP, "Google Maps"],
+    [`<iframe src="${MAP}" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`, MAP, "Google Maps"],
+    // ' ( ) * are kept percent-encoded.
+    [`https://www.google.com/maps/embed?pb=!1m2!2sMcDonald's%20(Mitte)*!5e0`, "https://www.google.com/maps/embed?pb=!1m2!2sMcDonald%27s%20%28Mitte%29%2A!5e0", "Google Maps"],
+    [`https://www.google.com/maps/d/embed?mid=${MID}&ehbc=2E312F`, MY_MAP, "Google My Maps"],
+    [`https://www.google.com/maps/d/viewer?mid=${MID}&ll=52.5%2C13.4&z=12`, MY_MAP, "Google My Maps"],
+    [`https://www.google.com/maps/d/u/0/edit?mid=${MID}&usp=sharing`, MY_MAP, "Google My Maps"],
+  ];
+  for (const [input, src, provider] of cases) {
+    assert.deepEqual(embedFromUrl(input, { google: true }), { src, provider }, input);
+    assert.equal(embedProvider(src)?.name, provider, src);
+    assert.equal(embedProvider(src)?.consent, true);
+  }
+  // Quotes and brackets never reach the stored address unescaped.
+  assert.doesNotMatch(embedFromUrl(`${MAP}"<x>'`, { google: true })!.src, /["'<>]/);
+  assert.equal(embedOpenUrl(MAP), "https://www.google.com/maps/search/?api=1&query=52.5163%2C13.3755");
+  assert.equal(embedOpenUrl("https://www.google.com/maps/embed?pb=!1m2!2sMcDonald%27s%20%28Mitte%29%2A!5e0"), "https://www.google.com/maps");
+  assert.equal(embedOpenUrl(MY_MAP), `https://www.google.com/maps/d/viewer?mid=${MID}`);
+  for (const junk of [
+    "https://www.google.com/maps/place/Brandenburger+Tor/@52.5163,13.3777,17z",
+    "https://www.google.com/maps/@52.5163,13.3777,15z",
+    "https://maps.app.goo.gl/AbCdEfGhIjKlMnOp",
+    "https://www.google.com/search?q=maps",
+    "https://www.google.com/maps/embed/v1/place?key=x&q=Berlin",
+    `https://www.google.com/maps/embed?q=Berlin`,
+    `https://www.google.com/maps/embed?pb=${PB}&pb=${PB}`,
+    `https://www.google.com/maps/embed?pb=1m18${PB}`,
+    `https://www.google.com/maps/embed?pb=!1m2`,
+    `https://www.google.com/maps/embed?pb=${PB}%2`,
+    `https://www.google.com/maps/embed?pb=!${"1".repeat(3000)}`,
+    `https://www.google.com/maps/embed?pb=!1${"%20".repeat(1000)}`,
+    `https://www.google.de/maps/embed?pb=${PB}`,
+    `https://www.google.com.evil.example/maps/embed?pb=${PB}`,
+    `https://maps.google.com/maps/embed?pb=${PB}`,
+    `https://www.google.com/maps/embed/x?pb=${PB}`,
+    `https://www.google.com/maps/d/embed?mid=short`,
+    `https://www.google.com/maps/d/embed?mid=${MID}%3Cx`,
+    `https://www.google.com/maps/d/embed?mid=${MID}&mid=${MID}`,
+    `https://www.google.com/maps/d/embed?mid=${"a".repeat(101)}`,
+    `https://www.google.com/maps/d/kml?mid=${MID}`,
+    `https://www.google.com/maps/d/u/0/?mid=${MID}`,
+    `<iframe src="javascript:alert(1)//www.google.com/maps/embed?pb=${PB}"></iframe>`,
+    `<script src="${MAP}"></script>`,
+  ])
+    assert.equal(embedFromUrl(junk, { google: true }), null, junk);
+  for (const bad of [
+    `${MAP}&x=1`,
+    `${MAP}#x`,
+    `http://www.google.com/maps/embed?pb=${PB}`,
+    `https://google.com/maps/embed?pb=${PB}`,
+    `https://www.google.com/maps/embed?pb=!1m2!2sMcDonald's!5e0`,
+    `https://www.google.com/maps/embed?pb=${PB}"onload="x`,
+    `${MY_MAP}&ehbc=2E312F`,
+    `https://www.google.com/maps/d/viewer?mid=${MID}`,
+    `https://www.google.com/maps/d/u/0/embed?mid=${MID}`,
+  ])
+    assert.equal(embedProvider(bad), undefined, bad);
+  // A pasted frame in stored HTML becomes the click-to-load card.
+  const cleaned = cleanHtml(`<iframe src="${MAP}" width="600"></iframe><iframe src="https://www.google.com/search?q=x"></iframe>`);
+  assert.doesNotMatch(cleaned, /<iframe[^>]*google/);
+  assert.match(cleaned, /data-consent-embed="https:\/\/www\.google\.com\/maps\/embed\?pb=!1m18/);
+  assert.match(cleaned, /href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=52\.5163%2C13\.3755"/);
+  // Governed by the administrators' switch.
+  assert.equal(embedFromUrl(MAP, { google: false }), null);
+  assert.equal(embedFromUrl(`https://www.google.com/maps/d/viewer?mid=${MID}`, { google: false }), null);
+  assert.equal(embedAllowed(embedProvider(MAP)!, { google: false }), false);
 });
 
 test("consent: a card first, the frame after a click or with always-load, never on published pages", () => {
