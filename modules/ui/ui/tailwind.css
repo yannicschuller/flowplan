@@ -2393,7 +2393,7 @@
 @source inline("p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-8)]");
 @source inline("p-[theme(--spacing-fixed-2)_theme(--spacing-fixed-9)_theme(--spacing-fixed-2)_theme(--spacing-fixed-7)]");
 @source inline("p-[theme(--spacing-fixed-20)_theme(--spacing-fixed-11)]");
-@source inline("p-[theme(--spacing-fixed-28)_theme(--spacing-fixed-24)] p-[theme(--spacing-fixed-3)_0]");
+@source inline("p-[theme(--spacing-fixed-28)_theme(--spacing-fixed-24)]");
 @source inline("p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-10)]");
 @source inline("p-[theme(--spacing-fixed-3)_theme(--spacing-fixed-2)]");
 @source inline("p-[theme(--spacing-fixed-32)_theme(--spacing-fixed-16)] p-[theme(--spacing-fixed-4)_0]");
