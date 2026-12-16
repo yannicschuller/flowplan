@@ -52,13 +52,20 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
   };
   // The section found for a block without one, kept only while the block
   // still asks for the same page and heading; while the editor is read-only
-  // it waits for the editor to turn editable.
+  // it waits for the editor to turn editable. Any other page or heading in
+  // between (also by undo, back to the same one) drops it: only an answer to
+  // the newest request counts.
   const unsaved = useRef<EmbedSection | null>(null);
-  const keepSection = (found: EmbedSection) => {
+  const asksFor = (found: EmbedSection) => {
     const pos = getPos();
     const at = pos === undefined ? null : editor.state.doc.nodeAt(pos);
-    if (pos === undefined || at?.type.name !== "pageEmbed") return;
-    if (String(at.attrs.pageId || "") !== found.pageId || String(at.attrs.heading || "") !== found.heading) return;
+    if (pos === undefined || at?.type.name !== "pageEmbed") return null;
+    return String(at.attrs.pageId || "") === found.pageId && String(at.attrs.heading || "") === found.heading ? { pos, at } : null;
+  };
+  const keepSection = (found: EmbedSection) => {
+    const target = asksFor(found);
+    if (!target) return;
+    const { pos, at } = target;
     unsaved.current = null;
     if (at.attrs.sectionId || !found.blockId) return;
     if (!editor.isEditable) {
@@ -72,6 +79,15 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     if (editable && waiting) keepSection(waiting);
   });
   useSubscription(() => onEditableChange(editor, keepUnsaved), [editor]);
+  const dropChanged = useEffectEvent(() => {
+    if (unsaved.current && !asksFor(unsaved.current)) unsaved.current = null;
+  });
+  useSubscription(() => {
+    editor.on("transaction", dropChanged);
+    return () => {
+      editor.off("transaction", dropChanged);
+    };
+  }, [editor]);
   return (
     <NodeViewWrapper className="page-embed" contentEditable={false}>
       <PageEmbedView
