@@ -9,13 +9,14 @@ import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
 import type { IssueHttpRequest, IssueHttpResponse } from "../modules/issues/provider-api";
 import { completeStatusMap, labelFor, newStatusOptions, suggestStatusMap } from "../modules/issues/issue-sync-mapping";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-issue-fields-"));
 delete process.env.ISSUE_SYNC_ALLOWED_HOSTS;
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { createIssueSyncFields, issueSyncLabels, RepositoryTaken } = await import("../modules/issues/issue-sync");
+const { createIssueSyncFields, issueSyncLabels, RepositoryTaken } = await import("../modules/issues/issue-connections");
 const { setIssueSyncTransport } = await import("../modules/issues/provider-api");
 
 async function user(name: string): Promise<Identity> {
@@ -96,7 +97,7 @@ test("a new status property: open, closed and the repository's status labels", (
 /* ---------- On the server ---------- */
 
 const requests: IssueHttpRequest[] = [];
-const ok = (data: unknown): IssueHttpResponse => ({ status: 200, headers: {}, body: JSON.stringify(data) });
+const ok = <Payload>(data: Payload): IssueHttpResponse => ({ status: 200, headers: {}, body: JSON.stringify(data) });
 setIssueSyncTransport(async (request) => {
   requests.push(request);
   const path = new URL(request.url).pathname;
@@ -110,14 +111,14 @@ const owner = await user("ada"),
 const wid = await createWorkspace(owner.id, "Dev"),
   boot = await bootstrap(owner, wid);
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
-const act = async (body: Record<string, unknown>, who: Identity = owner): Promise<any> => await command(who, body);
+const act = async <Input extends { action: string }>(body: Input, who: Identity = owner) => await command(who, body);
 async function bareDatabase(title: string, workspaceId = wid, spaceId = boot.spaces[0].id, who = owner) {
-  const pageId = (await act({ action: "page.create", workspaceId, spaceId, kind: "database", title }, who)).id as string;
+  const pageId = createdResult(await act({ action: "page.create", workspaceId, spaceId, kind: "database", title }, who)).id;
   const db = await database(pageId);
   await act({ action: "database.update", pageId, version: db.version, fields: [{ id: "title", name: "Title", type: "text" }], views: db.views }, who);
   return pageId;
 }
-const connectionId = (await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/tracker", token: "ghp_test" })).id as string;
+const connectionId = createdResult(await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/tracker", token: "ghp_test" })).id;
 
 test("labels of the repository for the managing person only", async () => {
   const pageId = await bareDatabase("Labels");
@@ -179,7 +180,7 @@ test("a mapping saved without status entries gets the suggestion", async () => {
     fields: [...db.fields, { id: "st", name: "Status", type: "select", options: ["Offen", "In Arbeit", "Erledigt", "Geschlossen"] }],
     views: db.views,
   });
-  const repo = await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/suggested", token: "ghp_test" });
+  const repo = createdResult(await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/suggested", token: "ghp_test" }));
   await act({ action: "issueSync.map", pageId, connectionId: repo.id, config: { title: "title", status: { field: "st", map: [{ value: "In Arbeit", state: "closed", label: "" }] } } });
   const config = JSON.parse((await one<{ config: string }>("SELECT config FROM issue_sync_maps WHERE page_id=?", pageId))!.config);
   assert.deepEqual(
@@ -191,7 +192,7 @@ test("a mapping saved without status entries gets the suggestion", async () => {
 test("an already synced repository names its database only to whoever may open it", async () => {
   const first = await bareDatabase("Roadmap");
   const second = await bareDatabase("Second");
-  const repo = await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/roadmap", token: "ghp_test" });
+  const repo = createdResult(await act({ action: "issueSync.connect", workspaceId: wid, provider: "github", repo: "acme/roadmap", token: "ghp_test" }));
   await act({ action: "issueSync.map", pageId: first, connectionId: repo.id, config: { title: "title" } });
   const visible = await act({ action: "issueSync.map", pageId: second, connectionId: repo.id, config: { title: "title" } }).catch((e) => e);
   assert.ok(visible instanceof RepositoryTaken);
@@ -202,7 +203,7 @@ test("an already synced repository names its database only to whoever may open i
   const theirs = await createWorkspace(stranger.id, "Elsewhere");
   const theirBoot = await bootstrap(stranger, theirs);
   const theirDb = await bareDatabase("Mine", theirs, theirBoot.spaces[0].id, stranger);
-  const theirRepo = await act({ action: "issueSync.connect", workspaceId: theirs, provider: "github", repo: "acme/roadmap", token: "ghp_other" }, stranger);
+  const theirRepo = createdResult(await act({ action: "issueSync.connect", workspaceId: theirs, provider: "github", repo: "acme/roadmap", token: "ghp_other" }, stranger));
   const hidden = await act({ action: "issueSync.map", pageId: theirDb, connectionId: theirRepo.id, config: { title: "title" } }, stranger).catch((e) => e);
   assert.ok(hidden instanceof RepositoryTaken);
   assert.equal(hidden.message, "Dieses Repository ist schon mit einer anderen Datenbank verbunden.");

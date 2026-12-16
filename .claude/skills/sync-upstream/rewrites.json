@@ -89375,6 +89375,14 @@
         "modules/settings/ui/admin/mail.tsx"
       ],
       "note": "Strict lint: the given-up e-mail buttons (#1208) call press(), which reports a rejected act through onError instead of void; a failed request shows adminRequestError's text instead of (e as Error).message. Act is the body type ActBody."
+    },
+    {
+      "from": "tests/issue-sync-fields.test.ts",
+      "names": [],
+      "to": [
+        "tests/issue-sync-fields.test.ts"
+      ],
+      "note": "Strict lint: the transport reply takes a generic payload, act takes the command input and returns the command result, created ids are read with createdResult (tests/helpers/created-result.ts) instead of as string."
     }
   ]
 }
