@@ -237,6 +237,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // move (a row the target already has stays its own).
   "chat_admins.user_id": "move",
   "chat_admins.added_by": "move",
+  // Incoming webhooks (schema 207, lib/chat-webhooks.ts): who made one.
+  "chat_webhooks.created_by": "move",
   // Video clips (schema 187, lib/clips.ts): who recorded one moves with its file.
   "video_clips.created_by": "move",
   // Scheduled meetings (#953, lib/scheduling/): the meetings the source

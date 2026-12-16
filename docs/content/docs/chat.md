@@ -1,5 +1,5 @@
 ---
-keywords: Chat, Kanal, Kanäle, Kanaleinstellungen, Kanal-Admin, Ankündigungskanal, langsamer Modus, Threads erzwingen, Export, Direktnachricht, DM, Thread, Erwähnung, @channel, Reaktion, Emoji, angeheftet, später senden, erinnern, Lesebestätigung, Datei hochladen, Anwesenheit, online, abwesend, Status, nicht stören, Ruhezeit, Anruf, Sprachraum, Sprachkanal, Video-Clip, Clip, Videonachricht, Aufbewahrung, schreibt, tippt, Teams, Slack, Slack-Import, Slack-Export, Nachricht, Nachrichten, Messenger, Mattermost, Rocket.Chat
+keywords: Chat, Kanal, Kanäle, Kanaleinstellungen, Kanal-Admin, Ankündigungskanal, langsamer Modus, Threads erzwingen, Export, Direktnachricht, DM, Thread, Erwähnung, @channel, Reaktion, Emoji, angeheftet, später senden, erinnern, Lesebestätigung, Datei hochladen, Anwesenheit, online, abwesend, Status, nicht stören, Ruhezeit, Anruf, Sprachraum, Sprachkanal, Video-Clip, Clip, Videonachricht, Aufbewahrung, schreibt, tippt, Teams, Slack, Slack-Import, Slack-Export, Nachricht, Nachrichten, Messenger, Mattermost, Rocket.Chat, eingehender Webhook, Slack-Webhook, Alertmanager, Uptime Kuma
 ---
 
 # Chat
@@ -157,6 +157,10 @@ In [Ende-zu-Ende verschlüsselten Bereichen](/encrypted-spaces) verschlüsselt d
 - keine Dateien aus der Mediathek, kein Hochladen in den Chat, kein Thema, keine Beschreibung und kein Symbol des Kanals, kein Export;
 - der Chat eines Anrufs bleibt dort flüchtig, wie auf Seiten;
 - Benachrichtigungen sagen nur „Neue Nachricht“.
+
+## Eingehende Webhooks (Slack-kompatibel) {since=0.15.0}
+
+Monitoring-, CI- und Backup-Werkzeuge posten über einen **eingehenden Webhook** in einen Kanal – jedes Werkzeug, das Slack benachrichtigen kann. Kanal-Admins legen ihn unter dem Zahnrad → **Webhooks** mit einem Namen an und kopieren seine Adresse; sie wird nur einmal gezeigt. **Neu erzeugen** gibt eine neue Adresse (die alte hört auf), **Widerrufen** beendet ihn; die Liste zeigt die letzte Nutzung. Seine Nachrichten tragen den Namen des Webhooks und ein Abzeichen **Webhook**; Erwähnungen und @channel bleiben bloßer Text und benachrichtigen niemanden. Nicht in verschlüsselten Bereichen. Format, Grenzen und Beispiele: [Eingehende Chat-Webhooks](/api-and-webhooks#eingehende-chat-webhooks).
 
 ## Aufbewahrung {since=0.14.0}
 

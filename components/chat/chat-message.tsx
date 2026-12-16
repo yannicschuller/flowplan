@@ -7,7 +7,7 @@
 import { clockOptions, formatDateTime } from "@/lib/clock";
 import { useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash, WebhooksLogo } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { safeCollisionPadding } from "../safe-area";
@@ -19,6 +19,7 @@ import { pageLocationHash } from "@/lib/page-location";
 import { ChatText, type ChatRefs } from "./chat-text";
 import { ChatComposer, type ComposerPage } from "./chat-composer";
 import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-client";
+import type { WebhookCard } from "@/lib/chat-webhook-format";
 
 export type MessageActions = {
   react: (m: ChatMessage, emoji: string, on: boolean) => void;
@@ -70,8 +71,10 @@ export function ChatMessageItem({
   const locale = useLocale();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
   const [reacting, setReacting] = useState(false);
-  // Imported from Slack by someone without an account here (lib/chat-slack-import.ts).
-  const name = m.author?.name ?? (m.importedAuthor ? t(`${m.importedAuthor} (Slack)`, `${m.importedAuthor} (Slack)`) : t("Gelöschtes Konto", "Deleted account"));
+  // Imported from Slack by someone without an account here (lib/chat-slack-import.ts),
+  // or posted by an incoming webhook (lib/chat-webhooks.ts): never a person.
+  const name =
+    m.author?.name ?? m.webhook?.name ?? (m.importedAuthor ? t(`${m.importedAuthor} (Slack)`, `${m.importedAuthor} (Slack)`) : t("Gelöschtes Konto", "Deleted account"));
   const when = new Date(m.createdAt);
   const full = when.toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   const live = !m.deleted && !m.pending;
@@ -83,11 +86,26 @@ export function ChatMessageItem({
       aria-label={t(`${name}, ${full}`, `${name}, ${full}`)}
       tabIndex={-1}
     >
-      <div className="chat-message-gutter">{runOn ? <time dateTime={when.toISOString()}>{timeOf(m.createdAt)}</time> : <Avatar name={name} userId={m.author?.id} />}</div>
+      <div className="chat-message-gutter">
+        {runOn ? (
+          <time dateTime={when.toISOString()}>{timeOf(m.createdAt)}</time>
+        ) : m.webhook ? (
+          <span className="chat-webhook-avatar" aria-hidden="true">
+            {m.webhook.icon || <WebhooksLogo size={18} />}
+          </span>
+        ) : (
+          <Avatar name={name} userId={m.author?.id} />
+        )}
+      </div>
       <div className="chat-message-main">
         {!runOn && (
           <header className="chat-message-head">
             <strong>{name}</strong>
+            {m.webhook && (
+              <span className="chat-webhook-badge" title={t("Von einem eingehenden Webhook gepostet", "Posted by an incoming webhook")}>
+                {t("Webhook", "Webhook")}
+              </span>
+            )}
             <time dateTime={when.toISOString()} title={full}>
               {timeOf(m.createdAt)}
             </time>
@@ -128,6 +146,7 @@ export function ChatMessageItem({
               </p>
             )}
             {text && <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />}
+            {!!m.webhook?.cards.length && <WebhookCards cards={m.webhook.cards} refs={refs} me={me} people={people} pages={pages} />}
             {m.editedAt && (
               <span className="chat-edited" title={formatDateTime(new Date(m.editedAt), LOCALE_TAG)}>
                 {t("(bearbeitet)", "(edited)")}
@@ -270,5 +289,62 @@ export function ChatMessageItem({
         </div>
       )}
     </article>
+  );
+}
+
+// Slack's legacy attachments of a webhook's message (lib/chat-webhook-format.ts):
+// cards with a coloured stripe (a named colour – a class, never a style),
+// the pretext above, author, title (a link only to http(s) or mailto), text,
+// fields and footer. The Markdown parts render like any message's text.
+const CARD_COLOR = /^(green|yellow|orange|red|pink|purple|blue|gray)$/;
+const cardLink = (href: string | undefined) => (href && /^(https?:|mailto:)/i.test(href) ? href : null);
+function WebhookCards({
+  cards,
+  refs,
+  me,
+  people,
+  pages,
+}: {
+  cards: readonly WebhookCard[];
+  refs: ChatRefs;
+  me: string;
+  people: ReadonlyMap<string, string>;
+  pages: ReadonlyMap<string, { title: string }>;
+}) {
+  const md = (text: string) => <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />;
+  return (
+    <div className="chat-cards">
+      {cards.map((c, i) => {
+        const link = cardLink(c.titleLink);
+        return (
+          <div key={i} className="chat-card-wrap">
+            {c.pretext && <div className="chat-card-pretext">{md(c.pretext)}</div>}
+            <section className={`chat-card${c.color && CARD_COLOR.test(c.color) ? ` color-${c.color}` : ""}`}>
+              {c.author && <div className="chat-card-author">{c.author}</div>}
+              {c.title &&
+                (link ? (
+                  <a className="chat-card-title" href={link} target="_blank" rel="noopener noreferrer">
+                    {c.title}
+                  </a>
+                ) : (
+                  <div className="chat-card-title">{c.title}</div>
+                ))}
+              {c.text && <div className="chat-card-text">{md(c.text)}</div>}
+              {!!c.fields?.length && (
+                <dl className="chat-card-fields">
+                  {c.fields.map((f, j) => (
+                    <div key={j} className={`chat-card-field${f.short ? " short" : ""}`}>
+                      {f.title && <dt>{f.title}</dt>}
+                      {f.value && <dd>{md(f.value)}</dd>}
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {c.footer && <div className="chat-card-footer">{c.footer}</div>}
+            </section>
+          </div>
+        );
+      })}
+    </div>
   );
 }

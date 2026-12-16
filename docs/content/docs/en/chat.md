@@ -1,5 +1,5 @@
 ---
-keywords: chat, channel, channels, channel settings, channel admin, announcement channel, slow mode, threads only, export, direct message, DM, thread, mention, @channel, reaction, emoji, pinned, send later, remind me, read receipts, upload file, presence, online, away, status, do not disturb, quiet hours, call, voice room, voice channel, video clip, clip, video message, retention, typing indicator, is typing, Teams, Slack, Slack import, Slack export, message, messages, messenger, Mattermost, Rocket.Chat
+keywords: chat, channel, channels, channel settings, channel admin, announcement channel, slow mode, threads only, export, direct message, DM, thread, mention, @channel, reaction, emoji, pinned, send later, remind me, read receipts, upload file, presence, online, away, status, do not disturb, quiet hours, call, voice room, voice channel, video clip, clip, video message, retention, typing indicator, is typing, Teams, Slack, Slack import, Slack export, message, messages, messenger, Mattermost, Rocket.Chat, incoming webhook, Slack webhook, Alertmanager, Uptime Kuma
 ---
 
 # Chat
@@ -157,6 +157,10 @@ In [end-to-end encrypted spaces](/encrypted-spaces) your browser encrypts messag
 - no files from the media library, no uploads into the chat, no channel topic, description or icon, no export;
 - a call's chat stays ephemeral there, as on pages;
 - notifications only say "New message".
+
+## Incoming webhooks (Slack-compatible) {since=0.15.0}
+
+Monitoring, CI and backup tools post to a channel through an **incoming webhook** – every tool that can notify Slack. Channel admins create one under the gear → **Webhooks** with a name and copy its address, shown only once. **Regenerate** gives a new address (the old one stops), **Revoke** ends it; the list shows the last use. Its messages carry the webhook's name and a **Webhook** badge; mentions and @channel stay plain text and notify nobody. Not in encrypted spaces. Format, limits and examples: [Incoming chat webhooks](/api-and-webhooks#incoming-chat-webhooks).
 
 ## Retention {since=0.14.0}
 
