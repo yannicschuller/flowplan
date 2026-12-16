@@ -2,6 +2,7 @@
 // connect, which server addresses they may use, the instance's Telegram bot
 // and the deliveries of 24 hours. Administrators in the browser only; API
 // tokens never. The answer carries "…abcd" of the bot token, never the token.
+import { storedObject } from "@/modules/shared/stored-object";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -9,7 +10,6 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { requireOpsAdmin } from "@/modules/admin/admin-ops";
 import { messengerAdminStatusFresh, removeMessengerBot, saveMessengerAdmin, saveMessengerBot } from "@/modules/notifications/messengers";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
@@ -34,7 +34,7 @@ export const POST = withRequestLocale(async (req: Request) => {
   try {
     await checkOrigin(req);
     const user = requireOpsAdmin(await requireUser());
-    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
+    const body = storedObject.parse((await req.json().catch(() => ({}))));
     const { action } = actionSchema.parse(body);
     if (action === "save") return Response.json(await saveMessengerAdmin(user, body), noStore);
     if (action === "bot") return Response.json(await saveMessengerBot(user, body), noStore);

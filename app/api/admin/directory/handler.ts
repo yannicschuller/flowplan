@@ -1,6 +1,7 @@
 // Administration → Users → User provisioning (SCIM/LDAP): the SCIM base
 // address, its tokens and last requests, and the LDAP status with a
 // connection test and a sync on demand. Administrators only.
+import { storedObject } from "@/modules/shared/stored-object";
 import { serverError } from "@/modules/platform/request-context";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -39,8 +40,8 @@ export const POST = withRequestLocale(async (req: Request) => {
   try {
     await checkOrigin(req);
     const user = await admin();
-    const body = (await req.json().catch(() => ({}))) as { action?: unknown; name?: unknown; id?: unknown; settings?: unknown };
-    switch (body.action) {
+    const body = storedObject.safeParse(await req.json().catch(() => ({}))).data;
+    switch (body?.action) {
       case "scim.token.create":
         return Response.json({ ...(await createScimToken(user.id, body.name)), ...(await overview()) }, { headers: { "Cache-Control": "no-store" } });
       case "scim.token.revoke":

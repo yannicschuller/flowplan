@@ -4,6 +4,7 @@
 // changes, removes, switches on again, sends a test message, changes the
 // person's choices or makes a Telegram connection link. Signed-in people in
 // the browser only; API tokens never (they are about credentials).
+import { storedObject } from "@/modules/shared/stored-object";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
@@ -19,7 +20,6 @@ import {
   setMessengerSettings,
   testMessenger,
 } from "@/modules/notifications/messengers";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 
@@ -50,7 +50,7 @@ export const POST = withRequestLocale(async (req: Request) => {
     await checkOrigin(req);
     const user = await browserUser();
     const text = await readTextLimited(req, 10_000);
-    const body = JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
+    const body = storedObject.parse(JSON.parse(text || "{}"));
     const { action } = actionSchema.parse(body);
     switch (action) {
       case "connect":

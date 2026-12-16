@@ -97,6 +97,7 @@
 // tokens are refused; a session's changes also need the origin check. The
 // feature switch "calls" (off by default) is checked with the rights of
 // the context on every request.
+import { storedObject } from "@/modules/shared/stored-object";
 import { cookies } from "@/modules/platform/http-context";
 import { z } from "zod";
 import { checkOrigin, cookieName, hash, refuseWhileReadOnly, sessionIdentityFromRequest } from "@/modules/auth/auth";
@@ -146,7 +147,6 @@ import * as media from "@/modules/calls/media";
 import * as recording from "@/modules/calls/recording";
 import { noteMediaServerVersion } from "@/modules/instance/media-status";
 import { noteIceReport } from "@/modules/admin/comms-stats";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store" } };
@@ -305,7 +305,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     if (app) await refuseWhileReadOnly(req);
     else await checkOrigin(req);
     const user: Identity = app ? app.user : await signedIn(req);
-    const body = JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}") as Record<string, JsonValue | undefined>;
+    const body = storedObject.parse(JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}"));
     if (app) {
       let context = null;
       if (action === "join") context = parseContext({ kind: body.kind, id: body.id });

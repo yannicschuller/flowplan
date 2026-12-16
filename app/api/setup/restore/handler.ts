@@ -7,6 +7,8 @@
 //                            disk; key in X-Flowplan-Backup-Key, file name in
 //                            X-Flowplan-File-Name)
 //   POST application/json { action: "probe-sftp" | "s3" | "sftp", … }
+import { storedObject } from "@/modules/shared/stored-object";
+import { errorMessage } from "@/modules/platform/error-message";
 import { serverError } from "@/modules/platform/request-context";
 import { createWriteStream, rmSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -28,13 +30,12 @@ import {
   startRemoteRestore,
   uploadTarget,
 } from "@/modules/admin/setup-restore";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (cause: unknown) => {
   if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
   // Never the error object itself: it could carry what was entered.
-  if (!(cause instanceof HttpError)) console.error("Wiederherstellung beim Einrichten:", (cause as Error)?.message);
+  if (!(cause instanceof HttpError)) console.error("Wiederherstellung beim Einrichten:", errorMessage(cause));
   return Response.json(
     { error: cause instanceof HttpError ? cause.message : "Wiederherstellung fehlgeschlagen.", ...(cause instanceof KeyRequired && { needsKey: true }) },
     { status: cause instanceof HttpError ? cause.status : serverError(cause), headers },
@@ -67,7 +68,7 @@ export async function POST(req: Request) {
     await checkOrigin(req);
     await guard(req);
     if ((req.headers.get("content-type") || "").startsWith("application/json")) {
-      const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
+      const body = storedObject.parse((await req.json().catch(() => ({}))));
       const action = z.enum(["probe-sftp", "s3", "sftp"]).parse(body.action);
       if (action === "probe-sftp") return Response.json(await probeSftp(body.target), { headers });
       return Response.json({ progress: startRemoteRestore(action, body.target, body.key) }, { headers });
@@ -84,7 +85,7 @@ export async function POST(req: Request) {
         else controller.enqueue(chunk);
       },
     });
-    await pipeline(Readable.fromWeb(req.body.pipeThrough(limit) as never), createWriteStream(upload, { flags: "wx" }));
+    await pipeline(Readable.from(req.body.pipeThrough(limit)), createWriteStream(upload, { flags: "wx" }));
     if (!length) throw new HttpError(400, "Sicherung fehlt.");
     let name = "";
     try {

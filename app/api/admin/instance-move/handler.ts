@@ -4,6 +4,7 @@
 //           unfreeze, redirect
 //   target: start { url, token, confirm }, resume, preflight, final,
 //           apply, cancel
+import { storedObject } from "@/modules/shared/stored-object";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     const user = await requireUser();
     requireAdmin(user);
     if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
+    const body = storedObject.parse((await req.json().catch(() => ({}))));
     const action = z.enum(["prepare", "revoke", "unfreeze", "redirect", "start", "resume", "preflight", "final", "apply", "cancel"]).parse(body.action);
     const reply = (data: JsonValue | undefined) => Response.json(data, { headers });
     switch (action) {

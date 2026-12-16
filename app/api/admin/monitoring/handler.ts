@@ -32,7 +32,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { audit } from "@/modules/platform/db";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { requireOpsAdmin } from "@/modules/admin/admin-ops";
-import { forgetMonitoringGlance, monitoringLive, monitoringOverview, monitoringStart, monitoringViewFor, MONITORING_VIEWS, type MonitoringView } from "@/modules/admin-console/admin-monitoring";
+import { forgetMonitoringGlance, monitoringLive, monitoringOverview, monitoringStart, monitoringViewFor, MONITORING_VIEWS } from "@/modules/admin-console/admin-monitoring";
 import { aiStatistics } from "@/modules/ai/ai-statistics";
 import { applyRecommendationAction, recommendationAction, recommendations } from "@/modules/admin-console/recommendations-data";
 import { clearMetrics, metricsSetting, resetAiPing, saveMetricsSetting, REQUEST_RANGES, type RequestRange } from "@/modules/platform/metrics";
@@ -42,7 +42,7 @@ import { clearErrorDetails, upstreamFailures } from "@/modules/platform/error-de
 import { applyErrorMark, errorDetailsView, errorMarkActions } from "@/modules/admin/error-digest";
 import { litestreamActions, litestreamAdminAction } from "@/modules/admin/litestream-health";
 import { restartsForAdmin } from "@/modules/admin/restarts/history";
-import { commsStatsFor, COMMS_RANGES, type CommsRange } from "@/modules/admin/comms-stats";
+import { commsStatsFor, COMMS_RANGES } from "@/modules/admin/comms-stats";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 function failure(cause: unknown) {
@@ -51,7 +51,7 @@ function failure(cause: unknown) {
   return Response.json({ error: cause instanceof HttpError ? cause.message : "Aktion fehlgeschlagen." }, { status: cause instanceof HttpError ? cause.status : serverError(cause) });
 }
 const admin = async () => requireOpsAdmin(await requireUser());
-const rangeOf = (raw: string | null): RequestRange => (REQUEST_RANGES.includes(raw as RequestRange) ? (raw as RequestRange) : "24h");
+const rangeOf = (raw: string | null): RequestRange => REQUEST_RANGES.find((range) => range === raw) ?? "24h";
 
 async function optionalUpdateStatus() {
   try {
@@ -73,7 +73,7 @@ export const GET = withRequestLocale(async (req: Request) => {
     }
     if (view === "comms") {
       const raw = url.searchParams.get("range");
-      return Response.json(await commsStatsFor(user, COMMS_RANGES.includes(raw as CommsRange) ? (raw as CommsRange) : "day"), noStore);
+      return Response.json(await commsStatsFor(user, COMMS_RANGES.find((range) => range === raw) ?? "day"), noStore);
     }
     const range = rangeOf(url.searchParams.get("range"));
     if (url.searchParams.get("view") === "live") return Response.json(await monitoringStart(Date.now(), range), noStore);
@@ -86,8 +86,8 @@ export const GET = withRequestLocale(async (req: Request) => {
     }
     // One tab of the page: the update status only where its texts name it,
     // the push relay's check only for the health tiles of the overview.
-    if (MONITORING_VIEWS.includes(view as MonitoringView)) {
-      const tab = view as MonitoringView;
+    const tab = MONITORING_VIEWS.find((name) => name === view);
+    if (tab) {
       const [update] = await Promise.all([
         tab === "overview" || tab === "security" ? optionalUpdateStatus() : null,
         tab === "overview" ? warmPushChecks(1000) : null,

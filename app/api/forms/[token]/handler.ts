@@ -127,9 +127,7 @@ async function handlePOST(
         [file.name, file.type, createHash("sha256").update(data).digest("hex")])]),
     ]));
     let replayed = false;
-    // Assigned inside the transaction.
-    let ticket = null as { token: string; mailed: boolean } | null;
-    await transaction(async () => {
+    const ticket = await transaction(async () => {
       // Recheck access above, but do not consume proof, quota or rate
       // limits again. Dropped honeypot submissions never get a receipt.
       if (key !== null && digest && !(guarded && honeypotFilled(input.honeypot))) {
@@ -215,6 +213,7 @@ async function handlePOST(
       const saved = await saveFormSubmission(form.page_id, user, cells, false, { confirm: !form.config.portal, sender });
       // Customer portal: a private link to follow the request. With a
       // confirmation e-mail the link goes out in that mail instead.
+      let receipt;
       if (form.config.portal) {
         const created = await createTicket({ pageId: form.page_id, rowId: saved.id, title: form.title, fields: form.fields, cells: saved.cells, mail: !confirm });
         let mailed = created.mailed;
@@ -222,7 +221,7 @@ async function handlePOST(
           mailed = await confirmFormAnswer(form.page_id, user, saved.cells, { sender, anonymous: !!form.anonymous, ticketUrl: created.url });
           if (!mailed && created.email) mailed = await mailTicketLink({ token: created.token, email: created.email, title: form.title, locale: contentLocale() });
         }
-        ticket = { token: created.token, mailed };
+        receipt = { token: created.token, mailed };
       }
       await run(
         "INSERT INTO form_submissions VALUES(?,?,?,?)",
@@ -231,6 +230,7 @@ async function handlePOST(
         fingerprint,
         Date.now(),
       );
+      return receipt;
     });
     if (replayed) return Response.json({ ok: true }, { headers: { [REPLAYED_HEADER]: "true" } });
     return Response.json(ticket ? { ok: true, ticket: ticket.token, mailed: ticket.mailed } : { ok: true });

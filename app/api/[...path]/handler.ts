@@ -1,3 +1,4 @@
+import { storedObject } from "@/modules/shared/stored-object";
 import { after, cookies } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
 // The hooks the notification channels ask the features through (modules/notifications/notification-hooks.ts).
@@ -1189,7 +1190,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       // Opening a database: built in a worker thread when one is free (modules/databases/page-open.ts).
       if (visit && path.length === 2) {
         const opened = await openDatabase(user, path[1], presence, rowsOptions);
-        if (opened) return jsonTextWithTag(req, opened.body as Uint8Array<ArrayBuffer>, { headers: rowsHeader(opened.rows) }, opened.etag);
+        if (opened) return jsonTextWithTag(req, new Uint8Array(opened.body), { headers: rowsHeader(opened.rows) }, opened.etag);
       }
       const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence, ...rowsOptions }), visit));
       const response = jsonWithTag(req, tracked.value, { headers: rowsHeader(rowsKind(tracked.value)) });
@@ -1211,7 +1212,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
              (SELECT ${sql.jsonGroupArray("p.title")} FROM invite_grants g JOIN pages p ON p.id=g.resource_id WHERE g.workspace_id=i.workspace_id AND lower(g.email)=lower(i.email) AND p.deleted_at IS NULL) pages
            FROM invites i LEFT JOIN users u ON u.id=i.created_by WHERE i.workspace_id=? ORDER BY i.created_at DESC`,
           wid,
-        )).map(({ group_ids, ...i }) => ({ ...i, pages: JSON.parse(i.pages || "[]") as string[], groups: inviteGroupNames(group_ids, groups) }));
+        )).map(({ group_ids, ...i }) => ({ ...i, pages: z.array(z.string()).parse(JSON.parse(i.pages || "[]")), groups: inviteGroupNames(group_ids, groups) }));
         })(),
         // Invitation links for several people (#320, modules/workspaces/invite-links.ts).
         inviteLinks: await listInviteLinks(wid),
@@ -1739,7 +1740,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         // With the people who own each workspace (owner role; usually one).
         workspaces: (await all<{ id: string; name: string; members: number; pages: number; owners: string }>(
           `SELECT w.id,w.name,(SELECT count(*) FROM members WHERE workspace_id=w.id) members,(SELECT count(*) FROM pages WHERE workspace_id=w.id AND deleted_at IS NULL AND journal_date IS NULL) pages,(SELECT count(*) FROM pages WHERE workspace_id=w.id AND deleted_at IS NULL AND journal_date IS NOT NULL) days,(SELECT ${sql.jsonGroupArray(sql.jsonObject("'id'", "u.id", "'name'", "u.name", "'email'", "u.email"))} FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=w.id AND m.role='owner') owners FROM workspaces w ORDER BY lower(w.name)`,
-        )).map((w) => ({ ...w, owners: JSON.parse(w.owners || "[]") as { id: string; name: string; email: string | null }[] })),
+        )).map((w) => ({ ...w, owners: z.array(z.object({ id: z.string(), name: z.string(), email: z.string().nullable() })).parse(JSON.parse(w.owners || "[]")) })),
         sessions: (await one(
           "SELECT count(*) count FROM sessions WHERE expires>?",
           Date.now(),
@@ -2255,7 +2256,7 @@ async function handlePOST(
       const result = await command(user, body, false, idempotencyHook());
       const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
-      return Response.json(peers ? { ...(result as object), peers } : result);
+      return Response.json(peers ? { ...storedObject.parse(result), peers } : result);
     }
     if (path[0] === "push") {
       const sessionToken = hash((await cookies()).get(cookieName)?.value || "");

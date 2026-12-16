@@ -1,12 +1,12 @@
+import { storedObject } from "@/modules/shared/stored-object";
 import { limitedRequest, readFormData, readTextLimited } from "@/modules/platform/request-body";
 import { HttpError } from "@/modules/platform/http-error";
 import { withDevice } from "@/modules/mobile/mobile-device-route";
-import { limitWidgets, widgetKinds, widgetOptions, widgetsData, type WidgetKind } from "@/modules/mobile/mobile-widgets";
+import { limitWidgets, widgetKinds, widgetOptions, widgetsData } from "@/modules/mobile/mobile-widgets";
 import { SHARE_MAX_FILES, widgetAction, type UploadFile } from "@/modules/mobile/mobile-widget-actions";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { maxUploadMbFor } from "@/modules/admin/user-limits";
 import { z } from "zod";
-import type { JsonValue } from "@/modules/shared/json-value";
 import { closedTheme, widgetThemes } from "@/modules/mobile/mobile-widget-theme";
 import type { Identity } from "@/modules/shared/types";
 
@@ -31,10 +31,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ action: 
   const query = new URL(req.url).searchParams;
   return withDevice(req, async (user) => {
     if (action !== "options") throw new HttpError(404, "Nicht gefunden");
-    const kind = query.get("kind");
-    if (!widgetKinds.includes(kind as WidgetKind)) throw new HttpError(400, "Ungültige Anfrage.");
+    const kind = widgetKinds.find((entry) => entry === query.get("kind"));
+    if (!kind) throw new HttpError(400, "Ungültige Anfrage.");
     limitWidgets(user, "options");
-    return Response.json(await widgetOptions(user, kind as WidgetKind, { pageId: query.get("pageId") }), { headers });
+    return Response.json(await widgetOptions(user, kind, { pageId: query.get("pageId") }), { headers });
   });
 }
 
@@ -53,7 +53,7 @@ async function withTheme(answer: Response, user: Identity | null, host: string |
 
 async function jsonBody(req: Request) {
   const text = await readTextLimited(req, JSON_LIMIT);
-  return JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
+  return storedObject.parse(JSON.parse(text || "{}"));
 }
 
 // Widget actions with Idempotency-Key (the apps send one per tap and keep

@@ -1,9 +1,14 @@
+import { errorMessage } from "@/modules/platform/error-message";
+
+declare global {
+  var flowplanNodeBootstrap: Promise<void> | undefined;
+}
 type BootstrapOptions = { drainServer?: (deadline: number) => Promise<void> };
 
 // The production launcher waits before listening. The development server
 // may evaluate this module repeatedly during HMR or concurrent requests.
 export function bootstrapNode(options: BootstrapOptions = {}) {
-  const host = globalThis as typeof globalThis & { flowplanNodeBootstrap?: Promise<void> };
+  const host = globalThis;
   return host.flowplanNodeBootstrap ??= startNode(options);
 }
 
@@ -80,7 +85,7 @@ async function startNode({ drainServer }: BootstrapOptions) {
   const { instanceId } = await import("./modules/platform/cluster/config");
   setTrackerInstance(instanceId());
   const { startRestartWorker } = await import("./modules/admin/restarts/history");
-  await startRestartWorker().catch((e) => console.error("Restart history failed:", (e as Error)?.message));
+  await startRestartWorker().catch((e) => console.error("Restart history failed:", errorMessage(e)));
   // A new instance on a public address without FLOWPLAN_SETUP_TOKEN: the
   // first visitor could create the administrator (modules/auth/local-auth.ts).
   // With the token: where the first account is created (without the token).
@@ -91,7 +96,7 @@ async function startNode({ drainServer }: BootstrapOptions) {
     const hint = await setupHint();
     if (hint) console.log(hint);
   } catch (e) {
-    console.error("Setup check failed:", (e as Error)?.message);
+    console.error("Setup check failed:", errorMessage(e));
   }
   // SMTP/LDAP certificates not verified on purpose (#286): never silent.
   const { warnUnverifiedTlsOnce } = await import("./modules/platform/tls-trust");

@@ -19,7 +19,7 @@ export default function AppError({ error, retry, reset }: { error: unknown; retr
     // an older build (modules/platform/stale-copy.ts loads the live one then, #61). Any
     // other error may come from an older build as well (#182): the page asks
     // the server and loads the live one once when it runs a newer build.
-    const chunk = (error as { name?: unknown } | null)?.name === "ChunkLoadError";
+    const chunk = error instanceof Object && "name" in error && error.name === "ChunkLoadError";
     window.dispatchEvent(new Event(chunk ? STALE_CHUNK_EVENT : CHECK_EVENT));
   }, [error]);
   useSubscription(() => {

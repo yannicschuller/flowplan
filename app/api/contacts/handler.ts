@@ -1,3 +1,5 @@
+import { storedObject } from "@/modules/shared/stored-object";
+import { errorMessage } from "@/modules/platform/error-message";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { ZodError, z } from "zod";
@@ -9,7 +11,6 @@ import { MAX_EXPORT_ROWS, contactCard, exportVCards, importVCards } from "@/modu
 import { createCardDavAccess, createCardDavProfileLink, hasCardDavAccess, redeemCardDavProfileLink, revokeCardDavAccess } from "@/modules/contacts/carddav";
 import { requireContactsPage } from "@/modules/contacts/contacts";
 import { exportName } from "@/modules/shared/export-name";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 // Contacts databases of the browser app (issue #64, modules/contacts/):
 // GET  ?page=…&view=status                 LDAP source, CardDAV access
@@ -27,7 +28,7 @@ function failure(cause: unknown) {
   const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   if (status === 500) console.error(cause);
   return Response.json(
-    { error: status === 500 ? "Aktion fehlgeschlagen." : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message },
+    { error: status === 500 ? "Aktion fehlgeschlagen." : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : errorMessage(cause) },
     { status, headers },
   );
 }
@@ -81,7 +82,7 @@ async function handlePOST(req: Request) {
     await checkOrigin(req);
     const user = await sessionUser();
     const text = await readTextLimited(req, 6 * 1024 * 1024, "Die Datei ist zu groß (höchstens 5 MB).");
-    const b = JSON.parse(text || "{}") as Record<string, JsonValue | undefined>;
+    const b = storedObject.parse(JSON.parse(text || "{}"));
     const pageId = uuid.parse(b.pageId);
     switch (b.action) {
       case "ldap.import":

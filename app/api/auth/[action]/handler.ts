@@ -509,7 +509,7 @@ async function handlePOST(
       });
     }
     if (action === "desktop-redeem") {
-      const { code, verifier } = ((await readJsonLimited(req, 16_000).catch(() => ({}))) ?? {}) as { code?: unknown; verifier?: unknown };
+      const { code, verifier } = storedObject.safeParse(((await readJsonLimited(req, 16_000).catch(() => ({}))) ?? {})).data ?? {};
       const handoff = await redeemDesktopCode(code, verifier);
       if (!handoff)
         throw new HttpError(400, translate(locale)("Der Anmeldecode ist ungültig oder abgelaufen. Bitte erneut anmelden.", "The sign-in code is invalid or has expired. Please sign in again."));
@@ -523,9 +523,9 @@ async function handlePOST(
     // Read with a limit (modules/platform/request-body.ts): an oversized body is a 413,
     // anything unreadable an empty input as before.
     const body = () =>
-      readJsonLimited(req, 64_000).catch((e) => {
+      readJsonLimited(req, 64_000).then((input) => storedObject.safeParse(input).data ?? storedObject.parse({})).catch((e) => {
         if (e instanceof HttpError) throw e;
-        return {};
+        return storedObject.parse({});
       });
     const agent = req.headers.get("user-agent");
     // ---- E-mail and password ----
@@ -604,20 +604,20 @@ async function handlePOST(
     // ---- The links of a change of the e-mail address (#405, app/email-change):
     // the one to the new address makes it, the one to the old cancels it ----
     if (action === "email-confirm") {
-      const { email } = await confirmEmailChange(((await body()) as { token?: unknown }).token, locale);
+      const { email } = await confirmEmailChange((await body()).token, locale);
       return Response.json({ ok: true, email });
     }
     if (action === "email-cancel") {
-      return Response.json({ ok: true, cancelled: await cancelEmailChangeByLink(((await body()) as { token?: unknown }).token) });
+      return Response.json({ ok: true, cancelled: await cancelEmailChangeByLink((await body()).token) });
     }
     // ---- Dormant accounts (modules/auth/dormant-accounts.ts): the links of the
     // e-mails (app/reactivate), and "Reaktivierung beantragen" after a
     // sign-in without e-mail delivery ----
     if (action === "reactivate") {
-      return Response.json({ ok: true, ...(await useAccountLink(((await body()) as { token?: unknown }).token, locale)) });
+      return Response.json({ ok: true, ...(await useAccountLink((await body()).token, locale)) });
     }
     if (action === "reactivation-request") {
-      await requestReactivation(((await body()) as { token?: unknown }).token, locale);
+      await requestReactivation((await body()).token, locale);
       return Response.json({ ok: true });
     }
     // ---- Passkeys: sign in ----
@@ -643,7 +643,7 @@ async function handlePOST(
     // no session there – the one-time token from passkey-app-link stands in
     // for it, for this ceremony only ----
     if (action === "passkey-app-options") {
-      const { token } = (await body()) as { token?: unknown };
+      const { token } = (await body());
       const { options, token: ceremony } = await appPasskeyRegistrationOptions(token, locale);
       await rememberChallenge(ceremony);
       return Response.json(options, { headers: { "Cache-Control": "no-store" } });
@@ -732,7 +732,7 @@ async function handlePOST(
       }
       const input = await body();
       const confirm = async () =>
-        confirmStep(user.id, input, { address: clientAddress(req.headers), locale, sessionStart, passkeyToken: (input as { confirm?: { passkey?: unknown } }).confirm?.passkey ? await takeChallengeCookie() : undefined });
+        confirmStep(user.id, input, { address: clientAddress(req.headers), locale, sessionStart, passkeyToken: storedObject.safeParse(input.confirm).data?.passkey ? await takeChallengeCookie() : undefined });
       if (action === "sso-link-start") {
         const c = await config();
         await confirm();
@@ -798,7 +798,7 @@ async function handlePOST(
         await removePassword(user.id, locale);
       } else if (action === "password-set") {
         await confirm();
-        await setNewPassword(user.id, (input as { next?: unknown }).next, locale);
+        await setNewPassword(user.id, input.next, locale);
       }
       return Response.json({ ok: true, ...(await overview()) });
     }
@@ -841,7 +841,7 @@ async function handlePOST(
       // asks whether it was used, with the token it got – for its own
       // account only, nothing else.
       if (action === "passkey-app-status") {
-        const { token } = (await body()) as { token?: unknown };
+        const { token } = (await body());
         return Response.json({ status: await appPasskeyLinkStatus(user.id, token), passkeys: await listPasskeys(user.id) }, { headers: { "Cache-Control": "no-store" } });
       }
       if (action === "profile") await updateLocalProfile(user.id, await body(), locale);
@@ -856,7 +856,7 @@ async function handlePOST(
       } else if (action === "passkey-register")
         await finishPasskeyRegistration(user, await takeChallengeCookie(), await body(), locale);
       else if (action === "passkey-delete") {
-        const id = z.string().safeParse(((await body()) as { id?: unknown }).id).data;
+        const id = z.string().safeParse((await body()).id).data;
         // A removed passkey (perhaps on a lost device) signs nobody in any more.
         if (id !== undefined && await deletePasskey(user.id, id)) await endOtherSessions(user.id);
       }
@@ -867,7 +867,7 @@ async function handlePOST(
     if (action === "account-delete") {
       const user = await currentUser();
       if (!user) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
-      const input = (await body()) as { password?: unknown; confirm?: unknown; successors?: unknown };
+      const input = (await body());
       const local = await one<{ email: string }>("SELECT email FROM local_accounts WHERE user_id=?", user.id);
       let confirm = input.confirm;
       if (local && !user.demo && await confirmsWithPassword(user.id)) {

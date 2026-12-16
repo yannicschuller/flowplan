@@ -1,3 +1,4 @@
+import { errorMessage } from "@/modules/platform/error-message";
 import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { ZodError } from "zod";
@@ -16,7 +17,7 @@ function failure(cause: unknown) {
   const status = cause instanceof HttpError ? cause.status : cause instanceof ZodError || cause instanceof SyntaxError ? 400 : serverError(cause);
   if (status === 500) console.error(cause);
   return Response.json(
-    { error: status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : (cause as Error).message },
+    { error: status === 500 ? "Fehler" : cause instanceof ZodError || cause instanceof SyntaxError ? "Ungültige Anfrage." : errorMessage(cause) },
     { status, headers },
   );
 }

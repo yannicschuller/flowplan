@@ -4,6 +4,8 @@
 // while a run is going on. POST { action }: save, remove, test,
 // trust { fingerprint }, space (read it now), run – which starts the backup
 // in the background and answers 202 at once (409 while one is going on).
+import { storedObject } from "@/modules/shared/stored-object";
+import { errorMessage } from "@/modules/platform/error-message";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -19,13 +21,12 @@ import {
   testSftpBackup,
   trustSftpHostKey,
 } from "@/modules/admin/sftp-backup";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 const headers = { "Cache-Control": "private, no-store" };
 const failure = (cause: unknown) => {
   if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, headers });
   // Never the error object itself: it could carry what was entered.
-  if (!(cause instanceof HttpError)) console.error("SFTP-Sicherung:", (cause as Error)?.message);
+  if (!(cause instanceof HttpError)) console.error("SFTP-Sicherung:", errorMessage(cause));
   return Response.json({ error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." }, { status: cause instanceof HttpError ? cause.status : serverError(cause), headers });
 };
 const state = async () => ({ settings: await sftpBackupSettings(), status: await sftpBackupStatus() });
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
     const user = await requireUser();
     requireAdmin(user);
     if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-    const body = (await req.json().catch(() => ({}))) as Record<string, JsonValue | undefined>;
+    const body = storedObject.parse((await req.json().catch(() => ({}))));
     const action = z.enum(["save", "remove", "test", "trust", "space", "run"]).parse(body.action);
     switch (action) {
       case "save":

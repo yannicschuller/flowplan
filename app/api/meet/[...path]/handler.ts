@@ -23,6 +23,7 @@
 //   …/guest/call/share-open { call, client }    the unlock of the page shared
 //                                               in the call (Set-Cookie)
 // Limited per address (hashed, in memory only) and per meeting.
+import { storedObject } from "@/modules/shared/stored-object";
 import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -41,7 +42,6 @@ import { guestLanding, guestLeaves, guestState, knock, requireGuest } from "@/mo
 import { guestCaptionChunk, guestCaptions, guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestShareOpen, guestSignal, guestStopRecording, guestVote } from "@/modules/calls/guest-call";
 // A first workspace copies the starter content, workflow pages included (modules/platform/workflow-page-hooks.ts).
 import "@/modules/workflows/store";
-import type { JsonValue } from "@/modules/shared/json-value";
 
 type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } };
@@ -127,7 +127,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     await checkOrigin(req);
     const address = limited(req);
     const path = ((await params).path ?? []).join("/");
-    const body = JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}") as Record<string, JsonValue | undefined>;
+    const body = storedObject.parse(JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}"));
     const auth = { t: body.t, guest: body.guest, key: body.key };
     const call = () => ({ callId: uuid.parse(body.call), clientId: uuid.parse(body.client) });
     switch (path) {

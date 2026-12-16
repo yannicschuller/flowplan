@@ -1,3 +1,5 @@
+import { webReadable } from "@/modules/platform/web-readable";
+import { errorText } from "@/modules/platform/error-message";
 import { serverError } from "@/modules/platform/request-context";
 import { createWriteStream, mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
@@ -40,7 +42,7 @@ export async function GET() {
       zip.once("error", (e) => body.destroy(e));
     }
     return new Response(
-      Readable.toWeb(body) as ReadableStream,
+      webReadable(body),
       {
         headers: {
           "Content-Type": encrypted ? "application/octet-stream" : "application/zip",
@@ -79,7 +81,7 @@ export async function POST(req: Request) {
       },
     });
     await pipeline(
-      Readable.fromWeb(req.body.pipeThrough(limit) as never),
+      Readable.from(req.body.pipeThrough(limit)),
       createWriteStream(file, { flags: "wx" }),
     );
     let zip = file;
@@ -87,7 +89,7 @@ export async function POST(req: Request) {
       try {
         await unsealFile(file, plain);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, errorText(e));
       }
       zip = plain;
     }

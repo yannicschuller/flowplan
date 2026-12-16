@@ -3,6 +3,7 @@
 // (modules/publishing/ui/report-form.tsx) answers JSON; the plain form without
 // JavaScript posts application/x-www-form-urlencoded and is sent on to the
 // confirmation (303). No cookie is read or set, no address stored.
+import { storedObject } from "@/modules/shared/stored-object";
 import { httpRedirect } from "@/modules/platform/http-redirect";
 import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
@@ -44,7 +45,7 @@ export const POST = withRequestLocale(async (req: Request) => {
   try {
     await checkOrigin(req);
     const text = await readTextLimited(req, 32_000, "Meldung zu groß.");
-    input = plain ? fromForm(text) : (JSON.parse(text || "{}") as Record<string, JsonValue | undefined>);
+    input = plain ? fromForm(text) : (storedObject.parse(JSON.parse(text || "{}")));
     const result = await submitReport(input, req.headers);
     if (plain) return httpRedirect(new URL(`/report?done=${encodeURIComponent(result.reference)}${result.mailed ? "&mailed=1" : ""}`, req.url), { status: 303, headers });
     return Response.json(result, { headers });

@@ -33,7 +33,7 @@ export default function GlobalError({ error, retry, reset, browser }: { error: u
     console.error(error);
     // Perhaps a page of an older build (modules/platform/stale-copy.ts, #61, #182): it
     // loads the live one once when the server runs a newer build.
-    const chunk = (error as { name?: unknown } | null)?.name === "ChunkLoadError";
+    const chunk = error instanceof Object && "name" in error && error.name === "ChunkLoadError";
     window.dispatchEvent(new Event(chunk ? STALE_CHUNK_EVENT : CHECK_EVENT));
   }, [error]);
   return (

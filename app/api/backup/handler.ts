@@ -1,3 +1,4 @@
+import { webReadable } from "@/modules/platform/web-readable";
 import { serverError } from "@/modules/platform/request-context";
 import { createWriteStream, mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
         .uuid()
         .parse(new URL(req.url).searchParams.get("workspace"));
     const stream = await trackStream(user, "archive", "Flowplan", await exportArchiveStream(user, wid));
-    return new Response(Readable.toWeb(stream) as ReadableStream, {
+    return new Response(webReadable(stream), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="flowplan-${new Date().toISOString().slice(0, 10)}.zip"`,
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
       },
     });
     await pipeline(
-      Readable.fromWeb(req.body.pipeThrough(limit) as never),
+      Readable.from(req.body.pipeThrough(limit)),
       createWriteStream(file, { flags: "wx" }),
     );
     return Response.json(await trackJob(user, "archive", "Flowplan", () => importArchive(user, wid, file), "import"));

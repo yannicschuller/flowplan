@@ -120,7 +120,7 @@ async function uploadInput(req: Request): Promise<MeetingUpload> {
     ["audio", "mixed"],
     ["me", "me"],
     ["others", "others"],
-  ] as [string, MeetingTrack][]) {
+  ] satisfies [string, MeetingTrack][]) {
     const file = form.get(field);
     if (!(file instanceof Blob)) continue;
     const name = file instanceof File ? file.name : `${field}.webm`;

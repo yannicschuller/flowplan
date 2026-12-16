@@ -1,7 +1,7 @@
 // All API handlers share one dispatcher and database context. Register each
 // handler.ts against its URL pattern here. The general handler serves URLs
 // without a more specific handler (tests/api-routes.test.ts).
-import { apiRoutes, matchApiRoute, routeMethod, type RouteModule } from "@/modules/platform/api-routes";
+import { apiRoutes, matchApiRoute, routeMethod } from "@/modules/platform/api-routes";
 import { blockedRequest } from "@/modules/auth/security-events";
 import { isBrandingAssetRead, isPublicApiPath, publicPagesHost, requestHost } from "@/modules/publishing/public-pages";
 import * as general from "./handler";
@@ -203,7 +203,7 @@ const routes = apiRoutes([
   ["whiteboards/[id]/facilitation", whiteboardsIdFacilitation],
   ["whiteboards/[id]/links", whiteboardsIdLinks],
   ["workflow-hooks/[token]", workflowHooksToken],
-] as [string, RouteModule][]);
+]);
 
 type Context = { params: Promise<{ path: string[] }> };
 export async function dispatchApi(request: Request, context: Context) {
@@ -218,7 +218,7 @@ export async function dispatchApi(request: Request, context: Context) {
     return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const { path } = await context.params;
   const hit = matchApiRoute(routes, path);
-  if (!hit) return routeMethod(general as RouteModule, request.method)(request, context);
+  if (!hit) return routeMethod(general, request.method)(request, context);
   return routeMethod(hit.route.module, request.method)(request, { params: Promise.resolve(hit.params) });
 }
 export const GET = dispatchApi;

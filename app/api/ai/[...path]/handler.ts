@@ -6,7 +6,8 @@
 // only with the permission "KI und Transkription" (#199,
 // modules/ai/token-access.ts); settings and everything that changes content
 // stay with the browser.
-import type { JsonValue } from "@/modules/shared/json-value";
+import { errorMessage } from "@/modules/platform/error-message";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
@@ -36,10 +37,10 @@ import { aiDatabaseStatus, proposeDatabase, queueAiCells, runAiCell } from "@/mo
 import { aiWriteResponse, WRITE_LIMITS } from "@/modules/ai/write";
 import { aiSummaryResponse, SUMMARY_LIMITS } from "@/modules/ai/summarize";
 import { aiJournalSummaryResponse } from "@/modules/ai/journal-summary";
-import { ACTION_LIMITS, proposeActions, runActions, type ProposeInput } from "@/modules/ai/actions";
+import { ACTION_LIMITS, proposeActions, runActions, proposeInput } from "@/modules/ai/actions";
 import { runPlan, undoPlan } from "@/modules/ai/plan";
 import { planResponse } from "@/modules/ai/plan-read";
-import { FLASHCARD_LIMITS, addFlashcards, proposeFlashcards, type ProposeCardsInput } from "@/modules/ai/flashcards";
+import { FLASHCARD_LIMITS, addFlashcards, proposeFlashcards, proposeCardsInput } from "@/modules/ai/flashcards";
 import { checkDeviceSuggestion, suggestCapture, SUGGEST_LIMITS } from "@/modules/ai/capture-suggest";
 import { suggestInboxSort } from "@/modules/ai/inbox-sort";
 import { improveCapture, IMPROVE_LIMITS } from "@/modules/ai/capture-improve";
@@ -52,7 +53,7 @@ import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/modules/ai/handw
 function error(cause: unknown) {
   if (cause instanceof z.ZodError)
     return Response.json({ error: "Ungültige Eingabe.", details: cause.issues.map((i) => i.message) }, { status: 400 });
-  if (!(cause instanceof HttpError)) console.error("KI:", redactSecrets(String((cause as Error)?.message || cause)));
+  if (!(cause instanceof HttpError)) console.error("KI:", redactSecrets(String(errorMessage(cause) || cause)));
   return Response.json(
     { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden." },
     { status: cause instanceof HttpError ? (cause.status === 499 ? 400 : cause.status) : serverError(cause) },
@@ -82,7 +83,7 @@ async function body(req: Request, limit: number) {
   // Counted while streaming: a body without Content-Length stops at the limit too.
   const text = await readTextLimited(req, limit);
   try {
-    return JSON.parse(text || "{}") as unknown;
+    return parsedJson.parse(JSON.parse(text || "{}"));
   } catch {
     throw new HttpError(400, "Ungültige Eingabe.");
   }
@@ -174,7 +175,7 @@ async function handleGET(req: Request, { params }: { params: Promise<{ path: str
 }
 
 const runInput = z.object({
-  feature: z.enum(AI_FEATURE_IDS as [string, ...string[]]),
+  feature: z.enum(AI_FEATURE_IDS),
   workspaceId: z.uuid(),
   pageId: z.uuid().optional(),
   rowId: z.uuid().optional(),
@@ -200,7 +201,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
       await requireMember(user, b.workspaceId);
       return await aiStreamResponse(
         user,
-        b.feature as (typeof AI_FEATURE_IDS)[number],
+        b.feature,
         { system: b.system, messages: b.messages, maxTokens: b.maxTokens, temperature: b.temperature },
         { workspaceId: b.workspaceId, pageId: b.pageId, rowId: b.rowId, signal: req.signal },
       );
@@ -249,7 +250,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
     // confirmed actions run as the person (modules/ai/actions.ts).
     if (path.length === 2 && path[0] === "actions") {
       if (path[1] === "propose")
-        return Response.json(await proposeActions(user, (await body(req, ACTION_LIMITS.context * 4 + 100_000)) as ProposeInput, req.signal), noStore);
+        return Response.json(await proposeActions(user, proposeInput.parse(await body(req, ACTION_LIMITS.context * 4 + 100_000)), req.signal), noStore);
       if (path[1] === "run") return Response.json(await runActions(user, await body(req, 2_000_000)), noStore);
     }
     // Plans in "KI fragen" (#462, modules/ai/plan-read.ts, modules/ai/plan.ts): an
@@ -264,7 +265,7 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
     // selection, a file or text to review, then the confirmed cards added.
     if (path.length === 2 && path[0] === "flashcards") {
       if (path[1] === "propose")
-        return Response.json(await proposeFlashcards(user, (await body(req, FLASHCARD_LIMITS.textChars * 4 + 200_000)) as ProposeCardsInput, req.signal), noStore);
+        return Response.json(await proposeFlashcards(user, proposeCardsInput.parse(await body(req, FLASHCARD_LIMITS.textChars * 4 + 200_000)), req.signal), noStore);
       if (path[1] === "add") return Response.json(await addFlashcards(user, await body(req, 2_000_000)), noStore);
     }
     // Quick capture (desktop app): where a text belongs, as chips to accept

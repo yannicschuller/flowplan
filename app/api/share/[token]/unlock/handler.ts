@@ -1,3 +1,4 @@
+import { storedObject } from "@/modules/shared/stored-object";
 import { readJsonLimited } from "@/modules/platform/request-body";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
@@ -14,10 +15,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   try {
     await checkOrigin(req);
     const { token } = await params;
-    const body = (await readJsonLimited(req, 2000).catch((e) => {
+    const body = storedObject.safeParse(await readJsonLimited(req, 2000).catch((e) => {
       if (e instanceof HttpError) throw e;
       return {};
-    })) as { password?: unknown };
+    })).data;
     const { value, maxAge } = await unlockShare(token, body?.password, clientAddress(req.headers));
     const response = Response.json({ ok: true }, { headers });
     if (value) for (const cookie of unlockCookies(token, value, maxAge)) response.headers.append("Set-Cookie", cookie);

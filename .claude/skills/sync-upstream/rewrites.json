@@ -84729,6 +84729,310 @@
         "modules/workspaces/space-manage.ts"
       ],
       "note": "The fork updates space-manage to check declared types at their source."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "handleUserGET",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/[...path]/route.ts",
+      "names": [
+        "routes",
+        "dispatchApi"
+      ],
+      "to": [
+        "app/api/[...path]/route.ts"
+      ],
+      "note": "The fork updates route to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "app/api/admin/directory/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/directory/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/admin/instance-backup/handler.ts",
+      "names": [
+        "GET",
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/instance-backup/handler.ts"
+      ],
+      "note": "The fork updates handler to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "app/api/admin/instance-move/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/instance-move/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/admin/messengers/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/messengers/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/admin/monitoring/handler.ts",
+      "names": [
+        "rangeOf",
+        "GET"
+      ],
+      "to": [
+        "app/api/admin/monitoring/handler.ts"
+      ],
+      "note": "The fork updates handler to check declared types at their source."
+    },
+    {
+      "from": "app/api/admin/operations/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/operations/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/admin/sftp-backup/handler.ts",
+      "names": [
+        "failure",
+        "POST"
+      ],
+      "to": [
+        "app/api/admin/sftp-backup/handler.ts"
+      ],
+      "note": "The fork updates handler to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "app/api/ai/[...path]/handler.ts",
+      "names": [
+        "error",
+        "body",
+        "runInput",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/ai/[...path]/handler.ts"
+      ],
+      "note": "The fork updates handler to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "app/api/auth/[action]/handler.ts",
+      "names": [
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/auth/[action]/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them and check declared types at their source."
+    },
+    {
+      "from": "app/api/backup/handler.ts",
+      "names": [
+        "GET",
+        "POST"
+      ],
+      "to": [
+        "app/api/backup/handler.ts"
+      ],
+      "note": "The fork updates handler to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "app/api/calendar-profile/handler.ts",
+      "names": [
+        "failure"
+      ],
+      "to": [
+        "app/api/calendar-profile/handler.ts"
+      ],
+      "note": "The fork updates handler to narrow DOM elements and event targets."
+    },
+    {
+      "from": "app/api/calls/[...path]/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/calls/[...path]/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/contacts/handler.ts",
+      "names": [
+        "failure",
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/contacts/handler.ts"
+      ],
+      "note": "The fork updates handler to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "app/api/forms/[token]/handler.ts",
+      "names": [
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/forms/[token]/handler.ts"
+      ],
+      "note": "The fork updates handler to use inferred types and checked values at the assertion sites."
+    },
+    {
+      "from": "app/api/meet/[...path]/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/meet/[...path]/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/meetings/[[...path]]/handler.ts",
+      "names": [
+        "uploadInput"
+      ],
+      "to": [
+        "app/api/meetings/[[...path]]/handler.ts"
+      ],
+      "note": "The fork updates handler to check declared types at their source."
+    },
+    {
+      "from": "app/api/messengers/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/messengers/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/mobile/[action]/handler.ts",
+      "names": [
+        "failure"
+      ],
+      "to": [
+        "app/api/mobile/[action]/handler.ts"
+      ],
+      "note": "The fork updates handler to narrow DOM elements and event targets."
+    },
+    {
+      "from": "app/api/mobile/widgets/[action]/handler.ts",
+      "names": [
+        "GET",
+        "jsonBody"
+      ],
+      "to": [
+        "app/api/mobile/widgets/[action]/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/report/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/report/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/setup/restore/handler.ts",
+      "names": [
+        "failure",
+        "POST"
+      ],
+      "to": [
+        "app/api/setup/restore/handler.ts"
+      ],
+      "note": "The fork updates handler to narrow DOM elements and event targets and validate values before consuming them."
+    },
+    {
+      "from": "app/api/share/[token]/unlock/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/share/[token]/unlock/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/api/time-reports/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/time-reports/handler.ts"
+      ],
+      "note": "The fork updates handler to validate values before consuming them."
+    },
+    {
+      "from": "app/error.tsx",
+      "names": [
+        "AppError"
+      ],
+      "to": [
+        "app/error.tsx"
+      ],
+      "note": "The fork updates error to narrow DOM elements and event targets."
+    },
+    {
+      "from": "app/global-error.tsx",
+      "names": [
+        "GlobalError"
+      ],
+      "to": [
+        "app/global-error.tsx"
+      ],
+      "note": "The fork updates global-error to narrow DOM elements and event targets."
+    },
+    {
+      "from": "instrumentation.ts",
+      "names": [
+        "global",
+        "bootstrapNode",
+        "startNode"
+      ],
+      "to": [
+        "instrumentation.ts"
+      ],
+      "note": "The fork updates instrumentation to check declared types at their source."
+    },
+    {
+      "from": "app/api/auth/[action]/handler.ts",
+      "names": [
+        "handlePOST"
+      ],
+      "to": [
+        "app/api/auth/[action]/handler.ts"
+      ],
+      "note": "Keep the sign-in body reader explicitly bounded and infer its return type from the checked object, including its empty fallback."
     }
   ]
 }
