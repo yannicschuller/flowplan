@@ -35,6 +35,7 @@
     "chat_reads": "chat",
     "chat_reminders": "chat",
     "chat_scheduled": "chat",
+    "chat_webhooks": "chat",
     "counters": "auth",
     "deadman_switches": "auth",
     "demo_starts": "auth",
