@@ -89364,6 +89364,17 @@
         "modules/document-model/page-embed-server.ts"
       ],
       "note": "Strict lint: the live file names (#1143) check lets readableFile's refusal reject instead of catching it to null; withLiveFileNames already counts a rejected check as not readable."
+    },
+    {
+      "from": "modules/settings/ui/admin/mail.tsx",
+      "names": [
+        "Act",
+        "GivenUp"
+      ],
+      "to": [
+        "modules/settings/ui/admin/mail.tsx"
+      ],
+      "note": "Strict lint: the given-up e-mail buttons (#1208) call press(), which reports a rejected act through onError instead of void; a failed request shows adminRequestError's text instead of (e as Error).message. Act is the body type ActBody."
     }
   ]
 }
