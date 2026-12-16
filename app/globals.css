@@ -25680,6 +25680,44 @@ h3 .block-reactions {
   margin: 0 6px;
   background: var(--border);
 }
+/* The record before and after it in the view (#1200, components/record-
+   pager.tsx): two arrows in front of the record's actions. */
+.record-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.record-pager .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* "Zurück zu …": where the record was opened from, above its title. */
+.record-came-from {
+  margin: 0 0 10px;
+  font-size: 13px;
+  min-width: 0;
+}
+.record-came-from > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 6px 2px 4px;
+  margin-left: -4px;
+  color: var(--secondary);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.record-came-from > a > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-came-from > a:hover {
+  color: var(--text);
+  background: var(--hover);
+}
 .modal-heading-actions .icon-button {
   width: 32px;
   height: 32px;

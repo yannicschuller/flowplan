@@ -9,7 +9,7 @@ import { PAGES_BULK_MAX } from "@/lib/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
 import { usePaneScroll } from "@/lib/pane-scroll";
-import { HistoryButtons, type StepLook } from "./history-buttons";
+import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
@@ -3233,6 +3233,10 @@ export default function WorkspaceApp({
         return screenLook(t("Startseite", "Home"), House);
     }
   };
+  // The same, stable for the records' "Zurück zu …" (#1200).
+  const describeStepRef = useRef(describeStep);
+  describeStepRef.current = describeStep;
+  const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
   // The journal used last ("Journal: Heute", its shortcut).
   const usedJournal = data?.page.kind === "journal" ? data.page.id : data?.journalDay?.journalId || null;
   useEffect(() => {
@@ -6260,6 +6264,7 @@ export default function WorkspaceApp({
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
+    <StepDescribeProvider value={describePlace}>
     {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
       data-motion={motionAttribute(motion)}
@@ -10105,6 +10110,7 @@ export default function WorkspaceApp({
         }}
       />
     )}
+    </StepDescribeProvider>
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
     </AiProvider>
