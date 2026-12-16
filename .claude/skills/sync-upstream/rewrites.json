@@ -89484,6 +89484,22 @@
         "tests/mcp-revisions.test.ts"
       ],
       "note": "Lint: MCP answers are parsed with zod (the reply body, tool lists, tool results, server info, versions), params are McpArguments, the token is read with tokenResult, optional headers are spread with &&, and ttlMs is checked with z.number() instead of typeof; same assertions."
+    },
+    {
+      "from": "tests/browser/discovery-folds.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/discovery-folds.spec.ts"
+      ],
+      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions."
+    },
+    {
+      "from": "tests/browser/sidebar-touch-highlight.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/sidebar-touch-highlight.spec.ts"
+      ],
+      "note": "Lint: command bodies are JSON values, the swipe paces its touch moves by animation frames (nextFrame) instead of 16 ms sleeps, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions."
     }
   ]
 }

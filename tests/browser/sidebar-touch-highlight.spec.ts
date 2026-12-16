@@ -1,4 +1,6 @@
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
+import { nextFrame } from "./frame-signals";
 
 // #1155: in the iPhone app, a swipe that scrolled the drawer's page tree
 // left the row where the finger came down light grey – after each scroll
@@ -23,7 +25,7 @@ async function setUp(page: Page) {
   // the sidebar's lower half.
   if (boot.gettingStarted && !boot.gettingStarted.hidden)
     await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -59,7 +61,7 @@ async function swipeUp(cdp: CDPSession, page: Page, at: { x: number; y: number }
   await page.waitForTimeout(120);
   for (let i = 1; i <= 12; i++) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x, y: at.y - (distance * i) / 12, id: 1 }] });
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(400);
@@ -101,7 +103,6 @@ const marked = (page: Page, tag: string) =>
 
 test("phone: a swipe that scrolls the page tree leaves no row grey (#1155)", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch and the drawer are the phone's.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { tag, ids } = await setUp(page);

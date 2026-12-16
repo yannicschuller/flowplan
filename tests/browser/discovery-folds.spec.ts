@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // Issue #1201: "Verwandte Seiten" and "Verlinkt von" below a page fold like
 // "Nicht verlinkte Erwähnungen" – a real button with the count, open by
@@ -11,14 +12,14 @@ const shots = process.env.SHOT_DIR;
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   const stamp = `${Date.now()}`;
-  const spaceId = boot.spaces[0].id as string;
-  const create = async (title: string) => (await command({ action: "page.create", spaceId, title, kind: "document" })).id as string;
+  const spaceId: string = boot.spaces[0].id;
+  const create = async (title: string): Promise<string> => (await command({ action: "page.create", spaceId, title, kind: "document" })).id;
   const first = await create(`Erste ${stamp}`);
   const second = await create(`Zweite ${stamp}`);
   const source = await create(`Quelle ${stamp}`);
@@ -43,7 +44,6 @@ const toggles = (page: Page) => ({
 
 test("related pages and linked from fold below pages, for all pages and after a reload", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "One run covers it.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { stamp, first, second } = await setup(page);
