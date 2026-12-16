@@ -14,7 +14,7 @@ import { importKey, isKeyField, type ImportSummary, type MatchAnswer } from "./i
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { tagCells } from "./tag-fields";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
 export const importMatchInput = z.object({
   fieldId: z.string().min(1).max(100),
@@ -76,7 +76,7 @@ export async function previewImportMatch(user: Identity, page: Page, fields: Fie
 // Which record each row of a call updates: `update` (the record's id),
 // `add`, or skipped with its reason.
 export type RowPlan = { kind: "update"; id: string } | { kind: "add" } | { kind: "skip"; reason: keyof ImportSummary["skipped"] };
-export async function planImportMatch(user: Identity, page: Page, fields: Field[], match: ImportMatch, rows: readonly Record<string, unknown>[]): Promise<RowPlan[]> {
+export async function planImportMatch(user: Identity, page: Page, fields: Field[], match: ImportMatch, rows: readonly Row["cells"][]): Promise<RowPlan[]> {
   const field = keyField(fields, match.fieldId);
   const byKey = await recordsByKey(user, page, fields, field);
   const keys = rows.map((cells) => importKey(cells[field.id], field, fields));
@@ -99,7 +99,7 @@ export async function planImportMatch(user: Identity, page: Page, fields: Field[
 // "imported" entry per changed record in its activity. Returns how many
 // changed and how many were already so.
 // The key itself is not written: it matched, the record keeps its spelling.
-export async function applyImportUpdates(user: Identity, page: Page, fields: Field[], keyId: string, updates: readonly { id: string; cells: Record<string, unknown> }[]) {
+export async function applyImportUpdates(user: Identity, page: Page, fields: Field[], keyId: string, updates: readonly { id: string; cells: Row["cells"] }[]) {
   let updated = 0,
     unchanged = 0;
   const stored = new Map<string, string>();
@@ -111,9 +111,9 @@ export async function applyImportUpdates(user: Identity, page: Page, fields: Fie
   for (const update of updates) {
     const raw = stored.get(update.id);
     if (raw === undefined) continue;
-    const before = JSON.parse(raw) as Record<string, unknown>;
-    const { [keyId]: _key, ...given } = update.cells;
-    void _key;
+    const before: Row["cells"] = JSON.parse(raw);
+    const given = { ...update.cells };
+    delete given[keyId];
     const patch = await tagCells(user, page, fields, given, false);
     assertRequiredKept(fields, patch, before);
     const after = { ...before, ...patch };

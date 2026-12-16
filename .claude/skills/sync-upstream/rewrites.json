@@ -89354,6 +89354,48 @@
         "tests/text-diff.test.ts"
       ],
       "note": "Strict lint: the comparison result is checked with instanceof Object instead of typeof === \"object\"."
+    },
+    {
+      "from": "modules/databases/import-keys.ts",
+      "names": [
+        "importKey",
+        "ImportSummary",
+        "updateCells",
+        "addSummaries"
+      ],
+      "to": [
+        "modules/databases/import-keys.ts"
+      ],
+      "note": "Lint: importKey and updateCells take a generic value and tell objects by the stored-object schema instead of typeof; the skip reasons are a const list that types ImportSummary.skipped and that addSummaries walks, so no cast of Object.keys."
+    },
+    {
+      "from": "modules/databases/import-update.ts",
+      "names": [
+        "planImportMatch",
+        "applyImportUpdates"
+      ],
+      "to": [
+        "modules/databases/import-update.ts"
+      ],
+      "note": "Lint: rows and cells are typed Row[\"cells\"]; the stored cells are read into a typed declaration, and the key is left out by deleting it from a copy instead of a destructured name and void."
+    },
+    {
+      "from": "modules/databases/ui/import-mapping.tsx",
+      "names": [
+        "ImportMapping"
+      ],
+      "to": [
+        "modules/databases/ui/import-mapping.tsx"
+      ],
+      "note": "Lint: the effect event that asks for the match gets the key (matchFor) as an argument, so the subscription depends on it by use (exhaustive-deps)."
+    },
+    {
+      "from": "tests/import-update-by-key.test.ts",
+      "names": [],
+      "to": [
+        "tests/import-update-by-key.test.ts"
+      ],
+      "note": "Lint: command answers are parsed with loose zod schemas, cells typed Row[\"cells\"], the created page id read with createdResult, no casts; same assertions."
     }
   ]
 }

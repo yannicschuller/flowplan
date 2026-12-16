@@ -10,6 +10,7 @@
 // the keys the same way.
 import { cellText } from "@/modules/shared/cell-text";
 import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
+import { storedObject } from "@/modules/shared/stored-object";
 import type { Field, FieldType } from "@/modules/shared/types";
 
 // The properties that can be the key: one value per record, typed by hand
@@ -21,8 +22,8 @@ export const isKeyField = (field: Pick<Field, "type">) => IMPORT_KEY_TYPES.inclu
 // A key as compared: the text of the value without formatting, Unicode
 // normalised, runs of white space as one space, trimmed. Letter case
 // counts ("A-12" and "a-12" are two keys). "" is no key.
-export function importKey(value: unknown, field?: Pick<Field, "id" | "type">, fields: Pick<Field, "id">[] = []): string {
-  if (value === null || value === undefined || Array.isArray(value) || typeof value === "object") return "";
+export function importKey<T>(value: T, field?: Pick<Field, "id" | "type">, fields: Pick<Field, "id">[] = []): string {
+  if (value === null || value === undefined || Array.isArray(value) || storedObject.safeParse(value).success) return "";
   const text = isFormattedText(field, fields) ? toPlain(String(value)) : cellText(value);
   return text.normalize("NFKC").replace(/\s+/g, " ").trim();
 }
@@ -59,12 +60,13 @@ export function fileKeys(keys: readonly string[]): FileKeys {
 export type MatchAnswer = { matched: number; readOnly: number; ambiguous: number; missing: number; ambiguousKeys: string[] };
 
 // The preview before the import, and the result after it: rows of the file.
+const SKIP_REASONS = ["duplicateInFile", "duplicateInDatabase", "noKey", "readOnly", "notAdded"] as const;
 export type ImportSummary = {
   updated: number;
   added: number;
   // Of the updated ones: the records whose mapped values were already so.
   unchanged?: number;
-  skipped: { duplicateInFile: number; duplicateInDatabase: number; noKey: number; readOnly: number; notAdded: number };
+  skipped: Record<(typeof SKIP_REASONS)[number], number>;
 };
 export const skippedTotal = (s: ImportSummary) => Object.values(s.skipped).reduce((a, b) => a + b, 0);
 
@@ -86,7 +88,7 @@ export function importPreview(file: FileKeys, answer: MatchAnswer, addMissing: b
 // Zellen leeren" off (the default): a property whose cell in the file is
 // empty keeps its value – it is left out, by the file's text (an empty
 // checkbox cell reads as false, a value). The key stays (it matched).
-export function updateCells(cells: Record<string, unknown>, raw: Record<string, string>, fields: readonly Pick<Field, "id" | "name">[], keyId: string, clearEmpty: boolean) {
+export function updateCells<T>(cells: Record<string, T>, raw: Record<string, string>, fields: readonly Pick<Field, "id" | "name">[], keyId: string, clearEmpty: boolean) {
   if (clearEmpty) return cells;
   const out = { ...cells };
   for (const f of fields) if (f.id !== keyId && f.id in out && !(raw[f.name] ?? "").trim()) delete out[f.id];
@@ -99,7 +101,7 @@ export function addSummaries(into: ImportSummary, part: Partial<ImportSummary> |
   into.updated += part.updated ?? 0;
   into.added += part.added ?? 0;
   into.unchanged = (into.unchanged ?? 0) + (part.unchanged ?? 0);
-  for (const key of Object.keys(into.skipped) as (keyof ImportSummary["skipped"])[]) into.skipped[key] += part.skipped?.[key] ?? 0;
+  for (const key of SKIP_REASONS) into.skipped[key] += part.skipped?.[key] ?? 0;
   return into;
 }
 export const emptySummary = (): ImportSummary => ({ updated: 0, added: 0, unchanged: 0, skipped: { duplicateInFile: 0, duplicateInDatabase: 0, noKey: 0, readOnly: 0, notAdded: 0 } });
