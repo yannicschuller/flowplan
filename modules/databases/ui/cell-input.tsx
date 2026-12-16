@@ -41,7 +41,7 @@ import { isPreviewableOffice } from "@/modules/files/office-files";
 import { openOffice } from "@/modules/viewers/ui/office-viewer";
 import { fileImageProps } from "./file-image-viewer";
 import { FileNameField } from "@/modules/files/ui/file-name-field";
-import { onFileRenamed } from "@/modules/files/ui/file-rename";
+import { onFileRenamed as subscribeFileRenamed } from "@/modules/files/ui/file-rename";
 type RelationRow = Pick<Row, "id" | "cells" | "icon">;
 export type CellFile = { url: string; name: string; mime: string };
 // The editor of formatted text (#126) loads with the first text cell that
@@ -686,7 +686,7 @@ function FilesInput({
     // names until the database's files are fetched again.
     [renaming, setRenaming] = useState<string | null>(null),
     [renamed, setRenamed] = useState<Record<string, string>>({});
-  useSubscription(() => onFileRenamed((file) => setRenamed((current) => ({ ...current, [file.url]: file.name }))), []);
+  useSubscription(() => subscribeFileRenamed((file) => setRenamed((current) => ({ ...current, [file.url]: file.name }))), []);
   const names = new Map(files.map((file) => [file.url, renamed[file.url] ?? file.name]));
   const image = (url: string) =>
     files.find((file) => file.url === url)?.mime.startsWith("image/") ||

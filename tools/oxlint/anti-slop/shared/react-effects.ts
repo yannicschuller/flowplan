@@ -49,7 +49,7 @@ export function createEffectTracker(context: Context) {
   const bound = new Set<Variable>()
   const declarators: ESTree.VariableDeclarator[] = []
   const aliases: Violation[] = []
-  const stateSetters = new Set<string>()
+  const stateSetters = new Set<Variable>()
 
   function moduleOf(value: string | number | bigint | boolean | RegExp | null | undefined): Module | undefined {
     if (value === "react") return "react"
@@ -163,7 +163,8 @@ export function createEffectTracker(context: Context) {
   function recordDeclarator(node: ESTree.VariableDeclarator) {
     if (node.id.type === "ArrayPattern" && node.init?.type === "CallExpression" && stateHooks.has(hookName(node.init.callee) ?? "")) {
       const setter = node.id.elements[1]
-      if (setter?.type === "Identifier") stateSetters.add(setter.name)
+      const variable = setter?.type === "Identifier" ? sourceCode.getDeclaredVariables(node).find((candidate) => candidate.name === setter.name) : undefined
+      if (variable !== undefined) stateSetters.add(variable)
       return true
     }
     const binding = bindingOf(node.init)
@@ -180,6 +181,38 @@ export function createEffectTracker(context: Context) {
       if (next.length === pending.length) return
       pending = next
     }
+  }
+
+  function variableOf(node: Identifier) {
+    let scope: ReturnType<typeof sourceCode.getScope> | null = sourceCode.getScope(node)
+    while (scope !== null) {
+      const variable = scope.set.get(node.name)
+      if (variable !== undefined) return variable
+      scope = scope.upper
+    }
+    return undefined
+  }
+
+  function isStateSetter(node: Identifier) {
+    const variable = variableOf(node)
+    return variable !== undefined && stateSetters.has(variable)
+  }
+
+  function sourceName(node: Identifier) {
+    const definition = variableOf(node)?.defs[0]
+    if (definition === undefined || definition.type === "ImportBinding") return node.name
+    let binding: ESTree.Node = definition.name
+    if (binding.parent?.type === "AssignmentPattern" && binding.parent.left === binding) binding = binding.parent
+    const property = binding.parent
+    if (property?.type === "Property" && property.value === binding && property.parent?.type === "ObjectPattern") {
+      return staticKeyName(property.key, property.computed) ?? node.name
+    }
+    const declarator = definition.node
+    if (definition.type === "Variable" && declarator.type === "VariableDeclarator" && declarator.id === definition.name) {
+      const init = unwrapType(declarator.init)
+      if (init?.type === "MemberExpression") return staticKeyName(init.property, init.computed) ?? node.name
+    }
+    return node.name
   }
 
   function isModuleFunction(node: Identifier) {
@@ -255,17 +288,18 @@ export function createEffectTracker(context: Context) {
     readBinding,
     isGlobal,
     isModuleFunction,
+    isStateSetter,
+    sourceName,
     isSubscriptionApi,
     effectFunction,
     isEffectCall,
     isNamedEffectCall,
     aliases,
-    stateSetters,
   }
 }
 
 export type EffectTracker = ReturnType<typeof createEffectTracker>
-type EffectNames = Pick<EffectTracker, "stateSetters" | "isModuleFunction" | "isSubscriptionApi">
+type EffectNames = Pick<EffectTracker, "isStateSetter" | "isModuleFunction" | "isSubscriptionApi" | "sourceName">
 
 function isFunctionDefinition(definition: Definition) {
   if (definition.type === "FunctionName") return true
@@ -382,6 +416,12 @@ function unwrapCall(node: ESTree.Node | null | undefined): ESTree.CallExpression
   return node.type === "CallExpression" ? node : undefined
 }
 
+function callsNotifier(call: ESTree.CallExpression, names: EffectNames) {
+  const callee = unwrapType(call.callee)
+  if (notifyCallee.test(calleeName(call) ?? "")) return true
+  return callee?.type === "Identifier" && notifyCallee.test(names.sourceName(callee))
+}
+
 function calleeName(call: ESTree.CallExpression) {
   const callee = call.callee
   if (callee.type === "Identifier") return callee.name
@@ -406,8 +446,7 @@ function splitBody(effect: EffectFunction) {
 function isCurrentAssignment(node: ESTree.Node, value?: boolean) {
   const expression = node.type === "ExpressionStatement" ? node.expression : node
   if (expression.type !== "AssignmentExpression" || expression.left.type !== "MemberExpression") return false
-  const property = expression.left.property
-  if (property.type !== "Identifier" || property.name !== "current") return false
+  if (staticKeyName(expression.left.property, expression.left.computed) !== "current") return false
   return value === undefined || (expression.right.type === "Literal" && expression.right.value === value)
 }
 
@@ -436,10 +475,10 @@ function isSetterStatement(node: ESTree.Node, names: EffectNames) {
   const call = unwrapCall(node.expression)
   if (call?.callee.type !== "Identifier") return false
   const name = call.callee.name
-  if (names.stateSetters.has(name)) return true
+  if (names.isStateSetter(call.callee)) return true
   if (!setterCallee.test(name) || timerSetters.has(name)) return false
   if (!names.isModuleFunction(call.callee)) return true
-  return call.arguments.some((argument) => argument.type === "Identifier" && names.stateSetters.has(argument.name))
+  return call.arguments.some((argument) => argument.type === "Identifier" && names.isStateSetter(argument))
 }
 
 function hasAsyncWork(nodes: readonly ESTree.Node[], effect: EffectFunction) {
@@ -528,7 +567,8 @@ function isSubscribeCall(call: ESTree.CallExpression, effect: EffectFunction, na
   let node: ESTree.Node = call
   while (node.parent && (node.parent.type === "ChainExpression" || unwrapType(node.parent) !== node.parent)) node = node.parent
   const parent = node.parent
-  if (parent === effect || parent?.type === "ReturnStatement") return true
+  if (parent === effect) return names.isModuleFunction(callee)
+  if (parent?.type === "ReturnStatement") return true
   if (parent?.type !== "VariableDeclarator" || parent.init !== node || parent.id.type !== "Identifier") return false
   return parent.parent?.type === "VariableDeclaration" && parent.parent.kind === "const" && cleanup.has(parent.id.name)
 }
@@ -547,7 +587,7 @@ export function classifyEffect(effect: EffectFunction, names: EffectNames): Remo
   if (calls.some((call) => calleeName(call) === "navigate")) return "navigation"
   if (hasAsyncWork(nodes, effect)) return "asyncWork"
   const cleanupCalls = cleanupNames(effect)
-  if (calls.some((call) => notifyCallee.test(calleeName(call) ?? "") && !isSubscribeCall(call, effect, names, cleanupCalls))) return "notifyParent"
+  if (calls.some((call) => callsNotifier(call, names) && !isSubscribeCall(call, effect, names, cleanupCalls))) return "notifyParent"
   if (calls.some((call) => call.callee.type === "MemberExpression" && calleeName(call) === "reset")) return "resetOnChange"
 
   if (!cleanup && leaves.length > 0 && leaves.every((statement) => isSetterStatement(statement, names))) return "derivedState"

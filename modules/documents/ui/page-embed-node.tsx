@@ -19,7 +19,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { PageEmbed } from "@/modules/document-model/page-embed-node";
 import { findEmbedPage, parseEmbedSyntax, type PageEmbedAttrs } from "@/modules/document-model/page-embed";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { onEditableChange, useEditorEditable, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
+import { onEditableChange as subscribeEditableChange, useEditorEditable, nodeViewStopsEvent } from "@/modules/editor-kit/ui/editor-editable";
 
 const PageEmbedView = dynamic(() => loadView(() => import("./page-embed-view")), { ssr: false, loading: () => <div className="page-embed-loading min-h-fixed-56" aria-busy="true" /> });
 // The document the embed is drawn with, loaded with the embed's content.
@@ -51,10 +51,8 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, next));
   };
   // The section found for a block without one, kept only while the block
-  // still asks for the same page and heading; while the editor is read-only
-  // it waits for the editor to turn editable. Any other page or heading in
-  // between (also by undo, back to the same one) drops it: only an answer to
-  // the newest request counts.
+  // asks for the same page and heading without a change in between; while
+  // the editor is read-only it waits for the editor to turn editable.
   const unsaved = useRef<EmbedSection | null>(null);
   const asksFor = (found: EmbedSection) => {
     const pos = getPos();
@@ -78,7 +76,7 @@ function EmbedNodeView({ node, editor, getPos, extension }: NodeViewProps) {
     const waiting = unsaved.current;
     if (editable && waiting) keepSection(waiting);
   });
-  useSubscription(() => onEditableChange(editor, keepUnsaved), [editor]);
+  useSubscription(() => subscribeEditableChange(editor, keepUnsaved), [editor]);
   const dropChanged = useEffectEvent(() => {
     if (unsaved.current && !asksFor(unsaved.current)) unsaved.current = null;
   });
