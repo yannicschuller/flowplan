@@ -38,7 +38,7 @@ const itemTexts = (listNode: PMNode) => {
   listNode.forEach((i) => texts.push(i.firstChild?.textContent || ""));
   return texts;
 };
-const shape = (node: PMNode) => {
+const blockOutline = (node: PMNode) => {
   const out: string[] = [];
   node.forEach((child) => out.push(child.type.name === "taskList" ? `list(${itemTexts(child).join(",")})` : `${child.type.name}:${child.textContent}`));
   return out;
@@ -107,33 +107,33 @@ test("sectionEnd: up to the next heading of the same or a higher level, nested l
 test("appendBlocks under a heading: joins the task list that ends the section, else a list of its own", () => {
   const d = doc(h(2, "Routines"), list(item("Stretch")), h(2, "Work"), p("w"));
   const joined = appendBlocks(d, [newList("Run")], { under: "routines" });
-  assert.deepEqual(shape(joined.doc), ["heading:Routines", "list(Stretch,Run)", "heading:Work", "paragraph:w"]);
+  assert.deepEqual(blockOutline(joined.doc), ["heading:Routines", "list(Stretch,Run)", "heading:Work", "paragraph:w"]);
   assert.equal(joined.merged, 1);
   assert.equal(joined.at, 2);
   // The section ends with a paragraph: a new list there.
   const own = appendBlocks(doc(h(2, "Routines"), p("text"), h(2, "Work")), [newList("Run")], { under: "routines" });
-  assert.deepEqual(shape(own.doc), ["heading:Routines", "paragraph:text", "list(Run)", "heading:Work"]);
+  assert.deepEqual(blockOutline(own.doc), ["heading:Routines", "paragraph:text", "list(Run)", "heading:Work"]);
   assert.equal(own.merged, 0);
   assert.equal(own.at, 2);
   // An empty section: right below the heading.
-  assert.deepEqual(shape(appendBlocks(doc(h(2, "Routines"), h(2, "Work")), [newList("Run")], { under: "routines" }).doc), ["heading:Routines", "list(Run)", "heading:Work"]);
+  assert.deepEqual(blockOutline(appendBlocks(doc(h(2, "Routines"), h(2, "Work")), [newList("Run")], { under: "routines" }).doc), ["heading:Routines", "list(Run)", "heading:Work"]);
   // A note: its paragraphs at the end of the section.
   const note = appendBlocks(d, [schema.nodeFromJSON(p("Idea"))], { under: "routines" });
-  assert.deepEqual(shape(note.doc), ["heading:Routines", "list(Stretch)", "paragraph:Idea", "heading:Work", "paragraph:w"]);
+  assert.deepEqual(blockOutline(note.doc), ["heading:Routines", "list(Stretch)", "paragraph:Idea", "heading:Work", "paragraph:w"]);
   // The last section: at the end, as before (no `at`).
   const last = appendBlocks(d, [newList("Mail")], { under: "work" });
-  assert.deepEqual(shape(last.doc).at(-1), "list(Mail)");
+  assert.deepEqual(blockOutline(last.doc).at(-1), "list(Mail)");
   assert.equal(last.at, undefined);
   // No such heading: the document's end.
-  assert.deepEqual(shape(appendBlocks(d, [newList("X")], { under: "evening" }).doc).at(-1), "list(X)");
+  assert.deepEqual(blockOutline(appendBlocks(d, [newList("X")], { under: "evening" }).doc).at(-1), "list(X)");
 });
 
 test("appendTask with `under`: the same place, never a new heading", () => {
   const d = doc(h(2, "Routines"), list(item("Stretch")), h(2, "Work"));
   const out = appendTask(d, schema, taskItemJson([{ type: "text", text: "Run" }]) as never, "", { under: "Routines" });
-  assert.deepEqual(shape(out), ["heading:Routines", "list(Stretch,Run)", "heading:Work"]);
+  assert.deepEqual(blockOutline(out), ["heading:Routines", "list(Stretch,Run)", "heading:Work"]);
   const none = appendTask(d, schema, taskItemJson([{ type: "text", text: "X" }]) as never, "", { under: "nothing" });
-  assert.deepEqual(shape(none), ["heading:Routines", "list(Stretch)", "heading:Work", "list(X)"]);
+  assert.deepEqual(blockOutline(none), ["heading:Routines", "list(Stretch)", "heading:Work", "list(X)"]);
 });
 
 // ---- Quick capture of the desktop app ----
@@ -182,14 +182,14 @@ test("preview: 'Under: Morning routines', removable, the headings for suggestion
 test("save under a heading: joins the section's task list, registered; undo there, also after edits above", async () => {
   const pageId = await page("Under", ROUTINES);
   const saved = await save({ targetId: pageId, text: "Run tomorrow #MORNING_ROUTINES" });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails"]);
   assert.equal(saved.title, "Run");
   assert.deepEqual(saved.undo, { ...saved.undo, blocks: 0, items: 1, at: 2 });
   const tasks = await all<{ text: string }>("SELECT text FROM doc_tasks WHERE page_id=? AND row_id='' ORDER BY idx", pageId);
   assert.deepEqual(tasks.map((t) => t.text), ["Stretch", "Run"]);
   // A note with more text under the heading, after the task list.
   const note = await save({ targetId: pageId, text: "Idea #morning-routines\n\nwith details", task: false });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["heading:Morning routines", "list(Stretch,Run)", "paragraph:Idea", "paragraph:with details", "heading:Work", "paragraph:Mails"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["heading:Morning routines", "list(Stretch,Run)", "paragraph:Idea", "paragraph:with details", "heading:Work", "paragraph:Mails"]);
   // Someone adds a paragraph at the top meanwhile: the undo still finds the note.
   const ydoc = await stored(pageId);
   const pm = pmOf(ydoc);
@@ -197,10 +197,10 @@ test("save under a heading: joins the section's task list, registered; undo ther
   ydoc.transact(() => updateYFragment(ydoc, ydoc.getXmlFragment("default"), next, { mapping: new Map(), isOMark: new Map() }));
   await run("UPDATE documents SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(ydoc), pageId);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...note.undo! })), { undone: true });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["paragraph:Intro", "heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["paragraph:Intro", "heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails"]);
   // And the task: its item leaves the list, the rest stays.
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...saved.undo! })), { undone: true });
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["paragraph:Intro", "heading:Morning routines", "list(Stretch)", "heading:Work", "paragraph:Mails"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["paragraph:Intro", "heading:Morning routines", "list(Stretch)", "heading:Work", "paragraph:Mails"]);
   assert.deepEqual(await en(() => D.captureUndo(O, { kind: "append", pageId, ...saved.undo! })), { undone: false, reason: "changed" }, "only once");
 });
 
@@ -208,7 +208,7 @@ test("save: no matching heading – the token stays text, the task at the end", 
   const pageId = await page("Nomatch", ROUTINES);
   const saved = await save({ targetId: pageId, text: "Morning Routine #routines" });
   assert.equal(saved.title, "Morning Routine #routines");
-  assert.deepEqual(shape(pmOf(await stored(pageId))).at(-1), "list(Morning Routine #routines)");
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))).at(-1), "list(Morning Routine #routines)");
   assert.equal((saved.undo as { at?: number }).at, undefined);
 });
 
@@ -226,7 +226,7 @@ test("save under a heading with an open editor: both changes merge", async () =>
   Y.applyUpdate(server, editorUpdate);
   Y.applyUpdate(editor, Y.encodeStateAsUpdate(server, Y.encodeStateVector(editor)));
   assert.deepEqual(yDocToProsemirrorJSON(editor, "default"), yDocToProsemirrorJSON(server, "default"), "both converge");
-  assert.deepEqual(shape(pmOf(server)), ["heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails and calls"]);
+  assert.deepEqual(blockOutline(pmOf(server)), ["heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails and calls"]);
 });
 
 test("today's journal: under a heading of the day", async () => {
@@ -239,7 +239,7 @@ test("today's journal: under a heading of the day", async () => {
   assert.equal(preview.chips.find((c) => c.kind === "heading")?.label, "Morgens");
   const saved = await save({ targetId: journal, text: "Laufen #morgens" });
   assert.equal(saved.pageId, dayId);
-  assert.deepEqual(shape(pmOf(await stored(dayId))), ["heading:Morgens", "paragraph:früh", "list(Laufen)", "heading:Abends", "paragraph:spät"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(dayId))), ["heading:Morgens", "paragraph:früh", "list(Laufen)", "heading:Abends", "paragraph:spät"]);
 });
 
 test("a database: '#' stays a tag, no headings", async () => {
@@ -257,5 +257,5 @@ test("mobile capture sheet: the heading chip and the task under the heading", as
   assert.equal(parsed.title, "Run");
   assert.deepEqual(parsed.chips.find((c) => c.kind === "heading"), { kind: "heading", raw: "#morning-routines", label: "Morning routines" });
   await en(() => widgetAction(O, { action: "capture.task", targetId: pageId, title: "Run #morning-routines", parse: true, today: TODAY, locale: "en" }));
-  assert.deepEqual(shape(pmOf(await stored(pageId))), ["heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails"]);
+  assert.deepEqual(blockOutline(pmOf(await stored(pageId))), ["heading:Morning routines", "list(Stretch,Run)", "heading:Work", "paragraph:Mails"]);
 });

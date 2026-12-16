@@ -81030,6 +81030,32 @@
         "tests/browser/overlay-scroll.spec.ts"
       ],
       "note": "Drops the option list test's test.setTimeout (anti-slop/no-flake-masking): it runs well inside the default minute."
+    },
+    {
+      "from": "tests/capture-heading-1122.test.ts",
+      "names": [],
+      "to": [
+        "tests/capture-heading-1122.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: helper shape → blockOutline."
+    },
+    {
+      "from": "tests/task-append-1111.test.ts",
+      "names": [],
+      "to": [
+        "tests/task-append-1111.test.ts"
+      ],
+      "note": "no-shape-in-symbol-names: helper shape → blockOutline."
+    },
+    {
+      "from": "modules/databases/row-activity.ts",
+      "names": [
+        "boundValue"
+      ],
+      "to": [
+        "modules/databases/row-activity.ts"
+      ],
+      "note": "no-shape-in-symbol-names: the cut value in boundValue is named clipped instead of shaped."
     }
   ]
 }
