@@ -461,13 +461,21 @@ export async function queueNotificationDigests(now = Date.now()) {
   return queued;
 }
 
+// Attempts before a message is given up. Given-up messages count as an
+// incident until an administrator acknowledges, retries or discards them
+// (lib/mail-failures.ts, #1208).
+export const MAIL_ATTEMPTS = 8;
+// Acknowledged given-up messages are kept this long for troubleshooting.
+export const MAIL_RESOLVED_KEEP_DAYS = 30;
+
 // Sends what is due; failed messages are retried with a growing pause and
-// given up after 8 attempts.
+// given up after MAIL_ATTEMPTS attempts.
 export async function flushMailQueue(now = Date.now()) {
   const config = mailConfig();
   if (!config || (await workersPaused())) return;
   const due = await all<{ id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null; ics: string | null; reply_to: string | null; message_id: string | null; refs: string | null; attachments: string | null }>(
-    "SELECT id,recipient,subject,text,html,attempts,from_name,ics,reply_to,message_id,refs,attachments FROM mail_queue WHERE sent_at IS NULL AND attempts<8 AND next_at<=? ORDER BY next_at LIMIT 50",
+    "SELECT id,recipient,subject,text,html,attempts,from_name,ics,reply_to,message_id,refs,attachments FROM mail_queue WHERE sent_at IS NULL AND attempts<? AND next_at<=? ORDER BY next_at LIMIT 50",
+    MAIL_ATTEMPTS,
     now,
   );
   for (const mail of due) {
@@ -486,20 +494,33 @@ export async function flushMailQueue(now = Date.now()) {
         ...threadingOf(mail),
         ...(mail.attachments ? { attachments: await queuedAttachments(mail.attachments) } : {}),
       });
-      await run("UPDATE mail_queue SET sent_at=?,error=NULL WHERE id=?", Date.now(), mail.id);
+      const sentAt = Date.now();
+      await run("UPDATE mail_queue SET sent_at=?,error=NULL WHERE id=?", sentAt, mail.id);
+      // The address takes mail again: earlier given-up messages to it are
+      // resolved by themselves (acked_by NULL), kept in the history.
+      await run(
+        "UPDATE mail_queue SET acked_at=?,acked_by=NULL WHERE recipient=? AND sent_at IS NULL AND attempts>=? AND acked_at IS NULL",
+        sentAt,
+        mail.recipient,
+        MAIL_ATTEMPTS,
+      );
     } catch (error) {
       const attempts = mail.attempts + 1;
+      const failedAt = Date.now();
       await run(
-        "UPDATE mail_queue SET attempts=?,next_at=?,error=? WHERE id=?",
+        "UPDATE mail_queue SET attempts=?,next_at=?,error=?,failed_at=? WHERE id=?",
         attempts,
-        Date.now() + Math.min(6 * 3600_000, 60_000 * 2 ** attempts),
+        failedAt + Math.min(6 * 3600_000, 60_000 * 2 ** attempts),
         String((error as Error).message || error).slice(0, 500),
+        failedAt,
         mail.id,
       );
     }
   }
-  // Sent mail is kept a week for the overview, then removed.
+  // Sent mail is kept a week for the overview, then removed; acknowledged
+  // given-up mail MAIL_RESOLVED_KEEP_DAYS after the acknowledgement.
   await run("DELETE FROM mail_queue WHERE sent_at IS NOT NULL AND sent_at<?", now - 7 * 86400_000);
+  await run("DELETE FROM mail_queue WHERE sent_at IS NULL AND acked_at IS NOT NULL AND acked_at<?", now - MAIL_RESOLVED_KEEP_DAYS * 86400_000);
 }
 
 function threadingOf(mail: { reply_to: string | null; message_id: string | null; refs: string | null }) {
@@ -561,12 +582,15 @@ export async function mailStatus() {
     tlsServername: config?.tlsServername || null,
     tlsUnverified: !!config && !config.tlsRejectUnauthorized,
     from: config?.from || null,
-    pending: await count("SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NULL AND attempts<8"),
-    failed: await count("SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NULL AND attempts>=8"),
+    pending: await count(`SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NULL AND attempts<${MAIL_ATTEMPTS}`),
+    // Given up and not yet acknowledged (#1208): what counts as an incident.
+    failed: await count(`SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NULL AND attempts>=${MAIL_ATTEMPTS} AND acked_at IS NULL`),
+    // Given up and acknowledged: history only.
+    resolved: await count(`SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NULL AND attempts>=${MAIL_ATTEMPTS} AND acked_at IS NOT NULL`),
     sentWeek: await count("SELECT COUNT(*) n FROM mail_queue WHERE sent_at IS NOT NULL"),
     lastError:
       (await one<{ error: string }>(
-        "SELECT error FROM mail_queue WHERE error IS NOT NULL ORDER BY next_at DESC LIMIT 1",
+        "SELECT error FROM mail_queue WHERE error IS NOT NULL AND acked_at IS NULL ORDER BY next_at DESC LIMIT 1",
       ))?.error || null,
   };
 }

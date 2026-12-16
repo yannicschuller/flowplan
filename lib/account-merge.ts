@@ -142,6 +142,7 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "workspaces.modules_off_by": "move",
   "pdf_templates.created_by": "move", // PDF templates (#1206)
   "pdf_templates.updated_by": "move",
+  "mail_queue.acked_by": "move", // who marked a given-up e-mail as resolved (#1208)
   // Who started a running call (#952).
   "calls.started_by": "move",
   // Who asked for a call's recording (its storage counted for them).

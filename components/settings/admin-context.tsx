@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { BuildInfo } from "@/lib/build-info";
 import type { UpdateHint } from "@/lib/update-check";
 import type { User } from "@/lib/types";
+import type { MailFailures } from "@/lib/mail-failures";
 import type { InstanceSettings } from "@/lib/instance-settings";
 import type { starterSpaceStatus } from "@/lib/starter-content";
 import type { feedbackFormChoices, feedbackStatus } from "@/lib/feedback-target";
@@ -135,7 +136,8 @@ export type AdminData = {
   ssoGroups?: SsoGroupReport[];
   // Administrators of every kind of sign-in (lib/auth.ts adminUserIds).
   adminIds?: string[];
-  mail: { configured: boolean; host: string | null; from: string | null; tlsServername?: string | null; tlsUnverified?: boolean; pending: number; failed: number; sentWeek: number; lastError: string | null };
+  // failed: given up and not acknowledged; resolved: acknowledged (#1208).
+  mail: { configured: boolean; host: string | null; from: string | null; tlsServername?: string | null; tlsUnverified?: boolean; pending: number; failed: number; resolved?: number; sentWeek: number; lastError: string | null; failures?: MailFailures };
   markdownExport: MarkdownExportStatus;
   spaceGitExport: SpaceGitOverview;
   encryption: EncryptionStatus;

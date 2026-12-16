@@ -30,6 +30,8 @@ const exact: Record<string, string> = {
   "Der Name darf höchstens 200 Zeichen lang sein (mit Endung).": "The name can be at most 200 characters long (with the extension).",
   "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.": "Files can't be renamed in encrypted spaces.",
   "Dateien aus dem Chat lassen sich nicht umbenennen.": "Files from the chat can't be renamed.",
+  // Given-up e-mails (#1208, lib/mail-failures.ts).
+  "Diese E-Mail ist nicht mehr in der Liste.": "This e-mail is no longer in the list.",
   // Branding (#1127, lib/branding.ts, lib/brand-images.ts).
   "Höchstens 1 MB.": "At most 1 MB.",
   "Höchstens 2 MB.": "At most 2 MB.",

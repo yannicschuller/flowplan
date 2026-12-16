@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Administration → E-Mail: Aufgegebene E-Mails lassen sich erneut senden, als erledigt markieren oder verwerfen – einzeln oder alle auf einmal. Erledigte zählen nicht mehr als Störung im Zustand der Instanz und bleiben 30 Tage im Verlauf; neue Fehler zählen wieder.",
+  "en": "Administration → E-mail: given-up e-mails can be sent again, marked as resolved or discarded – one by one or all at once. Resolved ones no longer count as a problem in the instance's health and stay in the history for 30 days; new failures count again.",
+  "issues": [
+    1208
+  ]
+}
