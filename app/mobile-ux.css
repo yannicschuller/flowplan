@@ -949,10 +949,15 @@ label.hit-check {
     font-size: var(--text-md);
     font-weight: 600;
   }
-  .sidebar-more:hover,
   .sidebar-more[aria-expanded="true"] {
     background: var(--hover);
     color: var(--text);
+  }
+  @media (hover: hover) {
+    .sidebar-more:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
   }
   /* The bottom bar's "× Navigation" closes the drawer (#617): no second
      close button at the top right while the bar is there (with the

@@ -214,8 +214,11 @@ button.doclist-place:hover {
 .doclist-item + .doclist-item {
   margin-top: 1px;
 }
-.doclist-item:hover {
-  background: var(--hover);
+/* Only with a mouse: a finger that scrolled the list left it grey (#1155). */
+@media (hover: hover) {
+  .doclist-item:hover {
+    background: var(--hover);
+  }
 }
 .doclist-item:focus-visible {
   outline: 2px solid var(--focus-border);

@@ -42,9 +42,11 @@
   text-align: start;
   cursor: pointer;
 }
-.page-nav.add-subspace:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .page-nav.add-subspace:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 /* The fold arrows of the sidebar take the row's own background: no box of
    their own (a tap left the subtasks' hover box behind on phones). */
