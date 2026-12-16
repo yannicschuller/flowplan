@@ -3,6 +3,7 @@
 // type "aliases" (at most one per database), pages in the column
 // pages.aliases (a JSON array). @ mentions, the search and unlinked
 // mentions find an item by its aliases like by its title.
+import { foldDiacritics } from "./diacritics";
 import type { Frontmatter } from "./frontmatter";
 import type { Field } from "./types";
 
@@ -11,7 +12,9 @@ export const MAX_ALIAS_LENGTH = 100;
 // Unlinked mentions look for an alias as a whole word of at least this length.
 export const MIN_ALIAS_MENTION = 2;
 
-export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("de");
+// As the search folds (lib/diacritics.ts): the accents of Latin, Greek and
+// Cyrillic letters go, the vowel signs of Devanagari stay (#1251).
+export const fold = (text: string) => foldDiacritics(text, false).toLocaleLowerCase("de");
 
 // Trimmed, empty ones dropped, duplicates (ignoring case) removed. Lenient:
 // imports pass anything, and a string is split at commas.
@@ -55,9 +58,10 @@ export function matchedAlias(title: string, aliases: string[], query: string): s
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Where an alias stands as a whole word in a text (case-insensitive), or -1.
+// A combining mark belongs to the word (a Devanagari vowel sign, #1251).
 export function aliasIndex(text: string, alias: string): number {
   if ([...alias].length < MIN_ALIAS_MENTION) return -1;
-  const match = new RegExp(`(?<![\\p{L}\\p{N}_])${escape(alias)}(?![\\p{L}\\p{N}_])`, "iu").exec(text);
+  const match = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${escape(alias)}(?![\\p{L}\\p{M}\\p{N}_])`, "iu").exec(text);
   return match ? match.index : -1;
 }
 
