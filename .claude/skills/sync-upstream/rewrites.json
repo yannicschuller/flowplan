@@ -52,9 +52,10 @@
         "windowCsv"
       ],
       "to": [
-        "modules/api/row-window.ts"
+        "modules/api/row-window.ts",
+        "modules/databases/view-rows.ts"
       ],
-      "note": "Row windows and CSV exports use viewQuery for view lookup, search truncation and guest-aware display labels."
+      "note": "Row windows and CSV exports use viewQuery for view lookup, search truncation and guest-aware display labels. Search in one property (#1171, upstream a4c83ac4): searchIn goes through ViewRequest into viewQuery's options."
     },
     {
       "from": "modules/whiteboards/whiteboard-geometry.ts",
