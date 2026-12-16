@@ -11,11 +11,13 @@ export async function nextFrame(page: Page, count = 1) {
   );
 }
 
+// Time-based animations only: the scroll-driven ones that make popovers
+// follow the page (modules/ui/scroll-follow.ts) never finish.
 export async function animationsDone(target: Page | Locator) {
   if ("page" in target) {
     await nextFrame(target.page());
     await target.evaluate(async (el) => {
-      const animations = el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+      const animations = el.getAnimations({ subtree: true }).filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity);
       await Promise.allSettled(animations.map((a) => a.finished));
       await new Promise<void>((done) => requestAnimationFrame(() => done()));
     });
@@ -23,7 +25,7 @@ export async function animationsDone(target: Page | Locator) {
   }
   await nextFrame(target);
   await target.evaluate(async () => {
-    const animations = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    const animations = document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().endTime !== Infinity);
     await Promise.allSettled(animations.map((a) => a.finished));
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
   });

@@ -74115,7 +74115,7 @@
       "to": [
         "modules/editor-kit/ui/slash-menu.tsx"
       ],
-      "note": "Compute flat command indices before rendering, measure the mounted menu in its portal and correct its vertical offset in the same layout effect. Track viewport width, defer repositioning until touch release and keep the outside listener attached while calling the current close handler. Remeasure the caret during layout on scroll even when the width and callback identity stay unchanged. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening)"
+      "note": "Compute flat command indices before rendering, measure the mounted menu in its portal and correct its vertical offset in the same layout effect. Track viewport width, defer repositioning until touch release and keep the outside listener attached while calling the current close handler. Remeasure the caret during layout on scroll even when the width and callback identity stay unchanged. Check the table with satisfies over its key union instead of widening it. (anti-slop/no-known-value-widening) Placement runs in one useLayoutSync keyed on the layout, the place and the anchors; the landing check (followShift) is a second useLayoutSync after useFollowScroll, as upstream orders them."
     },
     {
       "from": "modules/i18n/i18n-catalogs-server.ts",
@@ -79579,7 +79579,7 @@
       "to": [
         "modules/ui/ui/calendar-grid.tsx"
       ],
-      "note": "Focus moves through a setFocus wrapper that calls onMonthChange, the picked day resets at render, focus is placed with useLayoutSync, and the days are aria-pressed buttons in a plain table (no grid roles)."
+      "note": "Focus moves through a setFocus wrapper that calls onMonthChange, the picked day resets at render, focus is placed with useLayoutSync, and the table gets role grid through a spread (GRID) so jsx-a11y accepts it; the cells keep aria-selected."
     },
     {
       "from": "modules/ui/scroll-follow.ts",

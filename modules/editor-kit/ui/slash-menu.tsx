@@ -212,16 +212,21 @@ export function SlashMenu({
     const scroll = scrollSnapshot(scrollAnchor);
     if (!place || place.left !== left || place.top !== next.top || place.maxHeight !== next.maxHeight || place.below !== next.below || !sameSnapshot(place.scroll, scroll))
       setPlace({ ...next, left, scroll });
-    // A containing block or web view can move the menu off the caret.
-    if (!place) return;
-    const shift = Math.round(el.getBoundingClientRect().top - followShift(el).y - place.top);
-    // (The opening animation moves it a few pixels itself.)
-    if (Math.abs(shift) > 12) el.style.top = `${place.top - shift}px`;
   }, [layout, place, measureAnchor, givenAnchor, scrollAnchor]);
   // From where it was placed, the menu moves with the text while the page
   // scrolls; the scroll listener above places it again (and keeps it inside
   // the visible area once the "/" leaves it).
   useFollowScroll(box, place?.scroll);
+  // Where it really landed, once it follows from this place: a containing
+  // block (or a web view resolving fixed positions against another frame)
+  // would move it off the caret.
+  useLayoutSync(() => {
+    const el = box.current;
+    if (!el || !place || touching.current) return;
+    const shift = Math.round(el.getBoundingClientRect().top - followShift(el).y - place.top);
+    // (The opening animation moves it a few pixels itself.)
+    if (Math.abs(shift) > 12) el.style.top = `${place.top - shift}px`;
+  }, [place]);
   const left = place?.left ?? Math.max(8, Math.min(givenAnchor.left, viewport.width - 328));
   const style: React.CSSProperties = {
     left,

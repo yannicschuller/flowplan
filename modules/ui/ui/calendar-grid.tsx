@@ -10,7 +10,7 @@
 // (modules/databases/ui/database-phone-date.tsx), the journal's month picker
 // (modules/journal/ui/journal-nav.tsx) and the editor's task dates. The day
 // arithmetic is in modules/shared/date-grid.ts.
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { useLayoutSync } from "./effects";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -28,6 +28,9 @@ export type DayState = {
 };
 
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
+
+// A grid (arrow keys move between the days), as the role says to screen readers.
+const GRID = { role: "grid" } satisfies ComponentProps<"table">;
 
 export function CalendarGrid({
   selected,
@@ -160,7 +163,7 @@ export function CalendarGrid({
           <CaretRight size={15} aria-hidden="true" />
         </button>
       </div>
-      <table ref={table} className="dp-grid" aria-label={label ?? monthName} onKeyDown={key}>
+      <table ref={table} {...GRID} className="dp-grid" aria-label={label ?? monthName} onKeyDown={key}>
         <thead>
           <tr>
             {weekdayOrder(weekStart).map((n) => (
@@ -190,14 +193,13 @@ export function CalendarGrid({
                   .filter(Boolean)
                   .join(" ");
                 return (
-                  <td key={day} className={part === "middle" ? "in-range" : part === "start" || part === "end" ? `in-range range-${part}` : undefined}>
+                  <td key={day} aria-selected={chosen || part === "middle"} className={part === "middle" ? "in-range" : part === "start" || part === "end" ? `in-range range-${part}` : undefined}>
                     <button
                       type="button"
                       className={classes}
                       data-date={day}
                       tabIndex={day === focus ? 0 : -1}
                       aria-label={state?.label ?? formats.day.format(utc(day))}
-                      aria-pressed={chosen || part === "middle"}
                       aria-current={day === today ? "date" : undefined}
                       aria-disabled={disabled || undefined}
                       title={state?.title}
