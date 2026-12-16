@@ -18,7 +18,8 @@ const { handleScim, createScimToken, revokeScimToken, claimProvisionedAccount, s
 const { parseFilter, matches } = await import("../modules/auth/scim-filter");
 
 const admin = id();
-await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", admin, `local:${admin}`, "Admin", "admin@example.com");
+// The setup account: its address counts as confirmed (modules/auth/local-auth.ts register).
+await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", admin, `local:${admin}`, "Admin", "admin@example.com");
 await run("INSERT INTO local_accounts(user_id,email,password_hash,is_admin,email_verified,created_at) VALUES(?,?,?,1,1,?)", admin, "admin@example.com", "x", Date.now());
 const { token } = await createScimToken(admin, "Okta");
 

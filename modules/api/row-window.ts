@@ -43,6 +43,8 @@ const CSV_CHUNK = 2000;
 export type WindowRequest = {
   view?: string;
   query?: string;
+  // The search only in this property (#1171).
+  searchIn?: string;
   offset?: number;
   limit?: number;
   // Every record (slim), for the views that need them all.
@@ -122,7 +124,7 @@ async function storedRows(pageId: string, ids: string[]) {
 // The CSV export of what the view shows (`columns`: the view's columns in
 // its order, as the browser shows them – only visible properties count),
 // in chunks: the header, then the records CSV_CHUNK at a time.
-export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; columns?: string[]; content?: boolean }) {
+export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; searchIn?: string; columns?: string[]; content?: boolean }) {
   const access = await readable(user, pageId);
   const { page, fields } = access;
   const { view, options } = await viewQuery(user, access, request);

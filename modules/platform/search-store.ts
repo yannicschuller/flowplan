@@ -79,12 +79,16 @@ export async function ensureSearchStore(): Promise<boolean> {
       await db.exec("CREATE INDEX IF NOT EXISTS search_index_key ON search_index(page_id,row_id)");
       if (!have.has("doc_length"))
         await db.exec("ALTER TABLE search_index ADD COLUMN IF NOT EXISTS doc_length integer GENERATED ALWAYS AS (char_length(title_folded)+char_length(body_folded)) STORED");
+      // The cells of databases (#1170, modules/databases/cell-search.ts).
+      await db.exec(createTableSql(pgSchemaJson().tables.find((t) => t.name === "cell_search")!));
+      await db.exec("CREATE INDEX IF NOT EXISTS cell_search_key ON cell_search(page_id,row_id)");
       const ext = await extensionSchema("pg_trgm");
       state.trigram = !!ext;
       if (ext) {
         const ops = `${quoteIdent(ext)}.gin_trgm_ops`;
         await db.exec(`CREATE INDEX IF NOT EXISTS search_index_title_trgm ON search_index USING gin (title_folded ${ops})`);
         await db.exec(`CREATE INDEX IF NOT EXISTS search_index_body_trgm ON search_index USING gin (body_folded ${ops})`);
+        await db.exec(`CREATE INDEX IF NOT EXISTS cell_search_text_trgm ON cell_search USING gin (text ${ops})`);
       } else console.warn("Search: pg_trgm is not available – the search works, but scans the index instead of using trigram indexes.");
     },
     { lock: "flowplan:search-store" },
@@ -144,6 +148,13 @@ export async function removePages(pageIds: string[]) {
     const batch = pageIds.slice(i, i + 500);
     await run(`DELETE FROM search_index WHERE page_id IN (${batch.map(() => "?").join(",")})`, ...batch);
   }
+}
+// Every entry of these databases in the search of their records
+// (modules/databases/cell-search.ts): deleted, no longer a database, encrypted.
+export async function removeCellSearch(pageIds: string[]) {
+  for (const pageId of pageIds)
+    if (sql.name === "sqlite") await run("DELETE FROM cell_search WHERE rowid IN (SELECT id FROM cell_search_content WHERE c0=?)", pageId); // sqlite-only
+    else await run("DELETE FROM cell_search WHERE page_id=?", pageId);
 }
 
 // ---- Matching and ranking ----

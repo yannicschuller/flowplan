@@ -491,6 +491,12 @@ export function issueApi(client: Client) {
       const c = await call(client, "POST", gl ? `${repo}/issues/${number}/notes` : `${repo}/issues/${number}/comments`, { body });
       return { id: String(jsonMembers(c).id ?? ""), author: "", body, url: gl ? "" : str(jsonMembers(c).html_url) };
     },
+    // The repository's labels (#1184: options of a new labels property and
+    // the status labels); one page on GitHub and GitLab is enough for that.
+    async labels(): Promise<string[]> {
+      const data = fj ? await pagedList(`${repo}/labels`, 5) : await call(client, "GET", `${repo}/labels?per_page=100`);
+      return [...new Set(issueLabels(data))];
+    },
     async milestones() {
       const data = fj ? await pagedList(`${repo}/milestones?state=all`, 10) : await call(client, "GET", `${repo}/milestones?${gh ? "state=all&" : ""}per_page=100`);
       return (Array.isArray(data) ? data : []).map(requiredMembers).map((m) => ({ id: Number(gh ? m.number : m.id), due: str(gh || fj ? m.due_on : m.due_date).slice(0, 10) || null }));

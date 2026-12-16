@@ -3,7 +3,9 @@
 // alert settings with a test message, the maintenance notice, the banners
 // people click away once (`banners.*`) and the push
 // relay's signing keys (`pushRelay.keys`, `pushRelay.rotate`,
-// modules/notifications/push-identity.ts). Administrators only; API tokens never.
+// modules/notifications/push-identity.ts) and the given-up e-mails (`mail.resolve`,
+// `mail.retry`, `mail.discard`, one by `id` or every open one;
+// modules/notifications/mail-failures.ts). Administrators only; API tokens never.
 import { storedObject } from "@/modules/shared/stored-object";
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
@@ -12,6 +14,8 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { audit } from "@/modules/platform/db";
 import { pushIdentityStatus, rotatePushIdentity } from "@/modules/notifications/push-identity";
+import { mailFailureAction, mailFailures } from "@/modules/notifications/mail-failures";
+import { mailStatus } from "@/modules/notifications/mail";
 import { deleteBanner, listBanners, saveBanner, showBannerAgain } from "@/modules/admin/instance-banners";
 import { auditExport, checkHealthAlerts, opsOverview, requireOpsAdmin, saveAlertSettings, saveMaintenance, sendTestAlert } from "@/modules/admin/admin-ops";
 
@@ -83,6 +87,13 @@ export const POST = withRequestLocale(async (req: Request) => {
         const rotated = await rotatePushIdentity({ immediate: b.immediate, graceMs: b.graceDays * 86_400_000 });
         await audit(user.id, "admin.push.rotate", "instance", b.immediate ? "immediate" : `grace ${b.graceDays} d`);
         return Response.json({ rotated, keys: await pushIdentityStatus() }, { headers: { "Cache-Control": "no-store" } });
+      }
+      // Given-up e-mails (#1208): mark as resolved, send again or discard.
+      case "mail.resolve":
+      case "mail.retry":
+      case "mail.discard": {
+        const done = await mailFailureAction(user, body);
+        return Response.json({ ...done, mail: { ...(await mailStatus()), failures: await mailFailures() } }, { headers: { "Cache-Control": "no-store" } });
       }
       default:
         throw new HttpError(400, "Unbekannte Aktion.");

@@ -11,7 +11,10 @@ import { elementOf } from "@/modules/ui/dom-target";
 import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { EXPAND_EVENT, expandableImage, isDocumentImage, resolveExpand, type ExpandOpen, type ExpandRequest } from "@/modules/ui/expand-items";
-import { ExpandViewer } from "@/modules/editor-kit/ui/image-viewer";
+import dynamic from "@/modules/ui/ui/lazy-view";
+// The viewer loads with the first image that opens: every page carries this
+// host (app/layout.tsx), the sign-in page included.
+const ExpandViewer = dynamic(() => import("./image-viewer").then((m) => ({ default: m.ExpandViewer })), { ssr: false });
 
 export function ExpandHost() {
   const [open, setOpen] = useState<(ExpandOpen & { key: number }) | null>(null);

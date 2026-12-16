@@ -276,7 +276,8 @@ test("the mobile app signs in with password and two-factor code through the brow
     db.close();
   }
   // An authenticator app for the account.
-  const started = await setup.request.post(`${origin}/api/auth/totp-setup`, { headers: { origin }, data: {} });
+  // Turning it on is confirmed with the password (modules/auth/step-up.ts).
+  const started = await setup.request.post(`${origin}/api/auth/totp-setup`, { headers: { origin }, data: { confirm: { password: account.password } } });
   expect(started.ok(), await started.text()).toBe(true);
   const { secret } = z.looseObject({ secret: z.string() }).parse(await started.json());
   const confirmed = await setup.request.post(`${origin}/api/auth/totp-confirm`, {

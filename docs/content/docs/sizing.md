@@ -44,6 +44,18 @@ Ab 10.000 Einträgen (denen, die eine Person sehen darf) laden Tabellen und List
 
 Gemessen mit 70.000 Einträgen mit 12 Eigenschaften (SQLite): Das Öffnen einer Tabelle überträgt etwa 14 KB (komprimiert) statt etwa 4 MB, jede weiteren 200 Einträge brauchen auf dem Server etwa 30 ms, und eine Änderung erreicht die anderen Tabs mit etwa 1,5 KB statt der ganzen Datenbank.
 
+{since=0.15.0} Die Suche in einer großen Datenbank liest einen Index der Zellen statt aller Einträge: Mit 65.000 Einträgen findet sie eine Auftragsnummer auf dem Server in unter 100 ms statt in 2–3 Sekunden (SQLite und PostgreSQL). Der Index entsteht bei der ersten Suche oder vorher im Hintergrund und folgt danach jeder Änderung; siehe [In einer Datenbank suchen](/search-and-notifications#in-einer-datenbank-suchen).
+
+### Große Importe wiederholen {since=0.15.0}
+
+Wer einen großen Import wiederholt – etwa eine Bestellübersicht mit 60.000 Zeilen, die erst ausprobiert wird –, nimmt die Wege in dieser Reihenfolge:
+
+- **Nach Schlüsselspalte aktualisieren**: Beim [CSV- oder Excel-Import](/import-export-versions#importieren) in eine Datenbank mit Einträgen **Bestehende aktualisieren (nach Schlüsselspalte)** wählen. Die Datenbank wächst nicht; nur geänderte Werte werden geschrieben, neue Zeilen kommen dazu.
+- **Einträge löschen und neu importieren**: Gelöschte Einträge liegen im [Papierkorb](/pages-and-spaces#papierkorb) und belegen weiter Platz, bis er geleert wird oder ihre Frist (standardmäßig 30 Tage) abläuft. Auch der [Versionsverlauf](/import-export-versions#versionsverlauf) behält den Stand vor dem Import, solange Versionen aufbewahrt werden.
+- **Eine Testdatenbank ganz löschen** ist der sauberste Neuanfang: Sie geht mit allen Einträgen und Versionen in den Papierkorb, **Endgültig löschen** gibt den Platz sofort frei. Für Versuche also eine eigene Datenbank anlegen, statt die echte mehrfach zu füllen.
+
+So arbeitet das Aktualisieren: Als **Schlüsselspalte** dient eine Spalte, die in eine Text-, Zahl-, Datums-, Auswahl-, URL-, E-Mail- oder Telefon-Eigenschaft geht. Verglichen wird der Text ohne Formatierung und ohne Leerzeichen am Rand; Groß- und Kleinschreibung zählt. Trifft ein Schlüssel genau einen Eintrag, ändert die Zeile nur dessen zugeordnete Eigenschaften; Inhalt und andere Eigenschaften bleiben. Eine leere Zelle lässt den Wert stehen, außer **Leere Zellen leeren** ist an. Zeilen ohne Treffer werden neue Einträge, solange **Neue hinzufügen** an ist. Nichts wird geraten: Kommt ein Schlüssel in der Datei mehrfach vor oder haben ihn mehrere Einträge, werden diese Zeilen übersprungen, ebenso Zeilen ohne Schlüssel und Einträge, die für dich schreibgeschützt sind; Einträge, die du nicht sehen darfst, zählen nicht als Treffer. Vorher zeigt der Dialog, wie viele Einträge aktualisiert, neu angelegt und übersprungen werden, mit den doppelten Schlüsseln; danach nennt ein Hinweis dasselbe. Große Dateien gehen in Schritten zu je 5.000. Ticketnummern und eine Inhalt-Spalte gehen nur in neue Einträge. Geänderte Einträge zeigen in ihrer Aktivität „importiert“, Regeln und Workflows laufen wie bei einer Änderung von Hand.
+
 ## Empfehlungen
 
 Richtwerte für gleichzeitig aktive Personen in der Spitze. Plane Arbeitsspeicher für Importe, Exporte und die Texterkennung gescannter PDFs großzügig ein.

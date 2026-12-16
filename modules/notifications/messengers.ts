@@ -48,7 +48,9 @@ import { adminUserIds } from "@/modules/instance/admin-ids";
 import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { pickLocale, translate, type Locale } from "@/modules/i18n/i18n";
-import { localizedMessage } from "@/modules/i18n/i18n-errors";
+import { notificationBody } from "./notification-body";
+import { userClockHours } from "@/modules/appearance/user-clock";
+import type { ClockHours } from "@/modules/shared/clock-pref";
 import { userLocale } from "@/modules/platform/user-locale";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { openSecret, sealSecret, keyHint } from "@/modules/platform/secrets";
@@ -541,9 +543,9 @@ const excerpt = (text: string, max = 280) => {
 // The message for one notification: its text, or only a hint when the
 // person wants that or the page is end-to-end encrypted.
 export async function notificationMessage(
-  notification: { id?: string; body: string | null; kind: string | null; subtype?: string | null; page_id: string | null; row_id?: string | null; thread_id?: string | null; link?: string | null },
+  notification: { id?: string; body: string | null; kind: string | null; subtype?: string | null; params?: string | null; page_id: string | null; row_id?: string | null; thread_id?: string | null; link?: string | null },
   locale: Locale,
-  options: { preview: boolean; encrypted: boolean },
+  options: { preview: boolean; encrypted: boolean; hours?: ClockHours },
 ): Promise<MessengerMessage> {
   const say = translate(locale);
   const url = `${appUrl()}${notificationUrl(notification)}`;
@@ -555,7 +557,7 @@ export async function notificationMessage(
   // A task due today is no reminder (#1040): its own kind "task_due" now,
   // "reminder" with the subtype before.
   const label = notification.subtype === "task_due" ? say("Heute fällig", "Due today") : hasKindTitle(kind) ? say(...kindTitles[kind]) : "";
-  return { title: label ? `${await instanceName()} · ${label}` : (await instanceName()), text: excerpt(localizedMessage(notification.body, locale)), url, open, urgent };
+  return { title: label ? `${await instanceName()} · ${label}` : (await instanceName()), text: excerpt(notificationBody(notification, locale, options.hours ?? null)), url, open, urgent };
 }
 
 export async function testMessage(locale: Locale): Promise<MessengerMessage> {
@@ -626,6 +628,7 @@ type Job = TargetRow & {
   n_body: string | null;
   n_kind: string | null;
   n_subtype: string | null;
+  n_params: string | null;
   n_page_id: string | null;
   n_row_id: string | null;
   n_thread_id: string | null;
@@ -679,10 +682,11 @@ async function handle(job: Job, bot: Bot | null, services: Record<MessengerServi
     if (job.n_row_id && !(await orm.select({ one: q`1` }).from(rowsTable).where(and(eq(rowsTable.id, job.n_row_id), eq(rowsTable.page_id, job.n_page_id!))).limit(1)).length)
       return await drop();
     message = await notificationMessage(
-      { body: job.n_body, kind: job.n_kind, subtype: job.n_subtype, page_id: job.n_page_id, row_id: job.n_row_id, thread_id: job.n_thread_id, link: job.n_link },
+      { body: job.n_body, kind: job.n_kind, subtype: job.n_subtype, params: job.n_params, page_id: job.n_page_id, row_id: job.n_row_id, thread_id: job.n_thread_id, link: job.n_link },
       locale,
       // Behind a journal PIN not entered: only the hint, like encrypted pages.
-      { preview, encrypted: !!page && (await isEncryptedPage(page) || await (await lockedNotification())({ page_id: job.n_page_id, kind: job.n_kind }, job.user_id)) },
+      // A date reminder's date in the person's language and clock (#1157).
+      { preview, hours: await userClockHours(job.user_id, locale), encrypted: !!page && (await isEncryptedPage(page) || await (await lockedNotification())({ page_id: job.n_page_id, kind: job.n_kind }, job.user_id)) },
     );
   } else {
     const say = translate(locale);
@@ -741,6 +745,7 @@ export async function flushMessengerQueue(now = Date.now()) {
       n_body: n.body,
       n_kind: n.kind,
       n_subtype: n.subtype,
+      n_params: n.params,
       n_page_id: n.page_id,
       n_row_id: n.row_id,
       n_thread_id: n.thread_id,

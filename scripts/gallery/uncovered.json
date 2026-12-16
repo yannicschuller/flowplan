@@ -43,7 +43,6 @@
     "modules/files/ui/media-picker.tsx",
     "modules/forms/ui/database-form.tsx",
     "modules/import-export/ui/markdown-records-import.tsx",
-    "modules/issues/ui/issue-sync-database.tsx",
     "modules/meetings/ui/meeting-block.tsx",
     "modules/mobile/ui/app-promo.tsx",
     "modules/notebooks/ui/custom-paper.tsx",

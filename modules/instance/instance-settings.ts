@@ -91,7 +91,7 @@ export const instanceSettingsSchema = z.object({
   // key; or one provider. Pexels and Pixabay need their key.
   imageLibraryProvider: z.enum(["auto", "pexels", "pixabay", "openverse"]).default("auto"),
   // "Google-Einbettungen erlauben" (#1095, modules/document-model/embed-providers.ts): Google
-  // Drive, Docs, Sheets, Slides and Forms as click-to-load embeds. Off, new
+  // Drive, Docs, Sheets, Slides, Forms and Maps (#1220) as click-to-load embeds. Off, new
   // ones are refused, existing ones show as link cards and the Content
   // Security Policy (proxy.ts) no longer allows Google's frames.
   googleEmbeds: z.boolean().default(true),

@@ -6,7 +6,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { withIdempotency } from "@/modules/platform/idempotency";
 import { runIssueSync } from "@/modules/issues/issue-sync";
-import { issueLinkOf, issueSyncDatabase, issueSyncOverview, testIssueConnection } from "@/modules/issues/issue-connections";
+import { createIssueSyncFields, issueLinkOf, issueSyncDatabase, issueSyncLabels, issueSyncOverview, testIssueConnection } from "@/modules/issues/issue-connections";
 
 function failure(cause: unknown) {
   if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400 });
@@ -38,7 +38,10 @@ export const GET = withRequestLocale(async (req: Request) => {
 });
 
 // { op: "test", workspaceId, provider, baseUrl, repo, token?, id? } checks
-// a connection with one API call; { op: "run", pageId } syncs a database now.
+// a connection with one API call; { op: "run", pageId } syncs a database now;
+// { op: "labels", pageId, connectionId, repo? } lists the repository's labels
+// and { op: "createFields", pageId, connectionId?, repo?, fields, names?,
+// states? } creates properties for unmapped issue fields (#1184).
 export const POST = withRequestLocale(
   withIdempotency(async (req: Request) => {
     try {
@@ -46,8 +49,10 @@ export const POST = withRequestLocale(
       const user = await requireUser();
       if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
       const text = await readTextLimited(req, 20_000);
-      const body = z.object({ op: z.enum(["test", "run"]) }).passthrough().parse(JSON.parse(text || "{}"));
+      const body = z.object({ op: z.enum(["test", "run", "labels", "createFields"]) }).passthrough().parse(JSON.parse(text || "{}"));
       if (body.op === "test") return Response.json(await testIssueConnection(user, body));
+      if (body.op === "labels") return Response.json(await issueSyncLabels(user, body));
+      if (body.op === "createFields") return Response.json(await createIssueSyncFields(user, body));
       return Response.json(await runIssueSync(user, z.uuid().parse(body.pageId)));
     } catch (e) {
       return failure(e);

@@ -27,8 +27,15 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await page.getByRole("menuitem", { name: "PDF-Vorlagen …" }).click();
   const editor = page.getByRole("dialog", { name: "PDF-Vorlagen" });
   await expect(editor).toBeVisible();
+  // On phones source and preview take turns (a switch above them).
+  const panes = editor.getByRole("group", { name: "Anzeigen" });
+  const pane = async (name: "Quelltext" | "Vorschau") => {
+    if (await panes.isVisible()) await panes.getByRole("button", { name }).click();
+  };
   // The starter template, previewed with sample data.
+  await pane("Vorschau");
   await expect(editor.locator(".pdf-template-page").first()).toBeVisible({ timeout: 30_000 });
+  await pane("Quelltext");
   await editor.getByLabel("Name").fill("Servicebericht");
   const source = editor.getByLabel("Typst-Quelltext");
   // A mistake: the message names its line.
@@ -40,6 +47,14 @@ test("a database's PDF template: edit with preview and errors, then download a P
   await expect.poll(async () => await editor.locator(".pdf-template-page").first().evaluate((c) => c instanceof HTMLCanvasElement ? c.width : 0), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
   await page.screenshot({ path: `test-results/pdf-templates-editor-${info.project.name}.png` });
+  if (await panes.isVisible()) {
+    // The code at the size of the other code fields, lines not wrapped.
+    expect(await source.evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).whiteSpace])).toEqual(["13px", "pre"]);
+    await pane("Vorschau");
+    await expect(editor.locator(".pdf-template-page").first()).toBeVisible();
+    await page.screenshot({ path: `test-results/pdf-templates-preview-${info.project.name}.png` });
+    await pane("Quelltext");
+  }
   await editor.getByRole("button", { name: "Speichern" }).click();
   await expect(editor.locator(".pdf-template-list")).toContainText("Servicebericht");
   await editor.locator(".modal-actions").getByRole("button", { name: "Schließen" }).click();

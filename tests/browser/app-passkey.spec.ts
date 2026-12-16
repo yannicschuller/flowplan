@@ -15,6 +15,14 @@ const setSignup = (on: boolean) => {
   db.prepare("INSERT OR IGNORE INTO users(id,subject,name,email) VALUES(?,?,?,?)").run("00000000-0000-4000-8000-0000000000aa", "seed:existing", "Bestehend", "existing@example.test");
   db.close();
 };
+// Adding a passkey is confirmed like the other sensitive steps: the dialog
+// asks for the account's password first.
+const confirmAdding = async (page: Page, password = "ein-langes-passwort") => {
+  const dialog = page.getByRole("dialog", { name: "Passkey hinzufügen" });
+  await dialog.getByLabel("Aktuelles Passwort").fill(password);
+  await dialog.getByRole("button", { name: "Weiter" }).click();
+  await expect(dialog).toBeHidden();
+};
 const register = async (page: Page, email: string) => {
   await page.goto("/register");
   await page.getByLabel("Name").fill("App Person");
@@ -71,6 +79,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
     // The app's own way again – not "Im Browser hinzufügen".
     await expect(page.getByRole("button", { name: "Im Browser hinzufügen" })).toHaveCount(0);
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
+    await confirmAdding(page);
     const link = new URL(await arrivals[0].promise);
     expect(links).toHaveLength(1);
     expect(link.origin).toBe(new URL(base!).origin);
@@ -108,6 +117,7 @@ test("the app adds a passkey in the system's sign-in sheet", async ({ browser },
 
     // A cancelled sheet: the page frees the button and shows nothing wrong.
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
+    await confirmAdding(page);
     await arrivals[1].promise;
     expect(links).toHaveLength(2);
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("flowplan:passkey", { detail: { status: "cancelled" } })));
@@ -171,6 +181,7 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     const choice = page.getByRole("group", { name: "Wo soll der Passkey liegen?" });
     await expect(choice.getByRole("button", { name: "Nur in dieser App (Touch ID)" })).toBeVisible();
     await choice.getByRole("button", { name: "Im Schlüsselbund (iCloud)" }).click();
+    await confirmAdding(page);
     const link = new URL(await arrivals[0].promise);
     expect(links).toHaveLength(1);
     await expect(page.getByText("Im Browser fortfahren …")).toBeVisible();
@@ -202,6 +213,7 @@ test("the desktop app adds a passkey in the default browser", async ({ browser }
     // Cancelled in the window: the waiting ends, nothing else changes.
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
     await choice.getByRole("button", { name: "Im Schlüsselbund (iCloud)" }).click();
+    await confirmAdding(page);
     await arrivals[1].promise;
     expect(links).toHaveLength(2);
     await page.getByRole("button", { name: "Abbrechen" }).click();

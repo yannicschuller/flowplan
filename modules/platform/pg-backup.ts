@@ -42,7 +42,7 @@ export function isPgDump(path: string) {
   }
 }
 // Derived tables a dump leaves out.
-const DERIVED_TABLES = ["search_index", VECTOR_TABLE];
+const DERIVED_TABLES = ["search_index", "cell_search", VECTOR_TABLE];
 
 // ---- The tools ----
 

@@ -133,5 +133,7 @@ test("a small database searches as you type, a large one after a pause", () => {
   assert.equal(searchDelay(SEARCH_INSTANT_ROWS - 1), 0);
   assert.equal(searchDelay(SEARCH_INSTANT_ROWS), SEARCH_DELAY_MS);
   assert.equal(searchDelay(70_000), SEARCH_DELAY_MS);
-  assert.ok(SEARCH_DELAY_MS >= 200 && SEARCH_DELAY_MS <= 250);
+  // About 150 ms (#1171): long enough to wait for the next letter, short
+  // enough to feel like searching as you type.
+  assert.ok(SEARCH_DELAY_MS >= 120 && SEARCH_DELAY_MS <= 250);
 });

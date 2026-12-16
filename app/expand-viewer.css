@@ -49,17 +49,33 @@
 .expand-viewer-stage:active {
   cursor: grabbing;
 }
-.expand-viewer-content {
+/* The frame is the picture as the page shows it (#1139): sized and placed
+   in the stage; the file's picture inside it is cut, turned and mirrored
+   like an image with a view in the page (.fp-view, app/globals.css),
+   through --expand-view-* (without a view it fills the frame). */
+.expand-viewer-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: var(--expand-w, auto);
+  height: var(--expand-h, auto);
+  overflow: hidden;
   transform: translate(var(--expand-x, 0px), var(--expand-y, 0px));
   transform-origin: 0 0;
   visibility: hidden;
 }
-.expand-viewer-content[data-placed] {
+.expand-viewer-frame[data-placed] {
   visibility: visible;
+}
+.expand-viewer-content {
+  margin: 0;
+  object-fit: fill;
+  transform: translate(-50%, -50%) scale(var(--expand-view-sx, 1), var(--expand-view-sy, 1)) rotate(var(--expand-view-rotate, 0deg));
 }
 /* A neutral backdrop for images: transparent PNGs stay readable in light
    and dark. */
-.expand-viewer-content[data-kind="image"] {
+.expand-viewer-frame[data-kind="image"] {
   background-color: #fff;
   background-image: conic-gradient(#e9e9ec 25%, transparent 0 50%, #e9e9ec 0 75%, transparent 0);
   background-size: 16px 16px;

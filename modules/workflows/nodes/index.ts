@@ -8,6 +8,7 @@ import { pageAppend, pageCreate, pageMove, pageTag, taskCreate } from "./pages";
 import { recordCreate, recordFind, recordReply, recordTemplate, recordUpdate } from "./records";
 import { aiClassify, aiExtract, aiPrompt, aiSummarize, aiTitle } from "./ai";
 import { httpRequest } from "./http";
+import { pdfCreate } from "./pdf";
 import { registerNodeImpls } from "../node-registry";
 
 export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
@@ -28,6 +29,7 @@ export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
   "action.page.tag": pageTag,
   "action.page.move": pageMove,
   "action.task.create": taskCreate,
+  "action.pdf.create": pdfCreate,
   "notify.person": notifyPerson,
   "notify.email": notifyEmail,
   "notify.chat": notifyChat,
@@ -41,8 +43,9 @@ export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
 // Nodes whose effect lies outside Flowplan's database (§8.4): run outside
 // a transaction, then finished with the lease check. E-mail and chat are
 // internal: they queue into mail_queue / webhook_deliveries in the step's
-// transaction, the existing queues deliver.
-export const EXTERNAL_NODES = new Set<string>(["ai.summarize", "ai.classify", "ai.extract", "ai.prompt", "ai.title", "http.request"]);
+// transaction, the existing queues deliver. "PDF erzeugen" compiles for
+// seconds outside the database (the Typst child) and stores afterwards.
+export const EXTERNAL_NODES = new Set<string>(["ai.summarize", "ai.classify", "ai.extract", "ai.prompt", "ai.title", "http.request", "action.pdf.create"]);
 // The engine and the inline walker take both from the registry
 // (../node-registry.ts) instead of importing this file – it is loaded by
 // the entries that run workflows (../queue.ts, modules/api/data-steps.ts,

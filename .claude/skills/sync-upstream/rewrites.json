@@ -10822,7 +10822,21 @@
         ".issue-sync-status",
         ".issue-sync-status th, .issue-sync-status td",
         ".issue-sync-chip",
-        ".issue-sync-chip:hover"
+        ".issue-sync-chip:hover",
+        ".issue-sync-dialog",
+        ".issue-sync-dialog > p",
+        ".issue-sync-dialog .setting-group",
+        ".issue-sync-dialog .modal-actions",
+        ".issue-sync-dialog .setting-control > svg",
+        ".issue-sync-mapping",
+        ".issue-sync-mapping .responsive-table tr:last-child td",
+        ".issue-sync-mapping .responsive-table td.end .button",
+        ".issue-sync-field",
+        ".issue-sync-field strong",
+        ".issue-sync-field small",
+        ".issue-sync-taken",
+        ".issue-sync-taken p",
+        ".issue-sync-taken a"
       ],
       "to": [
         "modules/issues/ui/git-settings.tsx",
@@ -10831,7 +10845,7 @@
         "modules/forms/ui/ticket-client.tsx",
         "modules/forms/ui/ticket-thread.tsx"
       ],
-      "note": "Tailwind (U4+): the styles of the Git connection, the issue sync (dialog, chip, settings) and the customer portal (request page, a record's customer conversation) are utilities in modules/issues/ui (the customer portal since in modules/forms/ui, with the service desk). .git-settings (also on the issue sync dialog) and its label rule → display-grid gap-3 [&_label]:display-grid [&_label]:gap-1 on both containers; .issue-sync-databases had two rules (both on the ul); .issue-sync-chip:hover (unguarded, also after a tap) → hover: plus touch-hover:; `border-top: 0` → [border-top:0]; CSS's start/end → [justify-self:start]/[justify-self:end]. `.row-detail .settings-section form` (flex, not converted) beat .ticket-reply's grid in a record by specificity → [.row-detail_&]:flex on the record's reply form; the chip keeps no-select (the chrome rule's [class*=\"-chip\"]); the title's `font` shorthand → [font-feature-settings:normal]. Kept for tests/browser/service-desk.spec.ts: ticket-messages, team, customer, ticket-status; issue-sync-connection marks a connection for the one after it ([.issue-sync-connection+&]). Kept shared rules (not converted): .copy-field, .callout-inline, .public-page, .public-brand. Scale: 16px → text-lg, 14px → text-base, 13px → text-md, 12.5px → text-sm-plus, 12px → text-sm; 34px and 17px stay rem; radius 10px → rounded-md, 12px rem, 999px → rounded-full."
+      "note": "Tailwind (U4+): the styles of the Git connection, the issue sync (dialog, chip, settings) and the customer portal (request page, a record's customer conversation) are utilities in modules/issues/ui (the customer portal since in modules/forms/ui, with the service desk). .git-settings (also on the issue sync dialog) and its label rule → display-grid gap-3 [&_label]:display-grid [&_label]:gap-1 on both containers; .issue-sync-databases had two rules (both on the ul); .issue-sync-chip:hover (unguarded, also after a tap) → hover: plus touch-hover:; `border-top: 0` → [border-top:0]; CSS's start/end → [justify-self:start]/[justify-self:end]. `.row-detail .settings-section form` (flex, not converted) beat .ticket-reply's grid in a record by specificity → [.row-detail_&]:flex on the record's reply form; the chip keeps no-select (the chrome rule's [class*=\"-chip\"]); the title's `font` shorthand → [font-feature-settings:normal]. Kept for tests/browser/service-desk.spec.ts: ticket-messages, team, customer, ticket-status; issue-sync-connection marks a connection for the one after it ([.issue-sync-connection+&]). Kept shared rules (not converted): .copy-field, .callout-inline, .public-page, .public-brand. Scale: 16px → text-lg, 14px → text-base, 13px → text-md, 12.5px → text-sm-plus, 12px → text-sm; 34px and 17px stay rem; radius 10px → rounded-md, 12px rem, 999px → rounded-full. The settings cards of #1184 (.issue-sync-dialog, .issue-sync-mapping with its phone cards, .issue-sync-field, .issue-sync-taken) are DIALOG, MAPPING and inline utilities in issue-sync-database.tsx."
     },
     {
       "from": "modules/editor-kit/ui/marketplace.css",
@@ -35692,7 +35706,7 @@
       "to": [
         "tests/helpers/next-request.ts"
       ],
-      "note": "Run API fixtures within the HTTP host’s actual async cookie, header and post-response scope."
+      "note": "Run API fixtures within the HTTP host’s actual async cookie, header and post-response scope. `onCookies` (upstream #1214 era) gets the Set-Cookie lines the scope's cookie store wrote once the handler answered."
     },
     {
       "from": "tests/api-routes.test.ts",

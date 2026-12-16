@@ -14,7 +14,8 @@ import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import type { Identity } from "@/modules/shared/types";
 
-export type ViewRequest = { view?: string; query?: string };
+// `searchIn`: the search only in this property (#1171).
+export type ViewRequest = { view?: string; query?: string; searchIn?: string };
 
 export async function readableDatabase(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId);
@@ -36,7 +37,7 @@ export async function viewQuery(user: Identity, { page, stored, role }: Awaited<
   const { members } = await workspaceMembers(user, page.workspace_id, guest);
   const sprints = stored.settings?.sprints;
   const labels = { members, sprints: Array.isArray(sprints) ? sprints : undefined };
-  return { view, options: { query, role, labels } };
+  return { view, options: { query, searchIn: request.searchIn, role, labels } };
 }
 // The ids of the records a view shows, in its order, filtered and searched
 // on the server (the server-side PDF of a view, #1205, modules/import-export/export-content.ts).

@@ -2,6 +2,13 @@
   "$comment": "Exports that a fork commit moved out of a file into another one; modules.json can only move whole files. Read by redirect-imports.mjs, which sync-upstream.mjs runs on the moved merge base and upstream tip so their import lines match HEAD. One entry per split; names are the exported names that left `from`. `packages`: npm packages the fork replaced by a file of its own that keeps their API (`from` the package, `to` the fork file, `note` why); redirect-imports.mjs points every import of the package at that file. Optional implementation is the file where the declaration is maintained if imports point to a wrapper or re-export instead.",
   "redirects": [
     {
+      "from": "modules/databases/cell-search.ts",
+      "to": "modules/platform/search-store.ts",
+      "names": [
+        "removeCellSearch"
+      ]
+    },
+    {
       "from": "modules/search/ui/collection-view.tsx",
       "to": "modules/database-model/ui/collection-type-name.ts",
       "names": [
@@ -513,7 +520,11 @@
         "issueSyncCommand",
         "issueSyncOverview",
         "issueSyncDatabase",
-        "issueLinkOf"
+        "issueLinkOf",
+        "REPOSITORY_TAKEN",
+        "RepositoryTaken",
+        "issueSyncLabels",
+        "createIssueSyncFields"
       ]
     },
     {
@@ -2891,7 +2902,8 @@
         "dueSetting",
         "dueField",
         "writableDueField",
-        "isDone"
+        "isDone",
+        "isDoneWord"
       ],
       "importers": [
         "modules/notifications/notification-events.ts",

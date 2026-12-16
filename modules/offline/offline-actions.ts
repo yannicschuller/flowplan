@@ -24,6 +24,7 @@ export const onlineOnlyActions: ReadonlySet<string> = new Set([
   "notebook.import",
   "notebook.attach",
   "rows.import",
+  "rows.import.match",
   "workflow.import",
   "citation.import",
   "bookmarks.import",

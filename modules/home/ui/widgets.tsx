@@ -48,6 +48,7 @@ import { formatNumber } from "@/modules/database-model/field-format";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { notificationLine } from "@/modules/notifications/notification-display";
+import { formatDateValueHere } from "@/modules/ui/clock-date";
 import { notificationUrl, parsePageLocation, type PageLocation } from "@/modules/ui/page-location";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
@@ -588,7 +589,7 @@ function InboxWidget({ widget, config }: Props<"inbox">) {
                 {!n.read_at && <span className="sr-only">{t("Ungelesen", "Unread")} </span>}
                 {(() => {
                   // The inbox's line, short.
-                  const line = notificationLine(n, t, env.boot.members, serverMessage);
+                  const line = notificationLine(n, t, env.boot.members, serverMessage, formatDateValueHere);
                   return line.actor ? `${line.actor.name} ${line.title}${line.place ? ` · ${line.place}` : ""}` : line.title;
                 })()}
               </span>

@@ -35,6 +35,8 @@ test("the first account sets the instance up and administers it", async () => {
   assert.deepEqual(groups, [adminGroup()]);
   assert.equal(user.email, "ana@example.test");
   assert.deepEqual(await auth.localGroups(user.id), [adminGroup()]);
+  // The setup account's address counts as proven (SCIM and LDAP link by it).
+  assert.equal((await one<{ email_verified: number }>("SELECT email_verified FROM users WHERE id=?", user.id))?.email_verified, 1);
   assert.equal(await auth.firstAccount(), false);
   // Sign-ups are now closed until the administration opens them.
   assert.equal(await auth.signupOpen(), false);

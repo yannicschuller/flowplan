@@ -83,6 +83,7 @@ import { uploadSource } from "@/modules/platform/storage";
 import { offThread, type PoolJobOptions } from "@/modules/platform/worker-pool";
 import { splitViewSource, viewFromParams, viewQuery, viewSource } from "@/modules/files/image-view";
 import { drawImageView, viewableMime } from "@/modules/files/image-view-render";
+import { withLiveFileNames } from "@/modules/document-model/file-live-names-server";
 export type MarkdownExportOptions = {
   // One page (with its sub-pages) or a whole space: every top-level page
   // in a folder of its own, named like the scheduled export
@@ -196,6 +197,14 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   const locked = scope
     ? new Set([...(await pinJournalPageIds(workspaceId)), ...(await encryptedPageIds(workspaceId))])
     : await lockedPageIds(user, workspaceId);
+  // A page of another workspace (an embedded board, a linked database) is
+  // checked against the locks of its own workspace: its protected pages,
+  // PIN journals and encrypted spaces stay out of this export too.
+  const lockSets = new Map<string, Promise<Set<string>>>([[workspaceId, Promise.resolve(locked)]]);
+  const isLocked = async (page: Pick<Page, "id" | "workspace_id">) => {
+    if (!lockSets.has(page.workspace_id)) lockSets.set(page.workspace_id, lockedPageIds(user, page.workspace_id));
+    return (await lockSets.get(page.workspace_id)!).has(page.id);
+  };
   if (!zip && options.includeSubpages)
     throw new HttpError(400, "Unterseiten sind nur im ZIP-Export verfügbar.");
   if (options.rowId && (root?.kind !== "database" || options.includeSubpages))
@@ -335,7 +344,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       .limit(1);
     if (!file?.page_id) return null;
     const owner = await readable(file.page_id);
-    if (!owner || locked.has(owner.id)) return null;
+    if (!owner || (await isLocked(owner))) return null;
     try {
       await requireUnlocked(user, owner);
     } catch {
@@ -347,7 +356,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   // Drawing blocks of a page: their picture as SVG next to the attachments
   // (ZIP), and their text.
   const inkImage = async (page: Page, from: string, attrs: Parameters<NonNullable<MarkdownContext["ink"]>>[0]) => {
-    if (locked.has(page.id)) return null;
+    if (await isLocked(page)) return null;
     const picture = await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {});
     if (!picture) return null;
     let image: string | null = null;
@@ -503,7 +512,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       },
       async whiteboard(pageId) {
         const page = await readable(pageId);
-        if (!page || page.kind !== "whiteboard" || locked.has(page.id)) return null;
+        if (!page || page.kind !== "whiteboard" || (await isLocked(page))) return null;
         const image = zip ? (await boardImage(page, prefixOfPath(from))) : null;
         return {
           title: page.title,
@@ -526,11 +535,11 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         image: (src) => images.url(src),
         page: async (id) => {
           const target = await readable(id);
-          return target && !locked.has(target.id) ? { title: target.title, kind: target.kind, icon: target.icon } : null;
+          return target && !(await isLocked(target)) ? { title: target.title, kind: target.kind, icon: target.icon } : null;
         },
         record: async (databaseId, rowId) => {
           const db = await readable(databaseId);
-          if (!db || db.kind !== "database" || locked.has(db.id)) return null;
+          if (!db || db.kind !== "database" || (await isLocked(db))) return null;
           const row = (await visibleRows(user, db, await rows(db.id))).find((r) => r.id === rowId);
           if (!row) return null;
           const fields = (await database(db.id)).fields;
@@ -551,6 +560,9 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   async function render(html: string, ctx: AsyncMarkdownContext, host?: Page) {
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
     if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
+    // Blocks that name a renamed file show its current name (#1143), for
+    // the files this person may take along.
+    html = await withLiveFileNames(html, { workspaceId, readable: async (id) => !!(await fileInfo(id)) });
     try {
       return await withLookups<MarkdownContext, string>(prepareMarkdown(ctx), (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
     } catch (error) {

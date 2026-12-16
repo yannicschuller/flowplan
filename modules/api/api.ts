@@ -5,6 +5,7 @@ import { replacedState } from "@/modules/document-model/document-lineage";
 import { rescuePageDocument, rescueRowDocument } from "@/modules/documents/document-rescue";
 import { withReadMemo } from "@/modules/platform/read-memo";
 import { withRowActivity } from "@/modules/platform/row-activity-context";
+import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "@/modules/databases/import-update";
 import { duplicateNewOptions } from "@/modules/database-model/option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import { noteRequestAction } from "@/modules/platform/request-context";
@@ -14,6 +15,7 @@ import { setUserTextMenu, userTextMenu } from "@/modules/documents/user-text-men
 import { setUserPageIcon, userPageIcon } from "@/modules/documents/user-page-icon";
 import { setUserExternalLinkIcon, userExternalLinkIcon } from "@/modules/document-model/user-external-link-icon";
 import { discoveryPanelsBoot, setUserDiscoveryPanels, setWorkspaceDiscoveryPanels } from "@/modules/document-model/discovery-panels-server";
+import { setUserDiscoveryFold, userDiscoveryFolds } from "@/modules/document-model/discovery-folds-server";
 import { setUserQuoteShortcut, userQuoteShortcut } from "@/modules/documents/user-quote-shortcut";
 import { setUserGoogleEmbedsAuto, userGoogleEmbedsAuto } from "@/modules/document-model/user-google-embeds";
 import { setUserFormattingToolbar, userFormattingToolbar } from "@/modules/documents/user-formatting-toolbar";
@@ -556,6 +558,8 @@ export async function bootstrap(user: Identity, wid?: string, zone?: string | nu
     // The panels below pages and records (#1015, modules/shared/discovery-panels.ts):
     // what applies, the person's own choice and the workspace's default.
     discoveryPanels: await discoveryPanelsBoot(user.id, workspace.id),
+    // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, modules/shared/discovery-folds.ts).
+    discoveryFolds: await userDiscoveryFolds(user.id),
     // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts).
     quoteShortcut: await userQuoteShortcut(user.id),
     // "Google-Einbettungen immer laden" (#1095, modules/shared/google-embeds-pref.ts).
@@ -1216,6 +1220,11 @@ async function runCommand(
       // default (#1015, modules/shared/discovery-panels.ts).
       case "profile.discoveryPanels":
         result = await setUserDiscoveryPanels(user, b.discoveryPanels);
+        break;
+      // "Verwandte Seiten" or "Verlinkt von" folded below every page (#1201,
+      // modules/shared/discovery-folds.ts).
+      case "profile.discoveryFold":
+        result = await setUserDiscoveryFold(user, b);
         break;
       // What "> " typed at the start of a line creates (#230,
       // modules/shared/quote-shortcut-pref.ts).
@@ -3297,10 +3306,11 @@ async function runCommand(
           }
         }
         await validateViewRowOrders(pid(), views);
-        // Changed read rules change what search may index.
+        // Changed read rules change what search may index, so does "In
+        // Suche einbeziehen" (#1170).
         if (
-          JSON.stringify(d.fields.map((f) => [f.id, f.access?.read ?? null])) !==
-          JSON.stringify(fields.map((f) => [f.id, f.access?.read ?? null]))
+          JSON.stringify(d.fields.map((f) => [f.id, f.access?.read ?? null, f.searchable ?? true])) !==
+          JSON.stringify(fields.map((f) => [f.id, f.access?.read ?? null, f.searchable ?? true]))
         ) {
           // INSERT … SELECT: raw.
           await run(
@@ -3609,6 +3619,11 @@ async function runCommand(
         // Ticket numbers from the file (#1087): the cells of the ticket
         // number property hold them; with `ticketFloor` (the file's highest
         // number) they become the records' numbers, else they are dropped.
+        // Update by a key column (#1175, modules/databases/import-update.ts): no ticket
+        // numbers from the file then (their records keep theirs).
+        const match = b.match === undefined || b.match === null ? null : importMatchInput.parse(b.match);
+        if (match && b.ticketFloor !== undefined && b.ticketFloor !== null)
+          throw new HttpError(400, "Ticketnummern übernimmt nur ein Import, der neue Einträge hinzufügt.");
         const ticketValues = ticketField ? imported.map((cells) => cells[ticketField.id]) : [];
         if (ticketField) for (const cells of imported) delete cells[ticketField.id];
         const ticketNumbers =
@@ -3643,13 +3658,35 @@ async function runCommand(
           .max(imported.length)
           .optional()
           .parse(b.contents);
-        result = { imported: imported.length, newOptions: options.added, ...(!!newFields.length && { newFields: newFields.map((f) => f.id) }) };
+        // With `match`: the rows whose key has its record update it, the
+        // others are added (or skipped); `contents` and `documents` go only
+        // with the added ones.
+        const plan = match ? await planImportMatch(user, await write(), importFields, match, imported) : null;
+        const updates = plan ? plan.flatMap((p, i) => (p.kind === "update" ? [{ id: p.id, cells: imported[i] }] : [])) : [];
+        const adding = plan ? plan.flatMap((p, i) => (p.kind === "add" ? [i] : [])) : imported.map((_, i) => i);
+        const changed = match && updates.length ? await applyImportUpdates(user, await write(), importFields, match.fieldId, updates) : { updated: 0, unchanged: 0 };
+        result = {
+          imported: adding.length,
+          newOptions: options.added,
+          ...(!!newFields.length && { newFields: newFields.map((f) => f.id) }),
+          ...(plan && {
+            updated: changed.updated,
+            unchanged: changed.unchanged,
+            skipped: Object.fromEntries(
+              (["duplicateInFile", "duplicateInDatabase", "noKey", "readOnly", "notAdded"] as const).map((reason) => [
+                reason,
+                plan.filter((p) => p.kind === "skip" && p.reason === reason).length,
+              ]),
+            ),
+          }),
+        };
         // After the database's last record – also after the batch before,
         // when the batches of one file follow each other within seconds.
         const last = (await orm.select({ p: max(rowsTable.position) }).from(rowsTable).where(eq(rowsTable.page_id, pid())))[0]?.p;
         const start = Math.max(Date.now(), Number(last ?? 0) + 1);
         // One "imported" entry per record in its activity (#1091).
-        await withRowActivity({ k: "import" }, () => forEachAsync(imported, async (cells, i) => {
+        await withRowActivity({ k: "import" }, () => forEachAsync(adding, async (i, at) => {
+          const cells = imported[i];
           const rid = id();
           const html = documents?.[i] ? cleanHtml(documents[i]) : contents?.[i] ? importContentHtml(contents[i]) : "";
           await orm.insert(rowsTable).values({
@@ -3666,7 +3703,7 @@ async function runCommand(
                 mode: "missing",
               }),
             ),
-            position: start + i,
+            position: start + at,
             created_by: user.id,
             updated_by: user.id,
             content: html,
@@ -4402,6 +4439,21 @@ async function runCommand(
                 },
               }),
         };
+        break;
+      }
+      case "rows.import.match": {
+        // The preview of an import by a key column (#1175): what the
+        // file's keys would update, add or skip.
+        const p = await write();
+        const fieldsNow = (await database(pid())).fields;
+        await assertFieldsWritable(user, p, fieldsNow, [String(b.fieldId ?? "")]);
+        result = await previewImportMatch(
+          user,
+          p,
+          fieldsNow,
+          z.string().min(1).max(100).parse(b.fieldId),
+          z.array(z.union([z.string().max(1000), z.number()])).max(100_000).parse(b.keys),
+        );
         break;
       }
       case "ticket.next": {

@@ -46,7 +46,8 @@ export function EmbedDialog({
           }
           setError("");
           setUrl("");
-          onEmbed(embed, url.trim());
+          // A pasted <iframe> (Google Maps, #1220) keeps the player's address.
+          onEmbed(embed, url.trim().startsWith("<") ? embed.src : url.trim());
         }}
       >
         <SettingsGroup>
@@ -62,7 +63,7 @@ export function EmbedDialog({
             <div className="wb-embed-url">
               <input
                 id="wb-embed-url"
-                type="url"
+                type="text"
                 inputMode="url"
                 value={url}
                 autoFocus

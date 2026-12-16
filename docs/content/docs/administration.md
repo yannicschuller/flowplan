@@ -79,6 +79,8 @@ Seiten und Datenbanken für den Markdown-Export wählen, den Git-Export der Bere
 
 **E-Mail-Versand** zeigt den eingerichteten Server, den Absender, die Warteschlange und den letzten Fehler; ohne SMTP einen Hinweis mit den Variablen ([E-Mail (SMTP)](/configuration-integrations#e-mail-smtp)). **Test-E-Mail** prüft die Verbindung sofort.
 
+{since=0.15.0} **Aufgegebene E-Mails**: erneut senden, als erledigt markieren oder verwerfen – siehe [Aufgegebene E-Mails](/troubleshooting#aufgegebene-e-mails).
+
 ## Push-Benachrichtigungen
 
 Ob Mitteilungen an die Apps ankommen können und über welchen Dienst (`/#settings/instance/push`). Die Kachel unter **Überwachung → Zustand** zeigt das Relay mit einem grünen, gelben oder roten Hinweis – etwa „Erreichbar (85 ms)“ – und die Zustellungen der letzten 24 Stunden.

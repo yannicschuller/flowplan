@@ -45,6 +45,11 @@ export type NativePdfSource = { main: string; plain: string | null; files: [stri
 export const TYPST_SERIF = "Libertinus Serif",
   TYPST_SANS = "Liberation Sans",
   TYPST_MONO = "DejaVu Sans Mono";
+// Chinese and Japanese kana (#1207): Noto Sans CJK SC/TC, shipped in the
+// Docker image (modules/platform/workers/typst-child.mjs); Traditional first for zh-Hant.
+// Without the files (local development) Typst skips the names.
+export const TYPST_CJK = ["Noto Sans SC", "Noto Sans TC"];
+const cjkFamilies = (locale: string) => (locale === "zh-Hant" ? [...TYPST_CJK].reverse() : TYPST_CJK).map(typstString);
 // Default: the look of the combined print view, a serif text with sans
 // headings. The workspace's typefaces are web fonts the compiler cannot
 // read: they print as the default.
@@ -80,9 +85,9 @@ export function typstRules(options: PrintOptions, title: string, author: string,
   return [
     `set document(title: ${typstString(title)}, author: ${typstString(author)})`,
     `set page(paper: ${options.paper === "letter" ? '"us-letter"' : '"a4"'}, margin: (top: 18mm, x: 16mm, bottom: 20mm)${options.pageNumbers ? ", numbering: \"1\", number-align: center + bottom" : ""})`,
-    `set text(font: (${typstString(body)}, ${typstString(TYPST_SANS)}, ${typstString(TYPST_MONO)}), size: 11pt${LANGUAGES.has(lang) ? `, lang: ${typstString(lang)}` : ""}${locale === "zh-Hant" ? ', region: "TW"' : ""})`,
+    `set text(font: (${[body, TYPST_SANS].map(typstString).join(", ")}, ${cjkFamilies(locale).join(", ")}, ${typstString(TYPST_MONO)}), size: 11pt${LANGUAGES.has(lang) ? `, lang: ${typstString(lang)}` : ""}${locale === "zh-Hant" ? ', region: "TW"' : ""})`,
     `set par(leading: 0.65em, spacing: 0.9em)`,
-    `show heading: set text(font: (${typstString(heading)}, ${typstString(TYPST_SANS)}))`,
+    `show heading: set text(font: (${typstString(heading)}, ${typstString(TYPST_SANS)}, ${cjkFamilies(locale).join(", ")}))`,
     `show heading: set block(above: 1.3em, below: 0.6em)`,
     `show heading.where(outlined: false, level: 1): set text(size: ${pt(20)})`,
     `show heading.where(outlined: false, level: 2): set text(size: ${pt(15)})`,

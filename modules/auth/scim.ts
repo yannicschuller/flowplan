@@ -39,7 +39,7 @@
 //   manage what existing accounts get, not who has one).
 import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, exists as exists_, inArray, isNull, lte, ne, notInArray, notLike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists as exists_, isNull, lte, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { all, audit, id, lockFor, one, transaction } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { localAccountsTable } from "@/modules/platform/db-schema/local-accounts";
@@ -486,7 +486,6 @@ async function createUser(body: ScimValue) {
   return await transaction(async () => {
     await uniqueUserName(input.userName);
     const subject = `scim:${input.externalId || input.userName}`;
-    const la = localAccountsTable;
     let userId =
       (await orm.select({ id: u.id }).from(u).where(eq(u.subject, subject)).limit(1))[0]?.id ||
       (input.email
@@ -498,7 +497,7 @@ async function createUser(body: ScimValue) {
                 and(
                   sql`lower(${u.email}) = lower(${input.email})`,
                   ne(u.email, ""),
-                  or(eq(u.email_verified, 1), inArray(u.id, orm.select({ user_id: la.user_id }).from(la).where(eq(la.email_verified, 1)))),
+                  eq(u.email_verified, 1),
                   isNull(u.demo_until),
                   notLike(u.subject, "deleted:%"),
                   ne(u.subject, "local-development"),

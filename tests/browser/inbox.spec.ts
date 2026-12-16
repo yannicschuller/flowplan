@@ -180,3 +180,47 @@ test("a notification's ⋯ menu works with the keyboard and lies above the rows"
   await expect(item).not.toHaveClass(/unread/);
   expect(errors).toEqual([]);
 });
+
+// #1164: "Turn off notifications for due tasks" is a link, the tools beside it
+// are buttons – all three icons sit on one line, centred in the same box.
+test("the switch-off link lines up with the row's tools", async ({ page }, testInfo) => {
+  // By touch the row has no tools and its ⋯ menu holds the switch.
+  test.skip(testInfo.project.name !== "desktop", "the tools show on hover with a mouse");
+  const boot = await demo(page);
+  const tag = `${testInfo.project.name}${Date.now()}`;
+  const db = database();
+  db.prepare("INSERT INTO notifications(id,user_id,body,kind,subtype,params) VALUES(?,?,?,?,?,?)").run(
+    randomUUID(),
+    boot.user.id,
+    `Heute fällig: Plan ${tag}`,
+    "task_due",
+    "task_due",
+    JSON.stringify({ task: `Plan ${tag}` }),
+  );
+  db.close();
+  await page.goto("/#inbox");
+  const item = page.locator(".inbox .notification-item").filter({ hasText: `Plan ${tag}` });
+  await item.hover();
+  const icons = [
+    item.locator("[data-notification-switch-off]"),
+    item.getByRole("button", { name: "Als gelesen markieren" }),
+    item.getByRole("button", { name: /^Benachrichtigung entfernen: / }),
+  ];
+  const boxes = [];
+  for (const icon of icons) {
+    await expect(icon).toBeVisible();
+    const box = await icon.evaluate((el) => {
+      const outer = el.getBoundingClientRect();
+      const svg = el.querySelector("svg")!.getBoundingClientRect();
+      return { height: outer.height, buttonMiddle: outer.top + outer.height / 2, iconMiddle: svg.top + svg.height / 2 };
+    });
+    boxes.push(box);
+  }
+  for (const box of boxes) {
+    expect(box.height).toBe(boxes[0].height);
+    expect(Math.abs(box.buttonMiddle - boxes[0].buttonMiddle)).toBeLessThanOrEqual(1);
+    expect(Math.abs(box.iconMiddle - boxes[0].iconMiddle)).toBeLessThanOrEqual(1);
+    // The icon in the middle of its own box, too.
+    expect(Math.abs(box.iconMiddle - box.buttonMiddle)).toBeLessThanOrEqual(1);
+  }
+});

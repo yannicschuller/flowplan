@@ -9,7 +9,10 @@
 // layout, like the PDF viewer's host (modules/pdf/ui/pdf-viewer.tsx).
 import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ImageViewer } from "@/modules/editor-kit/ui/image-viewer";
+import dynamic from "@/modules/ui/ui/lazy-view";
+// The viewer loads with the first image that opens: every page carries this
+// host (app/layout.tsx), the sign-in page included.
+const ImageViewer = dynamic(() => import("@/modules/editor-kit/ui/image-viewer").then((m) => ({ default: m.ImageViewer })), { ssr: false });
 
 // Marks a link of a Files value that is an image the viewer can show.
 export const FILE_IMAGE_ATTRIBUTE = "data-file-image";

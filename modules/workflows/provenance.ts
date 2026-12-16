@@ -59,6 +59,7 @@ export const CHOOSING_SETTINGS = Object.fromEntries<TargetSetting[]>([
   ["action.record.template", [{ keys: ["record"], what: "target" }]],
   ["action.record.reply", [{ keys: ["record"], what: "target" }]],
   ["ai.title", [{ keys: ["record", "page"], what: "target" }]],
+  ["action.pdf.create", [{ keys: ["record", "page", "records", "targetPage"], what: "target" }]],
 ]);
 
 export type Origin = { nodeId: string; kind: "ai" | "http" | "trigger" };

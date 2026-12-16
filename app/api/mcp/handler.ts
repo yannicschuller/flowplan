@@ -1,4 +1,5 @@
-// MCP endpoint (Streamable HTTP, JSON answers, no sessions). Only personal
+// MCP endpoint (Streamable HTTP, JSON answers, no sessions; protocol
+// revisions 2024-11-05 to 2026-07-28, modules/mcp/mcp-protocol.ts). Only personal
 // API tokens sign in here, never the browser session: a site the person
 // visits cannot use it, and every call carries the token's own rights.
 import type { JsonValue } from "@/modules/shared/json-value";
@@ -11,7 +12,7 @@ import { identityFromApiToken } from "@/modules/auth/api-tokens";
 import { recordOpsEvent } from "@/modules/platform/ops-events";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { dispatchPush } from "@/modules/notifications/push";
-import { handleMcpMessage, mcpChanges } from "@/modules/mcp/mcp";
+import { mcpChanges, mcpExchange } from "@/modules/mcp/mcp";
 import { MCP_MAX_BODY } from "@/modules/mcp/mcp-files";
 import { blockedRequest } from "@/modules/auth/security-events";
 
@@ -62,7 +63,8 @@ async function readBody(req: Request) {
 }
 
 async function handlePOST(req: Request) {
-  // Browsers send an Origin; only Flowplan's own is accepted (DNS rebinding).
+  // Browsers send an Origin; only Flowplan's own is accepted (DNS rebinding):
+  // 403, as every revision since 2025-11-25 requires.
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(appUrl()).origin) return rpcError(403, -32000, "Origin not allowed.");
   // Blocked addresses (Administration → Sicherheit) count as signed out, as
@@ -88,9 +90,9 @@ async function handlePOST(req: Request) {
   try {
     // Write tools not while the instance moves (423, like /api/command).
     if (mcpChanges(input)) await refuseWhileReadOnly(req);
-    const answer = await handleMcpMessage(user, input);
+    const { status, body } = await mcpExchange(user, input, req.headers);
     after(dispatchPush);
-    return answer ? reply(200, answer) : reply(202);
+    return body ? reply(status, body) : reply(202);
   } catch (e) {
     if (e instanceof HttpError) return rpcError(e.status, -32000, e.message);
     console.error("MCP request failed", e);

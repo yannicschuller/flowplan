@@ -13,6 +13,7 @@ import { useRef, useState, useSyncExternalStore, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
 import { searchSettings, settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
+import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/modules/settings/settings-nav-groups";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
@@ -107,7 +108,8 @@ export function SettingsNav({
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const results = useMemo(() => searchOn && query.trim() ? searchSettings(searchable, query, tx) : null, [searchOn, query, searchable, tx]);
+  const desktop = useDesktopSettings();
+  const results = useMemo(() => searchOn && query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null, [searchOn, query, searchable, tx, desktop]);
   const nav = useRef<HTMLDivElement>(null);
   const activeArea = current?.area;
   const activeId = current?.id;
@@ -156,13 +158,21 @@ export function SettingsNav({
             {results.length === 0 && <li className="p-2 text-md text-muted-foreground">{t("Nichts gefunden.", "Nothing found.")}</li>}
             {results.map((r, i) => (
               <li key={`${r.section.area}-${r.section.id}-${i}`}>
-                <a href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })} className={LINK} onClick={() => setQuery("")}>
+                <a
+                  href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })}
+                  className={LINK}
+                  onClick={(e) => {
+                    // A setting of the desktop app itself: its own settings window.
+                    if (r.entry?.desktop && openDesktopSettings(r.entry.desktop)) e.preventDefault();
+                    setQuery("");
+                  }}
+                >
                   <r.section.Icon size={20} aria-hidden />
                   <span className="sv-side-text">
                     <span title={tx(r.entry?.title ?? r.section.title)}>{tx(r.entry?.title ?? r.section.title)}</span>
                     <small className="block">
                       {r.section.area === "admin" ? `${t("Instanz", "Instance")} › ` : ""}
-                      {r.entry ? tx(r.section.title) : tx(r.section.description)}
+                      {r.entry?.desktop ? t("Desktop-App", "Desktop app") : r.entry ? tx(r.section.title) : tx(r.section.description)}
                     </small>
                   </span>
                 </a>

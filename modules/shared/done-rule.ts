@@ -43,7 +43,7 @@ const DONE_WORDS = new RegExp(
     ].join("|") +
     ")$",
 );
-const isDoneWord = (option: string) => DONE_WORDS.test(plainName(option));
+export const isDoneWord = (option: string) => DONE_WORDS.test(plainName(option));
 const DONE_CHECKBOX = /erledigt|done|fertig|abgeschlossen|termine|fait|fini|hecho|fatto|completato|完成/;
 
 // The effective rule for "done": the configured one, otherwise a status

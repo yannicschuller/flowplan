@@ -12,6 +12,7 @@ import {
   evaluateFormula,
   FormulaFault,
   formulaErrorMessage,
+  formulaReferences,
   isFormulaError,
   type FormulaDiagnostic,
 } from "@/modules/shared/formula";
@@ -24,6 +25,22 @@ import { compareOptionKeys, optionKey, optionPositions, sortsByOptionOrder, type
 // Created and edited time as ISO instants for formulas and rollups (#129).
 const asInstant = (field: Field, value: Row["cells"][string]) =>
   isTimestampType(field.type) ? sqlTimestampToIso(value) : value;
+// The names a formula reads, per source (null: any, prop() with a computed
+// name, or a formula that does not compile). A formula reads its record's
+// properties only by these names (modules/shared/formula.ts property()), so only they
+// need a getter: defining one per property and alias for every formula of
+// every record was most of computing 65,000 records (#1170).
+const formulaNames = new Map<string, Set<string> | null>();
+function namesRead(source: string) {
+  let names = formulaNames.get(source);
+  if (names === undefined) {
+    const refs = formulaReferences(source);
+    names = refs && !refs.dynamic ? new Set(refs.names) : null;
+    if (formulaNames.size > 5000) formulaNames.clear();
+    formulaNames.set(source, names);
+  }
+  return names;
+}
 // The types computedCells works out (the others are the stored value).
 const RESOLVED_TYPES = new Set<string>(["created_at", "updated_at", "created_by", "updated_by", "id", "progress", "rollup", "formula"]);
 type CellSource = Pick<Row, "cells"> & Partial<Row>;
@@ -109,9 +126,11 @@ export function computedCellsDetailed(
     }
     if (field.type === "formula") {
       const refs = { ...record.cells };
+      const read = namesRead(field.formula || "");
       for (const alias of ["name", "id"] as const)
         for (const prop of properties) {
           const name = prop[alias];
+          if (read && !read.has(name)) continue;
           Object.defineProperty(refs, name, {
             configurable: true,
             enumerable: true,
@@ -164,11 +183,17 @@ export type QueryLabels = {
   sprints?: readonly { id: string; name: string }[];
   // The reader: "Ich" in a person filter stands for them (modules/database-model/me-filter.ts).
   me?: string | null;
+  // The search only in this property (#1171): its text and the names it
+  // shows, not the record's text or other properties. Unset: every
+  // property but those left out of the search (Field.searchable false),
+  // the cells of no property and the record's text.
+  searchIn?: string;
 };
 const personTypes = new Set<Field["type"]>(["person", "created_by", "updated_by"]);
 // The text of a cell and the names of people, related records and sprints,
 // as search and sorting read them. Formatted text (#126) reads as plain text.
-function cellLabels(
+// (modules/databases/cell-search.ts reads them as the search here does.)
+export function cellLabels(
   fields: Field[],
   related: Record<string, Row[]>,
   schemas: Record<string, Field[]>,
@@ -370,7 +395,7 @@ export function needsRelatedRows(fields: Field[], view: Pick<View, "sorts">, que
 export type QueryCache = {
   deps: unknown[];
   computed: WeakMap<object, { source: object; version: number; updated: string; cells: Row["cells"] }>;
-  search: WeakMap<object, { cells: object; preview: unknown; text: string }>;
+  search: WeakMap<object, { cells: object; preview: unknown; scope: string; text: string }>;
   ranks: Map<string, WeakMap<object, number>>;
 };
 export function createQueryCache(): QueryCache {
@@ -394,6 +419,10 @@ export function queryRows<T extends Row>(
   const filters = resolveMeGroup(effectiveFilterGroup(view), fields, labels.me);
   const { textOf, labelOf } = cellLabels(fields, related, schemas, labels);
   const q = query.toLowerCase();
+  // One property (#1171), or all but those left out of the search (#1170).
+  const scope = labels.searchIn || "";
+  const scoped = !!scope && fields.some((f) => f.id === scope);
+  const unsearched = new Set(fields.filter((f) => f.searchable === false).map((f) => f.id));
   if (cache) {
     // Left out (a new {} on every call) counts as the same.
     const empty = (o: typeof related | typeof schemas) => (Object.keys(o).length ? o : null);
@@ -409,8 +438,17 @@ export function queryRows<T extends Row>(
   };
   const texts = (r: T, cells: Row["cells"]) => {
     const parts: string[] = [];
+    if (scope) {
+      if (!scoped) return parts;
+      const v = cells[scope];
+      parts.push(textOf(scope, v).toLowerCase());
+      const label = labelOf(scope, v);
+      if (label) parts.push(label.toLowerCase());
+      return parts;
+    }
     if (r.preview) parts.push(r.preview.text.toLowerCase());
     for (const [id, v] of Object.entries(cells)) {
+      if (unsearched.has(id)) continue;
       parts.push(textOf(id, v).toLowerCase());
       const label = labelOf(id, v);
       if (label) parts.push(label.toLowerCase());
@@ -420,9 +458,9 @@ export function queryRows<T extends Row>(
   const found = (r: T, cells: Row["cells"]) => {
     if (q.includes(SEARCH_JOIN)) return texts(r, cells).some((text) => text.includes(q));
     const kept = cache?.search.get(r);
-    if (kept && kept.cells === cells && kept.preview === r.preview) return kept.text.includes(q);
+    if (kept && kept.cells === cells && kept.preview === r.preview && kept.scope === scope) return kept.text.includes(q);
     const text = texts(r, cells).join(SEARCH_JOIN);
-    cache?.search.set(r, { cells, preview: r.preview, text });
+    cache?.search.set(r, { cells, preview: r.preview, scope, text });
     return text.includes(q);
   };
   const all = rows.map((r) => ({ row: r, cells: computed(r) }));

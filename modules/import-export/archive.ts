@@ -133,6 +133,7 @@ import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "@/modules/shared/each-async";
 import { publishUpload, uploadSource } from "@/modules/platform/storage";
 import { withOptionColors } from "@/modules/database-model/option-colors";
+import { FORMER_NAMES_MAX, formerNames } from "@/modules/files/file-live-names";
 
 // Workspace archives stream files from and to disk, so they may be large.
 export const LARGE_ARCHIVE_LIMIT = 2 * 1024 * 1024 * 1024;
@@ -450,6 +451,8 @@ export const archiveSchema = z.object({
         sha256: z.string().regex(/^[a-f0-9]{64}$/),
         // Handwriting and highlights on a PDF (modules/pdf/ink-store.ts).
         ink: fileInkSchema.optional(),
+        // The names it had before a rename (#1143, modules/files/file-live-names.ts).
+        former_names: z.array(z.string().max(1000)).max(FORMER_NAMES_MAX).optional(),
       }),
     )
     .max(MAX_ARCHIVE_FILES),
@@ -860,7 +863,7 @@ async function snapshotFor(user: Identity, wid: string) {
     }),
     files: await flatMapAsync(pages, async (p) =>
       await mapAsync((await orm
-        .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size })
+        .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size, former_names: filesTable.former_names })
         .from(filesTable)
         .where(eq(filesTable.page_id, p.id))).filter((f) => !hiddenFiles.has(f.id)), async (f) => {
         const path = (await uploadSource(f.id));
@@ -882,7 +885,9 @@ async function snapshotFor(user: Identity, wid: string) {
         // Files are streamed into the ZIP; only their checksum is computed here.
         const data: Spooled = { path, size, sha256: fileDigest(path) };
         binaries.set(`files/${f.id}`, data);
-        return { ...f, size: data.size, sha256: data.sha256, ...(await exportFileInk(f.id)) };
+        const { former_names, ...file } = f;
+        const former = formerNames(former_names);
+        return { ...file, size: data.size, sha256: data.sha256, ...(former.length ? { former_names: former } : {}), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
@@ -1736,7 +1741,7 @@ async function importEntries(
         }
       }
       for (const f of data.files)
-        await orm.insert(filesTable).values({ id: fileMap.get(f.id)!, page_id: pageMap.get(f.page_id)!, name: f.name, mime: f.mime, size: f.size, created_by: user.id });
+        await orm.insert(filesTable).values({ id: fileMap.get(f.id)!, page_id: pageMap.get(f.page_id)!, name: f.name, mime: f.mime, size: f.size, created_by: user.id, former_names: f.former_names?.length ? JSON.stringify(f.former_names) : null });
       for (const f of data.files) await importFileInk(fileMap.get(f.id)!, f.ink, user.id);
       // Notebook recordings once their files are there (modules/notebooks/notebook-audio.ts).
       for (const p of data.pages) if (p.kind === "notebook" && p.notebook?.recordings) await restoreRecordings(pageMap.get(p.id)!, p.notebook.recordings, fileMap, user.id);

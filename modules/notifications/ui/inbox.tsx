@@ -4,7 +4,9 @@
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
 import { formatDateTime } from "@/modules/ui/clock";
-import { Fragment, useRef, useState, useMemo } from "react";
+import { formatDateValueHere } from "@/modules/ui/clock-date";
+import { useClockVersion } from "@/modules/ui/use-clock";
+import { Fragment, useRef, useState } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import {
   Alarm,
@@ -113,7 +115,7 @@ const WARN_TONE = "text-inbox-amber bg-inbox-amber-bg";
 const toneOf = (category: NotificationCategory, severity?: string) => (severity === "critical" ? CRITICAL_TONE : TONES[category]);
 const SEVERITY = "inline-flex items-center mr-1.5 px-1.5 rounded-control text-xs font-bold tracking-[0.03em] uppercase";
 const CTA =
-  "flex-none flex gap-1.5 inbox-narrow:order-3 inbox-narrow:basis-full inbox-narrow:-mt-0.5 inbox-narrow:pt-0 inbox-narrow:pr-0 inbox-narrow:pb-2 inbox-narrow:pl-17 pointer-coarse:[&>button]:min-h-11";
+  "flex-none flex items-center gap-1.5 inbox-narrow:order-3 inbox-narrow:basis-full inbox-narrow:-mt-0.5 inbox-narrow:pt-0 inbox-narrow:pr-0 inbox-narrow:pb-2 inbox-narrow:pl-17 pointer-coarse:[&>button]:min-h-11";
 // The filter (All, Unread) and its count (a badge of a fixed size, #639).
 const FILTER =
   "inline-flex gap-1.5 items-center min-h-8 px-2.5 py-1 rounded-control text-base text-secondary-text hover-any:not-aria-checked:bg-hover hover-any:text-foreground aria-checked:bg-surface aria-checked:text-foreground aria-checked:font-semibold pointer-coarse:min-h-11";
@@ -182,7 +184,9 @@ export function Inbox(props: InboxProps) {
     const seen = new Set(props.notifications.map((n) => n.id));
     return [...props.notifications, ...older.filter((n) => !seen.has(n.id))];
   })();
-  const items: Item[] = useMemo(() => all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage), unread: !n.read_at, date: parseTime(n.created_at) })), [all, t, props.members]);
+  // A date reminder's date follows the clock (#1157): a change of the clock renders again.
+  useClockVersion();
+  const items: Item[] = all.map((n) => ({ n, line: notificationLine(n, t, props.members, serverMessage, formatDateValueHere), unread: !n.read_at, date: parseTime(n.created_at) }));
   const more = olderMore ?? props.more;
   const shown = items.filter((i) => filter === "all" || i.unread);
 

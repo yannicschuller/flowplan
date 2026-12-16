@@ -13,10 +13,17 @@
 // A file of more than one batch (modules/databases/import-batches.ts) shows how far the
 // import is ("12.000 von 70.000 Datensätzen") and can be cancelled between
 // two batches.
+// Into a database that has records already, the step also asks how
+// (#1175, modules/databases/import-keys.ts): "Neue Einträge hinzufügen" (as before) or
+// "Bestehende aktualisieren (nach Schlüsselspalte)" – a column whose values
+// identify a record (an order number) updates the matching records, with a
+// preview of what is updated, added and skipped before anything happens.
+// So it is asked also when every column has its property.
 import { isOneOf } from "@/modules/shared/is-one-of";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useSubscription } from "@/modules/ui/ui/effects";
 import { reportDatabaseError, validationError } from "./database-action";
-import { useRef, useState, useMemo } from "react";
+import { useEffectEvent, useRef, useState, useMemo } from "react";
 import { IMPORT_BATCH_ROWS, type ImportProgress } from "@/modules/databases/import-batches";
 import {
   applyMapping,
@@ -31,14 +38,26 @@ import {
   type ImportRows,
   type NewFieldType,
 } from "@/modules/databases/import-mapping";
+import { fileKeys, importPreview, isKeyField, type FileKeys, type MatchAnswer } from "@/modules/databases/import-keys";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { Field } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { TicketTakeover, useTicketPreview, type TakeoverChoice } from "./ticket-numbers";
+import { skippedReasons, summaryLine } from "./import-summary";
 import { Modal } from "@/modules/ui/ui/ui";
 
-export type MappedImport = ImportRows & { newFields: Field[]; ticket?: { fieldId: string; values: string[] }; contents?: (string | null)[] };
+// `match`: update records by a key column (#1175) instead of only adding.
+export type ImportMatchChoice = { fieldId: string; addMissing: boolean; clearEmpty: boolean };
+export type MappedImport = ImportRows & {
+  newFields: Field[];
+  ticket?: { fieldId: string; values: string[] };
+  contents?: (string | null)[];
+  match?: ImportMatchChoice;
+};
+// The keys of the file as the import reads them, and what the server says
+// about them (rows.import.match).
+export type MatchPreview = (mapped: MappedImport, fieldId: string) => Promise<{ keys: string[]; answer: MatchAnswer }>;
 
 const valueOf = (target: ColumnTarget) =>
   target.kind === "field" ? `field:${target.fieldId}` : target.kind === "new" ? `new:${target.type}` : target.kind;
@@ -58,6 +77,7 @@ export default function ImportMapping({
   onImport,
   onClose,
   onError,
+  previewMatch,
 }: {
   pageId: string;
   // The file's rows by column name (parseCsvFile, sheetRecords).
@@ -69,10 +89,13 @@ export default function ImportMapping({
   onImport: (mapped: MappedImport, progress: (p: ImportProgress) => void, signal: AbortSignal) => Promise<void>;
   onClose: () => void;
   onError: (message: string) => void;
+  // Set when the database has records and the person may change them: the
+  // step then offers the update by a key column.
+  previewMatch?: MatchPreview;
 }) {
   const t = useT();
   const named = useMemo(() => ({ ...data, columns: data.columns.filter((c) => c.trim()) }), [data]);
-  const needed = mappingNeeded(named.columns, fields);
+  const needed = mappingNeeded(named.columns, fields) || !!previewMatch;
   const [mappings, setMappings] = useState(() => proposeMapping(named, fields, canCreate));
   // The ticket number column (#1087): its values for the preview (long
   // ones hold no number), the copy of the old values and the prefix of a
@@ -93,6 +116,44 @@ export default function ImportMapping({
           ...(!ownTicket && !!ticketPrefix && { prefix: ticketPrefix }),
         }
       : {};
+  // The import mode (#1175): add (default) or update by a key column.
+  const [mode, setMode] = useState<"add" | "update">("add");
+  const [keyColumn, setKeyColumn] = useState<string | null>(null);
+  const [addMissing, setAddMissing] = useState(true);
+  const [clearEmpty, setClearEmpty] = useState(false);
+  // The columns that can be the key: those that go into a property of one
+  // value (text, number, date, select …).
+  const keyCandidates = mappings.flatMap((m) => {
+    if (m.target.kind !== "field") return [];
+    const fieldId = m.target.fieldId;
+    const field = fields.find((f) => f.id === fieldId);
+    return field && isKeyField(field) ? [{ column: m.column, field }] : [];
+  });
+  const key = mode === "update" ? (keyCandidates.find((c) => c.column === keyColumn) ?? keyCandidates[0]) : undefined;
+  const [match, setMatch] = useState<{ for: string; file: FileKeys; answer: MatchAnswer } | "error" | null>(null);
+  const matchFor = key ? `${key.column}\u0000${key.field.id}` : "";
+  // Asked again when the key column or its property changes (`matchFor`).
+  const askMatch = useEffectEvent((live: () => boolean) => {
+    if (!key || !previewMatch) return;
+    const asked = matchFor;
+    setMatch(null);
+    previewMatch(applyMapping(mappings, named, fields, undefined), key.field.id)
+      .then(({ keys, answer }) => {
+        if (live()) setMatch({ for: asked, file: fileKeys(keys), answer });
+      })
+      .catch(() => {
+        if (live()) setMatch("error");
+      });
+  });
+  useSubscription(() => {
+    let live = true;
+    askMatch(() => live);
+    return () => {
+      live = false;
+    };
+  }, [matchFor]);
+  const preview = match && match !== "error" && match.for === matchFor ? importPreview(match.file, match.answer, addMissing) : null;
+  const matchChoice = (): ImportMatchChoice | undefined => (key ? { fieldId: key.field.id, addMissing, clearEmpty } : undefined);
   const [busy, setBusy] = useState(false);
   // A large file: how far it is, and whether cancel was asked for.
   const [progress, setProgress] = useState<ImportProgress | null>(null);
@@ -179,9 +240,101 @@ export default function ImportMapping({
         className="import-mapping"
         onSubmit={(e) => {
           e.preventDefault();
-          run(applyMapping(mappings, named, fields, undefined, ticketOptions())).catch(reportDatabaseError);
+          const mapped = applyMapping(mappings, named, fields, undefined, mode === "update" ? {} : ticketOptions());
+          run(mode === "update" ? { ...mapped, match: matchChoice() } : mapped).catch(reportDatabaseError);
         }}
       >
+        {previewMatch && (
+          <fieldset className="import-mode">
+            <legend>{t("Art des Imports", "Kind of import")}</legend>
+            <label className="checkbox-label">
+              <input type="radio" name="import-mode" checked={mode === "add"} onChange={() => setMode("add")} disabled={busy} />
+              {t("Neue Einträge hinzufügen", "Add new records")}
+            </label>
+            <label className="checkbox-label">
+              <input type="radio" name="import-mode" checked={mode === "update"} onChange={() => setMode("update")} disabled={busy || !keyCandidates.length} />
+              {t("Bestehende aktualisieren (nach Schlüsselspalte)", "Update existing ones (by a key column)")}
+            </label>
+            {!keyCandidates.length && (
+              <p className="muted small">
+                {t(
+                  "Zum Aktualisieren braucht es eine Spalte, die in eine Text-, Zahl-, Datums- oder Auswahl-Eigenschaft geht – etwa eine Bestellnummer.",
+                  "Updating needs a column that goes into a text, number, date or select property – an order number, say.",
+                )}
+              </p>
+            )}
+            {key && (
+              <div className="import-mode-update">
+                <label className="import-mode-key">
+                  <span>{t("Schlüsselspalte", "Key column")}</span>
+                  <Select value={key.column} onChange={(e) => setKeyColumn(e.target.value)} disabled={busy}>
+                    {keyCandidates.map((c) => (
+                      <option key={c.column} value={c.column}>
+                        {c.column === c.field.name ? c.column : `${c.column} → ${c.field.name}`}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="checkbox-label">
+                  <input type="checkbox" checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} disabled={busy} />
+                  {t("Neue hinzufügen", "Add new ones")}
+                </label>
+                <label className="checkbox-label">
+                  <input type="checkbox" checked={clearEmpty} onChange={(e) => setClearEmpty(e.target.checked)} disabled={busy} />
+                  {t("Leere Zellen leeren", "Clear empty cells")}
+                </label>
+                <p className="muted small">
+                  {t(
+                    "Zeilen, deren Schlüssel genau einen Eintrag trifft, ändern nur dessen zugeordnete Eigenschaften; leere Zellen lassen den Wert stehen, außer „Leere Zellen leeren“ ist an. Zeilen ohne Treffer werden neue Einträge.",
+                    "Rows whose key matches exactly one record change only its mapped properties; empty cells keep the value unless “Clear empty cells” is on. Rows without a match become new records.",
+                  )}
+                </p>
+                <div className="import-mode-preview" aria-live="polite">
+                  {match === "error" ? (
+                    <p className="small">{t("Die Vorschau ist gerade nicht verfügbar.", "The preview is not available right now.")}</p>
+                  ) : !preview ? (
+                    <p className="muted small">{t("Vorschau wird berechnet …", "Working out the preview …")}</p>
+                  ) : (
+                    <>
+                      <p className="small">
+                        <strong>{summaryLine(t, preview)}</strong>
+                      </p>
+                      {skippedReasons(t, preview).map((line) => (
+                        <p key={line} className="muted small">
+                          {line}
+                        </p>
+                      ))}
+                      {match && match.file.duplicates.length > 0 && (
+                        <p className="muted small">
+                          {t("Mehrfach in der Datei:", "More than once in the file:")}{" "}
+                          {match.file.duplicates
+                            .slice(0, 10)
+                            .map((d) => d.key.slice(0, 40))
+                            .join(", ")}
+                          {match.file.duplicates.length > 10 ? " …" : ""}
+                        </p>
+                      )}
+                      {match && match.answer.ambiguousKeys.length > 0 && (
+                        <p className="muted small">
+                          {t("Mehrfach in der Datenbank:", "More than once in the database:")} {match.answer.ambiguousKeys.join(", ")}
+                          {match.answer.ambiguous > match.answer.ambiguousKeys.length ? " …" : ""}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+                {ticketMapping && (
+                  <p className="small" role="alert">
+                    {t(
+                      "Ticketnummern übernimmt nur „Neue Einträge hinzufügen“. Stell die Spalte auf eine andere Eigenschaft oder „Nicht übernehmen“.",
+                      "Only “Add new records” takes over ticket numbers. Point the column at another property or “Skip”.",
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+          </fieldset>
+        )}
         <p className="muted small">
           {t(
             "Wähle für jede Spalte der Datei, in welche Eigenschaft sie kommt. Spalten ohne passende Eigenschaft können eine neue werden.",
@@ -229,7 +382,7 @@ export default function ImportMapping({
             </li>
           ))}
         </ul>
-        {ticketMapping && (
+        {ticketMapping && mode === "add" && (
           <TicketTakeover
             answer={ticketAnswer}
             choice={ticketChoice}
@@ -265,7 +418,7 @@ export default function ImportMapping({
           <button type="button" className="button" disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy || !used}>
+          <button className="button primary" disabled={busy || !used || (mode === "update" && (!key || !!ticketMapping))}>
             {busy ? t("Wird importiert …", "Importing …") : t("Importieren", "Import")}
           </button>
         </div>

@@ -282,6 +282,7 @@ import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange as s
 import { calloutDescriptions, calloutLabels } from "@/modules/document-model/callout-types";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { withPdfView } from "@/modules/documents/ui/pdf-node";
+import { LiveFileNames } from "@/modules/files/ui/file-live-names";
 import type { Page, MemberProfile } from "@/modules/shared/types";
 import { relatedRecordsView } from "@/modules/database-model/this-record";
 import {
@@ -1080,6 +1081,8 @@ function TiptapSession({
         }),
         Tab,
         withPdfView(Media),
+        // Images and links that name a renamed file show its current name (#1143).
+        LiveFileNames,
         LinkCard,
         linkedDatabaseNode(bindings.linked),
         syncedBlockNode(bindings.synced),
@@ -5086,7 +5089,8 @@ function TiptapSession({
             {t("Link (YouTube, Vimeo, Loom, Spotify, Figma, CodePen oder jede andere Seite als Vorschaukarte)", "Link (YouTube, Vimeo, Loom, Spotify, Figma, CodePen or any other page as a preview card)")}
             <input
               autoFocus
-              type="url"
+              type="text"
+              inputMode="url"
               value={embedUrl}
               onChange={(e) => setEmbedUrl(e.target.value)}
             />

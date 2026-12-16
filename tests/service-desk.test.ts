@@ -123,3 +123,39 @@ test("a customer may send 20 replies an hour; team replies and older ones do not
   assert.equal(messages.at(-1)!.body, "Twentieth.");
   assert.deepEqual(messages.filter((m) => m.team).map((m) => m.name), Array(5).fill("Olivia"));
 });
+
+test("a survey's ticket shows only the questions it asked, not a property added after the survey was saved", async () => {
+  const { newQuestion } = await import("../modules/database-model/survey");
+  const survey = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Feedback" })).id as string;
+  const q = newQuestion("short", "en");
+  const saved = await act({
+    action: "survey.save",
+    pageId: survey,
+    version: (await database(survey)).version,
+    survey: { enabled: true, items: [q.question] },
+    questions: { [q.question.id]: { title: "Your name" } },
+    form: {},
+  });
+  const asked = saved.fields[q.question.field] as string;
+  const config = (await formSettings(survey))!.config;
+  await act({ action: "form.update", pageId: survey, enabled: true, internal: false, anonymous: true, config: { ...config, portal: true, portalFields: [] } });
+  // The team adds a property afterwards: the survey never asks it.
+  const db = await database(survey);
+  await act({
+    action: "database.update",
+    pageId: survey,
+    version: db.version,
+    views: db.views,
+    fields: [...db.fields, { id: "prio", name: "Internal priority", type: "select", options: ["Normal", "Ignore this customer"] }],
+  });
+  const form = await getForm((await formSettings(survey))!.token, null);
+  const ticket = await transaction(async () => {
+    const answer = await saveFormSubmission(survey, null, { [asked]: "Kim" });
+    return await createTicket({ pageId: survey, rowId: answer.id, title: form.title, fields: form.fields, cells: answer.cells });
+  });
+  const row = (await one<{ row_id: string }>("SELECT row_id FROM tickets WHERE token=?", ticket.token))!.row_id;
+  const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row))!.version;
+  await act({ action: "row.update", pageId: survey, rowId: row, version, cells: { prio: "Ignore this customer" } });
+  const seen = await customerTicket(ticket.token);
+  assert.deepEqual(seen.answers.map((a) => [a.id, a.value]), [[asked, "Kim"]]);
+});

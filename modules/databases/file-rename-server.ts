@@ -5,13 +5,15 @@
 // library, search, file cards and every export read files.name and so show
 // the new name.
 //
-// Blocks that show the file with its old name – a file card's title, an
-// image's alternative text, a link whose text is the name – take the new
-// one in every document and record document of the workspace (a change of
-// form: the pages keep their "changed" time); a block someone gave a label
-// of their own keeps it. Open editors receive that change, and the pages
-// that hold or show the file are signalled (modules/workspaces/workspace-live.ts), so
-// database views, viewers and the media library show the new name.
+// Blocks that show the file under its name – a file card's title, an
+// image's alternative text, a link whose text is the name – read the
+// current name when they are shown (#1143, modules/files/file-live-names.ts): no
+// document changes, the pages keep their "changed" time. The old name is
+// kept in files.former_names, so a block still stored with it counts as
+// showing the name; a block someone gave a label of their own keeps it.
+// The pages that hold or show the file are signalled
+// (modules/workspaces/workspace-live.ts), so open editors, database views, viewers and the
+// media library show the new name, and their search entries are renewed.
 //
 // Rights: the same as moving the file to the trash (modules/files/file-trash.ts) –
 // editing the page that holds it, full members only, not on a locked page;
@@ -20,8 +22,6 @@
 // name inside the encrypted content (modules/auth/e2ee.ts encryptFile), out of the
 // server's reach: refused. Files of chat messages (#951) belong to their
 // message: refused too.
-import { Transform } from "@tiptap/pm/transform";
-import type { Attrs, Node as PMNode } from "@tiptap/pm/model";
 import { z } from "zod";
 import { all, audit, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -31,9 +31,9 @@ import { hiddenFileIds } from "./row-files";
 import { mayDeleteFiles } from "@/modules/files/media-library";
 import { readableFile } from "@/modules/files/file-access";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import { rewriteDocument } from "@/modules/document-model/document-rewrite";
 import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { renamedFileName, type FileNameProblem } from "@/modules/files/file-rename";
+import { addFormerName } from "@/modules/files/file-live-names";
 import type { Identity, Page } from "@/modules/shared/types";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 
@@ -48,32 +48,11 @@ const PROBLEMS = {
 export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.";
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
 
-type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null };
-
-// The blocks of a document that show `url` under `from` now show `to`:
-// a media card's title, an image's alternative text, a link's text. Null
-// when there is none.
-export function renameFileBlocks(doc: PMNode, url: string, from: string, to: string): PMNode | null {
-  const attrs: { pos: number; attrs: Attrs }[] = [];
-  const texts: { from: number; to: number; node: PMNode }[] = [];
-  doc.descendants((node, pos) => {
-    if (node.type.name === "media" && node.attrs.src === url && node.attrs.title === from) attrs.push({ pos, attrs: { ...node.attrs, title: to } });
-    else if (node.type.name === "image" && node.attrs.src === url && node.attrs.alt === from) attrs.push({ pos, attrs: { ...node.attrs, alt: to } });
-    else if (node.isText && node.text === from && node.marks.some((m) => m.type.name === "link" && m.attrs.href === url))
-      texts.push({ from: pos, to: pos + node.nodeSize, node });
-    return true;
-  });
-  if (!attrs.length && !texts.length) return null;
-  const tr = new Transform(doc);
-  // Attributes keep every position; the texts go from the end backwards.
-  for (const a of attrs) tr.setNodeMarkup(a.pos, undefined, a.attrs);
-  for (const x of texts.reverse()) tr.replaceWith(x.from, x.to, doc.type.schema.text(to, x.node.marks));
-  return tr.doc;
-}
+type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null };
 
 // Why this person may not rename the file, or null; the file and its page.
 async function renameBlocked(user: Identity, fileId: string) {
-  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id FROM files WHERE id=?", fileId);
+  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names FROM files WHERE id=?", fileId);
   if (!file || file.deleted_at) throw new HttpError(404, "Datei fehlt.");
   if (!file.page_id) {
     if (file.chat_channel_id) return { file, page: null, blocked: "chat" as const };
@@ -124,44 +103,37 @@ export async function renameFile(user: Identity, input: Parameters<CommandRunner
   const name = next.name;
   if (name === file.name) return { ok: true, id: file.id, name, url: `/api/files/${file.id}` };
   const url = `/api/files/${file.id}`;
-  const publish: (() => void)[] = [];
   const changed = new Set<string>([page.id]);
   await transaction(async () => {
-    await run("UPDATE files SET name=? WHERE id=?", name, file.id);
+    await run("UPDATE files SET name=?,former_names=? WHERE id=?", name, addFormerName(file.former_names, file.name || "", name), file.id);
     // The search entry of the file (modules/search/search-index.ts "f:<id>").
     await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", page.id, `f:${file.id}`);
     await audit(user.id, "file.renamed", file.id, `${file.name} → ${name}`);
-    // Blocks that show it under its old name, wherever in the workspace.
+    // Documents that show it, wherever in the workspace: their search
+    // entries take the new name (modules/document-model/file-live-names-server.ts) and open
+    // views are told.
     const pattern = `%${file.id}%`;
-    const docs = [
-      ...(await all<{ page_id: string; row_id: string | null }>(
-        "SELECT d.page_id,NULL row_id FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
-        page.workspace_id,
-        pattern,
-      )),
-      ...(await all<{ page_id: string; row_id: string | null }>(
-        "SELECT r.page_id,d.row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
-        page.workspace_id,
-        pattern,
-      )),
-    ];
-    for (const d of docs) {
-      // A document that cannot be read keeps its blocks; the file is renamed all the same.
-      const done = await rewriteDocument(d.page_id, d.row_id, user.id, (doc) => renameFileBlocks(doc, url, file.name, name), { touch: false }).catch((error) => {
-        console.error("Dateiname im Dokument nicht angepasst", error);
-        return null;
-      });
-      if (done) publish.push(done.publish);
+    for (const d of await all<{ page_id: string; row_id: string }>(
+      "SELECT d.page_id,'' row_id FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
+      page.workspace_id,
+      pattern,
+    )) {
+      changed.add(d.page_id);
+      await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", d.page_id, d.row_id);
+    }
+    for (const d of await all<{ page_id: string; row_id: string }>(
+      "SELECT r.page_id,d.row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
+      page.workspace_id,
+      pattern,
+    )) {
+      changed.add(d.page_id);
+      await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", d.page_id, d.row_id);
     }
     // Pages that show the file without a block of their own (a Files
     // property, a cover, a link from the media library).
     for (const link of await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=?", file.id)) changed.add(link.page_id);
-    for (const d of docs) changed.add(d.page_id);
   }, user);
-  const tell = () => {
-    for (const send of publish) send();
-    pagesChanged(changed);
-  };
+  const tell = () => pagesChanged(changed);
   if (after) after.push(tell);
   else tell();
   return { ok: true, id: file.id, name, url };

@@ -15,7 +15,8 @@ import { TagOptionsContext } from "@/modules/document-model/ui/tag-options-conte
 import { DatabaseLabelsContext } from "@/modules/database-model/ui/database-picker";
 import { contextOf } from "@/modules/document-model/page-properties";
 import { AiProvider } from "@/modules/ui/ui/ai-context";
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { StepDescribeProvider } from "@/modules/settings-kit/ui/history-buttons";
 import { e2eBuild } from "@/modules/platform/e2e-build";
 import { clearAccountData } from "@/modules/auth/ui/sign-out";
 // The hosts and their slots, for the feature files that show a host (loadHost).
@@ -252,7 +253,11 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const { canAsk } = commands;
   const sidebarModel = useSidebarModel({ addPageFlow, addressNav, commands, core, dialogs, env, frames, journalOpeners, navigation, newPageFlow, pageOpening, paletteHandle, prefs, shortcutState, sidebarTabState, treeDrag, treeFolds, treeUi, view });
   const shortcutActions = useShortcuts({ core, dialogs, docListPlace, env, frames, journalOpeners, navigation, newPageDraft, pageView, paletteHandle, prefs, shortcutState, sidePanels, view });
-  const { runShortcut, printOpenPageNow, describeTab } = shortcutActions;
+  const { runShortcut, printOpenPageNow, describeTab, describeStep } = shortcutActions;
+  // describeStep, stable for the records' "Zurück zu …" (#1200).
+  const describeStepRef = useRef(describeStep);
+  describeStepRef.current = describeStep;
+  const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
   shortcutRef.current = runShortcut;
   printOpenPageRef.current = printOpenPageNow;
   const atRender: RenderReads = { openedLocally: !!data && openedLocal.current.has(data.page.id), branchId: branchRef.current };
@@ -262,6 +267,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>
     <DatabaseLabelsContext.Provider value={databaseLabels}>
+    <StepDescribeProvider value={describePlace}>
     {identityRail && <DesktopIdentity workspace={boot.workspace} accent={shownLook?.theme?.accent} />}
     <div
       ref={e2eBuild ? countWorkspaceRender : undefined}
@@ -494,6 +500,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
         }}
       />
     )}
+    </StepDescribeProvider>
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
     </AiProvider>

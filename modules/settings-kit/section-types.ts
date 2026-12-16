@@ -1,4 +1,5 @@
 import type { SettingsLevel } from "@/modules/shared/settings-level-types";
+import type { DesktopSettingsSection } from "@/modules/ui/desktop-settings";
 
 export type SettingsArea = "settings" | "admin";
 
@@ -8,7 +9,13 @@ export type Text = { de: string; en: string };
 // Konto & Sicherheit). `anchor` is the id of an element in the section the
 // result scrolls to (#settings/account/passkeys); without it the section
 // opens at the top.
-export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel };
+//
+// Inside the desktop app only (flowplan#1191, modules/ui/desktop-settings.ts):
+// `desktopOnly` entries are found only there (their anchor exists only
+// there), and `desktop` entries are settings of the app itself – the
+// result opens the app's own settings window at that section instead of a
+// section here.
+export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel; desktopOnly?: boolean; desktop?: DesktopSettingsSection };
 
 export type SectionMeta = {
   id: string;

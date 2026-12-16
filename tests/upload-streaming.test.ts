@@ -11,6 +11,7 @@ import { createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, r
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startFakeS3 } from "./helpers/fake-s3";
+import { liveMemory } from "./helpers/live-memory";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-upload-streaming-"));
 process.env.FLOWPLAN_DATA_DIR = dir;
@@ -135,6 +136,12 @@ test("a large upload streams to disk with flat memory", async () => {
   let sent = 0,
     stage = 0;
   const hash = createHash("sha256");
+  // What the reader holds alive, not the garbage the collector has yet to
+  // take (every chunk here and every round of the parser is a new buffer):
+  // the raw reading once reached 100 MB on a busy CI runner (#1188). A
+  // sample at every 8 MB read too, as an in-memory body may be read
+  // without a turn of the event loop for the timer.
+  const memory = liveMemory();
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {
       if (stage === 0) {
@@ -145,6 +152,7 @@ test("a large upload streams to disk with flat memory", async () => {
         const piece = block.subarray(0, Math.min(block.length, total - sent));
         hash.update(piece);
         sent += piece.length;
+        if (sent % (8 * 1024 * 1024) === 0) memory.sample();
         return controller.enqueue(new Uint8Array(piece));
       }
       if (stage === 1) {
@@ -154,16 +162,13 @@ test("a large upload streams to disk with flat memory", async () => {
       controller.close();
     },
   });
-  const used = () => {
-    const m = process.memoryUsage();
-    return m.heapUsed + m.arrayBuffers;
-  };
-  const base = used();
+  let parsed: Awaited<ReturnType<typeof readMultipartStream>>;
   let peak = 0;
-  const sampler = setInterval(() => (peak = Math.max(peak, used() - base)), 5);
-  const parsed = await readMultipartStream(body, contentType, options(total));
-  clearInterval(sampler);
-  peak = Math.max(peak, used() - base);
+  try {
+    parsed = await readMultipartStream(body, contentType, options(total));
+  } finally {
+    peak = memory.stop();
+  }
   assert.equal(parsed.file!.size, total);
   assert.equal(statSync(parsed.file!.path).size, total);
   const onDisk = createHash("sha256");

@@ -1,10 +1,10 @@
 ---
-keywords: Fehlersuche, Neustart, Absturz, OOM, Speicher voll, docker inspect, dmesg, Litestream, checksum mismatch, Sperre, Fehlerbericht, Bug-Report, Installationsdetails, Diagnose
+keywords: Fehlersuche, aufgegebene E-Mails, Mail-Warteschlange, SMTP, Neustart, Absturz, OOM, Speicher voll, docker inspect, dmesg, Litestream, checksum mismatch, Sperre, Fehlerbericht, Bug-Report, Installationsdetails, Diagnose
 ---
 
 # Fehlersuche im Betrieb
 
-Was du prüfst, wenn eine laufende Instanz ohne Fehler neu startet, Litestream Fehler meldet oder zwei Container einen Datenordner teilen – und was in einen Fehlerbericht gehört.
+Was du prüfst, wenn eine laufende Instanz ohne Fehler neu startet, Litestream Fehler meldet, zwei Container einen Datenordner teilen oder E-Mails aufgegeben wurden – und was in einen Fehlerbericht gehört.
 
 **Mehr zum Thema:** [Betrieb und Fehlersuche](/operations) · [Überwachung und Wartung](/monitoring) · [Speicher, S3 und Sicherung](/storage-and-backups) · [Coolify und Reverse Proxy](/coolify-and-proxy)
 
@@ -79,6 +79,16 @@ Flowplan: ANOTHER CONTAINER IS USING THE DATA FOLDER /app/data.
 ```
 
 **Einstellungen → Instanz → Überwachung** zeigt auf beiden Containern die Warnung „Ein zweiter Flowplan-Container (*Host*) nutzt seit *Zeit* dasselbe Datenverzeichnis …“. Ein paar Sekunden während eines Updates deuten auf ein Ausrollen mit Überlappung; bleibt die Warnung, läuft eine zweite Ressource, Replica oder ein `docker run` auf demselben Volume. Such den anderen Container (`docker ps`, der Hostname in der Warnung) und stopp ihn. Wie du ohne Überlappung ausrollst, auch in Coolify, steht unter [SQLite ohne Überlappung ausrollen](/coolify-and-proxy#sqlite-ohne-ueberlappung-ausrollen).
+
+## Aufgegebene E-Mails {since=0.15.0}
+
+Flowplan versucht jede E-Mail acht Mal mit wachsenden Pausen und gibt sie dann auf. **Einstellungen → Instanz → E-Mail → Aufgegebene E-Mails** listet sie mit der gekürzten Adresse (nie Betreff oder Inhalt), dem Fehler und der Zeit. Bis du handelst, zählen sie auf der E-Mail-Kachel und im Zustand als Störung. Behebe zuerst die Ursache ([Wenn keine E-Mail ankommt](/configuration-integrations#wenn-keine-e-mail-ankommt)), dann:
+
+- **Erneut senden** stellt die E-Mail mit frischen Versuchen wieder in die Warteschlange.
+- **Erledigt** quittiert sie: Sie zählt nicht mehr und bleibt 30 Tage unter **Erledigt**, mit Zeitpunkt und wer es war.
+- **Verwerfen** löscht sie; sie wird nicht gesendet.
+
+Das geht für eine E-Mail oder oben für alle offenen. Geht später eine E-Mail an dieselbe Adresse raus, sind ältere Fehler an sie von selbst erledigt. Neue Fehler zählen wieder. Jede Aktion steht im Aktivitätsprotokoll.
 
 ## Was in einen Fehlerbericht gehört
 

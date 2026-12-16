@@ -55,6 +55,7 @@ import { expandPageEmbeds } from "@/modules/document-model/page-embed-export";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
 import { viewRowIds } from "@/modules/databases/view-rows";
 import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
+import { withLiveFileNames } from "@/modules/document-model/file-live-names-server";
 
 export type ExportSelection = {
   pageId?: string;
@@ -226,6 +227,14 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     throw new HttpError(413, `Bitte höchstens ${MAX_CHOSEN_ROWS.toLocaleString("de-DE")} Einträge je ${options.format}-Export auswählen.`);
   const workspaceId = space ? space.workspace_id : root!.workspace_id;
   const locked = await lockedPageIds(user, workspaceId);
+  // A page of another workspace (an embedded board, a linked page) is
+  // checked against the locks of its own workspace: its protected pages,
+  // PIN journals and encrypted spaces stay out of this export too.
+  const lockSets = new Map<string, Promise<Set<string>>>([[workspaceId, Promise.resolve(locked)]]);
+  const isLocked = async (page: Pick<Page, "id" | "workspace_id">) => {
+    if (!lockSets.has(page.workspace_id)) lockSets.set(page.workspace_id, lockedPageIds(user, page.workspace_id));
+    return (await lockSets.get(page.workspace_id)!).has(page.id);
+  };
   // Raw: whole rows as Pages (pageRole(), and they go to the exporters).
   const visible = await filterAsync(await all<Page>(
     "SELECT * FROM pages WHERE workspace_id=? AND deleted_at IS NULL AND synced=0 ORDER BY position,id",
@@ -265,7 +274,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       let page: Page | null = null;
       try {
         page = await requirePage(user, id);
-        if (locked.has(page.id)) page = null;
+        if (await isLocked(page)) page = null;
       } catch {}
       pageCache.set(id, page);
     }
@@ -401,7 +410,13 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   // Live embeds (#809) as the embedded content at export time, then query
   // blocks (#808) as their results.
   const embedMemo = new Map();
-  const expand = async (host: Page, html: string) => await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo);
+  // Blocks that name a renamed file show its current name (#1143), for the
+  // files this person may take along.
+  const expand = async (host: Page, html: string) =>
+    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo), {
+      workspaceId,
+      readable: async (id) => !!(await fileInfo(`/api/files/${id}`)),
+    });
   let name = space ? space.name : root!.title;
   // Tags and properties of a document page (#1205), as text.
   const pageMeta = async (page: Page) => {
@@ -507,7 +522,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   for (const entry of pages) if (entry.cover) entry.coverCredit = await fileCredit(imageFileId(entry.rowId ? entry.cover : entry.page.cover));
   const ink = async (pageId: string, attrs: { id?: unknown; height?: unknown; paper?: unknown }) => {
     const page = await readable(pageId);
-    return page && !locked.has(page.id) ? (await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {})) : null;
+    return page && !(await isLocked(page)) ? (await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {})) : null;
   };
   return { root, space, name, pages, fileInfo, file, readable, pageUrl, boardSvg, ink };
 }

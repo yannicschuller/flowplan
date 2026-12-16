@@ -52,6 +52,44 @@ async function studyDeck(ctx: SceneContext, title: string, settings: Record<stri
   await ctx.command({ action: "study.settings", pageId: db, settings: { version: 1, front: { field: "title" }, back: { field: "back" }, ...settings } });
   return db;
 }
+// The issue sync example (#1184): one connection to acme/web (no request
+// leaves the server until a sync runs) and one database mapped to it. A
+// repository feeds one database only, so every variant reuses the first.
+async function issueSyncExample(ctx: SceneContext): Promise<string> {
+  type Overview = { available: boolean; connections?: { id: string; provider: string; repo: string; databases: { pageId: string }[] }[] };
+  const overview = async () => (await (await ctx.api.get(`/api/issue-sync?workspace=${ctx.ids.workspaceId}`)).json()) as Overview;
+  const find = async () => (await overview()).connections?.find((c) => c.provider === "github" && c.repo === "acme/web");
+  let connection = await find();
+  if (!connection) {
+    await ctx.command({ action: "issueSync.connect", workspaceId: ctx.ids.workspaceId, provider: "github", repo: "acme/web", token: "gallery-example-token" }).catch(() => {});
+    connection = await find();
+  }
+  if (!connection) throw new Error("issue sync: no connection");
+  if (connection.databases[0]) return connection.databases[0].pageId;
+  const db = await ctx.fixture({ kind: "database", title: "Bug tracker" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Title", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["Open", "In progress", "In review", "Done", "Closed"] },
+      { id: "notes", name: "Notes", type: "text" },
+    ],
+    views: database.views,
+  });
+  const config = { title: "title", body: "notes", status: { field: "status", map: [] }, comments: { pull: true, push: false } };
+  try {
+    await ctx.command({ action: "issueSync.map", pageId: db, connectionId: connection.id, repo: "acme/web", config });
+  } catch {
+    // Another variant mapped the repository first: use its database.
+    const other = (await find())?.databases[0]?.pageId;
+    if (other) return other;
+    throw new Error("issue sync: mapping failed");
+  }
+  return db;
+}
 // An image occlusion deck (phase 6): one record whose document has a
 // diagram with five masks – two of them grouped, three labelled.
 async function occlusionDeck(ctx: SceneContext, title: string) {
@@ -419,6 +457,44 @@ async function busyMonitoring(page: Page) {
   });
 }
 
+// Administration → E-Mail with given-up e-mails (#1208): the server's own
+// answer with SMTP set up, two open failures and one resolved (the
+// gallery's server sends no e-mail).
+async function givenUpMail(page: Page) {
+  const at = Date.UTC(2026, 11, 14, 9, 30);
+  const failure = (id: string, recipient: string, minutes: number, resolved?: { by: string | null; after: number }) => ({
+    id,
+    recipient,
+    error: "connect ECONNREFUSED 10.0.0.25:587",
+    attempts: 8,
+    failedAt: at - minutes * 60_000,
+    resolvedAt: resolved ? at + resolved.after * 60_000 : null,
+    resolvedBy: resolved ? resolved.by : null,
+  });
+  await page.route("**/api/admin", async (route) => {
+    const response = await route.fetch();
+    const d = await response.json();
+    d.mail = {
+      ...d.mail,
+      configured: true,
+      host: "smtp.example.org:587",
+      from: "Flowplan <flowplan@example.org>",
+      pending: 0,
+      failed: 2,
+      resolved: 1,
+      sentWeek: 214,
+      lastError: "connect ECONNREFUSED 10.0.0.25:587",
+      failures: {
+        open: [failure("00000000-0000-4000-8000-0000000012a1", "le•••@example.org", 20), failure("00000000-0000-4000-8000-0000000012a2", "t•••@example.org", 45)],
+        resolved: [failure("00000000-0000-4000-8000-0000000012a3", "ma•••@example.org", 180, { by: "Gallery Admin", after: 60 })],
+        openTotal: 2,
+        resolvedTotal: 1,
+      },
+    };
+    await route.fulfill({ response, json: d });
+  });
+}
+
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home" },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
@@ -719,6 +795,23 @@ const pages: Scene[] = [
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
+  // The sidebar at its narrowest (#1196): the head keeps the mark and the
+  // hide button; with the desktop app's traffic lights (macOS) on its left
+  // the word "flowplan" makes room too.
+  ...([false, true] as const).map((inset) => ({
+    id: inset ? "sidebar-narrow-desktop-app" : "sidebar-narrow",
+    group: "Pages" as const,
+    title: inset ? "Sidebar – narrowest, desktop app's traffic lights" : "Sidebar – narrowest width",
+    path: "#home",
+    devices: ["desktop" as const],
+    steps: async (page: Page) => {
+      const handle = page.locator("aside.sidebar .sidebar-resize");
+      await handle.press("Shift+ArrowLeft");
+      await page.waitForFunction(() => document.querySelector("aside.sidebar .sidebar-resize")?.getAttribute("aria-valuenow") === "200");
+      await handle.blur();
+      if (inset) await page.evaluate(() => document.documentElement.setAttribute("data-desktop-titlebar", "inset"));
+    },
+  })),
   // Tabs in the sidebar (#1082): Pages, Chat (chat on), Calendar (calendar
   // or meetings on); on phones in the slide-out sidebar.
   {
@@ -920,6 +1013,32 @@ const pages: Scene[] = [
       await ctx.open("#settings/instance/push");
       await button(page, "Rotate key …").click();
       await waitDialog(page, "Rotate the signing key?");
+    },
+  },
+  // Given-up e-mails (#1208): open ones with their actions, the resolved
+  // history opened, and the question before discarding them all.
+  {
+    id: "admin-mail-given-up",
+    group: "Admin",
+    title: "E-mail: given-up e-mails",
+    covers: ["modules/settings/ui/admin/mail.tsx"],
+    steps: async (page, ctx) => {
+      await givenUpMail(page);
+      await ctx.open("#settings/instance/mail");
+      await page.locator("#given-up summary").click();
+      await page.locator("#given-up").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-mail-discard-all",
+    group: "Admin",
+    title: "E-mail: discard all given-up e-mails",
+    covers: ["modules/settings/ui/admin/mail.tsx"],
+    steps: async (page, ctx) => {
+      await givenUpMail(page);
+      await ctx.open("#settings/instance/mail");
+      await button(page, "Discard all").click();
+      await page.getByRole("alertdialog").last().waitFor();
     },
   },
   {
@@ -1415,13 +1534,16 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       const doc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
       const sheet = "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-ab/preview";
+      // Google Maps (#1220): the same player URL as tests/google-embeds.test.ts.
+      const map =
+        "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2427.9!2d13.3755!3d52.5163!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47a851c655f20989%3A0x26bbfb4e84674c63!2sBrandenburger%20Tor!5e0!3m2!1sde!2sde!4v1700000000000!5m2!1sde!2sde";
       await editorWith(
         page,
         ctx,
-        `<p>Quarterly planning</p><div class="consent-embed" data-consent-embed="${doc}" data-title="Roadmap 2027"><a href="${doc}">Roadmap 2027</a></div><div class="consent-embed" data-consent-embed="${sheet}"><a href="${sheet}">Google Sheets</a></div>`,
+        `<p>Quarterly planning</p><div class="consent-embed" data-consent-embed="${doc}" data-title="Roadmap 2027"><a href="${doc}">Roadmap 2027</a></div><div class="consent-embed" data-consent-embed="${map}" data-title="Offsite venue"><a href="${map}">Offsite venue</a></div><div class="consent-embed" data-consent-embed="${sheet}"><a href="${sheet}">Google Sheets</a></div>`,
         "Planning",
       );
-      await page.locator(".consent-embed-card").nth(1).waitFor();
+      await page.locator(".consent-embed-card").nth(2).waitFor();
     },
   },
   {
@@ -1828,6 +1950,25 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
     },
   },
+  // Into a database with records (#1175): update existing ones by a key
+  // column, with the preview of what is updated, added and skipped.
+  {
+    id: "database-import-update-by-key",
+    group: "Databases",
+    title: "Import: update by a key column",
+    covers: ["modules/databases/ui/import-mapping.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Expenses.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Item,Amount,Paid on\nRent,950,2026-11-02\nPower,52.5,2026-11-05\nRent,900,2026-12-02\n"),
+      });
+      const mapping = dialog(page, "Match the columns");
+      await mapping.getByRole("radio", { name: "Update existing ones (by a key column)" }).check({ timeout: 15_000 });
+      await mapping.getByText(/ updated · /).waitFor({ timeout: 15_000 });
+    },
+  },
   {
     id: "database-view-settings",
     group: "Databases",
@@ -1986,6 +2127,22 @@ const databaseScenes: Scene[] = [
       await page.getByRole("dialog").last().waitFor();
     },
   },
+  // A database's issue sync (#1184), opened by its address
+  // ("&issueSync=1"): connected to a GitHub repository, a status whose
+  // open/closed is suggested, and five issue fields without a property
+  // ("Eigenschaft anlegen", "Alle fehlenden anlegen (5)").
+  {
+    id: "database-issue-sync",
+    group: "Databases",
+    title: "Issue sync settings",
+    covers: ["modules/issues/ui/issue-sync-database.tsx", "modules/issues/issue-sync-mapping.ts"],
+    steps: async (page, ctx) => {
+      const db = await issueSyncExample(ctx);
+      await ctx.open(`#page=${db}&issueSync=1`);
+      await page.getByRole("dialog").last().waitFor();
+      await page.getByRole("dialog").last().getByText("Create all missing (5)").waitFor();
+    },
+  },
   // "Kalender verbinden" as steps (modules/calendar/ui/calendar-wizard.tsx), from the
   // settings: the kinds, then a CalDAV account's access.
   {
@@ -2020,6 +2177,28 @@ const databaseScenes: Scene[] = [
     path: recordPath,
     steps: async (page) => {
       await waitDialog(page, "Record");
+    },
+  },
+  // Previous / next record at the top of an open record (#1200), opened
+  // from a page: "Back to …" above its title.
+  {
+    id: "record-prev-next",
+    group: "Databases",
+    title: "Record – previous, next and back to the page",
+    devices: ["desktop"],
+    covers: ["modules/databases/ui/record-pager.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Reading list" });
+      const rows = [];
+      for (const title of ["Deep Work", "The Mythical Man-Month", "Shape Up"]) rows.push(await ctx.command({ action: "row.create", pageId: db, cells: { title } }));
+      const notes = await ctx.fixture({ title: "Book club notes", html: "<p>Next month we read Fred Brooks.</p>" });
+      await ctx.open(`#page=${notes}`);
+      await editor(page).waitFor();
+      await page.evaluate((hash) => (location.hash = hash), `#page=${db}&row=${rows[1].id}`);
+      const record = dialog(page, "Record");
+      await record.waitFor();
+      await record.locator(".record-came-from").waitFor();
+      await record.getByRole("button", { name: "Next record", exact: true }).waitFor();
     },
   },
   // The record's activity beside its comments (#1091): "Alles" shows the

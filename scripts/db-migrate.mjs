@@ -51,8 +51,8 @@ const verifyOnly = args.includes("--verify-only");
 const schema = JSON.parse(readFileSync(new URL("../modules/platform/db-driver/postgres-schema.json", import.meta.url), "utf8"));
 const tablesOption = option("tables", "all");
 const quiet = args.includes("--quiet");
-// The search index (FTS5 in SQLite, a plain table in Postgres) is rebuilt.
-const wanted = (tablesOption === "all" ? schema.tables.map((t) => t.name) : tablesOption === "slice" ? SLICE : tablesOption.split(",")).filter((n) => n !== "search_index");
+// The search indexes (FTS5 in SQLite, plain tables in Postgres) are rebuilt.
+const wanted = (tablesOption === "all" ? schema.tables.map((t) => t.name) : tablesOption === "slice" ? SLICE : tablesOption.split(",")).filter((n) => n !== "search_index" && n !== "cell_search");
 const tables = schema.tables.filter((t) => wanted.includes(t.name));
 for (const name of wanted) if (!tables.some((t) => t.name === name)) throw new Error(`unknown table ${name}`);
 
@@ -249,7 +249,7 @@ async function sqliteToPostgres(file, url) {
       if (!quiet) console.log(`\r${t.name.padEnd(26)} ${String(copied).padStart(8)} rows  `);
     }
     // The search index's table (empty: Flowplan fills it) besides the copy.
-    await ensurePostgresSchema(p, schema, [...wanted, "search_index"], { triggers: false, seed: false });
+    await ensurePostgresSchema(p, schema, [...wanted, "search_index", "cell_search"], { triggers: false, seed: false });
     // Triggers last: they would have fired for every copied row.
     await ensurePostgresTriggers(p, schema, wanted);
     // The search index is built anew from the data.

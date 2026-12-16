@@ -14,7 +14,7 @@ Letter shortcuts also work with non-Latin keyboard layouts (Cyrillic, Greek …)
 | Shortcut | Effect |
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>K</kbd> | Quick search |
-| <kbd>⌘</kbd> <kbd>F</kbd> | Find on the page: marks every match, <kbd>Enter</kbd> or <kbd>⇧</kbd> <kbd>Enter</kbd> jumps to the next or previous one, <kbd>Esc</kbd> closes. Selected text becomes the query. Also works in the desktop app and the apps; on a whiteboard it searches the board. |
+| <kbd>⌘</kbd> <kbd>F</kbd> | Find on the page: marks every match, <kbd>Enter</kbd> or <kbd>⇧</kbd> <kbd>Enter</kbd> jumps to the next or previous one, <kbd>Esc</kbd> closes. Selected text becomes the query. Also works in the desktop app and the apps; on a whiteboard it searches the board, in a database it jumps into the [view's search field](/search-and-notifications#search-in-a-database). {since=0.15.0} |
 | <kbd>⌘</kbd> <kbd>N</kbd> | New page |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>N</kbd> | Quick capture (record in the capture database) |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Space</kbd> / <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> | Desktop app: quick capture from any app ([Quick capture (desktop)](/desktop-capture)) |
@@ -216,6 +216,12 @@ On the ⋮⋮ handle of a record (table, list, feed, board, gallery, sprints):
 | <kbd>Esc</kbd> | Cancel lifting or dragging; nothing is changed |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Move the record up/down one place right away |
 | <kbd>Enter</kbd> | (not lifted) Open the **Move record** dialog |
+
+### In an open record {since=0.15.0}
+
+| Shortcut | Effect |
+| --- | --- |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>K</kbd> / <kbd>J</kbd> | Previous/next record of the view (not while typing) |
 
 ### In formatted text properties
 

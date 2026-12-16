@@ -49,8 +49,12 @@ test("an invite link with a group adds whoever joins to the group", async ({ bro
     await command({ action: "group.create", name: "Support" });
 
     // Owner: a link for editors with the group "Design".
+    // Loaded afresh at that address, not a change of the hash and a reload:
+    // a hash changed while the start page still hydrates is undone by
+    // Next.js, the reload then opened the start page again, and the click
+    // below waited for its button until the test timed out (#1214).
+    await o.page.goto("about:blank");
     await o.page.goto(`${origin}/#settings/members`);
-    await o.page.reload();
     await o.page.getByRole("button", { name: "Einladungslink erstellen" }).click();
     const sheet = o.page.getByRole("dialog", { name: "Einladungslink erstellen" });
     const groups = sheet.getByRole("group", { name: "Gruppen" });

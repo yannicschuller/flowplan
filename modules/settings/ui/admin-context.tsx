@@ -10,6 +10,7 @@ import type { UserSettingsProps } from "./user-context";
 import type { BuildInfo } from "@/modules/platform/build-info";
 import type { UpdateHint } from "@/modules/admin/update-check";
 import type { User } from "@/modules/shared/types";
+import type { MailFailures } from "@/modules/notifications/mail-failures";
 import type { InstanceSettings } from "@/modules/instance/instance-settings";
 import type { starterSpaceStatus } from "@/modules/workspaces/starter-content";
 import type { feedbackFormChoices, feedbackStatus } from "@/modules/admin-console/feedback-target";
@@ -139,7 +140,8 @@ export type AdminData = {
   ssoGroups?: SsoGroupReport[];
   // Administrators of every kind of sign-in (modules/auth/auth.ts adminUserIds).
   adminIds?: string[];
-  mail: { configured: boolean; host: string | null; from: string | null; tlsServername?: string | null; tlsUnverified?: boolean; pending: number; failed: number; sentWeek: number; lastError: string | null };
+  // failed: given up and not acknowledged; resolved: acknowledged (#1208).
+  mail: { configured: boolean; host: string | null; from: string | null; tlsServername?: string | null; tlsUnverified?: boolean; pending: number; failed: number; resolved?: number; sentWeek: number; lastError: string | null; failures?: MailFailures };
   markdownExport: MarkdownExportStatus;
   spaceGitExport: SpaceGitOverview;
   encryption: EncryptionStatus;

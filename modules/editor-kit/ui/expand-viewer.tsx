@@ -20,10 +20,14 @@
 //
 // The picture's size and place are set from script through CSS custom
 // properties (strict CSP, app/expand-viewer.css). Images are shown from
-// their own file; a diagram is its vector picture drawn at the shown size,
-// so it stays sharp at any zoom. Nothing here changes the document.
+// their own file, cropped, turned and mirrored as in the page (#804,
+// #1139): the frame is the picture as shown, which zoom, pan and fit work
+// on, and the file's picture is placed in it as modules/files/image-view-dom.ts does
+// in the page; "Open original" and "Download" keep the unchanged file. A
+// diagram is its vector picture drawn at the shown size, so it stays sharp
+// at any zoom. Nothing here changes the document.
 import { htmlElementOf } from "@/modules/ui/dom-target";
-import { useEffectEvent, useRef, useState } from "react";
+import { useEffectEvent, useMemo, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import {
@@ -53,6 +57,7 @@ import {
   stepScale,
   svgOfDataUrl,
   svgSize,
+  viewedContent,
   wheelScale,
   zoomAt,
   type ExpandItem,
@@ -125,6 +130,7 @@ export default function ExpandViewer({
   const renamable = useFileRename(item?.kind === "image" ? item.src : null);
   const dialog = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLSpanElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const [host] = useState(() => modalOf(from ?? document.activeElement) ?? document.body);
@@ -132,6 +138,10 @@ export default function ExpandViewer({
   const [natural, setNatural] = useState<Size | null>(null);
   const [box, setBox] = useState<Size | null>(null);
   const [view, setView] = useState<View | null>(null);
+  // What is zoomed and fitted: the picture as the page shows it (#1139).
+  const imageView = item.kind === "image" ? item.view : undefined;
+  const shown = useMemo(() => (natural ? viewedContent(natural, imageView) : null), [natural, imageView]);
+  const content = shown?.size ?? null;
   // While fitted, a new stage size fits again.
   const fitted = useRef(true);
   const [copied, setCopied] = useState(false);
@@ -172,27 +182,27 @@ export default function ExpandViewer({
 
   const maxFit = item.kind === "diagram" ? DIAGRAM_FIT_MAX : 1;
   const fit = () => {
-    if (!natural || !box) return;
+    if (!content || !box) return;
     fitted.current = true;
-    setView(fitView(natural, box, maxFit));
+    setView(fitView(content, box, maxFit));
   };
   const actual = () => {
-    if (!natural || !box) return;
+    if (!content || !box) return;
     fitted.current = false;
-    setView(clampPan(actualView(natural, box), natural, box));
+    setView(clampPan(actualView(content, box), content, box));
   };
   const zoom = (scale: (current: number) => number, at?: Point) => {
-    if (!natural || !box) return;
+    if (!content || !box) return;
     fitted.current = false;
     setView((current) => {
       if (!current) return current;
       const point = at ?? { x: box.width / 2, y: box.height / 2 };
-      return clampPan(zoomAt(current, scale(current.scale), point), natural, box);
+      return clampPan(zoomAt(current, scale(current.scale), point), content, box);
     });
   };
   const pan = (dx: number, dy: number) => {
-    if (!natural || !box) return;
-    setView((current) => (current ? clampPan({ ...current, x: current.x + dx, y: current.y + dy }, natural, box) : current));
+    if (!content || !box) return;
+    setView((current) => (current ? clampPan({ ...current, x: current.x + dx, y: current.y + dy }, content, box) : current));
   };
   const go = (delta: number) => {
     const next = stepIndex(index, delta, items.length);
@@ -233,22 +243,35 @@ export default function ExpandViewer({
   const fitNow = useEffectEvent(() => fit());
   const clampView = useEffectEvent((size: Size, bounds: Size) => setView((current) => (current ? clampPan(current, size, bounds) : current)));
   useLayoutSync(() => {
-    if (!natural || !box) return;
+    if (!content || !box) return;
     if (fitted.current || !hasView()) fitNow();
-    else clampView(natural, box);
-  }, [natural, box]);
-  // Size and place, through custom properties (no style attribute).
+    else clampView(content, box);
+  }, [content, box]);
+  // Size and place, through custom properties (no style attribute): the
+  // frame's in the stage, the file's picture's in the frame.
   useLayoutSync(() => {
-    const img = picture.current;
-    if (!img) return;
-    const ready = !!(view && natural);
-    img.toggleAttribute("data-placed", ready);
-    if (!view || !natural) return;
-    img.style.setProperty("--expand-w", `${natural.width * view.scale}px`);
-    img.style.setProperty("--expand-h", `${natural.height * view.scale}px`);
-    img.style.setProperty("--expand-x", `${view.x}px`);
-    img.style.setProperty("--expand-y", `${view.y}px`);
-  }, [view, natural]);
+    const holder = frame.current,
+      img = picture.current;
+    if (!holder || !img) return;
+    const ready = !!(view && shown);
+    holder.toggleAttribute("data-placed", ready);
+    if (!view || !shown) return;
+    holder.style.setProperty("--expand-w", `${shown.size.width * view.scale}px`);
+    holder.style.setProperty("--expand-h", `${shown.size.height * view.scale}px`);
+    holder.style.setProperty("--expand-x", `${view.x}px`);
+    holder.style.setProperty("--expand-y", `${view.y}px`);
+    const p = shown.placement;
+    const values: [string, string | number][] = [
+      ["--expand-view-x", p.x],
+      ["--expand-view-y", p.y],
+      ["--expand-view-w", p.w],
+      ["--expand-view-h", p.h],
+      ["--expand-view-rotate", `${p.rotate}deg`],
+      ["--expand-view-sx", p.sx],
+      ["--expand-view-sy", p.sy],
+    ];
+    for (const [name, value] of values) img.style.setProperty(name, String(value));
+  }, [view, shown]);
 
   // The keys, the focus kept inside, the focus back on close.
   const onKey = useEffectEvent((event: KeyboardEvent) => {
@@ -276,7 +299,7 @@ export default function ExpandViewer({
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const zoomedIn = !!(view && natural && box && overflows(view, natural, box));
+    const zoomedIn = !!(view && content && box && overflows(view, content, box));
     const handled = (() => {
       switch (event.key) {
         case "+":
@@ -367,7 +390,7 @@ export default function ExpandViewer({
     startGesture();
   };
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!pointers.current.has(event.pointerId) || !gesture.current || !natural || !box) return;
+    if (!pointers.current.has(event.pointerId) || !gesture.current || !content || !box) return;
     pointers.current.set(event.pointerId, local(event));
     const g = gesture.current;
     const points = [...pointers.current.values()];
@@ -375,14 +398,14 @@ export default function ExpandViewer({
       const [a, b] = points;
       fitted.current = false;
       dragged.current = true;
-      setView(clampPan(pinchView(g.view, g.distance, Math.hypot(a.x - b.x, a.y - b.y), g.mid, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), natural, box));
+      setView(clampPan(pinchView(g.view, g.distance, Math.hypot(a.x - b.x, a.y - b.y), g.mid, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }), content, box));
       return;
     }
     const p = points[0];
     const dx = p.x - g.start.x,
       dy = p.y - g.start.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) dragged.current = true;
-    setView(clampPan({ ...g.view, x: g.view.x + dx, y: g.view.y + dy }, natural, box));
+    setView(clampPan({ ...g.view, x: g.view.x + dx, y: g.view.y + dy }, content, box));
   };
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(event.pointerId);
@@ -392,15 +415,15 @@ export default function ExpandViewer({
   // Double click: from fitted to actual size (or twice that, for a picture
   // fitted at its actual size) at the pointer, else back to fitted.
   const onDoubleClick = (event: React.MouseEvent) => {
-    if (!view || !natural || !box) return;
-    const fitScale = fitView(natural, box, maxFit).scale;
+    if (!view || !content || !box) return;
+    const fitScale = fitView(content, box, maxFit).scale;
     if (Math.abs(view.scale - fitScale) > 0.01) return fit();
     const target = Math.abs(fitScale - 1) < 0.01 ? 2 : 1;
     zoom(() => target, local(event));
   };
 
   const title = item.title || (item.kind === "image" ? item.alt : "") || (item.kind === "image" ? t("Bild", "Image") : t("Diagramm", "Diagram"));
-  const fitScale = natural && box ? fitView(natural, box, maxFit).scale : null;
+  const fitScale = content && box ? fitView(content, box, maxFit).scale : null;
 
   return createPortal(
     <div
@@ -457,7 +480,8 @@ export default function ExpandViewer({
                 <a className={buttonClass} href={item.src} target="_blank" rel="noopener" aria-label={t("Original öffnen", "Open original")} title={t("Original öffnen", "Open original")}>
                   <ArrowSquareOut size={16} />
                 </a>
-                <ViewerButton label={t("Herunterladen", "Download")} onClick={() => save(item.src, imageFileName(item))}><DownloadSimple size={16} /></ViewerButton>
+                {/* Cropped or turned (#1139): the unchanged file, as "Open original" says. */}
+                <ViewerButton label={item.view ? t("Original herunterladen", "Download original") : t("Herunterladen", "Download")} onClick={() => save(item.src, imageFileName(item))}><DownloadSimple size={16} /></ViewerButton>
                 {renamable?.canRename && (
                   <ViewerButton label={t("Umbenennen", "Rename")} onClick={() => { renameFileAsk({ id: renamable.id, name: renamable.name }, t).catch(console.error); }}><PencilSimple size={16} /></ViewerButton>
                 )}
@@ -516,17 +540,18 @@ export default function ExpandViewer({
             beside.current = false;
           }}
         >
-          <img
-            key={item.kind === "image" ? item.src : item.url}
-            ref={picture}
-            className="expand-viewer-content absolute top-[0] left-[0] w-[var(--expand-w,_auto)] max-w-none h-[var(--expand-h,_auto)] max-h-none rounded-none"
-            data-kind={item.kind}
-            src={item.kind === "image" ? item.src : item.url}
-            alt={item.kind === "image" ? item.alt : title}
-            draggable={false}
-            onLoad={() => measured(item)}
-            onError={() => measured(item)}
-          />
+          <span key={item.kind === "image" ? item.src : item.url} ref={frame} className="expand-viewer-frame" data-kind={item.kind}>
+            <img
+              ref={picture}
+              className="expand-viewer-content absolute left-[calc(var(--expand-view-x,_0.5)_*_100%)] top-[calc(var(--expand-view-y,_0.5)_*_100%)] w-[calc(var(--expand-view-w,_1)_*_100%)] max-w-none h-[calc(var(--expand-view-h,_1)_*_100%)] max-h-none rounded-none"
+              data-kind={item.kind}
+              src={item.kind === "image" ? item.src : item.url}
+              alt={item.kind === "image" ? item.alt : title}
+              draggable={false}
+              onLoad={() => measured(item)}
+              onError={() => measured(item)}
+            />
+          </span>
         </div>
       </div>
     </div>,

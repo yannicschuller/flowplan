@@ -497,6 +497,20 @@ kbd,
   color: var(--secondary);
   flex-shrink: 0;
 }
+/* A link styled as an icon button (download, open, switch off): the same
+   centred box as a <button>, which gets it from the button base rule –
+   without it the icon sat on the text baseline, too high (#1164). */
+a.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+}
+@media (hover: hover) {
+  a.icon-button:hover {
+    background: var(--hover);
+  }
+}
 .icon-button.active {
   color: var(--blue);
   background: var(--blue-light);
@@ -763,9 +777,11 @@ kbd,
   font-size: var(--text-md);
   cursor: pointer;
 }
-.sidebar-tab:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-tab:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .sidebar-tab.active {
   flex: 1 1 auto;
@@ -1270,8 +1286,10 @@ kbd,
   margin-right: 3px;
   flex-shrink: 0;
 }
-.page-nav:hover .nav-add {
-  opacity: 1;
+@media (hover: hover) {
+  .page-nav:hover .nav-add {
+    opacity: 1;
+  }
 }
 /* Touch devices drag pages with this handle; mouse users drag the row.
    Held to lift (#166): a swipe over it scrolls, no callout or selection. */
@@ -6837,6 +6855,11 @@ mark[data-color],
 }
 .file-name-field-error {
   font-size: 12px;
+}
+/* A link that names a renamed file (#1143, modules/files/ui/file-live-names.ts):
+   the current name is shown, the stored text stays in the document. */
+.ProseMirror .file-live-name-stored {
+  display: none;
 }
 .files-actions input[type="url"] {
   flex: 1;
@@ -19965,6 +19988,44 @@ h3 .block-reactions {
     min-width: 32px;
   }
 }
+/* The record before and after it in the view (#1200, modules/databases/ui/record-
+   pager.tsx): two arrows in front of the record's actions. */
+.record-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.record-pager .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* "Zurück zu …": where the record was opened from, above its title. */
+.record-came-from {
+  margin: 0 0 10px;
+  font-size: 13px;
+  min-width: 0;
+}
+.record-came-from > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 6px 2px 4px;
+  margin-left: -4px;
+  color: var(--secondary);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.record-came-from > a > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-came-from > a:hover {
+  color: var(--text);
+  background: var(--hover);
+}
 .modal-heading-actions .icon-button {
   width: 32px;
   height: 32px;
@@ -22896,6 +22957,50 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     gap: 4px;
   }
 }
+/* The import's mode (#1175): add, or update by a key column, with the
+   preview of what is updated, added and skipped. */
+.import-mode {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.import-mode legend {
+  padding: 0 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+/* The options are rows (.checkbox-label: the control beside its text, left
+   aligned), not the form label's column; no form label margin below. */
+.import-mode label {
+  margin: 0;
+}
+.import-mode .checkbox-label > input {
+  height: 16px;
+  margin: 0;
+}
+.import-mode p {
+  margin: 0;
+}
+/* What belongs to "Update": under its option, in line with its text
+   (16 px control + 9 px gap). */
+.import-mode-update {
+  display: grid;
+  gap: 8px;
+  padding-left: 25px;
+}
+/* The key column: its name above the select, both left aligned. */
+.import-mode-key {
+  gap: 6px;
+  font-size: var(--text-md);
+}
+.import-mode-preview {
+  display: grid;
+  gap: 2px;
+}
 /* "Vorhandene Nummern übernehmen?" (#1087): the preview and the choices
    when values become ticket numbers (modules/databases/ui/ticket-numbers.tsx). */
 .ticket-takeover {
@@ -24593,6 +24698,43 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
     display: grid;
   }
 }
+/* Below a page (#1201): "Verwandte Seiten · 3" and "Verlinkt von · 4" fold
+   with the same chevron, in the look of "Nicht verlinkte Erwähnungen"
+   between them (.unlinked-toggle). */
+.backlinks .related-pages-toggle {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.backlinks .related-pages-toggle:hover {
+  color: var(--text);
+}
+.backlinks .related-pages-label {
+  font-weight: inherit;
+}
+.backlinks .related-pages-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+.linked-from h3 {
+  display: flex;
+  align-items: center;
+  margin: 15px 0 4px;
+  font-size: inherit;
+  font-weight: inherit;
+}
+.linked-from.collapsed h3 {
+  margin-bottom: 0;
+}
+.linked-from-list[hidden] {
+  display: none;
+}
+@media print {
+  .linked-from-list[hidden] {
+    display: block;
+  }
+}
 .related-pages ul {
   display: grid;
   /* One column as wide as the list: an implicit column would grow to the
@@ -25437,6 +25579,29 @@ td.ai-filled {
 .toolbar-chip-clear {
   border-radius: var(--radius-control);
   color: var(--muted);
+}
+/* The column the search looks in (#1171): a small choice before the field,
+   in the chip's own look (no border of its own, the chip's text size). */
+.toolbar-chip-search .search-scope.fp-select {
+  flex: 0 1 auto;
+  max-width: 140px;
+  min-height: 0;
+  margin: 0 4px 0 2px;
+  padding: 1px 4px 1px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.toolbar-chip-search .search-scope.fp-select:focus-within {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.toolbar-chip-search .search-scope .fp-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chip-popover {
   position: absolute;
@@ -30302,8 +30467,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-md);
   min-width: 0;
 }
-.home-list li > a:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-list li > a:hover {
+    background: var(--hover);
+  }
 }
 .home-list li > :is(button, a) > span:not(.page-emoji) {
   flex: 1;
@@ -30332,8 +30499,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   padding: 3px 4px;
   border-radius: 6px;
 }
-.home-tasks li:hover {
-  background: var(--hover);
+@media (hover: hover) {
+  .home-tasks li:hover {
+    background: var(--hover);
+  }
 }
 .home-tasks li > .home-task-text {
   flex: 1;

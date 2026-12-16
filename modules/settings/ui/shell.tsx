@@ -5,7 +5,7 @@
 // section's content. The address is the hash (#settings/<section>[/<anchor>],
 // #settings/instance/<section>[/<anchor>]), so reload, back and forward work
 // and every section can be linked.
-import { useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, CaretRight } from "@phosphor-icons/react";
 import { parseSettingsHash, settingsHash, type SettingsArea, type SettingsRoute, type Text } from "@/modules/settings-kit/settings-sections";
@@ -134,12 +134,32 @@ const TILE_CARET = "[grid-area:caret] text-muted-foreground";
 // The icon of a section's page and of the start page (start.tsx).
 export const HEAD_ICON = "display-grid place-items-center shrink-0 size-12 rounded-[0.875rem] bg-blue-light text-primary main-narrow:size-10 main-narrow:rounded-[0.75rem]";
 
-export function Tile({ section, summary, title, anchor, level }: { section: SectionDef; summary?: TileSummary; title: string; anchor?: string; level?: SettingsLevel }) {
+// `onOpen`: runs on a click before the address changes (a desktop app
+// setting opens the app's own settings and prevents it, flowplan#1191).
+export function Tile({
+  section,
+  summary,
+  title,
+  anchor,
+  level,
+  onOpen,
+}: {
+  section: SectionDef;
+  summary?: TileSummary;
+  title: string;
+  anchor?: string;
+  level?: SettingsLevel;
+  onOpen?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const area = section.area;
   const tx = useText();
   const { Icon } = section;
   const tone = summary?.tone;
   const alert = tone === "error";
+  const open = (e: MouseEvent<HTMLAnchorElement>) => {
+    onOpen?.(e);
+    if (!e.defaultPrevented) openedFromHome = true;
+  };
   const visual =
     summary?.spark && summary.spark.filter(Number.isFinite).length >= 2 ? (
       <Sparkline values={summary.spark} label={summary.sparkLabel || ""} tone={summary.sparkTone} />
@@ -157,7 +177,7 @@ export function Tile({ section, summary, title, anchor, level }: { section: Sect
     ) : null;
   if (summary?.bars?.length)
     return (
-      <a className={`${TILE} ${TILE_BARS} ${TILE_EDGE(false)}`} href={settingsHash({ area, section: section.id, anchor })} data-section={section.id} onClick={() => (openedFromHome = true)}>
+      <a className={`${TILE} ${TILE_BARS} ${TILE_EDGE(false)}`} href={settingsHash({ area, section: section.id, anchor })} data-section={section.id} onClick={open}>
         <span className={TILE_ICON(false)} aria-hidden>
           <Icon size={20} />
         </span>
@@ -184,7 +204,7 @@ export function Tile({ section, summary, title, anchor, level }: { section: Sect
     );
   if (visual || summary?.valueLabel)
     return (
-      <a className={`${TILE} ${TILE_RICH} ${TILE_EDGE(alert)}`} href={settingsHash({ area, section: section.id, anchor })} data-section={section.id} onClick={() => (openedFromHome = true)}>
+      <a className={`${TILE} ${TILE_RICH} ${TILE_EDGE(alert)}`} href={settingsHash({ area, section: section.id, anchor })} data-section={section.id} onClick={open}>
         <span className={TILE_ICON(alert)} aria-hidden>
           <Icon size={20} />
         </span>
@@ -213,9 +233,7 @@ export function Tile({ section, summary, title, anchor, level }: { section: Sect
       className={`${TILE} ${TILE_PLAIN} ${TILE_EDGE(alert)}`}
       href={settingsHash({ area, section: section.id, anchor })}
       data-section={section.id}
-      onClick={() => {
-        openedFromHome = true;
-      }}
+      onClick={open}
     >
       <span className={TILE_ICON(alert)} aria-hidden>
         <Icon size={20} />

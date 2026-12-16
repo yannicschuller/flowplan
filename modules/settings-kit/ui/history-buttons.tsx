@@ -7,7 +7,7 @@
 // current one marked (#647) – back or forward through the history where it
 // can, otherwise as a new step. Disabled where there is nothing to go to.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -16,6 +16,11 @@ import { goToRecent, goToStep, historySteps, NO_STEPS, recentList, recentPlaces,
 
 export type StepLook = { title: string; detail?: string; icon: ReactNode; remember?: { title: string; icon?: string } };
 const LONG_PRESS_MS = 450;
+// How a place reads (modules/app-shell/ui/workspace-app.tsx describeStep), for parts
+// of the page that name one – "Zurück zu …" in a record (#1200).
+const StepDescribeContext = createContext<((hash: string) => StepLook) | null>(null);
+export const StepDescribeProvider = StepDescribeContext.Provider;
+export const useDescribeStep = () => useContext(StepDescribeContext);
 
 export function useHistorySteps() {
   return useSyncExternalStore(subscribeHistory, historySteps, () => NO_STEPS);

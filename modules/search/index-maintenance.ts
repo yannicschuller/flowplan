@@ -35,6 +35,8 @@ import { parseRecognizedMap } from "@/modules/shared/ink/recognized";
 import { pageMetaSearchText } from "@/modules/documents/page-properties-server";
 import { inArea, shiftArea } from "@/modules/platform/server-metrics";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
+import { searchReadable, withLiveFileNames } from "@/modules/document-model/file-live-names-server";
+import { keepCellSearch } from "@/modules/databases/cell-search";
 
 // Entries per transaction. The background drain yields to the event loop
 // between batches, so a large backlog (an import of thousands of records)
@@ -96,7 +98,7 @@ async function indexPage(pageId: string) {
   await removeEntry(pageId, "");
   const p = pagesTable;
   const [page] = await orm
-    .select({ title: p.title, aliases: p.aliases, deleted_at: p.deleted_at, kind: p.kind, html: documentsTable.html })
+    .select({ title: p.title, aliases: p.aliases, deleted_at: p.deleted_at, kind: p.kind, workspace_id: p.workspace_id, html: documentsTable.html })
     .from(p)
     .leftJoin(documentsTable, eq(documentsTable.page_id, p.id))
     .where(eq(p.id, pageId));
@@ -112,7 +114,9 @@ async function indexPage(pageId: string) {
     // Handwriting: typed text and what the device recognised (notebook
     // sheets, drawing blocks still in the document).
     // Tags and property values (#70) as words of the page.
-    [documentText(page.html || ""), await pageInkSearchText(pageId, page.kind ?? "", page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
+    // Blocks that name a renamed file: its current name where nobody could
+    // be kept from it (#1143, searchReadable).
+    [documentText(await withLiveFileNames(page.html || "", { workspaceId: page.workspace_id ?? undefined, readable: searchReadable(pageId) })), await pageInkSearchText(pageId, page.kind ?? "", page.html || ""), await pageMetaSearchText(pageId)].filter(Boolean).join("\n").slice(0, 400000),
   );
 }
 
@@ -120,8 +124,9 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   await removeEntry(pageId, rowId);
   const r = rowsTable;
   const [row] = await orm
-    .select({ cells: r.cells, content: r.content, number: r.number, html: rowDocumentsTable.html })
+    .select({ cells: r.cells, content: r.content, number: r.number, html: rowDocumentsTable.html, workspace_id: pagesTable.workspace_id })
     .from(r)
+    .innerJoin(pagesTable, eq(pagesTable.id, r.page_id))
     .leftJoin(rowDocumentsTable, eq(rowDocumentsTable.row_id, r.id))
     .where(and(eq(r.id, rowId), eq(r.page_id, pageId)));
   if (!row) return;
@@ -134,11 +139,15 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   // Records of a protected database (#950): only their title.
   if (await underProtection(pageId)) return await addEntry(pageId, rowId, titleColumn(title || "Ohne Titel", recordAliases(fields, cells)), "");
   const values = rest
-    .filter((f) => !IGNORED.includes(f.type) && f.type !== "aliases")
+    // "In Suche einbeziehen" off (#1170): not searched; the title is the
+    // record's name and stays.
+    .filter((f) => !IGNORED.includes(f.type) && f.type !== "aliases" && f.searchable !== false)
     // Formatted text (#126) as the words people read, without "**" or "\\_".
     .map((f) => (f.type === "id" ? ticketId(f, row.number) : isFormattedText(f, fields) ? clozeFilled(toPlain(cells[f.id])) : cellWords(cells[f.id])))
     .filter(Boolean);
-  const content = row.html ?? row.content ?? "";
+  const stored = row.html ?? row.content ?? "";
+  // Blocks that name a renamed file: its current name (#1143).
+  const content = stored.startsWith("<") ? await withLiveFileNames(stored, { workspaceId: row.workspace_id ?? undefined, readable: searchReadable(pageId) }) : stored;
   // The record's handwriting (#812): typed and recognised text.
   const ink = content.includes("data-ink-block") ? await pageInkSearchText(pageId, "database", content, rowId) : "";
   await addEntry(
@@ -356,9 +365,13 @@ export async function refreshSearchIndex() {
 
 export function startSearchWorker() {
   if (runtime.flowplanSearchTimer) return;
-  // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
+  // Cluster mode: the leader only (modules/platform/cluster/leader.ts). The cells of
+  // large databases after it (#1170, modules/databases/cell-search.ts).
   const tick = () => {
-    leaderDuty("search-index", () => drainSearchIndex()).catch((error) => console.error("Search indexing failed", error));
+    leaderDuty("search-index", async () => {
+      await drainSearchIndex();
+      await inArea("search", () => keepCellSearch()).catch((error) => console.error("Database search indexing failed", error));
+    }).catch((error) => console.error("Search indexing failed", error));
   };
   runtime.flowplanSearchTimer = setInterval(tick, 5000);
   runtime.flowplanSearchTimer.unref();

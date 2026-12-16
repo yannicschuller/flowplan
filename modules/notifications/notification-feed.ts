@@ -20,7 +20,8 @@ import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { cellText } from "@/modules/shared/cell-text";
 import { contentLocale } from "@/modules/platform/content-locale";
-import { localizedMessage } from "@/modules/i18n/i18n-errors";
+import { notificationBody } from "./notification-body";
+import { userClockHours } from "@/modules/appearance/user-clock";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { notificationUrl } from "@/modules/ui/page-location";
 import { pageRole } from "@/modules/workspaces/permissions";
@@ -44,13 +45,14 @@ const toSql = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice
 // `since`: server time (ISO 8601 or milliseconds, modules/offline/offline-changes.ts
 // parseSince); notifications from that second on, the app drops the ones it
 // already knows by their id.
-export async function notificationFeed(user: Identity, since: number | null, options: { pushOnly?: boolean } = {}) {
+export async function notificationFeed(user: Identity, since: number | null, options: { pushOnly?: boolean; acceptLanguage?: string | null } = {}) {
   const n = notificationsTable;
   const rows = await orm
     .select({
       id: n.id,
       kind: n.kind,
       subtype: n.subtype,
+      params: n.params,
       body: n.body,
       page_id: n.page_id,
       row_id: n.row_id,
@@ -77,6 +79,8 @@ export async function notificationFeed(user: Identity, since: number | null, opt
     .where(and(eq(n.user_id, user.id), isNull(n.read_at), isNull(n.push_only)));
   const unread = Number(counted?.n || 0);
   const locale = contentLocale();
+  // A date reminder's date in the request's language and the person's clock (#1157).
+  const hours = await userClockHours(user.id, locale, options.acceptLanguage);
   const pages = new Map<string, Page | null>();
   const pageOf = async (pid: string) => {
     if (!pages.has(pid)) {
@@ -120,7 +124,7 @@ export async function notificationFeed(user: Identity, since: number | null, opt
         id: n.id,
         kind: n.kind,
         subtype: n.subtype || null,
-        text: localizedMessage(secret ? LOCKED_NOTICE : n.body || "", locale).slice(0, 300),
+        text: (secret ? notificationBody({ body: LOCKED_NOTICE }, locale, hours) : notificationBody(n, locale, hours)).slice(0, 300),
         detail: detail.slice(0, 120),
         url: gone ? "/#inbox" : notificationUrl(n),
         createdAt: toIso(n.created_at),

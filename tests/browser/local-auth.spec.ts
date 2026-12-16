@@ -199,6 +199,10 @@ test("add a passkey and sign in with it", async ({ browser }, info) => {
     await register(page, email, "ein-langes-passwort");
     await page.goto("/#settings/account/passkeys");
     await page.getByRole("button", { name: "Passkey hinzufügen" }).click();
+    // Confirmed like the other sensitive steps: the password first.
+    const confirmDialog = page.getByRole("dialog", { name: "Passkey hinzufügen" });
+    await confirmDialog.getByLabel("Aktuelles Passwort").fill("ein-langes-passwort");
+    await confirmDialog.getByRole("button", { name: "Weiter" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Passkey angelegt" })).toBeVisible();
     await expect(page.locator(".passkey-list li")).toHaveCount(1);
     await context.clearCookies();

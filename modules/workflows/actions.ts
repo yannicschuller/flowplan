@@ -24,6 +24,7 @@ import type { MobileDevice } from "@/modules/document-model/mobile-device";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { sealWorkflowCredential } from "@/modules/platform/sealed-values";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
+import { workspacePrintPresets } from "@/modules/import-export/print-settings";
 import type { Identity, Page } from "@/modules/shared/types";
 import { afterStep, type RunRow } from "./engine";
 import { graphOf } from "./graph-store";
@@ -369,7 +370,9 @@ function storedSenders(raw: string) {
 }
 
 // Released chat webhooks, inbound addresses that go to this workflow, the
-// journals the person sees.
+// journals the person sees; for "PDF erzeugen" (#1207) the PDF templates
+// of the workspace and of the databases the person reads, and the
+// workspace's print presets.
 export async function workflowResources(user: Identity, pageId: string) {
   const page = await requireWorkflow(user, pageId, true);
   const ia = inboundAddressesTable;
@@ -378,9 +381,18 @@ export async function workflowResources(user: Identity, pageId: string) {
   // raw: whole pages (SELECT *) go to pageRole.
   for (const j of await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND kind='journal' AND deleted_at IS NULL ORDER BY title", page.workspace_id))
     if (await pageRole(user, j)) journals.push({ id: j.id, title: j.title, locked: (await journalLocked(j.id)) });
+  const pdfTemplates = [];
+  for (const t of await all<{ id: string; name: string; database_id: string | null; is_default: number }>("SELECT id,name,database_id,is_default FROM pdf_templates WHERE workspace_id=? ORDER BY database_id IS NULL DESC, name", page.workspace_id)) {
+    const db = t.database_id ? await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", t.database_id) : null;
+    if (t.database_id && !(db && (await pageRole(user, db)))) continue;
+    pdfTemplates.push({ id: t.id, name: t.name, databaseId: t.database_id, isDefault: !!t.is_default });
+  }
+  const print = await workspacePrintPresets(page.workspace_id);
   return {
     chatHooks: await workflowChatHooks(page.workspace_id),
     addresses: addresses.map((a) => ({ id: a.id, label: a.label, signed: !!a.secret, senders: storedSenders(a.senders) })),
     journals,
+    pdfTemplates,
+    printPresets: print.presets.map((p) => ({ id: p.id, name: p.name, isDefault: p.id === print.defaultId })),
   };
 }

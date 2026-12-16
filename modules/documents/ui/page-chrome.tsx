@@ -8,9 +8,9 @@
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
 import { useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
+import { ArrowUpRight, CaretRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CoverFrame } from "@/modules/document-model/ui/cover-frame";
 import { CoverCreditLine } from "@/modules/document-model/ui/cover-credit";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
@@ -20,10 +20,11 @@ import { PageReview } from "./page-review";
 import { PagePropertyBar } from "./page-properties";
 import { PageTitleField } from "./page-title-field";
 import { RelatedPages } from "./related-pages";
-import { PageIcon } from "@/modules/ui/ui/ui";
+import { api, PageIcon } from "@/modules/ui/ui/ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useDiscoveryPanels } from "@/modules/document-model/discovery-panels-prefs";
+import { saveDiscoveryFold, useDiscoveryFolds } from "@/modules/document-model/discovery-folds-client";
 import { iconPixels, imageFileId, type PageImage } from "@/modules/ui/page-appearance";
 import { coverCredit } from "@/modules/ui/cover-credit";
 import { usePageIconPref } from "@/modules/documents/page-icon-pref-client";
@@ -38,6 +39,7 @@ import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { z } from "zod";
 
 type Act = (b: z.core.$loose["in"]) => Promise<CommandAnswer>;
+const command = (body: z.core.$loose["in"]) => api("/api/command", body);
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
 const AiTitleSuggest = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 type Member = Parameters<typeof PagePropertyBar>[0]["members"][number];
@@ -322,23 +324,48 @@ export function PageDiscovery({
   if (!shown.related && !shown.backlinks && !shown.mentions) return null;
   return (
     <div className="backlinks">
-      {!closed && shown.related && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} />}
+      {!closed && shown.related && <RelatedPages key={`related-${page.id}`} pageId={page.id} onOpen={onOpenRelated} pageFold />}
       {!closed && shown.mentions && <UnlinkedMentions key={page.id} pageId={page.id} editable={editable} onOpen={onOpenMention} onLinked={onLinked} onError={onError} />}
       {/* "Auf Whiteboards" (#1072): boards with a card or pin of the page. */}
       {!closed && shown.backlinks && <OnWhiteboards key={`boards-${page.id}`} pageId={page.id} />}
-      {shown.backlinks && !!backlinks?.length && (
-        <>
-          <h3>{t("Verlinkt von", "Linked from")}</h3>
-          {backlinks.map((p) => (
-            <button key={`${p.id}-${p.rowId || ""}`} onClick={() => onOpenBacklink(p)}>
-              <PageIcon name={shownPageIcon(p.icon, p.kind || (p.rowId ? "record" : "document"))} />
-              {p.title}
-              {p.pageTitle && <small className="muted">{p.pageTitle}</small>}
-            </button>
-          ))}
-        </>
-      )}
+      {shown.backlinks && !!backlinks?.length && <LinkedFrom backlinks={backlinks} onOpen={onOpenBacklink} />}
     </div>
+  );
+}
+
+// "Verlinkt von · 3" (#1201): folds like "Verwandte Seiten" above it, open
+// unless the person folded it – one choice for all pages, kept in the
+// account (modules/shared/discovery-folds.ts).
+function LinkedFrom({ backlinks, onOpen }: { backlinks: Backlink[]; onOpen: (link: Backlink) => void }) {
+  const t = useT();
+  const bodyId = useId();
+  const collapsed = useDiscoveryFolds().backlinks;
+  const heading = t("Verlinkt von", "Linked from");
+  return (
+    <section className={`linked-from${collapsed ? " collapsed" : ""}`} aria-label={heading}>
+      <h3>
+        <button
+          type="button"
+          className="related-pages-toggle"
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          title={collapsed ? t(`„${heading}“ aufklappen`, `Expand “${heading}”`) : t(`„${heading}“ einklappen`, `Collapse “${heading}”`)}
+          onClick={() => void saveDiscoveryFold(command, "backlinks", !collapsed)}
+        >
+          <CaretRight size={13} weight="bold" className="page-properties-caret" aria-hidden />
+          <span className="related-pages-label">{heading}</span> <span className="related-pages-count">· {backlinks.length}</span>
+        </button>
+      </h3>
+      <div id={bodyId} className="linked-from-list" hidden={collapsed}>
+        {backlinks.map((p) => (
+          <button key={`${p.id}-${p.rowId || ""}`} onClick={() => onOpen(p)}>
+            <PageIcon name={shownPageIcon(p.icon, p.kind || (p.rowId ? "record" : "document"))} />
+            {p.title}
+            {p.pageTitle && <small className="muted">{p.pageTitle}</small>}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

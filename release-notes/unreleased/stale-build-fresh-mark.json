@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Nach dem automatischen Neuladen einer veralteten Seite verschwindet der Zusatz „?flowplan-fresh“ auch auf langsamen Geräten wieder aus der Adresse.",
+  "en": "After an outdated page reloads itself, the “?flowplan-fresh” mark now leaves the address on slow devices too.",
+  "issues": [1214]
+}

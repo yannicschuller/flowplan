@@ -100,13 +100,20 @@
 .consent-embed-open:hover {
   text-decoration: underline;
 }
-.consent-embed-always {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* "Always load": a checkbox row (.checkbox-label) on its own line under the
+   buttons, the box beside its text – none of a form label's column layout
+   or spacing. */
+.consent-embed-actions > .consent-embed-always {
+  display: flex;
+  flex-direction: row;
   flex-basis: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 0;
   color: var(--secondary);
   font-size: 12px;
+  font-weight: 400;
 }
 .consent-embed-card[data-off] .consent-embed-icon {
   background: var(--hover);

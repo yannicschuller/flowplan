@@ -12,7 +12,7 @@ import { appCache } from "@/modules/shared/swr-cache";
 import type { Bootstrap } from "@/modules/shared/types";
 import { api, apiIfChanged, ApiError, isTransient, reportError, deviceOffline, OfflineNotice } from "@/modules/ui/ui/ui";
 import { type SinceVisit } from "@/modules/documents/ui/page-activity";
-import { pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
+import { keepInWindow, pageRequest, withPageRows } from "@/modules/database-model/ui/page-rows";
 import type { RowsUpdate } from "@/modules/databases/ui/row-window";
 import { refreshFailed } from "../background-tasks";
 import { type PageData } from "../page-data";
@@ -315,6 +315,10 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
         if (options?.refresh === false) return result;
         for (const reload of splitReloads.current.values()) reload.current?.().catch(refreshFailed);
         await refresh();
+        // A large database (#383): the reload kept the window's old records
+        // until the view loads them anew; the change stays shown in them.
+        const keep = layer?.page;
+        if (keep) setData((d) => (d ? keepInWindow(d, keep) : d));
         return result;
       } finally {
         if (layer) setLayers((list) => list.filter((x) => x !== layer));

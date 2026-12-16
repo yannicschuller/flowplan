@@ -252,6 +252,16 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       ],
     },
     {
+      // An open record of a database (#1200, modules/databases/ui/record-pager.tsx):
+      // not while typing in a field or the editor.
+      title: t("Geöffneter Eintrag einer Datenbank", "Open database record"),
+      items: [
+        { label: t("Vorheriger / nächster Eintrag der Ansicht", "Previous / next record of the view"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown"), "K", "J"] },
+        { label: t("Seitenleiste daneben: vorheriger / nächster Eintrag", "Side peek beside the view: previous / next record"), keys: ["↑", "↓"] },
+        { label: t("Eintrag schließen", "Close the record"), keys: ["Esc"] },
+      ],
+    },
+    {
       // The timeline view of a database while it has the focus
       // (modules/databases/ui/timeline-frame.tsx, #390).
       title: t("Timeline", "Timeline"),

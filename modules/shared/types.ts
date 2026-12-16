@@ -357,6 +357,8 @@ export type Bootstrap = {
   externalLinkIcon?: boolean;
   // The panels below pages and records (#1015, modules/shared/discovery-panels.ts).
   discoveryPanels?: import("./discovery-panels").DiscoveryPanelsBoot;
+  // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201, modules/shared/discovery-folds.ts).
+  discoveryFolds?: import("./discovery-folds").DiscoveryFolds;
   // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts).
   quoteShortcut?: import("./quote-shortcut-pref").QuoteShortcutPref;
   // "Google-Einbettungen immer laden" (#1095, modules/shared/google-embeds-pref.ts).

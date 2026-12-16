@@ -104,6 +104,22 @@ const SEARCH_INDEX: PgTable = {
   foreignKeys: [],
 };
 
+// The cells of databases for their search (#1170, modules/databases/cell-search.ts): the
+// entries of SQLite's FTS5 table cell_search (one per record, the texts
+// already lower case); a trigram index where pg_trgm is there
+// (modules/platform/search-store.ts).
+const CELL_SEARCH: PgTable = {
+  name: "cell_search",
+  columns: [
+    { name: "id", type: "bigint", notNull: true, default: null, identity: true },
+    ...["page_id", "row_id", "fields", "text"].map((name) => ({ name, type: "text", notNull: true, default: "''", identity: false })),
+  ],
+  primaryKey: ["id"],
+  uniques: [],
+  checks: [],
+  foreignKeys: [],
+};
+
 type Info = { cid: number; name: string; type: string; notnull: number; dflt_value: string | null; pk: number };
 type CatalogEntry = { type: string; name: string; tbl_name: string; sql: string | null };
 type IndexInfo = { name: string; unique: number; origin: string };
@@ -208,10 +224,12 @@ export function translateSqliteSchema(d: DatabaseSync): PgSchema {
   // The FTS5 search index: a plain table in Postgres (modules/platform/search-store.ts).
   tables.push(SEARCH_INDEX);
   indexes.push({ name: "search_index_key", table: "search_index", sql: "CREATE INDEX IF NOT EXISTS search_index_key ON search_index(page_id,row_id)" });
+  tables.push(CELL_SEARCH);
+  indexes.push({ name: "cell_search_key", table: "cell_search", sql: "CREATE INDEX IF NOT EXISTS cell_search_key ON cell_search(page_id,row_id)" });
   const seed: PgSchema["seed"] = [];
   const now = Date.now();
   for (const t of tables) {
-    if (t.name === "search_index") continue;
+    if (t.name === "search_index" || t.name === "cell_search") continue;
     const rows = schemaRows(d, `SELECT * FROM "${t.name}"`);
     if (rows.length)
       seed.push({

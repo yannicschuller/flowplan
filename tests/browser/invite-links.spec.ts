@@ -41,8 +41,12 @@ test("an invite link lets a new person sign up and join until it is revoked", as
     expect((await o.page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.update", workspaceId: wid, name } })).ok()).toBe(true);
 
     // Owner: create a link for viewers, at most two joins.
+    // Loaded afresh at that address, not a change of the hash and a reload:
+    // a hash changed while the start page still hydrates is undone by
+    // Next.js, the reload then opened the start page again, and the click
+    // below waited for its button until the test timed out (#1214).
+    await o.page.goto("about:blank");
     await o.page.goto(`${origin}/#settings/members`);
-    await o.page.reload();
     await o.page.getByRole("button", { name: "Einladungslink erstellen" }).click();
     const sheet = o.page.getByRole("dialog", { name: "Einladungslink erstellen" });
     await sheet.getByRole("combobox", { name: "Rolle" }).selectOption("viewer");

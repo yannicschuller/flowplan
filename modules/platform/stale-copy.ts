@@ -99,7 +99,9 @@ export function healStep(kind: HealKind, page: string, server: { build: string |
 //   of another build ("Clear cache": the copy's files as well), asks
 //   registered workers to update and loads the address with FRESH_PARAM;
 //   the parameter goes again once the page works – unless sessionStorage is
-//   blocked, then it is the guard against a second reload. In the desktop
+//   blocked, then it is the guard against a second reload. It goes once
+//   the app is ready (data-flowplan-ready, after hydration), so the router
+//   cannot write the marked address back afterwards (upstream #1214). In the desktop
 //   app the window's HTTP cache goes as well (FlowplanDesktop.clearCache,
 //   flowplan-desktop web-cache.js).
 // - The stored copy of the iPhone and iPad app (meta flowplan-offline-copy)

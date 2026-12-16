@@ -96,7 +96,8 @@ export async function snapshotDatabase(path: string) {
       await untimed();
       for (const t of schema.tables) {
         // The search index is rebuilt from the data (search_state below).
-        if (t.name === "search_index" || !sqliteTables.has(t.name)) continue;
+        // So is the cells' search (#1170, modules/databases/cell-search.ts), with its state.
+        if (t.name === "search_index" || t.name === "cell_search" || !sqliteTables.has(t.name)) continue;
         const cols = t.columns.map((c) => c.name);
         const insert = file.prepare(`INSERT INTO "${t.name}"(${cols.map((c) => `"${c}"`).join(",")}) VALUES(${cols.map(() => "?").join(",")})`);
         const key = t.primaryKey.length ? t.primaryKey : cols;
@@ -146,6 +147,8 @@ export async function restorePgDump(path: string, previous: string) {
 async function afterDumpRestore() {
   await ensurePostgresSchema(db, pgSchemaJson());
   await run("DELETE FROM search_state");
+  // The cells' search (#1170) is built anew from the restored records.
+  await run("DELETE FROM cell_search");
 }
 
 function restoreParam(value: SQLOutputValue): Param {
@@ -161,7 +164,7 @@ export async function loadSqliteFile(path: string) {
   const file = new DatabaseSync(path);
   try {
     migrateFile(file);
-    const tables = schema.tables.filter((t) => t.name !== "search_index");
+    const tables = schema.tables.filter((t) => t.name !== "search_index" && t.name !== "cell_search");
     const names = tables.map((t) => quoteIdent(t.name));
     await transaction(async () => {
       await untimed();
@@ -208,6 +211,7 @@ export async function loadSqliteFile(path: string) {
       // table (modules/platform/vector-store.ts, filled in at the next opening).
       await run("DELETE FROM search_index");
       await run("DELETE FROM search_state");
+      await run("DELETE FROM cell_search");
       if (await one("SELECT to_regclass('ai_embedding_vectors') t WHERE to_regclass('ai_embedding_vectors') IS NOT NULL")) await run("TRUNCATE ai_embedding_vectors");
     });
   } finally {

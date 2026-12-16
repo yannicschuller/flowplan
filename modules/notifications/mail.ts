@@ -18,6 +18,8 @@ import { instanceSettings } from "@/modules/instance/instance-settings";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { translate, type Locale } from "@/modules/i18n/i18n";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
+import { notificationBody } from "./notification-body";
+import { userClockHours } from "@/modules/appearance/user-clock";
 import { userLocale } from "@/modules/platform/user-locale";
 import { notificationOn } from "@/modules/platform/notification-kinds";
 import { notificationUrl } from "@/modules/ui/page-location";
@@ -409,6 +411,8 @@ export async function queueNotificationDigests(now = Date.now()) {
       id: n.id,
       user_id: u.id,
       body: sql<string>`${n.body}`,
+      subtype: n.subtype,
+      params: n.params,
       markup: n.markup,
       page_id: n.page_id,
       row_id: n.row_id,
@@ -445,7 +449,9 @@ export async function queueNotificationDigests(now = Date.now()) {
       const first = items[0];
       const locale = await userLocale(first.user_id);
       const t = translate(locale);
-      const body = async (n: (typeof items)[number]) => localizedMessage((await locked(n)) ? LOCKED_NOTICE : n.body, locale);
+      // A date reminder's date in the person's language and clock (#1157).
+      const hours = await userClockHours(first.user_id, locale);
+      const body = async (n: (typeof items)[number]) => ((await locked(n)) ? localizedMessage(LOCKED_NOTICE, locale) : notificationBody(n, locale, hours));
       const link = (n: (typeof items)[number]) =>
         n.page_id
           ? `${url}/#page=${n.page_id}${n.row_id ? `&row=${n.row_id}` : ""}${n.thread_id ? `&thread=${n.thread_id}` : ""}`
@@ -484,8 +490,15 @@ export async function queueNotificationDigests(now = Date.now()) {
   return queued;
 }
 
+// Attempts before a message is given up. Given-up messages count as an
+// incident until an administrator acknowledges, retries or discards them
+// (modules/notifications/mail-failures.ts, #1208).
+export const MAIL_ATTEMPTS = 8;
+// Acknowledged given-up messages are kept this long for troubleshooting.
+export const MAIL_RESOLVED_KEEP_DAYS = 30;
+
 // Sends what is due; failed messages are retried with a growing pause and
-// given up after 8 attempts.
+// given up after MAIL_ATTEMPTS attempts.
 export async function flushMailQueue(now = Date.now()) {
   const config = mailConfig();
   if (!config || (await workersPaused())) return;
@@ -493,7 +506,7 @@ export async function flushMailQueue(now = Date.now()) {
   const due = await orm
     .select({ id: q.id, recipient: q.recipient, subject: q.subject, text: q.text, html: q.html, attempts: q.attempts, from_name: q.from_name, ics: q.ics, reply_to: q.reply_to, message_id: q.message_id, refs: q.refs, attachments: q.attachments })
     .from(q)
-    .where(and(isNull(q.sent_at), lt(q.attempts, 8), lte(q.next_at, now)))
+    .where(and(isNull(q.sent_at), lt(q.attempts, MAIL_ATTEMPTS), lte(q.next_at, now)))
     .orderBy(asc(q.next_at))
     .limit(50);
   for (const mail of due) {
@@ -512,17 +525,27 @@ export async function flushMailQueue(now = Date.now()) {
         ...threadingOf(mail),
         ...(!!mail.attachments && { attachments: await queuedAttachments(mail.attachments) }),
       });
-      await orm.update(q).set({ sent_at: Date.now(), error: null }).where(eq(q.id, mail.id));
-    } catch (error) {
-      const attempts = mail.attempts + 1;
+      const sentAt = Date.now();
+      await orm.update(q).set({ sent_at: sentAt, error: null }).where(eq(q.id, mail.id));
+      // The address takes mail again: earlier given-up messages to it are
+      // resolved by themselves (acked_by NULL), kept in the history.
       await orm
         .update(q)
-        .set({ attempts, next_at: Date.now() + Math.min(6 * 3600_000, 60_000 * 2 ** attempts), error: (errorMessage(error) || "Unknown error").slice(0, 500) })
+        .set({ acked_at: sentAt, acked_by: null })
+        .where(and(eq(q.recipient, mail.recipient), isNull(q.sent_at), gte(q.attempts, MAIL_ATTEMPTS), isNull(q.acked_at)));
+    } catch (error) {
+      const attempts = mail.attempts + 1;
+      const failedAt = Date.now();
+      await orm
+        .update(q)
+        .set({ attempts, next_at: failedAt + Math.min(6 * 3600_000, 60_000 * 2 ** attempts), error: (errorMessage(error) || "Unknown error").slice(0, 500), failed_at: failedAt })
         .where(eq(q.id, mail.id));
     }
   }
-  // Sent mail is kept a week for the overview, then removed.
+  // Sent mail is kept a week for the overview, then removed; acknowledged
+  // given-up mail MAIL_RESOLVED_KEEP_DAYS after the acknowledgement.
   await orm.delete(q).where(and(isNotNull(q.sent_at), lt(q.sent_at, now - 7 * 86400_000)));
+  await orm.delete(q).where(and(isNull(q.sent_at), isNotNull(q.acked_at), lt(q.acked_at, now - MAIL_RESOLVED_KEEP_DAYS * 86400_000)));
 }
 
 type MailRefs = { inReplyTo?: string | null; references?: string[] };
@@ -585,10 +608,13 @@ export async function mailStatus() {
     tlsServername: config?.tlsServername || null,
     tlsUnverified: !!config && !config.tlsRejectUnauthorized,
     from: config?.from || null,
-    pending: await count(and(isNull(q.sent_at), lt(q.attempts, 8))),
-    failed: await count(and(isNull(q.sent_at), gte(q.attempts, 8))),
+    pending: await count(and(isNull(q.sent_at), lt(q.attempts, MAIL_ATTEMPTS))),
+    // Given up and not yet acknowledged (#1208): what counts as an incident.
+    failed: await count(and(isNull(q.sent_at), gte(q.attempts, MAIL_ATTEMPTS), isNull(q.acked_at))),
+    // Given up and acknowledged: history only.
+    resolved: await count(and(isNull(q.sent_at), gte(q.attempts, MAIL_ATTEMPTS), isNotNull(q.acked_at))),
     sentWeek: await count(isNotNull(q.sent_at)),
-    lastError: (await orm.select({ error: q.error }).from(q).where(isNotNull(q.error)).orderBy(desc(q.next_at)).limit(1))[0]?.error || null,
+    lastError: (await orm.select({ error: q.error }).from(q).where(and(isNotNull(q.error), isNull(q.acked_at))).orderBy(desc(q.next_at)).limit(1))[0]?.error || null,
   };
 }
 

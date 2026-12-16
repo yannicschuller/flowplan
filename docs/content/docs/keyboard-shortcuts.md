@@ -14,7 +14,7 @@ Kürzel mit Buchstaben funktionieren auch mit nicht-lateinischen Tastaturbelegun
 | Kürzel | Wirkung |
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>K</kbd> | Schnellsuche |
-| <kbd>⌘</kbd> <kbd>F</kbd> | Auf der Seite suchen: markiert alle Treffer, <kbd>Enter</kbd> bzw. <kbd>⇧</kbd> <kbd>Enter</kbd> springt zum nächsten bzw. vorigen, <kbd>Esc</kbd> schließt. Ausgewählter Text wird zum Suchbegriff. Geht auch in der Desktop-App und den Apps; auf einem Whiteboard sucht es im Board. |
+| <kbd>⌘</kbd> <kbd>F</kbd> | Auf der Seite suchen: markiert alle Treffer, <kbd>Enter</kbd> bzw. <kbd>⇧</kbd> <kbd>Enter</kbd> springt zum nächsten bzw. vorigen, <kbd>Esc</kbd> schließt. Ausgewählter Text wird zum Suchbegriff. Auch in Desktop-App und Apps; auf einem Whiteboard sucht es im Board, in einer Datenbank ins [Suchfeld der Ansicht](/search-and-notifications#in-einer-datenbank-suchen). {since=0.15.0} |
 | <kbd>⌘</kbd> <kbd>N</kbd> | Neue Seite |
 | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>N</kbd> | Schnell erfassen (Eintrag in der Datenbank zum Erfassen) |
 | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Leertaste</kbd> / <kbd>Strg</kbd> <kbd>Umschalt</kbd> <kbd>Leertaste</kbd> | Desktop-App: Schnell erfassen aus jeder App ([Schnell erfassen (Desktop)](/desktop-capture)) |
@@ -59,7 +59,7 @@ Ebenso öffnet ++⌘ ⌥ 1++ … ++⌘ ⌥ 9++ den 1. … 9. Eintrag deiner **Fa
 
 ## Eigene Tastenkürzel
 
-<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Danach die neue Kombination drücken – <kbd>Esc</kbd> bricht ab. Die Kombination gilt sofort und für dein Konto auf allen Geräten und Browsern.
+<kbd>?</kbd> (außerhalb von Textfeldern), <kbd>⌘</kbd> <kbd>/</kbd>, **Tastenkürzel** im Hilfe-Menü des <kbd>?</kbd> unten in der Seitenleiste {since=0.13.0} oder **Tastenkürzel anzeigen** unter **Einstellungen → Darstellung & Sprache → Editor** {since=0.14.1} öffnen die Übersicht. Unter **Überall** hat jede Aktion den Knopf **Ändern**: Dann die neue Kombination drücken, <kbd>Esc</kbd> bricht ab. Sie gilt sofort, für dein Konto auf allen Geräten.
 
 Das Suchfeld oben in der Übersicht filtert beim Tippen nach dem Namen einer Aktion oder nach Tasten – <kbd>Strg</kbd>, <kbd>Ctrl</kbd>, <kbd>Cmd</kbd> und <kbd>⌘</kbd> gelten dabei als dieselbe Taste, ebenso <kbd>Shift</kbd>/<kbd>⇧</kbd> und <kbd>Alt</kbd>/<kbd>Option</kbd>/<kbd>⌥</kbd>, „strg l“ findet also <kbd>⌘</kbd> <kbd>L</kbd>; <kbd>Esc</kbd> leert das Feld zuerst, ein zweites <kbd>Esc</kbd> schließt die Übersicht.
 
@@ -68,7 +68,7 @@ Das Suchfeld oben in der Übersicht filtert beim Tippen nach dem Namen einer Akt
 - Kombinationen ohne <kbd>⌘</kbd>, <kbd>Strg</kbd> oder <kbd>⌥</kbd> (wie <kbd>?</kbd>) wirken nur außerhalb von Textfeldern und dem Editor.
 - Die Kürzel des Editors, des Seitenbaums, der Präsentation und der geteilten Ansicht sind fest; die Übersicht listet sie zum Nachschlagen.
 
-Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine beliebige Ziffer – mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen dann beim Halten der neuen Tasten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}
+Bei **Arbeitsbereich 1–9 öffnen**, **Favorit 1–9 öffnen** und **Tab 1–9 (Desktop-App)** änderst du die Tasten, die du zu den Ziffern hältst: Halte sie und drück eine Ziffer – mindestens <kbd>⌘</kbd>, <kbd>⌃</kbd> oder <kbd>⌥</kbd> muss dabei sein. Die Nummern erscheinen beim Halten der neuen Tasten; das ++⌃ ⇧++ des Mac gilt nur, solange die Arbeitsbereiche ihre Vorgabe haben. Die Suche findet sie auch mit einer Ziffer („Arbeitsbereich 3“). {since=0.14.1}
 
 Beim Ändern wird ein Buchstabe oder eine Ziffer zur [Tastenfolge](#gehe-zu-tastenfolgen), wenn du gleich eine zweite Taste drückst; sonst gilt er allein. {since=0.14.0}
 
@@ -216,6 +216,12 @@ Auf dem Griff ⋮⋮ eines Eintrags (Tabelle, Liste, Feed, Board, Galerie, Sprin
 | <kbd>Esc</kbd> | Anheben oder Ziehen abbrechen, nichts wird geändert |
 | <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd> | Eintrag sofort eine Stelle nach oben/unten |
 | <kbd>Enter</kbd> | (nicht angehoben) Dialog **Eintrag verschieben** öffnen |
+
+### Im geöffneten Eintrag {since=0.15.0}
+
+| Kürzel | Wirkung |
+| --- | --- |
+| <kbd>⌥</kbd> <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>K</kbd> / <kbd>J</kbd> | Vorheriger/nächster Eintrag der Ansicht (nicht beim Schreiben) |
 
 ### In formatierten Text-Eigenschaften
 

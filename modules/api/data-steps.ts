@@ -104,6 +104,20 @@ export const WHITEBOARD_CARDS_STEP = "whiteboard-cards-199";
 // alphabetical order (new sorts follow the options' order).
 export const SORT_BY_NAME_STEP = "sort-by-name-204";
 
+// SCIM (modules/auth/scim.ts) links an existing account by e-mail only when
+// users.email_verified=1, as invitations and LDAP do. The setup account
+// gets it at sign-up now (modules/auth/local-auth.ts register); administrators with
+// e-mail and password from before – the setup account, created without a
+// confirmation mail – had it only in local_accounts. Administrators set the
+// instance up or were made admins by one, so their address counts as
+// confirmed; self-registered accounts stay as they are.
+export const ADMIN_EMAIL_VERIFIED_STEP = "admin-email-verified-206";
+async function confirmAdminAddresses() {
+  await run(
+    "UPDATE users SET email_verified=1 WHERE email_verified=0 AND id IN (SELECT a.user_id FROM local_accounts a WHERE a.is_admin=1 AND a.email_verified=1 AND lower(a.email)=lower(users.email))",
+  );
+}
+
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import modules/platform/db.ts, which may still be loading.
 export const dataSteps = (): DataStep[] => [
@@ -133,6 +147,7 @@ export const dataSteps = (): DataStep[] => [
   { name: INTRAWORD_UNDERSCORE_STEP, run: intrawordUnderscores },
   { name: WHITEBOARD_CARDS_STEP, run: markAllBoardCards },
   { name: SORT_BY_NAME_STEP, run: sortsByNameForExistingViews },
+  { name: ADMIN_EMAIL_VERIFIED_STEP, run: confirmAdminAddresses },
 ];
 
 // #1051: editing a formatted text cell stored every underscore escaped, also

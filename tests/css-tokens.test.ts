@@ -50,7 +50,7 @@ const RUNTIME: [string, string[], string][] = [
   ["modules/settings/ui/workspace-wizard.tsx", ["--wizard-accent"], "the accent colour chosen for a new workspace, in its sidebar preview"],
   ["modules/documents/ui/document-outline.tsx", ["--dialog-top", "--dialog-right", "--dialog-bottom", "--outline-top", "--outline-right"], "the outline's measured position"],
   ["modules/comments/ui/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
-  ["modules/editor-kit/ui/expand-viewer.tsx", ["--expand-w", "--expand-h", "--expand-x", "--expand-y"], "the size and place of a picture in the viewer of images and diagrams (#1046)"],
+  ["modules/editor-kit/ui/expand-viewer.tsx", ["--expand-w", "--expand-h", "--expand-x", "--expand-y", "--expand-view-x", "--expand-view-y", "--expand-view-w", "--expand-view-h", "--expand-view-rotate", "--expand-view-sx", "--expand-view-sy"], "the size and place of a picture in the viewer of images and diagrams (#1046), cropped and turned as in the page (#1139)"],
   ["modules/files/image-view-dom.ts", ["--fp-view-x", "--fp-view-y", "--fp-view-w", "--fp-view-h", "--fp-view-rotate", "--fp-view-sx", "--fp-view-sy", "--fp-view-aspect", "--fp-view-width"], "a cropped or turned picture's placement (#804)"],
   ["modules/document-model/ui/cover-frame.tsx", ["--fp-cover-y"], "a cropped cover's vertical position (#804)"],
   ["modules/calls/ui/call-stage.tsx", ["--call-pointer-x", "--call-pointer-y", "--call-zoom", "--call-pan-x", "--call-pan-y", "--call-cols"], "a pointer on a shared screen in a call (#952), its zoom, the gallery's columns"],

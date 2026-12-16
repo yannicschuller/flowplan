@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api repos/yannicschuller/*/issues/*/comments*)",
+      "Bash(gh api -X PATCH repos/yannicschuller/*/issues/comments/*)",
+      "Bash(gh api -X PUT repos/yannicschuller/*/issues/*/labels*)",
+      "Bash(gh api -X PATCH repos/yannicschuller/*/issues/*)"
+    ]
+  }
+}

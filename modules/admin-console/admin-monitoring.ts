@@ -31,7 +31,7 @@ import { opsAlertsTable } from "@/modules/platform/db-schema/ops-alerts";
 import { restartEventsTable } from "@/modules/admin/db-schema/restart-events";
 import { buildInfo } from "@/modules/platform/build-info";
 import { instanceMetrics } from "@/modules/admin/instance-ops";
-import { mailStatus } from "@/modules/notifications/mail";
+import { MAIL_ATTEMPTS, mailStatus } from "@/modules/notifications/mail";
 import { backupRuns, scheduledBackupStatus } from "@/modules/admin/scheduled-backup";
 import { markdownExportStatus } from "@/modules/admin/scheduled-markdown-export";
 import { storageStatus } from "@/modules/platform/storage";
@@ -313,7 +313,7 @@ export async function deliveries(now = Date.now(), days = 7) {
   const failed =
     (await n(wd, and(isNull(wd.delivered_at), gte(wd.attempts, 6), gte(wd.created_at, since)))) +
     (await n(pd, and(isNull(pd.delivered_at), gte(pd.attempts, 5)))) +
-    (await n(mq, and(isNull(mq.sent_at), gte(mq.attempts, 8))));
+    (await n(mq, and(isNull(mq.sent_at), gte(mq.attempts, MAIL_ATTEMPTS), isNull(mq.acked_at))));
   return { days: [...out.values()], failed };
 }
 
@@ -404,10 +404,11 @@ export async function monitoringEvents(now = Date.now(), update: UpdateStatus | 
       .limit(5))
       out.push({ kind: event, level: "warn", at: Number(h.hour) + HOUR - 1, count: Number(h.n) });
   if (update) out.push({ kind: "update", level: "info", at: now, subject: update.latest });
+  // Given up and not acknowledged (#1208, modules/notifications/mail-failures.ts).
   const [mail] = await orm
-    .select({ n: count(), at: sql<number | null>`max(${mq.next_at})` })
+    .select({ n: count(), at: sql<number | null>`max(coalesce(${mq.failed_at}, ${mq.next_at}))` })
     .from(mq)
-    .where(and(isNull(mq.sent_at), gte(mq.attempts, 8)));
+    .where(and(isNull(mq.sent_at), gte(mq.attempts, MAIL_ATTEMPTS), isNull(mq.acked_at)));
   if (mail?.n) out.push({ kind: "mail_failed", level: "warn", at: Number(mail.at || now), count: Number(mail.n) });
   for (const w of (await webhookFailures()).recent.filter((w) => w.attempts >= 6))
     out.push({ kind: "webhook_failed", level: "warn", at: w.at, subject: w.host, detail: w.error, count: w.attempts });

@@ -327,7 +327,10 @@ export async function processDateReminders(
         `Erinnerung: „${title}“ – ${field.name}: ${formatDateValue(occurrence, reminder.time_zone)}`,
         reminder.page_id,
         reminder.row_id,
-        ...notificationFields({ subtype: "date_reminder", params: { record: title, field: field.name, date: formatDateValue(occurrence, reminder.time_zone) } }),
+        // The raw date and zone (#1157): push, the desktop app and the inbox
+        // word the date in the reader's language and clock
+        // (modules/notifications/notification-body.ts); `date` stays for older clients.
+        ...notificationFields({ subtype: "date_reminder", params: { record: title, field: field.name, date: formatDateValue(occurrence, reminder.time_zone), value: occurrence, zone: reminder.time_zone } }),
       );
       // "Done" and "Tomorrow" on the app's notification (modules/notifications/notification-actions.ts).
       await rememberTaskTarget(notificationId, { type: "row", pageId: reminder.page_id, rowId: reminder.row_id, fieldId: field.id });

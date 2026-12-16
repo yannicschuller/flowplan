@@ -10,7 +10,7 @@ import { z } from "zod";
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { searchView, viewTabs } from "./database-controls";
+import { openAdvancedFilter, searchView, viewTabs } from "./database-controls";
 import { createdResult } from "../helpers/created-result";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -133,6 +133,51 @@ test("above the threshold a table loads windows of the view from the server", as
   expect((await (await all).json()).rows).toHaveLength(450);
 });
 
+test("a filter set in the view loads its result from the server (#1169)", async ({ page }) => {
+  test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
+  writeFileSync(hook!, "50");
+  const db = await fixture(page, "Filter", 450);
+  await page.goto(`/#page=${db.id}`);
+  // The first window (Menge ascending): "Zeile 450" to "Zeile 251".
+  await expect(tableRows(page)).toHaveCount(200);
+  await expect(page.locator(".record-count")).toHaveText("450 Einträge");
+  // "Zeile 100" to "Zeile 199": none of them in the loaded window.
+  await openAdvancedFilter(page);
+  const filter = page.getByRole("dialog", { name: "Filter bearbeiten", exact: true });
+  await filter.getByRole("button", { name: "Bedingung hinzufügen", exact: true }).click();
+  await filter.getByLabel("Filter-Eigenschaft", { exact: true }).selectOption("title");
+  await filter.getByLabel("Filterbedingung", { exact: true }).selectOption("contains");
+  await filter.getByLabel("Filterwert", { exact: true }).fill("Zeile 1");
+  await filter.getByRole("button", { name: "Anwenden", exact: true }).click();
+  await expect(filter).not.toBeVisible({ timeout: 15_000 });
+  // Every match, in the view's order, as many as counted.
+  await expect(page.locator(".record-count")).toHaveText("100 Einträge");
+  await expect(tableRows(page)).toHaveCount(100);
+  await expect(tableRows(page).first()).toContainText("Zeile 199");
+  await expect(tableRows(page).last()).toContainText("Zeile 100");
+  // Sorted the other way: the server's order again.
+  await db.command({
+    action: "database.update",
+    pageId: db.id,
+    version: (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "n", name: "Menge", type: "number" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Fertig"] },
+    ],
+    views: [
+      { id: "table", name: "Tabelle", type: "table", filters: [{ field: "status", op: "eq", value: "Fertig" }], sorts: [{ field: "n", direction: "desc" }] },
+      { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] },
+    ],
+  });
+  // Changed elsewhere (another tab): the window loads the stored view.
+  await expect(page.locator(".record-count")).toHaveText("225 Einträge", { timeout: 15_000 });
+  await expect(tableRows(page)).toHaveCount(200);
+  await expect(tableRows(page).first()).toContainText("Zeile 001");
+  await page.locator(".more-rows").last().scrollIntoViewIfNeeded();
+  await expect(tableRows(page)).toHaveCount(225);
+});
+
 test("another tab gets only what changed", async ({ browser, page }) => {
   const db = await fixture(page, "Delta", 30);
   await page.goto(`/#page=${db.id}`);
@@ -170,4 +215,50 @@ test("another tab gets only what changed", async ({ browser, page }) => {
   } finally {
     await other.close();
   }
+});
+
+test("a change in a large database's table never shows the old value again", async ({ page }, info) => {
+  test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
+  test.skip(info.project.name === "mobile", "Cell clicks with a pointer on wide screens.");
+  writeFileSync(hook!, "50");
+  const db = await fixture(page, "Ändern", 120);
+  await page.goto(`/#page=${db.id}`);
+  const row = tableRows(page).first();
+  await expect(row).toContainText("Zeile 120");
+  const id = await row.getAttribute("data-row-id");
+  await expect(row.locator("td").nth(2)).toHaveText("1");
+  // Every value the cell shows from now on, also between two frames.
+  await page.evaluate((rowId) => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    const note = () => {
+      const td = document.querySelector(`.data-table tbody tr[data-row-id="${rowId}"] td:nth-child(3)`);
+      const text = td?.querySelector("input") ? null : (td?.textContent ?? "").trim();
+      if (text && seen[seen.length - 1] !== text) seen.push(text);
+    };
+    new MutationObserver(note).observe(document.querySelector(".data-table tbody")!, { subtree: true, childList: true, characterData: true });
+    const frame = () => {
+      note();
+      requestAnimationFrame(frame);
+    };
+    frame();
+  }, id);
+  // A window takes a while in a really large database (a search over
+  // 65,000 records): the next one answers only after the save is done.
+  await page.route(`**/api/pages/${db.id}/rows?*`, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  const reloaded = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${db.id}/rows` && r.request().method() === "GET");
+  await row.locator("td").nth(2).click();
+  await expect(row.getByRole("spinbutton", { name: "Menge" })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("0");
+  await page.keyboard.press("Tab");
+  // The window loads anew for the change (#383) …
+  await reloaded;
+  await expect(row.locator("td").nth(2)).toHaveText("0");
+  await page.waitForTimeout(500);
+  // … and the cell went from 1 to 0 once, never back.
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(["1", "0"]);
 });

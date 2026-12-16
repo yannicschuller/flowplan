@@ -519,6 +519,13 @@ label.hit-check {
   li:first-child > .related-page::after {
     top: -6px;
   }
+  /* Under a fold toggle (#1201) the first page's area still reaches up
+     beside the narrow toggle; the toggle alone lies above it (not its
+     full-width heading), so its own box stays its own and the room beside
+     it stays the page's. */
+  .related-pages.foldable .related-pages-toggle {
+    z-index: 1;
+  }
   .record-property-handle::after {
     content: "";
     position: absolute;
@@ -985,10 +992,15 @@ label.hit-check {
     font-size: var(--text-sidebar);
     font-weight: 600;
   }
-  .sidebar-more:hover,
   .sidebar-more[aria-expanded="true"] {
     background: var(--hover);
     color: var(--text);
+  }
+  @media (hover: hover) {
+    .sidebar-more:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
   }
   /* The bottom bar's "× Navigation" closes the drawer (#617): no second
      close button at the top right while the bar is there (with the

@@ -9,7 +9,7 @@
 // page's data; a refresh keeps those until the view loads them anew.
 import { util } from "zod";
 import type { DocumentPreview } from "@/modules/document-model/document-preview";
-import type { Row } from "@/modules/shared/types";
+import type { Row, View } from "@/modules/shared/types";
 
 // What a slim record leaves out when empty (modules/databases/row-delta.ts SLIM_TEXTS).
 const TEXTS = ["content", "icon", "cover", "recurrence", "repeat"] as const;
@@ -21,6 +21,8 @@ export type RowsDelta = { changed: Partial<Row>[]; removed: string[] };
 export type RowWindowInfo = {
   viewId: string;
   query: string;
+  // The one column searched (#1171); "" or missing: every column.
+  searchIn?: string;
   // Every record of the database, not a window (a view that needs them all).
   all: boolean;
   // A table in pages (#1173): where the page starts and its size; unset,
@@ -30,7 +32,44 @@ export type RowWindowInfo = {
   total: number;
   summaries?: Row["cells"];
   cursor: string;
+  // What the window was loaded for (modules/databases/ui/row-window.ts windowSpec())
+  // and the database's version then.
+  spec?: string;
+  version?: number;
 };
+// What the server reads from the view for a window (modules/api/row-window.ts,
+// modules/databases/database-query.ts) besides its id: a window loaded for other filters,
+// sorts, manual order or footer calculations is not the view's.
+export function windowSpec(view: Pick<View, "type" | "filters" | "filterGroup" | "sorts" | "rowOrder" | "calculations">) {
+  const text = JSON.stringify([view.type, view.filters || [], view.filterGroup ?? null, view.sorts || [], view.rowOrder ?? null, view.calculations ?? null]);
+  // A short print (a manual order can name every record).
+  let a = 0x811c9dc5,
+    b = 0x9e3779b9;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return `${text.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+// `offset`/`size`: the page of a table in pages (#1173), unset for a window.
+export type WindowWant = { viewId: string; query: string; searchIn: string; all: boolean; spec: string; version: number; offset?: number; size?: number };
+// Whether the loaded records are of the view as it is (`sameView`: its
+// filters, sorts and search, in the same column), exactly what it asks for (`current`: the
+// same page too), shown meanwhile (`usable`: another page of the same view
+// stays until the new one arrives) and up to date (`fresh`: nothing to load
+// anew) – for the records' cursor and the database's version now.
+export function windowState(info: RowWindowInfo | undefined, want: WindowWant, cursor: string | undefined) {
+  const sameView = !!info && info.viewId === want.viewId && info.query === want.query && (info.searchIn || "") === want.searchIn && info.all === want.all && (info.spec ?? "") === want.spec;
+  const current = sameView && info!.offset === want.offset && info!.size === want.size;
+  const usable = current || (sameView && want.offset !== undefined);
+  const fresh = current && printOf(info!.cursor) === printOf(cursor) && seqOf(info!.cursor) >= seqOf(cursor) && (info!.version ?? 0) >= want.version;
+  return { sameView, current, usable, fresh };
+}
+const seqOf = (cursor: string | undefined) => Number(/^(\d+)\./.exec(cursor || "")?.[1] ?? -1);
+// What the person may see (the cursor's print, modules/databases/row-delta.ts).
+const printOf = (cursor: string | undefined) => (cursor || "").split(".")[1] || "";
+
 type AppRows = {
   page: { id: string };
   role?: string;
@@ -113,4 +152,21 @@ export function withPageRows<T extends AppRows>(answer: T, previous: AppRows | n
     return { ...rest, rows: mergeDelta(previous!.rows, answer.rowsDelta, pageId, answer.role) };
   }
   return { ...answer, rows: expandRows(answer.rows || [], pageId, answer.role) };
+}
+
+// A change shown before the server answered (an optimistic layer), kept in
+// a large database's window once the layer goes: the reload after the
+// command keeps the window's records until the view loads them anew for the
+// new cursor (withPageRows), so without it the old value would show for a
+// moment in between. Only the records; the window loaded next replaces them
+// with the server's.
+export function keepInWindow<T extends AppRows>(data: T, apply: (data: T) => T): T {
+  if (!data.rowsPaged || !data.rowsWindow) return data;
+  let changed: T;
+  try {
+    changed = apply(data);
+  } catch {
+    return data;
+  }
+  return changed.rows === data.rows ? data : { ...data, rows: changed.rows };
 }

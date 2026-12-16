@@ -136,7 +136,8 @@ How the tools change pages, databases, spaces, files, workflows and features is 
 
 ## What is supported
 
-- Transport: **Streamable HTTP** (`POST /api/mcp`, JSON answers, no session). Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05.
+- Transport: **Streamable HTTP** (`POST /api/mcp`, JSON answers, no session). Protocol versions 2026-07-28 and 2025-11-25 {since=0.15.0}, 2025-06-18, 2025-03-26 and 2024-11-05.
+- Protocol 2026-07-28 works without a handshake: every request names its version in `_meta` and needs no `initialize`, `server/discover` lists the versions and capabilities, lists come with caching hints, and the `Mcp-Method` and `Mcp-Name` headers have to match the request. Clients with an older version connect with `initialize` as before. Every request still needs your token and has its rights. {since=0.15.0}
 - Sign-in: personal API tokens as `Authorization: Bearer fp_…`. **OAuth** sign-in (for clients that only support OAuth) is not available yet.
 - Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}
 - Flowplan's own blocks in Markdown and whiteboard contents: see [MCP: blocks and whiteboards](/mcp-blocks). {since=0.13.3}

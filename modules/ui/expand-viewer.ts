@@ -1,7 +1,8 @@
 // The viewer of images and diagrams in documents (#1046,
 // modules/editor-kit/ui/expand-viewer.tsx): which items get an "Expand" control, and
 // the zoom and pan arithmetic. Pure, so it is tested without a browser
-// (tests/expand-viewer-1046.test.ts).
+// (tests/expand-viewer-1046.test.ts, tests/expand-viewer-view-1139.test.ts).
+import { PLAIN_VIEW, isPlainView, orientedSize, splitViewSource, viewOf, viewPlacement, viewSize, type ImageView, type ViewPlacement } from "@/modules/files/image-view";
 
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
@@ -11,8 +12,11 @@ export type View = { scale: number; x: number; y: number };
 
 // What the viewer shows: an image (its own file, at full resolution) or a
 // rendered diagram (a vector picture; Mermaid's source for "Copy source").
+// An image's `view` (#804: cropped, turned, mirrored) is shown as in the
+// page (#1139); `src` is the original file, which "Open original" and
+// "Download" keep.
 export type ExpandItem =
-  | { kind: "image"; src: string; alt: string; title: string }
+  | { kind: "image"; src: string; alt: string; title: string; view?: ImageView }
   | { kind: "diagram"; url: string; title: string; source?: string; exportUrl?: () => Promise<string> };
 
 export const MIN_SCALE = 0.05;
@@ -121,4 +125,46 @@ export function svgOfDataUrl(url: string) {
   } catch {
     return "";
   }
+}
+
+// ---- Cropped, turned and mirrored images (#804, #1139) ----
+// The page shows an image block's view (its crop, rotate and flip
+// attributes, data-crop/-rotate/-flip in HTML) or a cover's (the address's
+// fragment, "#crop=…&rotate=90"); the viewer shows the same. The browser
+// loads the original either way.
+
+// An image's view: from its attributes, else from the fragment of its
+// address. A view in the query ("?crop=…") is drawn by the server already
+// (modules/files/file-response.ts) and stays part of the address.
+export function imageViewOf(src: string, attrs?: { crop?: unknown; rotate?: unknown; flip?: unknown } | null): { src: string; view: ImageView } {
+  const own = viewOf(attrs);
+  const hash = src.indexOf("#");
+  const split = hash >= 0 ? splitViewSource(src) : null;
+  // Only the fragment: splitViewSource took it off when it was the view.
+  const fragment = split && split.src === src.slice(0, hash) ? split : null;
+  if (!isPlainView(own)) return { src: fragment ? fragment.src : src, view: own };
+  return fragment ? { src: fragment.src, view: fragment.view } : { src, view: PLAIN_VIEW };
+}
+// The viewer's item for an image (its view taken from `attrs` or `src`).
+export function imageItem(image: { src: string; alt: string; title?: string; attrs?: { crop?: unknown; rotate?: unknown; flip?: unknown } | null }): ExpandItem {
+  const { src, view } = imageViewOf(image.src, image.attrs);
+  const item = { kind: "image" as const, src, alt: image.alt, title: image.title ?? image.alt };
+  return isPlainView(view) ? item : { ...item, view };
+}
+// The view of an <img> as the page stores it (data-crop, data-rotate, data-flip).
+export const viewAttributesOf = (img: Pick<Element, "getAttribute">) => ({
+  crop: img.getAttribute("data-crop"),
+  rotate: img.getAttribute("data-rotate"),
+  flip: img.getAttribute("data-flip"),
+});
+
+// What the viewer zooms, pans and fits: the picture as the page shows it
+// (turned by 90° or 270° its width and height change places; a crop is a
+// part of it), in the file's pixels; and where the file's picture lies in
+// that box (the same placement as in the page, modules/files/image-view-dom.ts).
+export function viewedContent(natural: Size, view: ImageView = PLAIN_VIEW): { size: Size; placement: ViewPlacement } {
+  const size = viewSize(natural.width, natural.height, view);
+  const oriented = orientedSize(natural.width, natural.height, view.rotate);
+  const aspect = oriented.width > 0 && oriented.height > 0 ? oriented.width / oriented.height : 1;
+  return { size, placement: viewPlacement(view, aspect) };
 }

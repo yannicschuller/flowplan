@@ -363,6 +363,17 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
   location.replace(target);
 }
 
+// Takes the current entry's place with `hash` (with "#"): stepping to the
+// record before or after the open one (#1200) is no step of its own, so
+// back still leads to where the record was opened from.
+export function replaceHash(hash: string) {
+  if (typeof window === "undefined") return;
+  const target = hash.startsWith("#") ? hash : `#${hash}`;
+  if (location.hash === target) return;
+  if (trail) trail = { ...trail, expect: "replace" };
+  location.replace(target);
+}
+
 // Titles of places seen in this tab (records, pages of other workspaces),
 // for the lists when the interface does not know them (any more).
 const savedTitles = z.record(z.string(), z.object({ title: z.string(), icon: z.string().optional() }));

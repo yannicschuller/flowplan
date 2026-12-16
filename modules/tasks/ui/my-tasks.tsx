@@ -1431,7 +1431,7 @@ export function MyTasks({
                 {foldable ? (
                   <button
                     type="button"
-                    className="my-tasks-group-toggle inline-flex items-baseline gap-2 my-0 mr-0 ml-[-0.375rem] py-0.5 px-1.5 [border:0] rounded-control [background:none] text-inherit font-inherit tracking-[inherit] [text-transform:inherit] cursor-pointer hover-any:[background:var(--hover)] tasks-touch:min-h-10 tasks-touch:items-center"
+                    className="my-tasks-group-toggle inline-flex items-baseline gap-2 my-0 mr-0 ml-[-0.375rem] py-0.5 px-1.5 [border:0] rounded-control [background:none] text-inherit font-inherit tracking-[inherit] [text-transform:inherit] cursor-pointer hover-hover:hover-any:[background:var(--hover)] tasks-touch:min-h-10 tasks-touch:items-center"
                     aria-expanded={!isFolded}
                     aria-controls={listId}
                     title={isFolded ? t("Aufklappen", "Expand") : t("Zuklappen", "Collapse")}

@@ -145,6 +145,11 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 1446.8, workflow 1176.8, home 918.3, settings 952.4, settings section
 // 1042.4, monitoring 987.0, push status 961.5, login 284.1).
 // 2026-12-09, 0.14.1: settings and monitoring tabs, the document list (#1010), numbered favourites and digit chords, discovery panels per account (#1015), phone databases (#1013), large databases' windows and deltas (#383), the wizards' entry points (each wizard itself loads when it opens) – no library slipped in, the growth is spread over these features: measured login/register 260.3, document 1446.9, workflow 1176.4, home 918.4, settings 952.5, settings section 1041.6, instance 952.0, push status 961.0 KB.
+// 2026-12-16: upstream's batch merged from a4c83ac4: it measured sign-in
+// 260.3 → 267.9 KB (+7.6, #1139: the expand viewers load when an image
+// opens, the expand host reads an image's view) and workflow 1202.1 KB;
+// added to the fork's pending fresh Start measurements (login/register
+// 285.4 → 293.0).
 // 2026-12-16: upstream's shared date picker (#1137) and file renaming
 // (#1138) merged from 938851a6: upstream measured document +30.6, workflow
 // +24.4 and settings section +22.5 KB (1446.9 → 1477.5, 1177.8 → 1202.2,
@@ -199,7 +204,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // section 978.2, instance 890.3, monitoring 925.3 KB; each raised to about
 // 3 KB above.
 const PAGES = [
-  { path: "/login", measuredKb: 285.4 },
+  { path: "/login", measuredKb: 293.0 },
   // The sign-in page in Japanese, the default language: the shell, the
   // catalogue parts of its route (modules/i18n/catalog-parts-server.ts) and
   // the English server messages (modules/i18n/server-message.ts, loaded
@@ -210,7 +215,7 @@ const PAGES = [
   // sign-in code awaits – auth, shared, the server messages' i18n). A German page measures the shell
   // alone.
   { path: "/login", name: "login (ja)", locale: "ja-JP", measuredKb: 504.6 },
-  { path: "/register", measuredKb: 285.4 },
+  { path: "/register", measuredKb: 293.0 },
   { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1529.7 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet

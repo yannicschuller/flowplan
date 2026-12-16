@@ -50,6 +50,10 @@ export function notificationLine(
   members: readonly { id: string; name: string }[] = [],
   // The body as the reader should see it (components: serverMessage).
   body: (text: string) => string = (text) => text,
+  // A date reminder's raw date (value, zone) in the reader's words (#1157,
+  // components: formatDateValueFor with the page's language and clock);
+  // without it, or for older notifications, the date as stored.
+  date?: (value: string, zone: string) => string,
 ): NotificationLine {
   const subtype = isNotificationSubtype(n.subtype) ? n.subtype : null;
   const category = notificationCategory(n.kind, subtype);
@@ -140,7 +144,7 @@ export function notificationLine(
         category,
         subtype,
         title: t(`Erinnerung: ${p.record || untitled}`, `Reminder: ${p.record || untitled}`),
-        detail: p.field && p.date ? `${p.field}: ${p.date}` : p.date || undefined,
+        detail: ((when) => (p.field && when ? `${p.field}: ${when}` : when || undefined))(date && p.value && p.zone ? date(p.value, p.zone) : p.date),
         plain: false,
       };
     // "Erinnern …" (#810, modules/notifications/page-reminders.ts): the page, and the note.

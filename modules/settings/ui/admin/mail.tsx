@@ -1,14 +1,19 @@
 "use client";
-// Administration → E-Mail: the SMTP state, its queue and a test e-mail.
+// Administration → E-Mail: the SMTP state, its queue, the given-up e-mails
+// (#1208: mark as resolved, send again, discard; the resolved ones in a
+// collapsed history) and a test e-mail.
 import { adminRequestError } from "../admin-directory";
 import { useState } from "react";
-import { PaperPlaneTilt } from "@phosphor-icons/react";
+import { ArrowClockwise, Check, PaperPlaneTilt, Trash } from "@phosphor-icons/react";
+import type { MailFailure, MailFailures } from "@/modules/notifications/mail-failures";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api } from "@/modules/ui/ui/ui";
+import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge } from "@/modules/ui/ui/form-primitives";
-import { useAdminData } from "../admin-context";
+import { ResponsiveTable, SaveState, StatusBadge, type Column } from "@/modules/ui/ui/form-primitives";
+import { useAdmin, useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
+import { dateTime, num } from "./monitoring-format";
 import { useAdminSave, AdminStatus, FixLink, useDocs, type StatusItem } from "./parts";
 
 export default function MailSection() {
@@ -109,6 +114,7 @@ export default function MailSection() {
           </SettingRow>
         )}
       </SettingGroup>
+      {mail.failures && (mail.failures.openTotal > 0 || mail.failures.resolvedTotal > 0) && <GivenUp failures={mail.failures} />}
       {mail.configured && (
         <SettingGroup
           id="test"
@@ -143,5 +149,122 @@ export default function MailSection() {
         </SettingGroup>
       )}
     </>
+  );
+}
+
+type Act = (body: { action: "mail.resolve" | "mail.retry" | "mail.discard"; id?: string }) => Promise<void>;
+
+// Given-up e-mails (#1208): the open ones count as an incident until they are
+// resolved, sent again or discarded; resolved ones stay in the history.
+function GivenUp({ failures }: { failures: MailFailures }) {
+  const t = useT();
+  const { load, onError } = useAdmin();
+  const [busy, setBusy] = useState(false);
+  const act: Act = async (body) => {
+    if (body.action === "mail.discard") {
+      const question = body.id
+        ? t("Diese E-Mail verwerfen? Sie wird nicht mehr gesendet.", "Discard this e-mail? It will not be sent.")
+        : t(`Alle ${failures.openTotal} offenen aufgegebenen E-Mails verwerfen? Sie werden nicht mehr gesendet.`, `Discard all ${failures.openTotal} open given-up e-mails? They will not be sent.`);
+      if (!(await confirmDanger(question, t("Verwerfen", "Discard")))) return;
+    }
+    setBusy(true);
+    try {
+      await api("/api/admin/operations", body);
+      await load();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = failures.openTotal;
+  const buttons = (f: MailFailure) => (
+    <span className="admin-text-actions">
+      <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "mail.retry", id: f.id })}>
+        {t("Erneut senden", "Send again")}
+      </button>
+      {!f.resolvedAt && (
+        <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "mail.resolve", id: f.id })}>
+          {t("Erledigt", "Resolved")}
+        </button>
+      )}
+      <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "mail.discard", id: f.id })}>
+        {t("Verwerfen", "Discard")}
+      </button>
+    </span>
+  );
+  const recipient: Column<MailFailure> = { key: "to", header: t("Empfänger", "Recipient"), primary: true, render: (f) => <span className="mono">{f.recipient}</span> };
+  const error: Column<MailFailure> = { key: "error", header: t("Fehler", "Error"), render: (f) => f.error || "–" };
+  const actions: Column<MailFailure> = { key: "actions", header: "", align: "end", render: buttons };
+  return (
+    <SettingGroup
+      id="given-up"
+      title={t("Aufgegebene E-Mails", "Given-up e-mails")}
+      description={t(
+        "Nach acht Versuchen aufgegeben. Ist die Ursache behoben, sende sie erneut oder markiere sie als erledigt: Erledigte zählen nicht mehr als Störung und bleiben 30 Tage im Verlauf. Geht später eine E-Mail an dieselbe Adresse raus, ist das von selbst erledigt.",
+        "Given up after eight attempts. Once the cause is fixed, send them again or mark them as resolved: resolved ones no longer count as a problem and stay in the history for 30 days. When a later e-mail to the same address goes out, that resolves them by itself.",
+      )}
+      actions={
+        open > 0 ? (
+          <span className="admin-text-actions">
+            <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "mail.retry" })}>
+              <ArrowClockwise size={16} aria-hidden /> {open > 1 ? t("Alle erneut senden", "Send all again") : t("Erneut senden", "Send again")}
+            </button>
+            <button type="button" className="button" disabled={busy} onClick={() => void act({ action: "mail.resolve" })}>
+              <Check size={16} aria-hidden /> {open > 1 ? t("Alle als erledigt markieren", "Mark all as resolved") : t("Als erledigt markieren", "Mark as resolved")}
+            </button>
+            <button type="button" className="button danger" disabled={busy} onClick={() => void act({ action: "mail.discard" })}>
+              <Trash size={16} aria-hidden /> {open > 1 ? t("Alle verwerfen", "Discard all") : t("Verwerfen", "Discard")}
+            </button>
+          </span>
+        ) : undefined
+      }
+    >
+      {open > 0 ? (
+        <>
+          <ResponsiveTable
+            label={t("Offene aufgegebene E-Mails", "Open given-up e-mails")}
+            rows={failures.open}
+            rowKey={(f) => f.id}
+            columns={[
+              recipient,
+              error,
+              { key: "attempts", header: t("Versuche", "Attempts"), align: "end", hideOnPhone: true, render: (f) => num(f.attempts) },
+              { key: "at", header: t("Aufgegeben", "Given up"), render: (f) => dateTime(f.failedAt) },
+              actions,
+            ]}
+          />
+          {open > failures.open.length && <p className="muted">{t(`Die neuesten ${failures.open.length} von ${num(open)}.`, `The latest ${failures.open.length} of ${num(open)}.`)}</p>}
+        </>
+      ) : (
+        <p className="muted">{t("Keine offenen – alles erledigt.", "None open – all resolved.")}</p>
+      )}
+      {failures.resolvedTotal > 0 && (
+        <details className="setting-row wide admin-details">
+          <summary>{t(`Erledigt (${num(failures.resolvedTotal)})`, `Resolved (${num(failures.resolvedTotal)})`)}</summary>
+          <ResponsiveTable
+            label={t("Erledigte aufgegebene E-Mails", "Resolved given-up e-mails")}
+            rows={failures.resolved}
+            rowKey={(f) => f.id}
+            columns={[
+              recipient,
+              error,
+              { key: "at", header: t("Aufgegeben", "Given up"), hideOnPhone: true, render: (f) => dateTime(f.failedAt) },
+              {
+                key: "resolved",
+                header: t("Erledigt", "Resolved"),
+                render: (f) =>
+                  f.resolvedBy === null
+                    ? t(`${dateTime(f.resolvedAt ?? 0)} · von selbst (spätere E-Mail zugestellt)`, `${dateTime(f.resolvedAt ?? 0)} · by itself (a later e-mail was delivered)`)
+                    : f.resolvedBy
+                      ? t(`${dateTime(f.resolvedAt ?? 0)} · von ${f.resolvedBy}`, `${dateTime(f.resolvedAt ?? 0)} · by ${f.resolvedBy}`)
+                      : dateTime(f.resolvedAt ?? 0),
+              },
+              actions,
+            ]}
+          />
+        </details>
+      )}
+    </SettingGroup>
   );
 }

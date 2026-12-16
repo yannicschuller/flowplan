@@ -17,6 +17,7 @@ import { setTextMenuPrefLocal } from "@/modules/documents/text-menu-pref-client"
 import { setPageIconPrefLocal } from "@/modules/documents/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/modules/documents/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/document-model/discovery-panels-prefs";
+import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/modules/document-model/discovery-folds-client";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
@@ -68,6 +69,9 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
   // from the first bootstrap before anything renders – a panel turned off
   // is never loaded – later ones in the effect.
   primeDiscoveryPanels(boot.discoveryPanels);
+  // "Verwandte Seiten" / "Verlinkt von" folded below pages (#1201,
+  // modules/shared/discovery-folds.ts): folded from the first render.
+  primeDiscoveryFolds(boot.discoveryFolds);
   // Switched-off features (#378, modules/instance/feature-modules.ts): taken from the
   // first bootstrap before anything renders, later ones in the effect. The
   // entry points ask `featureShown`; with the AI off its status is left out of
@@ -135,6 +139,7 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
     if (!previous || previous.boot.updateNotes?.level !== boot.updateNotes?.level) setUpdateNotesLevelLocal(boot.updateNotes?.level);
     if (!previous || previous.boot.externalLinkIcon !== boot.externalLinkIcon) setExternalLinkIconLocal(boot.externalLinkIcon);
     if (!previous || previous.boot.discoveryPanels !== boot.discoveryPanels) setDiscoveryPanelsFromServer(boot.discoveryPanels);
+    if (!previous || previous.boot.discoveryFolds !== boot.discoveryFolds) setDiscoveryFoldsFromServer(boot.discoveryFolds);
     // "`>` erzeugt" (#230, modules/shared/quote-shortcut-pref.ts): the editor's "> " rule.
     // "Formatierungsleiste" (#235): the editors read it.
     // The settings level (#294): Settings shows what is up to it.

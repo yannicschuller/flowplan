@@ -59,7 +59,9 @@ A database can keep itself in step with the issues of a GitHub, GitLab or Forgej
 
 The sync acts as the person who set up the connection: they need edit rights on the database, and records they may not read are skipped. If they are no longer an owner of the workspace, the connection pauses until someone saves the token again.
 
-**Mapping a database**: **… → Sync issues** in the database. There you choose the connection, repository and direction (*both ways*, *only issues → database*, *only database → issues*) and map properties:
+**Mapping a database**: **… → Sync issues** in the database. Like the settings, the dialog is split into cards: **Connection** (connection and repository), **Mapping**, **Sync** (direction *both ways*, *only issues → database* or *only database → issues*, comments) and, once connected, **Status**. {since=0.15.0}
+
+Under **Mapping** you map properties:
 
 | Issue | Property |
 | --- | --- |
@@ -71,11 +73,17 @@ The sync acts as the person who set up the connection: they need edit rights on 
 | Milestone due date | a date (an existing milestone with that date is set) |
 | Number and address | number/text or URL – read-only |
 
+**Creating missing properties**: when a part of the issue has no fitting property yet, **Create property** creates one with the right type and maps it right away; **Create all missing** does this for all of them at once. You get text for title and description, a select *Open*/*Closed* (plus the repository's status labels such as `in progress` or `wontfix`), a multi-select with the repository's other labels, a person with *Multiple people* for the assignees, a date for the milestone, a number for the number and a URL for the address. This needs the right to change the database's properties. {since=0.15.0}
+
+**Open/closed prefilled**: statuses that count as done under **Status rules and done**, or are called *Done*, *Closed* or *Cancelled* (also *Erledigt*, *Geschlossen*, *Abgebrochen*), close the issue; all others keep it open. Further statuses with the same state get the repository's matching label when it has one (e.g. *In progress* → `in progress`, *In review* → `review`). You can change everything; entries once saved stay as they are. {since=0.15.0}
+
 Two switches handle **comments**: issue comments appear as record comments (with name and link), and record comments go out as issue comments. **Also take over existing issues** fetches all existing issues on the first run; otherwise only what changes after saving. New records become issues once the mapping is saved – older records stay as they are.
 
 **Conflicts**: if both the record and the issue changed since the last sync, the later change wins. The decision is written to the audit log. Each record is linked to at most one issue; the record then shows a chip like **GitHub #123** with a link.
 
 **Status**: the dialog shows the last pull and push, conflicts, skipped records and errors; **Sync now** starts a run right away. When the provider reports a rate limit, Flowplan waits for the time it gives. A repository can only be connected to one database. **Disconnect** ends the sync; records and issues stay.
+
+**Already connected**: when the repository is already connected to another database, the dialog names it and links to it and its sync, if you may open it. Otherwise it only says that it is already connected to another database – Flowplan never reveals the name or place of a database you have no access to. {since=0.15.0}
 
 Pull requests are not synced. Administrators allow own servers (GitHub Enterprise, self-hosted GitLab, your own Forgejo or Gitea) with [`ISSUE_SYNC_ALLOWED_HOSTS`](/configuration-integrations#integrations).
 

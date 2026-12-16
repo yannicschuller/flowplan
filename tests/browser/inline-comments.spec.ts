@@ -175,6 +175,22 @@ async function openThread(page: Page) {
   await page.locator(".inline-thread-link").first().click();
   await expect(page.getByLabel("Antwort", { exact: true })).toBeVisible();
 }
+// Types over the whole text of the comment being edited. The field focuses
+// itself (CommentComposer's autoFocus), and ProseMirror checks 20 ms after
+// a focus whether the DOM selection is still the one it last saw, writing
+// its own back if not. fill() selects everything in the DOM and types in a
+// second CDP call: on a busy runner that overdue check ran in between,
+// before Chrome reported the new selection, and put the caret back at the
+// end – the text was added ("Please reviewMy pending edit", mobile). Mod-a
+// selects through the editor's own command, so ProseMirror's selection
+// changes with the DOM and the check finds nothing to restore.
+async function retypeEdit(page: Page, text: string) {
+  const field = page.getByRole("textbox", { name: "Kommentartext bearbeiten", exact: true });
+  await expect(field).toBeFocused();
+  await field.press("ControlOrMeta+a");
+  await page.keyboard.insertText(text);
+  await expect(field).toHaveText(text);
+}
 test("inline document threads support reader replies, editing, reactions, resolution and deletion on desktop and mobile", async ({
   page,
   browser,
@@ -201,9 +217,7 @@ test("inline document threads support reader replies, editing, reactions, resolu
     await message
       .getByRole("button", { name: "Kommentar bearbeiten", exact: true })
       .click();
-    await page
-      .getByRole("textbox", { name: "Kommentartext bearbeiten", exact: true })
-      .fill("Reviewed with detail");
+    await retypeEdit(page, "Reviewed with detail");
     await page
       .getByRole("button", { name: "Änderung speichern", exact: true })
       .click();
@@ -327,9 +341,7 @@ test("comment anchors follow typing, stale edits keep drafts, and deleted text l
       .first()
       .getByRole("button", { name: "Kommentar bearbeiten", exact: true })
       .click();
-    await page
-      .getByRole("textbox", { name: "Kommentartext bearbeiten", exact: true })
-      .fill("My pending edit");
+    await retypeEdit(page, "My pending edit");
     await f.command({
       action: "thread.edit",
       pageId: f.doc.id,

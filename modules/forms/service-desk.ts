@@ -21,6 +21,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { isCellText } from "@/modules/database-model/empty-value";
 import { cellText } from "@/modules/shared/cell-text";
 import { formConfigSchema, orderedFormFields, portalVisible } from "@/modules/database-model/form-settings";
+import { isQuestion, questionFields } from "@/modules/database-model/survey";
 import { contentLocale } from "@/modules/platform/content-locale";
 import { DEFAULT_LOCALE, translate, isLocale, type Locale } from "@/modules/i18n/i18n";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
@@ -124,12 +125,18 @@ export async function customerTicket(token: string) {
     .map((fid) => fields.find((f) => f.id === fid))
     .filter((f): f is Field => !!f && portalVisible(f))
     .map(show);
+  // A survey's answers are its questions only: a property added after the
+  // survey was saved is not in its hidden list, but it was never asked.
+  const asked = config.survey?.enabled ? new Set(config.survey.items.filter(isQuestion).flatMap(questionFields)) : null;
   return {
     title: config.title || ticket.title,
     subject: rowTitle(fields, cells),
     created_at: ticket.created_at,
     status,
-    answers: orderedFormFields(fields, config, false).map(show).filter((a) => a.value !== ""),
+    answers: orderedFormFields(fields, config, false)
+      .filter((f) => !asked || asked.has(f.id))
+      .map(show)
+      .filter((a) => a.value !== ""),
     messages: (await messages(ticket.row_id)).map((m) => ({
       id: m.id,
       team: !!m.author_id,

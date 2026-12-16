@@ -75,6 +75,9 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { workspaceId, spaceId, command, create } = await setup(page);
+  // The task in a page of its own: the block shows the first 10 tasks (by
+  // due date), and the specs before this one leave open tasks with dates in
+  // the own page "Aufgaben" – this one was cut off there (#1214).
   const text = `Spec808 Aufgabe ${info.project.name} ${Date.now()}`;
   // The shared task page can already fill the first result page. Give the query its own source.
   const source = await command({
@@ -90,7 +93,7 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   const block = editor.locator(".query-block");
   const settings = block.locator(".query-settings");
   await expect(settings).toBeVisible({ timeout: 20_000 });
-  // Every open task below the task page.
+  // Every open task below its page.
   await settings.getByRole("combobox", { name: "Zugewiesen an" }).selectOption("any");
   await settings.getByRole("combobox", { name: "Wo", exact: true }).selectOption("page");
   const where = settings.getByRole("combobox", { name: "Seite", exact: true });
@@ -100,7 +103,7 @@ test("a task query lists tasks and ticks them off at their source", async ({ pag
   const row = block.locator(".query-task", { hasText: text });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await row.getByRole("checkbox").check();
-  // Ticked off in its document: My tasks lists it as done.
+  // Ticked off in its document.
   await expect
     .poll(async () => {
       const tasks = z.array(z.looseObject({ text: z.string(), checked: z.boolean() })).parse((await (await page.request.get(`/api/tasks?workspace=${workspaceId}&done=1`)).json()).tasks);

@@ -57,7 +57,7 @@ import { readJsonLimited, readTextLimited } from "@/modules/platform/request-bod
 import { provesApp } from "@/modules/auth/app-devices";
 import { acceptWelcome } from "@/modules/admin/account-create";
 import { refuseSsoOnly, removeIdentity, removePassword, signInOverview, ssoOnlyAccount } from "@/modules/auth/identities";
-import { confirmStep, sessionStartedAt, stepUpMethods } from "@/modules/auth/step-up";
+import { confirmEnrollment, confirmStep, enrollmentMethods, sessionStartedAt, stepUpMethods } from "@/modules/auth/step-up";
 import { cancelEmailChange, cancelEmailChangeByLink, confirmEmailChange, emailChangeStatus, requestEmailChange } from "@/modules/auth/email-change";
 import { portalAddress, proxyAuthConfig } from "@/modules/auth/proxy-auth-config";
 import { oidcConfig as config, oidcFailure } from "@/modules/auth/oidc";
@@ -809,7 +809,15 @@ async function handlePOST(
       if (!user || user.demo) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
       if (user.apiScope) throw new HttpError(403, translate(locale)("Mit einem API-Token nicht möglich.", "Not possible with an API token."));
       const address = clientAddress(req.headers);
-      if (action === "totp-setup") return Response.json(await startTotpSetup(user, locale), { headers: { "Cache-Control": "no-store" } });
+      const sessionStart = await sessionStartedAt((await cookies()).get(cookieName)?.value);
+      // Turning the app on is confirmed like the other sensitive steps
+      // (modules/auth/step-up.ts): its codes confirm them in turn. totp-confirm
+      // finishes only the secret a confirmed totp-setup stored.
+      if (action === "totp-setup") {
+        const input = await body();
+        await confirmEnrollment(user.id, input, { address, locale, sessionStart, forcedSetup: !!user.twoFactorSetup, passkeyToken: storedObject.safeParse(input.confirm).data?.passkey ? await takeChallengeCookie() : undefined });
+        return Response.json(await startTotpSetup(user, locale), { headers: { "Cache-Control": "no-store" } });
+      }
       if (action === "totp-confirm") {
         const result = await confirmTotpSetup(user.id, await body(), locale);
         // Turned on: sessions elsewhere (perhaps from a known password) end.
@@ -821,7 +829,7 @@ async function handlePOST(
       if (action === "totp-after-passkey")
         return Response.json({ status: await setCodeAfterPasskey(user.id, await body(), address, locale) });
       if (action === "totp-disable") return Response.json({ status: await disableTotp(user.id, await body(), address, locale) });
-      return Response.json({ status: await twoFactorStatus(user.id) });
+      return Response.json({ status: await twoFactorStatus(user.id), confirm: await enrollmentMethods(user.id, sessionStart, !!user.twoFactorSetup) });
     }
     // ---- The signed-in person's password and passkeys ----
     if (["profile", "password-change", "passkey-register-options", "passkey-register", "passkey-delete", "passkeys", "passkey-app-link", "passkey-app-status"].includes(action)) {
@@ -829,11 +837,25 @@ async function handlePOST(
       if (!user || user.demo) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
       // API tokens act for scripts: they never change how the person signs in.
       if (user.apiScope) throw new HttpError(403, translate(locale)("Mit einem API-Token nicht möglich.", "Not possible with an API token."));
+      const sessionStart = await sessionStartedAt((await cookies()).get(cookieName)?.value);
+      // Adding a passkey is confirmed like the other sensitive steps
+      // (modules/auth/step-up.ts): a passkey confirms them in turn. passkey-register
+      // finishes only the ceremony a confirmed passkey-register-options (or
+      // a confirmed passkey-app-link) began.
+      const confirmAdding = async (input: Awaited<ReturnType<typeof body>>) =>
+        confirmEnrollment(user.id, input, {
+          address: clientAddress(req.headers),
+          locale,
+          sessionStart,
+          forcedSetup: !!user.twoFactorSetup,
+          passkeyToken: storedObject.safeParse(input.confirm).data?.passkey ? await takeChallengeCookie() : undefined,
+        });
       // "Passkey hinzufügen" in the app: a link for its sign-in sheet. Only
       // from a browser session of its own (not while the instance waits for
       // the authenticator app to be set up) – never logged.
       if (action === "passkey-app-link") {
         if (user.twoFactorSetup) throw new HttpError(403, translate(locale)("Bitte richte zuerst die Zwei-Faktor-Anmeldung ein.", "Please set up two-factor sign-in first."));
+        await confirmAdding(await body());
         const token = await issueAppPasskeyToken(user, locale);
         return Response.json({ url: appPasskeyLink(new URL(appUrl()).origin, token), expiresIn: APP_PASSKEY_LINK_MS }, { headers: { "Cache-Control": "no-store" } });
       }
@@ -850,6 +872,7 @@ async function handlePOST(
         await endOtherSessions(user.id);
       }
       else if (action === "passkey-register-options") {
+        await confirmAdding(await body());
         const { options, token } = await passkeyRegistrationOptions(user, locale);
         await rememberChallenge(token);
         return Response.json(options);
@@ -860,7 +883,8 @@ async function handlePOST(
         // A removed passkey (perhaps on a lost device) signs nobody in any more.
         if (id !== undefined && await deletePasskey(user.id, id)) await endOtherSessions(user.id);
       }
-      return Response.json({ ok: true, passkeys: await listPasskeys(user.id) });
+      // confirm: how adding another passkey is confirmed (the dialog).
+      return Response.json({ ok: true, passkeys: await listPasskeys(user.id), confirm: await enrollmentMethods(user.id, sessionStart, !!user.twoFactorSetup) });
     }
     // Deleting one's own account: accounts with a password confirm with it,
     // SSO accounts by typing their e-mail address. The session ends with it.

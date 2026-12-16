@@ -9,11 +9,13 @@ import { sheetKindOf } from "@/modules/files/sheet-files";
 import { openSheet } from "./sheet-viewer";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { fileBlockDisplay } from "@/modules/files/file-blocks";
+import { useLiveFileName } from "@/modules/files/ui/file-live-names";
 
 export function SheetCard({ node, selected }: NodeViewProps) {
   const t = useT();
   const { src, title } = node.attrs;
-  const name = title || "CSV";
+  // The file's current name unless the block has a label of its own (#1143).
+  const name = useLiveFileName(src, title) || "CSV";
   const kind = sheetKindOf(name);
   const icon = (
     <span className="model-card-icon display-grid shrink-0 place-items-center w-fixed-48 h-fixed-48 rounded-[theme(--spacing-fixed-10)] [background:var(--blue-light)] text-primary" aria-hidden>

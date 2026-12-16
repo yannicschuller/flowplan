@@ -91,6 +91,10 @@ export type Field = {
   // modules/database-model/cell-links.ts showsLinkIcon) – a small icon by the file type instead
   // of the address. Unset: the address as a link.
   linkDisplay?: LinkDisplay;
+  // "In Suche einbeziehen" off (#1170): the view's search (all columns) and
+  // the workspace search leave the property out; it can still be chosen
+  // as the one column to search. Unset: searched.
+  searchable?: boolean;
 };
 
 export type Row = {

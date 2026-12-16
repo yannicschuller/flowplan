@@ -1,6 +1,7 @@
 "use client";
 // Click-to-load embeds (#1095; providers with `consent` in
-// modules/document-model/embed-providers.ts – Google Drive, Docs, Sheets, Slides and Forms).
+// modules/document-model/embed-providers.ts – Google Drive, Docs, Sheets, Slides and Forms,
+// Google Maps and My Maps).
 // The document stores a card with the original's link
 // (div[data-consent-embed], modules/document-model/document-schema.ts); here it shows the
 // provider, the link, "Load from Google", "Open in Google" and a note that
@@ -11,7 +12,7 @@
 import { z } from "zod";
 import { createRoot, type Root } from "react-dom/client";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { ArrowSquareOut, FileDoc, GoogleDriveLogo, ListChecks, PresentationChart, Table } from "@phosphor-icons/react";
+import { ArrowSquareOut, FileDoc, GoogleDriveLogo, ListChecks, MapTrifold, PresentationChart, Table } from "@phosphor-icons/react";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
 import { embedOpenUrl, embedProvider } from "@/modules/document-model/embed-providers";
 import { consentView, embedConsentState, markEmbedLoaded, setEmbedConsent, useEmbedConsent } from "@/modules/document-model/embed-consent";
@@ -23,7 +24,7 @@ import type { Locale } from "@/modules/i18n/i18n";
 const SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms";
 
 function ProviderIcon({ name }: { name: string }) {
-  const Icon = name === "Google Sheets" ? Table : name === "Google Slides" ? PresentationChart : name === "Google Forms" ? ListChecks : name === "Google Docs" ? FileDoc : GoogleDriveLogo;
+  const Icon = name === "Google Sheets" ? Table : name === "Google Slides" ? PresentationChart : name === "Google Forms" ? ListChecks : name === "Google Docs" ? FileDoc : name === "Google Maps" || name === "Google My Maps" ? MapTrifold : GoogleDriveLogo;
   return <Icon size={26} weight="duotone" />;
 }
 // The address as shown on the card: host and path, without the scheme.
@@ -86,11 +87,11 @@ export function ConsentEmbed({ src, title, published = false }: { src: string; t
         )}
         {openLink}
         {view === "card" && consent.account && !published && (
-          <label className="consent-embed-always">
+          <label className="checkbox-label consent-embed-always">
             <input type="checkbox" checked={consent.always} onChange={async (e) => {
               await chooseAlways(e.currentTarget.checked);
-            }} />{" "}
-            {t("Google-Einbettungen immer laden", "Always load Google embeds")}
+            }} />
+            <span>{t("Google-Einbettungen immer laden", "Always load Google embeds")}</span>
           </label>
         )}
       </div>

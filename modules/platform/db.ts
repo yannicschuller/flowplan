@@ -1941,6 +1941,27 @@ function migrate(d: DatabaseSync) {
   migrateBranding(d);
   // Schema 206 – PDF templates (#1206, modules/import-export/pdf-templates.ts): pdf_templates.
   migratePdfTemplates(d);
+  // Given-up e-mails an administrator acknowledged (#1208,
+  // modules/notifications/mail-failures.ts): mail_queue.failed_at, acked_at and acked_by. An
+  // older version ignores the columns and counts acknowledged failures as
+  // given up again, so no new number.
+  migrateMailFailureAck(d);
+  // "Verwandte Seiten" and "Verlinkt von" folded below pages (#1201,
+  // modules/shared/discovery-folds.ts): users.discovery_folds. An older version
+  // ignores the column and shows both open, so no new number.
+  migrateDiscoveryFolds(d);
+  // The earlier names of a renamed file (#1143, modules/files/file-live-names.ts):
+  // files.former_names. An older version ignores the column (blocks show
+  // the name they were made with), so no new number.
+  migrateFileFormerNames(d);
+  // The search of a database's records (#1170, modules/databases/cell-search.ts): the
+  // text of every cell in cell_search. An older version leaves it alone and
+  // the index catches up from row_changes (schema 196), so no new number.
+  migrateCellSearch(d);
+  // SCIM links an existing account only by users.email_verified: the
+  // administrators with e-mail and password from before get it in the data
+  // step admin-email-verified-206 (modules/api/data-steps.ts, on both databases).
+  // No table changes, so no new number.
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3664,6 +3685,39 @@ export function migratePdfTemplates(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS pdf_templates(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,database_id TEXT REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,source TEXT NOT NULL,logo TEXT NOT NULL DEFAULT '',is_default INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,updated_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS pdf_templates_scope ON pdf_templates(workspace_id,database_id);`);
 }
+// mail_queue (#1208, modules/notifications/mail-failures.ts): failed_at, when the last attempt
+// failed; acked_at and acked_by, when and by whom an administrator marked a
+// given-up e-mail as resolved (acked_by NULL: resolved by itself, a later
+// e-mail to the same address went out). Acknowledged ones no longer count
+// as given up; they are removed 30 days after the acknowledgement.
+export function migrateMailFailureAck(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("failed_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN failed_at INTEGER");
+  if (!columns.includes("acked_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_at INTEGER");
+  if (!columns.includes("acked_by")) d.exec("ALTER TABLE mail_queue ADD COLUMN acked_by TEXT");
+}
+// The text of a database's cells for its search (#1170, modules/databases/cell-search.ts):
+// one entry per record, `text` the texts of its cells lower case (as the
+// view's search compares them) joined by U+0001, `fields` the properties
+// they belong to (a JSON array, in the same order; a cell of no property
+// under its own key). FTS5 with the trigram tokenizer, case-sensitive (the
+// text and the query are already lower case): a phrase of three characters
+// or more matches exactly where the text contains it, and never across two
+// cells. A database's entry with an empty row_id holds how far its entries
+// are (the change counter of row_seq, the properties they were written
+// with), so the state goes wherever the entries go – a restore or a copy
+// that leaves the derived index out leaves it out too. The index on the
+// content table (c0 = page_id, c1 = row_id) finds a record's entry, and a
+// database's for queries shorter than three characters. Postgres: a plain
+// table (modules/platform/db-driver/pg-schema.ts, modules/platform/search-store.ts).
+export function migrateCellSearch(d: DatabaseSync) {
+  d.exec("CREATE VIRTUAL TABLE IF NOT EXISTS cell_search USING fts5(page_id UNINDEXED,row_id UNINDEXED,fields UNINDEXED,text,tokenize='trigram case_sensitive 1')");
+  // Optional, as search_index_key: a connection that forbids changes to
+  // shadow tables falls back to a scan.
+  try {
+    d.exec("CREATE INDEX IF NOT EXISTS cell_search_key ON cell_search_content(c0,c1)");
+  } catch {}
+}
 export function migratePageRecordOrigins(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS page_record_origins(page_id TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,database_id TEXT NOT NULL,fields TEXT NOT NULL,at INTEGER NOT NULL)");
 }
@@ -3675,6 +3729,12 @@ export function migrateFileCreditLicense(d: DatabaseSync) {
   if (!columns.includes("title")) d.exec("ALTER TABLE file_credits ADD COLUMN title TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license")) d.exec("ALTER TABLE file_credits ADD COLUMN license TEXT NOT NULL DEFAULT ''");
   if (!columns.includes("license_url")) d.exec("ALTER TABLE file_credits ADD COLUMN license_url TEXT NOT NULL DEFAULT ''");
+}
+// files.former_names (#1143): the names a file had before it was renamed,
+// as a JSON list (oldest first); NULL for a file never renamed.
+export function migrateFileFormerNames(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "former_names"))
+    d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
@@ -3788,6 +3848,13 @@ export function migrateRowChanges(d: DatabaseSync) {
 // (tests/db-indexes-383.test.ts).
 export function migrateRowOrder(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS rows_page_position ON rows(page_id,position,id)");
+}
+// users.discovery_folds (#1201, modules/shared/discovery-folds.ts): which of
+// "Verwandte Seiten" and "Verlinkt von" the person keeps folded below pages
+// ({ related, backlinks } as JSON; NULL: never chosen, both open).
+export function migrateDiscoveryFolds(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "discovery_folds"))
+    d.exec("ALTER TABLE users ADD COLUMN discovery_folds TEXT");
 }
 // Schema 193 – the panels below pages and records (#1015,
 // modules/shared/discovery-panels.ts): users.discovery_panels, the person's own choice
@@ -4514,7 +4581,7 @@ export async function tableNames(): Promise<string[]> {
     )
   )
     .map((t) => t.name)
-    .filter((name) => !name.startsWith("search_index_"));
+    .filter((name) => !name.startsWith("search_index_") && !name.startsWith("cell_search_"));
 }
 export async function tableColumns(table: string): Promise<string[]> {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table)) throw new Error(`Not a table name: ${table}`);

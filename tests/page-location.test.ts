@@ -40,6 +40,14 @@ test("internal locations round-trip page, row and thread; reject malformed or am
   ])
     assert.equal(parsePageLocation(hash), null);
 });
+// "&issueSync=1" (#1184): a database with its issue sync settings, only alone.
+test("a database opened with its issue sync settings", () => {
+  assert.deepEqual(parsePageLocation(`#page=${pageId}&issueSync=1`), { pageId, issueSync: true });
+  assert.equal(pageLocationHash({ pageId, issueSync: true }), `#page=${pageId}&issueSync=1`);
+  assert.equal(pageLocationHash({ pageId, rowId, issueSync: true }), `#page=${pageId}&row=${rowId}`);
+  for (const bad of [`#page=${pageId}&issueSync=0`, `#page=${pageId}&issueSync=1&row=${rowId}`, `#page=${pageId}&issueSync=1&properties=1`, `#page=${pageId}&issueSync=1&issueSync=1`])
+    assert.equal(parsePageLocation(bad), null);
+});
 test("service worker carries only validated internal targets through push and notification clicks", async () => {
   const handlers: Record<string, (event: any) => void> = {},
     shown: any[] = [],

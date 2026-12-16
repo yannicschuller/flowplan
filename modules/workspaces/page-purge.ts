@@ -29,7 +29,7 @@ import { shareLinkPagesTable } from "@/modules/platform/db-schema/share-link-pag
 import { shareLinksTable } from "@/modules/platform/db-schema/share-links";
 import { timeRatesTable } from "@/modules/platform/db-schema/time-rates";
 import { twoWayRelationsTable } from "@/modules/platform/db-schema/two-way-relations";
-import { removePages } from "@/modules/platform/search-store";
+import { removeCellSearch, removePages } from "@/modules/platform/search-store";
 import { dropLiveProjectionsOfRoot } from "./live-projections";
 import { forgetPagePresence } from "./page-presence";
 import { revokeRecordSharesOfPage } from "./record-share-revoke";
@@ -127,5 +127,6 @@ export async function purgePages(workspaceId: string, pages: Page[], whole = fal
   }
   // The full-text index in one pass per batch (a scan, page_id is not indexed).
   await removePages([...ids]);
+  await removeCellSearch([...ids]);
   for (const page of pages) await orm.delete(pagesTable).where(eq(pagesTable.id, page.id));
 }
