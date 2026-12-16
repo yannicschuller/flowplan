@@ -63,7 +63,7 @@ export function store(): OfflineStore {
   if (!available) throw new Error("Offline storage is unavailable");
   return available;
 }
-const keepItems = z.array(z.object({ kind: z.enum(["space", "page"]), id: z.string() }));
+const keepItems = z.array(z.object({ kind: z.custom<KeepItem["kind"]>((value) => z.string().safeParse(value).success), id: z.string() }));
 const markerData = z.looseObject({
   user: z.union([z.string().min(1), z.number().refine((id) => id !== 0)]).transform(String), since: z.number().optional(),
   workspace: z.string().optional(), lastRefresh: z.number().optional(), cursor: z.string().optional(), pages: z.number().optional(),

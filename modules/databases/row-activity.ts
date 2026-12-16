@@ -126,7 +126,7 @@ const activityVia = z.discriminatedUnion("k", [
 ]) satisfies z.ZodType<ActivityVia>;
 
 async function apply(note: Note, fieldsOf: (pageId: string) => Promise<Map<string, Field>>) {
-  const via = note.via ? (activityVia.parse(JSON.parse(note.via))) : null;
+  const via = note.via ? activityVia.safeParse(parse(note.via)).data : undefined;
   // The automation's name is kept with the entry: it stays readable when
   // the workflow is renamed or deleted.
   let viaText = note.via;
@@ -143,7 +143,7 @@ async function apply(note: Note, fieldsOf: (pageId: string) => Promise<Map<strin
     }
     if (via?.k === "version") return await insert(note.row_id, "restored", at, note.editor, viaText);
     if (via?.k === "import") return await insert(note.row_id, "imported", at, note.editor, null);
-    return await insert(note.row_id, "created", at, note.editor, via?.k === "automation" ? viaText : null);
+    return await insert(note.row_id, "created", at, note.editor, !via || via.k === "automation" ? viaText : null);
   }
   if (note.old_page && note.old_page !== note.page_id)
     return await insert(note.row_id, "moved", at, note.editor, viaText, "", JSON.stringify(note.old_page), JSON.stringify(note.page_id));
@@ -158,7 +158,7 @@ async function apply(note: Note, fieldsOf: (pageId: string) => Promise<Map<strin
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     const f = fields.get(key);
     if (!f || DERIVED.has(f.type) || same(before[key], after[key])) continue;
-    await noteChange(note.row_id, key, boundValue(before[key]), boundValue(after[key]), note.editor, via?.k === "automation" ? viaText : null, at);
+    await noteChange(note.row_id, key, boundValue(before[key]), boundValue(after[key]), note.editor, !via || via.k === "automation" ? viaText : null, at);
   }
 }
 

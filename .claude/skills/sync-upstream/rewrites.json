@@ -81501,7 +81501,7 @@
       "to": [
         "modules/ui/offline-marker.ts"
       ],
-      "note": "The fork updates offline-marker to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates offline-marker to validate values before consuming them and check declared types at their source. A new stored keep-item kind leaves the marker readable."
     },
     {
       "from": "modules/ui/offline-store.ts",
@@ -82554,7 +82554,7 @@
       "to": [
         "modules/appearance/workspace-fonts.ts"
       ],
-      "note": "The fork updates workspace-fonts to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates workspace-fonts to validate values before consuming them and check declared types at their source. Stored listings preserve future font formats; file responses use the MIME table to identify supported formats."
     },
     {
       "from": "modules/appearance/workspace-theme.ts",
@@ -82574,7 +82574,7 @@
       "to": [
         "modules/auth/api-tokens.ts"
       ],
-      "note": "The fork updates api-tokens to validate values before consuming them."
+      "note": "The fork updates api-tokens to validate values before consuming them. Token listings return the stored scope directly."
     },
     {
       "from": "modules/auth/auth.ts",
@@ -82697,7 +82697,7 @@
       "to": [
         "modules/capture/requester-mail.ts"
       ],
-      "note": "The fork updates requester-mail to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates requester-mail to validate values before consuming them and check declared types at their source. Review listings return the recorded reason directly."
     },
     {
       "from": "modules/chat/chat-access.ts",
@@ -82901,9 +82901,10 @@
         "present"
       ],
       "to": [
-        "modules/databases/row-activity.ts"
+        "modules/databases/row-activity.ts",
+        "modules/shared/stored-fields.ts"
       ],
-      "note": "The fork updates row-activity to validate values before consuming them and check declared types at their source."
+      "note": "The fork updates row-activity to validate values before consuming them and check declared types at their source. An unknown activity source retains its raw text, and stored field types, rollup displays and time formats accept future string values so the queue keeps draining."
     },
     {
       "from": "modules/databases/ui/database-toolbar.tsx",
@@ -84544,7 +84545,7 @@
       "to": [
         "modules/settings/ui/admin/branding.tsx"
       ],
-      "note": "The fork updates branding to validate values before consuming them."
+      "note": "The fork updates branding to validate values before consuming them. Asset maps allow additional slot names in returned profiles."
     },
     {
       "from": "modules/settings/ui/brand-assets.tsx",

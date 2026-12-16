@@ -621,8 +621,8 @@ export function reviewMail(payload: string): InboundMail & { skipped: string[] }
 }
 // The list of an address for its owners: who, what, why – no bodies.
 export async function reviewList(addressId: string) {
-  return (await all<{ id: string; row_id: string | null; reason: string; sender: string; subject: string; received_at: number }>(
+  return (await all<{ id: string; row_id: string | null; reason: ReviewReason; sender: string; subject: string; received_at: number }>(
     "SELECT id,row_id,reason,sender,subject,received_at FROM inbound_review WHERE address_id=? ORDER BY received_at DESC LIMIT 100",
     addressId,
-  )).map((r) => ({ id: r.id, kind: r.row_id ? ("answer" as const) : ("new" as const), reason: z.enum(["auth", "requester"]).parse(r.reason), sender: r.sender, subject: r.subject, receivedAt: Number(r.received_at) }));
+  )).map((r) => ({ id: r.id, kind: r.row_id ? ("answer" as const) : ("new" as const), reason: r.reason, sender: r.sender, subject: r.subject, receivedAt: Number(r.received_at) }));
 }

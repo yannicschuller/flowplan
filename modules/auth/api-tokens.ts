@@ -74,7 +74,7 @@ export async function createApiToken(user: Identity, input: Parameters<typeof cr
 
 export async function listApiTokens(user: Identity) {
   const t = apiTokensTable;
-  const rows = await orm
+  return await orm
     .select({
       id: t.id,
       name: t.name,
@@ -89,7 +89,6 @@ export async function listApiTokens(user: Identity) {
     .from(t)
     .where(eq(t.user_id, user.id))
     .orderBy(desc(t.created_at));
-  return rows.map((row) => ({ ...row, scope: z.enum(["read", "write", "clipper"]).parse(row.scope) }));
 }
 
 export async function revokeApiToken(user: Identity, tokenId: Parameters<typeof tokenIdInput.parse>[0]) {

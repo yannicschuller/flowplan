@@ -30,7 +30,7 @@ const settingsSchema = z.object({
 });
 const brandView = z.object({
   id: z.string(), host: z.string().nullable(), settings: settingsSchema,
-  assets: z.partialRecord(z.enum(["logo", "icon", "background"]), z.string()),
+  assets: z.record(z.string(), z.string()),
 });
 const adminBranding = z.object({
   instance: brandView, profiles: z.array(brandView),

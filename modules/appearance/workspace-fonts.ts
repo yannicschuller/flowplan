@@ -31,8 +31,8 @@ import type { Identity } from "@/modules/shared/types";
 
 export const FONT_LIMITS = { bytes: 5 * 1024 * 1024, perWorkspace: 20, nameLength: 60 };
 export type FontFormat = ThemeFont["format"];
-const formatName = z.enum(["woff2", "woff", "truetype", "opentype"]);
 const MIME = { woff2: "font/woff2", woff: "font/woff", truetype: "font/ttf", opentype: "font/otf" } satisfies Record<FontFormat, string>;
+const formatName = z.custom<FontFormat>((value) => z.string().safeParse(value).success && Object.hasOwn(MIME, String(value)));
 export const fontMime = (format: FontFormat) => MIME[format];
 
 // ---- What a file is ----
@@ -106,6 +106,7 @@ export function sniffFont(bytes: Buffer): { format: FontFormat; mime: string; va
 type FontRow = { id: string; workspace_id: string; name: string; mime: string; format: FontFormat; variable: number; created_by: string | null; created_at: number };
 const asThemeFont = (f: Pick<FontRow, "id" | "name" | "format" | "variable">): ThemeFont => ({ id: f.id, name: f.name, format: f.format, variable: !!Number(f.variable) });
 
+const storedFontFormat = z.custom<FontFormat>((value) => z.string().safeParse(value).success);
 export async function workspaceFonts(workspaceId: string) {
   const f = workspaceFontsTable;
   const rows = await orm
@@ -113,7 +114,7 @@ export async function workspaceFonts(workspaceId: string) {
     .from(f)
     .where(eq(f.workspace_id, workspaceId))
     .orderBy(sql`lower(${f.name})`, asc(f.created_at));
-  return rows.map((r) => asThemeFont({ ...r, format: formatName.parse(r.format) }));
+  return rows.map((r) => asThemeFont({ ...r, format: storedFontFormat.parse(r.format) }));
 }
 export async function storedTheme(workspaceId: string) {
   const [workspace] = await orm.select({ theme: workspacesTable.theme }).from(workspacesTable).where(eq(workspacesTable.id, workspaceId));
